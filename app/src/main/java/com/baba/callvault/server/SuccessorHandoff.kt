@@ -83,7 +83,7 @@ internal class RespawnHandshake(private val nowMs: () -> Long = System::currentT
  * never both hold it. One that arrives while the old recorder records is refused.
  */
 internal object SuccessorArrival {
-    enum class Verdict { ORDINARY, ACCEPTED, REFUSED_BUSY }
+    enum class Verdict { ORDINARY, ACCEPTED, REFUSED_BUSY, REFUSED_NONCE }
 
     /**
      * True while the old recorder is being ended and the successor armed. The old one's death arrives in the app at the
@@ -102,9 +102,15 @@ internal object SuccessorArrival {
         arm: () -> Unit,
         refuse: () -> Unit,
     ): Verdict {
-        if (!consume(nonce)) {
+        if (nonce == null) {
             arm()
             return Verdict.ORDINARY
+        }
+        // A nonce that was not consumed (withdrawn after a timeout, expired, the app restarted, an update in between) is a
+        // successor nobody is waiting for. Arming it would put two recorders side by side: send it away.
+        if (!consume(nonce)) {
+            refuse()
+            return Verdict.REFUSED_NONCE
         }
         if (runCatching(currentIsRecording).getOrDefault(false)) {
             refuse()
@@ -130,5 +136,18 @@ internal object SuccessorWait {
             if (now() - start >= timeoutMs) return null
             sleep(pollMs)
         }
+    }
+}
+
+/** What a successor does when the app did not take it: it must leave, never run beside the recorder it was to replace. */
+internal object SuccessorExit {
+    fun mustExit(nonce: String?, accepted: Boolean): Boolean = nonce != null && !accepted
+}
+
+/** After a respawn timed out: the nonce is withdrawn, then every other recorder (a late successor) is cleared. */
+internal object TimedOutCleanup {
+    fun run(cancel: () -> Unit, killLateSuccessor: () -> Unit) {
+        runCatching(cancel)
+        runCatching(killLateSuccessor)
     }
 }

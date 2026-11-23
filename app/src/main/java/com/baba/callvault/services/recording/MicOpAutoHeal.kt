@@ -20,6 +20,7 @@ import com.baba.callvault.services.recording.MicOpHealPolicy.Decision
 import com.baba.callvault.server.RespawnHandshake
 import com.baba.callvault.server.StrayReleaseReport
 import com.baba.callvault.server.SuccessorWait
+import com.baba.callvault.server.TimedOutCleanup
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.diagnostics.MicOpReport
 import com.baba.callvault.utils.AppLogger
@@ -254,7 +255,8 @@ object MicOpAutoHeal {
             now != null && now !== oldBinder && runCatching { now.isBinderAlive }.getOrDefault(false)
         }
         if (arrivedMs == null) {
-            RespawnHandshake.shared.cancel()
+            // A successor that arrives late has no nonce to be taken with (it exits), and any that is already up is cleared.
+            TimedOutCleanup.run({ RespawnHandshake.shared.cancel() }, { old.killStaleRecorders() })
             return RespawnOutcome(RespawnOutcome.Kind.TIMED_OUT, "no successor within ${SUCCESSOR_WAIT_MS} ms; the old recorder ($answer) keeps running")
         }
         Thread.sleep(SUCCESSOR_SETTLE_MS)

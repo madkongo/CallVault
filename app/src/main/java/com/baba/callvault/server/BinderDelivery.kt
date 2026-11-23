@@ -59,6 +59,16 @@ internal object BinderDelivery {
         })
 
     /**
+     * A successor's delivery (GitHub #92): true only when the app answered that it took this recorder. Anything else
+     * (refused, no answer) means the successor must exit.
+     */
+    fun deliverSuccessorBinder(binder: IBinder, authority: String, nonce: String): Boolean =
+        call(authority, METHOD_SEND_BINDER, Bundle().apply {
+            putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
+            putString(RecorderBinderProvider.EXTRA_RESPAWN_NONCE, nonce)
+        })?.getBoolean(RecorderBinderProvider.EXTRA_ACCEPTED, false) == true
+
+    /**
      * Sends the binder again because the app's process started. Marked, so the app takes it only when it is the right
      * recorder (see [DaemonReuse.judgeRedelivery]); the APK path says which build this daemon runs.
      */

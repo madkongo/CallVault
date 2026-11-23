@@ -116,11 +116,34 @@ class SuccessorHandoffTest {
     }
 
     @Test
-    fun a_binder_with_no_or_an_unknown_nonce_is_an_ordinary_delivery_and_kills_nothing() {
+    fun a_binder_with_no_nonce_is_an_ordinary_delivery_and_kills_nothing() {
         val order = mutableListOf<String>()
         assertEquals(SuccessorArrival.Verdict.ORDINARY, SuccessorArrival.handle(null, { false }, { false }, { order += "kill" }, { order += "arm" }, { order += "refuse" }))
-        assertEquals(SuccessorArrival.Verdict.ORDINARY, SuccessorArrival.handle("beef", { false }, { false }, { order += "kill" }, { order += "arm" }, { order += "refuse" }))
-        assertEquals(listOf("arm", "arm"), order)
+        assertEquals(listOf("arm"), order)
+    }
+
+    @Test
+    fun a_binder_with_a_nonce_that_is_not_consumed_is_refused_never_armed() {
+        // A late successor after the wait timed out, an app that restarted meanwhile, an update in between: never a second host.
+        val order = mutableListOf<String>()
+        assertEquals(SuccessorArrival.Verdict.REFUSED_NONCE, SuccessorArrival.handle("beef", { false }, { false }, { order += "kill" }, { order += "arm" }, { order += "refuse" }))
+        assertEquals(listOf("refuse"), order)
+    }
+
+    @Test
+    fun a_successor_the_app_did_not_take_exits() {
+        assertTrue(SuccessorExit.mustExit(nonce, accepted = false))
+        assertFalse(SuccessorExit.mustExit(nonce, accepted = true))
+        assertFalse("an ordinary daemon has no nonce and never exits for this", SuccessorExit.mustExit(null, accepted = false))
+    }
+
+    @Test
+    fun after_a_timeout_the_nonce_is_withdrawn_before_the_late_successor_is_cleared() {
+        val order = mutableListOf<String>()
+        TimedOutCleanup.run({ order += "cancel" }, { order += "kill" })
+        assertEquals(listOf("cancel", "kill"), order)
+        TimedOutCleanup.run({ error("x") }, { order += "kill2" })
+        assertEquals("a failing cancel still clears", "kill2", order.last())
     }
 
     @Test

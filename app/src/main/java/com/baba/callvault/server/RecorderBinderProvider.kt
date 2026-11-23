@@ -57,7 +57,7 @@ class RecorderBinderProvider : ContentProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle {
         if (extras == null) { AppLogger.w(TAG, "Provider.call ignored method='$method' (null extras)"); return Bundle() }
         when (method) {
-            METHOD_SEND_BINDER -> handleSendBinder(extras)
+            METHOD_SEND_BINDER -> return Bundle().apply { putBoolean(EXTRA_ACCEPTED, handleSendBinder(extras)) }
             METHOD_SEND_HANDOFF -> handleSendHandoff(extras)
             METHOD_WIFI_JOIN_EVENTS -> return handleWifiJoinEvents(extras)
             METHOD_WIFI_JOIN_APPROVAL_CONFIG -> return handleWifiJoinApprovalConfig()
@@ -134,13 +134,13 @@ class RecorderBinderProvider : ContentProvider() {
     }
 
     /** Mirrors `ShizukuProvider.handleSendBinder`: read the container, store + link-to-death the binder. */
-    private fun handleSendBinder(extras: Bundle) {
+    private fun handleSendBinder(extras: Bundle): Boolean {
         // Only our own recorder hosts may hand us a recorder. Any other app could otherwise swap in its
         // own and receive the output file of every new recording (see [RecorderCallerPolicy]).
         val callingUid = Binder.getCallingUid()
         if (!RecorderCallerPolicy.isTrusted(callingUid)) {
             AppLogger.w(TAG, "sendBinder rejected: untrusted caller uid=$callingUid")
-            return
+            return false
         }
         // CRITICAL (Shizuku gotcha): set the classloader so BinderContainer deserialises to OUR class.
         extras.classLoader = BinderContainer::class.java.classLoader
@@ -150,7 +150,7 @@ class RecorderBinderProvider : ContentProvider() {
         val binder: IBinder? = container?.binder
         if (binder == null) {
             AppLogger.e(TAG, "sendBinder: BinderContainer or its IBinder was null (classloader/SELinux?)")
-            return
+            return false
         }
 
         // Only our standalone daemon delivers through this provider (Shizuku's recorder is bound by ShizukuBackend). One
@@ -160,12 +160,12 @@ class RecorderBinderProvider : ContentProvider() {
             AppLogger.w(TAG, "sendBinder: a standalone daemon arrived while in Shizuku mode; refusing it and telling it to exit")
             runCatching { IRecorderService.Stub.asInterface(binder).destroy() }
                 .onFailure { AppLogger.w(TAG, "Could not stop the refused daemon: ${it.message}") }
-            return
+            return false
         }
 
         // A daemon that was already running handed its binder over because our process started (BabApps item 115).
         // Take it only when it is the right recorder for this phone; otherwise leave it, and the launcher replaces it.
-        if (extras.getBoolean(EXTRA_REDELIVERY, false) && !acceptRedelivery(binder, extras.getString(EXTRA_HOST_APK))) return
+        if (extras.getBoolean(EXTRA_REDELIVERY, false) && !acceptRedelivery(binder, extras.getString(EXTRA_HOST_APK))) return false
 
         val service = IRecorderService.Stub.asInterface(binder)
         // A successor the old recorder started (GitHub #92) ends every other recorder BEFORE it is armed, so two recorders
@@ -177,11 +177,11 @@ class RecorderBinderProvider : ContentProvider() {
             killOthers = { service.killStaleRecorders() },
             arm = { RecorderConnection.onBinderReceived(service) },
             refuse = {
-                AppLogger.w(TAG, "a successor recorder arrived while the current one is recording; refusing it")
+                AppLogger.w(TAG, "a recorder carrying a respawn nonce was refused (busy, or the nonce is not the one asked for); telling it to exit")
                 runCatching { service.destroy() }
             },
         )
-        if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY) return
+        if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY || verdict == SuccessorArrival.Verdict.REFUSED_NONCE) return false
         if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
             context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, "mic heal: the successor recorder arrived; other recorders were ended before it was armed") }
         }
@@ -194,6 +194,7 @@ class RecorderBinderProvider : ContentProvider() {
         runCatching {
             binder.linkToDeath(RecorderConnection.deathRecipient, 0)
         }.onFailure { AppLogger.w(TAG, "linkToDeath failed (binder may already be dead): ${it.message}") }
+        return true
     }
 
     private fun isForCurrentMode(): Boolean {
@@ -280,6 +281,9 @@ class RecorderBinderProvider : ContentProvider() {
 
         /** The APK the sending daemon runs from, so the app can tell a current daemon from one left by an old build. */
         const val EXTRA_HOST_APK = "com.baba.callvault.recorder.extra.HOST_APK"
+
+        /** In the reply to sendBinder: whether the app took the recorder. A successor that was not taken must exit. */
+        const val EXTRA_ACCEPTED = "com.baba.callvault.recorder.extra.ACCEPTED"
 
         /** The one-time nonce a self-started successor recorder delivers with its binder (GitHub #92); see [SuccessorArrival]. */
         const val EXTRA_RESPAWN_NONCE = "com.baba.callvault.recorder.extra.RESPAWN_NONCE"
