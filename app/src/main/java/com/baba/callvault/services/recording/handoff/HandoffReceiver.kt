@@ -266,7 +266,11 @@ object HandoffReceiver {
         return "app held a handoff capture of session $sessionId for $age after it ended; released"
     }
 
-    internal fun setHeldForTest(binder: IBinder?, sinceMs: Long, live: Boolean) { held = binder; heldSinceMs = sinceMs; isLive = live }
+    internal fun setHeldForTest(binder: IBinder?, sinceMs: Long, live: Boolean) {
+        held = binder; heldSinceMs = sinceMs; isLive = live
+        // The receiver is process-wide state other tests also move: start from a session that was not told to stop.
+        stoppedUpTo = -1L; pending = null
+    }
 
     /** Clears a pending/failed handoff without a live capture (used when establishment fails → fall back). */
     fun abort() {
