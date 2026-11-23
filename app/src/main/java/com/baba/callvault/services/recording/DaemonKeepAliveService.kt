@@ -705,8 +705,8 @@ class DaemonKeepAliveService : Service() {
         }
 
         override fun onAvailable(network: Network) {
-            linkChanges.note(SystemClock.elapsedRealtime(), "onAvailable")
             if (!usesAdb()) return
+            linkChanges.note(SystemClock.elapsedRealtime(), "onAvailable")
             // Let Android finish its own "Wi-Fi changed" handling of the switch first.
             // Never sooner than 30 s after the last approval began (R16); a join inside that window is delayed, not dropped.
             watchdogHandler.removeCallbacks(approveJoinedWifi)
