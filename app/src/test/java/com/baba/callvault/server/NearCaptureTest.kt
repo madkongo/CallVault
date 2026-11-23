@@ -27,7 +27,8 @@ class NearCaptureTest {
     private var muteState: Boolean? = false
     private var mode: Int? = 3
     private var muteReads = 0
-    private var silenced: Boolean? = false
+    /** Null: the platform will not say. The pause tests set false, the real-silencing tests true. */
+    private var silenced: Boolean? = null
     private val lines = ArrayList<String>()
     private var swaps = 0
     private var callAppLive: Boolean? = null
@@ -149,7 +150,7 @@ class NearCaptureTest {
     fun `an open that fails keeps the silenced record`() {
         val rec = start()
         val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { }, { })
-        val results = (0 until 15).map { failing.onChunk(rec, true, false, 100L + it * 20, { false }, { null }, { swaps++ }) }
+        val results = (0 until 15).map { failing.onChunk(rec, true, false, 100L + it * 20, { null }, { null }, { swaps++ }) }
         assertEquals(1, results.count { it.kind == NearCapture.Kind.OPEN_FAILED })
         assertFalse(rec.released.get())
         assertEquals(1, live.get())
@@ -161,7 +162,7 @@ class NearCaptureTest {
         val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { lines += it }, { lines += it }, { IllegalStateException("start refused") })
         var fresh: Rec? = null
         val results = (0 until 15).map {
-            failing.onChunk(rec, true, false, 100L + it * 20, { false }, { Rec(live).also { r -> fresh = r } }, { swaps++ })
+            failing.onChunk(rec, true, false, 100L + it * 20, { null }, { Rec(live).also { r -> fresh = r } }, { swaps++ })
         }
         assertEquals(1, results.count { it.kind == NearCapture.Kind.OPEN_FAILED })
         assertTrue(fresh!!.released.get())
@@ -177,10 +178,10 @@ class NearCaptureTest {
         val rec = start()
         var fail = true
         val flaky = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { }, { }, { if (fail) IllegalStateException("x") else null })
-        val first = (0 until 15).map { flaky.onChunk(rec, true, false, 100L + it * 20, { false }, { Rec(live) }, { swaps++ }) }
+        val first = (0 until 15).map { flaky.onChunk(rec, true, false, 100L + it * 20, { null }, { Rec(live) }, { swaps++ }) }
         assertEquals(1, first.count { it.kind == NearCapture.Kind.OPEN_FAILED })
         fail = false
-        val second = (0 until 15).map { flaky.onChunk(rec, true, false, 1_000L + it * 20, { false }, { Rec(live) }, { swaps++ }) }
+        val second = (0 until 15).map { flaky.onChunk(rec, true, false, 1_000L + it * 20, { null }, { Rec(live) }, { swaps++ }) }
         assertEquals(1, second.count { it.kind == NearCapture.Kind.RETOOK })
     }
 
@@ -275,5 +276,58 @@ class NearCaptureTest {
         muteState = true; callAppLive = null
         feedZero(rec, 2_000, 150)
         assertEquals(true, callAppLiveReads > 1)
+    }
+
+    // The pause-versus-silenced decision through the real onChunk sequence (OP9 WhatsApp: 33 re-takes in 40 s of pauses).
+
+    @Test
+    fun `zeros that Android says are not silenced are a pause - no re-take and counted`() {
+        val rec = start(); silenced = false
+        assertTrue(feedZero(rec, 100, 150).all { it.kind == NearCapture.Kind.IDLE })
+        assertEquals(0, opened)
+        assertEquals(0, swaps)
+        assertEquals(1, quiet.quietRunsAvoided)
+        assertTrue(quiet.diagnostics().contains("no re-take"))
+    }
+
+    @Test
+    fun `zeros that Android says are silenced are re-taken`() {
+        val rec = start(); silenced = true
+        val results = feedZero(rec, 100, 15)
+        assertEquals(1, results.count { it.kind == NearCapture.Kind.RETOOK })
+        assertEquals(true, results.last { it.kind == NearCapture.Kind.RETOOK }.platformSilenced)
+        assertEquals(0, quiet.quietRunsAvoided)
+    }
+
+    @Test
+    fun `zeros when Android will not say are re-taken as before`() {
+        val rec = start(); silenced = null
+        assertEquals(1, feedZero(rec, 100, 15).count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    @Test
+    fun `zeros when the silenced read throws are re-taken as before`() {
+        val rec = start()
+        val throwing = (0 until 15).map {
+            near.onChunk(rec, true, false, 100L + it * 20, { error("no api") }, ::open, { swaps++ })
+        }
+        assertEquals(1, throwing.count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    @Test
+    fun `a mute is still avoided and the quiet-run count stays zero`() {
+        val rec = start(); muteState = true; silenced = false
+        assertTrue(feedZero(rec, 100, 300).all { it.kind == NearCapture.Kind.IDLE })
+        assertEquals(0, opened)
+        assertEquals(0, quiet.quietRunsAvoided)
+        assertTrue(quiet.avoided > 0)
+    }
+
+    @Test
+    fun `a quiet run that becomes silenced part-way is re-taken at the next check`() {
+        val rec = start(); silenced = false
+        assertTrue(feedZero(rec, 100, 150).all { it.kind == NearCapture.Kind.IDLE })
+        silenced = true
+        assertEquals(1, feedZero(rec, 10_000, 15).count { it.kind == NearCapture.Kind.RETOOK })
     }
 }
