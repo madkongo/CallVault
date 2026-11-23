@@ -41,6 +41,8 @@ internal data class StrayReleaseReport(
     val scrcpyKilled: Int,
     val before: List<RecordingConfigFact>?,
     val after: List<RecordingConfigFact>?,
+    /** What was done to the daemon's held handoff record (with its age), or null when none was held. */
+    val handoffReleased: String? = null,
 ) {
     /** Why the op can still be running after the release, from what the audio service listed afterwards. */
     fun cause(): StuckCause {
@@ -62,6 +64,7 @@ internal data class StrayReleaseReport(
         "kill=$scrcpyKilled",
         "before=${encodeConfigs(before)}",
         "after=${encodeConfigs(after)}",
+        "ho=${clean(handoffReleased.orEmpty())}",
     ).joinToString(";")
 
     /** One readable line for the log. */
@@ -69,6 +72,7 @@ internal data class StrayReleaseReport(
         val rel = if (released.isEmpty()) "nothing" else released.joinToString { "${it.label}(session=${it.sessionId}${if (it.wasStarted) ", was started" else ""}${it.error?.let { e -> ", error=$e" } ?: ""})" }
         return "recorder pid=$hostPid uid=$hostUid" +
             (refusedBecause?.let { " refused: $it;" } ?: "") +
+            (handoffReleased?.let { " released the $it;" } ?: "") +
             " released $rel; scrcpy children killed=$scrcpyKilled; own sessions=$ownSessionIds;" +
             " recordings before=${describeConfigs(before)} after=${describeConfigs(after)}"
     }
@@ -113,6 +117,7 @@ internal data class StrayReleaseReport(
                     scrcpyKilled = kv.getValue("kill").toInt(),
                     before = decodeConfigs(kv.getValue("before")),
                     after = decodeConfigs(kv.getValue("after")),
+                    handoffReleased = kv["ho"]?.ifEmpty { null },
                 )
             }.getOrNull()
         }

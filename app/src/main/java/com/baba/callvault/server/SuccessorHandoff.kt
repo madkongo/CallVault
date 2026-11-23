@@ -163,16 +163,16 @@ internal object TimedOutCleanup {
     }
 }
 
-/** Why a recorder must not be ended now; shared by the successor refusal and the in-place release. */
+/**
+ * Why a recorder must not be ended now or have its captures released; shared by the successor refusal and the in-place
+ * release. Only a running recording counts: a held handoff record and the VoIP session slot both outlive their call (that is
+ * the leak itself) and a record may be armed ahead of a call, so the recorder cannot tell live from finished. The app can,
+ * from the call signals it checks before the release and again right before the kill.
+ */
 internal object RecorderBusy {
     const val DUMP_KEY = "recorder_busy"
 
-    fun reason(isRecording: Boolean, handoffHeld: Boolean, voipSession: Boolean): String? = when {
-        isRecording -> "a recording is running"
-        handoffHeld -> "a handoff record is held"
-        voipSession -> "a VoIP session is open"
-        else -> null
-    }
+    fun reason(isRecording: Boolean): String? = if (isRecording) "a recording is running" else null
 }
 
 /** The debug-only variant switch that arms the successor before the old recorder is killed; never honoured in a release build. */

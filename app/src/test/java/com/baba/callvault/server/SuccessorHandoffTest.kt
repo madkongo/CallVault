@@ -166,11 +166,11 @@ class SuccessorHandoffTest {
     }
 
     @Test
-    fun a_recorder_holding_a_handoff_record_or_a_voip_session_is_busy_though_it_is_not_recording() {
-        assertNull(RecorderBusy.reason(false, false, false))
-        assertTrue(RecorderBusy.reason(true, false, false)!!.contains("recording"))
-        assertTrue(RecorderBusy.reason(false, true, false)!!.contains("handoff"))
-        assertTrue(RecorderBusy.reason(false, false, true)!!.contains("VoIP"))
+    fun only_a_recording_makes_the_recorder_busy() {
+        // A held handoff record or a VoIP session slot outlives its call (the leak itself), so the daemon cannot tell live
+        // from finished; the app does, from the call signals it checks before step A and before the kill.
+        assertNull(RecorderBusy.reason(false))
+        assertTrue(RecorderBusy.reason(true)!!.contains("recording"))
     }
 
     @Test

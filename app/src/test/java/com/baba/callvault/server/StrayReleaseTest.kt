@@ -90,4 +90,29 @@ class StrayReleaseTest {
         assertEquals(0, r.scrcpyKilled)
         assertNull(r.before)
     }
+
+    @Test
+    fun a_held_handoff_record_with_nothing_recording_is_released_and_named_in_the_report() {
+        val log = mutableListOf<String>()
+        val reg = StrayCaptureRegistry().also { it.register(Cap(1, log)) }
+        val r = StrayRelease.run(2000, 10, { null }, reg, { log += "kill"; 0 }, { emptyList() }, releaseHandoff = { log += "handoff"; "held handoff record, held for 95 s" })
+        assertEquals("held handoff record, held for 95 s", r.handoffReleased)
+        assertEquals(listOf("stop1", "release1", "handoff", "kill"), log)
+    }
+
+    @Test
+    fun the_held_handoff_record_is_left_alone_while_a_recording_runs() {
+        var touched = false
+        val r = StrayRelease.run(2000, 10, { "a recording is running" }, StrayCaptureRegistry(), { 0 }, { null }, releaseHandoff = { touched = true; "x" })
+        assertEquals(false, touched)
+        assertNull(r.handoffReleased)
+    }
+
+    @Test
+    fun the_released_handoff_record_crosses_the_binder_line_and_is_in_the_description() {
+        val r = StrayReleaseReport(2000, 10, null, emptySet(), emptyList(), 0, null, null, "held handoff record; held for 95 s")
+        val back = StrayReleaseReport.decode(r.encode())!!
+        assertEquals("held handoff record_ held for 95 s", back.handoffReleased)
+        assertEquals(true, back.describe().contains("handoff"))
+    }
 }

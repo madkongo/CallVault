@@ -22,6 +22,7 @@ internal object StrayRelease {
         registry: StrayCaptureRegistry,
         killScrcpyChildren: () -> Int,
         readConfigs: () -> List<RecordingConfigFact>?,
+        releaseHandoff: () -> String? = { null },
     ): StrayReleaseReport {
         busyReason()?.let { return StrayReleaseReport(hostUid, hostPid, it, emptySet(), emptyList(), 0, null, null) }
         // What may be released is decided here, once: a capture opened while this runs (a call starting) is never in it.
@@ -31,8 +32,11 @@ internal object StrayRelease {
         // Asked again right before touching anything: the read above takes a binder round trip.
         busyReason()?.let { return StrayReleaseReport(hostUid, hostPid, it, emptySet(), emptyList(), 0, before, null) }
         val released = registry.release(chosen)
+        // The daemon's held handoff record: with no recording running it is a leak (or an arm-ahead probe), and registry.release
+        // does not reach it. Dropping it also drops the IAudioRecord proxy that keeps the native track and the op alive.
+        val handoff = runCatching(releaseHandoff).getOrElse { "handoff release failed: ${it.javaClass.simpleName}: ${it.message}" }
         val killed = runCatching(killScrcpyChildren).getOrDefault(0)
         val after = runCatching(readConfigs).getOrNull()
-        return StrayReleaseReport(hostUid, hostPid, null, own, released, killed, before, after)
+        return StrayReleaseReport(hostUid, hostPid, null, own, released, killed, before, after, handoff)
     }
 }

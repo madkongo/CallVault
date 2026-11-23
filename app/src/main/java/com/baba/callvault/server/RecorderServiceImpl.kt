@@ -518,7 +518,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     }
 
     /** Why this recorder must not be ended or have its captures released now, or null ([RecorderBusy]). */
-    fun busyReason(): String? = RecorderBusy.reason(isRecording(), HandoffSource.isHolding(), lastVoipSession != null)
+    fun busyReason(): String? = RecorderBusy.reason(isRecording())
 
     /** False in the Shizuku-hosted recorder: Shizuku starts and replaces that one, never this process. */
     protected open val canRespawn: Boolean get() = true
@@ -555,6 +555,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             registry = StrayCaptureRegistry.shared,
             killScrcpyChildren = ScrcpyChildren::killAll,
             readConfigs = reader::activeRecordings,
+            releaseHandoff = HandoffSource::releaseHeldDescribed,
         ) }
         AppLogger.i(TAG, "releaseStrayCaptures: ${report.describe()}")
         return report.encode()
