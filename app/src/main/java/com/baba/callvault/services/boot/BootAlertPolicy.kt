@@ -19,7 +19,9 @@ enum class BootDownReason {
     OTHER;
 
     companion object {
-        fun of(wifi: WifiState): BootDownReason = if (wifi == WifiState.NOT_CONNECTED) NO_WIFI else OTHER
+        /** Shizuku mode needs no Wi-Fi to bring the recorder up, so "no Wi-Fi" is never its reason and nothing is deferred for it. */
+        fun of(wifi: WifiState, shizukuMode: Boolean = false): BootDownReason =
+            if (!shizukuMode && wifi == WifiState.NOT_CONNECTED) NO_WIFI else OTHER
     }
 }
 
@@ -43,21 +45,20 @@ object BootAlertPolicy {
  * the keep-alive's own recorder-down alert (RecorderDownAlertPolicy) is the backstop if the process is restarted.
  */
 class DeferredBootAlert {
-    @Volatile private var bootAtMs: Long? = null
+    private val bootAt = java.util.concurrent.atomic.AtomicReference<Long?>(null)
 
-    fun defer(bootCompletedAtMs: Long) { bootAtMs = bootCompletedAtMs }
+    fun defer(bootCompletedAtMs: Long) { bootAt.set(bootCompletedAtMs) }
 
-    val isDeferred: Boolean get() = bootAtMs != null
+    val isDeferred: Boolean get() = bootAt.get() != null
 
-    fun cancel() { bootAtMs = null }
+    fun cancel() { bootAt.set(null) }
 
-    /** One keep-alive tick: true when the held-back alert is now due and should be posted (once). */
+    /** One keep-alive tick: true when the held-back alert is now due and should be posted (once, even if two ticks race). */
     fun dueOnTick(recorderAlive: Boolean, nowMs: Long): Boolean {
-        val at = bootAtMs ?: return false
-        if (recorderAlive) { bootAtMs = null; return false }
+        val at = bootAt.get() ?: return false
+        if (recorderAlive) { bootAt.compareAndSet(at, null); return false }
         if (nowMs - at < BootAlertPolicy.BOOT_GRACE_MS) return false
-        bootAtMs = null
-        return true
+        return bootAt.compareAndSet(at, null)
     }
 
     companion object {

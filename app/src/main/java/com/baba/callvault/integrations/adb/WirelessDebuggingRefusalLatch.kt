@@ -59,3 +59,21 @@ class WirelessDebuggingRefusalLatch {
 object WirelessDebuggingRefusal {
     fun isRefusal(readBackAfterOurWrite: Int?): Boolean = readBackAfterOurWrite == 0
 }
+
+/** Collects a refusal seen on THIS thread during one keep-alive attempt, so a refusal from anyone else's connect is never read as ours. */
+object RefusalCapture {
+    private val current = ThreadLocal<java.util.concurrent.atomic.AtomicBoolean?>()
+
+    fun <T> around(flag: java.util.concurrent.atomic.AtomicBoolean, block: () -> T): T {
+        val previous = current.get()
+        current.set(flag)
+        try {
+            return block()
+        } finally {
+            current.set(previous)
+        }
+    }
+
+    /** Called where the refusal is detected. */
+    fun note() { current.get()?.set(true) }
+}

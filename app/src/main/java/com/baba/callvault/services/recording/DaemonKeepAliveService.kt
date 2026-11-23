@@ -871,7 +871,8 @@ class DaemonKeepAliveService : Service() {
             contentResolver.registerContentObserver(Settings.Global.getUriFor("development_settings_enabled"), false, developerOptionsObserver)
         }.onFailure { AppLogger.w(TAG, "Could not watch the debugging switches: ${it.message}") }.isSuccess
         val screen = runCatching {
-            registerReceiver(
+            androidx.core.content.ContextCompat.registerReceiver(
+                this,
                 screenReceiver,
                 android.content.IntentFilter().apply {
                     addAction(android.content.Intent.ACTION_SCREEN_OFF)
@@ -879,6 +880,7 @@ class DaemonKeepAliveService : Service() {
                     addAction(android.content.Intent.ACTION_USER_PRESENT)
                     addAction(ACTION_USB_STATE)
                 },
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
             )
         }.onFailure { AppLogger.w(TAG, "Could not watch the screen: ${it.message}") }.isSuccess
         linkChanges.startWatching(SystemClock.elapsedRealtime())
@@ -902,6 +904,7 @@ class DaemonKeepAliveService : Service() {
         runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(wifiJoinCallback) }
         watchdogHandler.removeCallbacks(approveJoinedWifi)
         watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
+        watchdogHandler.removeCallbacks(earlyConfirmRunnable)
         // A verdict still settling is dropped with the watchers (onDestroy, or a switch to Shizuku mode).
         watchdogHandler.removeCallbacks(settleWirelessDebuggingOffCause)
         AdbShell.userOffPending.clear()
@@ -1020,6 +1023,10 @@ class DaemonKeepAliveService : Service() {
      */
     private val earlyAdbdGate = AdbdEarlyCheckPolicy.Gate()
 
+    /** The confirming look, as a named Runnable so teardown can remove it. */
+    @Volatile private var pendingConfirmTrigger: AdbdEarlyCheckTrigger? = null
+    private val earlyConfirmRunnable = Runnable { pendingConfirmTrigger?.let { requestEarlyAdbdCheck(it, confirming = true) } }
+
     /**
      * Audit #4: looks at adbd now, off the main thread, instead of at the next minute tick, and asks the guarded revival to
      * act on what it sees; a first stopped look is confirmed once, [AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS] later. Every look is
@@ -1027,17 +1034,18 @@ class DaemonKeepAliveService : Service() {
      * recorder, or ahead of the back-off: those vetoes live in the revival.
      */
     private fun requestEarlyAdbdCheck(trigger: AdbdEarlyCheckTrigger, confirming: Boolean = false) {
-        val prefs = AppPreferences(applicationContext)
-        if (!AdbdEarlyCheckPolicy.shouldRun(
-                usesAdb = usesAdb(),
-                recordingSwitchedOff = prefs.getRecordingState() == RecordingState.STOPPED,
-                recorderAlive = isDaemonAlive(),
-            )
-        ) return
+        if (!usesAdb()) return
         // The confirming look is part of an admitted check; only a fresh event goes through the gate.
         if (!confirming && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) return
         Thread {
             runCatching {
+                // Binder and preference reads happen here, not in the receiver on the main thread.
+                if (!AdbdEarlyCheckPolicy.shouldRun(
+                        usesAdb = usesAdb(),
+                        recordingSwitchedOff = AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED,
+                        recorderAlive = isDaemonAlive(),
+                    )
+                ) return@runCatching
                 val state = AdbShell.adbdState()
                 val streak = AdbShell.observeAdbd()
                 val look = "early adbd check (${trigger.label}${if (confirming) ", confirming look" else ""}): adbd=$state, " +
@@ -1048,10 +1056,9 @@ class DaemonKeepAliveService : Service() {
                 val revival = AdbShell.reviveAdbdIfStopped(applicationContext, "early check (${trigger.label})", mayEnable = usesAdb())
                 TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}) revival decision: $revival")
                 if (!confirming && AdbdEarlyCheckPolicy.needsConfirmingLook(state, streak)) {
-                    watchdogHandler.postDelayed(
-                        { requestEarlyAdbdCheck(trigger, confirming = true) },
-                        AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS,
-                    )
+                    pendingConfirmTrigger = trigger
+                    watchdogHandler.removeCallbacks(earlyConfirmRunnable)
+                    watchdogHandler.postDelayed(earlyConfirmRunnable, AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS)
                 }
             }.onFailure { AppLogger.w(TAG, "keep-alive: early adbd check (${trigger.label}) failed: ${it.javaClass.simpleName}: ${it.message}") }
         }.apply { isDaemon = true; name = "cv-early-adbd-check" }.start()
@@ -1228,15 +1235,16 @@ class DaemonKeepAliveService : Service() {
                 RecoveryStep.CONNECT -> Unit
             }
             val startedAt = SystemClock.elapsedRealtime()
+            val attemptRefused = java.util.concurrent.atomic.AtomicBoolean(false)
             val outcome = try {
-                launchDaemonBounded(noWirelessDebuggingEnable = switchFree)
+                launchDaemonBounded(noWirelessDebuggingEnable = switchFree, refused = attemptRefused)
             } finally {
                 // ALWAYS release, even if the bounded launch threw. The gate expiring is the safety net;
                 // this is the normal path, and leaving it to the net would cost a whole stuck window.
                 rewarmGate.leave()
             }
             val ok = outcome == LaunchOutcome.CONNECTED
-            if (!ok && !viaOpenPort && AdbShell.wirelessDebuggingRefusedSince(startedAt)) {
+            if (!ok && !viaOpenPort && attemptRefused.get()) {
                 refusalLatch.onRefused(WifiIdentity.of(applicationContext), linkChanges.generation)
                 val line = "keep-alive: Android refused Wireless debugging on this network; not retrying until the network changes or you switch it on"
                 AppLogger.w(TAG, line)
@@ -1333,14 +1341,18 @@ class DaemonKeepAliveService : Service() {
      * release the lock. Without that drop the abandoned thread keeps
      * `heavyOperationLock` and every later attempt piles up behind it — bounded, but never succeeding.
      */
-    private fun launchDaemonBounded(noWirelessDebuggingEnable: Boolean = false): LaunchOutcome {
+    private fun launchDaemonBounded(noWirelessDebuggingEnable: Boolean = false, refused: java.util.concurrent.atomic.AtomicBoolean? = null): LaunchOutcome {
         val ok = java.util.concurrent.atomic.AtomicBoolean(false)
         val worker = Thread {
             ok.set(
                 runCatching {
                     // The flag is thread-scoped, so it is set on the thread that actually launches.
-                    if (noWirelessDebuggingEnable) AdbShell.withoutEnablingWirelessDebugging { RecorderBackend.ensureRunning(applicationContext) }
-                    else RecorderBackend.ensureRunning(applicationContext)
+                    val run = {
+                        if (noWirelessDebuggingEnable) AdbShell.withoutEnablingWirelessDebugging { RecorderBackend.ensureRunning(applicationContext) }
+                        else RecorderBackend.ensureRunning(applicationContext)
+                    }
+                    // Only a refusal seen on this launch thread is ours; the flag is set by the connect path (audit #14).
+                    if (refused != null) com.baba.callvault.integrations.adb.RefusalCapture.around(refused, run) else run()
                 }
                     .onFailure { AppLogger.w(TAG, "keep-alive relaunch failed: ${it.message}") }
                     .getOrDefault(false)

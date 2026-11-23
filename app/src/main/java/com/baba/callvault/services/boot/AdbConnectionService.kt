@@ -85,7 +85,10 @@ class AdbConnectionService : Service() {
                 // Wi-Fi is often still associating this soon after boot, and its join relaunches the recorder by itself
                 // (C48): no alert for NO_WIFI inside the grace. The keep-alive tick posts it if the recorder is still down
                 // when the grace is over (audit #13, C48c). Any other reason alerts at once, as before.
-                val reason = BootDownReason.of(com.baba.callvault.integrations.adb.WifiState.of(applicationContext))
+                val reason = BootDownReason.of(
+                    com.baba.callvault.integrations.adb.WifiState.of(applicationContext),
+                    shizukuMode = runCatching { com.baba.callvault.data.AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false),
+                )
                 val sinceBoot = android.os.SystemClock.elapsedRealtime() - bootCompletedAtMs
                 when (BootAlertPolicy.decide(reason, sinceBoot)) {
                     BootAlertPolicy.Action.POST -> {
