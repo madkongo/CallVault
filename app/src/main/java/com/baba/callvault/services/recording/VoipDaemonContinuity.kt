@@ -80,8 +80,8 @@ object VoipDaemonContinuity {
         val daemonDied: Boolean, val farHeard: Boolean, val recordedMs: Long?, val diedAfterStartMs: Long?,
         /** The encoded file's own length when it was measured (only after a death), the evidence behind the verdict. */
         val encodedMs: Long? = null,
-        /** A death was noted but the file could not be measured: neither "stopped early" nor healthy is claimed. */
-        val lengthUnknown: Boolean = false,
+        /** The start host itself answered the far-side question (true or false): the far side is not a guess. */
+        val farMeasured: Boolean = false,
     )
 
     /**
@@ -119,17 +119,23 @@ object VoipDaemonContinuity {
         readEncodedMs: () -> Long? = { null },
     ): EndVerdict {
         if (diedAtMs == null) {
-            val far = if (startHostIsCurrent) readFarHeard() ?: true else true
-            return EndVerdict(false, far, wallRecordedMs, null)
+            val asked = if (startHostIsCurrent) readFarHeard() else null
+            return EndVerdict(false, asked ?: true, wallRecordedMs, null, farMeasured = asked != null)
         }
-        // A death was noted. The file decides whether it cost audio (audit #6): measured only now, so a healthy call
-        // pays nothing. The death time against the end stamp is the fallback when the file cannot be measured.
+        // A death was noted. "Stopped early" needs BOTH: the death more than [END_GRACE_MS] before the first sign of the
+        // end (OnePlus kills the recorder at hang-up, which must never read as early), AND, when the file can be
+        // measured (read only now, so a healthy call pays nothing), the file short of the call's length up to that sign.
+        // The wall clock is taken after the end debounce, so the call length is capped by [endSeenAtMs] - start. A
+        // complete file is never "stopped early". A file that cannot be measured (AAC/MP4 with no moov after a SIGKILL)
+        // leaves the death time alone to decide, as before.
+        val deathBeforeEnd = diedAtMs < endSeenAtMs - END_GRACE_MS
         val encoded = readEncodedMs()?.takeIf { it > 0L }
-        // The file cannot be measured: no claim either way (neither "stopped early" nor healthy), no warning.
-        if (encoded == null || wallRecordedMs == null) return EndVerdict(false, true, wallRecordedMs, null, null, lengthUnknown = true)
-        if (encoded >= wallRecordedMs - FILE_SHORT_TOLERANCE_MS) return EndVerdict(false, true, wallRecordedMs, null, encoded)
+        val callLengthMs = listOfNotNull(wallRecordedMs, startedAtMs?.let { endSeenAtMs - it }).minOrNull()
+        val fileShort = if (encoded != null && callLengthMs != null) encoded < callLengthMs - FILE_SHORT_TOLERANCE_MS else true
+        if (!(deathBeforeEnd && fileShort)) return EndVerdict(false, true, wallRecordedMs, null, encoded)
         val afterStart = startedAtMs?.let { (diedAtMs - it).coerceAtLeast(0L) }
-        return EndVerdict(true, true, encoded, afterStart, encoded)
+        val recorded = encoded ?: (afterStart?.let { minOf(it, wallRecordedMs ?: it) } ?: wallRecordedMs)
+        return EndVerdict(true, true, recorded, afterStart, encoded)
     }
 
     /**

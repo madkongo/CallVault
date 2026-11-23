@@ -145,10 +145,25 @@ class VoipDaemonContinuityTest {
     // Audit #6 (C32 grace): the file's own length decides "stopped early"; the death time only supports it.
 
     @Test
-    fun `a death inside the grace window with a file far shorter than the call is a died recording`() {
-        val v = verdict(died = 111_000L - grace + 1, ended = 111_000L, encoded = 60_000L)
-        assertTrue("a cut file is never labelled healthy", v.daemonDied)
-        assertEquals("the length is the file's, not the wall clock", 60_000L, v.recordedMs)
+    fun `a death inside the grace window is the kill at hang-up and never stopped early, whatever the file says`() {
+        val v = verdict(died = 111_000L - grace + 1, ended = 111_000L, encoded = 108_000L)
+        assertFalse(v.daemonDied)
+        assertEquals(110_165L, v.recordedMs)
+    }
+
+    @Test
+    fun `the wall clock taken after the end debounce does not make a complete file look short`() {
+        // endSeen - start = 110_000, the wall clock ran 2.5 s on (end debounce + stop): the file is 109_800 long.
+        val v = verdict(died = 28_500L, ended = 111_000L, wall = 112_500L, encoded = 109_800L)
+        assertFalse("a complete file is never stopped early", v.daemonDied)
+    }
+
+    @Test
+    fun `a paused call is judged against its audio time, not the elapsed time`() {
+        val short = verdict(died = 28_500L, ended = 111_000L, wall = 60_000L, encoded = 40_000L)
+        assertTrue(short.daemonDied)
+        val whole = verdict(died = 28_500L, ended = 111_000L, wall = 60_000L, encoded = 59_000L)
+        assertFalse(whole.daemonDied)
     }
 
     @Test
@@ -173,21 +188,11 @@ class VoipDaemonContinuityTest {
     }
 
     @Test
-    fun `an unreadable or zero file length after a death is unknown, neither stopped early nor healthy`() {
+    fun `an unreadable or zero file length falls back to the grace rule`() {
         for (enc in listOf(null, 0L)) {
-            val v = verdict(died = 28_500L, ended = 111_000L, encoded = enc)
-            assertFalse("no stopped-early claim", v.daemonDied)
-            assertTrue("the user is not warned", v.farHeard)
-            assertTrue("it says it does not know", v.lengthUnknown)
-            assertEquals(110_165L, v.recordedMs)
+            assertTrue("a death well before the end warns", verdict(died = 28_500L, ended = 111_000L, encoded = enc).daemonDied)
+            assertFalse("a death in the grace window does not", verdict(died = 111_000L - grace + 1, ended = 111_000L, encoded = enc).daemonDied)
         }
-        assertTrue(verdict(died = 111_000L - grace + 1, ended = 111_000L, encoded = null).lengthUnknown)
-    }
-
-    @Test
-    fun `a measured file is never unknown and no death is never unknown`() {
-        assertFalse(verdict(died = 28_500L, ended = 111_000L, encoded = 27_000L).lengthUnknown)
-        assertFalse(verdict(died = null, ended = 111_000L).lengthUnknown)
     }
 
     @Test
@@ -364,5 +369,14 @@ class VoipDaemonContinuityTest {
     fun `no recorder held now is lost, and no remembered start never invents a swap`() {
         assertTrue(VoipDaemonContinuity.recorderLost(FakeBinder(), null, pingAlive = false))
         assertFalse(VoipDaemonContinuity.recorderLost(null, FakeBinder(), pingAlive = true))
+    }
+
+    @Test
+    fun `the far side counts as measured only when the start host itself answered`() {
+        assertTrue(verdict(died = null, ended = 111_000L, far = { true }).farMeasured)
+        assertTrue(verdict(died = null, ended = 111_000L, far = { false }).farMeasured)
+        assertFalse("no answer", verdict(died = null, ended = 111_000L, far = { null }).farMeasured)
+        assertFalse("another host", verdict(died = null, ended = 111_000L, hostCurrent = false, far = { true }).farMeasured)
+        assertFalse("a death", verdict(died = 28_500L, ended = 111_000L, far = { true }, encoded = 20_000L).farMeasured)
     }
 }
