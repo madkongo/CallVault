@@ -38,7 +38,19 @@ class JoinToggleMarker(context: Context) {
     fun ageMs(nowMs: Long): Long? = beganAtMs()?.let { nowMs - it }
 
     /** True when the switch must be treated as the USER's: a toggle is pending and the switch was not ours before it. */
-    fun treatsSwitchAsUsers(): Boolean = treatsAsUsers(isPending(), priorEnabledByUs())
+    fun treatsSwitchAsUsers(): Boolean = treatsAsUsers(isPending(), priorEnabledByUs()) || prefs.getBoolean(KEY_HOLD_AS_USERS, false)
+
+    /**
+     * A stale marker whose prior was not ours is resolved without writing, but nobody knows who owns the switch now: it is
+     * kept as the user's (commit(), so a kill cannot lose it) until the switch observer sees a real change ([releaseHold]).
+     * Otherwise the next enable could claim the user's switch and a later release turn it off (#30).
+     */
+    fun holdAsUsers(): Boolean = prefs.edit().putBoolean(KEY_HOLD_AS_USERS, true).commit()
+
+    /** A real change of the switch (not ours) settles who owns it. A lost write only keeps the hold longer, the safe side. */
+    fun releaseHold() {
+        if (prefs.getBoolean(KEY_HOLD_AS_USERS, false)) prefs.edit().remove(KEY_HOLD_AS_USERS).apply()
+    }
 
     /**
      * Durable before the first write. False when it could not be persisted: the toggle must not start then.
@@ -58,6 +70,7 @@ class JoinToggleMarker(context: Context) {
         fun priorToStore(alreadyPending: Boolean, storedPrior: Boolean, currentOurs: Boolean): Boolean =
             if (alreadyPending) storedPrior else currentOurs
 
+        private const val KEY_HOLD_AS_USERS = "hold_as_users"
         private const val KEY_BEGAN_AT = "began_at_ms"
         private const val FILE = "cv_join_toggle"
         private const val KEY_PENDING = "pending"

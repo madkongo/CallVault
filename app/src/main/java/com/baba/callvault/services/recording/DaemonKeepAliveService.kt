@@ -199,8 +199,8 @@ class DaemonKeepAliveService : Service() {
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
             if (alive && usesAdb()) syncShellUsbRead()
             if (usesAdb()) timelineSnapshot(alive, "tick")
-            // Another mode writes nothing: a pending marker only resolves (stale: ownership restored, switch left alone). Prefs only.
-            else if (com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).isPending()) recoverInterruptedToggle("tick, other mode")
+            // Another mode writes nothing: a pending marker only resolves (stale: ownership restored, switch left alone), on the timeline thread, never committing on main.
+            else if (com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).isPending()) timelineSnapshot(alive, "tick", writeSnapshot = false)
             healSharedNotice()
             // A disarm that waited for a call (audit #15); a cheap flag read when nothing is pending. Looks for no call itself.
             OfflineRecording.runPendingDisarmAsync(applicationContext, "keep-alive tick")
@@ -478,9 +478,9 @@ class DaemonKeepAliveService : Service() {
     }
 
     /** One line of the always-on timeline, off the main thread (it reads several settings). */
-    private fun timelineSnapshot(alive: Boolean, why: String) {
+    private fun timelineSnapshot(alive: Boolean, why: String, writeSnapshot: Boolean = true) {
         Thread {
-            runCatching { TransportTimeline.snapshot(applicationContext, alive, why) }
+            if (writeSnapshot) runCatching { TransportTimeline.snapshot(applicationContext, alive, why) }
             // Rides this existing off-main thread: a pending join-toggle marker is retried at every tick (item 143).
             if (why == "tick") runCatching { recoverInterruptedToggle("tick") }
         }.apply { isDaemon = true; name = "cv-timeline" }.start()
@@ -552,6 +552,8 @@ class DaemonKeepAliveService : Service() {
             // Any switch of Wireless debugging gives adbd a new port, so a port search that failed may run again (#65).
             com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()
             endBackoff("the Wireless debugging switch changed")
+            // A change that is not ours settles who owns the switch after a stale join-toggle marker (review N2).
+            if (!AdbShell.didWeJustSetWirelessDebugging(nowOn)) com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).releaseHold()
             val on = AdbShell.isWirelessDebuggingEnabled(applicationContext)
             TransportTimeline.event(applicationContext, "Wireless debugging switch changed → ${if (on) "on" else "off"}")
             // A switch change: what was read or proven described the old switches. On, the app's own read can no longer

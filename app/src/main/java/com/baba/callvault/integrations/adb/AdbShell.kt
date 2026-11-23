@@ -1448,30 +1448,39 @@ object AdbShell {
      * Never while the revival lock is held elsewhere (it tries again at the next call). Returns a line for the journal, or null.
      */
     fun recoverInterruptedJoinToggle(context: Context, adbMode: Boolean = true): String? = runCatching {
-        val marker = JoinToggleMarker(context)
-        if (!marker.isPending()) return@runCatching null
-        val prefs = AppPreferences(context)
+        if (!JoinToggleMarker(context).isPending()) return@runCatching null
         var line: String? = null
-        reviveLock.withLockIfFree(onBusy = { null }) {
-            val raw = runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull()
-            val userOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()
-            val age = marker.ageMs(System.currentTimeMillis())
-            val action = JoinToggleRecovery.decide(markerPending = true, wdRaw = raw, userTurnedOff = userOff, ageMs = age, adbMode = adbMode)
-            if (action == JoinToggleRecovery.Action.WAIT) return@withLockIfFree null
-            if (action == JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE && !writeWirelessDebuggingOnWithRetries(context.contentResolver)) {
-                line = "an interrupted Wireless debugging toggle could not be switched back on; will try again at the next tick"
-                return@withLockIfFree null // marker stays
-            }
-            val prior = marker.priorEnabledByUs()
-            prefs.setWirelessDebuggingEnabledByUs(prior)
-            marker.clear()
-            val stale = age == null || age !in 0..JoinToggleRecovery.MAX_FRESH_MS
-            line = if (stale) "an interrupted Wireless debugging toggle: marker stale, switch left as the user has it (read=$raw, age=${age}ms, ownership put back to $prior)"
-            else "an interrupted Wireless debugging toggle was repaired ($action; read=$raw, userOff=$userOff, ownership put back to $prior)"
-            null
-        }
+        reviveLock.withLockIfFree(onBusy = { null }) { line = recoverInterruptedJoinToggleLocked(context, adbMode); null }
         line
     }.getOrNull()
+
+    /**
+     * The body of [recoverInterruptedJoinToggle], to be called with [reviveLock] held. The marker is read AGAIN here: two
+     * recoveries (the tick's and the relaunch's) can both pass the cheap look outside, and the second must find the
+     * marker the first cleared and do nothing, not read it as stale and re-record our switch as the user's (review N1).
+     */
+    internal fun recoverInterruptedJoinToggleLocked(context: Context, adbMode: Boolean): String? {
+        val marker = JoinToggleMarker(context)
+        if (!marker.isPending()) return null
+        val prefs = AppPreferences(context)
+        val raw = runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull()
+        val userOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()
+        val age = marker.ageMs(System.currentTimeMillis())
+        val action = JoinToggleRecovery.decide(markerPending = true, wdRaw = raw, userTurnedOff = userOff, ageMs = age, adbMode = adbMode)
+        if (action == JoinToggleRecovery.Action.WAIT) return null
+        if (action == JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE && !writeWirelessDebuggingOnWithRetries(context.contentResolver)) {
+            return "an interrupted Wireless debugging toggle could not be switched back on; will try again at the next tick" // marker stays
+        }
+        val prior = marker.priorEnabledByUs()
+        val stale = age == null || age !in 0..JoinToggleRecovery.MAX_FRESH_MS
+        // A stale marker whose prior was not ours: who owns the switch now is unknown, so it stays the user's until the
+        // switch observer next sees a real change (review N2). Persisted before the marker is cleared.
+        if (stale && !prior) marker.holdAsUsers()
+        prefs.setWirelessDebuggingEnabledByUs(prior)
+        marker.clear()
+        return if (stale) "an interrupted Wireless debugging toggle: marker stale, switch left as the user has it (read=$raw, age=${age}ms, ownership put back to $prior${if (!prior) ", kept as the user's until the switch next changes" else ""})"
+        else "an interrupted Wireless debugging toggle was repaired ($action; read=$raw, userOff=$userOff, ownership put back to $prior)"
+    }
 
     private fun unmarkOwnWirelessDebuggingWrite(value: Int) {
         if (ownWdWriteValue == value) ownWdWriteAtMs = -OWN_WRITE_WINDOW_MS
