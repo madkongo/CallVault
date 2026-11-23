@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">Cela ressemble à votre enregistrement renommé</string>
     <string name="forgotten_attach_text">Rattacher sa transcription et ses notes au fichier renommé ?</string>
     <string name="forgotten_attach_action">Rattacher</string>
+    <string name="forgotten_attach_card">Une transcription d\'un enregistrement renommé appartient peut-être ici.</string>
+    <string name="forgotten_attach_decline">Non</string>
 </resources>

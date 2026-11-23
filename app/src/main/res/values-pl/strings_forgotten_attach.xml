@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">To wygląda na Twoje nagranie ze zmienioną nazwą</string>
     <string name="forgotten_attach_text">Dołączyć jego transkrypcję i notatki do pliku?</string>
     <string name="forgotten_attach_action">Dołącz</string>
+    <string name="forgotten_attach_card">Transkrypcja zmienionego nagrania może należeć tutaj.</string>
+    <string name="forgotten_attach_decline">Nie</string>
 </resources>

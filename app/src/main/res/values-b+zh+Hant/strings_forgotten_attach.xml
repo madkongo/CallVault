@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">這看起來是你重新命名過的錄音</string>
     <string name="forgotten_attach_text">要把它的逐字稿和筆記附加到改名後的檔案嗎？</string>
     <string name="forgotten_attach_action">附加</string>
+    <string name="forgotten_attach_card">某個已改名錄音的逐字稿可能屬於這裡。</string>
+    <string name="forgotten_attach_decline">不要</string>
 </resources>

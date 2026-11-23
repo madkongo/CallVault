@@ -77,11 +77,42 @@ class ForgottenOfferTest {
     }
 
     @Test
-    fun `a pair is offered once, and a declined one is never offered again`() = runBlocking {
+    fun `a pair is notified once`() = runBlocking {
+        org.robolectric.Shadows.shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val matches = ForgottenRecordings.offerCandidates(context, listOf(row(fresh)))
 
         assertEquals(1, ForgottenAttachNotifier.offer(context, matches))
         assertEquals(0, ForgottenAttachNotifier.offer(context, matches))
+    }
+
+    @Test
+    fun `without the notification permission nothing counts as offered, so it is offered once the permission is there`() = runBlocking {
+        val app = context as android.app.Application
+        org.robolectric.Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        val matches = ForgottenRecordings.offerCandidates(context, listOf(row(fresh)))
+        assertEquals("not posted, so not offered", 0, ForgottenAttachNotifier.offer(context, matches))
+
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+
+        assertEquals(1, ForgottenAttachNotifier.offer(context, matches))
+    }
+
+    @Test
+    fun `the offer is also there in the app, with no permission needed, until the user says no`() = runBlocking {
+        RecordingCatalog.recordLocal(context, fresh, android.net.Uri.parse("content://dev/$fresh"), 900L, 5_000L)
+        com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).recordingDao().setFingerprint(fresh, "content://dev/$fresh", print.encode())
+        assertEquals(fresh, ForgottenRecordings.pendingFor(context, fresh)?.to?.name)
+
+        val match = ForgottenRecordings.pendingFor(context, fresh)!!
+        ForgottenRecordings.decline(context, match.forgotten.key, fresh)
+
+        assertNull("a declined pair is never shown again", ForgottenRecordings.pendingFor(context, fresh))
+        assertTrue("and not offered by notification either", ForgottenAttachNotifier.offer(context, listOf(match)) == 0)
+    }
+
+    @Test
+    fun `the app offer is only for the file it is about`() = runBlocking {
+        assertNull(ForgottenRecordings.pendingFor(context, "somebody-else.ogg"))
     }
 
     @Test

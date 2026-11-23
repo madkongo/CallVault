@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">Похоже на вашу переименованную запись</string>
     <string name="forgotten_attach_text">Прикрепить её расшифровку и заметки к переименованному файлу?</string>
     <string name="forgotten_attach_action">Прикрепить</string>
+    <string name="forgotten_attach_card">Расшифровка переименованной записи, возможно, относится сюда.</string>
+    <string name="forgotten_attach_decline">Нет</string>
 </resources>

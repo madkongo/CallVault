@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">Bu, yeniden adlandırdığınız kayda benziyor</string>
     <string name="forgotten_attach_text">Dökümü ve notları yeniden adlandırılan dosyaya eklensin mi?</string>
     <string name="forgotten_attach_action">Ekle</string>
+    <string name="forgotten_attach_card">Yeniden adlandırılmış bir kaydın dökümü buraya ait olabilir.</string>
+    <string name="forgotten_attach_decline">Hayır</string>
 </resources>

@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">Sembra la tua registrazione rinominata</string>
     <string name="forgotten_attach_text">Allegare la sua trascrizione e le note al file rinominato?</string>
     <string name="forgotten_attach_action">Allega</string>
+    <string name="forgotten_attach_card">La trascrizione di una registrazione rinominata potrebbe appartenere a questa.</string>
+    <string name="forgotten_attach_decline">No</string>
 </resources>

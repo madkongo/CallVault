@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">这看起来是你重命名过的录音</string>
     <string name="forgotten_attach_text">要把它的转写和笔记附加到改名后的文件吗？</string>
     <string name="forgotten_attach_action">附加</string>
+    <string name="forgotten_attach_card">某个已改名录音的转写可能属于这里。</string>
+    <string name="forgotten_attach_decline">不要</string>
 </resources>

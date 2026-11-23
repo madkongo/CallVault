@@ -110,7 +110,30 @@ object ForgottenRecordings {
             Listed(it.displayName, it.localUri!!, it.localSizeBytes ?: 0L, FileFingerprint.parse(it.fingerprint)?.modifiedMs ?: it.lastModified)
         }
         return ForgottenMatcher.match(records, files) { FileFingerprint.parse(byUri[it.uri]?.fingerprint) }
+            .filterNot { isDeclined(context, it) }
     }
+
+    private const val DECLINED_FILE = "cv_forgotten_declined"
+
+    private fun declinedPrefs(context: Context) = context.applicationContext.getSharedPreferences(DECLINED_FILE, Context.MODE_PRIVATE)
+
+    private fun pairKey(key: String, to: String) = "$key|$to"
+
+    /**
+     * The offer that is waiting for the file [name], for the app to show on that recording (so it works without notification
+     * permission), or null. A pair the user declined is never offered again; ignoring or swiping a notification is not a "no".
+     */
+    suspend fun pendingFor(context: Context, name: String): ForgottenMatcher.Match? =
+        offerCandidates(context, RecordingCatalog.all(context)).firstOrNull { it.to.name == name }
+
+    /** The user's explicit "No": this pair is never offered again, by notification or in the app. Committed. */
+    fun decline(context: Context, key: String, to: String) {
+        declinedPrefs(context).edit().putLong(pairKey(key, to), System.currentTimeMillis()).commit()
+        journal(context, "the user declined to attach a forgotten call's data to a file")
+    }
+
+    private fun isDeclined(context: Context, m: ForgottenMatcher.Match) =
+        declinedPrefs(context).contains(pairKey(m.forgotten.key, m.to.name))
 
     /** One line for the debug report: how many forgotten calls' data is being kept (the user's data, never deleted). */
     fun reportLine(context: Context): String? {

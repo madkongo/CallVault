@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">Ez úgy néz ki, mint az átnevezett felvétele</string>
     <string name="forgotten_attach_text">Csatolja az átiratot és a jegyzeteket az átnevezett fájlhoz?</string>
     <string name="forgotten_attach_action">Csatolás</string>
+    <string name="forgotten_attach_card">Egy átnevezett felvétel átirata ide tartozhat.</string>
+    <string name="forgotten_attach_decline">Nem</string>
 </resources>

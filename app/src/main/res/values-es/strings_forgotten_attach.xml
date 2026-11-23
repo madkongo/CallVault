@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">Parece su grabación con otro nombre</string>
     <string name="forgotten_attach_text">¿Adjuntar su transcripción y notas al archivo renombrado?</string>
     <string name="forgotten_attach_action">Adjuntar</string>
+    <string name="forgotten_attach_card">Una transcripción de una grabación renombrada puede pertenecer aquí.</string>
+    <string name="forgotten_attach_decline">No</string>
 </resources>

@@ -4,4 +4,6 @@
     <string name="forgotten_attach_title">Das sieht nach Ihrer umbenannten Aufnahme aus</string>
     <string name="forgotten_attach_text">Transkript und Notizen an die umbenannte Datei anhängen?</string>
     <string name="forgotten_attach_action">Anhängen</string>
+    <string name="forgotten_attach_card">Ein Transkript einer umbenannten Aufnahme gehört vielleicht hierher.</string>
+    <string name="forgotten_attach_decline">Nein</string>
 </resources>
