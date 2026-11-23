@@ -146,6 +146,26 @@ class MicOpHealRunnerTest {
     }
 
     @Test
+    fun a_respawn_held_off_by_the_backoff_is_not_attempted_and_says_so() {
+        val p = Ports()
+        val r = MicOpHealRunner(p).run(false, true, respawnBlockedForMs = 15 * 60_000L)
+        assertEquals(FailureKind.RESPAWN_BACKING_OFF, r.failure)
+        assertFalse("respawn" in p.calls)
+        assertFalse(r.respawnAttempted)
+        assertFalse(MicOpHealPolicy.staysPending(FailureKind.RESPAWN_BACKING_OFF))
+    }
+
+    @Test
+    fun an_attempt_is_reported_whatever_its_outcome_but_an_unsupported_call_is_not_one() {
+        for (kind in listOf(RespawnOutcome.Kind.ARRIVED, RespawnOutcome.Kind.TIMED_OUT, RespawnOutcome.Kind.REFUSED)) {
+            val p = Ports().apply { respawnOutcome = RespawnOutcome(kind, "x") }
+            assertTrue(kind.name, MicOpHealRunner(p).run(false, true).respawnAttempted)
+        }
+        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED) }
+        assertFalse(MicOpHealRunner(p).run(false, true).respawnAttempted)
+    }
+
+    @Test
     fun shizuku_mode_replaces_the_recorder_after_the_release_as_before() {
         val p = Ports().apply { clearedBy += "shizuku" }
         val r = MicOpHealRunner(p).run(shizuku = true, canRelaunch = true)

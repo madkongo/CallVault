@@ -48,31 +48,39 @@ data class HealResult(
     val failure: FailureKind? = null,
     val message: String? = null,
     val replacedProcess: Boolean = false,
+    val respawnAttempted: Boolean = false,
 ) {
     enum class Outcome { CLEARED, CALL_STARTED, FAILED }
 }
 
 /** Runs the steps of [MicOpHealPolicy.nextStep] against [MicOpHealPorts], re-checking for a call before each one. */
 internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
+    /** Whether this run really asked for a successor; read into every result. */
+    private var attempted = false
 
-    fun run(shizuku: Boolean, canRelaunch: Boolean): HealResult {
+    fun run(shizuku: Boolean, canRelaunch: Boolean, respawnBlockedForMs: Long = 0L): HealResult {
         val tried = mutableSetOf<Step>()
         var cause: StuckCause? = null
         var report: StrayReleaseReport? = null
         var respawnAvailable = !shizuku
         var replaced = false
         var lastDetail = ""
+        attempted = false
 
         while (true) {
             // Asked before every step: a call can begin at any moment, and ending the recorder then would end it.
             if (ports.callActive()) {
                 ports.log("a call is active; not touching the recorder")
-                return HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced)
+                return HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced, respawnAttempted = attempted)
             }
             val step = MicOpHealPolicy.nextStep(shizuku, tried, cause, respawnAvailable, canRelaunch)
             ports.log("next step: $step")
             if (step == Step.GIVE_UP) return giveUp(shizuku, canRelaunch, tried, cause, report, respawnAvailable, replaced, lastDetail)
             tried += step
+            if (step == Step.SELF_RESPAWN && respawnBlockedForMs > 0) {
+                ports.log("respawn held off by the backoff for another ${respawnBlockedForMs / 60_000} min")
+                return failed(FailureKind.RESPAWN_BACKING_OFF, "${respawnBlockedForMs / 60_000} min left", replaced)
+            }
 
             when (step) {
                 Step.RELEASE_IN_PLACE -> {
@@ -84,7 +92,7 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
                         ports.log("release in place: ${report.describe()} → cause ${report.cause()}")
                         report.refusedBecause?.let { why ->
                             // A running recording is a call; anything else (a held handoff record, a VoIP session) is the recorder being busy.
-                            return if (why.contains("recording is running")) HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced)
+                            return if (why.contains("recording is running")) HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced, respawnAttempted = attempted)
                             else failed(FailureKind.RECORDER_BUSY, why, replaced)
                         }
                         cause = report.cause()
@@ -92,6 +100,7 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
                 }
                 Step.SELF_RESPAWN -> {
                     val out = ports.respawn()
+                    if (out.kind != RespawnOutcome.Kind.UNSUPPORTED) attempted = true
                     ports.log("respawn: ${out.kind} ${out.detail}")
                     when (out.kind) {
                         RespawnOutcome.Kind.UNSUPPORTED -> { respawnAvailable = false; continue }
@@ -118,7 +127,7 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
             val held = ports.heldOps()
             ports.log("after $step: ${held?.let { if (it.isEmpty()) "the microphone op is clear" else "${it.size} microphone op(s) still running (since ${it.joinToString()})" } ?: "the microphone op could not be read"}")
             if (held == null) return failed(FailureKind.MIC_OP_UNREADABLE, "after $step", replaced)
-            if (held.isEmpty()) return HealResult(HealResult.Outcome.CLEARED, clearedBy = step, replacedProcess = replaced)
+            if (held.isEmpty()) return HealResult(HealResult.Outcome.CLEARED, clearedBy = step, replacedProcess = replaced, respawnAttempted = attempted)
         }
     }
 
@@ -149,5 +158,5 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
     }
 
     private fun failed(kind: FailureKind, detail: String, replaced: Boolean): HealResult =
-        HealResult(HealResult.Outcome.FAILED, failure = kind, message = MicOpHealPolicy.userMessage(kind, detail), replacedProcess = replaced)
+        HealResult(HealResult.Outcome.FAILED, failure = kind, message = MicOpHealPolicy.userMessage(kind, detail), replacedProcess = replaced, respawnAttempted = attempted)
 }

@@ -55,6 +55,9 @@ object MicOpAutoHeal {
     @Volatile
     private var lastHealAtMs: Long? = null
 
+    /** Holds a respawn off after any attempt (10 min, doubling to 2 h on failures). */
+    private val respawnBackoff = RespawnBackoff()
+
     /** One check at a time: a carrier and a VoIP recording ending together need one look, not two. */
     private val scheduled = AtomicBoolean(false)
 
@@ -135,7 +138,10 @@ object MicOpAutoHeal {
         }
         record(context, "microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])")
 
-        val result = MicOpHealRunner(RealPorts(context, shizuku)).run(shizuku, canRelaunch)
+        val result = MicOpHealRunner(RealPorts(context, shizuku)).run(
+            shizuku, canRelaunch, respawnBlockedForMs = respawnBackoff.remainingMs(SystemClock.elapsedRealtime()),
+        )
+        if (result.respawnAttempted) respawnBackoff.noteAttempt(SystemClock.elapsedRealtime(), cleared = result.outcome == HealResult.Outcome.CLEARED)
         if (result.replacedProcess) lastHealAtMs = SystemClock.elapsedRealtime()
         when (result.outcome) {
             HealResult.Outcome.CLEARED -> {
