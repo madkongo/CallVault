@@ -319,7 +319,7 @@ object HandoffReceiver {
         stopFlag = flag
         val pipe = ParcelFileDescriptor.createPipe() // [0]=read, [1]=write
         val readPfd = pipe[0]
-        val writeFd = pipe[1].detachFd()             // ownership → native (it close()s = EOF)
+        val writeFd = pipe[1].detachFd()             // ownership → native (closes on a clean stop); else HandoffPipeOwner (EOF either way)
         AppLogger.i(T, "handoff capture → SAF fd (pipe writeFd=$writeFd frameSize=${geometry.frameSize} rate=${geometry.sampleRate} ch=${geometry.channels})")
 
         captureStartedAtMs = System.currentTimeMillis()
@@ -376,6 +376,22 @@ object HandoffReceiver {
         writeFd: Int,
         flag: ByteBuffer,
     ) {
+        val pipe = HandoffPipeOwner(writeFd) { ParcelFileDescriptor.adoptFd(it).close() }
+        try {
+            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe)
+        } finally {
+            // The single close of the write end (review C116), whichever way the loop ended, an exception included.
+            pipe.close()
+        }
+    }
+
+    private fun drainAndRebuild(
+        firstCblkFd: Int,
+        firstGeometry: HandoffGeometry,
+        writeFd: Int,
+        flag: ByteBuffer,
+        pipe: HandoffPipeOwner,
+    ) {
         var cblkFdNum = firstCblkFd
         var geometry = firstGeometry
         var rearms = 0
@@ -383,13 +399,16 @@ object HandoffReceiver {
         val stats = ByteBuffer.allocateDirect(AudioHandoffNative.STATS_BYTES).order(ByteOrder.nativeOrder())
 
         while (true) {
+            // A drain that returns before it fills the stats (a failed mmap) must not be read as the last segment's numbers.
+            for (i in 0 until AudioHandoffNative.STATS_BYTES step Long.SIZE_BYTES) stats.putLong(i, 0L)
             val code = runCatching {
                 AudioHandoffNative.nativeDrainToPipe(
                     cblkFdNum, geometry.cblkSize, geometry.wrapFrames, geometry.dataOff,
                     geometry.frameSize, HandoffGeometry.GUARD_FRAMES, writeFd, flag, MAX_SECONDS,
-                    // Hold the pipe open only while a rebuild is still permitted; once the budget is
-                    // spent an abnormal exit really is the end and the encoder must see EOF.
-                    rearms < MAX_REARMS,
+                    // Always keep it open on an abnormal exit: native closes it only on a clean stop, and every other
+                    // end is closed once by [pipe]. Passing false on the last rebuild had native close it and then
+                    // Kotlin close the same number again (review C116).
+                    true,
                     stats,
                 )
             }.onFailure {
@@ -410,8 +429,11 @@ object HandoffReceiver {
             }
             if (exit.isClean) {
                 AppLogger.i(T, "handoff drain ended: ${exit.label}")
+                pipe.nativeClosedIt() // native closed the write end on this clean stop
                 return
             }
+            // A segment that ran healthily gives its rebuilds back (review C116); a drain that threw has no numbers.
+            if (code != null) rearms = HandoffEarlyEnd.rearmsAfterSegment(rearms, s.elapsedMs)
 
             // Abnormal. Say so in the app's own log — the native side's identical message goes only to
             // logcat, whose ring rotates long before a user exports a report.
@@ -430,13 +452,11 @@ object HandoffReceiver {
                 // engine — for the rest of the call. That is how a 710-second call came back as 1.06
                 // seconds with nothing amiss on screen.
                 captureEndedForGood(exit.label, outcome, rearms)
-                closePipe(writeFd)
                 return
             }
             // A stop that landed while we were between drains: not a failure, just the end.
             if (outcome == HandoffEarlyEnd.Outcome.STOP_REQUESTED) {
                 AppLogger.i(T, "stop requested during rebuild — ending normally")
-                closePipe(writeFd)
                 return
             }
 
@@ -446,7 +466,6 @@ object HandoffReceiver {
             if (next == null) {
                 AppLogger.e(T, "capture rebuild failed — the recording ends here")
                 captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
-                closePipe(writeFd)
                 return
             }
             // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
@@ -554,17 +573,6 @@ object HandoffReceiver {
             rearmed.clear()
             awaitingRearm = false
         }
-    }
-
-    /**
-     * Closes the pipe's write end, which is what tells the encoder to finalise the container.
-     *
-     * Native owns the fd while it is draining and closes it on a clean stop; when it is told to keep it
-     * open for a rebuild that never comes, closing falls to us or the encoder waits forever.
-     */
-    private fun closePipe(writeFd: Int) {
-        runCatching { ParcelFileDescriptor.adoptFd(writeFd).close() }
-            .onFailure { AppLogger.w(T, "closing the capture pipe failed: ${it.message}") }
     }
 
     /**
