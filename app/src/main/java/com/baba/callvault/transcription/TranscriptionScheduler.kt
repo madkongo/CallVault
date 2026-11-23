@@ -24,6 +24,8 @@ import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.utils.AppLogger
 import java.util.Calendar
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
 /**
@@ -51,6 +53,9 @@ object TranscriptionScheduler {
 
     /** Unique name for the one-time retry a periodic sweep asks for instead of returning retry (review N36). */
     const val SWEEP_RETRY_WORK_NAME = "cv_transcription_sweep_retry"
+
+    /** Unique-name prefix of a run parked because mobile data is not allowed; its key follows (audit #16). */
+    const val PARKED_WORK_PREFIX = "cv_transcription_parked:"
 
     /** On every transcription request, so a stop (and the pill) can reach all of them whatever their unique name. */
     const val TAG_RUN = "cv_transcription_run"
@@ -258,6 +263,8 @@ object TranscriptionScheduler {
         workManager.cancelUniqueWork(SWEEP_RETRY_WORK_NAME)
         // Every other transcription request too (each after-call run is its own unique work, C124).
         workManager.cancelAllWorkByTag(TAG_RUN)
+        // Parked runs are cancelled with the rest; forgotten too, or the next switch would revive what was stopped.
+        TranscriptionParking.all(context).forEach { TranscriptionParking.clear(context, it.key) }
         apply(context)
 
         // The cancelled worker cannot be trusted to reset the row it was working on — whisper sits in
@@ -305,6 +312,61 @@ object TranscriptionScheduler {
             ExistingWorkPolicy.KEEP,
             request,
         )
+    }
+
+    /**
+     * Holds a run back until Wi-Fi (audit #16): it is remembered, and queued as one-time work whose network rule is the
+     * current one, so it starts the moment an allowed network is there instead of on a back-off up to 5 h long. Replaces
+     * an earlier parking of the same recording.
+     */
+    internal fun parkForMobileData(context: Context, parked: TranscriptionParking.Parked) {
+        TranscriptionParking.park(context, parked)
+        enqueueParked(context, parked)
+        AppLogger.i(TAG, "A cloud run was parked: mobile data is not allowed on this network")
+    }
+
+    private fun enqueueParked(context: Context, parked: TranscriptionParking.Parked) {
+        val prefs = AppPreferences(context)
+        val request = oneTimeRequest(
+            context,
+            parked.displayName,
+            requiresCharging = parked.afterCall && prefs.getTranscriptionRequiresCharging(),
+            language = parked.language,
+            userRequested = parked.userRequested,
+            service = parked.service?.let { TranscriptionService.fromKey(it) },
+            afterCall = parked.afterCall,
+        )
+        WorkManager.getInstance(context)
+            .enqueueUniqueWork(PARKED_WORK_PREFIX + parked.key, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    /**
+     * Queues every parked run again under the CURRENT network rule: with mobile data now allowed they no longer wait for
+     * Wi-Fi (audit #16); with it off they keep waiting. One that is running this moment is left alone. Blocking (reads
+     * WorkManager); returns how many were re-queued.
+     */
+    internal fun releaseParkedNow(context: Context): Int {
+        val workManager = WorkManager.getInstance(context)
+        var requeued = 0
+        TranscriptionParking.all(context).forEach { parked ->
+            val states = runCatching {
+                workManager.getWorkInfosForUniqueWork(PARKED_WORK_PREFIX + parked.key).get().map { it.state }
+            }.getOrDefault(emptyList())
+            if (androidx.work.WorkInfo.State.RUNNING in states) return@forEach
+            enqueueParked(context, parked)
+            requeued++
+        }
+        if (requeued > 0) AppLogger.i(TAG, "Re-queued $requeued parked cloud run(s) under the current network rule")
+        return requeued
+    }
+
+    /** [releaseParkedNow] on the IO dispatcher, for the settings switch. */
+    suspend fun releaseParked(context: Context) {
+        val app = context.applicationContext
+        withContext(Dispatchers.IO) {
+            runCatching { releaseParkedNow(app) }
+                .onFailure { AppLogger.w(TAG, "Could not re-queue the parked cloud runs: ${it.message}") }
+        }
     }
 
     /** The constraints for one run under the current where-to-transcribe settings. */

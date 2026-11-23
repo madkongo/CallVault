@@ -192,7 +192,8 @@ class TranscriptionWorkerPeriodicTest {
                 .build().doWork()
         }
 
-        assertEquals(ListenableWorker.Result.retry(), result)
+        // Not a back-off retry (up to 5 h late once the switch is on again): parked until Wi-Fi, see TranscriptionParkingTest.
+        assertEquals(ListenableWorker.Result.success(), result)
     }
 
     @Test
