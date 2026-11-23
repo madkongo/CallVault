@@ -177,6 +177,9 @@ object HandoffSource {
      * Releases the daemon's own reference to the handed-off track. The app owns the capture after a
      * successful handoff, so this only frees the daemon's now-redundant hold. Idempotent.
      */
+    /** True while the daemon holds a handoff record (a call's capture, or one armed ahead of it). */
+    fun isHolding(): Boolean = heldRecord != null
+
     fun releaseHeld() {
         val rec = heldRecord ?: return
         heldRecord = null

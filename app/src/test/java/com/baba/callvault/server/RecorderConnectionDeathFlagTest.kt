@@ -55,7 +55,7 @@ class RecorderConnectionDeathFlagTest {
         var deathHook = false
         RecorderConnection.onDeath = { deathHook = true }
         try {
-            SuccessorArrival.handle("0123456789abcdef", { true }, { false }, { RecorderConnection.onBinderDied() }, {}, {})
+            SuccessorArrival.handle("0123456789abcdef", { true }, { null }, { RecorderConnection.onBinderDied() }, {}, {})
             assertFalse("no relaunch trigger while the successor is arriving", deathHook)
             assertFalse(RecorderConnection.sawRecorderDie)
         } finally {

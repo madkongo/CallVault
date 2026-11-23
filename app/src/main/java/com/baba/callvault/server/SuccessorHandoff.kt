@@ -36,9 +36,9 @@ internal object SuccessorSpawn {
     private const val SCRIPT = "CLASSPATH=\"\$1\" exec app_process / $FQCN \"\$1\" \"\$2\" \"\$3\" >/dev/null 2>&1 </dev/null"
 
     /** Why a successor must not be started now, or null when it may. */
-    fun refusal(canRespawn: Boolean, isRecording: Boolean, ownApk: String, expectedApk: String?, nonce: String?): String? = when {
+    fun refusal(canRespawn: Boolean, busyReason: String?, ownApk: String, expectedApk: String?, nonce: String?): String? = when {
         !canRespawn -> "this recorder is not a standalone daemon"
-        isRecording -> "a recording is running"
+        busyReason != null -> busyReason
         nonce == null || !NONCE_FORMAT.matches(nonce) -> "the nonce is not valid"
         expectedApk.isNullOrEmpty() -> "the app did not say which apk it runs"
         expectedApk != ownApk -> "this recorder runs from $ownApk but the app is $expectedApk"
@@ -97,10 +97,10 @@ internal object SuccessorArrival {
     fun handle(
         nonce: String?,
         consume: (String?) -> Boolean,
-        currentIsRecording: () -> Boolean,
+        busyReason: () -> String?,
         killOthers: () -> Unit,
         arm: () -> Unit,
-        refuse: () -> Unit,
+        refuse: (String) -> Unit,
     ): Verdict {
         if (nonce == null) {
             arm()
@@ -109,11 +109,14 @@ internal object SuccessorArrival {
         // A nonce that was not consumed (withdrawn after a timeout, expired, the app restarted, an update in between) is a
         // successor nobody is waiting for. Arming it would put two recorders side by side: send it away.
         if (!consume(nonce)) {
-            refuse()
+            refuse("the nonce is not the one asked for")
             return Verdict.REFUSED_NONCE
         }
-        if (runCatching(currentIsRecording).getOrDefault(false)) {
-            refuse()
+        // Asked immediately before the kill, never earlier: a ring, an audio mode change or a handoff can begin at any moment,
+        // and the old recorder may hold a capture that [isRecording] does not show (handoff, a VoIP-only start).
+        val busy = runCatching(busyReason).getOrNull()
+        if (busy != null) {
+            refuse(busy)
             return Verdict.REFUSED_BUSY
         }
         swapping = true
@@ -149,5 +152,17 @@ internal object TimedOutCleanup {
     fun run(cancel: () -> Unit, killLateSuccessor: () -> Unit) {
         runCatching(cancel)
         runCatching(killLateSuccessor)
+    }
+}
+
+/** Why a recorder must not be ended now; shared by the successor refusal and the in-place release. */
+internal object RecorderBusy {
+    const val DUMP_KEY = "recorder_busy"
+
+    fun reason(isRecording: Boolean, handoffHeld: Boolean, voipSession: Boolean): String? = when {
+        isRecording -> "a recording is running"
+        handoffHeld -> "a handoff record is held"
+        voipSession -> "a VoIP session is open"
+        else -> null
     }
 }

@@ -487,6 +487,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
      */
     override fun diagnosticDump(key: String?, arg: String?): String? {
         if (key == null) return null
+        if (key == RecorderBusy.DUMP_KEY) return busyReason().orEmpty()
         if (key == DebugLeakDump.KEY) return DebugLeakDump.handle(key, com.baba.callvault.BuildConfig.DEBUG, ::leakCaptureForTest)
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
         if (key == CALL_EPISODES_DUMP_KEY) return AppStartBinderSender.callEpisodesFact()
@@ -506,6 +507,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         return "leaked session=${record.audioSessionId} recordingState=${record.recordingState} pid=${android.os.Process.myPid()}"
     }
 
+    /** Why this recorder must not be ended or have its captures released now, or null ([RecorderBusy]). */
+    fun busyReason(): String? = RecorderBusy.reason(isRecording(), HandoffSource.isHolding(), lastVoipSession != null)
+
     /** False in the Shizuku-hosted recorder: Shizuku starts and replaces that one, never this process. */
     protected open val canRespawn: Boolean get() = true
 
@@ -514,7 +518,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     var deliveryAuthority: String = RecorderBinderProvider.AUTHORITY
 
     override fun respawnSuccessor(expectedApk: String?, nonce: String?): String {
-        val why = SuccessorSpawn.refusal(canRespawn, isRecording(), apkPath, expectedApk, nonce)
+        val why = SuccessorSpawn.refusal(canRespawn, busyReason(), apkPath, expectedApk, nonce)
         if (why != null) {
             AppLogger.i(TAG, "respawnSuccessor refused: $why")
             return "refused: $why"

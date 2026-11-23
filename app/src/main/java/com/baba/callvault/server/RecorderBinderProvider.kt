@@ -173,11 +173,15 @@ class RecorderBinderProvider : ContentProvider() {
         val verdict = SuccessorArrival.handle(
             nonce = extras.getString(EXTRA_RESPAWN_NONCE),
             consume = RespawnHandshake.shared::consume,
-            currentIsRecording = { RecorderConnection.service?.isRecording() == true },
+            busyReason = {
+                if (context?.let { com.baba.callvault.services.recording.CallActivity.isActive(it) } == true) "a call signal is active (ring, audio mode, telecom or an app call)"
+                else runCatching { RecorderConnection.service?.diagnosticDump(RecorderBusy.DUMP_KEY, null) }.getOrNull()?.takeIf { it.isNotBlank() }
+            },
             killOthers = { service.killStaleRecorders() },
             arm = { RecorderConnection.onBinderReceived(service) },
-            refuse = {
-                AppLogger.w(TAG, "a recorder carrying a respawn nonce was refused (busy, or the nonce is not the one asked for); telling it to exit")
+            refuse = { why ->
+                AppLogger.w(TAG, "a recorder carrying a respawn nonce was refused ($why); telling it to exit")
+                context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, "mic heal: successor recorder refused and told to exit: $why") }
                 runCatching { service.destroy() }
             },
         )

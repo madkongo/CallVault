@@ -41,17 +41,17 @@ class SuccessorHandoffTest {
     // ---- spawn ----
     @Test
     fun a_successor_is_started_only_when_all_is_in_order() {
-        assertNull(SuccessorSpawn.refusal(true, false, "/a.apk", "/a.apk", nonce))
+        assertNull(SuccessorSpawn.refusal(true, null, "/a.apk", "/a.apk", nonce))
     }
 
     @Test
     fun every_refusal_names_its_reason() {
-        assertTrue(SuccessorSpawn.refusal(false, false, "/a.apk", "/a.apk", nonce)!!.contains("standalone"))
-        assertTrue(SuccessorSpawn.refusal(true, true, "/a.apk", "/a.apk", nonce)!!.contains("recording"))
-        assertTrue(SuccessorSpawn.refusal(true, false, "/old.apk", "/new.apk", nonce)!!.contains("/old.apk"))
-        assertTrue(SuccessorSpawn.refusal(true, false, "/a.apk", null, nonce)!!.contains("apk"))
-        assertNotNull(SuccessorSpawn.refusal(true, false, "/a.apk", "/a.apk", "xyz"))
-        assertNotNull(SuccessorSpawn.refusal(true, false, "/a.apk", "/a.apk", null))
+        assertTrue(SuccessorSpawn.refusal(false, null, "/a.apk", "/a.apk", nonce)!!.contains("standalone"))
+        assertTrue(SuccessorSpawn.refusal(true, "a recording is running", "/a.apk", "/a.apk", nonce)!!.contains("recording"))
+        assertTrue(SuccessorSpawn.refusal(true, null, "/old.apk", "/new.apk", nonce)!!.contains("/old.apk"))
+        assertTrue(SuccessorSpawn.refusal(true, null, "/a.apk", null, nonce)!!.contains("apk"))
+        assertNotNull(SuccessorSpawn.refusal(true, null, "/a.apk", "/a.apk", "xyz"))
+        assertNotNull(SuccessorSpawn.refusal(true, null, "/a.apk", "/a.apk", null))
     }
 
     @Test
@@ -102,7 +102,7 @@ class SuccessorHandoffTest {
     @Test
     fun a_successor_kills_the_old_recorder_before_it_is_armed() {
         val order = mutableListOf<String>()
-        val v = SuccessorArrival.handle(nonce, { order += "consume"; true }, { order += "busy?"; false }, { order += "kill" }, { order += "arm" }, { order += "refuse" })
+        val v = SuccessorArrival.handle(nonce, { order += "consume"; true }, { order += "busy?"; null }, { order += "kill" }, { order += "arm" }, { order += "refuse" })
         assertEquals(SuccessorArrival.Verdict.ACCEPTED, v)
         assertEquals(listOf("consume", "busy?", "kill", "arm"), order)
     }
@@ -110,7 +110,7 @@ class SuccessorHandoffTest {
     @Test
     fun a_successor_arriving_while_the_old_recorder_records_is_refused_and_nothing_is_killed() {
         val order = mutableListOf<String>()
-        val v = SuccessorArrival.handle(nonce, { true }, { true }, { order += "kill" }, { order += "arm" }, { order += "refuse" })
+        val v = SuccessorArrival.handle(nonce, { true }, { "recording" }, { order += "kill" }, { order += "arm" }, { order += "refuse" })
         assertEquals(SuccessorArrival.Verdict.REFUSED_BUSY, v)
         assertEquals(listOf("refuse"), order)
     }
@@ -118,7 +118,7 @@ class SuccessorHandoffTest {
     @Test
     fun a_binder_with_no_nonce_is_an_ordinary_delivery_and_kills_nothing() {
         val order = mutableListOf<String>()
-        assertEquals(SuccessorArrival.Verdict.ORDINARY, SuccessorArrival.handle(null, { false }, { false }, { order += "kill" }, { order += "arm" }, { order += "refuse" }))
+        assertEquals(SuccessorArrival.Verdict.ORDINARY, SuccessorArrival.handle(null, { false }, { null }, { order += "kill" }, { order += "arm" }, { order += "refuse" }))
         assertEquals(listOf("arm"), order)
     }
 
@@ -126,7 +126,7 @@ class SuccessorHandoffTest {
     fun a_binder_with_a_nonce_that_is_not_consumed_is_refused_never_armed() {
         // A late successor after the wait timed out, an app that restarted meanwhile, an update in between: never a second host.
         val order = mutableListOf<String>()
-        assertEquals(SuccessorArrival.Verdict.REFUSED_NONCE, SuccessorArrival.handle("beef", { false }, { false }, { order += "kill" }, { order += "arm" }, { order += "refuse" }))
+        assertEquals(SuccessorArrival.Verdict.REFUSED_NONCE, SuccessorArrival.handle("beef", { false }, { null }, { order += "kill" }, { order += "arm" }, { order += "refuse" }))
         assertEquals(listOf("refuse"), order)
     }
 
@@ -147,9 +147,27 @@ class SuccessorHandoffTest {
     }
 
     @Test
+    fun the_busy_check_runs_immediately_before_the_kill_and_names_why_it_refused() {
+        val order = mutableListOf<String>()
+        var reason: String? = null
+        val v = SuccessorArrival.handle(nonce, { order += "consume"; true }, { order += "busy?"; "a call signal is active" }, { order += "kill" }, { order += "arm" }, { reason = it })
+        assertEquals(SuccessorArrival.Verdict.REFUSED_BUSY, v)
+        assertEquals(listOf("consume", "busy?"), order)
+        assertEquals("a call signal is active", reason)
+    }
+
+    @Test
+    fun a_recorder_holding_a_handoff_record_or_a_voip_session_is_busy_though_it_is_not_recording() {
+        assertNull(RecorderBusy.reason(false, false, false))
+        assertTrue(RecorderBusy.reason(true, false, false)!!.contains("recording"))
+        assertTrue(RecorderBusy.reason(false, true, false)!!.contains("handoff"))
+        assertTrue(RecorderBusy.reason(false, false, true)!!.contains("VoIP"))
+    }
+
+    @Test
     fun a_failing_kill_still_arms_the_successor() {
         val order = mutableListOf<String>()
-        SuccessorArrival.handle(nonce, { true }, { false }, { error("pgrep failed") }, { order += "arm" }, { order += "refuse" })
+        SuccessorArrival.handle(nonce, { true }, { null }, { error("pgrep failed") }, { order += "arm" }, { order += "refuse" })
         assertEquals(listOf("arm"), order)
     }
 
@@ -157,14 +175,14 @@ class SuccessorHandoffTest {
     fun the_swap_is_flagged_from_before_the_kill_until_after_the_arming() {
         var during = mutableListOf<Boolean>()
         assertFalse(SuccessorArrival.swapping)
-        SuccessorArrival.handle(nonce, { true }, { false }, { during += SuccessorArrival.swapping }, { during += SuccessorArrival.swapping }, {})
+        SuccessorArrival.handle(nonce, { true }, { null }, { during += SuccessorArrival.swapping }, { during += SuccessorArrival.swapping }, {})
         assertEquals(listOf(true, true), during)
         assertFalse(SuccessorArrival.swapping)
     }
 
     @Test
     fun the_swap_flag_is_cleared_even_when_arming_throws() {
-        runCatching { SuccessorArrival.handle(nonce, { true }, { false }, {}, { error("boom") }, {}) }
+        runCatching { SuccessorArrival.handle(nonce, { true }, { null }, {}, { error("boom") }, {}) }
         assertFalse(SuccessorArrival.swapping)
     }
 
