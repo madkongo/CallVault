@@ -998,7 +998,7 @@ class RecordingForegroundService : Service() {
                 ?: activeSession.waitingRecording?.let { FinishedFile.Waiting(it) }
             if (activeSession.waitingEmpty) {
                 AppLogger.e(TAG, "The waiting recording is empty (0 bytes) — capture never ran. Notifying instead of keeping it.")
-                notifyEmptyCapture()
+                notifyEmptyCapture(mix.daemonLost())
                 recordHealth(0L, "the waiting recording", mix.healthFarHeard, null, mix.snap)
             } else if (finished == null) {
                 reportNoFile(activeSession, mix)
@@ -1304,12 +1304,12 @@ class RecordingForegroundService : Service() {
             AppLogger.e(TAG, "Recording '$name' is empty (0 bytes) — capture never ran. Deleting it and notifying instead of cataloging.")
             // The mid-call daemon-death warning is the more actionable message and shares the same
             // notification ID — don't overwrite it (and double-vibrate) with the empty-file variant.
-            notifyEmptyCapture()
+            notifyEmptyCapture(mix.daemonLost())
             SafHelper.deleteDocument(doc, "the empty recording '$name'")
             recordHealth(sizeBytes, name, mix.healthFarHeard, mix.healthHeardAnything, mix.snap)
             return
         }
-        warnIfCutShortByFullStorage(name)
+        warnIfCutShortByFullStorage(name, mix.daemonLost())
         // Too short to be worth keeping, if the user asked for that. Before the catalog, the
         // transcription queue and StorageRouter — a recording discarded after any of those has
         // already cost a whisper run or a cloud upload, and would flicker through the Home list on
@@ -1421,10 +1421,10 @@ class RecordingForegroundService : Service() {
         CallEndLog.record(
             applicationContext,
             "carrier call ended with no file: capturedNothing=${engine.capturedNothing} ran=${capturedMs}ms " +
-                "daemonLossNotified=$daemonLossNotified neverStartedNotified=$captureNeverStartedNotified " +
+                "daemonLost=${mix.daemonLost()} neverStarted=${mix.snap?.neverStarted ?: captureNeverStartedNotified} " +
                 "-> notify=${plan.notify} health=${plan.recordHealth}",
         )
-        if (plan.notify) notifyEmptyCapture()
+        if (plan.notify) notifyEmptyCapture(mix.daemonLost())
         if (plan.recordHealth) recordHealth(0L, "the empty capture", mix.healthFarHeard, null, mix.snap)
     }
 
@@ -1432,27 +1432,30 @@ class RecordingForegroundService : Service() {
      * The "capture never ran" notice. Not over the mid-call daemon-death warning, which is the more actionable message
      * and shares the same notification id (don't overwrite it and double-vibrate).
      */
-    private fun notifyEmptyCapture() {
+    /** What this call knew at its end; the live field only when no snapshot was taken (a path that cannot run late). */
+    private fun MixResult.daemonLost(): Boolean = snap?.daemonLost ?: daemonLossNotified
+
+    private fun notifyEmptyCapture(daemonLost: Boolean) {
         // A full phone is named only when the facts say so (review R2): low at call start, almost nothing now, no daemon
         // death known, folder on the measured volume. Otherwise the advice below stays, so no real fault is hidden.
         val free = FreeSpaceMonitor.freeBytes(applicationContext)
         val cause = FreeSpacePolicy.emptyCaptureCause(
             lowAtCallStart = FreeSpaceMonitor.lowAtCallStart,
             freeNowBytes = free,
-            daemonLossKnown = daemonLossNotified,
+            daemonLossKnown = daemonLost,
             folderOnPhoneStorage = FreeSpaceMonitor.folderOnPhoneStorage(applicationContext),
         )
         CallEndLog.record(
             applicationContext,
             "recording empty: ${if (free < 0) "free space unknown" else "${free / (1024 * 1024)} MB free"}, " +
-                "lowAtCallStart=${FreeSpaceMonitor.lowAtCallStart}, daemonLossNotified=$daemonLossNotified, " +
+                "lowAtCallStart=${FreeSpaceMonitor.lowAtCallStart}, daemonLost=$daemonLost, " +
                 "${FreeSpaceMonitor.volumeNote(applicationContext)} -> $cause",
         )
         if (cause == FreeSpacePolicy.EmptyCause.STORAGE_FULL) {
-            if (!daemonLossNotified) notificationHelper.showErrorNotification(getString(R.string.storage_full_empty_text))
+            if (!daemonLost) notificationHelper.showErrorNotification(getString(R.string.storage_full_empty_text))
             return
         }
-        if (!daemonLossNotified) {
+        if (!daemonLost) {
             // The advice has to match the mode. Telling a Shizuku user to check Developer options
             // and Wireless debugging sends them to settings they have never touched and do not need,
             // and away from the one thing that is actually actionable: whether Shizuku is running.
@@ -1470,11 +1473,11 @@ class RecordingForegroundService : Service() {
      * A free-space warning when a call ends with almost no room left. It does NOT claim the call was cut short: a
      * complete long call also ends on a nearly full phone. The file is kept as it is (review R2).
      */
-    private fun warnIfCutShortByFullStorage(name: String) {
+    private fun warnIfCutShortByFullStorage(name: String, daemonLost: Boolean) {
         val free = FreeSpaceMonitor.freeBytes(applicationContext)
         if (!FreeSpacePolicy.mayHaveBeenCutShort(free)) return
         CallEndLog.record(applicationContext, "call ended with only ${free / (1024 * 1024)} MB free: ${CallEndLog.safeName(name)} free space is very low (warned the user; the file is kept, its length was not checked)")
-        if (!daemonLossNotified) notificationHelper.showErrorNotification(getString(R.string.storage_full_cut_short_text))
+        if (!daemonLost) notificationHelper.showErrorNotification(getString(R.string.storage_full_cut_short_text))
     }
 
     /** Both sides or a failure, never a quiet near-only success (#45), for a Wi-Fi call recorded as an app call. */
@@ -1487,7 +1490,7 @@ class RecordingForegroundService : Service() {
         } else if (mix.appCallMix && mix.farHeard == null) {
             // Unknown is not a success. A lost recorder has already said so, more usefully.
             AppLogger.e(WifiCallRoute.TAG, "Wi-Fi call '$name': could not check that the other side was heard")
-            if (!daemonLossNotified) notificationHelper.showErrorNotification(getString(R.string.wifi_call_far_unknown))
+            if (!mix.daemonLost()) notificationHelper.showErrorNotification(getString(R.string.wifi_call_far_unknown))
         }
     }
 
@@ -1509,7 +1512,7 @@ class RecordingForegroundService : Service() {
             "carrier capture levels for ${CallEndLog.safeName(name)}: ${levels.line().removePrefix(CaptureLevels.PREFIX).trim()} " +
                 "silence_peak=${CaptureSilence.SILENCE_PEAK} judged_from_ms=${CaptureSilence.MIN_JUDGED_MILLIS} connected=${mix.callConnected} verdict=$verdict",
         )
-        if (verdict == CaptureSilence.Verdict.NOTHING_HEARD && !daemonLossNotified) {
+        if (verdict == CaptureSilence.Verdict.NOTHING_HEARD && !mix.daemonLost()) {
             notificationHelper.showErrorNotification(getString(R.string.carrier_call_silent))
         }
     }
