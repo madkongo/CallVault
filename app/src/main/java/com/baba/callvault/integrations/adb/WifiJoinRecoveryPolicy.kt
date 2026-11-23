@@ -25,7 +25,7 @@ class WifiJoinRecoveryPolicy {
         SUPERSEDED("a newer Wi-Fi join took over"),
         WIFI_GONE("Wi-Fi is no longer connected"),
         USER_TURNED_OFF("the user turned Wireless debugging off"),
-        WD_OFF("Wireless debugging reads off (the normal relaunch switches it on)"),
+        WD_OFF("Wireless debugging reads off"),
         NO_GRANT("no WRITE_SECURE_SETTINGS grant"),
         LOOPBACK_ARMED("the off-Wi-Fi listener is armed, so the keep-alive does not need Wireless debugging"),
         ALREADY_TRIED("already toggled for this join"),
@@ -34,6 +34,7 @@ class WifiJoinRecoveryPolicy {
         REFUSAL_STANDS("Android refused Wireless debugging on this network and nothing has changed since"),
         NO_JOIN("no Wi-Fi join since the service started (the callback for a network that was already connected does not count)"),
         CAUSE_NOT_NO_SERVICE("the relaunch did not end with 'no connect service', so a toggle cannot be the fix"),
+        WD_UNREADABLE("Wireless debugging unreadable (Android hides it); toggle not used"),
         NEVER_TURN_OFF("'Never turn Wireless debugging off' is on"),
     }
 
@@ -62,6 +63,7 @@ class WifiJoinRecoveryPolicy {
         refusalStands: Boolean = false,
         relaunchEndedNoService: Boolean = true,
         neverTurnOff: Boolean = false,
+        wirelessDebuggingReadable: Boolean = true,
     ): Decision = when {
         join <= 0L -> Decision.NO_JOIN
         recorderAlive -> Decision.RECORDER_UP
@@ -71,6 +73,7 @@ class WifiJoinRecoveryPolicy {
         !adbMode -> Decision.NOT_ADB_MODE
         !wifiConnected -> Decision.WIFI_GONE
         wirelessDebuggingOffByUser -> Decision.USER_TURNED_OFF
+        !wirelessDebuggingReadable -> Decision.WD_UNREADABLE
         !wirelessDebuggingOn -> Decision.WD_OFF
         !hasGrant -> Decision.NO_GRANT
         loopbackArmed -> Decision.LOOPBACK_ARMED
@@ -91,6 +94,9 @@ class WifiJoinRecoveryPolicy {
     }
 
     companion object {
+        /** The toggle follows a relaunch that FAILED; a timed-out one may still be connecting in its worker (review R2). */
+        fun mayToggleAfterLaunch(failed: Boolean, timedOut: Boolean): Boolean = failed && !timedOut
+
         /** The one instance for the process. */
         val shared = WifiJoinRecoveryPolicy()
     }

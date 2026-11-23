@@ -199,6 +199,8 @@ class DaemonKeepAliveService : Service() {
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
             if (alive && usesAdb()) syncShellUsbRead()
             if (usesAdb()) timelineSnapshot(alive, "tick")
+            // Another mode writes nothing: a pending marker only resolves (stale: ownership restored, switch left alone). Prefs only.
+            else if (com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).isPending()) recoverInterruptedToggle("tick, other mode")
             healSharedNotice()
             // A disarm that waited for a call (audit #15); a cheap flag read when nothing is pending. Looks for no call itself.
             OfflineRecording.runPendingDisarmAsync(applicationContext, "keep-alive tick")
@@ -477,8 +479,11 @@ class DaemonKeepAliveService : Service() {
 
     /** One line of the always-on timeline, off the main thread (it reads several settings). */
     private fun timelineSnapshot(alive: Boolean, why: String) {
-        Thread { runCatching { TransportTimeline.snapshot(applicationContext, alive, why) } }
-            .apply { isDaemon = true; name = "cv-timeline" }.start()
+        Thread {
+            runCatching { TransportTimeline.snapshot(applicationContext, alive, why) }
+            // Rides this existing off-main thread: a pending join-toggle marker is retried at every tick (item 143).
+            if (why == "tick") runCatching { recoverInterruptedToggle("tick") }
+        }.apply { isDaemon = true; name = "cv-timeline" }.start()
     }
 
     /** A relaunch not attempted, written once per reason in a row so a long outage is one line, not hundreds. */
@@ -817,6 +822,7 @@ class DaemonKeepAliveService : Service() {
             wirelessDebuggingOffByUser = prefs.wasWirelessDebuggingTurnedOffByUser(),
             hasGrant = AdbShell.hasWriteSecureSettings(applicationContext),
             loopbackArmed = AdbShell.isLoopbackArmed(applicationContext),
+            wirelessDebuggingReadable = runCatching { android.provider.Settings.Global.getInt(contentResolver, "adb_wifi_enabled") }.isSuccess,
             adbMode = usesAdb(),
             callInProgress = isCallInProgressNow(),
             refusalStands = refusalLatch.blocks(WifiIdentity.of(applicationContext), linkChanges.generation),
@@ -861,9 +867,7 @@ class DaemonKeepAliveService : Service() {
                 watchdogHandler.post { updateNotification(isDaemonAlive()) }
             }
             AdbShell.JoinToggle.WRITE_FAILED -> {
-                journal("Wi-Fi join #$joinAtStart: toggling adb_wifi_enabled failed (a write was refused); the in-flight marker stays and the switch is put back on at the next attempt")
-                watchdogHandler.removeCallbacks(recoverToggleRunnable)
-                watchdogHandler.postDelayed(recoverToggleRunnable, JOIN_RETRY_DELAY_MS)
+                journal("Wi-Fi join #$joinAtStart: toggling adb_wifi_enabled failed (a write was refused); the in-flight marker stays and the switch is put back on at the next keep-alive tick")
             }
             AdbShell.JoinToggle.BUSY ->
                 journal("Wi-Fi join #$joinAtStart: another switch cycle is running; not toggling, the normal relaunch carries on")
@@ -881,12 +885,14 @@ class DaemonKeepAliveService : Service() {
     /** The ordinary un-forced relaunch, once the join toggle has been made. Named so teardown can remove it. */
     private val retryAfterJoinToggle = Runnable { if (isRunning) maybeRewarm() }
 
-    /** Puts back a join toggle that was cut short ([AdbShell.recoverInterruptedJoinToggle]); runs where the other switch reads run. */
-    private val recoverToggleRunnable = Runnable { recoverInterruptedToggle("retry") }
-
+    /**
+     * Puts back a join toggle that was cut short ([AdbShell.recoverInterruptedJoinToggle]). Off the main thread: called from
+     * the thread of the tick's timeline snapshot and from the relaunch thread. Tried again at EVERY tick while a marker is
+     * pending (busy lock, another mode, a refused write); a stale marker never writes the switch, it only restores ownership.
+     */
     private fun recoverInterruptedToggle(why: String) {
-        if (!isRunning || !usesAdb()) return
-        AdbShell.recoverInterruptedJoinToggle(applicationContext)?.let { journal("Wi-Fi join toggle ($why): $it") }
+        if (!isRunning) return
+        AdbShell.recoverInterruptedJoinToggle(applicationContext, adbMode = usesAdb())?.let { journal("Wi-Fi join toggle ($why): $it") }
     }
 
     /** About a minute after the toggle: say whether it worked, and if not, what the connect search last said. */
@@ -983,8 +989,6 @@ class DaemonKeepAliveService : Service() {
         // The debugging switches are our embedded ADB's business only. This service outlives a mode switch, so the
         // watchers are reconciled with the mode now and again at every start and tick (P1a review).
         reconcileAdbWatchers("create")
-        // A Wireless debugging toggle cut short by a dead process is put back (BabApps item 143, review H2).
-        watchdogHandler.post { recoverInterruptedToggle("service start") }
     }
 
     /** True while the debugging-switch observers, screen receiver and Wi-Fi callback are registered. */
@@ -1056,7 +1060,6 @@ class DaemonKeepAliveService : Service() {
         watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
         watchdogHandler.removeCallbacks(earlyConfirmRunnable)
         watchdogHandler.removeCallbacks(retryAfterJoinToggle)
-        watchdogHandler.removeCallbacks(recoverToggleRunnable)
         watchdogHandler.removeCallbacks(checkAfterToggleRunnable)
         // A verdict still settling is dropped with the watchers (onDestroy, or a switch to Shizuku mode).
         watchdogHandler.removeCallbacks(settleWirelessDebuggingOffCause)
@@ -1323,6 +1326,7 @@ class DaemonKeepAliveService : Service() {
         Thread {
             var probeResult: PairingProbe.Result? = null
             rewarmGate.leavingAfter {
+            recoverInterruptedToggle("relaunch")
             val noServiceStreak = ConnectServiceBackoff.shared.streak()
             if (noServiceStreak > ConnectServiceBackoff.DEFAULT_FREE_ATTEMPTS) {
                 journal("retry backoff: trying again after $noServiceStreak no-connect-service failures in a row")
@@ -1415,12 +1419,15 @@ class DaemonKeepAliveService : Service() {
             // The join toggle is the last step of an un-forced relaunch, inside this slot, and only when the join was
             // seen before this relaunch began and it ended with "no connect service" (BabApps item 143, review H1).
             val joinAtStart = WifiJoinRecoveryPolicy.shared.current()
-            val noServiceBefore = ConnectServiceBackoff.shared.streak()
+            val sawNoService = java.util.concurrent.atomic.AtomicBoolean(false)
             val outcome = try {
-                launchDaemonBounded(noWirelessDebuggingEnable = switchFree, refused = attemptRefused).also { launched ->
-                    if (launched != LaunchOutcome.CONNECTED && !force && !viaOpenPort) {
-                        val endedNoService = ConnectServiceBackoff.shared.streak() > noServiceBefore
-                        runCatching { joinToggleStep(joinAtStart, endedNoService) }
+                launchDaemonBounded(noWirelessDebuggingEnable = switchFree, refused = attemptRefused, noService = sawNoService).also { launched ->
+                    // Only a launch that FAILED (a timed-out worker may still be connecting) and only a "no connect service"
+                    // seen on this launch's own thread (not another caller on the shared back-off): review R2.
+                    if (WifiJoinRecoveryPolicy.mayToggleAfterLaunch(failed = launched == LaunchOutcome.FAILED, timedOut = launched == LaunchOutcome.TIMED_OUT) &&
+                        !force && !viaOpenPort
+                    ) {
+                        runCatching { joinToggleStep(joinAtStart, sawNoService.get()) }
                             .onFailure { journal("Wi-Fi join #$joinAtStart: the toggle step failed unexpectedly: ${it.javaClass.simpleName}: ${it.message}") }
                     }
                 }
@@ -1527,7 +1534,11 @@ class DaemonKeepAliveService : Service() {
      * release the lock. Without that drop the abandoned thread keeps
      * `heavyOperationLock` and every later attempt piles up behind it — bounded, but never succeeding.
      */
-    private fun launchDaemonBounded(noWirelessDebuggingEnable: Boolean = false, refused: java.util.concurrent.atomic.AtomicBoolean? = null): LaunchOutcome {
+    private fun launchDaemonBounded(
+        noWirelessDebuggingEnable: Boolean = false,
+        refused: java.util.concurrent.atomic.AtomicBoolean? = null,
+        noService: java.util.concurrent.atomic.AtomicBoolean? = null,
+    ): LaunchOutcome {
         val ok = java.util.concurrent.atomic.AtomicBoolean(false)
         val worker = Thread {
             ok.set(
@@ -1538,7 +1549,8 @@ class DaemonKeepAliveService : Service() {
                         else RecorderBackend.ensureRunning(applicationContext)
                     }
                     // Only a refusal seen on this launch thread is ours; the flag is set by the connect path (audit #14).
-                    if (refused != null) com.baba.callvault.integrations.adb.RefusalCapture.around(refused, run) else run()
+                    val noted = if (noService != null) ({ com.baba.callvault.integrations.adb.NoServiceCapture.around(noService, run) }) else run
+                    if (refused != null) com.baba.callvault.integrations.adb.RefusalCapture.around(refused, noted) else noted()
                 }
                     .onFailure { AppLogger.w(TAG, "keep-alive relaunch failed: ${it.message}") }
                     .getOrDefault(false)

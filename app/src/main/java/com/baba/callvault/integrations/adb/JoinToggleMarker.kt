@@ -27,37 +27,79 @@ class JoinToggleMarker(context: Context) {
     /** Whether the switch was "enabled by us" before the toggle began; put back exactly when the toggle is undone. */
     fun priorEnabledByUs(): Boolean = prefs.getBoolean(KEY_PRIOR_OURS, false)
 
-    /** Durable before the first write. False when it could not be persisted: the toggle must not start then. */
-    fun begin(priorEnabledByUs: Boolean): Boolean =
-        prefs.edit().putBoolean(KEY_PENDING, true).putBoolean(KEY_PRIOR_OURS, priorEnabledByUs).commit()
+    /**
+     * When the toggle began, wall clock. Chosen over elapsedRealtime because the marker must outlive a reboot (elapsedRealtime
+     * restarts at 0 and could not tell a stale marker from a fresh one); a clock that jumped is caught by [JoinToggleRecovery]
+     * treating a negative age as stale, and a missing time as stale.
+     */
+    fun beganAtMs(): Long? = prefs.getLong(KEY_BEGAN_AT, -1L).takeIf { it >= 0L }
 
-    fun clear(): Boolean = prefs.edit().remove(KEY_PENDING).remove(KEY_PRIOR_OURS).commit()
+    /** How old the marker is at [nowMs]; null when it carries no time. */
+    fun ageMs(nowMs: Long): Long? = beganAtMs()?.let { nowMs - it }
 
-    private companion object {
-        const val FILE = "cv_join_toggle"
-        const val KEY_PENDING = "pending"
-        const val KEY_PRIOR_OURS = "prior_enabled_by_us"
+    /** True when the switch must be treated as the USER's: a toggle is pending and the switch was not ours before it. */
+    fun treatsSwitchAsUsers(): Boolean = treatsAsUsers(isPending(), priorEnabledByUs())
+
+    /**
+     * Durable before the first write. False when it could not be persisted: the toggle must not start then.
+     * A marker that is still pending keeps ITS prior (the switch was already off by our hand, so "ours" now says nothing
+     * about who turned it on); only the time is renewed.
+     */
+    fun begin(priorEnabledByUs: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val prior = priorToStore(isPending(), priorEnabledByUs(), priorEnabledByUs)
+        return prefs.edit().putBoolean(KEY_PENDING, true).putBoolean(KEY_PRIOR_OURS, prior).putLong(KEY_BEGAN_AT, nowMs).commit()
+    }
+
+    fun clear(): Boolean = prefs.edit().remove(KEY_PENDING).remove(KEY_PRIOR_OURS).remove(KEY_BEGAN_AT).commit()
+
+    companion object {
+        fun treatsAsUsers(pending: Boolean, priorEnabledByUs: Boolean): Boolean = pending && !priorEnabledByUs
+
+        fun priorToStore(alreadyPending: Boolean, storedPrior: Boolean, currentOurs: Boolean): Boolean =
+            if (alreadyPending) storedPrior else currentOurs
+
+        private const val KEY_BEGAN_AT = "began_at_ms"
+        private const val FILE = "cv_join_toggle"
+        private const val KEY_PENDING = "pending"
+        private const val KEY_PRIOR_OURS = "prior_enabled_by_us"
     }
 }
 
-/** What to do about a [JoinToggleMarker] found at start-up or after a failed 1-write. Pure. */
+/** What to do about a [JoinToggleMarker] found at a keep-alive tick, at start-up or after a failed 1-write. Pure. */
 object JoinToggleRecovery {
+    /** A marker older than this is not evidence about the switch now: anything could have happened since. */
+    const val MAX_FRESH_MS = 5 * 60_000L
+
     enum class Action {
         /** No toggle was in flight. */
         NOTHING,
 
-        /** It was cut short with the switch still off, and the user has not turned it off since: write it back on, restore ownership. */
+        /** A fresh marker that cannot be acted on right now (another mode): look again at the next tick. */
+        WAIT,
+
+        /** It was cut short a moment ago with the switch still off, and the user has not turned it off since: write it back on, restore ownership. */
         SWITCH_ON_AND_RESTORE,
 
-        /** The switch is not off (or the user turned it off meanwhile): only restore ownership and clear the marker. */
+        /** Stale, or the switch is not off, or the user turned it off meanwhile: only restore ownership and clear the marker; the switch is left as the user has it. */
         RESTORE_ONLY,
     }
 
-    /** [wdRaw] is the raw `adb_wifi_enabled` read: 0 explicit off, 1 on, null unreadable. */
-    fun decide(markerPending: Boolean, wdRaw: Int?, userTurnedOff: Boolean): Action = when {
-        !markerPending -> Action.NOTHING
-        userTurnedOff -> Action.RESTORE_ONLY
-        wdRaw == 0 -> Action.SWITCH_ON_AND_RESTORE
-        else -> Action.RESTORE_ONLY
+    /** [wdRaw] is the raw `adb_wifi_enabled` read (0 off, 1 on, null unreadable); [ageMs] the marker's age, null when unknown. */
+    fun decide(
+        markerPending: Boolean,
+        wdRaw: Int?,
+        userTurnedOff: Boolean,
+        ageMs: Long? = 0L,
+        adbMode: Boolean = true,
+    ): Action {
+        if (!markerPending) return Action.NOTHING
+        val isFresh = ageMs != null && ageMs in 0..MAX_FRESH_MS
+        return when {
+            !isFresh -> Action.RESTORE_ONLY
+            userTurnedOff -> Action.RESTORE_ONLY
+            !adbMode -> Action.WAIT
+            wdRaw == 0 -> Action.SWITCH_ON_AND_RESTORE
+            else -> Action.RESTORE_ONLY
+        }
     }
 }

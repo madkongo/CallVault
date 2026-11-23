@@ -125,4 +125,59 @@ class WifiJoinRecoveryReconcileTest {
         assertEquals(JoinToggleRecovery.Action.RESTORE_ONLY, JoinToggleRecovery.decide(true, null, false))
         assertEquals(JoinToggleRecovery.Action.NOTHING, JoinToggleRecovery.decide(false, 0, false))
     }
+
+    // ---- round 2: the marker has an age (HIGH), Shizuku mode resolves it, the cause is this relaunch's own ----
+
+    private val fresh = 30_000L
+    private val stale = JoinToggleRecovery.MAX_FRESH_MS + 1
+
+    @Test
+    fun `a stale marker never switches Wireless debugging on, even with the switch reading off`() {
+        assertEquals(JoinToggleRecovery.Action.RESTORE_ONLY, JoinToggleRecovery.decide(true, 0, userTurnedOff = false, ageMs = stale))
+    }
+
+    @Test
+    fun `a marker younger than the limit is still repaired`() {
+        assertEquals(JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE, JoinToggleRecovery.decide(true, 0, false, ageMs = fresh))
+        assertEquals(JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE, JoinToggleRecovery.decide(true, 0, false, ageMs = JoinToggleRecovery.MAX_FRESH_MS))
+    }
+
+    @Test
+    fun `a marker from the future or of unknown age is stale`() {
+        assertEquals(JoinToggleRecovery.Action.RESTORE_ONLY, JoinToggleRecovery.decide(true, 0, false, ageMs = -1L))
+        assertEquals(JoinToggleRecovery.Action.RESTORE_ONLY, JoinToggleRecovery.decide(true, 0, false, ageMs = null))
+    }
+
+    @Test
+    fun `in a mode that is not the built-in one a fresh marker waits and a stale one resolves without writing`() {
+        assertEquals(JoinToggleRecovery.Action.WAIT, JoinToggleRecovery.decide(true, 0, false, ageMs = fresh, adbMode = false))
+        assertEquals(JoinToggleRecovery.Action.RESTORE_ONLY, JoinToggleRecovery.decide(true, 0, false, ageMs = stale, adbMode = false))
+    }
+
+    @Test
+    fun `a marker whose prior was not ours makes the switch the user's`() {
+        assertTrue(JoinToggleMarker.treatsAsUsers(pending = true, priorEnabledByUs = false))
+        assertFalse(JoinToggleMarker.treatsAsUsers(pending = true, priorEnabledByUs = true))
+        assertFalse(JoinToggleMarker.treatsAsUsers(pending = false, priorEnabledByUs = false))
+    }
+
+    @Test
+    fun `begin keeps the prior of a marker that is still pending`() {
+        assertEquals(false, JoinToggleMarker.priorToStore(alreadyPending = true, storedPrior = false, currentOurs = true))
+        assertEquals(true, JoinToggleMarker.priorToStore(alreadyPending = false, storedPrior = false, currentOurs = true))
+    }
+
+    @Test
+    fun `the toggle step runs only for a failed launch, not a timed-out one`() {
+        assertTrue(WifiJoinRecoveryPolicy.mayToggleAfterLaunch(failed = true, timedOut = false))
+        assertFalse(WifiJoinRecoveryPolicy.mayToggleAfterLaunch(failed = false, timedOut = true))
+    }
+
+    @Test
+    fun `when Android hides the switch the journal says so instead of promising a relaunch switch-on`() {
+        assertEquals(
+            "Wireless debugging unreadable (Android hides it); toggle not used",
+            WifiJoinRecoveryPolicy.Decision.WD_UNREADABLE.reason,
+        )
+    }
 }
