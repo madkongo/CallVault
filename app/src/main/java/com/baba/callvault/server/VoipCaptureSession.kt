@@ -59,8 +59,12 @@ internal class VoipCaptureSession(
     private val outFd: ParcelFileDescriptor,
     /** The user asked to keep each side on its own channel (#74); mono when the encoder cannot. */
     private val keepStereo: Boolean = false,
-    /** Whether the system mic mute is on, null when unreadable. A seam for tests; production reads the audio service. */
-    muteReader: () -> Boolean? = SystemAudioReader()::microphoneMuted,
+    /** Reads the audio service without a Context; the two seams below default to it. */
+    audioReader: SystemAudioReader = SystemAudioReader(),
+    /** Whether the system mic mute is on, null when unreadable. A seam for tests. */
+    muteReader: () -> Boolean? = audioReader::microphoneMuted,
+    /** The audio mode, null when unreadable; a seam for tests. */
+    modeReader: () -> Int? = audioReader::mode,
 ) : RecordingSession {
 
     /** Channels actually encoded. Settled in [startInternal] before the mux thread starts. */
@@ -106,7 +110,7 @@ internal class VoipCaptureSession(
     }
 
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided))).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), endNote)).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the
@@ -127,6 +131,7 @@ internal class VoipCaptureSession(
      */
     private val quietStreak = QuietMicStreak(SILENT_CHUNKS_BEFORE_RETAKE)
     private val muteWatch = MicMuteWatch(muteReader)
+    private val callModeWatch = CallModeWatch(modeReader)
 
     /** The monotonic moment the two records were started; the wall clock of every sync line. */
     @Volatile private var startedNanos = 0L
@@ -210,6 +215,8 @@ internal class VoipCaptureSession(
 
         enc.start()
         startedNanos = System.nanoTime()
+        // One look at the audio mode now, so the call mode this capture began in is latched (see CallModeWatch).
+        callModeWatch.sample(0)
         HostAudioRecord.start("VoIP far", far)
         HostAudioRecord.start("VoIP near", near)
         AppLogger.i(TAG, "VoIP capture started: codec=${codec.cliKey} rate=$SAMPLE_RATE bitRate=$bitRate encodeCh=$encodeChannels")
@@ -586,7 +593,10 @@ internal class VoipCaptureSession(
                 // The call app's mute button zeroes the mic without anything being silenced: no re-take then. The
                 // system is asked only on a zero chunk or while a spell is open, so a healthy unmuted call costs nothing.
                 val muted = if (allZero || muteWatch.muted) sampleMute() else false
-                if (quietStreak.onChunk(allZero, paused = pauseRequested.get(), muted = muted)) {
+                if (allZero) callModeWatch.sample((System.nanoTime() - startedNanos) / 1_000_000L)
+                val blocked = stopRequested.get() || suspended.get() || yielded.get() || callModeWatch.left
+                if (blocked && allZero && callModeWatch.left) noteQuietAfterCallEnded()
+                if (quietStreak.onChunk(allZero, paused = pauseRequested.get(), muted = muted, blocked = blocked)) {
                     // Asked BEFORE the re-take, of the record that went quiet: did Android silence it, or is
                     // this a pause? Recorded only (backlog #9, step 1) — the re-take happens either way, as
                     // before. Null when the platform will not say.
@@ -614,6 +624,17 @@ internal class VoipCaptureSession(
             if (!q.offer(Chunk(buf.copyOf(), contentNanos))) side.dropped()
         }
     }.apply { isDaemon = true; name = "voip-${side.name}" }
+
+    /** Said once, always-on: the mic went quiet after the call audio ended and was left alone. */
+    private fun noteQuietAfterCallEnded() {
+        if (!endNoted.compareAndSet(false, true)) return
+        val line = "VoIP near mic quiet after the call audio ended (mode left call mode at ${callModeWatch.leftAtMs}ms): no re-take"
+        AppLogger.i(TAG, line)
+        endNote = line
+    }
+
+    private val endNoted = AtomicBoolean(false)
+    @Volatile private var endNote = ""
 
     /** The mute state now; logs each change as it happens (the always-on copy rides on [captureDiagnostics]). */
     private fun sampleMute(): Boolean {

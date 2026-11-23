@@ -30,6 +30,11 @@ internal class SystemAudioReader {
     /** `AudioSystem.isMicrophoneMuted()`: the native flag `AudioManager.isMicrophoneMute` reads on older releases. */
     private val audioSystemMuted = runCatching { Class.forName("android.media.AudioSystem").getMethod("isMicrophoneMuted") }.getOrNull()
 
+    private val getModeMethod = runCatching { service?.javaClass?.getMethod("getMode") }.getOrNull()
+
+    /** The audio mode (`AudioManager.MODE_*`), or null when the audio service does not answer. */
+    fun mode(): Int? = runCatching { getModeMethod?.invoke(service) as? Int }.getOrNull()
+
     /** Whether the system microphone mute is on; null when neither route answers. */
     fun microphoneMuted(): Boolean? {
         runCatching { isMicrophoneMutedMethod?.invoke(service) as? Boolean }.getOrNull()?.let { return it }

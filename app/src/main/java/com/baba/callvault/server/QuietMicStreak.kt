@@ -16,6 +16,8 @@ package com.baba.callvault.server
  * re-takes in 25 s of a held WhatsApp call on the OP9). Chunks read while paused do not start a re-take; after the
  * resume the streak starts from zero, so a mic still dead after the answer is re-taken [limit] chunks later.
  *
+ * Never once the call audio has ended or the capture is stopping or suspended ([onChunk]'s `blocked`).
+ *
  * Never while the system mic is muted (the call app's mute button); see [onChunk].
  *
  * One exception, at the resume: when the pause ended on at least [limit] zero chunks in a row, the mic was already
@@ -32,7 +34,15 @@ internal class QuietMicStreak(private val limit: Int) {
     /** Re-takes a mute spared: full streaks of zero chunks read while the mic was muted (for the always-on summary). */
     @Volatile var avoided = 0; private set
 
-    fun onChunk(allZero: Boolean, paused: Boolean, muted: Boolean = false): Boolean {
+    fun onChunk(allZero: Boolean, paused: Boolean, muted: Boolean = false, blocked: Boolean = false): Boolean {
+        if (blocked) {
+            // The call audio has ended, or the capture is stopping or suspended: a re-take cannot bring anything
+            // back and only opens a microphone that then has to be closed again (review C120, GitHub #92).
+            zeros = 0
+            pausedZeros = 0
+            mutedZeros = 0
+            return false
+        }
         if (muted) {
             // The call app's own mute zeroes the mic for as long as it lasts: nothing was silenced, and a re-take
             // would only churn our AudioRecord (OnePlus 9 Pro, WhatsApp mute: 29 and 22 re-takes in two mutes). The
