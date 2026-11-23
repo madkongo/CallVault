@@ -110,7 +110,7 @@ internal class VoipCaptureSession(
     }
 
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), endNote)).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote)).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the
@@ -152,13 +152,16 @@ internal class VoipCaptureSession(
         get() = nearSlot.current
         set(value) { nearSlot.current = value }
 
-    private fun releaseRecord(record: AudioRecord) {
-        runCatching { record.stop() }
-        runCatching { record.release() }
-    }
+    /** Stops, then releases (two independent steps); returns release's failure for the audit, if any. */
+    private fun releaseRecord(record: AudioRecord): Throwable? = RecordRelease.run({ record.stop() }, { record.release() })
 
     /** False once the capture is ending or giving the mic up; a record opened after that must not be kept. */
     private fun mayHoldRecords() = !stopRequested.get() && !suspended.get() && !yielded.get()
+
+    private val nearCapture = NearCapture(
+        nearSlot, quietStreak, muteWatch, callModeWatch, ::mayHoldRecords,
+        { releaseRecord(it) }, { AppLogger.i(TAG, it) }, { AppLogger.w(TAG, it) },
+    )
 
     /** The feeder threads, kept so [stop] can wait for them to leave their read before the records are released. */
     @Volatile private var feeders: List<Thread> = emptyList()
@@ -207,7 +210,7 @@ internal class VoipCaptureSession(
 
         val near = newNearRecord() ?: throw IllegalStateException("VoIP mic capture failed to initialise")
         nearRecord = near
-        nearAuditId = CaptureAudit.opened("VoIP near capture (MIC)")
+        nearAuditId.set(CaptureAudit.opened("VoIP near capture (MIC)"))
 
         val mime = when (codec) {
             ScrcpyAudioCodec.OPUS -> MediaFormat.MIMETYPE_AUDIO_OPUS
@@ -238,6 +241,7 @@ internal class VoipCaptureSession(
         startedNanos = System.nanoTime()
         // One look at the audio mode now, so the call mode this capture began in is latched (see CallModeWatch).
         callModeWatch.sample(0)
+        if (muteWatch.sample(0)) AppLogger.w(TAG, "VoIP mic already muted at capture start (suspect: a stale mute); no re-take for zeros unless Android says the record is silenced")
         HostAudioRecord.start("VoIP far", far)
         HostAudioRecord.start("VoIP near", near)
         AppLogger.i(TAG, "VoIP capture started: codec=${codec.cliKey} rate=$SAMPLE_RATE bitRate=$bitRate encodeCh=$encodeChannels")
@@ -316,11 +320,10 @@ internal class VoipCaptureSession(
             val near = nearSlot.take()
             near?.let(::releaseRecord)
             if (near != null) {
-                CaptureAudit.released(nearAuditId)
-                // Zeroed, or stop() releases this same id a second time and the audit logs a
+                // Zeroed by the same getAndSet, or stop() releases this same id a second time and the audit logs a
                 // misleading "already released, or never registered" line — in the exact record a
                 // stuck-microphone report is read from.
-                nearAuditId = 0
+                CaptureAudit.released(nearAuditId.getAndSet(0))
             }
             farSlot.take()?.let(::releaseRecord)
         } else {
@@ -330,18 +333,32 @@ internal class VoipCaptureSession(
             if (far == null) {
                 AppLogger.w(TAG, "Could not re-open the far-party sink on resume; the rest of this call is near-side only")
             } else {
-                // Rejected (and released) when a stop or a new suspend got here first.
-                if (farSlot.install(far, ::mayHoldRecords)) runCatching { HostAudioRecord.start("VoIP far (resume)", far) }
+                // Started BEFORE it is installed: the far feeder reads whatever the slot holds, and an unstarted record
+                // fails its read, which ends that side for the rest of the call. Rejected (and released) when a stop or
+                // a new suspend got here first; a start that fails is released, not left for the feeder to trip over.
+                val started = runCatching { HostAudioRecord.start("VoIP far (resume)", far) }.isSuccess
+                if (!started) {
+                    releaseRecord(far)
+                    AppLogger.w(TAG, "Could not start the far-party sink on resume; the rest of this call is near-side only")
+                } else if (!farSlot.install(far, ::mayHoldRecords)) {
+                    noteFreshReleased("resume (far)")
+                }
             }
             val near = newNearRecord()
             if (near == null) {
                 AppLogger.w(TAG, "Could not re-take the mic on resume; the rest of this call is far-side only")
             } else {
-                runCatching { HostAudioRecord.start("VoIP near (resume)", near) }
-                if (nearSlot.install(near, ::mayHoldRecords)) {
-                    nearAuditId = CaptureAudit.opened("VoIP near capture (MIC, resumed)")
+                val started = runCatching { HostAudioRecord.start("VoIP near (resume)", near) }.isSuccess
+                if (!started) {
+                    releaseRecord(near)
+                    AppLogger.w(TAG, "Could not start the mic on resume; the rest of this call is far-side only")
                 } else {
-                    noteFreshReleased("resume")
+                    // The audit id moves under the slot's lock, with the swap.
+                    val swap = nearSlot.swap(near, ::mayHoldRecords) {
+                        nearAuditId.set(CaptureAudit.opened("VoIP near capture (MIC, resumed)"))
+                    }
+                    if (!swap.accepted) noteFreshReleased("resume")
+                    swap.previous?.let(::releaseRecord)
                 }
             }
             AppLogger.i(TAG, "VoIP capture resumed into the same file (near=${near != null} far=${far != null})")
@@ -610,67 +627,39 @@ internal class VoipCaptureSession(
             if (tag == "near") {
                 val allZero = isAllZero(buf)
                 if (allZero) side.zeroChunk()
-                // The call app's mute button zeroes the mic without anything being silenced: no re-take then. The
-                // system is asked only on a zero chunk or while a spell is open, so a healthy unmuted call costs nothing.
-                val muted = if (allZero || muteWatch.muted) sampleMute() else false
-                if (allZero) callModeWatch.sample((System.nanoTime() - startedNanos) / 1_000_000L)
-                val blocked = stopRequested.get() || suspended.get() || yielded.get() || callModeWatch.left
-                if (blocked && allZero && callModeWatch.left) noteQuietAfterCallEnded()
-                if (quietStreak.onChunk(allZero, paused = pauseRequested.get(), muted = muted, blocked = blocked)) {
-                    // Asked BEFORE the re-take, of the record that went quiet: did Android silence it, or is
-                    // this a pause? Recorded only (backlog #9, step 1) — the re-take happens either way, as
-                    // before. Null when the platform will not say.
-                    val platformSilenced = runCatching { record.activeRecordingConfiguration?.isClientSilenced }.getOrNull()
-                    val retakeStart = System.nanoTime()
-                    val fresh = retakeMic(record)
-                    if (fresh != null && !nearSlot.install(fresh, ::mayHoldRecords)) {
-                        // Stop, suspend or yield got in while the fresh record was opening: it was released by the slot, and
-                        // the stopper already closed the audit entry of the record it took.
-                        noteFreshReleased("re-take")
-                    } else if (fresh != null) {
+                val nowMs = (System.nanoTime() - startedNanos) / 1_000_000L
+                val retakeStart = System.nanoTime()
+                // Asked BEFORE the re-take, of the record that went quiet: did Android silence it, or is this a pause or
+                // the call app's mute? Null when the platform will not say. The call app's mute button zeroes the mic
+                // without anything being silenced (no re-take); see NearCapture for the order of the checks.
+                val outcome = nearCapture.onChunk(
+                    record, allZero, pauseRequested.get(), nowMs,
+                    isSilenced = { it.activeRecordingConfiguration?.isClientSilenced },
+                    openFresh = ::retakeMic,
+                    swapAudit = {
+                        // Under the slot's lock, with the swap: a stop or suspend never sees the new record with the old id.
+                        CaptureAudit.released(nearAuditId.getAndSet(0))
+                        nearAuditId.set(CaptureAudit.opened("VoIP near capture (MIC, re-taken)"))
+                    },
+                )
+                when (outcome.kind) {
+                    NearCapture.Kind.RETOOK -> {
                         // The gap is what the near side loses: from the last chunk of the old record
                         // to the fresh one being started. Its first read adds one buffer on top.
                         val gap = System.nanoTime() - retakeStart
-                        side.retake(gap, platformSilenced)
-                        AppLogger.i(TAG, "VoIP sync: re-take #${side.retakes} at ${(retakeStart - startedNanos) / 1_000_000L}ms took ${gap / 1_000_000L}ms; ${side.zeroChunks} zero chunks so far (paused ones included); Android says silenced=$platformSilenced")
-                        // The platform took the mic away and we opened another. Without closing the
-                        // old id and opening a new one, every re-take would read as a leaked capture
-                        // — and this happens several times in a normal call.
-                        CaptureAudit.released(nearAuditId)
-                        // Installed in the slot above; the loop re-reads the field next pass. Keeping a local copy
-                        // in step was the old shape and would now be a second source of truth.
-                        nearAuditId = CaptureAudit.opened("VoIP near capture (MIC, re-taken)")
+                        side.retake(gap, outcome.platformSilenced)
+                        AppLogger.i(TAG, "VoIP sync: re-take #${side.retakes} at ${(retakeStart - startedNanos) / 1_000_000L}ms took ${gap / 1_000_000L}ms; ${side.zeroChunks} zero chunks so far (paused ones included); Android says silenced=${outcome.platformSilenced}")
                         checkCallAppAfterRetake(side.retakes)
                     }
+                    // Stop, suspend or yield got in while the fresh record was opening: the slot released it, and the
+                    // stopper took (and released) the old one.
+                    NearCapture.Kind.REJECTED -> noteFreshReleased("re-take")
+                    else -> Unit
                 }
             }
             if (!q.offer(Chunk(buf.copyOf(), contentNanos))) side.dropped()
         }
     }.apply { isDaemon = true; name = "voip-${side.name}" }
-
-    /** Said once, always-on: the mic went quiet after the call audio ended and was left alone. */
-    private fun noteQuietAfterCallEnded() {
-        if (!endNoted.compareAndSet(false, true)) return
-        val line = "VoIP near mic quiet after the call audio ended (mode left call mode at ${callModeWatch.leftAtMs}ms): no re-take"
-        AppLogger.i(TAG, line)
-        endNote = line
-    }
-
-    private val endNoted = AtomicBoolean(false)
-    @Volatile private var endNote = ""
-
-    /** The mute state now; logs each change as it happens (the always-on copy rides on [captureDiagnostics]). */
-    private fun sampleMute(): Boolean {
-        val spellsBefore = muteWatch.spells
-        val wasMuted = muteWatch.muted
-        val wasReadable = muteWatch.readable
-        val muted = muteWatch.sample((System.nanoTime() - startedNanos) / 1_000_000L)
-        val at = (System.nanoTime() - startedNanos) / 1_000_000L
-        if (muted && !wasMuted && muteWatch.spells > spellsBefore) AppLogger.i(TAG, "VoIP mic muted by the call app at ${at}ms")
-        if (!muted && wasMuted) AppLogger.i(TAG, "VoIP mic unmuted at ${at}ms (spell ${muteWatch.spells}, ${muteWatch.totalMutedMs}ms muted so far, ${quietStreak.avoided} re-takes avoided)")
-        if (wasReadable && !muteWatch.readable) AppLogger.w(TAG, "VoIP mic mute state unreadable; re-takes behave as before")
-        return muted
-    }
 
     /**
      * Review N30: after a re-take, asks Android (on its own thread, never the capture's) whether the CALLING app's
@@ -727,7 +716,7 @@ internal class VoipCaptureSession(
         if (!yielded.compareAndSet(false, true)) return
         val near = nearSlot.take()
         near?.let(::releaseRecord)
-        if (near != null) { CaptureAudit.released(nearAuditId); nearAuditId = 0 }
+        if (near != null) CaptureAudit.released(nearAuditId.getAndSet(0))
         AppLogger.w(TAG, "VoIP capture yielded the mic to the call app; recording ends here (both sides or nothing)")
     }
 
@@ -791,8 +780,8 @@ internal class VoipCaptureSession(
             return null
         }
         runCatching { HostAudioRecord.start("VoIP mic re-take", fresh) }
-        runCatching { current.stop() }
-        runCatching { current.release() }
+        // The record it replaces is released by NearCapture only after the swap was accepted: a stop that got in first
+        // took it from the slot and releases it itself.
         return fresh
     }
 
@@ -828,7 +817,7 @@ internal class VoipCaptureSession(
     }
 
     /** Ledger ids for the two microphones this session holds. */
-    @Volatile private var nearAuditId: Int = 0
+    private val nearAuditId = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var farAuditId: Int = 0
 
     override fun stop() {
@@ -838,11 +827,12 @@ internal class VoipCaptureSession(
         // mid re-take when the slots are emptied below; a re-take that still gets through is released by its slot.
         val stuck = FeederJoin.joinAll(feeders, FEEDER_JOIN_MS)
         if (stuck > 0) reportFault("VoIP stop: $stuck feeder thread(s) still reading after ${FEEDER_JOIN_MS}ms; releasing the records anyway")
+        // stop() and release() are separate steps: a stop() that throws must not skip the release (stuck mic).
         val far = farSlot.take()
-        CaptureAudit.released(farAuditId, runCatching { far?.stop(); far?.release() }.exceptionOrNull())
+        CaptureAudit.released(farAuditId, far?.let(::releaseRecord))
         val near = nearSlot.take()
-        CaptureAudit.released(nearAuditId, runCatching { near?.stop(); near?.release() }.exceptionOrNull())
-        farAuditId = 0; nearAuditId = 0
+        CaptureAudit.released(nearAuditId.getAndSet(0), near?.let(::releaseRecord))
+        farAuditId = 0
         runCatching { encoder?.stop() }; runCatching { encoder?.release() }
         runCatching { muxer?.stop() }    // writes the trailer — without it the file won't play
         runCatching { muxer?.release() }
@@ -864,7 +854,7 @@ internal class VoipCaptureSession(
         farSlot.take()?.let(::releaseRecord)
         if (farAuditId != 0) { CaptureAudit.released(farAuditId); farAuditId = 0 }
         nearSlot.take()?.let(::releaseRecord)
-        if (nearAuditId != 0) { CaptureAudit.released(nearAuditId); nearAuditId = 0 }
+        nearAuditId.getAndSet(0).let { if (it != 0) CaptureAudit.released(it) }
         runCatching { encoder?.release() }
         runCatching { muxer?.release() }
         encoder = null; muxer = null

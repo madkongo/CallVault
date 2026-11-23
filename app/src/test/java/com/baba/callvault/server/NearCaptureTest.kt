@@ -1,0 +1,155 @@
+package com.baba.callvault.server
+
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The near feeder's decision and swap, driven with fake records and fake system readers: the order is mute sample, then
+ * the blocked verdict, then the quiet streak, then open / swap / release (the session-level seam for review C120).
+ */
+class NearCaptureTest {
+
+    private class Rec(private val live: AtomicInteger) {
+        val stopped = AtomicBoolean(false)
+        val released = AtomicBoolean(false)
+        init { live.incrementAndGet() }
+        fun release() { if (released.compareAndSet(false, true)) live.decrementAndGet() }
+    }
+
+    private val live = AtomicInteger(0)
+    private val stopRequested = AtomicBoolean(false)
+    private var muteState: Boolean? = false
+    private var mode: Int? = 3
+    private var muteReads = 0
+    private var silenced: Boolean? = false
+    private val lines = ArrayList<String>()
+    private var swaps = 0
+
+    private val slot = RecordSlot<Rec> { it.release() }
+    private val quiet = QuietMicStreak(15)
+    private val muteWatch = MicMuteWatch({ muteReads++; muteState }, pollMs = 20)
+    private val modeWatch = CallModeWatch({ mode }, pollMs = 20)
+    private val near = NearCapture(slot, quiet, muteWatch, modeWatch, { !stopRequested.get() }, { it.release() }, { lines += it }, { lines += it })
+
+    private var opened = 0
+    private var onOpen: () -> Unit = {}
+    private fun open(@Suppress("UNUSED_PARAMETER") old: Rec): Rec? { opened++; onOpen(); return Rec(live) }
+
+    private fun chunk(rec: Rec, atMs: Long, allZero: Boolean = true, paused: Boolean = false) =
+        near.onChunk(rec, allZero, paused, atMs, { silenced }, ::open, { swaps++ })
+
+    private fun feedZero(rec: Rec, from: Long, count: Int): List<NearCapture.Result<Rec>> =
+        (0 until count).map { chunk(rec, from + it * 20L) }
+
+    private fun start(): Rec {
+        val r = Rec(live); slot.install(r) { true }; modeWatch.sample(0); return r
+    }
+
+    @Test
+    fun `zero chunks while muted never open a record`() {
+        val rec = start(); muteState = true
+        val results = feedZero(rec, 100, 300)
+        assertEquals(0, opened)
+        assertTrue(results.all { it.kind == NearCapture.Kind.IDLE })
+        assertTrue(muteWatch.muted)
+    }
+
+    @Test
+    fun `an unmuted quiet mic re-takes after 15 chunks, swaps once and releases the old record after the swap`() {
+        val rec = start()
+        val results = feedZero(rec, 100, 15)
+        assertEquals(1, results.count { it.kind == NearCapture.Kind.RETOOK })
+        assertEquals(1, swaps)
+        assertTrue(rec.released.get())
+        assertSame(results.last().fresh, slot.current)
+        assertEquals(1, live.get())
+    }
+
+    @Test
+    fun `an unreadable mute state keeps the old behaviour`() {
+        val rec = start(); muteState = null
+        assertEquals(1, feedZero(rec, 100, 15).count { it.kind == NearCapture.Kind.RETOOK })
+        assertFalse(muteWatch.readable)
+    }
+
+    @Test
+    fun `a nonzero chunk on an unmuted call never asks the system about mute`() {
+        val rec = start()
+        repeat(200) { chunk(rec, 100L + it * 20, allZero = false) }
+        assertEquals(0, muteReads)
+    }
+
+    @Test
+    fun `a mute with Android reporting the record silenced is re-taken anyway`() {
+        val rec = start(); muteState = true; silenced = true
+        assertEquals(1, feedZero(rec, 100, 15).count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    @Test
+    fun `unmuting restarts the streak from zero`() {
+        val rec = start(); muteState = true
+        feedZero(rec, 100, 14)
+        muteState = false
+        val after = feedZero(rec, 1_000, 14)
+        assertTrue(after.all { it.kind == NearCapture.Kind.IDLE })
+        assertEquals(NearCapture.Kind.RETOOK, chunk(rec, 1_400).kind)
+    }
+
+    @Test
+    fun `quiet right after the call audio ended is left alone`() {
+        val rec = start(); mode = 0
+        assertTrue(feedZero(rec, 100, 60).all { it.kind == NearCapture.Kind.IDLE })
+        assertEquals(0, opened)
+        assertTrue(near.endNote.contains("no re-take"))
+    }
+
+    @Test
+    fun `a call that left call mode but goes on is re-taken after the window (LINE hand-back)`() {
+        val rec = start(); mode = 0
+        feedZero(rec, 100, 50)
+        assertEquals(0, opened)
+        val late = feedZero(rec, 10_000, 20)
+        assertEquals(1, late.count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    @Test
+    fun `stop requested means no re-take`() {
+        val rec = start(); stopRequested.set(true)
+        assertTrue(feedZero(rec, 100, 60).all { it.kind == NearCapture.Kind.IDLE })
+        assertEquals(0, opened)
+    }
+
+    @Test
+    fun `stop during the re-take leaves no live record and releases nothing early`() {
+        val rec = start()
+        var takenWasReleased = false
+        onOpen = {
+            stopRequested.set(true)
+            val taken = slot.take()
+            takenWasReleased = taken?.released?.get() == true
+            taken?.release()
+        }
+        val results = feedZero(rec, 100, 15)
+        assertEquals(1, results.count { it.kind == NearCapture.Kind.REJECTED })
+        assertFalse("stop must have been handed a record that was not already released", takenWasReleased)
+        assertEquals(0, swaps)
+        assertEquals(0, live.get())
+        assertNull(slot.current)
+    }
+
+    @Test
+    fun `an open that fails keeps the silenced record`() {
+        val rec = start()
+        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { }, { })
+        val results = (0 until 15).map { failing.onChunk(rec, true, false, 100L + it * 20, { false }, { null }, { swaps++ }) }
+        assertEquals(1, results.count { it.kind == NearCapture.Kind.OPEN_FAILED })
+        assertFalse(rec.released.get())
+        assertEquals(1, live.get())
+    }
+}
