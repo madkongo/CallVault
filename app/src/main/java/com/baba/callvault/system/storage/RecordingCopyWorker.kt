@@ -134,6 +134,11 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val localDocument = if (deleteLocal && verified && !isSameFile) {
             DocumentFile.fromSingleUri(applicationContext, src)
         } else null
+        // Stamp the Drive copy BEFORE the device copy goes (review C50): a process death between the delete and the
+        // stamp would otherwise leave a catalog row that knows nothing of Drive for a file that is now only there.
+        if (localDocument != null && !isSidecar) {
+            RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize), deleteLocalAfter = false)
+        }
         val deletedLocally = deleteLocal && localDocument != null &&
             SafHelper.deleteDocument(localDocument, "the device copy of '$name'")
         if (deleteLocal) {
