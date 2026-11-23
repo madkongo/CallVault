@@ -92,7 +92,7 @@ internal class NearCapture<T : Any>(
             mute.noteStaleVerdict("VoIP stale mute: $MAX_STALE_RESCUES re-takes already made and the mic is still zero; no more re-takes under this mute")
             return false
         }
-        val live = runCatching(callAppLive).getOrNull()
+        val live = liveForSpell(callAppLive)
         return when (live) {
             true -> {
                 staleRescues++
@@ -110,7 +110,18 @@ internal class NearCapture<T : Any>(
         }
     }
 
-    private var midCallNoted = false
+    private var midCallNotedSpell = -1
+    private var cachedSpell = -1
+    private var cachedLive: Boolean? = null
+
+    /** The call app's state, asked once per mute spell once there is a definite answer (every read forks dumpsys). */
+    private fun liveForSpell(callAppLive: () -> Boolean?): Boolean? {
+        val spell = mute.spells
+        if (cachedSpell == spell) cachedLive?.let { return it }
+        val asked = runCatching(callAppLive).getOrNull()
+        if (asked != null) { cachedSpell = spell; cachedLive = asked }
+        return asked
+    }
 
     /**
      * A mute that began during the call cannot be told from the user's own (dumpsys does not say who set it), so it is
@@ -118,9 +129,9 @@ internal class NearCapture<T : Any>(
      * to the always-on diagnostics once per call so a field report shows it.
      */
     private fun noteMidCallMute(callAppLive: () -> Boolean?) {
-        if (midCallNoted) return
-        val live = runCatching(callAppLive).getOrNull() ?: return
-        midCallNoted = true
+        if (midCallNotedSpell == mute.spells) return
+        val live = liveForSpell(callAppLive) ?: return
+        midCallNotedSpell = mute.spells
         mute.noteStaleVerdict(
             if (live) "VoIP mute began during the call and our mic reads zeros while the call app capturing is live and not silenced: " +
                 "could be a stale mute from another app, treated as the user's mute, no re-take"

@@ -21,19 +21,31 @@ internal class CallAppLiveProbe(
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L },
     /** Starts the read on its own named daemon thread (the owner supplies it: the threading guard counts threads per file). */
     private val run: (Runnable) -> Unit,
+    private val maxReads: Int = MAX_READS_PER_CALL,
 ) {
     private val busy = AtomicBoolean(false)
     @Volatile private var result: Boolean? = null
     @Volatile private var lastStartMs = Long.MIN_VALUE
 
+    @Volatile private var reads = 0
+    @Volatile private var unknownInARow = 0
+
+    /** Starts a read unless one runs, the cap is reached, or the gap (doubling after each unknown answer, to a minute) has not passed. */
     fun request() {
+        if (reads >= maxReads) return
         val now = nowMs()
-        if (lastStartMs != Long.MIN_VALUE && now - lastStartMs < minGapMs) return
+        val gap = minGapMs.shl(unknownInARow.coerceAtMost(MAX_DOUBLINGS)).coerceAtMost(MAX_GAP_MS.coerceAtLeast(minGapMs))
+        if (lastStartMs != Long.MIN_VALUE && now - lastStartMs < gap) return
         if (!busy.compareAndSet(false, true)) return
         lastStartMs = now
+        reads++
         runCatching {
             run(Runnable {
-                try { result = runCatching(read).getOrNull() } finally { busy.set(false) }
+                try {
+                    val answer = runCatching(read).getOrNull()
+                    result = answer
+                    unknownInARow = if (answer == null) unknownInARow + 1 else 0
+                } finally { busy.set(false) }
             })
         }.onFailure { busy.set(false) }
     }
@@ -42,5 +54,8 @@ internal class CallAppLiveProbe(
 
     companion object {
         const val MIN_GAP_MS = 2_000L
+        const val MAX_GAP_MS = 60_000L
+        const val MAX_READS_PER_CALL = 10
+        private const val MAX_DOUBLINGS = 10
     }
 }

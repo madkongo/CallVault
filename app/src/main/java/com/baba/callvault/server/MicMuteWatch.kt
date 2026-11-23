@@ -101,6 +101,12 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
     }
 
     companion object {
+        private val VERDICT_PREFIXES = listOf("VoIP stale mute", "VoIP mute began during the call")
+
+        /** The stale-mute verdicts and the mid-call note inside the capture-health text, for the always-on log. */
+        fun verdictLinesIn(health: String?): List<String> =
+            health?.lineSequence()?.map { it.trim() }?.filter { l -> VERDICT_PREFIXES.any { l.startsWith(it) } }?.toList().orEmpty()
+
         const val POLL_MS = 100L
         private const val START_WINDOW_MS = 500L
         const val BACKOFF_MS = 2_000L

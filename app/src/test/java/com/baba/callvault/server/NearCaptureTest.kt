@@ -251,4 +251,29 @@ class NearCaptureTest {
         muteState = true; silenced = true
         assertEquals(1, feedZero(rec, 2_000, 15).count { it.kind == NearCapture.Kind.RETOOK })
     }
+
+    @Test
+    fun `a definite answer is asked once per mute spell`() {
+        val rec = start(); muteState = false
+        muteWatch.sample(0)
+        chunk(rec, 100, allZero = false)
+        muteState = true; callAppLive = true
+        feedZero(rec, 2_000, 600)
+        assertEquals(1, callAppLiveReads)
+        muteState = false
+        feedZero(rec, 20_000, 20)
+        muteState = true
+        feedZero(rec, 30_000, 600)
+        assertEquals("a new spell asks again", 2, callAppLiveReads)
+    }
+
+    @Test
+    fun `an unknown answer keeps asking until it is known`() {
+        val rec = start(); muteState = false
+        muteWatch.sample(0)
+        chunk(rec, 100, allZero = false)
+        muteState = true; callAppLive = null
+        feedZero(rec, 2_000, 150)
+        assertEquals(true, callAppLiveReads > 1)
+    }
 }

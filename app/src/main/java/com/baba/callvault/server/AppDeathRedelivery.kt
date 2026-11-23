@@ -204,7 +204,8 @@ class CallEpisodeSampler(
         val offsetSec = (now() - startedAt) / 1000
         // The first answered sign inside the pre-answer window: what was counted before it was the ring. Past the
         // window, or with no sign ever, the plain count stands (the safe side: an app with no such sign reads as before).
-        if (!episodes.answered && now() - startedAt <= PRE_ANSWER_WINDOW_MS && runCatching(answerSign).getOrDefault(false)) {
+        // An unreadable poll before the answer means the earlier episodes may hide a second call: they are kept (audit #5).
+        if (!episodes.answered && !episodes.unreadable && now() - startedAt <= PRE_ANSWER_WINDOW_MS && runCatching(answerSign).getOrDefault(false)) {
             val dropped = episodes.markAnswered()
             detail.answered(offsetSec, dropped)
             log("Call answered sign at +${offsetSec}s into the recording; $dropped pre-answer episode(s) not counted")

@@ -159,6 +159,15 @@ class CallEpisodeSamplerTest {
         repeat(2) { r.tick(true, true) }
         assertTrue(r.detail.format(), r.detail.format().contains("answered at +"))
     }
+
+    @Test fun `an unreadable poll before the answer keeps the earlier episodes`() {
+        val r = AnswerRig()
+        repeat(3) { r.tick(true, false) }
+        r.tick(null, false)
+        repeat(3) { r.tick(false, false) }
+        repeat(3) { r.tick(true, true) }
+        assertEquals("call_episodes=2 unreadable=1", r.episodes.fact())
+    }
 }
 
 class CallEpisodeCombineTest {

@@ -50,4 +50,22 @@ class CallAppLiveProbeTest {
         p.request(); p.request()
         assertEquals(1, queued.size)
     }
+
+    @Test
+    fun `an unknown answer backs off exponentially`() {
+        answer = null
+        val p = CallAppLiveProbe({ reads++; answer }, minGapMs = 1_000, nowMs = { now }, run = { queued += it }, maxReads = 10)
+        p.request(); queued.removeAt(0).run()
+        now += 1_000; p.request()
+        assertEquals("the gap doubled after an unknown answer", 0, queued.size)
+        now += 1_000; p.request()
+        assertEquals(1, queued.size)
+    }
+
+    @Test
+    fun `reads per call are capped`() {
+        val p = CallAppLiveProbe({ reads++; true }, minGapMs = 0, nowMs = { now }, run = { queued += it }, maxReads = 3)
+        repeat(10) { p.request(); queued.removeFirstOrNull()?.run(); now += 100_000 }
+        assertEquals(3, reads)
+    }
 }
