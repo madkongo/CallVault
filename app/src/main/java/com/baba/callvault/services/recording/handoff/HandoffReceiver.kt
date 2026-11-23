@@ -68,10 +68,10 @@ object HandoffReceiver {
      * and the call-ended event is given a bounded moment (review C33): a track that drops at hang-up and a recorder that
      * refuses the re-arm look exactly like an early end otherwise. Returns true when it was reported as an early end.
      */
-    internal fun endForGoodUnlessCallOver(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int): Boolean {
+    internal fun endForGoodUnlessCallOver(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long = sessionId): Boolean {
         val verdict = HandoffCallEnd.settle(
             callUp = callUp,
-            stopRequested = { isStopping || (stopFlag?.getInt(0) ?: 0) != 0 },
+            stopRequested = { isStoppingFor(session) || session != sessionId || (stopFlag?.getInt(0) ?: 0) != 0 },
             waitMs = callEndWaitMsForTest,
         )
         AppLogger.i(T, "capture ended ($exitLabel, ${outcome.label}): call-end check says $verdict")
@@ -79,7 +79,7 @@ object HandoffReceiver {
             runCatching { onEvent?.invoke("handoff capture ended at the end of the call (not an early end): exit=$exitLabel check=$verdict") }
             return false
         }
-        captureEndedForGood(exitLabel, outcome, rearms)
+        captureEndedForGood(exitLabel, outcome, rearms, session)
         return true
     }
 
@@ -105,6 +105,26 @@ object HandoffReceiver {
 
     /** Set while the supervisor is waiting for a re-armed delivery, so [onReceived] routes it. */
     @Volatile private var awaitingRearm = false
+
+    /**
+     * The recording this receiver is serving, counted up by every [begin]. Everything a drain thread does that touches shared
+     * state is checked against the session it started in, so a drain still inside its 4 s rebuild wait cannot take the next
+     * call's delivery, report into it or reset its stop state (review C33 / C135, fix round 2).
+     */
+    @Volatile private var sessionId: Long = 0L
+    @Volatile private var rearmSession: Long = -1L
+
+    internal val currentSession: Long get() = sessionId
+
+    /** The highest session that was told to stop; an older session stays stopped when a new one begins. */
+    @Volatile private var stoppedUpTo: Long = -1L
+
+    internal fun isStoppingFor(session: Long): Boolean = session <= stoppedUpTo
+
+    /** Whether a delivery arriving now is the replacement a drain of the CURRENT session asked for. */
+    internal fun routesToRearm(): Boolean = awaitingRearm && rearmSession == sessionId
+
+    internal fun markAwaitingRearmForTest() { rearmSession = sessionId; awaitingRearm = true }
 
     /**
      * Where [onReceived] parks a re-armed capture for the supervisor to pick up.
@@ -214,9 +234,10 @@ object HandoffReceiver {
         onCaptureEnded: ((String) -> Unit)? = null,
         callUp: (() -> Boolean?)? = null,
     ) {
+        sessionId++
+        awaitingRearm = false // a drain of the previous session may still be waiting; its delivery is not ours
         pending = target
         this.callUp = callUp
-        isStopping = false
         this.requestRearm = requestRearm
         this.onEvent = onEvent
         this.onSnapshot = onSnapshot
@@ -252,7 +273,7 @@ object HandoffReceiver {
         // A re-arm in flight: this delivery is a REPLACEMENT capture for the recording already running,
         // not a new one. Hand it to the supervisor, which resumes the existing pipe and encoder so the
         // output file continues rather than being finalised and restarted.
-        if (awaitingRearm) {
+        if (routesToRearm()) {
             val fdNum = cblkFd?.fd ?: -1
             val geo = if (fdNum >= 0) HandoffGeometry.of(
                 frameCount = frameCount, sampleRate = sampleRate, channels = channels,
@@ -327,7 +348,7 @@ object HandoffReceiver {
      */
     fun stop(joinMs: Long = ENCODE_JOIN_MS, graceMs: Long = ENCODE_GRACE_MS): Boolean {
         AppLogger.i(T, "stop requested")
-        isStopping = true
+        stoppedUpTo = sessionId
         stopFlag?.putInt(0, 1) // drain exits within one poll cycle → closes writeFd → encoder hits EOF
         val enc = encodeThread
         runCatching { enc?.join(joinMs) }
@@ -356,8 +377,7 @@ object HandoffReceiver {
      * True from the moment [stop] is called until the next [begin]: a capture that ends now is the call ending, not an early
      * end (a normal hang-up can invalidate the track before the stop flag is seen; review C33).
      */
-    @Volatile var isStopping: Boolean = false
-        private set
+    val isStopping: Boolean get() = isStoppingFor(sessionId)
 
     /** The encoder a [stop] gave up waiting for, until the caller takes it (review C110). */
     @Volatile private var lateEncoder: Thread? = null
@@ -471,7 +491,9 @@ object HandoffReceiver {
         encodeThread = encoder
         encoder.start()
 
-        Thread { superviseDrain(cblkFdNum, geometry, writeFd, flag) }
+        val session = sessionId
+        val ask = requestRearm
+        Thread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask) }
             .apply { isDaemon = true; name = "cv-handoff-drain" }.start()
 
         isLive = true
@@ -498,10 +520,12 @@ object HandoffReceiver {
         firstGeometry: HandoffGeometry,
         writeFd: Int,
         flag: ByteBuffer,
+        session: Long,
+        ask: (() -> Boolean)?,
     ) {
         val pipe = HandoffPipeOwner(writeFd) { ParcelFileDescriptor.adoptFd(it).close() }
         try {
-            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe)
+            drainAndRebuild(firstCblkFd, firstGeometry, writeFd, flag, pipe, session, ask)
         } finally {
             // The single close of the write end (review C116), whichever way the loop ended, an exception included.
             pipe.close()
@@ -515,6 +539,8 @@ object HandoffReceiver {
         writeFd: Int,
         flag: ByteBuffer,
         pipe: HandoffPipeOwner,
+        session: Long,
+        ask: (() -> Boolean)?,
     ) {
         var cblkFdNum = firstCblkFd
         var geometry = firstGeometry
@@ -571,7 +597,7 @@ object HandoffReceiver {
                 }
                 if (!relayDone) {
                     AppLogger.e(T, "the channel conversion did not finish; the recording ends here")
-                    captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
+                    captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                     return
                 }
                 // A segment that ran healthily gives its rebuilds back (review C116); a drain that threw has no numbers.
@@ -593,7 +619,7 @@ object HandoffReceiver {
                     // part of the app carried on saying "recording" — the notification, the service, the
                     // engine — for the rest of the call. That is how a 710-second call came back as 1.06
                     // seconds with nothing amiss on screen.
-                    endForGoodUnlessCallOver(exit.label, outcome, rearms)
+                    endForGoodUnlessCallOver(exit.label, outcome, rearms, session)
                     return
                 }
                 // A stop that landed while we were between drains: not a failure, just the end.
@@ -604,15 +630,21 @@ object HandoffReceiver {
 
                 rearms++
                 AppLogger.w(T, "rebuilding the capture, attempt $rearms/$MAX_REARMS (call is still up)")
-                val next = rebuild()
-                if (next == null && (isStopping || flag.getInt(0) != 0)) {
+                val next = rebuild(session, ask)
+                if (next != null && session != sessionId) {
+                    // A new call began while this drain waited for its replacement: that capture is nobody's now.
+                    AppLogger.w(T, "a replacement capture arrived for an earlier recording; closing it, the current recording is not affected")
+                    runCatching { next.cblk.close() }
+                    return
+                }
+                if (next == null && (isStoppingFor(session) || flag.getInt(0) != 0)) {
                     // The rebuild failed because the call is over (no call to capture): the hang-up, not a failure.
                     AppLogger.i(T, "rebuild failed after a stop was requested — ending normally")
                     return
                 }
                 if (next == null) {
                     AppLogger.e(T, "capture rebuild failed — the recording ends here")
-                    endForGoodUnlessCallOver(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
+                    endForGoodUnlessCallOver(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                     return
                 }
                 // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
@@ -651,7 +683,7 @@ object HandoffReceiver {
                 if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
                     segment = ConvertedSegment.open(writeFd, geometry.channels, targetChannels, geometry.sampleRate, firstGeometry.sampleRate)
                     if (segment == null) {
-                        captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
+                        captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                         return
                     }
                     AppLogger.w(T, "capture rebuilt as ${geometry.channels} ch / ${geometry.sampleRate} Hz, not $targetChannels ch / ${firstGeometry.sampleRate} Hz: converting it so the recording keeps its shape and speed")
@@ -672,7 +704,12 @@ object HandoffReceiver {
      * listener is the engine's and may throw: that must not cost the rest of the teardown. The pipe is closed by the
      * caller, which owns its fd.
      */
-    internal fun captureEndedForGood(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int) {
+    internal fun captureEndedForGood(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long = sessionId) {
+        if (session != sessionId) {
+            // A drain of an earlier recording: this receiver now serves another call and none of it is this drain's to end.
+            AppLogger.i(T, "capture of an earlier recording ended ($exitLabel); the current recording is not affected")
+            return
+        }
         if (isStopping) {
             // The call is being ended by the user or the hang-up; the track going away with it is the normal end.
             AppLogger.i(T, "capture ended while stopping ($exitLabel): a normal end, not reported as an early end")
@@ -708,14 +745,19 @@ object HandoffReceiver {
     }
 
     /** Asks the daemon for a replacement capture and waits for it to be pushed back. */
-    private fun rebuild(): Rearm? {
-        val ask = requestRearm ?: run {
+    private fun rebuild(session: Long, ask: (() -> Boolean)?): Rearm? {
+        if (ask == null) {
             AppLogger.e(T, "no rebuild path wired for this session")
+            return null
+        }
+        if (session != sessionId) {
+            AppLogger.i(T, "not rebuilding: a new recording has begun since this one's capture ended")
             return null
         }
         // Anything parked now belongs to an attempt that has already been abandoned. Collecting it
         // would point the drain at shared memory whose track is gone, so it is closed before asking.
         rearmed.clear()
+        rearmSession = session
         awaitingRearm = true
         return try {
             if (!runCatching { ask() }.onFailure { AppLogger.e(T, "rebuild request threw: ${it.message}") }
@@ -733,8 +775,11 @@ object HandoffReceiver {
             // is still set merely parks and is closed by the next attempt's clear(); one landing after
             // the flag is cleared would fall through to the ordinary path and could start a second
             // capture against the same output. A stranded fd is the cheaper of the two failures.
-            rearmed.clear()
-            awaitingRearm = false
+            // Only if this session still owns the flag: a new call's own rebuild may have set it since.
+            if (rearmSession == session) {
+                rearmed.clear()
+                awaitingRearm = false
+            }
         }
     }
 
