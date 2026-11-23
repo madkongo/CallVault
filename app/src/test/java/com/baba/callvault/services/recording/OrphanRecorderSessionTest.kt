@@ -78,6 +78,8 @@ class OrphanRecorderSessionTest {
         override fun scheduleRescueNow(file: File) { rescuedNow += file }
         var laterCall: Boolean? = false
         var appCall = false
+        var episodes: String? = null
+        override fun daemonCallEpisodes(): String? = episodes
         override fun orphanWasAppCall() = appCall
         var laterCallFn: ((Long) -> Boolean?)? = null
         override fun callLoggedAfter(sinceMillis: Long): Boolean? = laterCallFn?.invoke(sinceMillis) ?: laterCall
@@ -473,16 +475,95 @@ class OrphanRecorderSessionTest {
         }
     }
 
+    private fun appCallEnv(episodes: String?, inCall: Boolean = false, lastNoCall: Long = call1Start + 66_000L) =
+        FakeEnv(inCall = inCall, orphanStart = call1Start, lastNoCall = lastNoCall)
+            .apply { stagingFile = File("/staging/wa1.ogg"); appCall = true; this.episodes = episodes }
+
     @Test
-    fun `an app-call orphan is never saved in full, the call log cannot see a second app call`() {
-        val recorder = FakeRecorder().apply { start("wa1") }
-        val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 1)
-            .apply { stagingFile = File("/staging/wa1.ogg"); appCall = true }
+    fun `N16c - an app-call orphan stopped by us after its call ended, one clean call episode, is saved in full and says why`() {
+        val env = appCallEnv("call_episodes=1 unreadable=0")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
+        assertEquals(listOf(File("/staging/wa1.ogg") to true), env.marks)
+        assertTrue(env.lines.any { it.contains("saved in full") && it.contains("app call") })
+    }
 
-        OrphanRecorderSession.resolve(recorder, env, "app call ended")
-
+    @Test
+    fun `N16c - two call episodes while the app was gone is a cut-off`() {
+        val env = appCallEnv("call_episodes=2 unreadable=0")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
         assertEquals(listOf(File("/staging/wa1.ogg") to false), env.marks)
-        assertTrue(env.lines.any { it.contains("app call") })
+        assertTrue(env.lines.any { it.contains("cut off") && it.contains("app call") })
+    }
+
+    @Test
+    fun `N16c - an unreadable poll is a cut-off`() {
+        val env = appCallEnv("call_episodes=1 unreadable=1")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
+        assertEquals(listOf(File("/staging/wa1.ogg") to false), env.marks)
+    }
+
+    @Test
+    fun `N16c - no word from the daemon (an older daemon) is a cut-off`() {
+        val env = appCallEnv(null)
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
+        assertEquals(listOf(File("/staging/wa1.ogg") to false), env.marks)
+    }
+
+    @Test
+    fun `N16c - one clean episode but the call end not shown stays a cut-off`() {
+        val env = appCallEnv("call_episodes=1 unreadable=0", inCall = true, lastNoCall = 0L)
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call start")
+        // A call is up and nothing shows the orphan's call ended: the live call's recording is kept, never marked full.
+        assertTrue(env.marks.none { it.second })
+    }
+
+    @Test
+    fun `N16c - one clean episode and a later phone call in the log is a cut-off, an unreadable log is not`() {
+        val later = appCallEnv("call_episodes=1 unreadable=0").apply { laterCall = true }
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, later, "app call ended")
+        assertEquals(listOf(File("/staging/wa1.ogg") to false), later.marks)
+        val unreadable = appCallEnv("call_episodes=1 unreadable=0").apply { laterCall = null }
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, unreadable, "app call ended")
+        assertEquals(listOf(File("/staging/wa1.ogg") to true), unreadable.marks)
+    }
+
+    @Test
+    fun `N16c - the episode fact is read strictly`() {
+        assertTrue(OrphanSessionPolicy.singleCleanEpisode("call_episodes=1 unreadable=0"))
+        assertFalse(OrphanSessionPolicy.singleCleanEpisode("call_episodes=0 unreadable=0"))
+        assertFalse(OrphanSessionPolicy.singleCleanEpisode("call_episodes=2 unreadable=0"))
+        assertFalse(OrphanSessionPolicy.singleCleanEpisode("call_episodes=1 unreadable=1"))
+        assertFalse(OrphanSessionPolicy.singleCleanEpisode("none"))
+        assertFalse(OrphanSessionPolicy.singleCleanEpisode(""))
+        assertFalse(OrphanSessionPolicy.singleCleanEpisode(null))
+        assertFalse(OrphanSessionPolicy.singleCleanEpisode("call_episodes=1"))
+    }
+
+    @Test
+    fun `N16c - an app-call recorder that had already stopped is not claimed as saved in full`() {
+        // The recorder is not recording (it died mid-call, a new one answers "not recording"): no orphan is stopped by us,
+        // and the daemon-finalised path keeps refusing an app call.
+        val recorder = FakeRecorder()
+        val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 600_000L).apply {
+            appCall = true
+            finalised = OrphanRecorderSession.DaemonFinalised(File("/staging/wa1.ogg"), call1Start + 60_000L, call1Start)
+            callEnded = call1Start + 60_000L; selfStopAt = call1Start + 61_000L
+        }
+
+        OrphanRecorderSession.resolve(recorder, env, "app start")
+
+        assertTrue(env.marks.all { !it.second })
+    }
+
+    @Test
+    fun `N16c - a carrier orphan is still saved in full as before`() {
+        val recorder = FakeRecorder().apply { start("c1") }
+        val env = FakeEnv(inCall = false, orphanStart = call1Start, lastNoCall = call1Start + 66_000L)
+            .apply { stagingFile = File("/staging/c1.ogg"); appCall = false }
+
+        OrphanRecorderSession.resolve(recorder, env, "phone call ended")
+
+        assertEquals(listOf(File("/staging/c1.ogg") to true), env.marks)
     }
 
     @Test

@@ -93,6 +93,12 @@ internal object AppStartBinderSender {
 
     private val clientSignals = ClientSignals()
 
+    /** Call episodes seen since the current recording began (N16c); read through [callEpisodesFact]. Reset by [noteSessionStarted]. */
+    private val callEpisodes = CallEpisodes()
+
+    /** The dump the app queries ("call_episodes"): "call_episodes=<n> unreadable=<0|1>". */
+    fun callEpisodesFact(): String = callEpisodes.fact()
+
     /** Wall-clock time this daemon last finished a recording itself (self-stop), or 0. Read through [selfStopFact]. */
     @Volatile private var selfStopAtMillis = 0L
 
@@ -108,7 +114,7 @@ internal object AppStartBinderSender {
     private val restartCycles = RestartCycles()
 
     /** A new recording session starts the restart budget over (the cap is per session, not per daemon lifetime). */
-    fun noteSessionStarted() = restartCycles.onSessionStarted()
+    fun noteSessionStarted() { restartCycles.onSessionStarted(); callEpisodes.reset() }
 
     @Volatile
     private var loopGeneration = 0
@@ -143,7 +149,7 @@ internal object AppStartBinderSender {
      * offers the binder again on the [AppDeathRedelivery] schedule, never to a force-stopped app.
      */
     private fun watchLoop(ctx: DeathContext, generation: Int, diedAt: Long, mayRestart: Boolean) {
-        val watch = OrphanWatch(mayRestart = mayRestart, diedAt = diedAt)
+        val watch = OrphanWatch(mayRestart = mayRestart, diedAt = diedAt, episodes = callEpisodes)
         val audio = AudioProbe()
         val telecom = TelecomProbe()
         val extras = listOf(

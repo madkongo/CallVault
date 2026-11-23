@@ -39,7 +39,7 @@ data class HealthFacts(
     val lastFailureAt: Long = 0L,
     val lastFailureReason: FailureReason? = null,
     val lastFailureLabel: String? = null,
-    /** When the failed call happened (cut-offs only; 0 = unknown), so the card can name that call, not "the last" one. */
+    /** When the failed call started (epoch ms; 0 = unknown, e.g. stored before this was kept), so the card can name that call, not "the last" one. */
     val lastFailureCallAt: Long = 0L,
     val lastGapAt: Long = 0L,
     val lastGapLabel: String? = null,
@@ -109,12 +109,12 @@ class SetupHealthStore(context: Context) {
         remove(KEY_NOTREADY_AT); remove(KEY_NOTREADY_LABEL); remove(KEY_NOTREADY_PREREQUISITE)
     }
 
-    /** A call was handled but produced nothing usable. The last verification date is left intact. */
-    fun recordFailure(atMillis: Long, reason: FailureReason, label: String?) = prefs.edit {
+    /** A call was handled but produced nothing usable. The last verification date is left intact. [callAt] is the call's start, when known. */
+    fun recordFailure(atMillis: Long, reason: FailureReason, label: String?, callAt: Long? = null) = prefs.edit {
         putLong(KEY_FAILURE_AT, atMillis)
         putString(KEY_FAILURE_REASON, reason.name)
         putString(KEY_FAILURE_LABEL, label)
-        remove(KEY_FAILURE_CALL_AT)
+        if (callAt != null && callAt > 0L) putLong(KEY_FAILURE_CALL_AT, callAt) else remove(KEY_FAILURE_CALL_AT)
     }
 
     /**

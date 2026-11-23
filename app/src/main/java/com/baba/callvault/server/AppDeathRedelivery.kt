@@ -113,3 +113,32 @@ class OrphanSelfStop(private val quietMs: Long = QUIET_MS) {
         fun isCallAudioMode(mode: Int): Boolean = mode in 1..6
     }
 }
+
+/**
+ * Counts, per recording, how many separate calls the daemon saw while the app was gone, and whether any poll could not be
+ * read. One episode read cleanly is the only thing that lets the restarted app call an orphaned app-call recording "saved in
+ * full" (N16c): two episodes mean the file spans two calls, an unreadable poll means a second one may have gone unseen.
+ */
+/** Written by the orphan-watch thread, read by the binder thread (diagnosticDump): all access is synchronized. */
+class CallEpisodes {
+    @Volatile var episodes = 0
+        private set
+    @Volatile var unreadable = false
+        private set
+    private var up = false
+
+    /** One poll of the combined call signal (null = unreadable). */
+    @Synchronized fun onPoll(callUp: Boolean?) {
+        when (callUp) {
+            null -> unreadable = true
+            true -> { if (!up) episodes++; up = true }
+            false -> up = false
+        }
+    }
+
+    /** A new recording session starts the count over. */
+    @Synchronized fun reset() { episodes = 0; unreadable = false; up = false }
+
+    /** The dump the app queries: "call_episodes=<n> unreadable=<0|1>". */
+    @Synchronized fun fact(): String = "call_episodes=$episodes unreadable=${if (unreadable) 1 else 0}"
+}

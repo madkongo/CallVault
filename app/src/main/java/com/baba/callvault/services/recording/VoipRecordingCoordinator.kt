@@ -1451,7 +1451,8 @@ object VoipRecordingCoordinator {
                             runCatching {
                                 val outcome = CallOutcomes.of(size, daemonDied = daemonDied, farPartyHeard = farHeard)
                                 SetupHealthStore(context).record(
-                                    outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context))
+                                    outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)),
+                                    callAt = RecordingsRepository.parseName(name).startedAtMillis,
                                 )
                                 // Tell the user the app call was recorded, the same way a carrier call
                                 // does. Until now this path said nothing at all: the toast and vibration
@@ -1512,7 +1513,10 @@ object VoipRecordingCoordinator {
             logOutcome(context, VoipOutcome.Reason.WAITING_FOR_FOLDER, recordedMs, size)
             runCatching {
                 val outcome = CallOutcomes.of(size, daemonDied = daemonDied, farPartyHeard = farHeard)
-                SetupHealthStore(context).record(outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)))
+                SetupHealthStore(context).record(
+                    outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)),
+                    callAt = RecordingsRepository.parseName(name).startedAtMillis,
+                )
             }.onFailure { AppLogger.w(TAG, "Could not record setup health for the waiting '$name': ${it.message}") }
             WaitingRecordings.ready(
                 context, file, mime, "app call",

@@ -348,7 +348,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 )
                 // The call log may lag the call's end: look again a few times (saved in full only; the cut-off path is as before).
                 // Not for an old file (a rescue long after its call): log lag is minutes, a re-check could not match it.
-                if (completeCall && System.currentTimeMillis() - cutAt <= OBSERVE_MAX_AGE_MS) scheduleObserve(context, fileName, startedAt, cutAt, 1)
+                if (completeCall && !appCall && System.currentTimeMillis() - cutAt <= OBSERVE_MAX_AGE_MS) scheduleObserve(context, fileName, startedAt, cutAt, 1)
             }
             val callEndedAt = call?.let { it.startedAt + it.durationSeconds * 1_000L }
             runCatching {

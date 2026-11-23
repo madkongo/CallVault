@@ -371,4 +371,11 @@
     <string name="share_import_kept_only_body">Файл ждёт в разделе «Расшифровки». Запустите его там когда угодно или удалите там же.</string>
     <string name="share_import_no_model">Модель расшифровки ещё не установлена, поэтому CallVault не может это прочитать. Аудио сохранено — установите модель в настройках и запустите расшифровку из раздела «Расшифровки».</string>
     <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <string name="home_health_failed_daemon_at">Запись остановилась во время вашего звонка (%1$s).</string>
+    <string name="home_health_failed_empty_at">Ваш звонок (%1$s) дал пустую запись (0 байт).</string>
+    <string name="home_health_failed_no_audio_at">Звонок (%1$s) сохранён, но не содержит звука.</string>
+    <string name="home_health_failed_no_sound_at">В вашем звонке (%1$s) не записан звук. Файл сохранён.</string>
+    <string name="home_health_failed_one_sided_at">В вашем звонке в приложении (%1$s) записана только ваша сторона.</string>
+    <string name="home_health_failed_one_sided_vivo_at">В вашем звонке в приложении (%1$s) записана только ваша сторона. На vivo: откройте приложение «Диктофон» → Запись звонков в приложениях и включите её (вместе с автозапуском).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">В вашем звонке в приложении (%1$s) записана только ваша сторона. Этот телефон vivo не даёт приложениям записывать собеседника в звонках через приложения, и разрешить это нельзя. Обычные телефонные звонки записываются с обеих сторон.</string>
 </resources>

@@ -412,4 +412,11 @@
     <string name="share_import_kept_only_body">الملف بانتظارك في تبويب التفريغات الصوتية. يمكنك بدء تفريغه متى شئت، أو حذفه من نفس المكان.</string>
     <string name="share_import_no_model">لم يتم تثبيت نموذج تفريغ صوتي بعد، لذا لا يمكن لـ CallVault قراءة هذا الملف. تم حفظ الصوت؛ ثبّت نموذجًا من الإعدادات، ثم ابدأ التفريغ من تبويب التفريغات.</string>
     <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <string name="home_health_failed_daemon_at">توقف مسجل الصوت أثناء مكالمتك (%1$s).</string>
+    <string name="home_health_failed_empty_at">أنتجت مكالمتك (%1$s) تسجيلًا فارغًا (0 بايت).</string>
+    <string name="home_health_failed_no_audio_at">تم حفظ مكالمتك (%1$s) ولكنها لا تحتوي على صوت.</string>
+    <string name="home_health_failed_no_sound_at">لم يُلتقط أي صوت في مكالمتك (%1$s). تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_one_sided_at">تم تسجيل جانبك فقط في مكالمة تطبيقك (%1$s).</string>
+    <string name="home_health_failed_one_sided_vivo_at">تم تسجيل جانبك فقط في مكالمة تطبيقك (%1$s). على هواتف vivo: افتح تطبيق المسجّل ▸ «In-app call recording» وشغّله (مع «Auto-start recording»).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">تم تسجيل جانبك فقط في مكالمة تطبيقك (%1$s). يمنع هاتف vivo هذا التطبيقات من تسجيل الطرف الآخر في مكالمات التطبيقات، ولا يوجد خيار للسماح بذلك. المكالمات الهاتفية العادية تُسجَّل من الجانبين.</string>
 </resources>

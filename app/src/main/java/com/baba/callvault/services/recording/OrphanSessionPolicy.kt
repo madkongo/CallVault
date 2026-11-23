@@ -93,6 +93,9 @@ object OrphanSessionPolicy {
         return if (gap > RUN_ON_NOTICE_MS) (gap / 1_000L).toInt() else null
     }
 
+    /** True only when the daemon reports exactly one call episode and every poll read cleanly. Anything else (missing, malformed, older daemon) is false. */
+    fun singleCleanEpisode(fact: String?): Boolean = fact?.trim() == "call_episodes=1 unreadable=0"
+
     /**
      * A call logged more than this after the orphan's recording began is another call, not the orphan's own. Short on
      * purpose: an incoming call is logged at its ring (before the recording) and an outgoing one at its dial (about the
