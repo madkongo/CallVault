@@ -242,6 +242,28 @@ class AudioRecordingEngine {
     var handoffRecording: Boolean = false
         private set
 
+    /**
+     * Told once, at once, when the resilient capture ends for good while the call may still be up (review C33). Set by the
+     * owning service before [startPipeline], like [onDaemonLostDuringRecording]. The argument is the always-on line.
+     */
+    var onHandoffCaptureEnded: ((String) -> Unit)? = null
+
+    /** Test hook: pretends the handoff established. */
+    internal fun setHandoffRecordingForTest(value: Boolean) { handoffRecording = value }
+
+    /**
+     * The receiver's word that the capture is over for good (rebuild budget spent or rebuild failed) while the call may
+     * still be up (review C33). The engine stops saying it is recording and tells the service once; a listener that throws
+     * must not cost the rest. Nothing is closed here: the file keeps what was recorded and the call-end release finalises it.
+     */
+    internal fun handoffCaptureEnded(line: String) {
+        if (!handoffRecording) return // not live (never established, already told, or released): nothing to correct
+        handoffRecording = false
+        appContext?.let { CallEndLog.record(it, "resilient recording ended early, the rest of the call is not in the file: $line") }
+        runCatching { onHandoffCaptureEnded?.invoke(line) }
+            .onFailure { AppLogger.w(TAG, "The service's capture-ended listener failed: ${it.message}") }
+    }
+
     /** True when [startPipeline] chose the handoff path; drives the [release] teardown branch. */
     private var handoffMode: Boolean = false
 
@@ -846,6 +868,7 @@ class AudioRecordingEngine {
             },
             onEvent = { line -> appContext?.let { com.baba.callvault.integrations.adb.TransportTimeline.event(it, line) } },
             onSnapshot = { label -> appContext?.let { com.baba.callvault.system.diagnostics.MicOpDiagnostics.snapshotAsync(it, label) } },
+            onCaptureEnded = { line -> handoffCaptureEnded(line) },
         )
         AppLogger.i(TAG, "Handoff: calling daemon startHandoff(${audioSourceEnum.cliKey}, $HANDOFF_SAMPLE_RATE, $preferredChannels)")
         val t1 = System.currentTimeMillis()

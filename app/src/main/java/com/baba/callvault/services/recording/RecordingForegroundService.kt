@@ -681,6 +681,13 @@ class RecordingForegroundService : Service() {
             SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
             notificationHelper.showErrorNotification(getString(R.string.recording_error_daemon_died))
         }
+        // Resilient recording that ended early mid-call (review C33): the call may still be up and nothing more is being
+        // recorded. Counted like the recorder dying, so the short file is not judged Verified, and said at once.
+        onHandoffCaptureEnded = {
+            daemonLossNotified = true
+            SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
+            notificationHelper.showErrorNotification(getString(R.string.recording_error_handoff_ended))
+        }
         // A live daemon that never started a capture — typically a codec or bit rate the device
         // refuses. Not routed through daemonLossNotified, because the daemon is alive and the two
         // messages say different things.

@@ -328,6 +328,7 @@
     <string name="playback_unstar">Remover marcação</string>
     <string name="recording_error_capture_never_started">A gravação não começou — tente outro formato de áudio nas Configurações</string>
     <string name="recording_error_daemon_died">O serviço de gravação parou — esta chamada NÃO está sendo gravada. Verifique se as Opções do desenvolvedor e a Depuração sem fio estão ativadas.</string>
+    <string name="recording_error_handoff_ended">A gravação desta chamada parou antes da hora e o restante não está sendo gravado. A parte gravada até agora foi mantida.</string>
     <string name="recording_error_drive_copy_failed">Não foi possível copiar uma gravação para a sua pasta na nuvem. Ela continua salva neste dispositivo — confira a pasta nas Configurações.</string>
     <string name="recording_error_empty_file">A gravação está vazia — nenhum áudio foi capturado porque o serviço de gravação não estava em execução. Verifique se as Opções do desenvolvedor e a Depuração sem fio estão ativadas.</string>
     <string name="recording_error_empty_file_shizuku">A gravação está vazia — nenhum áudio foi capturado. Abra o Shizuku e verifique se ainda está em execução; ele para sempre que o telefone reinicia.</string>

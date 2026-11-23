@@ -428,6 +428,7 @@
     <string name="recording_error_empty_file_shizuku">The recording is empty — no audio was captured. Open Shizuku and check it is still running; it stops whenever the phone restarts.</string>
     <string name="recording_error_empty_file">The recording is empty — no audio was captured because the recorder daemon was not running. Check that Developer options and Wireless debugging are enabled.</string>
     <string name="recording_error_daemon_died">The recorder daemon stopped — this call is NOT being recorded. Check that Developer options and Wireless debugging are enabled.</string>
+    <string name="recording_error_handoff_ended">Recording of this call stopped early, and the rest of it is not being recorded. The part recorded so far is kept.</string>
     <string name="recording_error_capture_never_started">Recording did not start — try a different audio format in Settings</string>
     <string name="recording_error_drive_copy_failed">A recording could not be copied to your cloud folder. It is still saved on this device — check the folder in Settings.</string>
     <string name="recording_unexpected_error">An unexpected error occurred during recording. Please report this with the steps to reproduce and the apps logs.</string>

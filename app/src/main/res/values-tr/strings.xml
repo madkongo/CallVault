@@ -375,6 +375,7 @@
     <string name="recording_error_empty_file_shizuku">Kayıt boş — hiç ses yakalanmadı. Shizuku’yu açıp hâlâ çalıştığını denetleyin; telefon yeniden başlayınca durur.</string>
     <string name="recording_error_empty_file">Kayıt boş — kaydedici arka plan hizmeti çalışmadığı için hiç ses yakalanmadı. Geliştirici seçeneklerinin ve Kablosuz hata ayıklamanın açık olduğunu denetleyin.</string>
     <string name="recording_error_daemon_died">Kaydedici arka plan hizmeti durdu — bu arama KAYDEDİLMİYOR. Geliştirici seçeneklerinin ve Kablosuz hata ayıklamanın açık olduğunu denetleyin.</string>
+    <string name="recording_error_handoff_ended">Bu aramanın kaydı erken durdu ve geri kalanı kaydedilmiyor. Şimdiye kadar kaydedilen kısım saklandı.</string>
     <string name="recording_error_capture_never_started">Kayıt başlamadı — Ayarlar’da farklı bir ses biçimi deneyin</string>
     <string name="recording_error_drive_copy_failed">Bir kayıt bulut klasörünüze kopyalanamadı. Yine de bu cihazda kayıtlı — Ayarlar’da klasörü denetleyin.</string>
     <string name="recording_unexpected_error">Kayıt sırasında beklenmeyen bir hata oluştu. Lütfen bunu, yeniden oluşturma adımları ve uygulama günlükleriyle birlikte bildirin.</string>
