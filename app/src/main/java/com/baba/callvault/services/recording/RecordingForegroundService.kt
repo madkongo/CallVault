@@ -48,6 +48,7 @@ import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.recordings.RecordingMetadata
 import com.baba.callvault.services.recording.handoff.LateFinishSteps
+import com.baba.callvault.services.recording.handoff.ServiceForegroundPolicy
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.utils.AppLogger
@@ -218,6 +219,18 @@ class RecordingForegroundService : Service() {
      */
     @Volatile
     private var daemonLossNotified: Boolean = false
+
+    /**
+     * Late handoff finishes still running (review C110); the service leaves the foreground only when this is 0 and no
+     * recording is in progress, so a second call that ends first cannot take the service down under a file still finishing.
+     */
+    private val lateFinishesPending = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /**
+     * Owns the late finishes. Deliberately NOT cancelled in [onDestroy]: a late finish owns a recording file (it closes the
+     * descriptor and publishes), so a destroyed service must not cut it short. Each job is bounded (about 60 s) and ends by itself.
+     */
+    private val lateFinishScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** The "capture never started" notice has been shown for this session, so the end-of-call check does not repeat it. */
     @Volatile
@@ -932,6 +945,12 @@ class RecordingForegroundService : Service() {
         // The steps below read what release() produced. When the handoff encoder was still writing at the call's end
         // (review C110), release() returned without closing or publishing; the file is finished in the background and these
         // steps then run on it, exactly as for any other call (call-log rename, after-call decision, routing).
+        val snap = CallSnapshot(
+            callAtMs = captureStartedWallMs.takeIf { it > 0L },
+            daemonLost = daemonLossNotified,
+            neverStarted = captureNeverStartedNotified,
+            capturedMs = android.os.SystemClock.elapsedRealtime() - captureStartedAt,
+        )
         val afterRelease: () -> Unit = afterRelease@{
             when (activeSession.lateOutcome) {
                 AudioRecordingEngine.LateOutcome.FAILED_RAW_KEPT -> {
@@ -943,7 +962,7 @@ class RecordingForegroundService : Service() {
                     runCatching {
                         SetupHealthStore(applicationContext).record(
                             CallOutcome.Failed(FailureReason.NO_AUDIO), System.currentTimeMillis(), "the unfinished recording",
-                            SetupFingerprint.of(appPreferences), callAt = captureStartedWallMs.takeIf { it > 0L },
+                            SetupFingerprint.of(appPreferences), callAt = snap.callAtMs,
                         )
                     }.onFailure { AppLogger.w(TAG, "Could not record the failed late finish: ${it.message}") }
                     return@afterRelease
@@ -966,7 +985,7 @@ class RecordingForegroundService : Service() {
                 isOutgoing = originalMetadata?.direction?.let { it == RecordingDirection.OUTGOING },
                 recordedFromAnswer = appPreferences.isRecordFromAnswerEnabled(),
             )
-            val mix = MixResult(appCallMix, farHeard, levels, connected)
+            val mix = MixResult(appCallMix, farHeard, levels, connected, snap)
 
             // Read the URI AFTER release, never before. The destination document does not exist while the
             // call is in progress — the recording is staged to app-private storage and published by
@@ -980,7 +999,7 @@ class RecordingForegroundService : Service() {
             if (activeSession.waitingEmpty) {
                 AppLogger.e(TAG, "The waiting recording is empty (0 bytes) — capture never ran. Notifying instead of keeping it.")
                 notifyEmptyCapture()
-                recordHealth(0L, "the waiting recording", mix.healthFarHeard, null)
+                recordHealth(0L, "the waiting recording", mix.healthFarHeard, null, mix.snap)
             } else if (finished == null) {
                 reportNoFile(activeSession, mix)
             }
@@ -1096,7 +1115,7 @@ class RecordingForegroundService : Service() {
         AppLogger.i(TAG, "The recording session has been stopped and resources have been released.")
         val endService = {
             // A new call may have started while a late finish was running: its recording owns the service now.
-            if (currentState is RecordingServiceState.Standby) {
+            if (ServiceForegroundPolicy.mayLeaveForeground(currentState is RecordingServiceState.Standby, lateFinishesPending.get())) {
                 AppLogger.i(TAG, "Stopping foreground service. Goodbye >3")
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
@@ -1106,16 +1125,20 @@ class RecordingForegroundService : Service() {
         }
         if (activeSession.isFinishingLate) {
             // Review C110: the handoff encoder was still writing at the call's end. The service stays in the foreground,
-            // quietly, until the file is finished and the after-call steps have run, then stops itself. The coroutine belongs
-            // to the service scope; it does not suspend, so a destroyed service lets it finish rather than cut it short.
+            // quietly, until the file is finished and the after-call steps have run, then stops itself. The job runs in [lateFinishScope],
+            // which onDestroy does not cancel, and is counted in [lateFinishesPending] so an overlapping call cannot stop the service.
             AppLogger.i(TAG, "The handoff encoder is still finishing this call's file; the service stays up until it is done")
             runCatching { startForegroundWithType(notificationHelper.getSavingNotification()) }
                 .onFailure { AppLogger.w(TAG, "Could not post the saving notice: ${it.message}") }
-            serviceScope.launch(Dispatchers.IO) {
+            lateFinishesPending.incrementAndGet()
+            lateFinishScope.launch {
                 LateFinishSteps.run(
                     complete = { activeSession.completeLateFinish() },
                     afterRelease = afterRelease,
-                    endService = { android.os.Handler(android.os.Looper.getMainLooper()).post { endService() } },
+                    endService = {
+                        lateFinishesPending.decrementAndGet()
+                        android.os.Handler(android.os.Looper.getMainLooper()).post { endService() }
+                    },
                 )
             }
         } else {
@@ -1283,7 +1306,7 @@ class RecordingForegroundService : Service() {
             // notification ID — don't overwrite it (and double-vibrate) with the empty-file variant.
             notifyEmptyCapture()
             SafHelper.deleteDocument(doc, "the empty recording '$name'")
-            recordHealth(sizeBytes, name, mix.healthFarHeard, mix.healthHeardAnything)
+            recordHealth(sizeBytes, name, mix.healthFarHeard, mix.healthHeardAnything, mix.snap)
             return
         }
         warnIfCutShortByFullStorage(name)
@@ -1383,7 +1406,7 @@ class RecordingForegroundService : Service() {
                 if (isHeld) AfterCallDecision.ask(applicationContext, name)
             }
         }
-        recordHealth(sizeBytes, name, mix.healthFarHeard, mix.healthHeardAnything)
+        recordHealth(sizeBytes, name, mix.healthFarHeard, mix.healthHeardAnything, mix.snap)
         if (!isHeld) StorageRouter.route(applicationContext, uri, name, mimeType)
     }
 
@@ -1393,8 +1416,8 @@ class RecordingForegroundService : Service() {
      * recording is not lost. Reporting only, after the stop.
      */
     private fun reportNoFile(engine: AudioRecordingEngine, mix: MixResult) {
-        val capturedMs = android.os.SystemClock.elapsedRealtime() - captureStartedAt
-        val plan = NoFileReport.plan(engine.capturedNothing, captureNeverStartedNotified, capturedMs)
+        val capturedMs = mix.snap?.capturedMs ?: (android.os.SystemClock.elapsedRealtime() - captureStartedAt)
+        val plan = NoFileReport.plan(engine.capturedNothing, mix.snap?.neverStarted ?: captureNeverStartedNotified, capturedMs)
         CallEndLog.record(
             applicationContext,
             "carrier call ended with no file: capturedNothing=${engine.capturedNothing} ran=${capturedMs}ms " +
@@ -1402,7 +1425,7 @@ class RecordingForegroundService : Service() {
                 "-> notify=${plan.notify} health=${plan.recordHealth}",
         )
         if (plan.notify) notifyEmptyCapture()
-        if (plan.recordHealth) recordHealth(0L, "the empty capture", mix.healthFarHeard, null)
+        if (plan.recordHealth) recordHealth(0L, "the empty capture", mix.healthFarHeard, null, mix.snap)
     }
 
     /**
@@ -1531,7 +1554,7 @@ class RecordingForegroundService : Service() {
             )
             if (!kept) return@launch
             reportMixOutcome(name, mix)
-            recordHealth(sizeBytes, name, mix.healthFarHeard, mix.healthHeardAnything)
+            recordHealth(sizeBytes, name, mix.healthFarHeard, mix.healthHeardAnything, mix.snap)
             WaitingRecordings.ready(
                 applicationContext, file, mimeType, "phone call",
                 WaitingNote.Extras(isVoip = false, appCallMix = mix.appCallMix, direction = null),
@@ -1544,11 +1567,11 @@ class RecordingForegroundService : Service() {
      * written leaves the previous state rather than corrupting it. `farPartyHeard` is null for the
      * carrier capture, which cannot observe silence; the app-call capture of a Wi-Fi call can.
      */
-    private fun recordHealth(sizeBytes: Long, name: String, farPartyHeard: Boolean?, heardAnything: Boolean?) {
+    private fun recordHealth(sizeBytes: Long, name: String, farPartyHeard: Boolean?, heardAnything: Boolean?, snap: CallSnapshot? = null) {
         runCatching {
-            val outcome = CallOutcomes.of(sizeBytes, daemonLossNotified, farPartyHeard = farPartyHeard, heardAnything = heardAnything)
+            val outcome = CallOutcomes.of(sizeBytes, snap?.daemonLost ?: daemonLossNotified, farPartyHeard = farPartyHeard, heardAnything = heardAnything)
             SetupHealthStore(applicationContext)
-                .record(outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = captureStartedWallMs.takeIf { it > 0L })
+                .record(outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = if (snap != null) snap.callAtMs else captureStartedWallMs.takeIf { it > 0L })
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
     }
 
@@ -1601,6 +1624,9 @@ class RecordingForegroundService : Service() {
     }
 }
 
+/** Per-call values taken at call end (review fixer checklist item 6): a late finish must not read a back-to-back call's fields. */
+private data class CallSnapshot(val callAtMs: Long?, val daemonLost: Boolean, val neverStarted: Boolean, val capturedMs: Long)
+
 /** How a finished carrier recording was captured, for the end-of-call checks (#45). */
 private data class MixResult(
     val appCallMix: Boolean,
@@ -1608,6 +1634,8 @@ private data class MixResult(
     val levels: CaptureLevels? = null,
     /** The call had connected when its recording began (see [CaptureSilence.connectedWhenRecorded]). */
     val callConnected: Boolean = true,
+    /** What this call knew when it ended; read by everything that runs after, never the live fields a new call resets. */
+    val snap: CallSnapshot? = null,
 ) {
     /** Only the app-call capture can tell whether the far side was heard; unknown counts as not. */
     val healthFarHeard: Boolean? get() = if (appCallMix) farHeard ?: false else null

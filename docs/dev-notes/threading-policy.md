@@ -77,7 +77,7 @@ Main-thread work (known defects, tracked in the review):
 - `services/recording/RecordingForegroundService.kt`: `serviceScope` is Main; four more IO scopes beside it.
 
 Hand-made scopes (candidate owner in brackets):
-- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x5 (service scope, cancelled in onDestroy)
+- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x6 (service scope, cancelled in onDestroy; the sixth, `lateFinishScope` (review C110), is owned by the service, is NOT cancelled in onDestroy because its jobs own a recording file, and each job is bounded at about 60 s and counted so the service stays in the foreground until the last one ends)
 - `CallVaultApplication`, `AppLogger`, `CloudKeySaver`, `BatteryUseCollector`, `SetupReportLink` (process scope)
 - `AdbConnectionService`, `AdbPairingService`, `AudioRecordingEngine`, `CallSessionManager`, `VoipToggleEffects` (service scope)
 - `SettingsReconcile` (ViewModel scope), `AfterCallOverlay` (Main immediate, overlay lifetime)
