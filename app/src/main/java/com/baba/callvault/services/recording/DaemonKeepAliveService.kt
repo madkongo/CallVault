@@ -1037,6 +1037,10 @@ class DaemonKeepAliveService : Service() {
                 AppLogger.i(TAG, "keep-alive: pairing is believed lost — one probe connect that does not touch Wireless debugging (next one no sooner than ${PairingProbeSchedule.MIN_SPACING_MS / 60_000} min, at most every ${PairingProbeSchedule.INTERVAL_MS / 60_000} min)")
             }
             val switchFree = viaOpenPort || probingPairing
+            if (probingPairing) {
+                val fg = AppForeground.isUiForeground
+                AppLogger.i(TAG, "keep-alive: pairing probe route: " + if (fg) "Wireless debugging first, then classic adbd tcp (the UI is in the foreground, so an Allow prompt can be answered)" else "Wireless debugging only; loopback and the already-open tcp port are skipped (nobody could answer an Allow prompt)")
+            }
             if (viaOpenPort) AppLogger.i(TAG, "keep-alive: Wireless debugging is off by the user's choice but adbd answers on an open tcp port — relaunching through it (earlier failures in a row: ${openPortFailures.count})")
             if (!adbStillAllowed("revive adbd")) return@leavingAfter
             if (!switchFree) runCatching { AdbShell.reviveAdbdIfStopped(applicationContext, "keep-alive relaunch", mayEnable = usesAdb()) }
@@ -1077,7 +1081,7 @@ class DaemonKeepAliveService : Service() {
             }
             val startedAt = SystemClock.elapsedRealtime()
             val outcome = try {
-                launchDaemonBounded(noWirelessDebuggingEnable = switchFree)
+                launchDaemonBounded(noWirelessDebuggingEnable = switchFree, noPromptingRoutes = probingPairing && !ProbeRoutePolicy.mayUsePromptingRoutes(isProbe = true, uiForeground = AppForeground.isUiForeground))
             } finally {
                 // ALWAYS release, even if the bounded launch threw. The gate expiring is the safety net;
                 // this is the normal path, and leaving it to the net would cost a whole stuck window.
@@ -1140,14 +1144,16 @@ class DaemonKeepAliveService : Service() {
      * release the lock. Without that drop the abandoned thread keeps
      * `heavyOperationLock` and every later attempt piles up behind it — bounded, but never succeeding.
      */
-    private fun launchDaemonBounded(noWirelessDebuggingEnable: Boolean = false): LaunchOutcome {
+    private fun launchDaemonBounded(noWirelessDebuggingEnable: Boolean = false, noPromptingRoutes: Boolean = false): LaunchOutcome {
         val ok = java.util.concurrent.atomic.AtomicBoolean(false)
         val worker = Thread {
             ok.set(
                 runCatching {
                     // The flag is thread-scoped, so it is set on the thread that actually launches.
-                    if (noWirelessDebuggingEnable) AdbShell.withoutEnablingWirelessDebugging { RecorderBackend.ensureRunning(applicationContext) }
-                    else RecorderBackend.ensureRunning(applicationContext)
+                    fun launch() = RecorderBackend.ensureRunning(applicationContext)
+                    fun maybeNoPrompt() = if (noPromptingRoutes) AdbShell.withoutPromptingRoutes { launch() } else launch()
+                    if (noWirelessDebuggingEnable) AdbShell.withoutEnablingWirelessDebugging { maybeNoPrompt() }
+                    else maybeNoPrompt()
                 }
                     .onFailure { AppLogger.w(TAG, "keep-alive relaunch failed: ${it.message}") }
                     .getOrDefault(false)

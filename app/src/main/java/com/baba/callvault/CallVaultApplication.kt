@@ -50,6 +50,7 @@ class CallVaultApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        com.baba.callvault.services.recording.AppForeground.register(this)
         // The Drive copier runs in its own process so that Android, when Google Drive's process dies, kills
         // only that one and not the app (see DriveCopyService). Everything below belongs to the main process
         // — schedulers, the daemon link, and "a fresh process means nothing is still transcribing", which

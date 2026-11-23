@@ -165,7 +165,7 @@ object AdbShell {
         // across screen-off + deep doze (~30 min, Athena-limited). If loopback is DOWN (e.g. tcpip cleared
         // on reboot) we do NOT fall back to persistent WD here; the launcher re-arms loopback via
         // [armLoopbackIfNeeded] (a deliberate, transient one-time WD bootstrap), which is not this churn.
-        if (AppPreferences(context).isOfflineRecordingEnabled()) {
+        if (AppPreferences(context).isOfflineRecordingEnabled() && promptingRoutesForbidden.get() != true) {
             var ok = connectLoopback(context)
             // Loopback can be MOMENTARILY unavailable while adbd restarts (a USB plug/unplug transition,
             // or a WD toggle) — but the tcpip listener SELF-HEALS because `service.adb.tcp.port` persists
@@ -244,6 +244,7 @@ object AdbShell {
      * for adbd's tcp listener too.
      */
     private fun connectAlreadyOpenPort(context: Context, alreadyTried: Set<Int>): Boolean {
+        if (promptingRouteSkipped("adbd's already-open tcp port")) return false
         if (!AppPreferences(context).isAdbPaired()) return false
         val candidates = LoopbackPorts.alreadyOpenCandidates(
             serviceTcpPort = adbdTcpPort(),
@@ -957,6 +958,7 @@ object AdbShell {
      * this plain RSA-AUTH port. Holds no lock itself — callers order locks (heavy → connect).
      */
     private fun connectLoopback(context: Context): Boolean {
+        if (promptingRouteSkipped("the loopback tcp listener")) return false
         val ourPort = AppPreferences(context).getLoopbackAdbPort()
         val mgr = AdbConnectionManager.getInstance(context)
         // Another app (a Shizuku fork's TCP mode) may have moved adbd to its own port. Use that one rather
@@ -1337,6 +1339,30 @@ object AdbShell {
     private val userRequest = ThreadLocal<Boolean>()
 
     private val enableForbidden = ThreadLocal<Boolean>()
+
+    /** True while [withoutPromptingRoutes] is running on this thread. */
+    private val promptingRoutesForbidden = ThreadLocal<Boolean>()
+
+    /**
+     * Runs [block] so that no connect over classic adbd tcp (loopback listener, already-open port) is attempted: with a
+     * forgotten key those can show Android's "Allow USB debugging?" dialog, which a background probe must never cause.
+     * The Wireless-debugging TLS route stays available. Each skipped route is logged.
+     */
+    fun <T> withoutPromptingRoutes(block: () -> T): T {
+        val previous = promptingRoutesForbidden.get()
+        promptingRoutesForbidden.set(true)
+        try {
+            return block()
+        } finally {
+            promptingRoutesForbidden.set(previous)
+        }
+    }
+
+    private fun promptingRouteSkipped(route: String): Boolean {
+        if (promptingRoutesForbidden.get() != true) return false
+        AppLogger.i(TAG, "background pairing probe: not trying $route (an unauthorised key there would show \"Allow USB debugging?\"); only the Wireless-debugging route is tried")
+        return true
+    }
 
     /** False while [withoutEnablingWirelessDebugging] is running on this thread. */
     internal fun wirelessDebuggingEnableAllowed(): Boolean = enableForbidden.get() != true
