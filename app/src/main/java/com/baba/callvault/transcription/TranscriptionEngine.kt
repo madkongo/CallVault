@@ -324,12 +324,17 @@ object TranscriptionEngine {
         // and held at a time. A call short enough to fit in a single pass produces exactly one chunk
         // covering the whole file, which is byte-for-byte the behaviour that existed before — the
         // common case pays none of this.
-        val durationMs = runCatching { AudioDecoder.durationMs(context, uri) }.getOrDefault(0L)
-        val plan = ChunkPlan.plan(durationMs)
-        chunkCount = plan.size
+        // The DECLARED length plans seekable passes (C122). A container that declares none cannot be sought, so every
+        // pass after the first would decode nothing: such a file is walked once, front to back, in windows instead.
+        val length = runCatching { AudioDecoder.length(context, uri) }.getOrDefault(AudioDecoder.Length.UNKNOWN)
+        val sequential = !length.declared
+        val plan = if (sequential) emptyList() else ChunkPlan.plan(length.seekableMs)
+        chunkCount = if (sequential) ChunkPlan.plan(length.ms).size else plan.size
         chunkIndex = 0
-        if (plan.size > 1) {
-            AppLogger.i(TAG, "Transcribing ${durationMs / 1000}s in ${plan.size} passes of up to ${ChunkPlan.TARGET_CHUNK_MS / 1000}s")
+        if (sequential) {
+            AppLogger.i(TAG, "Transcribing ${length.ms / 1000}s (length not declared) in sequential passes of up to ${ChunkPlan.TARGET_CHUNK_MS / 1000}s")
+        } else if (plan.size > 1) {
+            AppLogger.i(TAG, "Transcribing ${length.ms / 1000}s in ${plan.size} passes of up to ${ChunkPlan.TARGET_CHUNK_MS / 1000}s")
         }
 
         // Setup starts here: everything from this point to the first chunk is a cost the run pays
@@ -359,24 +364,15 @@ object TranscriptionEngine {
             )
 
             val all = mutableListOf<TranscriptSegment>()
-            plan.forEachIndexed { index, chunk ->
-                chunkIndex = index
-                if (abortRequested.get()) return@forEachIndexed
 
-                // Decoded here, inside the loop, and released at the end of it. This is the whole
-                // point: only one slice is ever on the heap. Shared with the cloud path — see ChunkDecode.
-                val slice = ChunkDecode.decode(context, uri, plan, index, speakers) { abortRequested.get() }
-
-                if (slice.audio.isEmpty()) {
-                    AppLogger.w(TAG, "Pass ${index + 1}/${plan.size} decoded no audio")
-                    return@forEachIndexed
-                }
-
+            // One whisper pass over [audio], whose text is trusted from [chunk] on (chunk.decodeFromMs is where the audio
+            // REALLY started, which a seek may have moved earlier than planned).
+            fun passOver(audio: FloatArray, chunk: ChunkPlan.Chunk, index: Int, total: Int) {
                 // Bracketed as tightly as possible around the native call: outside it, the counter
                 // still holds whatever the previous run left behind.
                 whisperActive = true
                 val vadUsed = try {
-                    decodePass(ptr, slice.audio, threads, language, prompt, vadModelPath, settings, index + 1, plan.size)
+                    decodePass(ptr, audio, threads, language, prompt, vadModelPath, settings, index + 1, total)
                 } finally {
                     whisperActive = false
                 }
@@ -392,13 +388,53 @@ object TranscriptionEngine {
                 // (chunk-local) timeline — issue #25.
                 val raw = readSegments(ptr, vadOn = vadUsed != null)
 
-                // Stitched against where the audio REALLY started, which a seek may have moved earlier
-                // than the plan asked for. Using the planned offset instead would skew every timestamp
-                // in the chunk by up to one sync interval.
-                all += ChunkPlan.stitch(raw, chunk.copy(decodeFromMs = slice.startMs))
+                // Stitched against where the audio REALLY started. Using the planned offset instead would skew every
+                // timestamp in the chunk by up to one sync interval.
+                all += ChunkPlan.stitch(raw, chunk)
             }
 
-            all.also { AppLogger.i(TAG, "Produced ${it.size} segments across ${plan.size} pass(es)") }
+            if (sequential) {
+                var passes = 0
+                AudioDecoder.decodeWindows(
+                    context, uri,
+                    onInterleaved = speakers?.let { labeller ->
+                        { pcm, len, channels, rate, startMs ->
+                            runCatching { labeller.accept(pcm, len, channels, rate, startMs) }
+                                .onFailure { AppLogger.w(TAG, "speaker labelling skipped this pass: ${it.message}") }
+                            Unit
+                        }
+                    },
+                    shouldStop = { abortRequested.get() },
+                ) { window ->
+                    passes = window.index + 1
+                    chunkIndex = window.index
+                    if (passes > chunkCount) chunkCount = passes
+                    if (abortRequested.get()) return@decodeWindows
+                    if (window.audio.isEmpty()) {
+                        AppLogger.w(TAG, "Pass $passes decoded no audio")
+                        return@decodeWindows
+                    }
+                    passOver(window.audio, window.chunk, window.index, chunkCount)
+                }
+                if (passes == 0) AppLogger.w(TAG, "The recording decoded no audio")
+            } else {
+                plan.forEachIndexed { index, chunk ->
+                    chunkIndex = index
+                    if (abortRequested.get()) return@forEachIndexed
+
+                    // Decoded here, inside the loop, and released at the end of it. This is the whole
+                    // point: only one slice is ever on the heap. Shared with the cloud path — see ChunkDecode.
+                    val slice = ChunkDecode.decode(context, uri, plan, index, speakers) { abortRequested.get() }
+
+                    if (slice.audio.isEmpty()) {
+                        AppLogger.w(TAG, "Pass ${index + 1}/${plan.size} decoded no audio")
+                        return@forEachIndexed
+                    }
+                    passOver(slice.audio, chunk.copy(decodeFromMs = slice.startMs), index, plan.size)
+                }
+            }
+
+            all.also { AppLogger.i(TAG, "Produced ${it.size} segments across ${if (sequential) chunkCount else plan.size} pass(es)") }
         } finally {
             WhisperNative.freeContext(ptr)
         }
