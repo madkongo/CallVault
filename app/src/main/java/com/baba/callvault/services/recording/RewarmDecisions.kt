@@ -34,6 +34,12 @@ object RewarmDecisions {
         /** Wireless debugging is off by the user's choice but adbd answers on an already-open tcp port: dial that, never touch the switch. */
         VIA_OPEN_PORT,
 
+        /**
+         * The pairing is believed lost, but a probe is due (review C130 fix round): one connect that never writes the
+         * Wireless-debugging switch. A success clears the loss; a failure stands down until the next probe.
+         */
+        PROBE_PAIRING,
+
         /** The ordinary relaunch path. */
         NORMAL,
     }
@@ -47,11 +53,14 @@ object RewarmDecisions {
     fun relaunchPlan(
         notice: ReadinessNotice,
         consecutiveOpenPortFailures: Int,
+        pairingProbeDue: Boolean = false,
         openPortReachable: () -> Boolean,
     ): RelaunchPlan = when (notice) {
-        // PAIRING_LOST: Android forgot our pairing, so every relaunch is refused (and, with Wireless debugging flipped
-        // each minute, churns the switch); only pairing again helps, and that clears the notice (review C130).
-        ReadinessNotice.NEEDS_WIFI, ReadinessNotice.PAIRING_LOST -> RelaunchPlan.STAND_DOWN
+        ReadinessNotice.NEEDS_WIFI -> RelaunchPlan.STAND_DOWN
+        // PAIRING_LOST: Android refused our pairing, so a normal relaunch churns the Wireless-debugging switch for
+        // nothing (review C130). But the loss can be a flaky handshake and clears only on a successful connect, so
+        // never stand down for good: one switch-free probe now and then (see [PairingProbeSchedule]).
+        ReadinessNotice.PAIRING_LOST -> if (pairingProbeDue) RelaunchPlan.PROBE_PAIRING else RelaunchPlan.STAND_DOWN
         // The cap comes first so an exhausted back-off never probes: a port that answers but whose launch keeps
         // failing would otherwise re-run the launch every minute for ever (and, if Android forgot our key, show
         // "Allow USB debugging?" every minute).
@@ -159,5 +168,35 @@ class BootStartTick {
         val was = pending
         pending = false
         return was
+    }
+}
+
+/**
+ * When the keep-alive may probe a lost pairing (review C130 fix round). PairingLoss admits that three refusals can be a
+ * flaky handshake, and it clears only on a successful connect, which a stood-down keep-alive never tries. So every
+ * [INTERVAL_MS] one probe runs; a Wi-Fi join or the screen coming on ([nudge]) may bring it forward, but never closer
+ * than [MIN_SPACING_MS] to the last one. Thread-safe.
+ */
+class PairingProbeSchedule {
+    private var lastAtMs: Long? = null
+    private var nudged = false
+
+    @Synchronized fun nudge() { nudged = true }
+
+    @Synchronized fun due(nowMs: Long): Boolean {
+        val last = lastAtMs ?: return true
+        val since = nowMs - last
+        return since >= INTERVAL_MS || (nudged && since >= MIN_SPACING_MS)
+    }
+
+    /** Call when a probe starts (due or not): the next one is measured from here. */
+    @Synchronized fun markTried(nowMs: Long) {
+        lastAtMs = nowMs
+        nudged = false
+    }
+
+    companion object {
+        const val INTERVAL_MS = 20 * 60_000L
+        const val MIN_SPACING_MS = 2 * 60_000L
     }
 }

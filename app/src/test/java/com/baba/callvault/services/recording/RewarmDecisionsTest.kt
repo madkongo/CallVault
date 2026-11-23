@@ -234,4 +234,49 @@ class RewarmDecisionsTest {
         assertTrue(boot.consume())
         assertFalse(boot.consume())
     }
+
+    // --- C130 fix round: a lost pairing is probed now and then, never stood down for good ---
+
+    @Test
+    fun `pairing lost with a probe due plans a probe, without asking the open port`() {
+        var probed = false
+        val plan = RewarmDecisions.relaunchPlan(ReadinessNotice.PAIRING_LOST, 0, pairingProbeDue = true) { probed = true; true }
+        assertEquals(RewarmDecisions.RelaunchPlan.PROBE_PAIRING, plan)
+        assertFalse(probed)
+    }
+
+    @Test
+    fun `pairing lost with no probe due stands down`() {
+        assertEquals(RewarmDecisions.RelaunchPlan.STAND_DOWN,
+            RewarmDecisions.relaunchPlan(ReadinessNotice.PAIRING_LOST, 0, pairingProbeDue = false) { true })
+    }
+
+    @Test
+    fun `a due probe never overrides the other notices`() {
+        assertEquals(RewarmDecisions.RelaunchPlan.STAND_DOWN,
+            RewarmDecisions.relaunchPlan(ReadinessNotice.NEEDS_WIFI, 0, pairingProbeDue = true) { true })
+        assertEquals(RewarmDecisions.RelaunchPlan.NORMAL,
+            RewarmDecisions.relaunchPlan(ReadinessNotice.STARTING, 0, pairingProbeDue = true) { true })
+    }
+
+    @Test
+    fun `the first probe is due at once and then every interval`() {
+        val s = PairingProbeSchedule()
+        assertTrue(s.due(1_000L))
+        s.markTried(1_000L)
+        assertFalse(s.due(1_000L + 60_000L))
+        assertFalse(s.due(1_000L + PairingProbeSchedule.INTERVAL_MS - 1))
+        assertTrue(s.due(1_000L + PairingProbeSchedule.INTERVAL_MS))
+    }
+
+    @Test
+    fun `a wifi join or screen on brings the probe forward but not inside the minimum spacing`() {
+        val s = PairingProbeSchedule()
+        s.markTried(0L)
+        s.nudge()
+        assertFalse(s.due(PairingProbeSchedule.MIN_SPACING_MS - 1))
+        assertTrue(s.due(PairingProbeSchedule.MIN_SPACING_MS))
+        s.markTried(PairingProbeSchedule.MIN_SPACING_MS)
+        assertFalse("a probe consumes the nudge", s.due(PairingProbeSchedule.MIN_SPACING_MS * 2))
+    }
 }

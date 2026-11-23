@@ -104,6 +104,7 @@ class DaemonKeepAliveService : Service() {
     /** Serialises and throttles relaunch attempts, and expires one that never came back. */
     private val rewarmGate = RewarmGate(stuckAfterMs = REWARM_STUCK_MS, throttleMs = REWARM_THROTTLE_MS)
     private val openPortFailures = OpenPortFailures()
+    private val pairingProbe = PairingProbeSchedule()
 
     /**
      * Decides how to recover, and notices when recovery itself has stopped working.
@@ -469,6 +470,7 @@ class DaemonKeepAliveService : Service() {
             timelineSnapshot(isDaemonAlive(), "screen")
             if (intent.action == android.content.Intent.ACTION_SCREEN_ON) {
                 MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.SCREEN_ON)
+                pairingProbe.nudge() // brings a lost-pairing probe forward (review C130); the next tick may run it
             }
         }
     }
@@ -674,6 +676,7 @@ class DaemonKeepAliveService : Service() {
             // A recorder that is down (a boot that began before Wi-Fi associated) otherwise waits for the next tick
             // or two to notice (review C48). Asks the ordinary un-forced relaunch, so the throttle, the Wi-Fi and
             // readiness stand-downs, the user-off rules and the call guards all still apply.
+            pairingProbe.nudge()
             watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
             watchdogHandler.postDelayed(relaunchAfterWifiJoin, WIFI_JOIN_SETTLE_MS)
         }
@@ -1018,7 +1021,7 @@ class DaemonKeepAliveService : Service() {
             // A switch that reads on is not proof adbd is up: turning USB debugging off stops it while Wireless
             // debugging still reads on, and every attempt below would then dial nothing. Catches the case
             // the switch observer missed — the service was not running when it happened, or it rebooted.
-            val plan = RewarmDecisions.relaunchPlan(known, openPortFailures.count) { probeOpenPort() }
+            val plan = RewarmDecisions.relaunchPlan(known, openPortFailures.count, pairingProbeDue = pairingProbe.due(SystemClock.elapsedRealtime())) { probeOpenPort() }
             if (plan == RewarmDecisions.RelaunchPlan.STAND_DOWN) {
                 timelineSkip("recovery impossible: $known (no open adb tcp port answers, or ${openPortFailures.count} launches through it failed)")
                 watchdogHandler.post { updateNotification(false) }
@@ -1026,11 +1029,19 @@ class DaemonKeepAliveService : Service() {
             }
             // Via the open port the switch is never touched: no adbd revive, no Wireless debugging enable, just connect.
             val viaOpenPort = plan == RewarmDecisions.RelaunchPlan.VIA_OPEN_PORT
+            // A pairing probe is one connect that never writes the Wireless-debugging switch (review C130 fix round), so
+            // it respects the user-off rules like the open-port path and skips every switch-touching step below.
+            val probingPairing = plan == RewarmDecisions.RelaunchPlan.PROBE_PAIRING
+            if (probingPairing) {
+                pairingProbe.markTried(SystemClock.elapsedRealtime())
+                AppLogger.i(TAG, "keep-alive: pairing is believed lost — one probe connect that does not touch Wireless debugging (next one no sooner than ${PairingProbeSchedule.MIN_SPACING_MS / 60_000} min, at most every ${PairingProbeSchedule.INTERVAL_MS / 60_000} min)")
+            }
+            val switchFree = viaOpenPort || probingPairing
             if (viaOpenPort) AppLogger.i(TAG, "keep-alive: Wireless debugging is off by the user's choice but adbd answers on an open tcp port — relaunching through it (earlier failures in a row: ${openPortFailures.count})")
             if (!adbStillAllowed("revive adbd")) return@leavingAfter
-            if (!viaOpenPort) runCatching { AdbShell.reviveAdbdIfStopped(applicationContext, "keep-alive relaunch", mayEnable = usesAdb()) }
+            if (!switchFree) runCatching { AdbShell.reviveAdbdIfStopped(applicationContext, "keep-alive relaunch", mayEnable = usesAdb()) }
                 .onFailure { AppLogger.w(TAG, "keep-alive: could not check adbd: ${it.message}") }
-            if (!viaOpenPort) when (
+            if (!switchFree) when (
                 recoveryPolicy.nextStep(
                     wirelessDebuggingEnabled = AdbShell.isWirelessDebuggingEnabled(applicationContext),
                     usbDebuggingEnabled = AdbShell.isUsbDebuggingEnabled(applicationContext),
@@ -1066,7 +1077,7 @@ class DaemonKeepAliveService : Service() {
             }
             val startedAt = SystemClock.elapsedRealtime()
             val outcome = try {
-                launchDaemonBounded(noWirelessDebuggingEnable = viaOpenPort)
+                launchDaemonBounded(noWirelessDebuggingEnable = switchFree)
             } finally {
                 // ALWAYS release, even if the bounded launch threw. The gate expiring is the safety net;
                 // this is the normal path, and leaving it to the net would cost a whole stuck window.
@@ -1082,6 +1093,13 @@ class DaemonKeepAliveService : Service() {
             // BEFORE the rescue below on purpose: on 2026-09-14 the rescue itself blocked, this line was never
             // reached, and six hours of relaunches never once escalated or told the user.
             if (ok) recoveryPolicy.onAttemptSucceeded() else recoveryPolicy.onAttemptFailed()
+            if (probingPairing) {
+                // One bounded line per probe (at most one every MIN_SPACING_MS), always on.
+                val line = "keep-alive: pairing probe → $outcome" + if (ok) "; the connect worked, so the pairing is clear again" else "; still refused, standing down until the next probe"
+                AppLogger.i(TAG, line)
+                TransportTimeline.event(applicationContext, line)
+                if (ok) runCatching { com.baba.callvault.integrations.adb.PairingLoss.recordConnected(applicationContext) }
+            }
             if (ok) openPortFailures.reset()
             else if (viaOpenPort) {
                 val n = openPortFailures.recordFailure()
