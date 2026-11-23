@@ -13,21 +13,27 @@ package com.baba.callvault.server
  * capture and is `MODE_NORMAL` now. At hang-up the call app lets go and the mic reads zeros; re-taking it then (2
  * re-takes at ~11:23:01 on the OnePlus 9 Pro) opens a microphone for a call that is over.
  *
- * Only a LATCHED call mode counts. A VoIP call that never leaves `MODE_NORMAL` (some apps) never latches, so for it
+ * The block is a short window ([blocks]), not a state. Only a LATCHED call mode counts. A VoIP call that never leaves `MODE_NORMAL` (some apps) never latches, so for it
  * nothing changes. An unreadable mode is "not ended". Sampled at the start of the capture and then by the near
  * feeder at most every [pollMs] while it reads zeros. Single-threaded; the getters may be read from anywhere.
  */
-internal class CallModeWatch(private val read: () -> Int?, private val pollMs: Long = POLL_MS) {
+internal class CallModeWatch(
+    private val read: () -> Int?,
+    private val pollMs: Long = POLL_MS,
+    private val backoffMs: Long = BACKOFF_MS,
+) {
 
-    private var lastPollMs = Long.MIN_VALUE
+    private var nextPollMs = Long.MIN_VALUE
     private var seenCallMode = false
     @Volatile var left = false; private set
     @Volatile var leftAtMs = -1L; private set
 
+    /** Reads the mode at most every [pollMs]; after a failed read, not again for [backoffMs]. */
     fun sample(nowMs: Long) {
-        if (lastPollMs != Long.MIN_VALUE && nowMs - lastPollMs < pollMs) return
-        lastPollMs = nowMs
-        val mode = runCatching(read).getOrNull() ?: return
+        if (nextPollMs != Long.MIN_VALUE && nowMs < nextPollMs) return
+        val mode = runCatching(read).getOrNull()
+        nextPollMs = nowMs + if (mode == null) backoffMs else pollMs
+        if (mode == null) return
         if (mode != MODE_NORMAL) {
             seenCallMode = true
             left = false
@@ -37,8 +43,17 @@ internal class CallModeWatch(private val read: () -> Int?, private val pollMs: L
         }
     }
 
+    /**
+     * Whether a re-take should be held off now: only for [END_BLOCK_MS] after the mode left call mode (a hang-up is
+     * followed by the stop within about 1.5 s). A call that goes on in `MODE_NORMAL` (LINE's hand-back to the pair
+     * watch, a Telegram ring dip, a routing flip) gets its dead-mic rescue back after that.
+     */
+    fun blocks(nowMs: Long): Boolean = left && nowMs - leftAtMs < END_BLOCK_MS
+
     companion object {
-        const val POLL_MS = 100L
+        const val POLL_MS = 500L
+        const val BACKOFF_MS = 2_000L
+        const val END_BLOCK_MS = 3_000L
         private const val MODE_NORMAL = 0
     }
 }

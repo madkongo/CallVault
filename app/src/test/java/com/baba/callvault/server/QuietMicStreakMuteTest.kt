@@ -55,3 +55,25 @@ class QuietMicStreakMuteTest {
         assertEquals(3, streak.avoided)
     }
 }
+
+class QuietMicStreakMuteSilencedTest {
+    @Test
+    fun `a full streak while muted re-takes when Android says the record is silenced`() {
+        val streak = QuietMicStreak(limit = 15)
+        var asked = 0
+        val fired = (1..15).count { streak.onChunk(true, paused = false, muted = true, silencedWhileMuted = { asked++; true }) }
+        assertEquals(1, fired)
+        assertEquals(1, asked)
+        assertEquals(0, streak.avoided)
+    }
+
+    @Test
+    fun `a full streak while muted and not silenced is avoided, and silenced is not asked before the streak is full`() {
+        val streak = QuietMicStreak(limit = 15)
+        var asked = 0
+        val fired = (1..15).count { streak.onChunk(true, paused = false, muted = true, silencedWhileMuted = { asked++; false }) }
+        assertEquals(0, fired)
+        assertEquals(1, asked)
+        assertEquals(1, streak.avoided)
+    }
+}

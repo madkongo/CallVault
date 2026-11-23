@@ -25,12 +25,19 @@ internal class SystemAudioReader {
         binder?.let { Class.forName("android.media.IAudioService\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, it) }
     }.getOrNull()
 
-    private val isMicrophoneMutedMethod = runCatching { service?.javaClass?.getMethod("isMicrophoneMuted") }.getOrNull()
+    /**
+     * Methods are resolved on the public `IAudioService` interface, not on `service.javaClass`: that is the private
+     * `Stub$Proxy`, whose methods may not be invokable from here (IllegalAccessException, swallowed, features silently
+     * off). The same route [VoipAppIdentity] takes.
+     */
+    private val serviceInterface = runCatching { Class.forName("android.media.IAudioService") }.getOrNull()
+
+    private val isMicrophoneMutedMethod = runCatching { serviceInterface?.getMethod("isMicrophoneMuted") }.getOrNull()
 
     /** `AudioSystem.isMicrophoneMuted()`: the native flag `AudioManager.isMicrophoneMute` reads on older releases. */
     private val audioSystemMuted = runCatching { Class.forName("android.media.AudioSystem").getMethod("isMicrophoneMuted") }.getOrNull()
 
-    private val getModeMethod = runCatching { service?.javaClass?.getMethod("getMode") }.getOrNull()
+    private val getModeMethod = runCatching { serviceInterface?.getMethod("getMode") }.getOrNull()
 
     /** The audio mode (`AudioManager.MODE_*`), or null when the audio service does not answer. */
     fun mode(): Int? = runCatching { getModeMethod?.invoke(service) as? Int }.getOrNull()

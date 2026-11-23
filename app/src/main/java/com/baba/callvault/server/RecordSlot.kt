@@ -39,4 +39,29 @@ internal class RecordSlot<T : Any>(private val dispose: (T) -> Unit) {
         current = null
         record
     }
+
+    /** What [swap] did: whether [fresh] became current, and the record it replaced (not released; the caller does that). */
+    class Swap<T : Any>(val accepted: Boolean, val previous: T?)
+
+    /**
+     * Like [install], but hands back the replaced record instead of leaving it, so the caller releases it only AFTER the
+     * swap was accepted: a stop or suspend that got there first took (and will release) the old record itself, and
+     * releasing it here first would hand it an already-released one. [whileLocked] runs under the lock when accepted
+     * (the audit-id swap), so a stopper never sees the new record with the old audit id.
+     */
+    fun swap(fresh: T, allowed: () -> Boolean, whileLocked: () -> Unit = {}): Swap<T> {
+        var previous: T? = null
+        val accepted = synchronized(lock) {
+            if (allowed()) {
+                previous = current
+                current = fresh
+                whileLocked()
+                true
+            } else {
+                false
+            }
+        }
+        if (!accepted) runCatching { dispose(fresh) }
+        return Swap(accepted, previous)
+    }
 }

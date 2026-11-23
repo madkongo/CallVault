@@ -1,7 +1,6 @@
 package com.baba.callvault.server
 
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
@@ -120,7 +119,79 @@ class RecordSlotTest {
     }
 
     @Test
-    fun `the await helper in this test file is used`() {
-        assertTrue(CountDownLatch(0).await(1, TimeUnit.SECONDS))
+    fun `swap returns the previous record and keeps it live for the caller to release`() {
+        val slot = slot()
+        val old = Fake(live); slot.install(old) { true }
+        val fresh = Fake(live)
+        val r = slot.swap(fresh, { true })
+        assertTrue(r.accepted)
+        assertSame(old, r.previous)
+        assertFalse("the slot must not release the previous one", old.disposed.get())
+        assertSame(fresh, slot.current)
+    }
+
+    @Test
+    fun `a rejected swap releases only the fresh record and leaves the previous one for its taker`() {
+        val slot = slot()
+        val old = Fake(live); slot.install(old) { true }
+        val fresh = Fake(live)
+        val r = slot.swap(fresh, { false })
+        assertFalse(r.accepted)
+        assertTrue(fresh.disposed.get())
+        assertFalse(old.disposed.get())
+        assertSame(old, slot.current)
+    }
+
+    @Test
+    fun `whileLocked runs once for an accepted swap and never for a rejected one`() {
+        val slot = slot()
+        var ran = 0
+        slot.swap(Fake(live), { true }, { ran++ })
+        slot.swap(Fake(live), { false }, { ran++ })
+        assertEquals(1, ran)
+    }
+
+    @Test
+    fun `a record taken by stop is never one that was already released (release after install)`() {
+        val rnd = java.util.Random(7)
+        repeat(400) { round ->
+            val slot = slot()
+            val flag = AtomicBoolean(false)
+            slot.install(Fake(live)) { true }
+            val go = CountDownLatch(1)
+            val takenWasDisposed = AtomicBoolean(false)
+            val jitter = IntArray(6) { rnd.nextInt(3) }
+            val feeder = Thread {
+                go.await()
+                val fresh = Fake(live)
+                if (jitter[0] == 1) Thread.yield()
+                val r = slot.swap(fresh, { !flag.get() })
+                if (jitter[1] == 1) Thread.sleep(0, 50_000)
+                if (r.accepted) r.previous?.dispose()
+            }
+            val stopper = Thread {
+                go.await()
+                if (jitter[2] == 1) Thread.yield()
+                flag.set(true)
+                if (jitter[3] == 1) Thread.sleep(0, 50_000)
+                val taken = slot.take()
+                if (taken != null && taken.disposed.get()) takenWasDisposed.set(true)
+                taken?.dispose()
+            }
+            val suspender = Thread {
+                go.await()
+                if (jitter[4] == 1) Thread.yield()
+                val taken = slot.take()
+                if (taken != null && taken.disposed.get()) takenWasDisposed.set(true)
+                taken?.dispose()
+            }
+            val ts = listOf(feeder, stopper, suspender)
+            ts.forEach { it.start() }
+            go.countDown()
+            ts.forEach { it.join(2_000) }
+            slot.take()?.dispose()
+            assertFalse("round $round: stop took an already-released record", takenWasDisposed.get())
+            assertEquals("round $round", 0, live.get())
+        }
     }
 }

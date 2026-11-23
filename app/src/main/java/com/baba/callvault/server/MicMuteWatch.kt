@@ -19,14 +19,15 @@ package com.baba.callvault.server
  * [read] returns null when the state cannot be read. Then the watch says "not muted" (so behaviour is exactly the old
  * one) and notes why once. Single-threaded (the near feeder); [diagnostics] may be read from any thread.
  */
-internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs: Long = POLL_MS) {
+internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs: Long = POLL_MS, private val backoffMs: Long = BACKOFF_MS) {
 
     @Volatile var muted = false; private set
     @Volatile var readable = true; private set
     @Volatile var spells = 0; private set
     @Volatile var totalMutedMs = 0L; private set
 
-    private var lastPollMs = Long.MIN_VALUE
+    private var nextPollMs = Long.MIN_VALUE
+    private var mutedAtStart = false
     private var mutedSinceMs = 0L
     private var lastSampleMs = 0L
     private var unreadableNote: String? = null
@@ -35,14 +36,14 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
     /** The mute state at [nowMs] (ms since the capture started); reads the system at most once per poll interval. */
     fun sample(nowMs: Long): Boolean {
         lastSampleMs = nowMs
-        if (lastPollMs != Long.MIN_VALUE && nowMs - lastPollMs < pollMs) return muted
-        lastPollMs = nowMs
+        if (nextPollMs != Long.MIN_VALUE && nowMs < nextPollMs) return muted
         val now = try {
             read()
         } catch (t: Throwable) {
             if (unreadableNote == null) unreadableNote = "threw ${t.javaClass.simpleName}: ${t.message}"
             null
         }
+        nextPollMs = nowMs + if (now == null) backoffMs else pollMs
         if (now == null) {
             if (readable) {
                 readable = false
@@ -52,11 +53,16 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
             if (muted) endSpell(nowMs)
             return false
         }
+        readable = true
         if (now && !muted) {
+            if (spells == 0 && nowMs <= START_WINDOW_MS) mutedAtStart = true
             muted = true
             mutedSinceMs = nowMs
             spells++
-            if (spells <= MAX_SPELL_LINES) lines += "VoIP mic muted by the call app at ${nowMs}ms"
+            if (spells <= MAX_SPELL_LINES) {
+                lines += "VoIP mic muted by the call app at ${nowMs}ms" +
+                    if (mutedAtStart && spells == 1) " (already on at capture start: suspect, possibly stale)" else ""
+            }
         } else if (!now && muted) {
             endSpell(nowMs)
         }
@@ -85,6 +91,8 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
 
     companion object {
         const val POLL_MS = 100L
+        private const val START_WINDOW_MS = 500L
+        const val BACKOFF_MS = 2_000L
         /** Spells listed one by one; the summary counts all of them. */
         private const val MAX_SPELL_LINES = 4
         const val MAX_LISTED_LINES = MAX_SPELL_LINES * 2 + 1

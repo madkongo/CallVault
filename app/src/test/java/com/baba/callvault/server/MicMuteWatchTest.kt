@@ -111,3 +111,53 @@ class MicMuteWatchTest {
         assertTrue(lines.last().contains("spells=30"))
     }
 }
+
+class MicMuteWatchRecoveryTest {
+    private var value: Boolean? = false
+    private var reads = 0
+    private fun read(): Boolean? { reads++; return value }
+
+    @Test
+    fun `a transient failure recovers and the state is readable again`() {
+        val watch = MicMuteWatch(::read, pollMs = 100, backoffMs = 1_000)
+        value = null; watch.sample(0)
+        assertFalse(watch.readable)
+        value = true; watch.sample(1_000)
+        assertTrue(watch.readable)
+        assertTrue(watch.muted)
+    }
+
+    @Test
+    fun `the unreadable note is still said once across two failure episodes`() {
+        val watch = MicMuteWatch(::read, pollMs = 100, backoffMs = 100)
+        value = null; watch.sample(0)
+        value = false; watch.sample(200)
+        value = null; watch.sample(400)
+        assertEquals(1, Regex("unreadable").findAll(watch.diagnostics(0)).count())
+    }
+
+    @Test
+    fun `a failed read backs off before asking again`() {
+        val watch = MicMuteWatch(::read, pollMs = 100, backoffMs = 1_000)
+        value = null
+        watch.sample(0); watch.sample(300); watch.sample(900)
+        assertEquals(1, reads)
+        watch.sample(1_000)
+        assertEquals(2, reads)
+    }
+
+    @Test
+    fun `a mute already on at capture start is called out as suspect`() {
+        val watch = MicMuteWatch(::read, pollMs = 100)
+        value = true; watch.sample(0)
+        assertTrue(watch.diagnostics(0).contains("already on at capture start"))
+    }
+
+    @Test
+    fun `a mute that begins later is not called suspect`() {
+        val watch = MicMuteWatch(::read, pollMs = 100)
+        watch.sample(0)
+        value = true; watch.sample(5_000)
+        assertFalse(watch.diagnostics(0).contains("already on"))
+    }
+}
