@@ -101,26 +101,49 @@ object HandoffReceiver {
             if (cleanStop) pipe.nativeClosedIt()
             pipe.close()
             val done = relay.awaitDone(RELAY_DONE_MS)
-            if (!done) AppLogger.e(T, "channel conversion still running ${RELAY_DONE_MS}ms after its capture ended")
+            if (!done) {
+                AppLogger.e(T, "channel conversion still running ${RELAY_DONE_MS}ms after its capture ended; cancelling it")
+                relay.cancel() // closes its streams, which unblocks a read or a write that is waiting
+                relay.awaitDone(RELAY_DONE_MS)
+            }
             return done
         }
 
         companion object {
-            /** Null when the pipe or relay could not be made; the recording then ends, said in the log. */
-            fun open(recordingWriteFd: Int, fromChannels: Int, toChannels: Int): ConvertedSegment? = runCatching {
-                val seg = ParcelFileDescriptor.createPipe() // [0]=read, [1]=write
-                // The relay writes into the recording's pipe through its OWN duplicate of the write end: it closes that, and
-                // the pipe's owner still closes the original once. adoptFd + dup + detachFd leaves the original's number alone.
-                val recordingEnd = ParcelFileDescriptor.adoptFd(recordingWriteFd).let { tmp -> tmp.dup().also { tmp.detachFd() } }
-                val relay = PcmChannelRelay(
-                    ParcelFileDescriptor.AutoCloseInputStream(seg[0]),
-                    ParcelFileDescriptor.AutoCloseOutputStream(recordingEnd),
-                    fromChannels, toChannels,
-                )
-                val fd = seg[1].detachFd()
-                relay.start()
-                ConvertedSegment(fd, HandoffPipeOwner(fd) { ParcelFileDescriptor.adoptFd(it).close() }, relay)
-            }.onFailure { AppLogger.e(T, "could not set up the channel conversion: ${it.message}", it) }.getOrNull()
+            /** Null when the pipe or relay could not be made; the recording then ends, said in the log. Nothing leaks on a throw. */
+            fun open(recordingWriteFd: Int, fromChannels: Int, toChannels: Int): ConvertedSegment? {
+                var seg: Array<ParcelFileDescriptor>? = null
+                var recordingEnd: ParcelFileDescriptor? = null
+                var segWriteFd = -1
+                var started = false
+                try {
+                    seg = ParcelFileDescriptor.createPipe() // [0]=read, [1]=write
+                    // The relay writes into the recording's pipe through its OWN duplicate of the write end: it closes that,
+                    // and the pipe's owner still closes the original once. The adopted wrapper must never close the original,
+                    // whatever dup() does, so it is detached in a finally.
+                    val tmp = ParcelFileDescriptor.adoptFd(recordingWriteFd)
+                    try { recordingEnd = tmp.dup() } finally { tmp.detachFd() }
+                    val ownEnd = recordingEnd
+                    val writer = RetryingFdWriter.over(ownEnd.fileDescriptor) { ownEnd.close() }
+                    val relay = PcmChannelRelay(ParcelFileDescriptor.AutoCloseInputStream(seg[0]), writer, fromChannels, toChannels)
+                    segWriteFd = seg[1].detachFd()
+                    val fd = segWriteFd
+                    relay.start()
+                    started = true
+                    return ConvertedSegment(fd, HandoffPipeOwner(fd) { ParcelFileDescriptor.adoptFd(it).close() }, relay)
+                } catch (e: Throwable) {
+                    AppLogger.e(T, "could not set up the channel conversion: ${e.message}", e)
+                    return null
+                } finally {
+                    if (!started) {
+                        // Anything made before the throw is closed here, once each.
+                        if (segWriteFd >= 0) runCatching { ParcelFileDescriptor.adoptFd(segWriteFd).close() }
+                        else runCatching { seg?.get(1)?.close() }
+                        runCatching { seg?.get(0)?.close() }
+                        runCatching { recordingEnd?.close() }
+                    }
+                }
+            }
         }
     }
 

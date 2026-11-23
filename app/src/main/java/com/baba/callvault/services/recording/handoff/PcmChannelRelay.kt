@@ -73,6 +73,7 @@ class PcmChannelRelay(
             try {
                 run()
             } catch (e: IOException) {
+                if (cancelled) AppLogger.i(TAG, "channel conversion cancelled") else
                 // The encoder is gone or the pipe broke: ending here closes our read end, so the native drain sees a broken pipe.
                 AppLogger.w(TAG, "channel conversion ended: ${e.message}")
             } catch (e: RuntimeException) {
@@ -87,6 +88,21 @@ class PcmChannelRelay(
 
     /** Waits for the relay to finish; false when it had not within [timeoutMs]. */
     fun awaitDone(timeoutMs: Long): Boolean = done.await(timeoutMs, TimeUnit.MILLISECONDS)
+
+    /** An output that can be told to give up a write that is waiting (see [RetryingFdWriter]). */
+    interface Cancellable { fun cancel() }
+
+    @Volatile private var cancelled = false
+
+    /**
+     * Gives up: a write that is waiting is told to stop and the input is closed, which unblocks a read that is waiting.
+     * The relay then ends on its own thread, closing both ends there.
+     */
+    fun cancel() {
+        cancelled = true
+        (output as? Cancellable)?.cancel()
+        runCatching { input.close() }
+    }
 
     private fun run() {
         val frameBytes = fromChannels * 2
