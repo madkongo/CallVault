@@ -117,4 +117,30 @@ class HandoffStopFinalisedTest {
         assertTrue(HandoffReceiver.stop(joinMs = 20))
         assertTrue(HandoffReceiver.takeLateEncoder() == null)
     }
+
+    @Test
+    fun a_pipe_end_left_open_is_closed_at_stop_so_the_encoder_gets_end_of_file_and_finishes() {
+        val eof = CountDownLatch(1)
+        val encoder = Thread { eof.await() }.apply { isDaemon = true; start() } // finishes only once its input reaches EOF
+        HandoffReceiver.begin(target)
+        HandoffReceiver.setEncodeThreadForTest(encoder)
+        HandoffReceiver.setActiveTeardownForTest { eof.countDown() }
+
+        val finalised = HandoffReceiver.stop(joinMs = 30, graceMs = 5_000)
+
+        assertTrue("closing the write ends gave the encoder its end of file", finalised)
+        assertTrue(HandoffReceiver.takeLateEncoder() == null)
+    }
+
+    @Test
+    fun an_encoder_that_still_does_not_finish_after_the_pipes_are_closed_is_late() {
+        val never = CountDownLatch(1)
+        val encoder = Thread { never.await() }.apply { isDaemon = true; start() }
+        HandoffReceiver.begin(target)
+        HandoffReceiver.setEncodeThreadForTest(encoder)
+        HandoffReceiver.setActiveTeardownForTest { }
+
+        assertFalse(HandoffReceiver.stop(joinMs = 20, graceMs = 50))
+        never.countDown()
+    }
 }

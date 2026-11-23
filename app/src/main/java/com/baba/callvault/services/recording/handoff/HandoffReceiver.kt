@@ -30,6 +30,7 @@ object HandoffReceiver {
     private const val T = "CV:HandoffRecv"
 
     private const val MAX_SECONDS = 4 * 60 * 60 // safety cap if a stop signal is ever lost
+    private const val ENCODE_GRACE_MS = 2000L  // after the pipes are force-closed
     private const val ENCODE_JOIN_MS = 8000L    // bound the wait for the encoder to finalise the container
 
     /** Output target the engine hands over (via [begin]) before starting the handoff. */
@@ -95,6 +96,12 @@ object HandoffReceiver {
      * into [writeFd], a pipe of its own, and [relay] converts them into the recording's pipe, which the encoder reads.
      */
     private class ConvertedSegment(val writeFd: Int, val pipe: HandoffPipeOwner, val relay: PcmChannelRelay) {
+
+        /** Closes the segment's pipe and cancels its relay at once: the encoder must get end of file (see [stop]). */
+        fun forceClose() {
+            pipe.close()
+            relay.cancel()
+        }
 
         /** Ends the segment's pipe (unless native already did) and waits for the relay to pass everything on. */
         fun finish(cleanStop: Boolean): Boolean {
@@ -291,12 +298,19 @@ object HandoffReceiver {
      * @return whether the container was finalised: the encoder thread finished within [joinMs], so its trailer is written.
      *   False means it is still writing; the caller must then neither close the output nor publish it (review C110).
      */
-    fun stop(joinMs: Long = ENCODE_JOIN_MS): Boolean {
+    fun stop(joinMs: Long = ENCODE_JOIN_MS, graceMs: Long = ENCODE_GRACE_MS): Boolean {
         AppLogger.i(T, "stop requested")
         isStopping = true
         stopFlag?.putInt(0, 1) // drain exits within one poll cycle → closes writeFd → encoder hits EOF
         val enc = encodeThread
         runCatching { enc?.join(joinMs) }
+        if (enc?.isAlive == true) {
+            // The usual reason an encoder does not finish is a write end of its input that is still open, so it never reads
+            // end of file. Close every one (the recording's pipe, a converted segment's pipe and relay) and give it a moment.
+            AppLogger.w(T, "handoff encoder still running after ${joinMs}ms; closing every write end of its input")
+            runCatching { activeTeardown?.invoke() }.onFailure { AppLogger.w(T, "closing the pipes at stop failed: ${it.message}") }
+            runCatching { enc.join(graceMs) }
+        }
         val finalised = enc?.isAlive != true
         synchronized(this) { lateEncoder = if (finalised) null else enc }
         if (!finalised) {
@@ -324,6 +338,11 @@ object HandoffReceiver {
     /** The encoder thread the last [stop] found still running, once; null when it had finished or was already taken. */
     @Synchronized
     fun takeLateEncoder(): Thread? = lateEncoder.also { lateEncoder = null }
+
+    /** Closes every write end of the encoder's input (the recording's pipe, a converted segment's pipe and relay). */
+    @Volatile private var activeTeardown: (() -> Unit)? = null
+
+    internal fun setActiveTeardownForTest(teardown: (() -> Unit)?) { activeTeardown = teardown }
 
     /** Test hook: stands in for the encoder thread that [stop] waits for. */
     internal fun setEncodeThreadForTest(thread: Thread?) { encodeThread = thread }
@@ -459,6 +478,7 @@ object HandoffReceiver {
         } finally {
             // The single close of the write end (review C116), whichever way the loop ended, an exception included.
             pipe.close()
+            activeTeardown = null
         }
     }
 
@@ -478,6 +498,7 @@ object HandoffReceiver {
         // What the encoder was built for; a capture rebuilt in another shape is converted to this (review C117).
         val targetChannels = firstGeometry.channels
         var segment: ConvertedSegment? = null
+        activeTeardown = { segment?.forceClose(); pipe.close() }
         try {
             while (true) {
                 // A drain that returns before it fills the stats (a failed mmap) must not be read as the last segment's numbers.
