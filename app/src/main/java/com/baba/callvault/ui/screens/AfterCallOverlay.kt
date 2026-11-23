@@ -238,6 +238,16 @@ internal object AfterCallOverlay {
             windowManager.addView(root, layoutParams())
             isOnScreen = true
             shownAtMs = SystemClock.elapsedRealtime()
+            noteShown()
+        }
+
+        /** The card for the current question is on the screen: that is when the question reached the user (C104). */
+        private fun noteShown() {
+            val name = question?.displayName ?: return
+            scope.launch(Dispatchers.IO) {
+                runCatching { AfterCallDecisions.markShown(context, name) }
+                    .onFailure { AppLogger.w(TAG, "Could not record that the question was shown: ${it.message}") }
+            }
         }
 
         private fun takeOffScreen() {
@@ -274,6 +284,7 @@ internal object AfterCallOverlay {
                 }
                 if (next.displayName != question?.displayName) shownAtMs = SystemClock.elapsedRealtime()
                 question = next
+                if (isOnScreen) noteShown()
             }
         }
 

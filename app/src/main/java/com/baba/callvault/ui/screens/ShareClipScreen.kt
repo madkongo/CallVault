@@ -134,6 +134,15 @@ internal fun ShareClipScreen(
         value = withContext(Dispatchers.IO) { ClipCutter.mimeOf(context, item.uri) }.orEmpty()
     }
 
+    // Whether the file declares its own length. One that does not cannot be sought, so a cut would start at 0:00
+    // whatever was chosen (C122): refused rather than sharing the wrong part. Null while it is being read.
+    val canSeek by produceState<Boolean?>(null, item.uri) {
+        value = withContext(Dispatchers.IO) {
+            // A length that cannot be read is no proof of a seekable file: refused, never cut from 0:00 by mistake.
+            runCatching { AudioDecoder.length(context, item.uri).declared }.getOrDefault(false)
+        }
+    }
+
     // The user's choice, kept apart from the duration: the length is first a guess from the call log and then the
     // container's own figure, and keying the selection on it threw an early edit away (review 2026-11-04).
     var chosen by remember { mutableStateOf<ClipRange?>(null) }
@@ -272,7 +281,7 @@ internal fun ShareClipScreen(
             ShareBar(
                 lengthMs = range.lengthMs,
                 work = work,
-                enabled = !mime.isNullOrEmpty() && ClipCutter.canClip(mime) && durationMs > 0,
+                enabled = !mime.isNullOrEmpty() && ClipCutter.canClip(mime) && durationMs > 0 && canSeek == true,
                 onShare = { start() },
                 onShareWithoutText = {
                     // Stops a transcription still running, so the clip is not shared a second time when it ends.
@@ -296,6 +305,10 @@ internal fun ShareClipScreen(
         ) {
             if (mime != null && (mime.isNullOrEmpty() || !ClipCutter.canClip(mime))) {
                 CvCard { Text(stringResource(R.string.share_clip_unsupported), style = MaterialTheme.typography.bodyMedium) }
+                return@Column
+            }
+            if (canSeek == false) {
+                CvCard { Text(stringResource(R.string.share_clip_unseekable), style = MaterialTheme.typography.bodyMedium) }
                 return@Column
             }
             CvCard {

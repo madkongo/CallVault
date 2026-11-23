@@ -331,13 +331,32 @@ object AudioDecoder {
     }
 
     /**
+     * How long a recording is, and whether the container SAYS so ([declared]) or the length was worked out another
+     * way (the retriever, or a walk over the samples). Only a declared length means the file can be cut into
+     * passes: Android's Opus extractor cannot seek a file that declares none, so every pass after the first would
+     * decode nothing (review C122).
+     */
+    data class Length(val ms: Long, val declared: Boolean) {
+        /** The length to plan seekable passes from: 0 (= "unknown", one whole-file pass) unless declared. */
+        val seekableMs: Long get() = if (declared) ms else 0L
+
+        companion object {
+            val UNKNOWN = Length(0L, declared = false)
+        }
+    }
+
+    /**
      * The recording's length in milliseconds, read from the container without decoding it.
      *
      * Milliseconds of work, because it only reads the track format — which is what makes an estimate
      * possible the instant Transcribe is tapped, with nothing to wait for. Returns 0 when the container
-     * declares no duration; callers must treat that as "unknown", not "empty".
+     * declares no duration; callers must treat that as "unknown", not "empty". For a length that may be used
+     * to cut the file into passes, use [length] and its [Length.seekableMs].
      */
-    fun durationMs(context: Context, uri: Uri): Long {
+    fun durationMs(context: Context, uri: Uri): Long = length(context, uri).ms
+
+    /** [durationMs] with the knowledge of where the number came from. Same cost. */
+    fun length(context: Context, uri: Uri): Length {
         val extractor = MediaExtractor()
         return try {
             context.contentResolver.openFileDescriptor(uri, "r").use { pfd ->
@@ -346,17 +365,17 @@ object AudioDecoder {
             }
             val track = (0 until extractor.trackCount).firstOrNull { i ->
                 extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
-            } ?: return 0L
+            } ?: return Length.UNKNOWN
             val format = extractor.getTrackFormat(track)
             val declaredMs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1000L else 0L
-            if (declaredMs > 0L) return declaredMs
+            if (declaredMs > 0L) return Length(declaredMs, declared = true)
             // The container declares no length (or 0), yet it decodes: BabApps item 139 showed a call whose
             // transcript has a segment at 0:29 under a player reading 0:00 / 0:00. Ask two cheaper-than-decode
             // sources before giving up, and log which one answered.
-            durationWithoutHeader(context, uri, extractor, track, format)
+            Length(durationWithoutHeader(context, uri, extractor, track, format), declared = false)
         } catch (e: Exception) {
             AppLogger.w(TAG, "Could not read the duration of $uri: ${e.message}")
-            0L
+            Length.UNKNOWN
         } finally {
             extractor.release()
         }
@@ -516,6 +535,83 @@ object AudioDecoder {
         }
     }
 
+    /** One window of a sequential decode (C122), as 16 kHz mono; [chunk] places its text on the call's clock. */
+    class DecodedWindow(val audio: FloatArray, val chunk: ChunkPlan.Chunk, val index: Int)
+
+    /**
+     * Hands [SequentialWindows] out of a running decode: the glue between the pure windowing and the codec loop.
+     * Converts each window to 16 kHz mono and passes it on; offers the interleaved samples first, as [decodeRange] does.
+     */
+    private class Windowing(
+        val windows: SequentialWindows,
+        private val onInterleaved: ((pcm: ShortArray, length: Int, channels: Int, sampleRate: Int, startMs: Long) -> Unit)?,
+        private val onWindow: (DecodedWindow) -> Unit,
+    ) {
+        val spanUs: Long = (ChunkPlan.TARGET_CHUNK_MS + ChunkPlan.MIN_TAIL_MS) * 1000L
+
+        /** Hands out every window that is ready; true when at least one went. */
+        fun drain(sink: PcmShortSink, sampleRate: Int, channels: Int, firstOutMs: Long): Boolean {
+            var handed = false
+            while (windows.ready(sink, sampleRate, channels)) {
+                windows.next(sink, sampleRate, channels, firstOutMs) { deliver(sink, it, sampleRate, channels) }
+                handed = true
+            }
+            return handed
+        }
+
+        fun flush(sink: PcmShortSink, sampleRate: Int, channels: Int, firstOutMs: Long) {
+            windows.finish(sink, sampleRate, channels, firstOutMs)?.let { deliver(sink, it, sampleRate, channels) }
+        }
+
+        private fun deliver(sink: PcmShortSink, window: SequentialWindows.Window, sampleRate: Int, channels: Int) {
+            onInterleaved?.invoke(sink.array, window.samples, channels, sampleRate, window.startMs)
+            val audio = pcm16ToMono16k(sink.array, channels, sampleRate, window.samples)
+            AppLogger.i(
+                TAG,
+                "Sequential pass ${windows.windowCount}: ${audio.size / TARGET_SAMPLE_RATE}s of audio from ${window.startMs} ms",
+            )
+            onWindow(DecodedWindow(audio, window.asChunk(), windows.windowCount - 1))
+        }
+    }
+
+    /**
+     * Decodes [uri] once, front to back, and hands out 16 kHz mono windows as they fill: for a recording whose
+     * container declares no length, which cannot be sought, so [decodeRange] cannot cut it into passes (C122).
+     * Peak memory is one window and its tail whatever the length. [onWindow] runs on this thread while the decoder
+     * waits, and may take minutes; the stall watch does not count that time.
+     *
+     * @throws InterruptedException if [shouldStop] becomes true while decoding.
+     * @throws DecodeStalledException if the decoder produces nothing for [DecodeStall.LIMIT_MS].
+     */
+    fun decodeWindows(
+        context: Context,
+        uri: Uri,
+        onInterleaved: ((pcm: ShortArray, length: Int, channels: Int, sampleRate: Int, startMs: Long) -> Unit)? = null,
+        shouldStop: () -> Boolean = { false },
+        /** The run-up each window after the first starts with; a cloud pass needs a longer one than the phone. */
+        overlapMs: Long = ChunkPlan.OVERLAP_MS,
+        onWindow: (DecodedWindow) -> Unit,
+    ) {
+        val extractor = MediaExtractor()
+        try {
+            context.contentResolver.openFileDescriptor(uri, "r").use { pfd ->
+                requireNotNull(pfd) { "Cannot open $uri" }
+                extractor.setDataSource(pfd.fileDescriptor)
+            }
+            val track = (0 until extractor.trackCount).firstOrNull { i ->
+                extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
+            } ?: error("No audio track in $uri")
+            extractor.selectTrack(track)
+            val inputFormat = extractor.getTrackFormat(track)
+            val mime = requireNotNull(inputFormat.getString(MediaFormat.KEY_MIME))
+            val windowing = Windowing(SequentialWindows(overlapMs = overlapMs), onInterleaved, onWindow)
+            decodePcm(extractor, inputFormat, mime, shouldStop, windowing = windowing)
+            AppLogger.i(TAG, "Decoded $uri in ${windowing.windows.windowCount} sequential pass(es)")
+        } finally {
+            extractor.release()
+        }
+    }
+
     /**
      * Drains the decoder into raw little-endian PCM-16, reporting the format the decoder **actually
      * produced**.
@@ -534,9 +630,8 @@ object AudioDecoder {
         shouldStop: () -> Boolean,
         fromUs: Long = 0L,
         toUs: Long = Long.MAX_VALUE,
+        windowing: Windowing? = null,
     ): DecodedPcm {
-        val codec = MediaCodec.createDecoderByType(mime)
-
         // Seeking lands on the previous sync point, which is at or before what was asked for. Rather
         // than trimming to the exact request — which would mean tracking a sample offset through every
         // later stage — the decoder REPORTS where its audio really starts, and the caller stitches
@@ -553,10 +648,13 @@ object AudioDecoder {
         // OutOfMemoryError. The range, never the whole file: see PcmShortSink.spanUs (issue #63).
         val declaredUs =
             if (inputFormat.containsKey(MediaFormat.KEY_DURATION)) inputFormat.getLong(MediaFormat.KEY_DURATION) else 0L
-        val sink = PcmShortSink(
-            PcmShortSink.capacityFor(PcmShortSink.spanUs(declaredUs, fromUs, toUs), sampleRate, channels)
-        )
+        // A windowed (sequential) decode never holds more than one window and its tail, whatever the length.
+        val sinkSpanUs = windowing?.spanUs ?: PcmShortSink.spanUs(declaredUs, fromUs, toUs)
+        val sink = PcmShortSink(PcmShortSink.capacityFor(sinkSpanUs, sampleRate, channels))
 
+        // Created last, right before the try that releases it: everything above can throw (a failed seek, a missing
+        // format key) and must not leave a native codec behind.
+        val codec = MediaCodec.createDecoderByType(mime)
         try {
             codec.configure(inputFormat, null, null, 0)
             codec.start()
@@ -621,6 +719,10 @@ object AudioDecoder {
                             buf.position(info.offset)
                             buf.limit(info.offset + info.size)
                             sink.append(buf.slice().order(ByteOrder.LITTLE_ENDIAN), info.size)
+                            if (windowing != null && windowing.drain(sink, sampleRate, channels, maxOf(0L, firstOutUs) / 1000L)) {
+                                // The pass behind a window can take minutes, with the codec idle: that is not a stall.
+                                lastProgressMs = nowMs()
+                            }
                         }
                         codec.releaseOutputBuffer(outIndex, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) sawOutputEnd = true
@@ -644,6 +746,12 @@ object AudioDecoder {
         } finally {
             runCatching { codec.stop() }
             codec.release()
+        }
+
+        // A sequential decode ends by handing out what is left; nothing is returned in its place.
+        if (windowing != null) {
+            windowing.flush(sink, sampleRate, channels, maxOf(0L, firstOutUs) / 1000L)
+            return DecodedPcm(sink.array, 0, sampleRate, channels, 0L)
         }
 
         // The sink's buffer, not a trimmed copy: trimming would allocate a second full-length array

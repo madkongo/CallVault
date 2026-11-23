@@ -72,6 +72,8 @@ abstract class TranscriptDatabase : RoomDatabase() {
 
     abstract fun labelDao(): RecordingLabelDao
 
+    abstract fun rekeyDao(): RecordingRekeyDao
+
     companion object {
 
         private const val DB_NAME = "transcripts.db"

@@ -145,12 +145,21 @@ object RecordingExtrasRepository {
      * the windowing removes does not apply to them.
      */
     private fun drawShape(context: Context, uri: Uri): FloatArray {
-        val totalMs = AudioDecoder.durationMs(context, uri)
+        val length = AudioDecoder.length(context, uri)
+        val totalMs = length.ms
         if (totalMs <= 0L) {
             return Waveform.reduce(AudioDecoder.decodeToMono16k(context, uri), Waveform.BUCKETS)
         }
 
         val accumulator = Waveform.PeakAccumulator(Waveform.BUCKETS, totalMs)
+        if (!length.declared) {
+            // No declared length: the file cannot be sought, so it is walked once in windows instead of being cut by
+            // seeking (C122). Still one window in memory at a time; the length only places the bars.
+            AudioDecoder.decodeWindows(context, uri, overlapMs = 0L) { window ->
+                accumulator.add(window.audio, window.audio.size, window.chunk.decodeFromMs, AudioDecoder.TARGET_SAMPLE_RATE)
+            }
+            return accumulator.peaks()
+        }
         // No run-up: the waveform needs no whisper-style continuity, only full coverage. overlapMs = 0
         // keeps the windows contiguous (a seek-to-sync may still start a shade early, which the
         // time-indexed accumulator folds in harmlessly).

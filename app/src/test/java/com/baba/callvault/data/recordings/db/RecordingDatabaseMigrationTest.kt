@@ -80,7 +80,7 @@ class RecordingDatabaseMigrationTest {
 
         // Act — Room validates the migrated schema against the entity as it opens.
         val db = Room.databaseBuilder(context, RecordingDatabase::class.java, name)
-            .addMigrations(RecordingDatabase.MIGRATION_1_2, RecordingDatabase.MIGRATION_2_3)
+            .addMigrations(RecordingDatabase.MIGRATION_1_2, RecordingDatabase.MIGRATION_2_3, RecordingDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         val rows = db.recordingDao().getAll()
@@ -104,7 +104,7 @@ class RecordingDatabaseMigrationTest {
 
         // Act
         val db = Room.databaseBuilder(context, RecordingDatabase::class.java, name)
-            .addMigrations(RecordingDatabase.MIGRATION_1_2, RecordingDatabase.MIGRATION_2_3)
+            .addMigrations(RecordingDatabase.MIGRATION_1_2, RecordingDatabase.MIGRATION_2_3, RecordingDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
 
@@ -122,7 +122,7 @@ class RecordingDatabaseMigrationTest {
         // Arrange
         seedVersion1()
         val db = Room.databaseBuilder(context, RecordingDatabase::class.java, name)
-            .addMigrations(RecordingDatabase.MIGRATION_1_2, RecordingDatabase.MIGRATION_2_3)
+            .addMigrations(RecordingDatabase.MIGRATION_1_2, RecordingDatabase.MIGRATION_2_3, RecordingDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
 

@@ -37,6 +37,22 @@ All notable changes to CallVault are documented here. The format is based on
 
 ### Fixed
 
+- **Calls keep their transcript and notes when the file is renamed or forgotten; split app calls and renamed files are
+  offered, never changed by themselves.** A recording renamed in a file manager is recognised by a fingerprint of its
+  bytes and keeps its transcript, notes, star and tags. When a refresh forgets a call, its transcript, summary, notes and
+  tags are kept under a key of their own (never deleted, never given to a new file of the same name); a new file that
+  looks like it gets a quiet "attach its transcript and notes?" offer, and nothing moves until you tap Attach. A WhatsApp
+  (or other app) call cut in two by a phone call gets a quiet "join these two parts?" offer; nothing is merged without
+  your tap. A 0-byte Drive copy that is still empty after a day is replaced by a whole copy. "Delete if I don't answer"
+  never deletes a call whose question was never shown. A cloud transcription held back for mobile data starts when the
+  switch is turned on. Long recordings that declare no length are transcribed in streamed windows.
+  <!-- 🧪 VERIFYING (rf/datafix): not confirmed on a phone. Rename a call in a file manager and pull to refresh; answer a
+  phone call during a WhatsApp call and tap Join; delete a call in a file manager and re-create a file of the same name.
+  NOTE: the Recordings database is now version 4 (fingerprint column). An older APK installed over a newer one cannot
+  open it and rebuilds the catalog destructively (Room's fallback), which loses the merge manifests (un-merge) and the
+  fingerprints; transcripts and notes live in another database and are not touched. Do not downgrade over a build that
+  has merged calls. -->
+
 - **Resilient recording: a mid-call rebuild that comes back with another channel count or sample rate no longer garbles the
   rest of the call.** The rebuilt capture is converted to the first capture's shape (mono is doubled, stereo averaged, the
   rate resampled), so the call stays in one file at the right speed. Before, the rest of the call played at double or half speed.

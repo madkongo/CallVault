@@ -52,6 +52,8 @@ class TranscriptionWorker(
         val started = SystemClock.elapsedRealtime()
         val journal = { line: String -> com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, line) }
         journal("transcription run START (attempt ${runAttemptCount + 1}, userRequested=${inputData.getBoolean(KEY_USER_REQUESTED, false)}, named=${inputData.getString(KEY_DISPLAY_NAME) != null})")
+        // A run that was parked for mobile data (audit #16) is no longer waiting once it starts.
+        TranscriptionParking.clear(applicationContext, parkedRun().key)
         // An after-call run is its own unique work (review C124), so two runs can now be scheduled at once;
         // the gate keeps an unattended one from decoding on top of another. Refused means try again soon.
         val kind = runKind()
@@ -141,13 +143,15 @@ class TranscriptionWorker(
                 return@withContext Result.success()
             }
         }
-        // Known gap: this only holds a run back. Turning the switch ON again does not release runs deferred here;
-        // they start at their next retry (WorkManager back-off, up to 5 h) or constraint change.
         // The switch can be turned off after this run was queued with "any network" (review R23): look again now.
         if (UnattendedRunPolicy.mustWaitForUnmetered(engine.isCloud, prefs.getTranscriptionCloudMobileData(), isNetworkMetered())) {
             AppLogger.i(TAG, "Cloud run not started: mobile data is not allowed and the network is metered")
             com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, "transcription run DEFERRED: cloud upload on a metered network is not allowed")
-            return@withContext retryLater("mobile data is not allowed for cloud transcription")
+            // Parked, not retried: a retry waits out WorkManager's back-off, up to 5 h, even once the switch is on again
+            // (audit #16). The nightly sweep keeps its own one-time retry.
+            if (isPeriodic) return@withContext retryLater("mobile data is not allowed for cloud transcription")
+            TranscriptionScheduler.parkForMobileData(applicationContext, parkedRun())
+            return@withContext Result.success()
         }
         val names = if (single != null) {
             listOf(single)
@@ -280,6 +284,15 @@ class TranscriptionWorker(
     }
 
     /** True for the nightly sweep (tagged by [TranscriptionScheduler.apply]), false for every one-time run. */
+    /** This run's inputs, as [TranscriptionParking] keeps them to build the same request again. */
+    private fun parkedRun() = TranscriptionParking.Parked(
+        displayName = inputData.getString(KEY_DISPLAY_NAME),
+        language = inputData.getString(KEY_LANGUAGE),
+        userRequested = inputData.getBoolean(KEY_USER_REQUESTED, false),
+        service = inputData.getString(KEY_SERVICE),
+        afterCall = inputData.getBoolean(KEY_AFTER_CALL, false),
+    )
+
     private val isPeriodic: Boolean get() = tags.contains(TranscriptionScheduler.TAG_PERIODIC)
 
     /**

@@ -60,14 +60,40 @@ class AfterCallUnansweredWorkerTest {
     fun tearDown() = prefs.setAfterCallUnanswered(AfterCallUnanswered.KEEP)
 
     @Test
-    fun `an untouched recording is deleted under delete after 24 hours`() = runBlocking {
+    fun `an untouched recording is deleted under delete after 24 hours once its question had its day`() = runBlocking {
         RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.markShown(context, name, now = System.currentTimeMillis() - AfterCallPolicy.UNANSWERED_DELAY_MS - 1_000L)
 
         runCheck()
 
         assertNull(AfterCallDecisions.peek(context, name))
         assertFalse(catalogued())
+    }
+
+    @Test
+    fun `a recording whose question was never shown is kept under delete after 24 hours (C104)`() = runBlocking {
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+
+        runCheck()
+
+        assertNull("the wait is over", AfterCallDecisions.peek(context, name))
+        assertTrue("and nothing was deleted", catalogued())
+    }
+
+    @Test
+    fun `a question shown only an hour ago keeps its recording and is checked again later`() = runBlocking {
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
+        AfterCallDecisions.markShown(context, name, now = System.currentTimeMillis() - 3_600_000L)
+
+        runCheck()
+
+        assertTrue("still waiting for its answer", AfterCallDecisions.peek(context, name) != null)
+        assertTrue(catalogued())
+        val infos = androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("after_call_unanswered_$name").get()
+        assertEquals(androidx.work.WorkInfo.State.ENQUEUED, infos.single().state)
     }
 
     @Test

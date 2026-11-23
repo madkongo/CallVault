@@ -54,6 +54,11 @@ object AfterCallPolicy {
         KEEP,
         /** Delete it, with no Undo: nobody is looking at the phone to undo it. */
         DELETE,
+        /**
+         * The question was shown less than a day ago: its own 24 hours have not passed, so the check is asked again
+         * for what is left. Nothing is deleted or released.
+         */
+        DEFER,
     }
 
     /** The facts the 24-hour check decides on, gathered by the worker when it runs. */
@@ -63,6 +68,12 @@ object AfterCallPolicy {
         val deleteRequested: Boolean,
         /** Starred, flagged, tagged, noted or transcribed: the user did something with this call. */
         val engaged: Boolean,
+        /**
+         * When the question first reached the user (a notification posted, or the pop-up on screen), or 0 when it never
+         * did or that is not known. Nothing is deleted for a question nobody was shown (C104).
+         */
+        val shownAtMs: Long = 0L,
+        val nowMs: Long = 0L,
     )
 
     /** Whether a finished recording is held for the question instead of handed off at once. */
@@ -144,6 +155,10 @@ object AfterCallPolicy {
         return NOTIFICATION_ID_BASE + (last - NOTIFICATION_ID_BASE + 1) % NOTIFICATION_ID_SPAN
     }
 
+    /** How long is left of the 24 hours that began when the question was first shown; zero when overdue. */
+    fun remainingAfterShownMs(shownAtMs: Long, nowMs: Long): Long =
+        (shownAtMs + UNANSWERED_DELAY_MS - nowMs).coerceIn(0L, UNANSWERED_DELAY_MS)
+
     /** How long is left of a question's 24 hours at [now]; zero when overdue, so the check runs at once. */
     fun remainingUnansweredDelayMs(askedAt: Long, now: Long): Long =
         (askedAt + UNANSWERED_DELAY_MS - now).coerceIn(0L, UNANSWERED_DELAY_MS)
@@ -162,13 +177,19 @@ object AfterCallPolicy {
      * A tapped Delete is always honoured. An unanswered question under "Delete after 24 hours" is still kept
      * when the user engaged with the recording: starring, marking, tagging, noting or transcribing a call is
      * an answer of its own, and deleting it would destroy exactly what they had just added.
+     *
+     * And it is only ever deleted for a question the user was SHOWN, a full day ago (C104): a hold whose question
+     * never reached the screen (a pop-up parked off-screen, a notification the phone dropped) is kept, and one shown
+     * later than it was asked gets its own 24 hours from the first showing. Anything unknown reads as not shown.
      */
     fun unansweredAction(setting: AfterCallUnanswered, facts: HeldFacts): UnansweredAction = when {
         !facts.stillPending -> UnansweredAction.NOTHING
         !facts.inCatalog -> UnansweredAction.RELEASE
         facts.deleteRequested -> UnansweredAction.DELETE
-        setting == AfterCallUnanswered.DELETE_AFTER_24H && !facts.engaged -> UnansweredAction.DELETE
-        else -> UnansweredAction.KEEP
+        setting != AfterCallUnanswered.DELETE_AFTER_24H || facts.engaged -> UnansweredAction.KEEP
+        facts.shownAtMs <= 0L -> UnansweredAction.KEEP
+        facts.nowMs - facts.shownAtMs >= UNANSWERED_DELAY_MS -> UnansweredAction.DELETE
+        else -> UnansweredAction.DEFER
     }
 
     /**

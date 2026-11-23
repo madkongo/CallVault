@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">دمج المكالمات المقسومة</string>
+    <string name="app_call_join_title">يبدو هذان الجزءان مكالمة %1$s واحدة</string>
+    <string name="app_call_join_text">قطعتها مكالمة هاتفية إلى جزأين. هل تريد دمجهما في تسجيل واحد؟</string>
+    <string name="app_call_join_action">دمج</string>
+    <string name="app_call_join_failed">تعذّر دمج الجزأين. لم يتغيّر شيء.</string>
+</resources>

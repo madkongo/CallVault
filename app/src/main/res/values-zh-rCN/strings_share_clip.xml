@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">尚未设置转写。请下载模型，或在设置中添加你的服务。</string>
     <string name="share_clip_transcribe_failed">这次转写没有成功。不带文字分享吗？</string>
     <string name="share_clip_unsupported">只能从 CallVault 自己的录音中分享片段，不能从这个导入的文件中分享。</string>
+    <string name="share_clip_unseekable">无法从这条录音中剪出片段，因为文件没有标明时长。</string>
     <string name="share_clip_chooser">分享录音的片段</string>
 </resources>

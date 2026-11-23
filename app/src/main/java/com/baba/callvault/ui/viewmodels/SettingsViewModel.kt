@@ -582,6 +582,8 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
     override fun setTranscriptionCloudMobileData(allowed: Boolean) {
         preferences.setTranscriptionCloudMobileData(allowed)
         TranscriptionScheduler.apply(appContext)
+        // Cloud runs held back for want of mobile data start now instead of on a back-off up to 5 h long (audit #16).
+        viewModelScope.launch { TranscriptionScheduler.releaseParked(appContext) }
         refresh()
     }
 

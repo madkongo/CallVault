@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Join split calls</string>
+    <string name="app_call_join_title">These two parts look like one %1$s call</string>
+    <string name="app_call_join_text">A phone call cut it in two. Join them into one recording?</string>
+    <string name="app_call_join_action">Join</string>
+    <string name="app_call_join_failed">The two parts could not be joined. Nothing was changed.</string>
+</resources>

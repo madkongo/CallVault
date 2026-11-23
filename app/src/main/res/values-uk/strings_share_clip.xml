@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">Розпізнавання ще не налаштоване. Завантажте модель або додайте свій сервіс у налаштуваннях.</string>
     <string name="share_clip_transcribe_failed">Цього разу розпізнати не вдалося. Надіслати без тексту?</string>
     <string name="share_clip_unsupported">Фрагментом можна поділитися лише із власних записів CallVault, а не з цього імпортованого файлу.</string>
+    <string name="share_clip_unseekable">З цього запису не можна вирізати фрагмент: у файлі не вказано його тривалість.</string>
     <string name="share_clip_chooser">Поділитися частиною запису</string>
 </resources>

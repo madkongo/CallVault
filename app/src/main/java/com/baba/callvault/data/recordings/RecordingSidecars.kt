@@ -30,6 +30,38 @@ object RecordingSidecars {
 
     private const val TAG = "CV:Sidecars"
 
+    /**
+     * Which sidecars of [fromAudio] to rename to follow it to [toAudio], given one folder's names (C100). A sidecar goes
+     * only when the one it would become does not exist yet, and not when another audio file of the old base is left
+     * (it shares the sidecar). Pure.
+     */
+    internal fun renamePlan(folderNames: Collection<String>, fromAudio: String, toAudio: String): Map<String, String> {
+        val present = folderNames.toHashSet()
+        val oldBase = fromAudio.substringBeforeLast('.', fromAudio)
+        val shared = folderNames.any { it != fromAudio && RecordingsRepository.isAudioName(it) && it.substringBeforeLast('.', it) == oldBase }
+        if (shared) return emptyMap()
+        return listOf(
+            TranscriptSidecar.sidecarNameFor(fromAudio) to TranscriptSidecar.sidecarNameFor(toAudio),
+            MetadataSidecar.sidecarNameFor(fromAudio) to MetadataSidecar.sidecarNameFor(toAudio),
+        ).filter { (old, new) -> old in present && new !in present }.toMap()
+    }
+
+    /** Renames the sidecars of a renamed recording in the device folder; returns how many. Never throws. */
+    suspend fun renameFor(context: Context, fromAudio: String, toAudio: String): Int = withContext(Dispatchers.IO) {
+        val folder = AppPreferences(context).getRecordingFolderUri() ?: return@withContext 0
+        runCatching {
+            val listing = SafHelper.listChildren(context, folder) ?: return@runCatching 0
+            var renamed = 0
+            renamePlan(listing.names, fromAudio, toAudio).forEach { (old, new) ->
+                val uri = listing.uris[listing.names.indexOf(old)]
+                // renameDocument returns null when the document keeps its URI: the rename still happened (as in SafHelper).
+                val ok = runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, uri, new) }.isSuccess
+                if (ok) renamed++ else com.baba.callvault.system.storage.DriveCopyJournal.record(context, "rename re-link: a sidecar of a renamed recording was not renamed; it stays under its old name")
+            }
+            renamed
+        }.getOrElse { AppLogger.w(TAG, "Could not rename sidecars: ${it.message}"); 0 }
+    }
+
     /** Deletes the sidecars of [audioNames] in both folders; returns how many were deleted. */
     suspend fun deleteFor(context: Context, audioNames: Collection<String>): Int = withContext(Dispatchers.IO) {
         if (audioNames.isEmpty()) return@withContext 0

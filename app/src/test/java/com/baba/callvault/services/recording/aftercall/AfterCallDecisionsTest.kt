@@ -165,4 +165,29 @@ class AfterCallDecisionsTest {
 
         assertFalse(AfterCallDecisions.postIfStillWaiting(context, name) { error("notify failed") })
     }
+
+    @Test
+    fun `a held recording starts never shown, and the first showing is remembered once (C104)`() {
+        AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false, askedAt = 10L)
+        assertEquals(0L, AfterCallDecisions.peek(context, name)?.shownAt)
+
+        AfterCallDecisions.markShown(context, name, now = 500L)
+        AfterCallDecisions.markShown(context, name, now = 900L)
+
+        assertEquals("the first showing stands", 500L, AfterCallDecisions.peek(context, name)?.shownAt)
+    }
+
+    @Test
+    fun `an entry written before the field existed reads as never shown`() {
+        context.getSharedPreferences("cv_after_call_decisions", Context.MODE_PRIVATE).edit()
+            .putString(name, """{"uri":"$uri","mime":"audio/ogg","askedAt":5,"voip":false,"notificationId":6001}""")
+            .commit()
+
+        assertEquals(0L, AfterCallDecisions.peek(context, name)?.shownAt)
+    }
+
+    @Test
+    fun `marking an entry that is not held does nothing`() {
+        assertNull(AfterCallDecisions.markShown(context, "nobody.ogg", now = 5L))
+    }
 }

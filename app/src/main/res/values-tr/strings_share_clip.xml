@@ -36,5 +36,6 @@
     <string name="share_clip_not_set_up">Yazıya döküm henüz kurulmadı. Ayarlar’dan bir model indirin veya hizmetinizi ekleyin.</string>
     <string name="share_clip_transcribe_failed">Yazıya döküm bu sefer çalışmadı. Metinsiz paylaşılsın mı?</string>
     <string name="share_clip_unsupported">Bir bölüm yalnızca CallVault’un kendi kayıtlarından paylaşılabilir, içe aktarılan bu dosyadan paylaşılamaz.</string>
+    <string name="share_clip_unseekable">Bu kayıttan bölüm kesilemez, çünkü dosya uzunluğunu belirtmiyor.</string>
     <string name="share_clip_chooser">Kaydın bir bölümünü paylaş</string>
 </resources>
