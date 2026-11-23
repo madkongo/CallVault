@@ -141,11 +141,26 @@ class AfterCallUnansweredWorker(ctx: Context, params: WorkerParameters) : Corout
             inCatalog = held == null || RecordingCatalog.contains(context, name) != false,
             deleteRequested = held?.deleteRequested == true,
             engaged = held != null && AfterCallEngagement.isEngaged(context, name),
+            shownAtMs = held?.shownAt ?: 0L,
+            nowMs = System.currentTimeMillis(),
         )
-        when (AfterCallPolicy.unansweredAction(AppPreferences(context).getAfterCallUnanswered(), facts)) {
+        val setting = AppPreferences(context).getAfterCallUnanswered()
+        val action = AfterCallPolicy.unansweredAction(setting, facts)
+        if (setting == AppPreferences.AfterCallUnanswered.DELETE_AFTER_24H && facts.stillPending && !facts.deleteRequested) {
+            // Always on: the one place a call is ever deleted unasked, so the reason is on record (C104).
+            AppLogger.i(
+                "CV:AfterCall",
+                "24-hour check under delete-if-unanswered: ${if (facts.shownAtMs > 0L) "question shown ${(facts.nowMs - facts.shownAtMs) / 60_000L} min ago" else "question never shown"}" +
+                    ", engaged=${facts.engaged} -> $action",
+            )
+        }
+        when (action) {
             UnansweredAction.NOTHING -> Unit
             UnansweredAction.RELEASE -> AfterCallDecision.releaseOnly(context, name)
             UnansweredAction.KEEP -> AfterCallDecision.keep(context, name, fromUnansweredCheck = true)
+            UnansweredAction.DEFER -> AfterCallWork.scheduleUnansweredCheck(
+                context, name, AfterCallPolicy.remainingAfterShownMs(facts.shownAtMs, facts.nowMs), replace = true,
+            )
             UnansweredAction.DELETE -> {
                 AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = true)
                 return AfterCallWork.retryOrGiveUp(AfterCallDecisions.peek(context, name) != null, runAttemptCount, name)

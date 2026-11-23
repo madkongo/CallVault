@@ -38,7 +38,11 @@ class AfterCallPolicyTest {
         inCatalog: Boolean = true,
         deleteRequested: Boolean = false,
         engaged: Boolean = false,
-    ) = AfterCallPolicy.HeldFacts(stillPending, inCatalog, deleteRequested, engaged)
+        shownAtMs: Long = 0L,
+        nowMs: Long = 0L,
+    ) = AfterCallPolicy.HeldFacts(stillPending, inCatalog, deleteRequested, engaged, shownAtMs, nowMs)
+
+    private val day = AfterCallPolicy.UNANSWERED_DELAY_MS
 
     @Test
     fun `the first notification id starts the band`() {
@@ -123,8 +127,44 @@ class AfterCallPolicyTest {
     }
 
     @Test
-    fun `the 24 hour check deletes when the setting still says delete`() {
-        assertEquals(UnansweredAction.DELETE, AfterCallPolicy.unansweredAction(AfterCallUnanswered.DELETE_AFTER_24H, facts()))
+    fun `the 24 hour check deletes when the setting says delete and the question was shown a day ago`() {
+        assertEquals(
+            UnansweredAction.DELETE,
+            AfterCallPolicy.unansweredAction(AfterCallUnanswered.DELETE_AFTER_24H, facts(shownAtMs = 1_000L, nowMs = 1_000L + day)),
+        )
+    }
+
+    @Test
+    fun `a question that was never shown is never deleted unanswered (C104)`() {
+        assertEquals(
+            UnansweredAction.KEEP,
+            AfterCallPolicy.unansweredAction(AfterCallUnanswered.DELETE_AFTER_24H, facts(shownAtMs = 0L, nowMs = day * 5)),
+        )
+    }
+
+    @Test
+    fun `a question shown less than a day ago waits out its own day`() {
+        assertEquals(
+            UnansweredAction.DEFER,
+            AfterCallPolicy.unansweredAction(AfterCallUnanswered.DELETE_AFTER_24H, facts(shownAtMs = 1_000L, nowMs = 1_000L + day - 1)),
+        )
+    }
+
+    @Test
+    fun `the wait after a late first showing is what is left of its own day`() {
+        assertEquals(day - 60_000L, AfterCallPolicy.remainingAfterShownMs(shownAtMs = 0L + 5L, nowMs = 5L + 60_000L))
+        assertEquals(0L, AfterCallPolicy.remainingAfterShownMs(shownAtMs = 5L, nowMs = 5L + day * 2))
+        assertEquals("a clock moved backwards never waits longer than a day", day, AfterCallPolicy.remainingAfterShownMs(shownAtMs = day * 3, nowMs = 0L))
+    }
+
+    @Test
+    fun `an unanswered question never deletes under keep, shown or not`() {
+        listOf(0L, 1_000L).forEach { shown ->
+            assertEquals(
+                UnansweredAction.KEEP,
+                AfterCallPolicy.unansweredAction(AfterCallUnanswered.KEEP, facts(shownAtMs = shown, nowMs = day * 9)),
+            )
+        }
     }
 
     @Test
@@ -144,7 +184,7 @@ class AfterCallPolicyTest {
     fun `a recording the user engaged with is kept rather than deleted unanswered`() {
         assertEquals(
             UnansweredAction.KEEP,
-            AfterCallPolicy.unansweredAction(AfterCallUnanswered.DELETE_AFTER_24H, facts(engaged = true)),
+            AfterCallPolicy.unansweredAction(AfterCallUnanswered.DELETE_AFTER_24H, facts(engaged = true, shownAtMs = 1L, nowMs = day * 9)),
         )
     }
 

@@ -81,7 +81,13 @@ internal object AfterCallNotifier {
             )
             // A swipe is "not now": recorded so startup does not keep putting the question back.
             .setDeleteIntent(receiverIntent(context, AfterCallDecisionReceiver.ACTION_DISMISSED, held))
-        return { notify(context, held.notificationId, builder) }
+        return {
+            // Shown means the phone could display it: permission, notifications and our channel all on, and the post
+            // went through. The delete-if-unanswered rule counts its 24 hours from here (C104).
+            if (notify(context, held.notificationId, builder) && canAsk(context)) {
+                AfterCallDecisions.markShown(context, held.displayName)
+            }
+        }
     }
 
     /** Replaces the question with "Recording deleted" and its Undo, for the length of the Undo window. */
@@ -129,13 +135,14 @@ internal object AfterCallNotifier {
     private fun groupOf(held: AfterCallDecisions.Held): String = "$GROUP_PREFIX${held.notificationId}"
 
     @SuppressLint("MissingPermission") // Checked just above: hasNotificationPermission.
-    private fun notify(context: Context, notificationId: Int, builder: NotificationCompat.Builder) {
+    private fun notify(context: Context, notificationId: Int, builder: NotificationCompat.Builder): Boolean {
         if (!PermissionChecks.hasNotificationPermission(context)) {
             AppLogger.i(TAG, "No notification permission; the after-call question was not shown")
-            return
+            return false
         }
-        runCatching { NotificationManagerCompat.from(context).notify(notificationId, builder.build()) }
+        return runCatching { NotificationManagerCompat.from(context).notify(notificationId, builder.build()) }
             .onFailure { AppLogger.w(TAG, "Could not post the after-call notification: ${it.message}") }
+            .isSuccess
     }
 
     /**
