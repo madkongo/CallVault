@@ -68,17 +68,15 @@ object UsbDebuggingRestorer {
     fun turnOn(context: Context, why: String, alsoChargingAdb: Boolean = false): Boolean {
         val cr = context.contentResolver
         if (alsoChargingAdb && UsbOffSnapshot.chargingAdb(context) == 0) {
-            val wrote = runCatching { Settings.Global.putInt(cr, UsbOffSnapshot.CHARGING_ADB, 1) }
-                .onFailure { AppLogger.w(TAG, "Could not write allow_charging_adb: ${it.message}") }
-                .getOrDefault(false)
+            val wrote = AdbSettingsWriter.write(context, UsbOffSnapshot.CHARGING_ADB, "1").written
             UsbDebuggingEvents.record(
                 context,
                 "  allow_charging_adb write=${if (wrote) "ok" else "refused"} now=${UsbOffSnapshot.chargingAdb(context)}",
             )
         }
-        val wrote = runCatching { Settings.Global.putInt(cr, "adb_enabled", 1) }
-            .onFailure { AppLogger.w(TAG, "Could not write adb_enabled: ${it.message}") }
-            .getOrDefault(false)
+        val write = AdbSettingsWriter.write(context, AdbSettingsWriter.USB, "1")
+        val wrote = write.written
+        if (!wrote) AppLogger.w(TAG, "Could not write adb_enabled: ${write.outcome} (${write.trail})")
 
         val deadline = System.currentTimeMillis() + CONFIRM_WAIT_MS
         var running = false

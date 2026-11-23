@@ -33,6 +33,8 @@ import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.integrations.adb.ShutdownWdHook
+import com.baba.callvault.integrations.adb.ShutdownWdReceiver
 import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.SetupHealthStore
@@ -859,6 +861,10 @@ class DaemonKeepAliveService : Service() {
 
     private var watcherFailureLogged = false
 
+    /** Hears the phone shutting down and asks the live recorder to switch Wireless debugging on (BabApps #407). */
+    private val shutdownReceiver = ShutdownWdReceiver()
+    @Volatile private var shutdownReceiverRegistered = false
+
     private fun registerAdbWatchers() {
         // Per successful registration, so a failed one is retried at the next reconcile (the flag stays false until
         // all three have worked; registering an observer twice is harmless, and unregister tolerates a missing one).
@@ -883,6 +889,14 @@ class DaemonKeepAliveService : Service() {
                 androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
             )
         }.onFailure { AppLogger.w(TAG, "Could not watch the screen: ${it.message}") }.isSuccess
+        // ACTION_SHUTDOWN is sent to receivers registered in code only (BabApps #407). A failure here does not undo the
+        // other watchers: this is the last chance for a shell to write, not a reason to drop the rest.
+        runCatching {
+            androidx.core.content.ContextCompat.registerReceiver(
+                this, shutdownReceiver, ShutdownWdReceiver.filter(), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+            )
+            shutdownReceiverRegistered = true
+        }.onFailure { AppLogger.w(TAG, "Could not listen for shutdown: ${it.message}") }
         linkChanges.startWatching(SystemClock.elapsedRealtime())
         val wifi = runCatching {
             getSystemService(ConnectivityManager::class.java)?.registerNetworkCallback(
@@ -898,6 +912,8 @@ class DaemonKeepAliveService : Service() {
     private fun unregisterAdbWatchers() {
         watchersForAdb = false
         runCatching { unregisterReceiver(screenReceiver) }
+        if (shutdownReceiverRegistered) runCatching { unregisterReceiver(shutdownReceiver) }
+        shutdownReceiverRegistered = false
         runCatching { contentResolver.unregisterContentObserver(usbDebuggingObserver) }
         runCatching { contentResolver.unregisterContentObserver(wirelessDebuggingObserver) }
         runCatching { contentResolver.unregisterContentObserver(developerOptionsObserver) }
@@ -992,7 +1008,13 @@ class DaemonKeepAliveService : Service() {
             Thread {
                 runCatching { UsbDebuggingRestorer.captureLogsIfPending(applicationContext) }
                     .onFailure { AppLogger.w(TAG, "Could not capture the USB-debugging log window: ${it.message}") }
+                // The recorder is back: say what the phone made of Wireless debugging across the reboot (BabApps #407/#408),
+                // and take down the request to switch it on by hand.
+                runCatching { ShutdownWdHook.reportAfterBoot(applicationContext) }
+                    .onFailure { AppLogger.w(TAG, "Could not report the shutdown record: ${it.message}") }
+                runCatching { SilentFailureNotifier.clearWirelessDebuggingSwitchOnRequest(applicationContext) }
             }.apply { isDaemon = true; name = "cv-usb-off-log" }.start()
+
             watchdogHandler.post {
                 val alive = isDaemonAlive()
                 if (alive != (lastReady == true)) {

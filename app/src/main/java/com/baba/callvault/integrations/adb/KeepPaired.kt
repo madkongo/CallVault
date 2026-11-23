@@ -30,6 +30,9 @@ interface AdbConnectionLimit {
 
     /** Writes the limit; false when Android refused (logged by the implementation). */
     fun write(ms: Long): Boolean
+
+    /** A call is in progress: nothing may be written now, and that is not a refusal to remember (BabApps #407). */
+    fun busy(): Boolean = false
 }
 
 /** What CallVault remembers about this feature: the answer, and the value it replaced (null = it never set it). */
@@ -93,7 +96,7 @@ object KeepPaired {
     const val SETTING = "adb_allowed_connection_time"
     const val ANDROID_DEFAULT_MS = 604_800_000L
 
-    enum class Outcome { DONE, UNREADABLE, WRITE_FAILED, ALREADY_OFF, NOT_OURS, CHANGED_ELSEWHERE }
+    enum class Outcome { DONE, UNREADABLE, WRITE_FAILED, ALREADY_OFF, NOT_OURS, CHANGED_ELSEWHERE, BUSY_CALL }
 
     /**
      * A limit for the log. Always with its unit: the log redactor hides any bare 7-or-more-digit number as a
@@ -108,6 +111,11 @@ object KeepPaired {
      * a refusal is [KeepPairedAnswer.WRITE_REFUSED], and the caller tells the user once.
      */
     fun stayPaired(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (String) -> Unit = defaultLog): Outcome {
+        if (limit.busy()) {
+            // Not a refusal: the answer stays as it was, so the question can come back after the call.
+            log("Stay paired: a call is in progress, so nothing was changed")
+            return Outcome.BUSY_CALL
+        }
         val before = limit.read()
         if (before == null) {
             log("Stay paired: the limit is unreadable, so nothing was changed")
@@ -151,6 +159,10 @@ object KeepPaired {
 
     /** Puts the stored original back, but only while the setting still reads 0 as CallVault left it. */
     fun restore(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (String) -> Unit = defaultLog): Outcome {
+        if (limit.busy()) {
+            log("Restore: a call is in progress, so nothing was changed; the original is kept")
+            return Outcome.BUSY_CALL
+        }
         val original = memory.originalMs()
         if (original == null) {
             log("Restore: CallVault did not set the limit, so it is not touched")
@@ -207,12 +219,13 @@ object KeepPaired {
             null
         }
 
-        override fun write(ms: Long): Boolean = try {
-            Settings.Global.putLong(context.contentResolver, SETTING, ms)
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "Cannot write $SETTING: ${e.javaClass.simpleName}: ${e.message}")
-            false
+        override fun write(ms: Long): Boolean {
+            val result = AdbSettingsWriter.write(context, SETTING, ms.toString())
+            if (!result.written) AppLogger.w(TAG, "Cannot write $SETTING: ${result.outcome} (${result.trail})")
+            return result.written
         }
+
+        override fun busy(): Boolean = runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }.getOrDefault(true)
     }
 
     fun memory(context: Context): KeepPairedMemory {

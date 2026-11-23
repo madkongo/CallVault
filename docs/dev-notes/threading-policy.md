@@ -41,7 +41,7 @@ must outlive the process:
    `VoipCaptureSession`, `HandoffReceiver`, and `PcmChannelRelay`, the per-segment channel converter of a rebuilt
    handoff capture). These are urgent-audio threads like BCR's; they must never wait on
    Main or on a coroutine dispatcher, which is why they are not coroutines.
-2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `ScrcpyLauncher`): a blocking read cannot be
+2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `BoundedCall`, `ScrcpyLauncher`): a blocking read cannot be
    cancelled by a coroutine, so a thread with a timeout and a join owns it.
 3. Single-purpose serial workers and watchdogs with a name (`cv-transcribe`, `cv-binder-sender`,
    `cv-adb-open-watchdog`, `recorder-worker`, `cv-callapp-live`): one executor, one job kind.
