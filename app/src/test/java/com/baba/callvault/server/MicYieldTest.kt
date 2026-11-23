@@ -110,4 +110,61 @@ class MicYieldTest {
         assertEquals(false, MicYield.wasYielded(kept))
         assertEquals(true, MicYield.wasYielded(yielded))
     }
+
+    // ---- audit #2: the yield is enabled per call, on ordered evidence only ----
+
+    private val ourUid = 2000
+    private val earlyWhatsAppSilenced = "08-31 20:13:40:000 rec update riid:43847 uid:10394 session:54905 src:MIC silenced pack:com.whatsapp"
+
+    @Test
+    fun `a call app silenced event AFTER our own capture start is positive evidence`() {
+        val s = MicYield.callAppState(dump(whatsAppStart, ourMic, whatsAppSilenced), uid = 10394, ourUid = ourUid)
+        assertEquals(true, s?.silenced)
+        assertEquals(true, s?.silencedAfterOurStart)
+        assertEquals(MicYield.Action.YIELD, MicYield.decideOnEvidence(s))
+    }
+
+    @Test
+    fun `a silenced flag from BEFORE our start is stale or not ours and never yields`() {
+        val s = MicYield.callAppState(dump(whatsAppStart, earlyWhatsAppSilenced, ourMic), uid = 10394, ourUid = ourUid)
+        assertEquals(true, s?.silenced)
+        assertEquals(false, s?.silencedAfterOurStart)
+        assertEquals(MicYield.Action.KEEP, MicYield.decideOnEvidence(s))
+    }
+
+    @Test
+    fun `with our own start missing from the dump there is no ordering and no yield`() {
+        val s = MicYield.callAppState(dump(whatsAppStart, whatsAppSilenced), uid = 10394, ourUid = ourUid)
+        assertEquals(false, s?.silencedAfterOurStart)
+        assertEquals(MicYield.Action.KEEP, MicYield.decideOnEvidence(s))
+    }
+
+    @Test
+    fun `an unknown own uid gives no evidence`() {
+        val s = MicYield.callAppState(dump(whatsAppStart, ourMic, whatsAppSilenced), uid = 10394)
+        assertEquals(false, s?.silencedAfterOurStart)
+        assertEquals(MicYield.Action.KEEP, MicYield.decideOnEvidence(s))
+    }
+
+    @Test
+    fun `not silenced or unknown never yields on evidence`() {
+        val ok = MicYield.callAppState(dump(whatsAppStart, ourMic), uid = 10394, ourUid = ourUid)
+        assertEquals(MicYield.Action.KEEP, MicYield.decideOnEvidence(ok))
+        assertEquals(MicYield.Action.KEEP, MicYield.decideOnEvidence(null))
+    }
+
+    @Test
+    fun `a later re-take start moves the line, an older silenced event no longer counts`() {
+        val secondOurs = "08-31 20:13:51:000 rec start riid:43901 uid:2000 session:55000 src:MIC not silenced pack:com.android.shell"
+        val s = MicYield.callAppState(dump(whatsAppStart, ourMic, whatsAppSilenced, secondOurs), uid = 10394, ourUid = ourUid)
+        assertEquals(false, s?.silencedAfterOurStart)
+    }
+
+    @Test
+    fun `the evidence line says the yield was on evidence and records the ordering`() {
+        val state = MicYield.ClientState("com.whatsapp", "MIC", true, silencedAfterOurStart = true)
+        val line = MicYield.evidenceLine(state, 1L, 2, 3L, MicYield.Action.YIELD)
+        assertEquals(true, MicYield.wasYielded(line))
+        assertEquals(true, line.contains("silenced after our own capture start"))
+    }
 }

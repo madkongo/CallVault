@@ -651,7 +651,7 @@ internal class VoipCaptureSession(
     /**
      * Review N30: after a re-take, asks Android (on its own thread, never the capture's) whether the CALLING app's
      * capture is now silenced, i.e. whether we just muted the user to the other side. The answer is always logged as
-     * evidence; it changes behaviour only when [MicYield.YIELD_ENABLED] is on. One check at a time; any failure
+     * evidence; it changes behaviour only on positive evidence ([MicYield.decideOnEvidence]). One check at a time; any failure
      * is logged and leaves the re-take behaviour as it was.
      */
     private fun checkCallAppAfterRetake(retakeNumber: Int) {
@@ -666,7 +666,7 @@ internal class VoipCaptureSession(
                 }
                 val uid = callAppUid
                 val dump = if (uid == VoipAppIdentity.UID_UNKNOWN) null else VoipAppIdentity.readAudioDump()
-                val state = dump?.let { MicYield.callAppState(it, uid) }
+                val state = dump?.let { MicYield.callAppState(it, uid, android.os.Process.myUid()) }
                 val checkMs = (System.nanoTime() - begun) / 1_000_000L
                 if (state == null) {
                     val key = "unknown uid=${uid != VoipAppIdentity.UID_UNKNOWN} dump=${dump != null}"
@@ -675,7 +675,8 @@ internal class VoipCaptureSession(
                 }
                 val key = "${state.pack} src=${state.source} silenced=${state.silenced}"
                 if (contentionBudget.stateChanged(key)) AppLogger.i(TAG, "VoIP mic contention check after re-take #$retakeNumber: $key, ${checkMs}ms")
-                val action = MicYield.decide(state.silenced)
+                // Yield only on positive evidence for THIS call (audit #2): its silenced event came after our own start.
+                val action = if (MicYield.decide(state.silenced) == MicYield.Action.YIELD) MicYield.Action.YIELD else MicYield.decideOnEvidence(state)
                 if (state.silenced && (contentionEvidence.isEmpty() || action == MicYield.Action.YIELD)) {
                     val at = (System.nanoTime() - startedNanos) / 1_000_000L
                     contentionEvidence = MicYield.evidenceLine(state, at, retakeNumber, checkMs, action)
