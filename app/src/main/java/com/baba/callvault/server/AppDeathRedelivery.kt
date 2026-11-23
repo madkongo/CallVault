@@ -142,3 +142,39 @@ class CallEpisodes {
     /** The dump the app queries: "call_episodes=<n> unreadable=<0|1>". */
     @Synchronized fun fact(): String = "call_episodes=$episodes unreadable=${if (unreadable) 1 else 0}"
 }
+
+/**
+ * Samples the combined call signal for the WHOLE recording session into [CallEpisodes], independent of any app death, so the
+ * Shizuku host (which has no orphan watch) reports the same count as the standalone daemon. Pure: [tick] does one poll.
+ *
+ * A "down" read must repeat on two consecutive ticks before it counts as a gap: one dip (mode dropping while voice playback
+ * is momentarily absent mid-call) is not a second call. At a 2 s tick a real gap of more than 4 s always spans two ticks, so
+ * the debounce hides no gap between two calls of that length; shorter ones may merge (they cannot be told from a dip).
+ */
+class CallEpisodeSampler(
+    private val read: () -> Boolean?,
+    private val isRecording: () -> Boolean,
+    private val isCurrent: () -> Boolean,
+    private val episodes: CallEpisodes,
+) {
+    private var downTicks = 0
+
+    /** One poll; false when the loop must end (recording over, or a newer session took over). */
+    fun tick(): Boolean {
+        if (!isCurrent() || !isRecording()) return false
+        val value = try { read() } catch (t: Exception) { null }
+        when (value) {
+            false -> if (++downTicks >= DOWN_TICKS_FOR_GAP) episodes.onPoll(false)
+            else -> { downTicks = 0; episodes.onPoll(value) }
+        }
+        return true
+    }
+
+    companion object {
+        const val DOWN_TICKS_FOR_GAP = 2
+
+        /** The audio-mode read, the playback read and the extra signals as one "call is up" value. */
+        fun combine(mode: Boolean?, playback: Boolean?, extras: List<Boolean?>): Boolean? =
+            OrphanSelfStop.callUpAny(mode, playback, *extras.toTypedArray())
+    }
+}

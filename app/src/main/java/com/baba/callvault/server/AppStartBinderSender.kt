@@ -114,10 +114,54 @@ internal object AppStartBinderSender {
     private val restartCycles = RestartCycles()
 
     /** A new recording session starts the restart budget over (the cap is per session, not per daemon lifetime). */
-    fun noteSessionStarted() { restartCycles.onSessionStarted(); callEpisodes.reset() }
+    fun noteSessionStarted(isRecording: () -> Boolean) {
+        restartCycles.onSessionStarted()
+        callEpisodes.reset()
+        startEpisodeSampler(isRecording)
+    }
 
     @Volatile
     private var loopGeneration = 0
+
+    /** The extra call signals the orphan watch and the episode counter both read, so they cannot disagree about "a call is up". */
+    private fun callSignals(audio: AudioProbe, telecom: TelecomProbe) = listOf(
+        CallSignal("foreign voice-communication recorder", { audio.recordingProbeAbsent }, audio::foreignVoiceCommRecorderActive),
+        CallSignal("Telecom in-call flag", { telecom.absent }, telecom::isInCall),
+    )
+
+    @Volatile
+    private var episodeGen = 0
+
+    /**
+     * Counts call episodes for the whole recording session in BOTH hosts (the Shizuku host has no app-death watch, so the
+     * count used to stay 0 there and N16c judged every app-call orphan cut off). The thread ends when the recording ends,
+     * a newer session starts, or [isRecording] throws.
+     */
+    private fun startEpisodeSampler(isRecording: () -> Boolean) {
+        val gen = ++episodeGen
+        val sampler = Thread({
+            val audio = AudioProbe()
+            val telecom = TelecomProbe()
+            val extras = callSignals(audio, telecom)
+            var errorLogged = false
+            val s = CallEpisodeSampler(
+                read = {
+                    try {
+                        CallEpisodeSampler.combine(audio.mode()?.let(OrphanSelfStop::isCallAudioMode), audio.voiceCommPlaybackActive(), CallSignals.read(extras).values)
+                    } catch (t: Exception) {
+                        if (!errorLogged) { errorLogged = true; AppLogger.w(TAG, "Call-episode sampler could not read the call signals: ${t.message}") }
+                        throw t
+                    }
+                },
+                isRecording = { runCatching(isRecording).getOrDefault(false) },
+                isCurrent = { gen == episodeGen },
+                episodes = callEpisodes,
+            )
+            while (s.tick()) runCatching { Thread.sleep(EPISODE_TICK_MS) }
+        }, "cv-call-episodes")
+        sampler.isDaemon = true
+        sampler.start()
+    }
 
     private fun onAppDied() {
         val ctx = deathContext ?: return
@@ -149,13 +193,10 @@ internal object AppStartBinderSender {
      * offers the binder again on the [AppDeathRedelivery] schedule, never to a force-stopped app.
      */
     private fun watchLoop(ctx: DeathContext, generation: Int, diedAt: Long, mayRestart: Boolean) {
-        val watch = OrphanWatch(mayRestart = mayRestart, diedAt = diedAt, episodes = callEpisodes)
+        val watch = OrphanWatch(mayRestart = mayRestart, diedAt = diedAt)
         val audio = AudioProbe()
         val telecom = TelecomProbe()
-        val extras = listOf(
-            CallSignal("foreign voice-communication recorder", { audio.recordingProbeAbsent }, audio::foreignVoiceCommRecorderActive),
-            CallSignal("Telecom in-call flag", { telecom.absent }, telecom::isInCall),
-        )
+        val extras = callSignals(audio, telecom)
         extras.filter { it.absent() }.forEach { AppLogger.i(TAG, "Call signal '${it.name}' is not available on this ROM; the self-stop does not wait for it") }
         val unreadableLogged = mutableSetOf<String>()
         while (true) {
@@ -397,6 +438,9 @@ internal object AppStartBinderSender {
     }
 
     private const val WATCH_TICK_MS = 1_000L
+
+    /** Episode sampling runs through every recording (not only after an app death), so it ticks slower than the watch: each tick is a few binder reads, and 2 s still resolves any call gap over 4 s. */
+    private const val EPISODE_TICK_MS = 2_000L
     private const val USAGE_VOICE_COMMUNICATION = 2
     private const val SOURCE_VOICE_COMMUNICATION = 7
 }
