@@ -97,31 +97,4 @@ class MicOpHealPolicyTest {
         assertFalse("the grant is no use without Wi-Fi for Wireless debugging", can(usb = true, wss = true, offline = true, wifi = false))
         assertFalse("off Wi-Fi the keep-alive only relaunches with offline recording on", can(wd = true, usb = true, loopback = true, wss = true, offline = false, wifi = false))
     }
-
-    /** Review C64: the heal must not end a daemon the keep-alive has been told it cannot bring back. */
-    @Test
-    fun a_daemon_the_keep_alive_stands_down_for_is_not_killed() {
-        fun can(standsDown: Boolean) = MicOpHealPolicy.canRelaunch(
-            wdEnabled = false, usbDebuggingEnabled = false, loopbackArmed = false,
-            hasWriteSecureSettings = true, offlineEnabled = false, wifiConnected = true,
-            keepAliveStandsDown = standsDown,
-        )
-        assertTrue("with the grant and Wi-Fi the launcher can switch Wireless debugging on", can(standsDown = false))
-        assertFalse("but not when the keep-alive refuses (Wireless debugging off by the user)", can(standsDown = true))
-    }
-
-    @Test
-    fun the_keep_alive_stand_down_rule_matches_maybeRewarm() {
-        fun down(n: ReadinessNotice, port: Boolean = false) = MicOpHealPolicy.keepAliveStandsDown(n, port)
-        assertTrue(down(ReadinessNotice.WD_OFF_BY_USER))
-        assertTrue(down(ReadinessNotice.NEEDS_WIFI))
-        assertTrue(down(ReadinessNotice.PAIRING_LOST))
-        assertTrue("pairing lost stands down even with an open port, as the keep-alive does", down(ReadinessNotice.PAIRING_LOST, port = true))
-        // The 2.5.1 Pixel 8 fix: adbd's own open tcp port is a way back with no Wi-Fi and no Wireless debugging.
-        assertFalse(down(ReadinessNotice.WD_OFF_BY_USER, port = true))
-        assertFalse(down(ReadinessNotice.NEEDS_WIFI, port = true))
-        assertFalse(down(ReadinessNotice.READY))
-        assertFalse(down(ReadinessNotice.STARTING))
-        assertFalse(down(ReadinessNotice.STUCK))
-    }
 }

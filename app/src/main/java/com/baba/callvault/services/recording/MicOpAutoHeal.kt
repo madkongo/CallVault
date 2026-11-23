@@ -113,7 +113,7 @@ object MicOpAutoHeal {
             } else {
                 val i = relaunchInputs(context, prefs)
                 inputs = i.toString()
-                MicOpHealPolicy.canRelaunch(i.wd, i.usb, i.loopback, i.writeSecure, i.offline, i.wifi, i.tcpPortOpen, i.standsDown)
+                MicOpHealPolicy.canRelaunch(i.wd, i.usb, i.loopback, i.writeSecure, i.offline, i.wifi, i.tcpPortOpen)
             },
             lastHealAtMs = lastHealAtMs,
             nowMs = SystemClock.elapsedRealtime(),
@@ -233,13 +233,9 @@ object MicOpAutoHeal {
         val offline: Boolean,
         val wifi: Boolean,
         val tcpPortOpen: Boolean,
-        val notice: ReadinessNotice,
     ) {
-        /** The keep-alive would refuse to relaunch for this notice (review C64). */
-        val standsDown: Boolean get() = MicOpHealPolicy.keepAliveStandsDown(notice, tcpPortOpen)
-
         override fun toString() =
-            "wd=$wd usb=$usb loopbackArmed=$loopback writeSecureSettings=$writeSecure offlineRecording=$offline wifi=$wifi tcpPortOpen=$tcpPortOpen keepAliveNotice=$notice standsDown=$standsDown"
+            "wd=$wd usb=$usb loopbackArmed=$loopback writeSecureSettings=$writeSecure offlineRecording=$offline wifi=$wifi tcpPortOpen=$tcpPortOpen"
     }
 
     private fun relaunchInputs(context: Context, prefs: AppPreferences) = RelaunchInputs(
@@ -252,8 +248,6 @@ object MicOpAutoHeal {
         wifi = WifiState.of(context) != WifiState.NOT_CONNECTED,
         // Read when the heal decides, on loopback: works with no network.
         tcpPortOpen = runCatching { AdbShell.isAdbdTcpPortReachable(context) }.getOrDefault(false),
-        // The notice the keep-alive's own relaunch rule reads (review C64); unreadable is not evidence, so STARTING.
-        notice = runCatching { ReadinessNoticeText.current(context, ready = false) }.getOrDefault(ReadinessNotice.STARTING),
     )
 
     private fun waitFor(timeoutMs: Long, condition: () -> Boolean): Boolean {
