@@ -490,6 +490,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
         if (key == CALL_EPISODES_DUMP_KEY) return AppStartBinderSender.callEpisodesFact()
         if (key == CALL_EPISODES_DETAIL_DUMP_KEY) return AppStartBinderSender.callEpisodeDetailFact()
+        if (key == TopActivityReader.DUMP_KEY) return TopActivityReader.topPackage()
         return DiagnosticDumps.run(key, arg)
     }
 

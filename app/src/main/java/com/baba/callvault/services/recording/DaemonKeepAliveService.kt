@@ -640,18 +640,21 @@ class DaemonKeepAliveService : Service() {
     /** What was in front when the switch went off, read in the background; unreadable until the read lands (audit #10). */
     @Volatile private var pendingOffForeground = com.baba.callvault.integrations.adb.ForegroundAtOff.UNREADABLE
     @Volatile private var pendingOffForegroundPkg: String? = null
+    @Volatile private var pendingOffForegroundSource: String = "none"
     private val foregroundCaptureBusy = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** One read at a time: a read stuck on a wedged shell must not pile up threads. */
     private fun captureForegroundAtOff() {
         pendingOffForeground = com.baba.callvault.integrations.adb.ForegroundAtOff.UNREADABLE
         pendingOffForegroundPkg = null
+        pendingOffForegroundSource = "none"
         if (!foregroundCaptureBusy.compareAndSet(false, true)) return
         Thread {
             try {
-                val pkg = com.baba.callvault.integrations.adb.ForegroundAtOffReader.topPackage(applicationContext)
-                pendingOffForegroundPkg = pkg
-                pendingOffForeground = com.baba.callvault.integrations.adb.LinkChangeAttribution.classify(pkg)
+                val read = com.baba.callvault.integrations.adb.ForegroundAtOffReader.topPackage(applicationContext)
+                pendingOffForegroundPkg = read.pkg
+                pendingOffForegroundSource = read.source
+                pendingOffForeground = com.baba.callvault.integrations.adb.LinkChangeAttribution.classify(read.pkg)
             } finally {
                 foregroundCaptureBusy.set(false)
             }
@@ -676,7 +679,7 @@ class DaemonKeepAliveService : Service() {
             val androidDidIt = com.baba.callvault.integrations.adb.LinkChangeAttribution.androidDidIt(rawLinkChange != null, foreground, screenOn, unlocked)
             val linkChange = rawLinkChange.takeIf { androidDidIt }
             if (rawLinkChange != null) {
-                AppLogger.i(TAG, "link change near the switch-off ($rawLinkChange): foreground=$foreground (${pendingOffForegroundPkg ?: "unreadable"}), screenOn=$screenOn, unlocked=$unlocked → ${if (androidDidIt) "Android's" else "the user's"}")
+                AppLogger.i(TAG, "link change near the switch-off ($rawLinkChange): foreground=$foreground (${pendingOffForegroundPkg ?: "unreadable"}, source=$pendingOffForegroundSource), screenOn=$screenOn, unlocked=$unlocked → ${if (androidDidIt) "Android's" else "the user's"}")
             }
             when (
                 val verdict = WirelessDebuggingSettledVerdict.of(
