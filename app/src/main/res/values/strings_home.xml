@@ -162,7 +162,6 @@
     <string name="whatsnew_252_title">Now in Turkish too</string>
     <string-array name="whatsnew_252_items">
         <item>Turkish added: CallVault is available in Turkish, and calls can be transcribed in Turkish</item>
-        <item>\"Keep recording if the helper stops\" is now on by default, so a call keeps recording if Android stops the background helper. You can turn it off in Settings ▸ Connection</item>
     </string-array>
     <string name="whatsnew_251_title">Longer keep times, stereo recording and Samsung Wi-Fi Calling</string>
     <string-array name="whatsnew_251_items">

@@ -133,7 +133,6 @@
     <string name="whatsnew_252_title">Most már törökül is</string>
     <string-array name="whatsnew_252_items">
         <item>Török nyelv hozzáadva: a CallVault törökül is elérhető, a hívások pedig törökül is átírhatók</item>
-        <item>A(z) \"Rögzítés folytatása, ha a háttérfolyamat leáll\" mostantól alapértelmezetten be van kapcsolva: a hívás rögzítése akkor is folytatódik, ha az Android leállítja a háttérfolyamatot. Kikapcsolhatja a Beállítások ▸ Kapcsolat menüben</item>
     </string-array>
     <string name="whatsnew_251_title">Hosszabb megőrzés, sztereó felvétel és Samsung Wi-Fi-hívás</string>
     <string-array name="whatsnew_251_items">

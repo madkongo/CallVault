@@ -372,8 +372,8 @@
     <string name="wizard_auto_record_line">কোন কল নিজে থেকে রেকর্ড হবে বাছুন।</string>
     <string name="wizard_auto_record_nothing_warning">ফোন কল ও অ্যাপ কল দুটোই বন্ধ থাকলে CallVault কিছুই রেকর্ড করবে না। আপনি সেটাই না চাইলে অন্তত একটি চালু করুন।</string>
     <string name="wizard_experimental_title">ঐচ্ছিক বাড়তি সুবিধা</string>
-    <string name="wizard_experimental_subtitle">এটি ডিফল্টভাবে চালু — পরে সেটিংসে গিয়ে বন্ধ করতে পারবেন।</string>
-    <string name="wizard_experimental_line">ডিফল্টভাবে চালু।</string>
+    <string name="wizard_experimental_subtitle">এটি শুরুতে বন্ধ থাকে — পরে সেটিংসে চালু করতে পারবেন।</string>
+    <string name="wizard_experimental_line">শুরুতে বন্ধ।</string>
     <string name="wizard_updates_title">আপডেট থাকা</string>
     <string name="wizard_updates_subtitle">CallVault কোনো অ্যাপ স্টোরে নেই, তাই এটি নিজেই GitHub-এ নতুন সংস্করণ খোঁজে।</string>
     <string name="wizard_updates_line">CallVault কীভাবে নতুন সংস্করণ খোঁজে।</string>

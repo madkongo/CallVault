@@ -903,8 +903,8 @@
     <string name="wizard_day_thursday">Четвер</string>
     <string name="wizard_day_tuesday">Вівторок</string>
     <string name="wizard_day_wednesday">Середа</string>
-    <string name="wizard_experimental_line">Увімкнено за замовчуванням.</string>
-    <string name="wizard_experimental_subtitle">Увімкнено за замовчуванням — пізніше це можна вимкнути в налаштуваннях.</string>
+    <string name="wizard_experimental_line">За замовчуванням вимкнено.</string>
+    <string name="wizard_experimental_subtitle">Функція вимкнена за замовчуванням. Можна ввімкнути пізніше в налаштуваннях.</string>
     <string name="wizard_experimental_title">Додаткові можливості</string>
     <string name="wizard_filename_line">Виберіть, як називати файли.</string>
     <string name="wizard_filename_subtitle">Оберіть формат назв збережених записів.</string>

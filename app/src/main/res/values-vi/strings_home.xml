@@ -133,7 +133,6 @@
     <string name="whatsnew_252_title">Đã có tiếng Thổ Nhĩ Kỳ</string>
     <string-array name="whatsnew_252_items">
         <item>Thêm tiếng Thổ Nhĩ Kỳ: CallVault có giao diện tiếng Thổ Nhĩ Kỳ và có thể chép lời cuộc gọi bằng tiếng Thổ Nhĩ Kỳ</item>
-        <item>\"Vẫn ghi âm nếu tiến trình nền dừng\" giờ được bật theo mặc định: cuộc gọi vẫn tiếp tục được ghi nếu Android dừng tiến trình nền. Bạn có thể tắt trong Cài đặt ▸ Kết nối</item>
     </string-array>
     <string name="whatsnew_251_title">Lưu lâu hơn, ghi âm âm thanh nổi và cuộc gọi Wi-Fi trên Samsung</string>
     <string-array name="whatsnew_251_items">

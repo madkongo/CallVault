@@ -891,8 +891,8 @@
     <string name="wizard_day_thursday">Donnerstag</string>
     <string name="wizard_day_tuesday">Dienstag</string>
     <string name="wizard_day_wednesday">Mittwoch</string>
-    <string name="wizard_experimental_line">Standardmäßig an.</string>
-    <string name="wizard_experimental_subtitle">Sie ist standardmäßig an — Sie können sie später in den Einstellungen ausschalten.</string>
+    <string name="wizard_experimental_line">Standardmäßig aus.</string>
+    <string name="wizard_experimental_subtitle">Sie ist standardmäßig aus — Sie können sie später in den Einstellungen aktivieren.</string>
     <string name="wizard_experimental_title">Optionale Extras</string>
     <string name="wizard_filename_line">Wähle, wie Dateien heißen.</string>
     <string name="wizard_filename_subtitle">Wählen Sie, wie gespeicherte Aufnahmen benannt werden.</string>

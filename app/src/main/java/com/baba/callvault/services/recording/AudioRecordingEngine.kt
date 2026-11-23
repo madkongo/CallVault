@@ -37,8 +37,6 @@ import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import com.baba.callvault.services.recording.handoff.HandoffSource
 import com.baba.callvault.services.recording.handoff.HandoffStopPlan
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.data.ModeCapability
-import android.os.Build
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.LiveStagingFiles
@@ -516,33 +514,31 @@ class AudioRecordingEngine {
             AppLogger.w(WifiCallRoute.TAG, "App-call capture refused; recording this call from the call source instead")
         }
 
-        // Resilient recording (Option B), on by default since 2.5.2 (review C63): when it is on, the phone can run it (Android
-        // 13+), the source can be captured via a Java AudioRecord and the phone has not been seen pausing the app, the
-        // daemon hands its live capture to the app, which reads the ring + encodes, so a recording SURVIVES the daemon dying
-        // mid-call. Anything else falls through to the daemon path below, which is the same as before for those calls. A
-        // handoff that cannot be set up falls back to it too, so a call is never lost for lack of it.
+        // Resilient recording (Option B) opt-in: when ENABLED and the source can be captured via a Java
+        // AudioRecord (voice-call/mic/voice-communication/…), use the handoff pipeline — the daemon hands
+        // its live capture to the app, which reads the ring + encodes, so a recording SURVIVES the daemon
+        // dying mid-call. Anything else (pref off, or output/playback sources) falls through to the
+        // unchanged daemon path below. When the pref is OFF this branch is skipped entirely, so the
+        // default recording path is byte-identical to before.
+        // Ruled out entirely in Shizuku mode — see [HandoffPolicy]. A Shizuku-hosted process cannot get
+        // an AudioRecord into RECORDING state, and unlike the daemon's own capture the handoff has no
+        // fallback: the app would hold a record that never produces a frame and write an empty file
+        // while reporting success.
         val appGetsPaused = AppPauseWatch.preferRecorderCapture(context)
-        val handoffEnabled = preferences.isHandoffPersistEnabled()
-        val handoffMode0 = preferences.getPrivilegedMode()
-        val handoffVerdict = HandoffPolicy.verdict(
-            enabled = handoffEnabled,
-            sourceSupported = HandoffSource.supportsHandoff(audioSourceEnum.cliKey),
-            appGetsPaused = appGetsPaused,
-            androidSupported = ModeCapability.RESILIENT_RECORDING.isAvailable(handoffMode0, Build.VERSION.SDK_INT),
-        )
-        if (handoffVerdict == HandoffPolicy.Verdict.APP_GETS_PAUSED) {
+        if (appGetsPaused && preferences.isHandoffPersistEnabled()) {
             AppLogger.i(TAG, "Not using resilient recording: this phone has paused CallVault recently, so the recorder process captures")
         }
-        // Always on, one line a call: whether the app holds the capture, and if not, why (so a report answers it).
-        if (!handoffVerdict.usable) {
-            CallEndLog.record(context, "resilient recording: not used (${handoffVerdict.why}); the recorder's own capture is used")
-        } else if (startHandoffPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled)) {
-            CallEndLog.record(context, "resilient recording: used (the app holds the capture, so it survives the recorder stopping)")
+        if (HandoffPolicy.isUsable(
+                enabled = preferences.isHandoffPersistEnabled(),
+                sourceSupported = HandoffSource.supportsHandoff(audioSourceEnum.cliKey),
+                mode = preferences.getPrivilegedMode(),
+                appGetsPaused = appGetsPaused,
+            ) &&
+            startHandoffPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled)
+        ) {
             handoffMode = true
             currentCodecEnum = codecEnum
             return WifiCallRoute.Route.CALL_SOURCE
-        } else {
-            CallEndLog.record(context, "resilient recording: not used (the handoff could not be set up: ${handoffFallbackReason ?: "see the log"}); the recorder's own capture is used")
         }
 
         // CallVault ALWAYS records via the persistent privileged daemon — it is the app's core
@@ -811,9 +807,6 @@ class AudioRecordingEngine {
      * @return true if the handoff established (capture is live); false → the caller falls back to the
      *         daemon path so a call is never lost. Never throws except the pre-start cancellation.
      */
-    /** Why the last [startHandoffPipeline] returned false, for the always-on line; null when it did not. */
-    private var handoffFallbackReason: String? = null
-
     private fun startHandoffPipeline(
         context: Service,
         audioSourceEnum: ScrcpyAudioSource,
@@ -838,7 +831,6 @@ class AudioRecordingEngine {
         val service = RecorderConnection.service
         if (!connected || service == null) {
             AppLogger.w(TAG, "Handoff: recorder daemon unavailable (connected=$connected, service=${service != null})")
-            handoffFallbackReason = "the recorder was not reachable"
             return false
         }
         // A leftover session's VOICE_CALL capture beside a new one drops the user's own side (Q39): settle it first.
@@ -846,11 +838,10 @@ class AudioRecordingEngine {
             // Item 6, a conscious choice: our own capture for this call is running. A handoff capture beside it would
             // be a second voice capture (Q39), so no handoff; the daemon path below keeps the running one.
             AppLogger.i(TAG, "Handoff: this call's own capture is still running in the recorder; not opening a second one")
-            handoffFallbackReason = "this call's capture is already running in the recorder"
             return false
         }
         val outFd = outputPfd?.fileDescriptor
-            ?: run { AppLogger.w(TAG, "Handoff: no output fd; falling back"); handoffFallbackReason = "no output file"; return false }
+            ?: run { AppLogger.w(TAG, "Handoff: no output fd; falling back"); return false }
 
         // voice-call is captured STEREO (uplink L / downlink R) then downmixed to mono; mono sources stay
         // mono. The file is mono unless the user asked to keep the sides apart (#74) — then the encoder
@@ -900,9 +891,6 @@ class AudioRecordingEngine {
             return true
         }
         AppLogger.w(TAG, "Handoff did not establish (delivered=$delivered); releasing + falling back to daemon path")
-        // The recorder's reply says whether it handed a capture over; the receiver says why it did not keep it (geometry the
-        // phone refuses, a missing library): its log line names it, this one says which of the two it was.
-        handoffFallbackReason = if (delivered) "the app refused the handed-over capture (its ring layout or library; see the log)" else "the recorder did not hand a capture over"
         HandoffReceiver.abort()
         runCatching { service.stopHandoff() }
         return false

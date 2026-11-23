@@ -42,9 +42,6 @@ object HandoffPolicy {
      * @param sourceSupported whether this audio source can be captured by a Java `AudioRecord` at all.
      * @param mode where privileges come from. Both hosts can take this path now; kept as a parameter so
      *   the decision stays in one place if a mode ever has to be ruled out again.
-     * @param androidSupported [com.baba.callvault.data.ModeCapability.RESILIENT_RECORDING] is available on this Android
-     *   version (13+). The preference is switched off on older ones by the reconcile at app start, but a call must not
-     *   depend on that having run: now that the default is on, a never-chosen preference reads true everywhere.
      * @param appGetsPaused this phone has been seen pausing CallVault's process ([AppPausePolicy]). The handoff
      *   only records while the app keeps reading, so there the recorder process must own the capture: a paused
      *   app cut a 43 s call to 4.4 s on an Honor BVL-N59 (2026-11-05). False on every phone that never paused it.
@@ -55,27 +52,5 @@ object HandoffPolicy {
         sourceSupported: Boolean,
         mode: PrivilegedMode,
         appGetsPaused: Boolean = false,
-        androidSupported: Boolean = true,
-    ): Boolean = verdict(enabled, sourceSupported, appGetsPaused, androidSupported).usable
-
-    /** Why a call does or does not take the resilient path: the answer and the words for the always-on log. */
-    enum class Verdict(val usable: Boolean, val why: String) {
-        USE(true, "on"),
-        DISABLED_BY_USER(false, "turned off in Settings"),
-        ANDROID_TOO_OLD(false, "this Android version is older than 13"),
-        UNSUPPORTED_SOURCE(false, "this audio source cannot be captured by the app"),
-        APP_GETS_PAUSED(false, "this phone pauses CallVault, so the recorder process captures"),
-    }
-
-    /**
-     * The user's own choice is reported first, then what the phone cannot do (Android version, then the source), then the
-     * pause finding: one reason per call, the most useful one for someone reading the log.
-     */
-    fun verdict(enabled: Boolean, sourceSupported: Boolean, appGetsPaused: Boolean, androidSupported: Boolean): Verdict = when {
-        !enabled -> Verdict.DISABLED_BY_USER
-        !androidSupported -> Verdict.ANDROID_TOO_OLD
-        !sourceSupported -> Verdict.UNSUPPORTED_SOURCE
-        appGetsPaused -> Verdict.APP_GETS_PAUSED
-        else -> Verdict.USE
-    }
+    ): Boolean = enabled && sourceSupported && !appGetsPaused
 }

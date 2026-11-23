@@ -891,8 +891,8 @@
     <string name="wizard_day_thursday">Jueves</string>
     <string name="wizard_day_tuesday">Martes</string>
     <string name="wizard_day_wednesday">Miércoles</string>
-    <string name="wizard_experimental_line">Activada por defecto.</string>
-    <string name="wizard_experimental_subtitle">Está activada por defecto: puedes desactivarla más tarde en Ajustes.</string>
+    <string name="wizard_experimental_line">Desactivado por defecto.</string>
+    <string name="wizard_experimental_subtitle">Está desactivada por defecto: puedes activarla más tarde en Ajustes.</string>
     <string name="wizard_experimental_title">Extras opcionales</string>
     <string name="wizard_filename_line">Elige cómo se nombran los archivos.</string>
     <string name="wizard_filename_subtitle">Elija cómo se nombran las grabaciones guardadas.</string>

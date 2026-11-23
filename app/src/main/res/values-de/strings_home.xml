@@ -133,7 +133,6 @@
     <string name="whatsnew_252_title">Jetzt auch auf Türkisch</string>
     <string-array name="whatsnew_252_items">
         <item>Türkisch hinzugefügt: CallVault gibt es auf Türkisch, und Anrufe lassen sich auf Türkisch transkribieren</item>
-        <item>\"Weiter aufnehmen, wenn der Hintergrunddienst stoppt\" ist jetzt standardmäßig an: Ein Anruf wird weiter aufgenommen, auch wenn Android den Hintergrunddienst beendet. Ausschalten unter Einstellungen ▸ Verbindung</item>
     </string-array>
     <string name="whatsnew_251_title">Längere Aufbewahrung, Stereo-Aufnahme und Samsung WLAN-Anrufe</string>
     <string-array name="whatsnew_251_items">

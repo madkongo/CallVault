@@ -133,7 +133,6 @@
     <string name="whatsnew_252_title">Ora anche in turco</string>
     <string-array name="whatsnew_252_items">
         <item>Aggiunto il turco: CallVault è disponibile in turco e le chiamate si possono trascrivere in turco</item>
-        <item>\"Continua a registrare se il processo in background si ferma\" ora è attiva per impostazione predefinita: la chiamata continua a essere registrata anche se Android ferma il processo in background. Puoi disattivarla in Impostazioni ▸ Connessione</item>
     </string-array>
     <string name="whatsnew_251_title">Conservazione più lunga, registrazione stereo e chiamate Wi-Fi Samsung</string>
     <string-array name="whatsnew_251_items">

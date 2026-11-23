@@ -929,8 +929,8 @@
     <string name="wizard_day_thursday">الخميس</string>
     <string name="wizard_day_tuesday">الثلاثاء</string>
     <string name="wizard_day_wednesday">الأربعاء</string>
-    <string name="wizard_experimental_line">مفعّل افتراضيًا.</string>
-    <string name="wizard_experimental_subtitle">إنه مفعّل افتراضيًا — يمكنك إيقافه لاحقًا من الإعدادات.</string>
+    <string name="wizard_experimental_line">متوقف افتراضيًا.</string>
+    <string name="wizard_experimental_subtitle">هي متوقفة افتراضيًا؛ يمكنك تشغيلها لاحقًا في الإعدادات.</string>
     <string name="wizard_experimental_title">إضافات اختيارية</string>
     <string name="wizard_filename_line">اختر طريقة تسمية الملفات.</string>
     <string name="wizard_filename_subtitle">اختر كيفية تسمية التسجيلات المحفوظة.</string>
