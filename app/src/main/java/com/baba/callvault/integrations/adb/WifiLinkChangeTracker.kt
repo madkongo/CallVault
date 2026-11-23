@@ -26,11 +26,17 @@ class WifiLinkChangeTracker {
     private var lastAtMs = -1L
     private var lastKind = ""
     private var lastIdentity: String? = null
+    private var changes = 0L
+
+    /** How many link changes have been seen; differs between two looks when the link changed in between. */
+    @get:Synchronized
+    val generation: Long get() = changes
 
     @Synchronized
     fun note(nowMs: Long, kind: String) {
         lastAtMs = nowMs
         lastKind = kind
+        changes++
     }
 
     /** A capabilities callback: counts as a link change only when the readable network identity differs from the last one. */

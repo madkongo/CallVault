@@ -689,6 +689,14 @@ object AdbShell {
             mgr.isConnected || connectWithoutEnabling(context, mgr, connectBudgetMs, isCancelled)
         }
 
+    @Volatile private var lastRefusedAtMs = 0L
+
+    /** The typed refusal ([BaseConnect.WIRELESS_DEBUGGING_REFUSED]) leaves a stamp the keep-alive reads after its own attempt (audit #14). */
+    private fun noteWirelessDebuggingRefused() { lastRefusedAtMs = SystemClock.elapsedRealtime() }
+
+    /** True when Android refused Wireless debugging at or after [sinceElapsedMs] (SystemClock.elapsedRealtime). */
+    fun wirelessDebuggingRefusedSince(sinceElapsedMs: Long): Boolean = lastRefusedAtMs != 0L && lastRefusedAtMs >= sinceElapsedMs
+
     private fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
         connectLock.withLockOrElse(onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY }) {
             connectViaWirelessDebuggingLocked(context)
@@ -718,6 +726,7 @@ object AdbShell {
             // service.adb.tls.port instead: SELinux gives it only to adbd and system_server.
             if (!isWirelessDebuggingEnabled(context)) {
                 AppLogger.w(TAG, "Android switched Wireless debugging back off after we turned it on (untrusted network or no Wi-Fi)")
+                noteWirelessDebuggingRefused()
                 return BaseConnect.WIRELESS_DEBUGGING_REFUSED
             }
         }

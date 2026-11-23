@@ -541,6 +541,8 @@ class DaemonKeepAliveService : Service() {
                 // The user's switch. If recording was paused waiting for it, resume now rather than at the next tick.
                 if (!alive) maybeRewarm(force = true)
                 prefs.setWirelessDebuggingEnabledByUs(false)
+                // The user acted: a refusal remembered for this network no longer stands (audit #14).
+                if (refusalLatch.clear()) AppLogger.i(TAG, "Wireless debugging switched on by hand; the earlier refusal on this network no longer blocks retries")
                 AppLogger.i(TAG, "Wireless debugging switched on by hand; it is the user\'s to manage")
                 return
             }
@@ -719,6 +721,9 @@ class DaemonKeepAliveService : Service() {
         AppLogger.i(TAG, "keep-alive: Wi-Fi joined while the recorder is down — asking for a relaunch")
         maybeRewarm()
     }
+
+    /** Android's refusal of Wireless debugging on the current network, terminal until it changes or the user acts (audit #14). */
+    private val refusalLatch = com.baba.callvault.integrations.adb.WirelessDebuggingRefusalLatch()
 
     /** When the Wi-Fi link last changed, so a switch-off near one is Android's, not the user's (audit #10). */
     private val linkChanges = com.baba.callvault.integrations.adb.WifiLinkChangeTracker()
@@ -1065,6 +1070,21 @@ class DaemonKeepAliveService : Service() {
                 watchdogHandler.post { updateNotification(false) }
                 return@leavingAfter
             }
+            // Android refused Wireless debugging on this network and nothing has changed since: another try only flips the
+            // switch for nothing (audit #14, C130). A call start still tries on its own path.
+            if (plan == RewarmDecisions.RelaunchPlan.NORMAL && !offline) {
+                val identity = WifiIdentity.of(applicationContext)
+                val generation = linkChanges.generation
+                if (refusalLatch.blocks(identity, generation)) {
+                    timelineSkip("Android refused Wireless debugging on this network; waiting for a network change or for you to switch it on")
+                    return@leavingAfter
+                }
+                if (refusalLatch.clear()) {
+                    val line = "keep-alive: the network changed since Android refused Wireless debugging; trying again"
+                    AppLogger.i(TAG, line)
+                    runCatching { TransportTimeline.event(applicationContext, line) }
+                }
+            }
             // Via the open port the switch is never touched: no adbd revive, no Wireless debugging enable, just connect.
             val viaOpenPort = plan == RewarmDecisions.RelaunchPlan.VIA_OPEN_PORT
             if (plan == RewarmDecisions.RelaunchPlan.PROBE_PAIRING) {
@@ -1121,6 +1141,12 @@ class DaemonKeepAliveService : Service() {
                 rewarmGate.leave()
             }
             val ok = outcome == LaunchOutcome.CONNECTED
+            if (!ok && !viaOpenPort && AdbShell.wirelessDebuggingRefusedSince(startedAt)) {
+                refusalLatch.onRefused(WifiIdentity.of(applicationContext), linkChanges.generation)
+                val line = "keep-alive: Android refused Wireless debugging on this network; not retrying until the network changes or you switch it on"
+                AppLogger.w(TAG, line)
+                runCatching { TransportTimeline.event(applicationContext, line) }
+            }
             TransportTimeline.event(
                 applicationContext,
                 "relaunch (force=$force offline=$offline) → $outcome in ${SystemClock.elapsedRealtime() - startedAt} ms",
