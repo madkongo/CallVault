@@ -26,12 +26,20 @@ package com.baba.callvault.server
  * silent for a full streak (the calling app likely took it during the hold), so the first quiet chunk after the
  * resume re-takes it at once instead of losing another [limit] chunks of the user's voice right after the answer.
  */
-internal class QuietMicStreak(private val limit: Int) {
+internal class QuietMicStreak(private val limit: Int, private val chunkMs: Long = 20L) {
 
     private var zeros = 0
     private var pausedZeros = 0
     private var mutedZeros = 0
     private var runCounted = false
+    private var runChunks = 0
+    private var longNoted = false
+    private var longestRunChunks = 0
+    private var longestRunChecks = 0
+    private var runChecks = 0
+
+    /** Unflagged runs that passed [LONG_RUN_MS]; each one is a possible dead mic that Android does not report. */
+    @Volatile var longRuns = 0; private set
 
     /** Re-takes a mute spared: full streaks of zero chunks read while the mic was muted (for the always-on summary). */
     @Volatile var avoided = 0; private set
@@ -42,12 +50,19 @@ internal class QuietMicStreak(private val limit: Int) {
     /** Full streaks inside those runs that were checked and answered "not silenced" (a long pause is checked again). */
     @Volatile var quietRunRechecks = 0; private set
 
+    private fun endRun() { runCounted = false; runChunks = 0; runChecks = 0; longNoted = false }
+
     /** The always-on line for the avoided pauses; "" until one was. */
     fun diagnostics(): String =
         if (quietRunsAvoided == 0) ""
-        else "$QUIET_RUN_PREFIX: $quietRunsAvoided quiet runs (${quietRunRechecks} checks), Android says not silenced: no re-take"
+        else buildString {
+            append("$QUIET_RUN_PREFIX: $quietRunsAvoided quiet runs ($quietRunRechecks checks), Android says not silenced: no re-take; ")
+            append("longest ${longestRunChunks * chunkMs}ms ($longestRunChecks checks)")
+            if (longRuns > 0) append("\n$QUIET_RUN_PREFIX: $longRuns runs over 10 s with Android saying not silenced and no re-take (a dead mic would look the same)")
+        }
 
     companion object {
+        private const val LONG_RUN_MS = 10_000L
         private const val QUIET_RUN_PREFIX = "VoIP near quiet runs"
 
         /** The quiet-run line inside the capture-health text, for the always-on log. */
@@ -68,7 +83,7 @@ internal class QuietMicStreak(private val limit: Int) {
             zeros = 0
             pausedZeros = 0
             mutedZeros = 0
-            runCounted = false
+            endRun()
             return false
         }
         if (muted) {
@@ -90,24 +105,25 @@ internal class QuietMicStreak(private val limit: Int) {
             }
             zeros = 0
             pausedZeros = 0
-            runCounted = false
+            endRun()
             return false
         }
         mutedZeros = 0
         if (paused) {
             pausedZeros = if (allZero) pausedZeros + 1 else 0
             zeros = 0
-            runCounted = false
+            endRun()
             return false
         }
         if (pausedZeros >= limit) zeros = limit - 1
         pausedZeros = 0
         if (!allZero) {
             zeros = 0
-            runCounted = false
+            endRun()
             return false
         }
         zeros++
+        runChunks++
         if (zeros < limit) return false
         zeros = 0
         // A real mic does not return exact zeros, but a call app's noise gate does in a pause (OnePlus 9 Pro, WhatsApp:
@@ -117,9 +133,12 @@ internal class QuietMicStreak(private val limit: Int) {
         if (silencedOnRun() == false) {
             quietRunRechecks++
             if (!runCounted) { runCounted = true; quietRunsAvoided++ }
+            runChecks++
+            if (runChunks > longestRunChunks) { longestRunChunks = runChunks; longestRunChecks = runChecks }
+            if (!longNoted && runChunks * chunkMs >= LONG_RUN_MS) { longNoted = true; longRuns++ }
             return false
         }
-        runCounted = false
+        endRun()
         return true
     }
 }

@@ -62,4 +62,37 @@ class QuietMicStreakQuietRunTest {
         assertTrue(line, line.contains("Android says not silenced: no re-take"))
         assertEquals(listOf(line), QuietMicStreak.linesIn("x\n$line\ny"))
     }
+
+    @Test
+    fun `the diagnostics carry the longest unflagged run and its re-checks`() {
+        val streak = QuietMicStreak(limit = 15)
+        streak.feed(15 * 4) { false }              // 60 chunks = 1200 ms, 4 checks
+        streak.onChunk(allZero = false, paused = false)
+        streak.feed(15) { false }                  // a shorter one
+        val line = streak.diagnostics()
+        assertTrue(line, line.contains("longest 1200ms"))
+        assertTrue(line, line.contains("4 checks"))
+    }
+
+    @Test
+    fun `a single unflagged run past 10 s adds its own line once and it reaches the always-on filter`() {
+        val streak = QuietMicStreak(limit = 15)
+        streak.feed(15 * 33) { false }             // 495 chunks = 9.9 s
+        assertEquals(0, streak.longRuns)
+        assertTrue(!streak.diagnostics().contains("over 10 s"))
+        streak.feed(15 * 10) { false }             // well past 10 s
+        assertEquals(1, streak.longRuns)
+        val lines = QuietMicStreak.linesIn(streak.diagnostics())
+        assertEquals(1, lines.count { it.contains("over 10 s") })
+        streak.onChunk(allZero = false, paused = false)
+        streak.feed(15 * 40) { false }
+        assertEquals(2, streak.longRuns)
+    }
+
+    @Test
+    fun `a run Android flags silenced does not count as a long unflagged run`() {
+        val streak = QuietMicStreak(limit = 15)
+        streak.feed(15 * 40) { true }
+        assertEquals(0, streak.longRuns)
+    }
 }
