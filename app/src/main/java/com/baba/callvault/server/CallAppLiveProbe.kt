@@ -19,7 +19,8 @@ internal class CallAppLiveProbe(
     private val read: () -> Boolean?,
     private val minGapMs: Long = MIN_GAP_MS,
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000L },
-    private val run: (Runnable) -> Unit = { r -> Thread(r, "voip-callapp-live").apply { isDaemon = true }.start() },
+    /** Starts the read on its own named daemon thread (the owner supplies it: the threading guard counts threads per file). */
+    private val run: (Runnable) -> Unit,
 ) {
     private val busy = AtomicBoolean(false)
     @Volatile private var result: Boolean? = null

@@ -123,7 +123,7 @@ internal class VoipCaptureSession(
     private val contentionBudget = MicContentionBudget()
 
     /** Audit #3: whether the call app's own capture is live, read off the capture thread when a stale mute is suspected. */
-    private val callAppLiveProbe = CallAppLiveProbe(read = {
+    private val callAppLiveProbe = CallAppLiveProbe(run = { r -> Thread(r, "cv-callapp-live").apply { isDaemon = true }.start() }, read = {
         if (callAppUid == VoipAppIdentity.UID_UNKNOWN && contentionBudget.mayResolveUid()) {
             callAppUid = VoipAppIdentity.currentVoiceCommUid()
             contentionBudget.uidResolved(callAppUid != VoipAppIdentity.UID_UNKNOWN)
