@@ -37,6 +37,11 @@ class WirelessDebuggingRefusalLatch {
     fun blocks(identity: String?, linkGeneration: Long): Boolean =
         latched && this.identity == identity && this.generation == linkGeneration
 
+    companion object {
+        /** One per process, so the connect paths (a user's button, an approval) can end it without going through the service. */
+        val shared = WirelessDebuggingRefusalLatch()
+    }
+
     /** Forgets the refusal; returns whether there was one. */
     @Synchronized
     fun clear(): Boolean {
@@ -45,4 +50,12 @@ class WirelessDebuggingRefusalLatch {
         identity = null
         return was
     }
+}
+
+/**
+ * What counts as Android refusing Wireless debugging: the setting read back as an explicit 0 after our write. A setting that
+ * cannot be read at all (Android 17 hides it from apps, Q04, GitHub #40) reads as null and is NOT a refusal.
+ */
+object WirelessDebuggingRefusal {
+    fun isRefusal(readBackAfterOurWrite: Int?): Boolean = readBackAfterOurWrite == 0
 }

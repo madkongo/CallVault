@@ -64,6 +64,36 @@ class WirelessDebuggingRefusalLatchTest {
         assertEquals(3L, t.generation)
     }
 
+    @Test
+    fun `only an explicit 0 read back is a refusal, an unreadable setting is not`() {
+        assertTrue(WirelessDebuggingRefusal.isRefusal(0))
+        assertFalse(WirelessDebuggingRefusal.isRefusal(1))
+        assertFalse("Android 17 hides the setting", WirelessDebuggingRefusal.isRefusal(null))
+    }
+
+    @Test
+    fun `the latch is one per process so the connect paths can end it`() {
+        WirelessDebuggingRefusalLatch.shared.onRefused("n", 1)
+        assertTrue(WirelessDebuggingRefusalLatch.shared.clear())
+    }
+
+    @Test
+    fun `a user's button, an approval, a connection and a live recorder end it, and a latched relaunch still runs switch-free`() {
+        val shell = src("integrations/adb/AdbShell.kt")
+        val enable = shell.substring(shell.indexOf("fun enableWirelessDebugging(context: Context)"), shell.indexOf("private fun enableGate"))
+        assertTrue(enable.contains("WirelessDebuggingRefusalLatch.shared.clear()"))
+        val approve = shell.substring(shell.indexOf("fun approveCurrentNetworkIfWanted"), shell.indexOf("private fun approveNetworkViaRecorder"))
+        assertTrue(approve.contains("WirelessDebuggingRefusalLatch.shared.clear()"))
+        assertTrue(shell.contains("WirelessDebuggingRefusal.isRefusal("))
+        val svc = src("services/recording/DaemonKeepAliveService.kt")
+        val rewarm = svc.substring(svc.indexOf("private fun maybeRewarm("), svc.indexOf("private fun probeOpenPort"))
+        assertTrue("a latched relaunch must not be skipped", !rewarm.contains("Android refused Wireless debugging on this network; waiting"))
+        assertTrue(rewarm.contains("val switchFree = viaOpenPort || latchedNoWrite"))
+        assertTrue(rewarm.contains("if (ok) refusalLatch.clear()") || rewarm.contains("refusalLatch.clear()"))
+        val tick = svc.substring(svc.indexOf("private val watchdog = object : Runnable"), svc.indexOf("Raises and takes down the loud"))
+        assertTrue(tick.contains("refusalLatch.clear()"))
+    }
+
     private fun src(rel: String) = listOf("src/main/java/com/baba/callvault/$rel", "app/src/main/java/com/baba/callvault/$rel")
         .map(::File).first { it.exists() }.readText()
 

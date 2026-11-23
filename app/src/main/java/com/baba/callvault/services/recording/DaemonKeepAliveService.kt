@@ -171,6 +171,7 @@ class DaemonKeepAliveService : Service() {
                 // the "Pairing expired" card, or a call's own launch — left Home on "Recording is down" while
                 // it recorded fine (OP9, 2026-09-29).
                 recoveryPolicy.onAttemptSucceeded()
+                refusalLatch.clear() // a live recorder ends any remembered refusal (audit #14)
             } else {
                 // Debounce: act only after DOWN_STREAK_THRESHOLD consecutive down reads, so a transient
                 // binder blip doesn't trigger a relaunch (which would kill+respawn a daemon that was fine).
@@ -772,7 +773,7 @@ class DaemonKeepAliveService : Service() {
     }
 
     /** Android's refusal of Wireless debugging on the current network, terminal until it changes or the user acts (audit #14). */
-    private val refusalLatch = com.baba.callvault.integrations.adb.WirelessDebuggingRefusalLatch()
+    private val refusalLatch = com.baba.callvault.integrations.adb.WirelessDebuggingRefusalLatch.shared
 
     /** When the Wi-Fi link last changed, so a switch-off near one is Android's, not the user's (audit #10). */
     private val linkChanges = com.baba.callvault.integrations.adb.WifiLinkChangeTracker()
@@ -1162,16 +1163,17 @@ class DaemonKeepAliveService : Service() {
                 watchdogHandler.post { updateNotification(false) }
                 return@leavingAfter
             }
-            // Android refused Wireless debugging on this network and nothing has changed since: another try only flips the
-            // switch for nothing (audit #14, C130). A call start still tries on its own path.
+            // Android refused Wireless debugging on this network and nothing has changed since: the relaunch still runs, but
+            // switch-free (no write in either direction, no cycle), so it can use an open port or an already-on switch without
+            // flipping the setting for nothing (audit #14, C130). A call start still tries on its own path.
+            var latchedNoWrite = false
             if (plan == RewarmDecisions.RelaunchPlan.NORMAL && !offline) {
                 val identity = WifiIdentity.of(applicationContext)
                 val generation = linkChanges.generation
                 if (refusalLatch.blocks(identity, generation)) {
-                    timelineSkip("Android refused Wireless debugging on this network; waiting for a network change or for you to switch it on")
-                    return@leavingAfter
-                }
-                if (refusalLatch.clear()) {
+                    latchedNoWrite = true
+                    timelineSkip("Android refused Wireless debugging on this network: relaunching without writing the switch until the network changes or you switch it on")
+                } else if (refusalLatch.clear()) {
                     val line = "keep-alive: the network changed since Android refused Wireless debugging; trying again"
                     AppLogger.i(TAG, line)
                     runCatching { TransportTimeline.event(applicationContext, line) }
@@ -1185,7 +1187,7 @@ class DaemonKeepAliveService : Service() {
                 probeResult = runPairingProbe()
                 return@leavingAfter
             }
-            val switchFree = viaOpenPort
+            val switchFree = viaOpenPort || latchedNoWrite
             if (viaOpenPort) AppLogger.i(TAG, "keep-alive: Wireless debugging is off by the user's choice but adbd answers on an open tcp port — relaunching through it (earlier failures in a row: ${openPortFailures.count})")
             if (!adbStillAllowed("revive adbd")) return@leavingAfter
             if (!switchFree) runCatching { AdbShell.reviveAdbdIfStopped(applicationContext, "keep-alive relaunch", mayEnable = usesAdb()) }
@@ -1248,7 +1250,7 @@ class DaemonKeepAliveService : Service() {
             // BEFORE the rescue below on purpose: on 2026-09-14 the rescue itself blocked, this line was never
             // reached, and six hours of relaunches never once escalated or told the user.
             if (ok) recoveryPolicy.onAttemptSucceeded() else recoveryPolicy.onAttemptFailed()
-            if (ok) openPortFailures.reset()
+            if (ok) { openPortFailures.reset(); refusalLatch.clear() }
             else if (viaOpenPort) {
                 val n = openPortFailures.recordFailure()
                 AppLogger.w(TAG, "keep-alive: relaunch through the open tcp port failed ($outcome), $n in a row; stands down at ${RewarmDecisions.MAX_OPEN_PORT_FAILURES}")
