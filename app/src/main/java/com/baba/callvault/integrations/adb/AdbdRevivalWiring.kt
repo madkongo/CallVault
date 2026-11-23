@@ -28,11 +28,10 @@ data class RevivalReads(
     val streak: AdbdStoppedStreak,
 )
 
-/** The decision, the line that explains it, and whether a server that answered was overruled (a cycle may then cost it). */
+/** The decision and the line that explains it. */
 data class RevivalVerdict(
     val decision: AdbdRevivalDecision,
     val inputs: String,
-    val shizukuVetoOverruled: Boolean,
 )
 
 object AdbdRevivalWiring {
@@ -47,17 +46,12 @@ object AdbdRevivalWiring {
             mayEnable = mayEnable,
             shizukuServerRunning = reads.shizuku.answers,
             stoppedStreak = reads.streak,
-            shizukuIsRecorderHost = reads.mode == PrivilegedMode.SHIZUKU,
         )
         val inputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(reads.adbdRaw)} (init.svc.adbd=${reads.adbdRaw}), " +
             "usbOn=${reads.usbOn} (${reads.usbSource}), wd=${reads.wirelessDebuggingOn}, wifi=${reads.wifi}, grant=${reads.hasGrant}, " +
             "mayEnable=$mayEnable (callerMayEnable=${reads.callerMayEnable}, userOff=${reads.userTurnedWirelessDebuggingOff}), " +
             "mode=${reads.mode}, shizukuRunning=${reads.shizuku.answers} (${reads.shizuku.identity}), " +
             "stoppedChecks=${reads.streak.checks}, stoppedFor=${reads.streak.stoppedForMs}ms"
-        // Overruled = a server answers, the mode is standalone and the policy went on to act (not the veto's own reason,
-        // not a reason that is itself a NOTHING for another cause): a cycle may then cost that server.
-        val overruled = reads.shizuku.answers && reads.mode != PrivilegedMode.SHIZUKU &&
-            decision.revival == AdbdRevival.CYCLE_WIRELESS_DEBUGGING
-        return RevivalVerdict(decision, inputs, shizukuVetoOverruled = overruled)
+        return RevivalVerdict(decision, inputs)
     }
 }

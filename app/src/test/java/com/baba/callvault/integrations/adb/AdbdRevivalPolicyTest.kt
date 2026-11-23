@@ -99,14 +99,6 @@ class AdbdRevivalPolicyTest {
     }
 
     @Test
-    fun `a Shizuku server that is not our recorder host does not veto a stuck adbd (#413)`() {
-        val stuck = AdbdStoppedStreak(checks = 2, stoppedForMs = AdbdRevivalPolicy.STUCK_AFTER_MS)
-        val d = AdbdRevivalPolicy.decideWithReason(AdbdState.STOPPED, true, true, WifiState.CONNECTED, true, true, true, stuck, shizukuIsRecorderHost = false)
-        assertEquals(AdbdRevival.CYCLE_WIRELESS_DEBUGGING, d.revival)
-        assertEquals(AdbdRevivalReason.USB_ON_STUCK_CYCLE, d.reason)
-    }
-
-    @Test
     fun `without a Shizuku server the stopped reading is acted on as before`() {
         assertEquals(AdbdRevival.CYCLE_WIRELESS_DEBUGGING, decide(wdOn = true, shizukuServerRunning = false))
         assertEquals(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, decide(wdOn = false, shizukuServerRunning = false))

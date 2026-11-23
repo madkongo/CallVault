@@ -10,13 +10,12 @@ package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.data.PrivilegedMode
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * BabApps #413 / GH #89: a Shizuku binder that answers must not stop STANDALONE mode reviving its own stuck adbd
- * (the Honor BVL-N49 lost calls for ~48 h). Shizuku mode keeps the veto: there the server IS the recorder host.
+ * BabApps #413 / GH #89: an answering Shizuku server vetoes the revival in EVERY mode (a live user server must not be killed);
+ * what changed is that the log now says which server answered, in which mode.
  * These go through [AdbdRevivalWiring], the code AdbShell calls with its real reads, not through the bare policy.
  */
 class ShizukuVetoWiringTest {
@@ -40,24 +39,23 @@ class ShizukuVetoWiringTest {
     )
 
     @Test
-    fun `standalone with a stuck adbd cycles even though a Shizuku binder answers`() {
+    fun `standalone keeps the veto even when adbd has stayed stopped, and says which server answered`() {
         val v = AdbdRevivalWiring.decide(reads())
-        assertEquals(AdbdRevival.CYCLE_WIRELESS_DEBUGGING, v.decision.revival)
-        assertTrue("the overruled veto is flagged so the cycle is wrapped in the Shizuku notice", v.shizukuVetoOverruled)
+        assertEquals(AdbdRevival.NOTHING, v.decision.revival)
+        assertEquals(AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS, v.decision.reason)
+        assertTrue(v.inputs, v.inputs.contains("uid=2000 version=13"))
     }
 
     @Test
-    fun `standalone still waits on a first sighting while a Shizuku binder answers`() {
+    fun `standalone with usb off keeps the veto too`() {
+        assertEquals(AdbdRevival.NOTHING, AdbdRevivalWiring.decide(reads(usbOn = false)).decision.revival)
+    }
+
+    @Test
+    fun `standalone keeps the veto on a first sighting`() {
         val v = AdbdRevivalWiring.decide(reads(streak = firstLook))
         assertEquals(AdbdRevival.NOTHING, v.decision.revival)
         assertEquals(AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS, v.decision.reason)
-        assertFalse(v.shizukuVetoOverruled)
-    }
-
-    @Test
-    fun `standalone with usb off and a stuck wd-on stop also revives past the answering binder`() {
-        val v = AdbdRevivalWiring.decide(reads(usbOn = false))
-        assertEquals(AdbdRevival.CYCLE_WIRELESS_DEBUGGING, v.decision.revival)
     }
 
     @Test
@@ -65,21 +63,12 @@ class ShizukuVetoWiringTest {
         val v = AdbdRevivalWiring.decide(reads(mode = PrivilegedMode.SHIZUKU, callerMayEnable = false))
         assertEquals(AdbdRevival.NOTHING, v.decision.revival)
         assertEquals(AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS, v.decision.reason)
-        assertFalse(v.shizukuVetoOverruled)
     }
 
     @Test
-    fun `no Shizuku binder means no override flag and the usual cycle`() {
+    fun `no Shizuku binder means the usual cycle`() {
         val v = AdbdRevivalWiring.decide(reads(shizuku = none))
         assertEquals(AdbdRevival.CYCLE_WIRELESS_DEBUGGING, v.decision.revival)
-        assertFalse(v.shizukuVetoOverruled)
-    }
-
-    @Test
-    fun `an overruled veto never overrides a cycle the other rules refuse`() {
-        val v = AdbdRevivalWiring.decide(reads(wdOn = false))
-        assertEquals(AdbdRevival.NOTHING, v.decision.revival)
-        assertFalse(v.shizukuVetoOverruled)
     }
 
     @Test

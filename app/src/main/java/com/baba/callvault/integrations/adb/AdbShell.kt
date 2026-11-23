@@ -447,7 +447,6 @@ object AdbShell {
         var lastInputs = ""
         var lastReason = ""
         var lastRawAdbd = ""
-        var lastShizukuOverruled = false
         fun decideNow(): AdbdRevival {
             val prefs = AppPreferences(context)
             // A switch we may borrow is not a switch that blocks revival: after a reboot the listener is
@@ -486,13 +485,12 @@ object AdbShell {
             lastReason = decision.reason.text
             lastRawAdbd = rawAdbd
             lastInputs = verdict.inputs
-            lastShizukuOverruled = verdict.shizukuVetoOverruled
             if (shizuku.answers && AdbdState.of(rawAdbd) == AdbdState.STOPPED) {
                 // Which Shizuku answered, the mode, and what was decided: always on, so a report shows it with debug logging off (#413).
                 trace(
                     context, "shizuku-answers:${decision.reason}:${decision.revival}:${shizuku.identity}",
                     "a Shizuku server answers (${shizuku.identity}) while adbd reads ${AdbdState.of(rawAdbd)}; mode=${prefs.getPrivilegedMode()}; " +
-                        "decision ${decision.revival}: ${decision.reason.text}; veto ${if (verdict.shizukuVetoOverruled) "overruled (stuck stop, standalone mode)" else "kept"}",
+                        "decision ${decision.revival}: ${decision.reason.text}; veto ${if (decision.reason == AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS) "kept" else "not the deciding branch"}",
                     always = true,
                 )
             }
@@ -565,34 +563,30 @@ object AdbShell {
             }
             AdbdRevival.CYCLE_WIRELESS_DEBUGGING -> {
                 trace(context, "cycle-start", "revival cycle START after $reason: Wireless debugging reads on while adbd is stopped; switching it off and on ($lastInputs)", always = true)
-                // A Shizuku server answered and the veto was overruled (#413): if the cycle takes it down, say so and start
-                // it again (AdbdChurnNotice); a server that survives, as measured with USB debugging on, is left untouched.
-                val cycle = {
-                    val ours = AppPreferences(context).wasWirelessDebuggingEnabledByUs()
-                    // It reads on right now, so a saved "the user turned it off" is stale; left set, the enable below
-                    // is refused and the cycle ends with adbd stopped (C99).
-                    if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), isWirelessDebuggingEnabled(context))) {
-                        AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
-                        AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
-                    }
-                    markOwnWirelessDebuggingWrite(0)
-                    runCatching { android.provider.Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 0) }
-                        .onFailure {
-                            cycleOffWrite = "write threw ${TraceText.failureCause(it)}"
-                            AppLogger.w(TAG, "Could not switch Wireless debugging off to restart adbd: ${it.message}")
-                        }
-                        .onSuccess { cycleOffWrite = "write ok" }
-                    Thread.sleep(WD_CYCLE_OFF_MS)
-                    // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
-                    cycleReadBack = TraceText.readBack(runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull())
-                    cycleEnabledOk = enableWirelessDebugging(context)
-                    if (!cycleEnabledOk) {
-                        AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on after $reason; adbd stays stopped")
-                    }
-                    // enableWirelessDebugging records the switch as ours; it was not necessarily.
-                    AppPreferences(context).setWirelessDebuggingEnabledByUs(ours)
+                val ours = AppPreferences(context).wasWirelessDebuggingEnabledByUs()
+                // It reads on right now, so a saved "the user turned it off" is stale; left set, the enable below
+                // is refused and the cycle ends with adbd stopped (C99).
+                if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), isWirelessDebuggingEnabled(context))) {
+                    AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
+                    AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
                 }
-                if (lastShizukuOverruled) AdbdChurnNotice.around(context, "reviving adbd (Wireless debugging cycle)") { cycle() } else cycle()
+                markOwnWirelessDebuggingWrite(0)
+                runCatching { android.provider.Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 0) }
+                    .onFailure {
+                        cycleOffWrite = "write threw ${TraceText.failureCause(it)}"
+                        AppLogger.w(TAG, "Could not switch Wireless debugging off to restart adbd: ${it.message}")
+                    }
+                    .onSuccess { cycleOffWrite = "write ok" }
+                Thread.sleep(WD_CYCLE_OFF_MS)
+                // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
+                cycleReadBack = TraceText.readBack(runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull())
+                cycleEnabledOk = enableWirelessDebugging(context)
+                if (!cycleEnabledOk) {
+                    AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on after $reason; adbd stays stopped")
+                }
+                // enableWirelessDebugging records the switch as ours; it was not necessarily.
+                AppPreferences(context).setWirelessDebuggingEnabledByUs(ours)
+            
             }
         }
         val deadline = android.os.SystemClock.elapsedRealtime() + ADBD_REVIVE_WAIT_MS
