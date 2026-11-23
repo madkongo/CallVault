@@ -99,8 +99,8 @@ class RecordingForegroundService : Service() {
         /** Tries at [HONOR_LOG_RETRY_MS] for a late-number lookup: as many as the old lookup's 4 × 400 ms, rounded up. */
         private const val LATE_NUMBER_LOG_ATTEMPTS = 4
 
-        /** Call-log tries (at [HONOR_LOG_RETRY_MS]) for the carrier row of a silent self-managed-looking call, ~5 s. */
-        private const val SELF_MANAGED_LOG_ATTEMPTS = 10
+        /** Call-log tries (at [HONOR_LOG_RETRY_MS]) for the carrier row of a silent self-managed-looking call, ~15 s. */
+        private const val SELF_MANAGED_LOG_ATTEMPTS = 30
 
         /** Slack for a switch queued inside [WifiCallRoute.SWITCH_WINDOW_MS] to reach the release. */
         private const val SWITCH_QUEUE_GRACE_MS = 1_000L
@@ -1465,12 +1465,13 @@ class RecordingForegroundService : Service() {
             routeNormally(target, mimeType, knownByteCount, direction, mix)
             return
         }
+        val lost = daemonLossNotified // read now: a new call resets the field while the call log is polled
         // Silent and started for a call named self-managed: a real carrier call has a row in the phone's call log, a
         // Meet or Slack call does not (audit #9). Detached scope, like the other end-of-call steps: the service stops now.
         CoroutineScope(Dispatchers.IO).launch {
             val row = carrierRowFor(mix.startedAtMs)
             CallEndLog.record(applicationContext, "silent self-managed-looking phone-call recording: call-log carrier row=$row")
-            if (RecordingPolicy.discardsSilentSelfManagedCall(mix.selfManagedStart, mix.silence, daemonLossNotified, row)) {
+            if (RecordingPolicy.discardsSilentSelfManagedCall(mix.selfManagedStart, mix.silence, lost, row)) {
                 discardSilentSelfManaged(target, mix)
             } else {
                 routeNormally(target, mimeType, knownByteCount, direction, mix)
@@ -1494,7 +1495,7 @@ class RecordingForegroundService : Service() {
         if (startedAtMs == null) return SelfManagedCallLogCheck.Row.UNKNOWN
         var last = SelfManagedCallLogCheck.Row.UNKNOWN
         repeat(SELF_MANAGED_LOG_ATTEMPTS) { attempt ->
-            val rows = PhoneCallReader.sinceOrNull(applicationContext, startedAtMs - PhoneCallMatch.TOLERANCE_MS)
+            val rows = PhoneCallReader.sinceOrNull(applicationContext, System.currentTimeMillis() - SelfManagedCallLogCheck.LOOKBACK_MS)
             last = SelfManagedCallLogCheck.rowFor(rows, startedAtMs)
             if (last != SelfManagedCallLogCheck.Row.ABSENT) return last
             if (attempt < SELF_MANAGED_LOG_ATTEMPTS - 1) delay(HONOR_LOG_RETRY_MS)
