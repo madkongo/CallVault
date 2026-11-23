@@ -212,4 +212,26 @@ class RewarmDecisionsTest {
         assertFalse(RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb = true, daemonAlive = true))
         assertFalse(RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb = false, daemonAlive = false))
     }
+
+    @Test
+    fun `the boot flag is consumed by an up first tick so a later blip is debounced`() {
+        val boot = BootStartTick()
+        boot.arm()
+        // first tick: recorder up. The tick consumes the flag whatever it finds.
+        val first = boot.consume()
+        assertEquals(0, RewarmDecisions.downStreakAfterTick(3, alive = true, firstTickAfterBoot = first))
+        // hours later a single down read: debounced, not relaunched at once.
+        val later = boot.consume()
+        assertFalse(later)
+        assertTrue(RewarmDecisions.downStreakAfterTick(0, alive = false, firstTickAfterBoot = later) < RewarmDecisions.DOWN_STREAK_THRESHOLD)
+    }
+
+    @Test
+    fun `the boot flag fires once after arming and not before`() {
+        val boot = BootStartTick()
+        assertFalse(boot.consume())
+        boot.arm()
+        assertTrue(boot.consume())
+        assertFalse(boot.consume())
+    }
 }

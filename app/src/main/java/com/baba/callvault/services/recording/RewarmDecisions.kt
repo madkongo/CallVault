@@ -144,3 +144,20 @@ class OpenPortFailures {
     fun recordFailure(): Int = failures.incrementAndGet()
     fun reset() = failures.set(0)
 }
+
+/**
+ * "This keep-alive was started by a boot": read once by the FIRST watchdog tick, whatever that tick finds, then gone
+ * (review C48 fix round). A flag cleared only on a down tick stayed set for the whole uptime when the recorder was up,
+ * so a transient down hours later skipped the debounce.
+ */
+class BootStartTick {
+    @Volatile private var pending = false
+    fun arm() { pending = true }
+
+    /** True only for the first call after [arm]; every tick calls it, down or up. */
+    fun consume(): Boolean {
+        val was = pending
+        pending = false
+        return was
+    }
+}

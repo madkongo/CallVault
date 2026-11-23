@@ -117,8 +117,7 @@ class DaemonKeepAliveService : Service() {
     private var downStreak = 0
 
     /** Set when BootReceiver started this service; the first watchdog tick uses and clears it (review C48). */
-    @Volatile
-    private var bootStartTickPending = false
+    private val bootStartTick = BootStartTick()
 
     /** Writes the transport-properties line once per period the recorder is down, whichever path sees it first. */
     private val downPeriodLogged = OncePerDownPeriod()
@@ -131,6 +130,8 @@ class DaemonKeepAliveService : Service() {
                 runCatching { AdbShell.observeAdbd() }
                     .onFailure { AdbShell.logReadFailureOnce(applicationContext, "observeAdbd", it) }
             }
+            // Consumed by EVERY tick, up or down: a flag left set by an up first tick would skip the debounce hours later.
+            val firstTickAfterBoot = bootStartTick.consume()
             val alive = isDaemonAlive()
             // A recorder that went down without a binder-death signal (killed with its process group, or never
             // came up) used to leave no death line at all. Once per down period; the death path marks it too.
@@ -165,8 +166,7 @@ class DaemonKeepAliveService : Service() {
                 // Debounce: act only after DOWN_STREAK_THRESHOLD consecutive down reads, so a transient
                 // binder blip doesn't trigger a relaunch (which would kill+respawn a daemon that was fine).
                 // The first tick of a boot-started keep-alive is already debounced (review C48): nothing ran before it.
-                val afterBoot = bootStartTickPending
-                bootStartTickPending = false
+                val afterBoot = firstTickAfterBoot
                 downStreak = RewarmDecisions.downStreakAfterTick(downStreak, alive = false, firstTickAfterBoot = afterBoot)
                 if (afterBoot) AppLogger.i(TAG, "keep-alive: first tick after a boot start finds the recorder down — relaunching without waiting a second tick")
                 if (downStreak >= DOWN_STREAK_THRESHOLD) maybeRewarm()
@@ -819,7 +819,7 @@ class DaemonKeepAliveService : Service() {
         // left over from standalone cannot relaunch our daemon in Shizuku mode (the OP9 bug).
         logDecisionIfChanged(applicationContext)
         reconcileAdbWatchers("start command")
-        if (intent?.getBooleanExtra(EXTRA_AFTER_BOOT, false) == true) bootStartTickPending = true
+        if (intent?.getBooleanExtra(EXTRA_AFTER_BOOT, false) == true) bootStartTick.arm()
 
         val startedForeground = runCatching {
             // While a call is recorded the shared notification shows the recording, with its controls;
@@ -1454,7 +1454,10 @@ class DaemonKeepAliveService : Service() {
 
         /** [start] for the boot receiver: the first tick relaunches a down recorder at once (review C48). */
         fun startAfterBoot(context: Context) {
-            if (!startOnce(context, retryAttempt = 0, afterBoot = true)) KeepAliveRetry.schedule(context, 1, "start refused")
+            if (!startOnce(context, retryAttempt = 0, afterBoot = true)) {
+                AppLogger.w(TAG, "boot start of the keep-alive refused; the retry does not carry the after-boot flag, so its first tick is debounced as usual")
+                KeepAliveRetry.schedule(context, 1, "start refused")
+            }
         }
 
         /**
