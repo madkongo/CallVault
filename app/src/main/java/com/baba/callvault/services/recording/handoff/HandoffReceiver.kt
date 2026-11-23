@@ -233,8 +233,14 @@ object HandoffReceiver {
         onSnapshot: ((String) -> Unit)? = null,
         onCaptureEnded: ((String) -> Unit)? = null,
         callUp: (() -> Boolean?)? = null,
+        stagingFile: java.io.File? = null,
     ) {
-        sessionId++
+        synchronized(stateLock) {
+            sessionId++
+            // The session's own file, kept with its id: whoever stops this session later hands over exactly this file.
+            sessionFile = stagingFile
+            sessionFileOwner = sessionId
+        }
         awaitingRearm = false // a drain of the previous session may still be waiting; its delivery is not ours
         pending = target
         this.callUp = callUp
@@ -243,6 +249,99 @@ object HandoffReceiver {
         this.onSnapshot = onSnapshot
         this.onCaptureEnded = onCaptureEnded
         isLive = false
+    }
+
+    /** When [held] was taken, for the log. */
+    @Volatile private var heldSinceMs: Long = 0L
+
+    /**
+     * Drops a handoff capture this process still holds from a finished session, and says what was dropped (age, session);
+     * null when nothing was held or nothing was released. Never touches a live session ([HandoffLeftover]). Called by the
+     * stuck-microphone heal before it releases the recorder's own record, since the app's reference keeps the native track
+     * alive however the recorder's side is released.
+     */
+    fun releaseLeftover(
+        callActive: Boolean,
+        nowMs: Long = android.os.SystemClock.elapsedRealtime(),
+        stopJoinMs: Long = ENCODE_JOIN_MS,
+        stopGraceMs: Long = ENCODE_GRACE_MS,
+        betweenDecisionAndAct: (() -> Unit)? = null,
+    ): LeftoverResult {
+        // Decided on one session and one binder, taken together under the lock begin() and onReceived() hold when they change
+        // them; acted on only if both are still the same (compare-and-clear), so a call that begins meanwhile is never hit.
+        val seenSession: Long
+        val seenBinder: IBinder?
+        val seenFile: java.io.File?
+        val holds: Boolean
+        val decision: HandoffLeftover.Decision
+        synchronized(stateLock) {
+            seenSession = sessionId
+            seenBinder = held
+            seenFile = if (sessionFileOwner == sessionId) sessionFile else null
+            holds = held != null || cblk != null
+            decision = HandoffLeftover.decide(holds, isLive, isStopping, pending != null, callActive)
+        }
+        if (decision == HandoffLeftover.Decision.NOTHING_HELD) return LeftoverResult(null, false)
+        if (decision != HandoffLeftover.Decision.RELEASE && decision != HandoffLeftover.Decision.STOP_STALE_LIVE) {
+            return LeftoverResult("app holds a handoff capture of session $seenSession but it was left alone: $decision", false)
+        }
+        runCatching { betweenDecisionAndAct?.invoke() }
+        val age = if (heldSinceMs > 0) "${(nowMs - heldSinceMs) / 1000} s" else "an unknown time"
+        fun unchanged() = synchronized(stateLock) { sessionId == seenSession && held === seenBinder }
+        if (!unchanged()) return LeftoverResult("app handoff capture of session $seenSession changed before it was released (a new session began); left alone", false)
+
+        if (decision == HandoffLeftover.Decision.RELEASE) {
+            synchronized(stateLock) {
+                if (sessionId != seenSession || held !== seenBinder) return LeftoverResult("app handoff capture of session $seenSession changed before it was released; left alone", false)
+                releaseRefs()
+                isLive = false
+            }
+            return LeftoverResult("app held a handoff capture of session $seenSession for $age after it ended; released", false)
+        }
+        // STOP_STALE_LIVE: no call signal and no recording notice, yet the session calls itself live: its drain is nobody's.
+        // Its own stop() ends it (bounded by the join and grace below), then the capture is checked to really be gone.
+        val finalised = stopIfSession(seenSession, stopJoinMs, stopGraceMs)
+            ?: return LeftoverResult("app handoff capture of session $seenSession changed before it was stopped (a new session began); left alone", false)
+        val gone = held == null && !isLive
+        return if (finalised && gone) {
+            LeftoverResult("app handoff capture of session $seenSession was still running $age with no call signal; stopped by its own stop()", false, stoppedStaleLive = true, file = seenFile)
+        } else {
+            LeftoverResult(
+                "app handoff capture of session $seenSession is still running after its stop() " +
+                    "(encoder did not finish=${!finalised}, still held=${held != null}, live=$isLive); the encoder did not finish or the capture was not released",
+                true,
+                stoppedStaleLive = true,
+                file = seenFile,
+            )
+        }
+    }
+
+    /** What [releaseLeftover] did: [note] for the log (null when nothing was held), [captureStillRunning] when the heal must stop. */
+    data class LeftoverResult(
+        val note: String?,
+        val captureStillRunning: Boolean,
+        val stoppedStaleLive: Boolean = false,
+        /** The stopped session's own staging file (only with [stoppedStaleLive]); null when the session had none. */
+        val file: java.io.File? = null,
+    )
+
+    /** The staging file of session [sessionFileOwner], or null; read and written under [stateLock]. */
+    private var sessionFile: java.io.File? = null
+    private var sessionFileOwner: Long = -1L
+
+    /** Taken wherever the held binder, cblk or session change, so [releaseLeftover] can compare and clear. */
+    private val stateLock = Any()
+
+    /** [stop] only when [session] is still the current one (decided and checked together under the lock); null when it is not. */
+    fun stopIfSession(session: Long, joinMs: Long = ENCODE_JOIN_MS, graceMs: Long = ENCODE_GRACE_MS): Boolean? = stopInternal(session, joinMs, graceMs)
+
+    internal fun bumpSessionForTest() { synchronized(stateLock) { sessionId++ } }
+
+    internal fun setHeldForTest(binder: IBinder?, sinceMs: Long, live: Boolean, keepSession: Boolean = false) {
+        held = binder; heldSinceMs = sinceMs; isLive = live
+        // The receiver is process-wide state other tests also move: start from a session that was not told to stop.
+        stoppedUpTo = -1L; pending = null
+        if (!keepSession) synchronized(stateLock) { sessionFile = null; sessionFileOwner = -1L }
     }
 
     /** Clears a pending/failed handoff without a live capture (used when establishment fails → fall back). */
@@ -334,8 +433,8 @@ object HandoffReceiver {
         }
 
         // Validated — hold the refs (app keep-alive) and start the drain + encode into the target fd.
-        held = binder
-        cblk = cblkFd
+        synchronized(stateLock) { held = binder; cblk = cblkFd }
+        heldSinceMs = android.os.SystemClock.elapsedRealtime()
         startCapture(target, cblkFdNum, geometry)
         snapshot("capture open")
     }
@@ -346,9 +445,18 @@ object HandoffReceiver {
      * @return whether the container was finalised: the encoder thread finished within [joinMs], so its trailer is written.
      *   False means it is still writing; the caller must then neither close the output nor publish it (review C110).
      */
-    fun stop(joinMs: Long = ENCODE_JOIN_MS, graceMs: Long = ENCODE_GRACE_MS): Boolean {
+    fun stop(joinMs: Long = ENCODE_JOIN_MS, graceMs: Long = ENCODE_GRACE_MS): Boolean = stopInternal(null, joinMs, graceMs) ?: false
+
+    /**
+     * [stop], optionally only for [only]: the session is checked and told to stop in one step under [stateLock], so a
+     * [begin] in between is never stopped. Null when [only] is no longer the current session (nothing was done).
+     */
+    private fun stopInternal(only: Long?, joinMs: Long, graceMs: Long): Boolean? {
         AppLogger.i(T, "stop requested")
-        stoppedUpTo = sessionId
+        synchronized(stateLock) {
+            if (only != null && sessionId != only) return null
+            stoppedUpTo = sessionId
+        }
         stopFlag?.putInt(0, 1) // drain exits within one poll cycle → closes writeFd → encoder hits EOF
         val enc = encodeThread
         runCatching { enc?.join(joinMs) }
@@ -368,9 +476,14 @@ object HandoffReceiver {
             AppLogger.e(T, "handoff encoder still running after ${joinMs}ms — the file is left open for it to finish, not published now")
         }
         reportCompleteness()
-        releaseRefs()
-        isLive = false
-        pending = null
+        synchronized(stateLock) {
+            // A session that began meanwhile (only for a stop aimed at one session) keeps its own state.
+            if (only == null || sessionId == only) {
+                releaseRefs()
+                isLive = false
+                pending = null
+            }
+        }
         return finalised
     }
 
@@ -674,8 +787,7 @@ object HandoffReceiver {
                 // not also throw away the reference that keeps the app's claim on the old one.
                 val oldHeld = held
                 val oldCblk = cblk
-                held = next.binder
-                cblk = next.cblk
+                synchronized(stateLock) { held = next.binder; cblk = next.cblk }
                 // STOP the invalidated track before dropping it, for the reason spelled out in
                 // [releaseRefs]: letting the last reference go runs releaseInput() without
                 // finishRecording(), and only stopInput() finishes the microphone app-op. That fix was made

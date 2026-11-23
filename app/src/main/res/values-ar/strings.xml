@@ -1052,8 +1052,18 @@
     <string name="transcription_sim_info">بعد كل مكالمة، انسخ كل الشرائح أو شريحة واحدة. يمكن نسخ الباقي من القائمة. لا يُحذف أي تسجيل.</string>
     <string name="transcription_sim_label">نسخ تلقائي</string>
     <string name="sim_choice_unavailable">الشريحة المحفوظة (ليست في هذا الهاتف)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">الميكروفون مستخدم من عملية أخرى</string>
+    <string name="risk_line_mic_held">مؤشر الميكروفون قيد التشغيل لأن عملية أخرى على هذا الهاتف تستخدم الميكروفون وليس CallVault. إيقاف تلك العملية يطفئه.</string>
+    <string name="risk_short_mic_restart">تعذّر إطفاء مؤشر الميكروفون</string>
+    <string name="risk_line_mic_restart">مؤشر الميكروفون ما زال قيد التشغيل. حاول مسجّل CallVault إعادة تشغيل نفسه لإطفائه ولم ينجح. ما زال يعمل وسيُعاد الفحص.</string>
+    <string name="risk_fix_mic_check">تحقق مرة أخرى</string>
+    <string name="notif_mic_held_title">عملية أخرى تستخدم الميكروفون</string>
+    <string name="notif_mic_held_text">مؤشر الميكروفون قيد التشغيل وليس السبب CallVault: عملية أخرى على هذا الهاتف تستخدم الميكروفون. إيقافها يطفئ المؤشر.</string>
     <string name="notif_wd_off_ask_title">تم إيقاف التصحيح اللاسلكي</string>
     <string name="notif_wd_off_ask_text">هل أوقفته أنت؟ قد لا تُسجَّل المكالمات ما دام متوقفًا.</string>
     <string name="notif_wd_off_ask_yes">نعم، أبقِه متوقفًا</string>
     <string name="notif_wd_off_ask_no">لا، أعد تشغيله</string>
+    <string name="risk_short_mic_own">التقاط المكالمة ما زال يعمل</string>
+    <string name="risk_line_mic_own">مؤشر الميكروفون قيد التشغيل لأن التقاط المكالمة في CallVault ما زال يعمل بعد المكالمة. سيُعاد الفحص أو اضغط تحقق مرة أخرى.</string>
 </resources>

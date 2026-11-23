@@ -40,6 +40,15 @@ enum class RiskReason(
     BACKGROUND_RESTRICTED(true, R.string.risk_short_restricted, R.string.risk_line_restricted, R.string.risk_fix_restricted),
     APP_HIBERNATION(true, R.string.risk_short_hibernation, R.string.risk_line_hibernation, R.string.risk_fix_hibernation),
     NOTIFICATIONS_OFF(false, R.string.risk_short_notifications, R.string.risk_line_notifications, R.string.risk_fix_notifications),
+
+    /** The microphone indicator is held by another process (stuck-mic heal, GitHub #92). Its own notification is separate. */
+    MIC_HELD_BY_OTHER(false, R.string.risk_short_mic_held, R.string.risk_line_mic_held, R.string.risk_fix_mic_check),
+
+    /** The recorder could not restart itself to clear the microphone indicator, three attempts in a row. */
+    MIC_RESTART_FAILED(false, R.string.risk_short_mic_restart, R.string.risk_line_mic_restart, R.string.risk_fix_mic_check),
+
+    /** The app's own call capture is still running after the call (never worded as another process holding the microphone). */
+    MIC_OWN_CAPTURE(false, R.string.risk_short_mic_own, R.string.risk_line_mic_own, R.string.risk_fix_mic_check),
 }
 
 /**
@@ -56,6 +65,8 @@ object RecordingRiskReasons {
         val backgroundRestricted: Boolean?,
         val hibernation: Boolean?,
         val notificationsOff: Boolean?,
+        /** What the stuck-microphone heal last failed at, as far as the user is shown it. */
+        val micProblem: com.baba.callvault.services.recording.MicHealProblem.Shown? = null,
     )
 
     /**
@@ -71,6 +82,12 @@ object RecordingRiskReasons {
         RiskReason.BACKGROUND_RESTRICTED.takeIf { reading.backgroundRestricted == true },
         RiskReason.APP_HIBERNATION.takeIf { COUNT_HIBERNATION && reading.hibernation == true },
         RiskReason.NOTIFICATIONS_OFF.takeIf { reading.notificationsOff == true },
+        when (reading.micProblem) {
+            com.baba.callvault.services.recording.MicHealProblem.Shown.HELD_BY_OTHER -> RiskReason.MIC_HELD_BY_OTHER
+            com.baba.callvault.services.recording.MicHealProblem.Shown.RESTART_FAILED -> RiskReason.MIC_RESTART_FAILED
+            com.baba.callvault.services.recording.MicHealProblem.Shown.OWN_CAPTURE -> RiskReason.MIC_OWN_CAPTURE
+            null -> null
+        },
     )
 
     /** What the background notice may announce. */
@@ -98,6 +115,11 @@ object RecordingRiskReasons {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) !context.packageManager.isAutoRevokeWhitelisted else null
         },
         notificationsOff = safeRead("notifications") { !NotificationManagerCompat.from(context).areNotificationsEnabled() },
+        micProblem = runCatching {
+            com.baba.callvault.services.recording.MicHealProblem.shown(
+                com.baba.callvault.services.recording.MicHealProblem.decode(com.baba.callvault.data.AppPreferences(context).getMicHealProblem()),
+            )
+        }.getOrNull(),
     )
 
     private fun safeRead(what: String, read: () -> Boolean?): Boolean? = try {
@@ -118,6 +140,8 @@ object RecordingRiskReasons {
             val handled = runCatching { pause.resolveActivity(context.packageManager) != null }.getOrDefault(false)
             if (handled) pause else ForegroundStartGuard.appSettingsIntent(context)
         }
+        // These two are fixed by checking again, not by a system screen ([launchFix]); the app's own page is only a fallback.
+        RiskReason.MIC_HELD_BY_OTHER, RiskReason.MIC_RESTART_FAILED, RiskReason.MIC_OWN_CAPTURE -> ForegroundStartGuard.appSettingsIntent(context)
         RiskReason.NOTIFICATIONS_OFF ->
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -126,6 +150,11 @@ object RecordingRiskReasons {
 
     /** Opens the fix, falling back to the app's own settings page. A failure is logged, never thrown. */
     fun launchFix(context: Context, reason: RiskReason) {
+        if (reason == RiskReason.MIC_HELD_BY_OTHER || reason == RiskReason.MIC_RESTART_FAILED || reason == RiskReason.MIC_OWN_CAPTURE) {
+            // "Check again": runs the stuck-microphone check now, in the background. No system screen to open.
+            com.baba.callvault.services.recording.MicOpAutoHeal.checkAgain(context)
+            return
+        }
         try {
             context.startActivity(fixIntent(context, reason))
         } catch (e: Exception) {

@@ -1011,8 +1011,18 @@
     <string name="transcription_sim_info">Dopo ogni chiamata, trascrivi tutte le SIM o una SIM. Il resto si trascrive dall\'elenco. Non elimina mai una registrazione.</string>
     <string name="transcription_sim_label">Trascrizione automatica</string>
     <string name="sim_choice_unavailable">SIM salvata (non in questo telefono)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">Il microfono è in uso da un altro processo</string>
+    <string name="risk_line_mic_held">L’indicatore del microfono è acceso perché un altro processo di questo telefono sta usando il microfono, non CallVault. Fermare quel processo lo spegne.</string>
+    <string name="risk_short_mic_restart">Impossibile spegnere l’indicatore del microfono</string>
+    <string name="risk_line_mic_restart">L’indicatore del microfono è ancora acceso. Il registratore di CallVault ha provato a riavviarsi per spegnerlo, senza riuscirci. Continua a funzionare e il controllo verrà ripetuto.</string>
+    <string name="risk_fix_mic_check">Controlla di nuovo</string>
+    <string name="notif_mic_held_title">Un altro processo sta usando il microfono</string>
+    <string name="notif_mic_held_text">L’indicatore del microfono è acceso e la causa non è CallVault: un altro processo di questo telefono usa il microfono. Fermarlo spegne l’indicatore.</string>
     <string name="notif_wd_off_ask_title">Il debug wireless è stato disattivato</string>
     <string name="notif_wd_off_ask_text">Sei stato tu? Finché è disattivato, le chiamate potrebbero non essere registrate.</string>
     <string name="notif_wd_off_ask_yes">Sì, lascialo disattivato</string>
     <string name="notif_wd_off_ask_no">No, riattivalo</string>
+    <string name="risk_short_mic_own">L’acquisizione della chiamata è ancora attiva</string>
+    <string name="risk_line_mic_own">L’indicatore del microfono è acceso perché l’acquisizione della chiamata di CallVault è ancora attiva dopo la chiamata. Il controllo verrà ripetuto, oppure tocca Controlla di nuovo.</string>
 </resources>

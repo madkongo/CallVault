@@ -1008,8 +1008,18 @@
     <string name="transcription_sim_info">每次通话后转写全部 SIM 或一张 SIM。其余可在列表中转写。不会删除录音。</string>
     <string name="transcription_sim_label">自动转写</string>
     <string name="sim_choice_unavailable">已保存的 SIM（不在这台手机里）</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">麦克风正被另一个进程占用</string>
+    <string name="risk_line_mic_held">麦克风指示灯亮着，是因为这部手机上的另一个进程正在使用麦克风，而不是 CallVault。停止该进程即可关闭指示灯。</string>
+    <string name="risk_short_mic_restart">无法关闭麦克风指示灯</string>
+    <string name="risk_line_mic_restart">麦克风指示灯仍然亮着。CallVault 录音器尝试重新启动以关闭它，但没有成功。它仍在运行，并会再次检查。</string>
+    <string name="risk_fix_mic_check">重新检查</string>
+    <string name="notif_mic_held_title">另一个进程正在使用麦克风</string>
+    <string name="notif_mic_held_text">麦克风指示灯亮着，原因不在 CallVault：这部手机上的另一个进程正在使用麦克风。停止它即可关闭指示灯。</string>
     <string name="notif_wd_off_ask_title">无线调试已关闭</string>
     <string name="notif_wd_off_ask_text">是你关闭的吗？关闭期间，通话可能不会被录音。</string>
     <string name="notif_wd_off_ask_yes">是，保持关闭</string>
     <string name="notif_wd_off_ask_no">不是，重新开启</string>
+    <string name="risk_short_mic_own">通话采集仍在运行</string>
+    <string name="risk_line_mic_own">麦克风指示灯亮着，是因为通话结束后 CallVault 自己的通话采集仍在运行。会再次检查，也可以点按“重新检查”。</string>
 </resources>

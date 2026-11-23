@@ -66,8 +66,11 @@ object RecorderServer {
             AppLogger.e(TAG, "Expected at least 1 arg: <apkPath> [authority]")
             return
         }
-        val apkPath = args[0]
-        val authority = args.getOrNull(1) ?: RecorderBinderProvider.AUTHORITY
+        val parsed = RecorderArgs.parse(args)!!
+        val apkPath = parsed.apkPath
+        val authority = parsed.authority
+        // Set when a running recorder started this process to replace it (clears a stuck microphone op, GitHub #92).
+        val successorNonce = parsed.nonce
 
         try {
             // A main looper is required (binder dispatch + system-context ContentResolver fallback).
@@ -79,7 +82,19 @@ object RecorderServer {
             // call races).
 
             val stub = RecorderServiceImpl(apkPath)
-            val delivered = BinderDelivery.deliverBinderToApp(stub.asBinder(), authority)
+            stub.deliveryAuthority = authority
+            if (successorNonce != null) AppLogger.i(TAG, "started as a successor (nonce ${successorNonce.take(8)}…)")
+            val delivered = if (successorNonce != null) {
+                val accepted = BinderDelivery.deliverSuccessorBinder(stub.asBinder(), authority, successorNonce)
+                if (SuccessorExit.mustExit(successorNonce, accepted)) {
+                    // Nobody is waiting for this successor (timed out, app restarted, or a call began): never run beside the old one.
+                    AppLogger.w(TAG, "the app did not take this successor recorder; exiting")
+                    kotlin.system.exitProcess(0)
+                }
+                accepted
+            } else {
+                BinderDelivery.deliverBinderToApp(stub.asBinder(), authority)
+            }
             AppLogger.i(TAG, "Binder delivery finished ok=$delivered; entering Looper.loop()")
             // So an app process that starts later (after the app was stopped) can reuse this daemon (BabApps item 115).
             AppStartBinderSender.register(stub.asBinder(), authority, apkPath, { stub.isRecording() }, { stub.stopRecording() })

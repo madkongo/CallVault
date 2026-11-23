@@ -170,7 +170,7 @@ internal object VoipAudioPolicy {
             runCatching { ar?.release() }
             return null
         }
-        return ar
+        return AudioRecordHandle.track("VoIP far-party sink", ar)
     }
 
     /**

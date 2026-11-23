@@ -642,6 +642,8 @@ object AppLogger {
         writer.println("--- Notification channels ---")
         com.baba.callvault.system.health.NotificationChannelsReport.reportLines(context).forEach { writer.println(it) }
         writer.println("--- Recorder ---")
+        // The stuck-microphone heal's last unresolved failure (GitHub #92); its steps are in the always-on log as "mic heal:".
+        writer.println("Stuck-microphone heal, last failure: ${runCatching { p.getMicHealProblem() }.getOrNull()?.ifEmpty { null } ?: "none"}")
         writer.println("Binder connected: ${runCatching { RecorderConnection.isConnected }.getOrDefault(false)}")
         writer.println("Host uid: ${runCatching { RecorderConnection.service?.hostUid()?.toString() }.getOrNull() ?: "?"}")
 

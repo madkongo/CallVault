@@ -1014,8 +1014,18 @@
     <string name="transcription_sim_info">Após cada chamada, transcrever todos os SIMs ou um SIM. O resto pode ser transcrito na lista. Isso nunca apaga uma gravação.</string>
     <string name="transcription_sim_label">Transcrever automaticamente</string>
     <string name="sim_choice_unavailable">SIM salvo (não está neste telefone)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">O microfone está em uso por outro processo</string>
+    <string name="risk_line_mic_held">O indicador do microfone está ligado porque outro processo deste telefone está usando o microfone, não o CallVault. Parar esse processo o desliga.</string>
+    <string name="risk_short_mic_restart">Não foi possível desligar o indicador do microfone</string>
+    <string name="risk_line_mic_restart">O indicador do microfone continua ligado. O gravador do CallVault tentou reiniciar para desligá-lo e não conseguiu. Ele continua funcionando e a verificação será repetida.</string>
+    <string name="risk_fix_mic_check">Verificar novamente</string>
+    <string name="notif_mic_held_title">Outro processo está usando o microfone</string>
+    <string name="notif_mic_held_text">O indicador do microfone está ligado e o CallVault não é a causa: outro processo deste telefone usa o microfone. Pará-lo desliga o indicador.</string>
     <string name="notif_wd_off_ask_title">A depuração sem fio foi desativada</string>
     <string name="notif_wd_off_ask_text">Foi você? Enquanto estiver desativada, as chamadas podem não ser gravadas.</string>
     <string name="notif_wd_off_ask_yes">Sim, manter desativada</string>
     <string name="notif_wd_off_ask_no">Não, ativar de novo</string>
+    <string name="risk_short_mic_own">A captura da chamada ainda está ativa</string>
+    <string name="risk_line_mic_own">O indicador do microfone está ligado porque a captura de chamada do CallVault ainda está ativa depois da chamada. A verificação será repetida, ou toque em Verificar novamente.</string>
 </resources>

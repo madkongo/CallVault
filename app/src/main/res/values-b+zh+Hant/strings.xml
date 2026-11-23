@@ -997,8 +997,18 @@
     <string name="transcription_sim_info">每次通話後，轉錄全部 SIM 卡或其中一張。未自動轉錄的通話可在清單中轉錄。不會刪除任何錄音。</string>
     <string name="transcription_sim_label">自動轉錄</string>
     <string name="sim_choice_unavailable">已儲存的 SIM 卡（不在這支手機中）</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">麥克風正被另一個處理程序占用</string>
+    <string name="risk_line_mic_held">麥克風指示燈亮著，是因為這支手機上的另一個處理程序正在使用麥克風，而不是 CallVault。停止該處理程序即可關閉指示燈。</string>
+    <string name="risk_short_mic_restart">無法關閉麥克風指示燈</string>
+    <string name="risk_line_mic_restart">麥克風指示燈仍然亮著。CallVault 錄音器嘗試重新啟動以關閉它，但沒有成功。它仍在執行，並會再次檢查。</string>
+    <string name="risk_fix_mic_check">重新檢查</string>
+    <string name="notif_mic_held_title">另一個處理程序正在使用麥克風</string>
+    <string name="notif_mic_held_text">麥克風指示燈亮著，原因不在 CallVault：這支手機上的另一個處理程序正在使用麥克風。停止它即可關閉指示燈。</string>
     <string name="notif_wd_off_ask_title">無線偵錯已關閉</string>
     <string name="notif_wd_off_ask_text">是你關閉的嗎？關閉期間，通話可能不會被錄音。</string>
     <string name="notif_wd_off_ask_yes">是，保持關閉</string>
     <string name="notif_wd_off_ask_no">不是，重新開啟</string>
+    <string name="risk_short_mic_own">通話擷取仍在執行</string>
+    <string name="risk_line_mic_own">麥克風指示燈亮著，是因為通話結束後 CallVault 自己的通話擷取仍在執行。會再次檢查，也可以點按「重新檢查」。</string>
 </resources>

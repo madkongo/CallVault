@@ -1016,8 +1016,18 @@
     <string name="transcription_sim_info">После каждого звонка расшифровывать все SIM или одну SIM. Остальное можно расшифровать из списка. Записи не удаляются.</string>
     <string name="transcription_sim_label">Авторасшифровка</string>
     <string name="sim_choice_unavailable">Сохранённая SIM (нет в этом телефоне)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">Микрофон занят другим процессом</string>
+    <string name="risk_line_mic_held">Индикатор микрофона горит, потому что микрофон использует другой процесс на этом телефоне, а не CallVault. Если остановить этот процесс, индикатор погаснет.</string>
+    <string name="risk_short_mic_restart">Не удалось погасить индикатор микрофона</string>
+    <string name="risk_line_mic_restart">Индикатор микрофона всё ещё горит. Рекордер CallVault попытался перезапуститься, чтобы погасить его, но не смог. Он продолжает работать, проверка повторится.</string>
+    <string name="risk_fix_mic_check">Проверить снова</string>
+    <string name="notif_mic_held_title">Микрофон занят другим процессом</string>
+    <string name="notif_mic_held_text">Индикатор микрофона горит, но причина не в CallVault: микрофон использует другой процесс на этом телефоне. Если его остановить, индикатор погаснет.</string>
     <string name="notif_wd_off_ask_title">Беспроводная отладка выключена</string>
     <string name="notif_wd_off_ask_text">Это сделали вы? Пока она выключена, звонки могут не записываться.</string>
     <string name="notif_wd_off_ask_yes">Да, оставить выключенной</string>
     <string name="notif_wd_off_ask_no">Нет, включить снова</string>
+    <string name="risk_short_mic_own">Захват звонка всё ещё работает</string>
+    <string name="risk_line_mic_own">Индикатор микрофона горит, потому что захват звонка CallVault всё ещё работает после звонка. Проверка повторится, или нажмите «Проверить снова».</string>
 </resources>

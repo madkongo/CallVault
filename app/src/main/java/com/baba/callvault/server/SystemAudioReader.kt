@@ -39,6 +39,25 @@ internal class SystemAudioReader {
 
     private val getModeMethod = runCatching { serviceInterface?.getMethod("getMode") }.getOrNull()
 
+    private val getActiveRecordingConfigurations = runCatching { serviceInterface?.getMethod("getActiveRecordingConfigurations") }.getOrNull()
+
+    /**
+     * The recordings the audio service lists as active, with their holders; null when it does not answer. The pid is read
+     * only where the platform exposes it (a hidden getter); the session id and uid always are.
+     */
+    fun activeRecordings(): List<RecordingConfigFact>? = runCatching {
+        val list = getActiveRecordingConfigurations?.invoke(service) as? List<*> ?: return@runCatching null
+        list.filterNotNull().map { config ->
+            fun int(name: String) = runCatching { config.javaClass.getMethod(name).invoke(config) as? Int }.getOrNull()
+            RecordingConfigFact(
+                uid = int("getClientUid") ?: -1,
+                pid = int("getClientPid")?.takeIf { it > 0 },
+                sessionId = int("getClientAudioSessionId") ?: -1,
+                source = int("getClientAudioSource"),
+            )
+        }
+    }.getOrNull()
+
     /** The audio mode (`AudioManager.MODE_*`), or null when the audio service does not answer. */
     fun mode(): Int? = runCatching { getModeMethod?.invoke(service) as? Int }.getOrNull()
 

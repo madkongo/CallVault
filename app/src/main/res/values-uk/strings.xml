@@ -1024,8 +1024,18 @@
     <string name="transcription_sim_info">Після кожного дзвінка розшифровувати всі SIM або одну SIM. Решту можна розшифрувати зі списку. Записи не видаляються.</string>
     <string name="transcription_sim_label">Авторозшифровка</string>
     <string name="sim_choice_unavailable">Збережена SIM (немає в цьому телефоні)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">Мікрофон зайнятий іншим процесом</string>
+    <string name="risk_line_mic_held">Індикатор мікрофона світиться, бо мікрофон використовує інший процес на цьому телефоні, а не CallVault. Якщо зупинити цей процес, індикатор згасне.</string>
+    <string name="risk_short_mic_restart">Не вдалося вимкнути індикатор мікрофона</string>
+    <string name="risk_line_mic_restart">Індикатор мікрофона все ще світиться. Рекордер CallVault спробував перезапуститися, щоб вимкнути його, але не зміг. Він продовжує працювати, перевірка повториться.</string>
+    <string name="risk_fix_mic_check">Перевірити знову</string>
+    <string name="notif_mic_held_title">Мікрофон зайнятий іншим процесом</string>
+    <string name="notif_mic_held_text">Індикатор мікрофона світиться, але причина не в CallVault: мікрофон використовує інший процес на цьому телефоні. Якщо його зупинити, індикатор згасне.</string>
     <string name="notif_wd_off_ask_title">Бездротове налагодження вимкнено</string>
     <string name="notif_wd_off_ask_text">Це зробили ви? Поки воно вимкнене, дзвінки можуть не записуватися.</string>
     <string name="notif_wd_off_ask_yes">Так, залишити вимкненим</string>
     <string name="notif_wd_off_ask_no">Ні, увімкнути знову</string>
+    <string name="risk_short_mic_own">Захоплення дзвінка все ще працює</string>
+    <string name="risk_line_mic_own">Індикатор мікрофона світиться, бо захоплення дзвінка CallVault все ще працює після дзвінка. Перевірка повториться, або натисніть «Перевірити знову».</string>
 </resources>

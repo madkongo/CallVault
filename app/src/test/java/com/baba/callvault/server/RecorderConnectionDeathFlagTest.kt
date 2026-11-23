@@ -48,4 +48,37 @@ class RecorderConnectionDeathFlagTest {
         assertTrue(RecorderConnection.sawRecorderDie)
         assertFalse(RecorderConnection.isConnected)
     }
+
+    @Test
+    fun `the old recorders death during a successor swap is not taken for a recorder death`() {
+        RecorderConnection.onBinderReceived(mockk(relaxed = true))
+        var deathHook = false
+        RecorderConnection.onDeath = { deathHook = true }
+        try {
+            SuccessorArrival.handle("0123456789abcdef", { true }, { null }, { RecorderConnection.onBinderDied() }, {}, {})
+            assertFalse("no relaunch trigger while the successor is arriving", deathHook)
+            assertFalse(RecorderConnection.sawRecorderDie)
+        } finally {
+            RecorderConnection.onDeath = null
+        }
+    }
+
+    @Test
+    fun `an armed successor that died is logged and the normal relaunch trigger still fires`() {
+        val svc = mockk<IRecorderService>(relaxed = true)
+        ArmedSuccessorWatch.shared.armed(svc.asBinder())
+        RecorderConnection.onBinderReceived(svc)
+        var gone = false
+        var relaunch = false
+        RecorderConnection.onSuccessorGone = { gone = true }
+        RecorderConnection.onDeath = { relaunch = true }
+        try {
+            RecorderConnection.onBinderDied()
+            assertTrue("the always-on hook is told", gone)
+            assertTrue("and the ordinary death handling relaunches", relaunch)
+        } finally {
+            RecorderConnection.onSuccessorGone = null
+            RecorderConnection.onDeath = null
+        }
+    }
 }

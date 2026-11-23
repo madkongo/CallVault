@@ -1010,8 +1010,18 @@
     <string name="transcription_sim_info">Minden hívás után minden SIM vagy egy SIM. A többit a listából lehet átírni. Felvételt nem töröl.</string>
     <string name="transcription_sim_label">Automatikus átírás</string>
     <string name="sim_choice_unavailable">Mentett SIM (nincs ebben a telefonban)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">A mikrofont egy másik folyamat használja</string>
+    <string name="risk_line_mic_held">A mikrofonjelző azért világít, mert a telefon egy másik folyamata használja a mikrofont, nem a CallVault. A folyamat leállítása kikapcsolja.</string>
+    <string name="risk_short_mic_restart">A mikrofonjelzőt nem sikerült kikapcsolni</string>
+    <string name="risk_line_mic_restart">A mikrofonjelző még mindig világít. A CallVault rögzítője megpróbált újraindulni, hogy kikapcsolja, de nem sikerült. Tovább fut, és az ellenőrzés megismétlődik.</string>
+    <string name="risk_fix_mic_check">Ellenőrzés újra</string>
+    <string name="notif_mic_held_title">Egy másik folyamat használja a mikrofont</string>
+    <string name="notif_mic_held_text">A mikrofonjelző világít, és nem a CallVault az oka: a telefon egy másik folyamata használja a mikrofont. A leállítása kikapcsolja a jelzőt.</string>
     <string name="notif_wd_off_ask_title">A vezeték nélküli hibakeresés ki lett kapcsolva</string>
     <string name="notif_wd_off_ask_text">Ön volt az? Amíg ki van kapcsolva, előfordulhat, hogy a hívások nem kerülnek rögzítésre.</string>
     <string name="notif_wd_off_ask_yes">Igen, maradjon kikapcsolva</string>
     <string name="notif_wd_off_ask_no">Nem, kapcsolja vissza</string>
+    <string name="risk_short_mic_own">A hívásrögzítés még fut</string>
+    <string name="risk_line_mic_own">A mikrofonjelző azért világít, mert a CallVault hívásrögzítése a hívás után még fut. Az ellenőrzés megismétlődik, vagy koppintson az Ellenőrzés újra gombra.</string>
 </resources>

@@ -1029,8 +1029,18 @@
     <string name="transcription_sim_info">প্রতিটি কলের পরে সব সিম বা একটি সিম। বাকিগুলো তালিকা থেকে প্রতিলিপি করা যায়। কোনো রেকর্ডিং মুছে যায় না।</string>
     <string name="transcription_sim_label">স্বয়ংক্রিয় প্রতিলিপি</string>
     <string name="sim_choice_unavailable">সংরক্ষিত সিম (এই ফোনে নেই)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">মাইক্রোফোনটি অন্য একটি প্রসেস ব্যবহার করছে</string>
+    <string name="risk_line_mic_held">মাইক্রোফোন সূচক জ্বলছে কারণ এই ফোনের অন্য একটি প্রসেস মাইক্রোফোন ব্যবহার করছে, CallVault নয়। সেই প্রসেস বন্ধ করলে এটি নিভে যাবে।</string>
+    <string name="risk_short_mic_restart">মাইক্রোফোন সূচক নেভানো যায়নি</string>
+    <string name="risk_line_mic_restart">মাইক্রোফোন সূচক এখনও জ্বলছে। CallVault রেকর্ডার এটি নেভাতে নিজেকে পুনরায় চালু করার চেষ্টা করেছিল, কিন্তু পারেনি। এটি চলতে থাকবে এবং পরীক্ষা আবার হবে।</string>
+    <string name="risk_fix_mic_check">আবার পরীক্ষা করুন</string>
+    <string name="notif_mic_held_title">অন্য একটি প্রসেস মাইক্রোফোন ব্যবহার করছে</string>
+    <string name="notif_mic_held_text">মাইক্রোফোন সূচক জ্বলছে এবং এর কারণ CallVault নয়: এই ফোনের অন্য একটি প্রসেস মাইক্রোফোন ব্যবহার করছে। সেটি বন্ধ করলে সূচক নিভে যাবে।</string>
     <string name="notif_wd_off_ask_title">ওয়্যারলেস ডিবাগিং বন্ধ হয়ে গেছে</string>
     <string name="notif_wd_off_ask_text">এটা কি আপনি করেছেন? বন্ধ থাকলে কল রেকর্ড নাও হতে পারে।</string>
     <string name="notif_wd_off_ask_yes">হ্যাঁ, বন্ধ থাকুক</string>
     <string name="notif_wd_off_ask_no">না, আবার চালু করুন</string>
+    <string name="risk_short_mic_own">কল ক্যাপচার এখনও চলছে</string>
+    <string name="risk_line_mic_own">মাইক্রোফোন সূচক জ্বলছে কারণ কলের পরেও CallVault-এর কল ক্যাপচার এখনও চলছে। পরীক্ষা আবার হবে, অথবা আবার পরীক্ষা করুন চাপুন।</string>
 </resources>

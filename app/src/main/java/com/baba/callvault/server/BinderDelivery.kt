@@ -52,10 +52,21 @@ internal object BinderDelivery {
      *
      * @return true if either path got a non-null reply Bundle from the provider's `call`.
      */
-    fun deliverBinderToApp(binder: IBinder, authority: String): Boolean =
+    fun deliverBinderToApp(binder: IBinder, authority: String, successorNonce: String? = null): Boolean =
         deliver(authority, METHOD_SEND_BINDER, Bundle().apply {
             putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
+            if (successorNonce != null) putString(RecorderBinderProvider.EXTRA_RESPAWN_NONCE, successorNonce)
         })
+
+    /**
+     * A successor's delivery (GitHub #92): true only when the app answered that it took this recorder. Anything else
+     * (refused, no answer) means the successor must exit.
+     */
+    fun deliverSuccessorBinder(binder: IBinder, authority: String, nonce: String): Boolean =
+        call(authority, METHOD_SEND_BINDER, Bundle().apply {
+            putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
+            putString(RecorderBinderProvider.EXTRA_RESPAWN_NONCE, nonce)
+        })?.getBoolean(RecorderBinderProvider.EXTRA_ACCEPTED, false) == true
 
     /**
      * Sends the binder again because the app's process started. Marked, so the app takes it only when it is the right

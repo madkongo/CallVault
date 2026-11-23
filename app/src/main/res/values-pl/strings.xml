@@ -1016,8 +1016,18 @@
     <string name="transcription_sim_info">Po każdej rozmowie transkrybuj wszystkie SIM albo jedną SIM. Resztę można transkrybować z listy. Nagrania nie są usuwane.</string>
     <string name="transcription_sim_label">Transkrybuj automatycznie</string>
     <string name="sim_choice_unavailable">Zapisana SIM (nie ma jej w tym telefonie)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">Mikrofon jest używany przez inny proces</string>
+    <string name="risk_line_mic_held">Wskaźnik mikrofonu świeci, bo mikrofon używa inny proces na tym telefonie, a nie CallVault. Zatrzymanie tego procesu go wyłączy.</string>
+    <string name="risk_short_mic_restart">Nie udało się wyłączyć wskaźnika mikrofonu</string>
+    <string name="risk_line_mic_restart">Wskaźnik mikrofonu nadal świeci. Rejestrator CallVault próbował uruchomić się ponownie, aby go wyłączyć, ale się nie udało. Nadal działa, a sprawdzenie zostanie powtórzone.</string>
+    <string name="risk_fix_mic_check">Sprawdź ponownie</string>
+    <string name="notif_mic_held_title">Inny proces używa mikrofonu</string>
+    <string name="notif_mic_held_text">Wskaźnik mikrofonu świeci i nie jest to wina CallVault: mikrofon używa inny proces na tym telefonie. Zatrzymanie go wyłączy wskaźnik.</string>
     <string name="notif_wd_off_ask_title">Debugowanie bezprzewodowe zostało wyłączone</string>
     <string name="notif_wd_off_ask_text">Czy to ty? Gdy jest wyłączone, rozmowy mogą nie być nagrywane.</string>
     <string name="notif_wd_off_ask_yes">Tak, zostaw wyłączone</string>
     <string name="notif_wd_off_ask_no">Nie, włącz ponownie</string>
+    <string name="risk_short_mic_own">Przechwytywanie rozmowy nadal działa</string>
+    <string name="risk_line_mic_own">Wskaźnik mikrofonu świeci, bo przechwytywanie rozmowy CallVault nadal działa po rozmowie. Sprawdzenie zostanie powtórzone, albo stuknij Sprawdź ponownie.</string>
 </resources>

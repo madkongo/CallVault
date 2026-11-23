@@ -1011,8 +1011,18 @@
     <string name="transcription_sim_info">Después de cada llamada, transcribir todas las SIM o una SIM. Lo demás se puede transcribir desde la lista. Nunca se borra una grabación.</string>
     <string name="transcription_sim_label">Transcribir automáticamente</string>
     <string name="sim_choice_unavailable">SIM guardada (no está en este teléfono)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">El micrófono está en uso por otro proceso</string>
+    <string name="risk_line_mic_held">El indicador del micrófono está encendido porque otro proceso de este teléfono usa el micrófono, no CallVault. Detener ese proceso lo apaga.</string>
+    <string name="risk_short_mic_restart">No se pudo apagar el indicador del micrófono</string>
+    <string name="risk_line_mic_restart">El indicador del micrófono sigue encendido. El grabador de CallVault intentó reiniciarse para apagarlo y no lo logró. Sigue funcionando y la comprobación se repetirá.</string>
+    <string name="risk_fix_mic_check">Comprobar de nuevo</string>
+    <string name="notif_mic_held_title">Otro proceso está usando el micrófono</string>
+    <string name="notif_mic_held_text">El indicador del micrófono está encendido y CallVault no es la causa: otro proceso de este teléfono usa el micrófono. Detenerlo apaga el indicador.</string>
     <string name="notif_wd_off_ask_title">Se desactivó la depuración inalámbrica</string>
     <string name="notif_wd_off_ask_text">¿Fuiste tú? Mientras esté desactivada, es posible que las llamadas no se graben.</string>
     <string name="notif_wd_off_ask_yes">Sí, dejarla desactivada</string>
     <string name="notif_wd_off_ask_no">No, volver a activarla</string>
+    <string name="risk_short_mic_own">La captura de la llamada sigue activa</string>
+    <string name="risk_line_mic_own">El indicador del micrófono está encendido porque la captura de llamada de CallVault sigue activa tras la llamada. La comprobación se repetirá, o toque Comprobar de nuevo.</string>
 </resources>

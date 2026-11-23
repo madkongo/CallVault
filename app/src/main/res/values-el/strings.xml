@@ -1164,8 +1164,18 @@
     <string name="transcription_sim_info">Μετά από κάθε κλήση, μεταγραφή όλων των SIM ή μίας SIM. Τα υπόλοιπα μεταγράφονται από τη λίστα. Δεν διαγράφει εγγραφές.</string>
     <string name="transcription_sim_label">Αυτόματη μεταγραφή</string>
     <string name="sim_choice_unavailable">Αποθηκευμένη SIM (δεν είναι σε αυτό το τηλέφωνο)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">Το μικρόφωνο χρησιμοποιείται από άλλη διεργασία</string>
+    <string name="risk_line_mic_held">Η ένδειξη μικροφώνου είναι αναμμένη επειδή μια άλλη διεργασία σε αυτό το τηλέφωνο χρησιμοποιεί το μικρόφωνο, όχι το CallVault. Αν σταματήσει αυτή η διεργασία, η ένδειξη σβήνει.</string>
+    <string name="risk_short_mic_restart">Δεν ήταν δυνατό να σβήσει η ένδειξη μικροφώνου</string>
+    <string name="risk_line_mic_restart">Η ένδειξη μικροφώνου είναι ακόμη αναμμένη. Ο καταγραφέας του CallVault προσπάθησε να επανεκκινηθεί για να τη σβήσει, αλλά δεν τα κατάφερε. Συνεχίζει να λειτουργεί και ο έλεγχος θα επαναληφθεί.</string>
+    <string name="risk_fix_mic_check">Έλεγχος ξανά</string>
+    <string name="notif_mic_held_title">Μια άλλη διεργασία χρησιμοποιεί το μικρόφωνο</string>
+    <string name="notif_mic_held_text">Η ένδειξη μικροφώνου είναι αναμμένη και η αιτία δεν είναι το CallVault: μια άλλη διεργασία σε αυτό το τηλέφωνο χρησιμοποιεί το μικρόφωνο. Αν σταματήσει, η ένδειξη σβήνει.</string>
     <string name="notif_wd_off_ask_title">Η ασύρματη αποσφαλμάτωση απενεργοποιήθηκε</string>
     <string name="notif_wd_off_ask_text">Το κάνατε εσείς; Όσο είναι απενεργοποιημένη, οι κλήσεις ίσως δεν καταγράφονται.</string>
     <string name="notif_wd_off_ask_yes">Ναι, να μείνει απενεργοποιημένη</string>
     <string name="notif_wd_off_ask_no">Όχι, ενεργοποίησέ την ξανά</string>
+    <string name="risk_short_mic_own">Η καταγραφή της κλήσης εξακολουθεί να τρέχει</string>
+    <string name="risk_line_mic_own">Η ένδειξη μικροφώνου είναι αναμμένη επειδή η καταγραφή κλήσης του CallVault εξακολουθεί να τρέχει μετά την κλήση. Ο έλεγχος θα επαναληφθεί ή πατήστε Έλεγχος ξανά.</string>
 </resources>

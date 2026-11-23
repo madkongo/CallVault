@@ -1008,8 +1008,18 @@
     <string name="transcription_sim_info">Sau mỗi cuộc gọi, chép lời mọi SIM hoặc một SIM. Phần còn lại chép từ danh sách. Không xóa bản ghi.</string>
     <string name="transcription_sim_label">Chép lời tự động</string>
     <string name="sim_choice_unavailable">SIM đã lưu (không có trong máy này)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">Micro đang được một tiến trình khác sử dụng</string>
+    <string name="risk_line_mic_held">Chỉ báo micro đang bật vì một tiến trình khác trên điện thoại này đang dùng micro, không phải CallVault. Dừng tiến trình đó sẽ tắt chỉ báo.</string>
+    <string name="risk_short_mic_restart">Không thể tắt chỉ báo micro</string>
+    <string name="risk_line_mic_restart">Chỉ báo micro vẫn đang bật. Trình ghi âm của CallVault đã thử khởi động lại để tắt nó nhưng không được. Nó vẫn chạy và việc kiểm tra sẽ được lặp lại.</string>
+    <string name="risk_fix_mic_check">Kiểm tra lại</string>
+    <string name="notif_mic_held_title">Một tiến trình khác đang dùng micro</string>
+    <string name="notif_mic_held_text">Chỉ báo micro đang bật và nguyên nhân không phải CallVault: một tiến trình khác trên điện thoại này đang dùng micro. Dừng nó sẽ tắt chỉ báo.</string>
     <string name="notif_wd_off_ask_title">Gỡ lỗi không dây đã bị tắt</string>
     <string name="notif_wd_off_ask_text">Có phải bạn đã tắt không? Khi tính năng này tắt, cuộc gọi có thể không được ghi âm.</string>
     <string name="notif_wd_off_ask_yes">Đúng, giữ nguyên tắt</string>
     <string name="notif_wd_off_ask_no">Không, bật lại</string>
+    <string name="risk_short_mic_own">Việc thu cuộc gọi vẫn đang chạy</string>
+    <string name="risk_line_mic_own">Chỉ báo micro đang bật vì việc thu cuộc gọi của CallVault vẫn chạy sau cuộc gọi. Việc kiểm tra sẽ được lặp lại, hoặc chạm Kiểm tra lại.</string>
 </resources>

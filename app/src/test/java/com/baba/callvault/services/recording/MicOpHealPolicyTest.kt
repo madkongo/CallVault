@@ -10,8 +10,6 @@ package com.baba.callvault.services.recording
 
 import com.baba.callvault.services.recording.MicOpHealPolicy.Decision
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -29,10 +27,9 @@ class MicOpHealPolicyTest {
     private fun decide(
         shellMicOpsHeld: Int = 1,
         callOrRecordingActive: Boolean = false,
-        canRelaunch: Boolean = true,
         lastHealAtMs: Long? = null,
         nowMs: Long = 100 * minute,
-    ) = MicOpHealPolicy.decide(shellMicOpsHeld, callOrRecordingActive, canRelaunch, lastHealAtMs, nowMs)
+    ) = MicOpHealPolicy.decide(shellMicOpsHeld, callOrRecordingActive, lastHealAtMs, nowMs)
 
     @Test
     fun a_stuck_op_after_the_call_is_healed() {
@@ -56,16 +53,6 @@ class MicOpHealPolicyTest {
         // Shizuku mode is no longer left out: its recorder is CallVault's own service (2026-11-07).
         assertEquals(true, MicOpHealPolicy.canRelaunchShizuku(shizukuReady = true))
         assertEquals(false, MicOpHealPolicy.canRelaunchShizuku(shizukuReady = false))
-        assertEquals(Decision.NO_WAY_BACK, decide(canRelaunch = MicOpHealPolicy.canRelaunchShizuku(shizukuReady = false)))
-    }
-
-    /**
-     * A dot is alarming but costs no audio; a daemon that cannot come back costs the next call. On a phone with no
-     * endpoint to relaunch through — the tester's has WRITE_SECURE_SETTINGS off — the dot stays.
-     */
-    @Test
-    fun not_when_the_daemon_could_not_be_brought_back() {
-        assertEquals(Decision.NO_WAY_BACK, decide(canRelaunch = false))
     }
 
     /**
@@ -77,24 +64,5 @@ class MicOpHealPolicyTest {
         val now = 100 * minute
         assertEquals(Decision.COOLING_DOWN, decide(lastHealAtMs = now - 2 * minute, nowMs = now))
         assertEquals(Decision.HEAL, decide(lastHealAtMs = now - MicOpHealPolicy.COOLDOWN_MS - 1, nowMs = now))
-    }
-
-    /** Mirrors [DaemonRecoveryPolicy]'s idea of an endpoint, plus the grant that lets the app switch WD back on. */
-    @Test
-    fun a_relaunch_needs_an_endpoint_and_a_network_the_launcher_will_use() {
-        fun can(wd: Boolean = false, usb: Boolean = false, loopback: Boolean = false, wss: Boolean = false, offline: Boolean = false, wifi: Boolean = true) =
-            MicOpHealPolicy.canRelaunch(
-                wdEnabled = wd, usbDebuggingEnabled = usb, loopbackArmed = loopback,
-                hasWriteSecureSettings = wss, offlineEnabled = offline, wifiConnected = wifi,
-            )
-
-        assertTrue("Wireless debugging is an endpoint", can(wd = true))
-        assertTrue("an armed loopback with adbd up is an endpoint", can(usb = true, loopback = true, offline = true, wifi = false))
-        assertTrue("the grant can switch Wireless debugging back on", can(wss = true, wifi = true))
-
-        assertFalse("an armed loopback with adbd down is not dialable", can(loopback = true, offline = true))
-        assertFalse("nothing to dial and no grant: the tester's phone unless loopback is armed", can(usb = true, offline = true))
-        assertFalse("the grant is no use without Wi-Fi for Wireless debugging", can(usb = true, wss = true, offline = true, wifi = false))
-        assertFalse("off Wi-Fi the keep-alive only relaunches with offline recording on", can(wd = true, usb = true, loopback = true, wss = true, offline = false, wifi = false))
     }
 }

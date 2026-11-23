@@ -353,6 +353,8 @@ class AppPreferences(context: Context) {
      * Add new keys here when adding new settings.
      */
     enum class Key(val id: String) {
+        /** What the stuck-microphone heal last failed at, see MicHealProblem.encode. */
+        MIC_HEAL_PROBLEM("mic_heal_problem"),
         // --- Onboarding & Legal ---
         DISCLAIMER_ACCEPTED("disclaimer_accepted"),
         WIZARD_COMPLETED("wizard_completed"),
@@ -770,6 +772,14 @@ class AppPreferences(context: Context) {
      * record with no Wi-Fi.
      */
     fun isOfflineRecordingEnabled() = getBoolean(Key.OFFLINE_RECORDING_ENABLED, false)
+
+    /** The stuck-microphone heal's last failure ([com.baba.callvault.services.recording.MicHealProblem.encode]); null when none. */
+    fun getMicHealProblem(): String? = getString(Key.MIC_HEAL_PROBLEM)
+
+    /** Written with commit(): a process kill right after a failed heal must not lose what the user is to be shown. Call off the main thread. */
+    fun setMicHealProblem(value: String?) = prefs.edit(commit = true) {
+        if (value.isNullOrEmpty()) remove(Key.MIC_HEAL_PROBLEM.id) else putString(Key.MIC_HEAL_PROBLEM.id, value)
+    }
 
     /** Sets the offline-recording (loopback) opt-in flag. */
     fun setOfflineRecordingEnabled(enabled: Boolean) = setBoolean(Key.OFFLINE_RECORDING_ENABLED, enabled)

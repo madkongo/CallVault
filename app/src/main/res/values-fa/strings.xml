@@ -1103,8 +1103,18 @@
     <string name="transcription_sim_info">پس از هر تماس، همه سیم‌کارت‌ها یا یک سیم‌کارت رونویسی شود. بقیه را از فهرست می‌توان رونویسی کرد. هیچ ضبطی حذف نمی‌شود.</string>
     <string name="transcription_sim_label">رونویسی خودکار</string>
     <string name="sim_choice_unavailable">سیم‌کارت ذخیره‌شده (در این گوشی نیست)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">میکروفون توسط فرایند دیگری استفاده می‌شود</string>
+    <string name="risk_line_mic_held">نشانگر میکروفون روشن است چون فرایند دیگری در این تلفن از میکروفون استفاده می‌کند، نه CallVault. متوقف کردن آن فرایند نشانگر را خاموش می‌کند.</string>
+    <string name="risk_short_mic_restart">نشانگر میکروفون خاموش نشد</string>
+    <string name="risk_line_mic_restart">نشانگر میکروفون هنوز روشن است. ضبط‌کننده CallVault برای خاموش کردن آن سعی کرد دوباره راه‌اندازی شود و موفق نشد. همچنان کار می‌کند و بررسی تکرار می‌شود.</string>
+    <string name="risk_fix_mic_check">بررسی دوباره</string>
+    <string name="notif_mic_held_title">فرایند دیگری از میکروفون استفاده می‌کند</string>
+    <string name="notif_mic_held_text">نشانگر میکروفون روشن است و علت آن CallVault نیست: فرایند دیگری در این تلفن از میکروفون استفاده می‌کند. متوقف کردن آن نشانگر را خاموش می‌کند.</string>
     <string name="notif_wd_off_ask_title">اشکال‌زدایی بی‌سیم خاموش شد</string>
     <string name="notif_wd_off_ask_text">این کار را شما کردید؟ تا وقتی خاموش است، ممکن است تماس‌ها ضبط نشوند.</string>
     <string name="notif_wd_off_ask_yes">بله، خاموش بماند</string>
     <string name="notif_wd_off_ask_no">نه، دوباره روشن شود</string>
+    <string name="risk_short_mic_own">ضبط تماس هنوز در حال اجراست</string>
+    <string name="risk_line_mic_own">نشانگر میکروفون روشن است چون ضبط تماس CallVault پس از تماس هنوز در حال اجراست. بررسی تکرار می‌شود یا روی بررسی دوباره بزنید.</string>
 </resources>

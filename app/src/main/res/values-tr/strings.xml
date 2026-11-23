@@ -1106,8 +1106,18 @@
     <string name="transcription_sim_info">Her aramadan sonra tüm SIM\'leri veya tek bir SIM\'i yazıya dök. Otomatik yazıya dökülmeyenler listeden yazıya dökülebilir. Hiçbir kayıt silinmez.</string>
     <string name="transcription_sim_label">Otomatik yazıya dök</string>
     <string name="sim_choice_unavailable">Kayıtlı SIM (bu telefonda yok)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">Mikrofon başka bir işlem tarafından kullanılıyor</string>
+    <string name="risk_line_mic_held">Mikrofon göstergesi açık, çünkü bu telefondaki başka bir işlem mikrofonu kullanıyor, CallVault değil. Bu işlemi durdurmak göstergeyi kapatır.</string>
+    <string name="risk_short_mic_restart">Mikrofon göstergesi kapatılamadı</string>
+    <string name="risk_line_mic_restart">Mikrofon göstergesi hâlâ açık. CallVault kaydedicisi göstergeyi kapatmak için yeniden başlamayı denedi ama başaramadı. Çalışmaya devam ediyor ve kontrol tekrarlanacak.</string>
+    <string name="risk_fix_mic_check">Tekrar kontrol et</string>
+    <string name="notif_mic_held_title">Başka bir işlem mikrofonu kullanıyor</string>
+    <string name="notif_mic_held_text">Mikrofon göstergesi açık ve nedeni CallVault değil: bu telefondaki başka bir işlem mikrofonu kullanıyor. Onu durdurmak göstergeyi kapatır.</string>
     <string name="notif_wd_off_ask_title">Kablosuz hata ayıklama kapatıldı</string>
     <string name="notif_wd_off_ask_text">Bunu siz mi yaptınız? Kapalıyken görüşmeler kaydedilmeyebilir.</string>
     <string name="notif_wd_off_ask_yes">Evet, kapalı kalsın</string>
     <string name="notif_wd_off_ask_no">Hayır, yeniden aç</string>
+    <string name="risk_short_mic_own">Çağrı yakalama hâlâ çalışıyor</string>
+    <string name="risk_line_mic_own">Mikrofon göstergesi açık, çünkü CallVault çağrı yakalaması çağrıdan sonra hâlâ çalışıyor. Kontrol tekrarlanacak veya Tekrar kontrol et düğmesine dokunun.</string>
 </resources>

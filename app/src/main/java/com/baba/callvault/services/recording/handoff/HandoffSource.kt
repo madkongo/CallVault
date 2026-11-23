@@ -132,6 +132,7 @@ object HandoffSource {
             }
         } else AppLogger.i(T, "deliver: handing the track over STOPPED — the app will start it (Track A)")
         heldRecord = record
+        heldSinceMs = android.os.SystemClock.elapsedRealtime()
         heldAuditId = CaptureAudit.opened("handoff held record (source=$sourceCliKey, ch=$channelCount, rate=$rate)")
 
         // The native android::AudioRecord* lives in an obfuscation-proof-but-unnamed long field; pick the
@@ -172,6 +173,23 @@ object HandoffSource {
         AppLogger.i(T, "deliver: BinderDelivery.deliverHandoffToApp ok=$ok")
         ok
     }.onFailure { AppLogger.e(T, "deliverToApp failed: ${it.message}", it) }.getOrDefault(false)
+
+    /** True while the daemon holds a handoff record (a call's capture, or one armed ahead of it). */
+    fun isHolding(): Boolean = heldRecord != null
+
+    /** When [heldRecord] was set, for the log. */
+    @Volatile private var heldSinceMs: Long = 0L
+
+    /**
+     * Releases the held record when there is one and says what was released and for how long it had been held; null when
+     * none was held. For the stuck-microphone heal, which runs only with no call and no recording (GitHub #92).
+     */
+    fun releaseHeldDescribed(nowMs: Long = android.os.SystemClock.elapsedRealtime()): String? {
+        if (heldRecord == null) return null
+        val age = if (heldSinceMs > 0) "${(nowMs - heldSinceMs) / 1000} s" else "an unknown time"
+        releaseHeld()
+        return "held handoff record (held for $age)"
+    }
 
     /**
      * Releases the daemon's own reference to the handed-off track. The app owns the capture after a
