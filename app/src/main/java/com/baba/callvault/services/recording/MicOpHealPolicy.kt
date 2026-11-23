@@ -28,7 +28,7 @@ object MicOpHealPolicy {
     const val COOLDOWN_MS: Long = 10 * 60_000L
 
     enum class Decision {
-        /** Replace the daemon. */
+        /** Try to clear it; see [nextStep] for the order. */
         HEAL,
 
         /** The indicator is not stuck. */
@@ -40,22 +40,79 @@ object MicOpHealPolicy {
         /** Healed recently; see [COOLDOWN_MS]. */
         COOLING_DOWN,
 
-        /** No way to relaunch the daemon if it is ended, so the next call would not record. The dot is the lesser harm. */
-        NO_WAY_BACK,
+    }
+
+    /** The things the heal can do, in the order [nextStep] tries them. */
+    enum class Step {
+        /** Ask the recorder to stop and release every capture it opened; nothing is ended, no way back needed. */
+        RELEASE_IN_PLACE,
+
+        /** Standalone: the recorder starts its own successor with no ADB; the old one is cleared when it arrives. */
+        SELF_RESPAWN,
+
+        /** Shizuku mode: retire the Shizuku-hosted recorder and start a fresh one. */
+        SHIZUKU_REPLACE,
+
+        /** Standalone, only when [SELF_RESPAWN] is not available: end the daemon and let the keep-alive relaunch it. */
+        DESTROY_AND_KEEP_ALIVE,
+
+        /** Nothing more can be tried: say why. */
+        GIVE_UP,
     }
 
     /**
-     * A heal that was refused only for lack of a way back stays pending: the way back can appear later (Wi-Fi joins,
-     * Wireless debugging goes on, the screen comes on) and the dot is still there. Any other decision settles the check.
-     * Before this the check ran once, 8 s after the call, and a phone with no Wi-Fi then kept the stuck dot for good
-     * (Pixel 8, Android 17).
+     * What to try next. Releasing in place always goes first, since it ends nothing. If the op survives it:
+     *  - another process of the recorder's uid holds it (standalone): ending ours cannot help, give up and say so;
+     *  - Shizuku mode: the existing replace path, when Shizuku runs;
+     *  - standalone: the recorder respawns itself (no ADB), and only when it cannot (an older daemon without the call)
+     *    is it ended for the keep-alive to relaunch, and then only if the keep-alive could.
+     * Each step is tried once.
      */
-    fun staysPending(decision: Decision): Boolean = decision == Decision.NO_WAY_BACK
+    fun nextStep(
+        shizuku: Boolean,
+        tried: Set<Step>,
+        cause: com.baba.callvault.server.StuckCause?,
+        respawnAvailable: Boolean,
+        canRelaunch: Boolean,
+    ): Step = when {
+        Step.RELEASE_IN_PLACE !in tried -> Step.RELEASE_IN_PLACE
+        shizuku -> if (Step.SHIZUKU_REPLACE !in tried && canRelaunch) Step.SHIZUKU_REPLACE else Step.GIVE_UP
+        cause == com.baba.callvault.server.StuckCause.OTHER_SHELL -> Step.GIVE_UP
+        respawnAvailable -> if (Step.SELF_RESPAWN !in tried) Step.SELF_RESPAWN else Step.GIVE_UP
+        canRelaunch && Step.DESTROY_AND_KEEP_ALIVE !in tried -> Step.DESTROY_AND_KEEP_ALIVE
+        else -> Step.GIVE_UP
+    }
+
+    /** Why the heal stopped without clearing the indicator; each has its own message ([userMessage]). */
+    enum class FailureKind { OTHER_SHELL_PROCESS, SUCCESSOR_DID_NOT_START, SHIZUKU_NOT_RUNNING, NO_WAY_TO_RESTART, STILL_HELD_AFTER_REPLACE, MIC_OP_UNREADABLE }
+
+    /** The sentence for the user (and the always-on log) naming the cause. [detail] is a pid list or a reason. */
+    fun userMessage(kind: FailureKind, detail: String): String = when (kind) {
+        FailureKind.OTHER_SHELL_PROCESS ->
+            "The microphone indicator is on because another process on this phone (not CallVault's recorder: $detail) holds the microphone. Stopping that process clears it."
+        FailureKind.SUCCESSOR_DID_NOT_START ->
+            "The microphone indicator is still on: CallVault's recorder tried to restart itself to clear it, but the new recorder did not start ($detail). The current recorder keeps running and the check repeats."
+        FailureKind.SHIZUKU_NOT_RUNNING ->
+            "The microphone indicator is still on: CallVault would restart its Shizuku recorder to clear it, but Shizuku is not running ($detail). Start Shizuku and the check repeats."
+        FailureKind.NO_WAY_TO_RESTART ->
+            "The microphone indicator is still on: this recorder cannot restart itself and CallVault has no way to start it again right now ($detail). The check repeats when Wi-Fi joins or the screen comes on."
+        FailureKind.STILL_HELD_AFTER_REPLACE ->
+            "The microphone indicator is still on after CallVault's recorder was restarted ($detail), so something else is holding the microphone."
+        FailureKind.MIC_OP_UNREADABLE ->
+            "CallVault could not read whether the microphone indicator is still held ($detail), so it stopped trying."
+    }
+
+    /**
+     * Whether a failed heal is looked at again when Wi-Fi joins, Wireless debugging goes on or the screen comes on. Not
+     * when another process holds the microphone: nothing we do or wait for changes that.
+     */
+    fun staysPending(kind: FailureKind): Boolean =
+        kind != FailureKind.OTHER_SHELL_PROCESS && kind != FailureKind.STILL_HELD_AFTER_REPLACE
 
     /** Which events re-run a pending check. */
     enum class Trigger { WIFI_JOINED, WIRELESS_DEBUGGING_ON, SCREEN_ON }
 
-    /** The pending check, and nothing else: set when a heal was refused for [Decision.NO_WAY_BACK], taken by the next trigger. */
+    /** The pending check, and nothing else: set when a heal failed for a reason waiting can change ([staysPending]), taken by the next trigger. */
     class Pending {
         @Volatile private var what: String? = null
 
@@ -73,14 +130,12 @@ object MicOpHealPolicy {
     fun decide(
         shellMicOpsHeld: Int,
         callOrRecordingActive: Boolean,
-        canRelaunch: Boolean,
         lastHealAtMs: Long?,
         nowMs: Long,
     ): Decision = when {
         shellMicOpsHeld <= 0 -> Decision.NOTHING_HELD
         callOrRecordingActive -> Decision.CALL_ACTIVE
         lastHealAtMs != null && nowMs - lastHealAtMs < COOLDOWN_MS -> Decision.COOLING_DOWN
-        !canRelaunch -> Decision.NO_WAY_BACK
         else -> Decision.HEAL
     }
 

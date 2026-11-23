@@ -17,22 +17,22 @@ import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.services.recording.MicOpHealPolicy.Decision
+import com.baba.callvault.server.StrayReleaseReport
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.diagnostics.MicOpReport
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Clears a microphone indicator left stuck after a call, by replacing the recorder daemon.
+ * Clears a microphone indicator left stuck after a call, and keeps the recorder up while doing it (owner decision
+ * 2026-11-23, GitHub #92): leaving the mic stuck and ending the recorder with no way back are both unacceptable.
  *
- * When AudioFlinger invalidates a capture mid-call (`CBLK_INVALID`), the recording is rebuilt and comes out whole, but
- * the shell uid's RECORD_AUDIO op from the invalidated capture keeps running: the green dot stays on with nothing
- * recording. rc14 stopped and released that track and Android accepted the stop — the op survived anyway (tester's
- * OnePlus 13, 2026-09-11; see `docs/dev-notes/2026-09-05-stuck-mic-case-file.md`). What always clears it is the daemon
- * process ending, which is what every app update has shown.
- *
- * So after a call ends this looks, and if the op is still running with nothing recording, it ends the daemon and lets
- * the keep-alive bring it straight back — the same path a daemon that dies on its own takes. The rules for when that is
- * safe live in [MicOpHealPolicy]; every step is logged under `CV:MicOpHeal` so a report shows exactly what happened.
+ * When AudioFlinger invalidates a capture mid-call (`CBLK_INVALID`), the shell uid's RECORD_AUDIO op from the
+ * invalidated capture keeps running after the call (see `docs/dev-notes/2026-09-05-stuck-mic-case-file.md`). After a
+ * call ends this looks, and if the op is still running with nothing recording, [MicOpHealRunner] works through
+ * [MicOpHealPolicy.nextStep]: release every capture in the recorder, then (standalone) have the recorder start its own
+ * successor with no ADB, or (Shizuku) the existing replace path. Every branch is written to the always-on log with the
+ * prefix `mic heal:`, so a report shows what happened with debug logging off.
  */
 object MicOpAutoHeal {
 
@@ -98,115 +98,122 @@ object MicOpAutoHeal {
         val shizuku = prefs.getPrivilegedMode().needsShizuku
         val held = recorderMicOps()
         if (held == null) {
-            AppLogger.i(TAG, "after $what: could not read the microphone app-op; leaving it")
+            record(context, "after $what: could not read the microphone app-op; leaving it")
             return
         }
 
-        var inputs = ""
         val decision = MicOpHealPolicy.decide(
             shellMicOpsHeld = held.size,
             callOrRecordingActive = callOrRecordingActive(context),
-            canRelaunch = if (shizuku) {
-                val ready = RecorderBackend.shizukuStatus(context) == ShizukuStatus.READY
-                inputs = "shizukuReady=$ready"
-                MicOpHealPolicy.canRelaunchShizuku(ready)
-            } else {
-                val i = relaunchInputs(context, prefs)
-                inputs = i.toString()
-                MicOpHealPolicy.canRelaunch(i.wd, i.usb, i.loopback, i.writeSecure, i.offline, i.wifi, i.tcpPortOpen)
-            },
             lastHealAtMs = lastHealAtMs,
             nowMs = SystemClock.elapsedRealtime(),
         )
-        AppLogger.i(
-            TAG,
+        record(
+            context,
             "after $what${if (shizuku) " (Shizuku)" else ""}: ${held.size} recorder microphone op(s) running" +
-                (if (held.isEmpty()) "" else " (since ${held.joinToString { it.startedAt }})") + " → $decision" +
-                // The inputs are logged when the way back is what refused, so the report says which of the six was missing.
-                (if (decision == Decision.NO_WAY_BACK) " [$inputs]" else ""),
+                (if (held.isEmpty()) "" else " (since ${held.joinToString { it.startedAt }})") + " → $decision",
         )
-        if (MicOpHealPolicy.staysPending(decision)) {
-            pending.set(what)
-            AppLogger.i(TAG, "keeping the check pending: it runs again when Wi-Fi joins, Wireless debugging goes on, or the screen comes on")
-        } else {
+        if (decision != Decision.HEAL) {
             pending.clear()
-        }
-        if (decision != Decision.HEAL) return
-
-        // Asked again at the last moment: a call can begin during the settle, and ending the daemon then would end it.
-        if (callOrRecordingActive(context)) {
-            AppLogger.i(TAG, "a call started before the heal; leaving the daemon alone")
             return
         }
-        if (shizuku) healShizuku(context, held) else heal(held)
+
+        // What the keep-alive could do if a daemon were ended: only used when the recorder cannot respawn itself (Shizuku
+        // mode, or an older daemon).
+        var inputs = ""
+        val canRelaunch = if (shizuku) {
+            val ready = RecorderBackend.shizukuStatus(context) == ShizukuStatus.READY
+            inputs = "shizukuReady=$ready"
+            MicOpHealPolicy.canRelaunchShizuku(ready)
+        } else {
+            val i = relaunchInputs(context, prefs)
+            inputs = i.toString()
+            MicOpHealPolicy.canRelaunch(i.wd, i.usb, i.loopback, i.writeSecure, i.offline, i.wifi, i.tcpPortOpen)
+        }
+        record(context, "microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])")
+
+        val result = MicOpHealRunner(RealPorts(context, shizuku)).run(shizuku, canRelaunch)
+        if (result.replacedProcess) lastHealAtMs = SystemClock.elapsedRealtime()
+        when (result.outcome) {
+            HealResult.Outcome.CLEARED -> {
+                pending.clear()
+                lastProblem.value = null
+                record(context, "the microphone indicator is clear (${result.clearedBy})")
+            }
+            HealResult.Outcome.CALL_STARTED -> {
+                pending.clear()
+                record(context, "a call started during the heal; stopped. The check runs again after that call")
+            }
+            HealResult.Outcome.FAILED -> {
+                lastProblem.value = result.message
+                record(context, "the microphone indicator could not be cleared: ${result.message}")
+                if (result.failure != null && MicOpHealPolicy.staysPending(result.failure)) {
+                    pending.set(what)
+                    record(context, "keeping the check pending: it runs again when Wi-Fi joins, Wireless debugging goes on, or the screen comes on")
+                } else {
+                    pending.clear()
+                }
+            }
+        }
     }
 
-    /**
-     * Shizuku mode: retire CallVault's Shizuku-hosted recorder (it refuses while recording) and start a fresh one,
-     * the same two steps an update takes. Started here rather than left to the keep-alive's own rebind on the binder's
-     * death, so the result can be checked and logged; the Shizuku lock makes the two take turns, and whichever comes
-     * second reuses the fresh recorder.
-     */
-    private fun healShizuku(context: Context, held: List<MicOpReport.HeldOp>) {
-        val service = RecorderConnection.service ?: run {
-            AppLogger.w(TAG, "the Shizuku recorder went away before the heal; nothing to replace")
-            return
+    /** The always-on log (it reaches a report with debug logging off): one line per branch, prefixed. */
+    private fun record(context: Context, line: String) = CallEndLog.record(context, "mic heal: $line")
+
+    /** The heal's steps over the live recorder binder and the app's own state. */
+    private class RealPorts(private val context: Context, private val shizuku: Boolean) : MicOpHealPorts {
+        override fun callActive(): Boolean = callOrRecordingActive(context)
+
+        override fun heldOps(): List<String>? = recorderMicOps()?.map { it.startedAt }
+
+        override fun releaseInPlace(): StrayReleaseReport? {
+            val service = RecorderConnection.service ?: return null
+            val line = runCatching { service.releaseStrayCaptures() }.getOrElse {
+                record(context, "releaseStrayCaptures failed: ${it.javaClass.simpleName}: ${it.message}")
+                return null
+            }
+            return StrayReleaseReport.decode(line)
         }
-        lastHealAtMs = SystemClock.elapsedRealtime()
-        AppLogger.w(
-            TAG,
-            "microphone indicator stuck with nothing recording (${held.joinToString { it.startedAt }}) — replacing the Shizuku recorder",
-        )
-        if (!RecorderBackend.retireShizukuService("the microphone stayed on after a call", host = service)) {
-            AppLogger.i(TAG, "the Shizuku recorder is recording; leaving it")
-            return
+
+        override fun respawn(): RespawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED, "not wired yet")
+
+        override fun shizukuReplace(): Boolean {
+            val service = RecorderConnection.service ?: run {
+                AppLogger.w(TAG, "the Shizuku recorder went away before the heal; nothing to replace")
+                return false
+            }
+            if (!RecorderBackend.retireShizukuService("the microphone stayed on after a call", host = service)) {
+                record(context, "the Shizuku recorder is recording; leaving it")
+                return false
+            }
+            if (!RecorderBackend.ensureRunning(context)) {
+                record(context, "the Shizuku recorder did not come back; the next start will try again")
+                return false
+            }
+            return true
         }
-        if (!RecorderBackend.ensureRunning(context)) {
-            AppLogger.e(TAG, "the Shizuku recorder did not come back; the next start will try again")
-            return
+
+        override fun destroyAndKeepAlive(): Boolean {
+            val service = RecorderConnection.service ?: return false
+            // destroy() exits the process, so the call may come back as a dead-object error; that is the expected outcome.
+            runCatching { service.destroy() }
+            if (!waitFor(EXIT_WAIT_MS) { !RecorderConnection.isConnected }) {
+                record(context, "the daemon did not exit within ${EXIT_WAIT_MS}ms; leaving it")
+                return false
+            }
+            // The keep-alive relaunches on the binder's death; this only waits to report the result.
+            if (!waitFor(RELAUNCH_WAIT_MS) { RecorderConnection.isConnected }) {
+                record(context, "the daemon is not back after ${RELAUNCH_WAIT_MS}ms — the keep-alive goes on retrying")
+                return false
+            }
+            return true
         }
-        reportAfter("Shizuku recorder replaced")
+
+        override fun log(line: String) = record(context, line)
     }
 
-    private fun heal(held: List<MicOpReport.HeldOp>) {
-        val service = RecorderConnection.service ?: run {
-            AppLogger.w(TAG, "the daemon went away before the heal; nothing to replace")
-            return
-        }
-        lastHealAtMs = SystemClock.elapsedRealtime()
-        AppLogger.w(
-            TAG,
-            "microphone indicator stuck with nothing recording (${held.joinToString { it.startedAt }}) — replacing the recorder daemon",
-        )
-
-        // destroy() exits the process, so the call may come back as a dead-object error; that is the expected outcome.
-        runCatching { service.destroy() }
-        if (!waitFor(EXIT_WAIT_MS) { !RecorderConnection.isConnected }) {
-            AppLogger.w(TAG, "the daemon did not exit within ${EXIT_WAIT_MS}ms; leaving it")
-            return
-        }
-        // The keep-alive relaunches on the binder's death; this only waits to report the result.
-        if (!waitFor(RELAUNCH_WAIT_MS) { RecorderConnection.isConnected }) {
-            AppLogger.e(TAG, "the daemon is not back after ${RELAUNCH_WAIT_MS}ms — the keep-alive goes on retrying")
-            return
-        }
-
-        reportAfter("daemon replaced")
-    }
-
-    private fun reportAfter(what: String) {
-        val after = recorderMicOps()
-        AppLogger.i(
-            TAG,
-            when {
-                after == null -> "$what; could not re-read the microphone app-op"
-                after.isEmpty() -> "$what; the microphone indicator is clear"
-                else -> "$what but ${after.size} recorder microphone op(s) still running " +
-                    "(since ${after.joinToString { it.startedAt }}) — held by something else; not retrying for " +
-                    "${MicOpHealPolicy.COOLDOWN_MS / 60_000} min"
-            },
-        )
-    }
+    /** The latest reason a heal could not clear the indicator, null after a clean heal. For a screen to show. */
+    val lastProblem = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     /**
      * The running microphone ops of the uid the recorder runs as, read through it, or null when they could not be

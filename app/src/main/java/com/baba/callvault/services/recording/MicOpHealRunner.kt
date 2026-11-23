@@ -1,0 +1,149 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+package com.baba.callvault.services.recording
+
+import com.baba.callvault.server.StrayReleaseReport
+import com.baba.callvault.server.StuckCause
+import com.baba.callvault.services.recording.MicOpHealPolicy.FailureKind
+import com.baba.callvault.services.recording.MicOpHealPolicy.Step
+
+/** What the runner needs from the outside world; [MicOpAutoHeal] implements it over the recorder binder. */
+internal interface MicOpHealPorts {
+    /** A call is in progress, ringing or being recorded (app calls included). */
+    fun callActive(): Boolean
+
+    /** The recorder uid's running microphone ops, readable; null when they could not be read. */
+    fun heldOps(): List<String>?
+
+    /** Releases captures in the recorder; null when the recorder has no such call or it failed. */
+    fun releaseInPlace(): StrayReleaseReport?
+
+    /** Starts a successor recorder and waits for it. */
+    fun respawn(): RespawnOutcome
+
+    /** Shizuku: retires and restarts the recorder; true when a fresh one is up. */
+    fun shizukuReplace(): Boolean
+
+    /** Standalone fallback: ends the daemon and waits for the keep-alive to bring one back; true when it is back. */
+    fun destroyAndKeepAlive(): Boolean
+
+    /** Writes one line to the always-on log. */
+    fun log(line: String)
+}
+
+/** How a successor respawn went. */
+data class RespawnOutcome(val kind: Kind, val detail: String = "") {
+    enum class Kind { ARRIVED, UNSUPPORTED, REFUSED, TIMED_OUT }
+}
+
+/** How a heal ended. [replacedProcess]: a recorder process was really ended and replaced (starts the cooldown). */
+data class HealResult(
+    val outcome: Outcome,
+    val clearedBy: Step? = null,
+    val failure: FailureKind? = null,
+    val message: String? = null,
+    val replacedProcess: Boolean = false,
+) {
+    enum class Outcome { CLEARED, CALL_STARTED, FAILED }
+}
+
+/** Runs the steps of [MicOpHealPolicy.nextStep] against [MicOpHealPorts], re-checking for a call before each one. */
+internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
+
+    fun run(shizuku: Boolean, canRelaunch: Boolean): HealResult {
+        val tried = mutableSetOf<Step>()
+        var cause: StuckCause? = null
+        var report: StrayReleaseReport? = null
+        var respawnAvailable = !shizuku
+        var replaced = false
+        var lastDetail = ""
+
+        while (true) {
+            // Asked before every step: a call can begin at any moment, and ending the recorder then would end it.
+            if (ports.callActive()) {
+                ports.log("a call is active; not touching the recorder")
+                return HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced)
+            }
+            val step = MicOpHealPolicy.nextStep(shizuku, tried, cause, respawnAvailable, canRelaunch)
+            ports.log("next step: $step")
+            if (step == Step.GIVE_UP) return giveUp(shizuku, canRelaunch, tried, cause, report, respawnAvailable, replaced, lastDetail)
+            tried += step
+
+            when (step) {
+                Step.RELEASE_IN_PLACE -> {
+                    report = ports.releaseInPlace()
+                    if (report == null) {
+                        ports.log("release in place: the recorder has no such call or it failed; going on")
+                        cause = StuckCause.UNKNOWN
+                    } else {
+                        ports.log("release in place: ${report.describe()} → cause ${report.cause()}")
+                        if (report.refusedBecause != null) return HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced)
+                        cause = report.cause()
+                    }
+                }
+                Step.SELF_RESPAWN -> {
+                    val out = ports.respawn()
+                    ports.log("respawn: ${out.kind} ${out.detail}")
+                    when (out.kind) {
+                        RespawnOutcome.Kind.UNSUPPORTED -> { respawnAvailable = false; continue }
+                        RespawnOutcome.Kind.REFUSED, RespawnOutcome.Kind.TIMED_OUT ->
+                            return failed(FailureKind.SUCCESSOR_DID_NOT_START, "${out.kind.name.lowercase().replace('_', ' ')}: ${out.detail}", replaced)
+                        RespawnOutcome.Kind.ARRIVED -> { replaced = true; lastDetail = out.detail }
+                    }
+                }
+                Step.SHIZUKU_REPLACE -> {
+                    if (!ports.shizukuReplace()) {
+                        return failed(FailureKind.SHIZUKU_NOT_RUNNING, "the Shizuku recorder could not be replaced (it is recording, or the new one did not come back)", replaced)
+                    }
+                    replaced = true
+                }
+                Step.DESTROY_AND_KEEP_ALIVE -> {
+                    if (!ports.destroyAndKeepAlive()) {
+                        return failed(FailureKind.NO_WAY_TO_RESTART, "the daemon was ended but did not come back in time", replaced)
+                    }
+                    replaced = true
+                }
+                Step.GIVE_UP -> Unit
+            }
+
+            val held = ports.heldOps()
+            ports.log("after $step: ${held?.let { if (it.isEmpty()) "the microphone op is clear" else "${it.size} microphone op(s) still running (since ${it.joinToString()})" } ?: "the microphone op could not be read"}")
+            if (held == null) return failed(FailureKind.MIC_OP_UNREADABLE, "after $step", replaced)
+            if (held.isEmpty()) return HealResult(HealResult.Outcome.CLEARED, clearedBy = step, replacedProcess = replaced)
+        }
+    }
+
+    private fun giveUp(
+        shizuku: Boolean,
+        canRelaunch: Boolean,
+        tried: Set<Step>,
+        cause: StuckCause?,
+        report: StrayReleaseReport?,
+        respawnAvailable: Boolean,
+        replaced: Boolean,
+        detail: String,
+    ): HealResult = when {
+        shizuku && Step.SHIZUKU_REPLACE in tried -> failed(FailureKind.STILL_HELD_AFTER_REPLACE, "the Shizuku recorder was replaced", replaced)
+        shizuku -> failed(FailureKind.SHIZUKU_NOT_RUNNING, "Shizuku is not running", replaced)
+        cause == StuckCause.OTHER_SHELL -> failed(FailureKind.OTHER_SHELL_PROCESS, otherShellPids(report), replaced)
+        !respawnAvailable && !canRelaunch && Step.DESTROY_AND_KEEP_ALIVE !in tried ->
+            failed(FailureKind.NO_WAY_TO_RESTART, "this recorder has no restart call and the keep-alive has no way to relaunch it", replaced)
+        Step.SELF_RESPAWN in tried || Step.DESTROY_AND_KEEP_ALIVE in tried ->
+            failed(FailureKind.STILL_HELD_AFTER_REPLACE, "the recorder process was replaced${if (detail.isEmpty()) "" else " ($detail)"}", replaced)
+        else -> failed(FailureKind.NO_WAY_TO_RESTART, "no step left", replaced)
+    }
+
+    private fun otherShellPids(report: StrayReleaseReport?): String {
+        val others = report?.after.orEmpty().filter { it.uid == report?.hostUid && it.pid != report?.hostPid }
+        if (others.isEmpty()) return "process not identified"
+        return others.joinToString { "pid ${it.pid ?: "unknown"} (audio session ${it.sessionId})" }
+    }
+
+    private fun failed(kind: FailureKind, detail: String, replaced: Boolean): HealResult =
+        HealResult(HealResult.Outcome.FAILED, failure = kind, message = MicOpHealPolicy.userMessage(kind, detail), replacedProcess = replaced)
+}

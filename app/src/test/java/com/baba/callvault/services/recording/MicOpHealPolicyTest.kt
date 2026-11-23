@@ -29,10 +29,9 @@ class MicOpHealPolicyTest {
     private fun decide(
         shellMicOpsHeld: Int = 1,
         callOrRecordingActive: Boolean = false,
-        canRelaunch: Boolean = true,
         lastHealAtMs: Long? = null,
         nowMs: Long = 100 * minute,
-    ) = MicOpHealPolicy.decide(shellMicOpsHeld, callOrRecordingActive, canRelaunch, lastHealAtMs, nowMs)
+    ) = MicOpHealPolicy.decide(shellMicOpsHeld, callOrRecordingActive, lastHealAtMs, nowMs)
 
     @Test
     fun a_stuck_op_after_the_call_is_healed() {
@@ -56,16 +55,6 @@ class MicOpHealPolicyTest {
         // Shizuku mode is no longer left out: its recorder is CallVault's own service (2026-11-07).
         assertEquals(true, MicOpHealPolicy.canRelaunchShizuku(shizukuReady = true))
         assertEquals(false, MicOpHealPolicy.canRelaunchShizuku(shizukuReady = false))
-        assertEquals(Decision.NO_WAY_BACK, decide(canRelaunch = MicOpHealPolicy.canRelaunchShizuku(shizukuReady = false)))
-    }
-
-    /**
-     * A dot is alarming but costs no audio; a daemon that cannot come back costs the next call. On a phone with no
-     * endpoint to relaunch through — the tester's has WRITE_SECURE_SETTINGS off — the dot stays.
-     */
-    @Test
-    fun not_when_the_daemon_could_not_be_brought_back() {
-        assertEquals(Decision.NO_WAY_BACK, decide(canRelaunch = false))
     }
 
     /**

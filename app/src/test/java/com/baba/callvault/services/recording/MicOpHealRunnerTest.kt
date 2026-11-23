@@ -1,0 +1,189 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+package com.baba.callvault.services.recording
+
+import com.baba.callvault.server.RecordingConfigFact
+import com.baba.callvault.server.ReleasedCapture
+import com.baba.callvault.server.StrayReleaseReport
+import com.baba.callvault.services.recording.MicOpHealPolicy.FailureKind
+import com.baba.callvault.services.recording.MicOpHealPolicy.Step
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class MicOpHealRunnerTest {
+
+    private class Ports : MicOpHealPorts {
+        val calls = mutableListOf<String>()
+        val lines = mutableListOf<String>()
+        /** Ops after each step; a step not listed leaves the op running. */
+        val clearedBy = mutableSetOf<String>()
+        var cleared = false
+        var callActiveAfterCalls: Int? = null // call becomes active once this many step calls happened
+        var release: StrayReleaseReport? = report(after = emptyList())
+        var respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.ARRIVED, "after 1200 ms")
+        var shizukuOk = true
+        var destroyOk = true
+        var opsReadable = true
+
+        override fun callActive(): Boolean { calls += "callActive"; return callActiveAfterCalls?.let { n -> calls.count { it == "release" || it == "respawn" || it == "shizuku" || it == "destroy" } >= n } ?: false }
+        override fun heldOps(): List<String>? = if (!opsReadable) null else if (cleared) emptyList() else listOf("since 10:00")
+        override fun releaseInPlace(): StrayReleaseReport? { calls += "release"; if ("release" in clearedBy) cleared = true; return release }
+        override fun respawn(): RespawnOutcome { calls += "respawn"; if ("respawn" in clearedBy && respawnOutcome.kind == RespawnOutcome.Kind.ARRIVED) cleared = true; return respawnOutcome }
+        override fun shizukuReplace(): Boolean { calls += "shizuku"; if ("shizuku" in clearedBy) cleared = true; return shizukuOk }
+        override fun destroyAndKeepAlive(): Boolean { calls += "destroy"; if ("destroy" in clearedBy) cleared = true; return destroyOk }
+        override fun log(line: String) { lines += line }
+    }
+
+    private companion object {
+        fun report(after: List<RecordingConfigFact>?, refused: String? = null) = StrayReleaseReport(
+            2000, 100, refused, setOf(7), listOf(ReleasedCapture("direct", 7, true, null)), 0,
+            listOf(RecordingConfigFact(2000, 100, 7, 1)), after,
+        )
+    }
+
+    private fun steps(p: Ports) = p.calls.filter { it != "callActive" }
+
+    @Test
+    fun a_leaked_capture_is_cleared_by_the_release_alone_and_nothing_is_ended() {
+        val p = Ports().apply { clearedBy += "release" }
+        val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = false)
+        assertEquals(HealResult.Outcome.CLEARED, r.outcome)
+        assertEquals(Step.RELEASE_IN_PLACE, r.clearedBy)
+        assertFalse(r.replacedProcess)
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
+    fun the_orphan_is_cleared_by_the_successor_even_with_no_way_back_for_the_keep_alive() {
+        val p = Ports().apply { clearedBy += "respawn" }
+        val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = false)
+        assertEquals(HealResult.Outcome.CLEARED, r.outcome)
+        assertEquals(Step.SELF_RESPAWN, r.clearedBy)
+        assertTrue(r.replacedProcess)
+        assertEquals(listOf("release", "respawn"), steps(p))
+        assertFalse("never ends the daemon itself", "destroy" in p.calls)
+    }
+
+    @Test
+    fun another_shell_process_is_reported_with_its_pid_and_nothing_is_ended() {
+        val p = Ports().apply { release = report(after = listOf(RecordingConfigFact(2000, 5555, 99, 1))) }
+        val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = true)
+        assertEquals(HealResult.Outcome.FAILED, r.outcome)
+        assertEquals(FailureKind.OTHER_SHELL_PROCESS, r.failure)
+        assertTrue(r.message!!, r.message!!.contains("5555"))
+        assertFalse(r.replacedProcess)
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
+    fun a_successor_that_never_arrives_is_a_specific_failure_and_the_old_daemon_stays() {
+        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.TIMED_OUT, "no successor within 10000 ms") }
+        val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = true)
+        assertEquals(FailureKind.SUCCESSOR_DID_NOT_START, r.failure)
+        assertTrue(r.message!!.contains("no successor within 10000 ms"))
+        assertFalse(r.replacedProcess)
+        assertFalse("does not fall back to ending the daemon", "destroy" in p.calls)
+    }
+
+    @Test
+    fun a_refused_respawn_is_the_same_failure_with_its_reason() {
+        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.REFUSED, "apk differs") }
+        val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = true)
+        assertEquals(FailureKind.SUCCESSOR_DID_NOT_START, r.failure)
+        assertTrue(r.message!!.contains("apk differs"))
+    }
+
+    @Test
+    fun an_older_daemon_without_the_respawn_call_is_ended_only_when_the_keep_alive_can_bring_it_back() {
+        val ended = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED); clearedBy += "destroy" }
+        val r = MicOpHealRunner(ended).run(shizuku = false, canRelaunch = true)
+        assertEquals(HealResult.Outcome.CLEARED, r.outcome)
+        assertEquals(listOf("release", "respawn", "destroy"), steps(ended))
+        assertTrue(r.replacedProcess)
+
+        val stuck = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED) }
+        val f = MicOpHealRunner(stuck).run(shizuku = false, canRelaunch = false)
+        assertEquals(FailureKind.NO_WAY_TO_RESTART, f.failure)
+        assertFalse("destroy" in stuck.calls)
+    }
+
+    @Test
+    fun nothing_is_done_when_a_call_is_active_at_the_start_or_starts_between_steps() {
+        val atStart = Ports().apply { callActiveAfterCalls = 0 }
+        assertEquals(HealResult.Outcome.CALL_STARTED, MicOpHealRunner(atStart).run(false, true).outcome)
+        assertEquals(emptyList<String>(), steps(atStart))
+
+        val between = Ports().apply { callActiveAfterCalls = 1 }
+        val r = MicOpHealRunner(between).run(false, true)
+        assertEquals(HealResult.Outcome.CALL_STARTED, r.outcome)
+        assertEquals("the release ran, the respawn did not", listOf("release"), steps(between))
+    }
+
+    @Test
+    fun a_release_the_recorder_refused_because_a_recording_runs_stops_the_heal() {
+        val p = Ports().apply { release = report(after = null, refused = "a recording is running; nothing released") }
+        val r = MicOpHealRunner(p).run(false, true)
+        assertEquals(HealResult.Outcome.CALL_STARTED, r.outcome)
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
+    fun shizuku_mode_replaces_the_recorder_after_the_release_as_before() {
+        val p = Ports().apply { clearedBy += "shizuku" }
+        val r = MicOpHealRunner(p).run(shizuku = true, canRelaunch = true)
+        assertEquals(Step.SHIZUKU_REPLACE, r.clearedBy)
+        assertTrue(r.replacedProcess)
+        assertEquals(listOf("release", "shizuku"), steps(p))
+        assertFalse("respawn" in p.calls)
+    }
+
+    @Test
+    fun shizuku_not_running_is_its_own_failure_and_nothing_is_replaced() {
+        val p = Ports()
+        val r = MicOpHealRunner(p).run(shizuku = true, canRelaunch = false)
+        assertEquals(FailureKind.SHIZUKU_NOT_RUNNING, r.failure)
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
+    fun an_op_that_survives_a_replacement_is_held_by_something_else() {
+        val p = Ports() // respawn arrives but the op stays
+        val r = MicOpHealRunner(p).run(false, true)
+        assertEquals(FailureKind.STILL_HELD_AFTER_REPLACE, r.failure)
+        assertTrue("the process WAS replaced, so the cooldown applies", r.replacedProcess)
+    }
+
+    @Test
+    fun an_unreadable_op_after_a_step_stops_further_steps() {
+        val p = Ports().apply { opsReadable = false }
+        val r = MicOpHealRunner(p).run(false, true)
+        assertEquals(FailureKind.MIC_OP_UNREADABLE, r.failure)
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
+    fun a_recorder_without_the_release_call_still_goes_on_to_the_respawn() {
+        val p = Ports().apply { release = null; clearedBy += "respawn" }
+        val r = MicOpHealRunner(p).run(false, false)
+        assertEquals(HealResult.Outcome.CLEARED, r.outcome)
+        assertTrue(p.lines.any { it.contains("release") })
+    }
+
+    @Test
+    fun every_step_writes_an_always_on_line() {
+        val p = Ports().apply { clearedBy += "respawn" }
+        MicOpHealRunner(p).run(false, false)
+        assertTrue(p.lines.any { it.contains("release in place") && it.contains("session=7") })
+        assertTrue(p.lines.any { it.contains("respawn") && it.contains("after 1200 ms") })
+        assertTrue(p.lines.any { it.contains("clear") })
+        assertNull(null)
+    }
+}
