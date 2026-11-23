@@ -89,6 +89,9 @@ class AudioRecordingEngine {
         /** Capture rate for the resilient-recording (handoff) path — matches DirectAudioRecorderSession. */
         private const val HANDOFF_SAMPLE_RATE = 48000
 
+        /** How long a background finish waits for a handoff encoder that was still writing at the call's end. */
+        private const val LATE_FINISH_MS = 60_000L
+
         /** How long a just-dispatched app-call capture is watched for a failed open. */
         private const val VOIP_START_CONFIRM_MS = 1_000L
         private const val VOIP_START_POLL_MS = 100L
@@ -246,6 +249,44 @@ class AudioRecordingEngine {
      * owning service before [startPipeline], like [onDaemonLostDuringRecording]. The argument is the always-on line.
      */
     var onHandoffCaptureEnded: ((String) -> Unit)? = null
+
+    /** How long [release] waits for the encoder before the call end moves on; tests shorten it. */
+    internal var handoffStopJoinMs: Long = 8000L
+
+    /** The encoder a release gave up waiting for, until [completeLateFinish] has seen it end. */
+    @Volatile private var lateEncoder: Thread? = null
+
+    /** The staged file registered as live while the encoder is still writing it, so the rescue worker leaves it alone. */
+    private var lateStaging: File? = null
+
+    /**
+     * True when [release] returned while the handoff encoder was still writing the file (review C110). The caller must run
+     * [completeLateFinish] off the main thread and only then read [currentRecordingUri] and the other results.
+     */
+    val isFinishingLate: Boolean get() = lateEncoder != null
+
+    /**
+     * Waits for the encoder a release gave up on, at most [waitMs], then closes the output and publishes the file as a normal
+     * release would. Returns whether the encoder had finished. When it had not (a wedged codec), the output is closed anyway
+     * after the bound and the file is published as it is, and the log says so: leaving the descriptor open for the
+     * finalizer to close at an unknown moment would be worse. Blocks; never call it on the main thread.
+     */
+    fun completeLateFinish(waitMs: Long = LATE_FINISH_MS): Boolean {
+        val encoder = lateEncoder ?: return true
+        val finished = runCatching { encoder.join(waitMs) }.isSuccess && !encoder.isAlive
+        if (finished) {
+            AppLogger.i(TAG, "The handoff encoder finished after the call ended; closing and publishing the file now")
+        } else {
+            AppLogger.e(TAG, "The handoff encoder had not finished ${waitMs}ms after the call ended; closing and publishing the file as it is")
+            appContext?.let { CallEndLog.record(it, "handoff stop: the encoder had not finished its file ${waitMs / 1000} s after the call ended; saved as it was, its end may be missing") }
+        }
+        lateEncoder = null
+        runCatching { outputPfd?.close() }
+        lateStaging?.let { LiveStagingFiles.release(it) }
+        lateStaging = null
+        finalizeStagingIfNeeded()
+        return finished
+    }
 
     /** Test hook: pretends the handoff established. */
     internal fun setHandoffRecordingForTest(value: Boolean) { handoffRecordingFlag.set(value) }
@@ -934,9 +975,9 @@ class AudioRecordingEngine {
             // which is exactly the case this path exists to survive).
             // Before the wait: an end the receiver reports while stop() is waiting is the hang-up, not an early end.
             handoffRecordingFlag.set(false)
-            val finalised = runCatching { HandoffReceiver.stop() }
+            val stopResult = runCatching { HandoffReceiver.stop(handoffStopJoinMs) }
                 .onFailure { AppLogger.w(TAG, "Handoff stop error during release: ${it.message}") }
-                .getOrDefault(false) && !HandoffReceiver.isLive
+            val finalised = stopResult.getOrDefault(false) && !HandoffReceiver.isLive
             var daemonStopped = true
             // Say which of the two happened. `service?.stopHandoff()` on a null binder is a silent
             // no-op that runCatching then reports as success, so "the daemon released its microphone"
@@ -953,14 +994,17 @@ class AudioRecordingEngine {
                     .onFailure { AppLogger.w(TAG, "Daemon stopHandoff failed during release: ${it.message}") }
                     .isSuccess
             }
-            val plan = HandoffStopPlan.of(finalised, discard, daemonStopped)
+            val plan = HandoffStopPlan.of(finalised, discard, daemonStopped, stopFailed = stopResult.isFailure)
             if (plan == HandoffStopPlan.Action.KEEP_FOR_CALL_END) return keepForCallEnd()
-            if (plan == HandoffStopPlan.Action.LEAVE_FOR_RESCUE) {
+            if (plan == HandoffStopPlan.Action.WAIT_FOR_ENCODER) {
                 // Review C110: the encoder is still writing into this descriptor. Closing it, or publishing a copy now,
-                // would publish a file without its tail and trailer. It keeps the descriptor and finishes; the staged
-                // file (if any) is left for the cut-off rescue worker, which publishes it once it has been quiet.
-                AppLogger.e(TAG, "Handoff encoder had not finished at release; not publishing now, the file is left for the rescue worker")
-                appContext?.let { CallEndLog.record(it, "handoff stop: the encoder had not finished its file at the end of the call; left open, not published now (the cut-off rescue publishes it)") }
+                // would publish a file without its tail and trailer, and an unclosed descriptor would be closed by the
+                // finalizer mid-write. The call end does not wait: the caller finishes the file in the background with
+                // [completeLateFinish] and then runs the ordinary after-call steps on it.
+                lateEncoder = HandoffReceiver.takeLateEncoder()
+                AppLogger.e(TAG, "Handoff encoder had not finished at release; it keeps the file open and it is published when it is done")
+                appContext?.let { CallEndLog.record(it, "handoff stop: the encoder had not finished its file at the end of the call; the file is finished in the background, then saved as usual") }
+                lateStaging = stagingFile?.takeIf { !isWaitingOutput }?.also { LiveStagingFiles.register(it) }
                 releaseSession()
                 return true
             }

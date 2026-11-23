@@ -86,4 +86,41 @@ class HandoffEngineEndedTest {
         com.baba.callvault.services.recording.handoff.HandoffReceiver.abort()
         assertTrue(told.toString(), told.isEmpty())
     }
+
+    private fun releaseWithEncoder(latch: java.util.concurrent.CountDownLatch): AudioRecordingEngine {
+        val engine = liveEngine()
+        val encoder = Thread { latch.await() }.apply { isDaemon = true; start() }
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.begin(
+            com.baba.callvault.services.recording.handoff.HandoffReceiver.Target(java.io.FileDescriptor(), "audio/mp4a-latm", 0, 64_000, true),
+        )
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.setEncodeThreadForTest(encoder)
+        engine.handoffStopJoinMs = 20
+        assertTrue("release still returns promptly", engine.release())
+        return engine
+    }
+
+    @Test
+    fun `a slow encoder does not block the call end, and the file is finished and published once it is done`() {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = releaseWithEncoder(latch)
+        assertTrue("the release is waiting for the encoder in the background", engine.isFinishingLate)
+
+        latch.countDown()
+        val finishedInTime = engine.completeLateFinish(waitMs = 5_000)
+
+        assertTrue(finishedInTime)
+        assertFalse(engine.isFinishingLate)
+    }
+
+    @Test
+    fun `an encoder that never finishes is given up on after the bound, and said`() {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = releaseWithEncoder(latch)
+
+        val finishedInTime = engine.completeLateFinish(waitMs = 50)
+        latch.countDown()
+
+        assertFalse(finishedInTime)
+        assertFalse(engine.isFinishingLate)
+    }
 }

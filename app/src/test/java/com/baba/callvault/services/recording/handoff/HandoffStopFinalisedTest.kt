@@ -65,9 +65,9 @@ class HandoffStopFinalisedTest {
     }
 
     @Test
-    fun an_unfinalised_stop_leaves_the_file_for_the_rescue_worker_and_keeps_the_output_open() {
+    fun an_unfinalised_stop_keeps_the_output_open_and_waits_for_the_encoder_in_the_background() {
         val plan = HandoffStopPlan.of(finalised = false, discard = false, daemonStopped = true)
-        assertEquals(HandoffStopPlan.Action.LEAVE_FOR_RESCUE, plan)
+        assertEquals(HandoffStopPlan.Action.WAIT_FOR_ENCODER, plan)
         assertFalse(plan.closesOutput)
         assertFalse(plan.publishes)
     }
@@ -90,5 +90,31 @@ class HandoffStopFinalisedTest {
     @Test
     fun a_failed_daemon_stop_does_not_stop_a_normal_publish() {
         assertEquals(HandoffStopPlan.Action.PUBLISH, HandoffStopPlan.of(finalised = true, discard = false, daemonStopped = false))
+    }
+
+    @Test
+    fun a_stop_that_threw_keeps_the_old_behaviour_publish_or_wait_for_the_call_end() {
+        assertEquals(HandoffStopPlan.Action.PUBLISH, HandoffStopPlan.of(finalised = false, discard = false, daemonStopped = true, stopFailed = true))
+        assertEquals(HandoffStopPlan.Action.KEEP_FOR_CALL_END, HandoffStopPlan.of(finalised = false, discard = true, daemonStopped = true, stopFailed = true))
+    }
+
+    @Test
+    fun an_unfinalised_stop_hands_the_still_running_encoder_to_the_caller_once() {
+        val release = CountDownLatch(1)
+        val encoder = Thread { release.await() }.apply { isDaemon = true; start() }
+        HandoffReceiver.begin(target)
+        HandoffReceiver.setEncodeThreadForTest(encoder)
+        assertFalse(HandoffReceiver.stop(joinMs = 20))
+
+        assertTrue("the caller gets the encoder to wait for", HandoffReceiver.takeLateEncoder() === encoder)
+        assertTrue("and only once", HandoffReceiver.takeLateEncoder() == null)
+        release.countDown()
+    }
+
+    @Test
+    fun a_finalised_stop_leaves_nothing_to_wait_for() {
+        HandoffReceiver.begin(target)
+        assertTrue(HandoffReceiver.stop(joinMs = 20))
+        assertTrue(HandoffReceiver.takeLateEncoder() == null)
     }
 }

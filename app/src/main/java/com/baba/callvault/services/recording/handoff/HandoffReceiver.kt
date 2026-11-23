@@ -298,6 +298,7 @@ object HandoffReceiver {
         val enc = encodeThread
         runCatching { enc?.join(joinMs) }
         val finalised = enc?.isAlive != true
+        synchronized(this) { lateEncoder = if (finalised) null else enc }
         if (!finalised) {
             // The encoder didn't finish flushing/finalising the container in time (expected only under severe load;
             // normal finalise is sub-second). The engine is told, and leaves the file for the rescue worker.
@@ -316,6 +317,13 @@ object HandoffReceiver {
      */
     @Volatile var isStopping: Boolean = false
         private set
+
+    /** The encoder a [stop] gave up waiting for, until the caller takes it (review C110). */
+    @Volatile private var lateEncoder: Thread? = null
+
+    /** The encoder thread the last [stop] found still running, once; null when it had finished or was already taken. */
+    @Synchronized
+    fun takeLateEncoder(): Thread? = lateEncoder.also { lateEncoder = null }
 
     /** Test hook: stands in for the encoder thread that [stop] waits for. */
     internal fun setEncodeThreadForTest(thread: Thread?) { encodeThread = thread }
