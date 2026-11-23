@@ -1052,4 +1052,5 @@
     <string name="notif_wd_cycle_title">ওয়্যারলেস ডিবাগিং বন্ধ করে আবার চালু করুন</string>
     <string name="notif_wd_cycle_text">রেকর্ডিং আটকে আছে। Android-এর এই সংস্করণ আর CallVault-কে এটি পুনরায় চালু করতে দেয় না। সেটিং খুলতে ট্যাপ করুন, বন্ধ করুন, তারপর আবার চালু করুন।</string>
     <string name="settings_usb_debugging_call">পরিবর্তন হয়নি: একটি কল চলছে। কল শেষ হলে আবার চেষ্টা করুন।</string>
+    <string name="settings_usb_debugging_unknown">পরিবর্তন নিশ্চিত করা যায়নি। ডেভেলপার অপশনে USB ডিবাগিং দেখে নিন।</string>
 </resources>

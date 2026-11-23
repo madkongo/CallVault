@@ -318,6 +318,8 @@ internal fun UsbDebuggingToggle() {
     // One write at a time: a second tap while the first is still asking the recorder would race it.
     var writing by remember { mutableStateOf(false) }
     var refusedForCall by remember { mutableStateOf(false) }
+    // The recorder went down with the write and nothing could read it back: not "failed", not known.
+    var unconfirmed by remember { mutableStateOf(false) }
     // The write asks the live recorder, then the app's own ADB shell (BabApps #407): a binder call and maybe a shell round
     // trip, so never on the main thread.
     val writeUsbDebugging: (Boolean) -> Unit = { turnOn ->
@@ -329,9 +331,13 @@ internal fun UsbDebuggingToggle() {
                 } finally {
                     writing = false
                 }
-                failed = !result.written
+                // An unclear answer: look at what USB debugging really is (the app's own read corroborated by adbd) before saying anything.
+                val seen = if (!result.written && result.ambiguous) withContext(Dispatchers.IO) { AdbShell.usbDebuggingState(context) } else null
+                val confirmed = result.written || (seen != null && ((turnOn && seen.isOn) || (!turnOn && seen.isOff)))
+                unconfirmed = !confirmed && result.ambiguous && seen == UsbDebuggingState.UNKNOWN
+                failed = !confirmed && !unconfirmed
                 refusedForCall = result.outcome == WriteOutcome.REFUSED_CALL
-                if (result.written) enabled = turnOn
+                if (confirmed) enabled = turnOn
             }
         }
     }
@@ -391,6 +397,7 @@ internal fun UsbDebuggingToggle() {
     }
     when {
         !usesEmbeddedAdb -> SettingsHint(stringResource(R.string.settings_usb_debugging_shizuku_hint))
+        unconfirmed -> SettingsHint(stringResource(R.string.settings_usb_debugging_unknown))
         failed && refusedForCall -> SettingsHint(stringResource(R.string.settings_usb_debugging_call))
         failed -> SettingsHint(stringResource(R.string.settings_usb_debugging_failed))
         enabled -> SettingsHint(stringResource(R.string.settings_usb_debugging_on_hint))

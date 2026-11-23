@@ -1126,4 +1126,5 @@
     <string name="notif_wd_cycle_title">اشکال‌زدایی بی‌سیم را خاموش و دوباره روشن کنید</string>
     <string name="notif_wd_cycle_text">ضبط گیر کرده است. این نسخه از اندروید دیگر به CallVault اجازه نمی‌دهد آن را دوباره راه‌اندازی کند. برای باز کردن تنظیم ضربه بزنید، آن را خاموش و دوباره روشن کنید.</string>
     <string name="settings_usb_debugging_call">تغییر نکرد: تماسی در جریان است. پس از پایان تماس دوباره تلاش کنید.</string>
+    <string name="settings_usb_debugging_unknown">تغییر تأیید نشد. اشکال‌زدایی USB را در گزینه‌های توسعه‌دهنده بررسی کنید.</string>
 </resources>

@@ -133,6 +133,8 @@ object ShutdownWdHook {
             if (result.written) {
                 AdbShell.recordOurEnable(prefs, borrowing = false)
                 after = readWdAsShell()
+            } else {
+                AdbShell.unmarkOwnWirelessDebuggingWrite() // nothing was written: the user's next change must not look like ours
             }
         }
         val line = "shutdown: Wireless debugging read ${before ?: "unreadable"} through the recorder; decision $decision ($wrote); read after=${after ?: "not read"}"

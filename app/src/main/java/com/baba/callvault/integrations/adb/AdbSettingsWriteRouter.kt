@@ -74,7 +74,7 @@ enum class WriteOutcome {
  */
 enum class WritePlan { SHELL_FIRST, APP_FIRST_TO_LEARN, APP_ONLY }
 
-data class SettingWriteResult(val outcome: WriteOutcome, val route: WriteRoute?, val trail: String) {
+data class SettingWriteResult(val outcome: WriteOutcome, val route: WriteRoute?, val trail: String, val ambiguous: Boolean = false) {
     val written: Boolean get() = outcome == WriteOutcome.WRITTEN
 }
 

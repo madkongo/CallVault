@@ -98,6 +98,18 @@ class PrefsAppWriteLatch(
     }
 }
 
+/** What the shell's read of a setting came to. */
+internal sealed class ShellRead {
+    data class Value(val value: Int) : ShellRead()
+    object Unreadable : ShellRead()
+
+    /** No live recorder to ask: a settled answer. */
+    object NoRecorder : ShellRead()
+
+    /** The recorder did not answer (busy, hung, died): no information. */
+    object NoInfo : ShellRead()
+}
+
 /**
  * The one place that writes an `adb_*` global setting (BabApps #407): Wireless debugging, USB debugging, the pairing
  * time limit and Honor's charge-only switch.
@@ -119,6 +131,10 @@ object AdbSettingsWriter {
     /** A little over the recorder's own 10 s cap on a `settings` command. */
     private const val RECORDER_CAP_MS = 12_000L
     private const val READ_CAP_MS = 3_000L
+
+    /** How long a second read or write may wait for the first to finish before it is skipped as busy. */
+    private const val READ_QUEUE_MS = 2_000L
+    private const val WRITE_QUEUE_MS = 3_000L
 
     /** The same refusal is said once in the always-on file, then again only after this long. */
     private const val REPEAT_QUIET_MS = 10 * 60 * 1000L
@@ -154,10 +170,13 @@ object AdbSettingsWriter {
         )
         // The recorder's reply may have been lost (a timeout, or USB debugging going off killed it): look before saying it failed.
         if (!result.written && result.outcome != WriteOutcome.REFUSED_CALL && routes.recorderAmbiguous) {
-            readBack(app, key)?.let { now ->
-                if (now.toString() == value) {
-                    result = SettingWriteResult(WriteOutcome.WRITTEN, WriteRoute.RECORDER, "${result.trail}; the recorder gave no clear answer but the shell reads $key=$now")
-                }
+            val now = readBack(app, key)
+            result = when {
+                now?.toString() == value ->
+                    SettingWriteResult(WriteOutcome.WRITTEN, WriteRoute.RECORDER, "${result.trail}; the recorder gave no clear answer but the shell reads $key=$now")
+                // Nothing could read it back (the recorder died with adbd): the write may have happened, so it is not "failed".
+                now == null -> result.copy(ambiguous = true, trail = "${result.trail}; the recorder gave no clear answer and nothing could read $key back")
+                else -> result
             }
         }
         if (firstRefusal) {
@@ -192,11 +211,22 @@ object AdbSettingsWriter {
         secondWayBack = AdbShell.isLoopbackArmed(context) && AdbShell.isUsbDebuggingEnabled(context),
     )
 
-    /** One of the shell's reads through the recorder: `setting_adb_wifi_enabled` or `setting_adb_enabled`. Bounded; null when unreadable. */
-    internal fun readAsShell(dumpKey: String, log: (String) -> Unit = {}): Int? {
-        val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) } ?: return null
-        val answer = (BoundedCall.run("cv-recorder-setting-read", READ_CAP_MS, log) { recorder.diagnosticDump(dumpKey, null) } as? BoundedResult.Done)?.value
-        return com.baba.callvault.server.WirelessDebuggingApproval.parseSettingValue(answer)
+    /** One of the shell's reads through the recorder: `setting_adb_wifi_enabled` or `setting_adb_enabled`. Bounded; null when not readable. */
+    internal fun readAsShell(dumpKey: String, log: (String) -> Unit = {}): Int? = (readShell(dumpKey, log) as? ShellRead.Value)?.value
+
+    /**
+     * The shell's read, told apart: a value, an unreadable answer, no recorder at all (a settled "cannot know"), or no
+     * information (busy, hung, died: ask again). A second read waits briefly for the first rather than coming back empty.
+     */
+    internal fun readShell(dumpKey: String, log: (String) -> Unit = {}): ShellRead {
+        val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
+            ?: return ShellRead.NoRecorder
+        val outcome = BoundedCall.run("cv-recorder-setting-read", READ_CAP_MS, log, queueMs = READ_QUEUE_MS) { recorder.diagnosticDump(dumpKey, null) }
+        return when (outcome) {
+            is BoundedResult.Done -> com.baba.callvault.server.WirelessDebuggingApproval.parseSettingValue(outcome.value)?.let { ShellRead.Value(it) } ?: ShellRead.Unreadable
+            BoundedResult.NoValue -> ShellRead.Unreadable
+            else -> ShellRead.NoInfo
+        }
     }
 
     private fun readBack(context: Context, key: String): Int? = when (key) {
@@ -225,13 +255,14 @@ object AdbSettingsWriter {
         override fun viaRecorder(key: String, value: String): RecorderWriteAnswer {
             val recorder = RecorderConnection.service?.takeIf { it.asBinder().isBinderAlive } ?: return RecorderWriteAnswer.UNAVAILABLE
             // Bounded, one in flight: a hung recorder must not hold the caller, nor pile up stuck threads.
-            val outcome = BoundedCall.run("cv-recorder-setting-write", RECORDER_CAP_MS, { say(context, it) }) {
+            val outcome = BoundedCall.run("cv-recorder-setting-write", RECORDER_CAP_MS, { say(context, it) }, queueMs = WRITE_QUEUE_MS) {
                 recorder.setDebuggingSetting(key, value)
             }
             val answer = (outcome as? BoundedResult.Done)?.value
             recorderSaid = answer ?: "no answer (${outcome.javaClass.simpleName}${(outcome as? BoundedResult.Threw)?.error?.let { ": ${it.javaClass.simpleName}: ${it.message}" }.orEmpty()})"
             val parsed = RecorderWriteAnswer.parse(answer)
-            if (parsed == RecorderWriteAnswer.FAILED || parsed == RecorderWriteAnswer.UNAVAILABLE) recorderAmbiguous = true
+            // A write that was never started (the slot stayed busy) cannot have happened; anything else may have.
+            if (outcome !is BoundedResult.Busy && (parsed == RecorderWriteAnswer.FAILED || parsed == RecorderWriteAnswer.UNAVAILABLE)) recorderAmbiguous = true
             return parsed
         }
 

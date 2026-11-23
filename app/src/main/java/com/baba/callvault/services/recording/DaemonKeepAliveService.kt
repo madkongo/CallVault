@@ -533,15 +533,52 @@ class DaemonKeepAliveService : Service() {
     private val wirelessDebuggingObserver = object : ContentObserver(watchdogHandler) {
         override fun onChange(selfChange: Boolean) {
             if (!usesAdb()) return // Shizuku mode: the switches are not ours to act on
-            // What the observer saw before this change; the history starts afresh whenever the observer is registered.
+            // The shell read and the commits below must not run on the main looper: handled on the watch thread (BabApps #407).
+            wdWatchHandler().post(wdChangeWork)
+        }
+    }
+
+    private val wdChangeWork = Runnable { handleWirelessDebuggingChange() }
+
+    private val wdThreadLock = Any()
+    private var wdThread: android.os.HandlerThread? = null
+    private var wdHandler: Handler? = null
+
+    /** The handler of the one thread that reads and records Wireless debugging changes; created at first use. */
+    private fun wdWatchHandler(): Handler = synchronized(wdThreadLock) {
+        wdHandler ?: android.os.HandlerThread("cv-wd-watch").apply { start() }.let { t ->
+            wdThread = t
+            Handler(t.looper).also { wdHandler = it }
+        }
+    }
+
+    private fun stopWdWatchThread() = synchronized(wdThreadLock) {
+        wdThread?.quitSafely()
+        wdThread = null
+        wdHandler = null
+    }
+
+    /** Runs on the watch thread, never the main looper: it reads through the shell, commits and may wait. */
+    private fun handleWirelessDebuggingChange() {
+            if (!usesAdb()) return
             // The shell's read where the app's own is redacted (QPR3): with only the hidden read, every off looked like an
-            // off-while-already-off and the user's own off was never recorded (BabApps #407 review).
-            val wdState = WirelessDebuggingReading.state(applicationContext)
-            if (wdState == WdState.UNKNOWN) {
-                // Nothing can say which way it went: no verdict, no flag changes, and no proof that an off was not the user's.
-                WirelessDebuggingReading.recordOff(applicationContext, nonUser = false)
-                TransportTimeline.event(applicationContext, "Wireless debugging switch changed → unknown (the app's read is hidden and no recorder could be asked); no automatic switch-on until an off is accounted for")
-                updateNotification(isDaemonAlive())
+            // off-while-already-off and the user's own off was never recorded (BabApps #407 review). No information (busy,
+            // hung) is asked again, and changes nothing while it lasts.
+            val wdState = WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)
+            if (wdState == WdState.UNKNOWN || wdState == WdState.NO_INFO) {
+                // Nothing can say which way it went: no verdict, no flag changes. A settled "unknown" drops the proof (or keeps
+                // it when the change is our own off); "no information" leaves it as it is.
+                if (wdState == WdState.UNKNOWN) WirelessDebuggingReading.onUnreadableChange(applicationContext)
+                else TransportTimeline.event(applicationContext, "Wireless debugging switch changed → no answer from the recorder; the proof is left as it was")
+                // The change still moves everything that did not need the reading: a new port, the USB read, the recorder.
+                com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()
+                UsbDebuggingShellRead.forget()
+                syncShellUsbRead()
+                watchdogHandler.post {
+                    updateNotification(isDaemonAlive())
+                    // A launch writes nothing here: the enable gate is unproven, so it only connects over what is already up.
+                    if (!isDaemonAlive()) maybeRewarm(force = true)
+                }
                 return
             }
             val nowOn = wdState == WdState.ON
@@ -560,21 +597,21 @@ class DaemonKeepAliveService : Service() {
             val prefs = AppPreferences(applicationContext)
             if (on) {
                 WirelessDebuggingReading.recordOff(applicationContext, nonUser = false) // on again: the next off starts unaccounted for
-                watchdogHandler.removeCallbacks(settleWirelessDebuggingOffCause)
+                wdWatchHandler().removeCallbacks(settleWirelessDebuggingOffCause)
                 AdbShell.userOffPending.clear()
                 // On again, by anyone: nothing left to respect.
                 // Remembered first: a quick revert of this on must put back what the user already had.
                 wdUserFlagTracker.onSwitchedOn(prefs.wasWirelessDebuggingTurnedOffByUser(), SystemClock.elapsedRealtime())
                 prefs.setWirelessDebuggingTurnedOffByUser(false)
-                MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.WIRELESS_DEBUGGING_ON)
+                watchdogHandler.post { MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.WIRELESS_DEBUGGING_ON) }
                 val alive = isDaemonAlive()
-                updateNotification(alive)
+                watchdogHandler.post { updateNotification(alive) }
                 // CallVault writes the switch on only from inside a launch or a revival that goes on to launch, so
                 // a forced relaunch here would start a second one alongside it — and a relaunch that overruns drops
                 // the ADB connection the first is using.
                 if (AdbShell.didWeJustSetWirelessDebugging(enabled = true)) return
                 // The user's switch. If recording was paused waiting for it, resume now rather than at the next tick.
-                if (!alive) maybeRewarm(force = true)
+                if (!alive) watchdogHandler.post { maybeRewarm(force = true) }
                 prefs.setWirelessDebuggingEnabledByUs(false)
                 runCatching { SilentFailureNotifier.clearWirelessDebuggingQuestion(applicationContext) }
                 // The user acted: a refusal remembered for this network no longer stands (audit #14).
@@ -634,12 +671,11 @@ class DaemonKeepAliveService : Service() {
                     )
                     AdbShell.userOffPending.start()
                     AppLogger.i(TAG, "Wireless debugging off with Wi-Fi up; waiting ${WirelessDebuggingSettledVerdict.SETTLE_WINDOW_MS} ms before calling it the user's")
-                    watchdogHandler.removeCallbacks(settleWirelessDebuggingOffCause)
-                    watchdogHandler.postDelayed(settleWirelessDebuggingOffCause, WirelessDebuggingSettledVerdict.SETTLE_WINDOW_MS)
+                    wdWatchHandler().removeCallbacks(settleWirelessDebuggingOffCause)
+                    wdWatchHandler().postDelayed(settleWirelessDebuggingOffCause, WirelessDebuggingSettledVerdict.SETTLE_WINDOW_MS)
                 }
             }
-            updateNotification(isDaemonAlive())
-        }
+            watchdogHandler.post { updateNotification(isDaemonAlive()) }
     }
 
     /**
@@ -675,13 +711,15 @@ class DaemonKeepAliveService : Service() {
             if (!usesAdb()) return@Runnable
             val prefs = AppPreferences(applicationContext)
             // Switched back on during the window: the on branch already handled it.
-            when (WirelessDebuggingReading.state(applicationContext)) {
+            when (WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)) {
                 WdState.ON -> return@Runnable
                 WdState.UNKNOWN -> {
                     // Cannot tell: no user flag, and no proof that this off was not the user's.
                     WirelessDebuggingReading.recordOff(applicationContext, nonUser = false)
                     return@Runnable
                 }
+                // No answer at all: nothing is concluded and the proof stays as it was.
+                WdState.NO_INFO -> return@Runnable
                 WdState.OFF -> Unit
             }
             // One immutable value: when the off was seen and what the screen was then.
@@ -733,7 +771,7 @@ class DaemonKeepAliveService : Service() {
                     if (settled == WirelessDebuggingSettledVerdict.ANDROID_LINK_CHANGED) runCatching { TransportTimeline.event(applicationContext, line) }
                 }
             }
-            updateNotification(isDaemonAlive())
+            watchdogHandler.post { updateNotification(isDaemonAlive()) }
     
         } finally {
             AdbShell.userOffPending.clear()
@@ -804,11 +842,9 @@ class DaemonKeepAliveService : Service() {
     private val linkChanges = com.baba.callvault.integrations.adb.WifiLinkChangeTracker()
 
     /** The last Wireless-debugging value the observer saw (null before the first), and when it last saw "on". */
-    @Volatile
-    private var lastSeenWirelessDebuggingOn: Boolean? = null
+    @Volatile private var lastSeenWirelessDebuggingOn: Boolean? = null
 
-    @Volatile
-    private var lastWirelessDebuggingOnAtMs = 0L
+    @Volatile private var lastWirelessDebuggingOnAtMs = 0L
 
     /** When a Wi-Fi network was last lost; tells Android's "Wi-Fi changed" switch-off from the user's. */
     @Volatile
@@ -888,6 +924,19 @@ class DaemonKeepAliveService : Service() {
     private val shutdownReceiver = ShutdownWdReceiver()
     @Volatile private var shutdownReceiverRegistered = false
 
+    /** Runs on the watch thread when the watchers have just been registered. */
+    private fun baselineWirelessDebugging() {
+        if (!usesAdb()) return
+        WirelessDebuggingReading.onWatchersRegistered(applicationContext)
+        WirelessDebuggingReading.learnRedaction(applicationContext)
+        when (WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)) {
+            // On: the next off will be seen as one. Off: seen, but nothing says whose it was, so no proof.
+            WdState.ON -> { lastSeenWirelessDebuggingOn = true; lastWirelessDebuggingOnAtMs = SystemClock.elapsedRealtime() }
+            WdState.OFF -> lastSeenWirelessDebuggingOn = false
+            WdState.UNKNOWN, WdState.NO_INFO -> Unit
+        }
+    }
+
     private fun registerAdbWatchers() {
         // Per successful registration, so a failed one is retried at the next reconcile (the flag stays false until
         // all three have worked; registering an observer twice is harmless, and unregister tolerates a missing one).
@@ -928,6 +977,9 @@ class DaemonKeepAliveService : Service() {
             )
         }.onFailure { AppLogger.w(TAG, "Could not watch for Wi-Fi joins: ${it.message}") }.isSuccess
         watchersForAdb = observers && screen && wifi
+        // The proof starts empty with every watch, and a baseline read says where the switch stands now; both on the watch
+        // thread, in order with any change that arrives next (BabApps #407).
+        if (watchersForAdb) wdWatchHandler().post { baselineWirelessDebugging() }
         // Partly registered is worse than not at all (a retry would double-register): undo, and retry next reconcile.
         if (!watchersForAdb) unregisterAdbWatchers()
     }
@@ -945,8 +997,10 @@ class DaemonKeepAliveService : Service() {
         watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
         watchdogHandler.removeCallbacks(earlyConfirmRunnable)
         // A verdict still settling is dropped with the watchers (onDestroy, or a switch to Shizuku mode).
-        watchdogHandler.removeCallbacks(settleWirelessDebuggingOffCause)
+        synchronized(wdThreadLock) { wdHandler?.removeCallbacks(settleWirelessDebuggingOffCause) }
         AdbShell.userOffPending.clear()
+        // What was seen no longer describes what comes next: the proof goes with the watch.
+        wdWatchHandler().post { WirelessDebuggingReading.onWatchersUnregistered(applicationContext) }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -1033,6 +1087,7 @@ class DaemonKeepAliveService : Service() {
                     .onFailure { AppLogger.w(TAG, "Could not capture the USB-debugging log window: ${it.message}") }
                 // The recorder is back: say what the phone made of Wireless debugging across the reboot (BabApps #407/#408),
                 // and take down the request to switch it on by hand.
+                runCatching { WirelessDebuggingReading.learnRedaction(applicationContext) }
                 runCatching { ShutdownWdHook.reportAfterBoot(applicationContext) }
                     .onFailure { AppLogger.w(TAG, "Could not report the shutdown record: ${it.message}") }
                 runCatching { SilentFailureNotifier.clearWirelessDebuggingSwitchOnRequest(applicationContext) }
@@ -1586,6 +1641,7 @@ class DaemonKeepAliveService : Service() {
         runCatching { downAlert.onServiceStopping("service destroyed") }
         AppPauseWatch.stop()
         unregisterAdbWatchers()
+        stopWdWatchThread() // quits after the stop record above has been written
         runCatching { voipDetector?.stop() }
         watchdogHandler.removeCallbacks(watchdog)
         watchdogHandler.removeCallbacks(healSharedNoticeRunnable)

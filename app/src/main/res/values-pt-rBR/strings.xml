@@ -1037,4 +1037,5 @@
     <string name="notif_wd_cycle_title">Desative e ative novamente a depuração sem fio</string>
     <string name="notif_wd_cycle_text">A gravação travou. Esta versão do Android não permite mais que o CallVault a reinicie. Toque para abrir a configuração, desative-a e ative-a novamente.</string>
     <string name="settings_usb_debugging_call">Nada foi alterado: há uma chamada em andamento. Tente de novo depois dela.</string>
+    <string name="settings_usb_debugging_unknown">Não foi possível confirmar a alteração. Confira a depuração USB nas opções do desenvolvedor.</string>
 </resources>

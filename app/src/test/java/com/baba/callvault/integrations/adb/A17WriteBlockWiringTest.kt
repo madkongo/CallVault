@@ -323,6 +323,7 @@ class A17WriteBlockWiringTest {
         recorderUp(); shutdownReads("0")
         PrefsAppWriteLatch(context).markBlocked("test")
         Settings.Global.putInt(cr, "boot_count", 5)
+        WirelessDebuggingReading.recordOff(context, nonUser = true) // seen in this boot
         assertEquals(ShutdownWdDecision.SWITCH_ON, ShutdownWdHook.run(context))
         assertEquals(listOf("adb_wifi_enabled" to "1"), recorderWrites)
         assertTrue(AppPreferences(context).wasWirelessDebuggingEnabledByUs())
@@ -525,5 +526,170 @@ class A17WriteBlockWiringTest {
         repeat(4) { AdbShell.enableWirelessDebugging(context) }
         val lines = events().lines().count { it.contains("setting write adb_wifi_enabled=1") && it.contains("BLOCKED") }
         assertEquals(events(), 1, lines)
+    }
+
+    // ---- review round 3 ----
+
+    private fun setBoot(n: Int) { Settings.Global.putInt(cr, "boot_count", n) }
+
+    @Test
+    fun `the proof of a non-user off belongs to the boot it was seen in`() {
+        setBoot(5)
+        WirelessDebuggingReading.recordOff(context, nonUser = true)
+        assertTrue(WirelessDebuggingReading.userStateProven(context))
+        setBoot(6)
+        assertFalse(WirelessDebuggingReading.userStateProven(context))
+    }
+
+    @Test
+    fun `starting and stopping the watchers drops the proof, and a start that follows no stop is a logged gap`() {
+        WirelessDebuggingReading.recordOff(context, nonUser = true)
+        assertFalse(WirelessDebuggingReading.onWatchersRegistered(context)) // first start: no earlier watch
+        assertFalse("registration starts with no proof", WirelessDebuggingReading.userStateProven(context))
+        WirelessDebuggingReading.recordOff(context, nonUser = true)
+        WirelessDebuggingReading.onWatchersUnregistered(context)
+        assertFalse(WirelessDebuggingReading.userStateProven(context))
+        assertFalse(WirelessDebuggingReading.onWatchersRegistered(context))
+        // the process died while watching: no stop was ever seen
+        assertTrue(WirelessDebuggingReading.onWatchersRegistered(context))
+    }
+
+    @Test
+    fun `a change nobody could read is our own off when we wrote it a moment ago, and unexplained otherwise`() {
+        WirelessDebuggingReading.recordOff(context, nonUser = false)
+        WirelessDebuggingReading.onUnreadableChange(context)
+        assertFalse(WirelessDebuggingReading.userStateProven(context))
+        AdbShell.markOwnWirelessDebuggingWrite(0)
+        WirelessDebuggingReading.onUnreadableChange(context)
+        assertTrue(WirelessDebuggingReading.userStateProven(context))
+    }
+
+    @Test
+    fun `the revival cycle with a dead recorder puts the switch back on after its own off`() {
+        // A redacting build (learnt), the app can write, nothing alive to read or write for us.
+        AdbSettingsFault.set(context, false)
+        WirelessDebuggingReading.markRedacted(context)
+        WirelessDebuggingReading.recordOff(context, nonUser = false)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        val cycle = AdbShell.runWdCycle(context, offWaitMs = 0)
+        assertTrue(cycle.offText, cycle.proceed)
+        assertTrue("the on half must not be refused as the user's off", cycle.enabledOk)
+        assertEquals(1, wd())
+    }
+
+    @Test
+    fun `a build is learnt as redacting when the shell reads on and the app does not, and then needs the proof`() {
+        AdbSettingsFault.set(context, false)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        recorderUp()
+        // a truthful build: nothing to prove, and the app's own read is trusted without asking the shell
+        assertFalse(WirelessDebuggingReading.mayBeRedacted(context))
+        assertTrue(WirelessDebuggingReading.userStateProven(context))
+        // the app's read says off while the shell says on: redacted
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } returns "1"
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        WirelessDebuggingReading.learnRedaction(context)
+        assertTrue(WirelessDebuggingReading.isRedactedBuild(context))
+        assertTrue(WirelessDebuggingReading.mayBeRedacted(context))
+        WirelessDebuggingReading.recordOff(context, nonUser = false)
+        assertFalse(WirelessDebuggingReading.userStateProven(context))
+    }
+
+    @Test
+    fun `a truthful build is never learnt as redacting from agreeing reads`() {
+        AdbSettingsFault.set(context, false)
+        recorderUp()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        WirelessDebuggingReading.learnRedaction(context)
+        assertFalse(WirelessDebuggingReading.isRedactedBuild(context))
+    }
+
+    @Test
+    fun `on a build with a truthful read the app's own off is believed without asking the shell`() {
+        AdbSettingsFault.set(context, false)
+        recorderUp()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        assertEquals(WdState.OFF, WirelessDebuggingReading.state(context))
+        io.mockk.verify(exactly = 0) { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) }
+    }
+
+    @Test
+    fun `a read that got no answer is no information, not unknown`() {
+        recorderUp()
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } throws android.os.DeadObjectException()
+        assertEquals(WdState.NO_INFO, WirelessDebuggingReading.state(context))
+        RecorderConnection.forceClear("gone")
+        assertEquals(WdState.UNKNOWN, WirelessDebuggingReading.state(context))
+    }
+
+    @Test
+    fun `no information is retried before anyone calls it unknown`() {
+        recorderUp()
+        var asks = 0
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers {
+            if (++asks < 3) throw android.os.DeadObjectException() else "1"
+        }
+        assertEquals(WdState.ON, WirelessDebuggingReading.stateWithRetry(context, attempts = 3, pauseMs = 10))
+        asks = -100
+        assertEquals(WdState.NO_INFO, WirelessDebuggingReading.stateWithRetry(context, attempts = 2, pauseMs = 10))
+    }
+
+    @Test
+    fun `two reads at once both get the shell's answer`() {
+        recorderUp()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { Thread.sleep(300); "1" }
+        val results = java.util.concurrent.CopyOnWriteArrayList<WdState>()
+        val threads = (1..2).map { Thread { results += WirelessDebuggingReading.state(context) }.apply { start() } }
+        threads.forEach { it.join(10_000) }
+        assertEquals(listOf(WdState.ON, WdState.ON), results.toList())
+    }
+
+    @Test
+    fun `two writes at once both reach the recorder and neither falls through to a refusal`() {
+        recorderUp()
+        every { recorder.setDebuggingSetting(any(), any()) } answers {
+            Thread.sleep(300); recorderWrites += firstArg<String>() to secondArg<String>(); "ok"
+        }
+        val results = java.util.concurrent.CopyOnWriteArrayList<WriteOutcome>()
+        val threads = listOf("adb_wifi_enabled" to "1", "adb_enabled" to "1").map { (k, v) ->
+            Thread { results += AdbSettingsWriter.write(context, k, v).outcome }.apply { start() }
+        }
+        threads.forEach { it.join(20_000) }
+        assertEquals(listOf(WriteOutcome.WRITTEN, WriteOutcome.WRITTEN), results.toList())
+        assertEquals(2, recorderWrites.size)
+    }
+
+    @Test
+    fun `when the recorder dies with the write and nothing can read it back the answer says it is not known`() {
+        recorderUp()
+        every { recorder.setDebuggingSetting(any(), any()) } throws android.os.DeadObjectException()
+        every { recorder.diagnosticDump(any(), any()) } throws android.os.DeadObjectException()
+        val r = AdbSettingsWriter.writeUsbDebugging(context, turnOn = false)
+        assertFalse(r.written)
+        assertTrue("an unclear answer is not a plain failure", r.ambiguous)
+    }
+
+    @Test
+    fun `a plain refusal is not ambiguous`() {
+        assertFalse(AdbSettingsWriter.writeUsbDebugging(context, turnOn = false).ambiguous)
+    }
+
+    @Test
+    fun `at shutdown a refused write does not leave a mark that the switch-on was ours`() {
+        recorderUp(); shutdownReads("0")
+        recorderAnswer = "failed: exit 1: nope"
+        ShutdownWdHook.run(context)
+        assertFalse(AdbShell.didWeJustSetWirelessDebugging(enabled = true))
+    }
+
+    @Test
+    fun `our own off through the release is proof for the next switch-on`() {
+        weTurnedItOn()
+        PrefsAppWriteLatch(context).markWorks()
+        recorderUp()
+        WirelessDebuggingReading.recordOff(context, nonUser = false)
+        AdbShell.releaseWirelessDebugging(context, "test")
+        assertTrue(WirelessDebuggingReading.userStateProven(context))
     }
 }

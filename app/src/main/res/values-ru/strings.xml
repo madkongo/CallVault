@@ -1039,4 +1039,5 @@
     <string name="notif_wd_cycle_title">Выключите и снова включите беспроводную отладку</string>
     <string name="notif_wd_cycle_text">Запись зависла. Эта версия Android больше не позволяет CallVault перезапустить её. Нажмите, чтобы открыть настройку, выключить её и включить снова.</string>
     <string name="settings_usb_debugging_call">Не изменено: идёт звонок. Повторите после звонка.</string>
+    <string name="settings_usb_debugging_unknown">Не удалось подтвердить изменение. Проверьте отладку по USB в параметрах разработчика.</string>
 </resources>

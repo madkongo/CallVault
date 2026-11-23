@@ -39,18 +39,38 @@ sealed class BoundedResult<out T> {
 internal object BoundedCall {
 
     private val inFlight = ConcurrentHashMap<String, Boolean>()
+    private val busyLoggedAt = ConcurrentHashMap<String, Long>()
 
-    fun forgetForTest() = inFlight.clear()
+    /** A skipped call is said once, then again only after this long: a hung call would otherwise fill the log. */
+    private const val BUSY_QUIET_MS = 10 * 60 * 1000L
+    private const val QUEUE_POLL_MS = 20L
+
+    fun forgetForTest() { inFlight.clear(); busyLoggedAt.clear() }
+
+    private fun takeSlot(name: String, queueMs: Long): Boolean {
+        val deadline = System.nanoTime() + queueMs * 1_000_000L
+        while (inFlight.putIfAbsent(name, true) != null) {
+            if (System.nanoTime() >= deadline) return false
+            try { Thread.sleep(QUEUE_POLL_MS) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); return false }
+        }
+        return true
+    }
 
     fun <T : Any> run(
         name: String,
         capMs: Long,
         log: (String) -> Unit = {},
         onTimeout: () -> Unit = {},
+        queueMs: Long = 0L,
         work: () -> T?,
     ): BoundedResult<T> {
-        if (inFlight.putIfAbsent(name, true) != null) {
-            log("$name: the previous call is still running; this one was not started")
+        if (!takeSlot(name, queueMs)) {
+            val now = System.currentTimeMillis()
+            val last = busyLoggedAt[name]
+            if (last == null || now - last >= BUSY_QUIET_MS) {
+                busyLoggedAt[name] = now
+                log("$name: the previous call is still running; this one was not started")
+            }
             return BoundedResult.Busy
         }
         val result = AtomicReference<BoundedResult<T>?>(null)
@@ -84,7 +104,7 @@ internal object BoundedCall {
         if (worker.isAlive) {
             runCatching(onTimeout)
             worker.interrupt()
-            runCatching { log("$name did not finish in $capMs ms; gave up (it may still be running)") }
+            runCatching { log("$name did not finish in $capMs ms; gave up (the work may be hung)") }
             return BoundedResult.TimedOut
         }
         return result.get() ?: BoundedResult.NoValue

@@ -1129,4 +1129,5 @@
     <string name="notif_wd_cycle_title">Kablosuz hata ayıklamayı kapatıp yeniden açın</string>
     <string name="notif_wd_cycle_text">Kayıt takıldı. Android\'in bu sürümü CallVault\'un onu yeniden başlatmasına artık izin vermiyor. Ayarı açmak, kapatmak ve yeniden açmak için dokunun.</string>
     <string name="settings_usb_debugging_call">Değiştirilmedi: bir arama sürüyor. Arama bittikten sonra tekrar deneyin.</string>
+    <string name="settings_usb_debugging_unknown">Değişiklik doğrulanamadı. Geliştirici seçeneklerinde USB hata ayıklamayı kontrol edin.</string>
 </resources>

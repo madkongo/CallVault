@@ -145,4 +145,29 @@ class BoundedCallTest {
         assertTrue("the interrupt is not swallowed", interruptedAfter)
         assertEquals(1, closed.get())
     }
+
+    @Test
+    fun `a call may queue briefly for the slot instead of being skipped`() {
+        val first = Thread { BoundedCall.run("t-queue", 2_000, log) { Thread.sleep(300); "a" } }.apply { start() }
+        Thread.sleep(80)
+        val second = BoundedCall.run("t-queue", 2_000, log, queueMs = 2_000) { "b" }
+        first.join()
+        assertEquals(BoundedResult.Done("b"), second)
+    }
+
+    @Test
+    fun `a call that waited for the slot and never got it is busy`() {
+        BoundedCall.run<String>("t-queue-hung", 100, log) { hang() }
+        val started = System.nanoTime()
+        val second = BoundedCall.run("t-queue-hung", 2_000, log, queueMs = 300) { "b" }
+        assertEquals(BoundedResult.Busy, second)
+        assertTrue(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started) in 250..2_000)
+    }
+
+    @Test
+    fun `the busy line is written once, not for every skipped call`() {
+        BoundedCall.run<String>("t-spam", 100, log) { hang() }
+        repeat(5) { BoundedCall.run("t-spam", 2_000, log) { "x" } }
+        assertEquals(1, synchronized(lines) { lines.count { it.contains("t-spam") && it.contains("still running") } })
+    }
 }

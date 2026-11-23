@@ -52,3 +52,15 @@ A real shutdown: `adb shell svc power reboot`. A plain `adb reboot` does not sen
 
 - On a refusing build the Honor stuck-adbd cycle cannot run (no shell exists that survives it): the user is asked instead.
 - A Wireless-debugging switch that CallVault turned on stays on there, so the TLS port stays open on trusted Wi-Fi.
+
+## Review round 2 (2026-11-24)
+
+- The switch observer and its settle step run on their own thread (`cv-wd-watch`), not the main looper: the shell read waits and the
+  records commit there. Screen and notification work is posted back to the main looper.
+- The proof that an off was not the user's is stamped with the boot, and dropped whenever the watchers start or stop (a start with no
+  earlier stop is logged as a gap: the process died). A build is learnt as redacting per Build.FINGERPRINT (shell reads on, app does
+  not), never from the Android version; only such a build, or one with the debug fault on, needs the proof.
+- A read that got no answer (busy, hung, died) is "no information": nothing is concluded and the proof stays; a settled "cannot know"
+  (no recorder) clears it unless the change is our own off. Our own switch-off, and the revival cycle's on half, carry their own proof.
+- Code reading (not measured): on QPR3 the app's read of Wireless debugging is hidden, so the revival policy sees "off" and chooses
+  ENABLE, not CYCLE; the cycle path matters on builds that read truthfully.

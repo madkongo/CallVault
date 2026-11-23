@@ -1075,4 +1075,5 @@
     <string name="notif_wd_cycle_title">أوقف التصحيح اللاسلكي ثم شغّله مجدداً</string>
     <string name="notif_wd_cycle_text">التسجيل عالق. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بإعادة تشغيله. اضغط لفتح الإعداد وأوقفه ثم شغّله مجدداً.</string>
     <string name="settings_usb_debugging_call">لم يتم التغيير: توجد مكالمة جارية. حاول مرة أخرى بعد انتهائها.</string>
+    <string name="settings_usb_debugging_unknown">تعذّر تأكيد التغيير. تحقّق من تصحيح USB في خيارات المطور.</string>
 </resources>

@@ -1039,4 +1039,5 @@
     <string name="notif_wd_cycle_title">Wyłącz i ponownie włącz debugowanie bezprzewodowe</string>
     <string name="notif_wd_cycle_text">Nagrywanie utknęło. Ta wersja Androida nie pozwala już CallVault go uruchomić ponownie. Dotknij, aby otworzyć ustawienie, wyłączyć je i włączyć ponownie.</string>
     <string name="settings_usb_debugging_call">Bez zmian: trwa rozmowa. Spróbuj ponownie po rozmowie.</string>
+    <string name="settings_usb_debugging_unknown">Nie udało się potwierdzić zmiany. Sprawdź debugowanie USB w opcjach programisty.</string>
 </resources>

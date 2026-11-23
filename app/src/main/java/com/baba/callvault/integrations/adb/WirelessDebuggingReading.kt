@@ -11,29 +11,44 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import com.baba.callvault.utils.AppLogger
 
 /** Wireless debugging as best it can be known: a hidden read is not an "off". */
-enum class WdState { ON, OFF, UNKNOWN }
+enum class WdState {
+    ON, OFF,
+
+    /** Nothing could say: the app's read can be hidden and no recorder is alive to ask. A settled answer. */
+    UNKNOWN,
+
+    /** The shell was asked and did not answer in time (busy, hung, died). No information: change nothing and ask again. */
+    NO_INFO,
+}
 
 /**
- * Which reading of Wireless debugging to believe, and whether an off is known not to be the user's (BabApps #407 review).
+ * Which reading of Wireless debugging to believe, and whether an off is known not to be the user's (BabApps #407).
  *
- * On Android 17 QPR3 the app's own read of `adb_wifi_enabled` is redacted: it reads 0 whatever the truth. The shell's read
- * (the recorder's `setting_adb_wifi_enabled` dump) is true. Anything that decides on "it is off" (the observer, the release,
- * the enable gate, the shutdown hook) therefore asks the shell where the app's read can be redacted, and with no recorder to
- * ask the state is [WdState.UNKNOWN], never "off". The SDK level only chooses WHETHER TO ASK the shell; it gates nothing.
+ * On Android 17 QPR3 the app's own read of `adb_wifi_enabled` can be redacted: it reads 0 whatever the truth. The shell's read
+ * (the recorder's `setting_adb_wifi_enabled` dump) is true. Where the app's read may be redacted, every decision that rests on
+ * "it is off" (the observer, the release, the enable gate, the shutdown hook) asks the shell, and with no recorder to ask the
+ * state is [WdState.UNKNOWN], never "off".
  *
- * "Proof": an automatic switch-on where the read can be redacted needs positive evidence that the last off was Android's or
- * ours ([recordOff]), because the observer's old rule "the user's off is the one nobody explains" cannot be trusted when its
- * readings were hidden. No record means no proof, so nothing switches it on against the user.
+ * Whether a build redacts is LEARNT, per Build.FINGERPRINT, never taken from the Android version: while a recorder is alive,
+ * a shell read of "on" against an app read that is not 1 marks the build ([learnRedaction]). A build with a truthful read
+ * keeps its automatic recovery without any proof.
+ *
+ * "Proof": on a build that may redact, an automatic switch-on needs positive evidence that the last off was Android's or ours
+ * ([recordOff]), because the observer's readings may have been hidden. The proof belongs to one boot and to one watch of the
+ * switch: it is dropped when the watchers start or stop and when the phone has rebooted, so it can never outlive what it saw.
  */
 object WirelessDebuggingReading {
 
+    private const val TAG = "CV:WdReading"
     private const val SETTING = "adb_wifi_enabled"
+    private const val WD_DUMP = "setting_adb_wifi_enabled"
     private const val KEY_NON_USER_OFF = "wd_off_non_user"
-
-    /** Android 17: where the redaction was first seen. Used only to decide whether to ask the shell. */
-    private const val ASK_SHELL_FROM_SDK = 37
+    private const val KEY_PROOF_BOOT = "wd_off_non_user_boot"
+    private const val KEY_REDACTED_FP = "redacted_fingerprint"
+    private const val KEY_WATCHING = "wd_watching"
 
     /** Pure: the state from the app's raw read (null = absent), whether it can be redacted, and the shell's read. */
     fun resolve(appRaw: Int?, redactable: Boolean, shell: Int?): WdState = when {
@@ -44,36 +59,118 @@ object WirelessDebuggingReading {
         else -> WdState.UNKNOWN
     }
 
-    private fun appRaw(context: Context): Int? =
-        if (AdbSettingsFault.isInjected(context)) 0 // the debug fault redacts the read as QPR3 does
-        else runCatching { Settings.Global.getInt(context.contentResolver, SETTING) }.getOrNull()
+    /** Pure: the shell says on and the app does not: this build hides the switch from apps. */
+    fun disagreesAsRedacted(appRaw: Int?, shell: Int?): Boolean = shell == 1 && appRaw != 1
 
+    private fun prefs(context: Context) = AdbWriteBlockStore.prefs(context)
+
+    private fun realRaw(context: Context): Int? =
+        runCatching { Settings.Global.getInt(context.contentResolver, SETTING) }.getOrNull()
+
+    /** The app's read as the app sees it: the debug fault redacts it as QPR3 does. */
+    private fun appRaw(context: Context): Int? = if (AdbSettingsFault.isInjected(context)) 0 else realRaw(context)
+
+    private fun bootCount(context: Context): Int =
+        runCatching { Settings.Global.getInt(context.contentResolver, "boot_count", -1) }.getOrDefault(-1)
+
+    fun isRedactedBuild(context: Context, fingerprint: String = Build.FINGERPRINT): Boolean =
+        prefs(context).getString(KEY_REDACTED_FP, null) == fingerprint
+
+    fun markRedacted(context: Context, fingerprint: String = Build.FINGERPRINT) {
+        prefs(context).edit().putString(KEY_REDACTED_FP, fingerprint).commit()
+    }
+
+    /** True when the app's read cannot be trusted as an "off": a debug fault, an absent key, or a build learnt as redacting. */
     fun mayBeRedacted(context: Context): Boolean =
-        AdbSettingsFault.isInjected(context) || appRaw(context) == null || Build.VERSION.SDK_INT >= ASK_SHELL_FROM_SDK
+        AdbSettingsFault.isInjected(context) || realRaw(context) == null || isRedactedBuild(context)
 
+    /** While a recorder is alive: compare the two reads, and remember a build whose app read hides an on switch. Blocking; off the main thread. */
+    fun learnRedaction(context: Context) {
+        if (isRedactedBuild(context)) return
+        val shell = (AdbSettingsWriter.readShell(WD_DUMP) as? ShellRead.Value)?.value ?: return
+        if (disagreesAsRedacted(appRaw(context), shell)) {
+            markRedacted(context)
+            val line = "this build of Android hides Wireless debugging from the app (the shell reads $shell, the app reads ${appRaw(context)}); " +
+                "remembered for build ${Build.FINGERPRINT}; automatic switch-ons now need proof that the last off was not the user's"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(context, line) }
+        }
+    }
+
+    /** Blocking (it may ask the shell): never on the main thread. */
     fun state(context: Context): WdState {
         val raw = appRaw(context)
         val redactable = mayBeRedacted(context)
-        val shell = if (redactable && raw != 1) ShutdownWdHook.readWdAsShell() else null
-        return resolve(raw, redactable, shell)
+        if (raw == 1 || !redactable) return resolve(raw, redactable, null)
+        return when (val read = AdbSettingsWriter.readShell(WD_DUMP)) {
+            is ShellRead.Value -> resolve(raw, true, read.value)
+            ShellRead.NoRecorder, ShellRead.Unreadable -> WdState.UNKNOWN
+            ShellRead.NoInfo -> WdState.NO_INFO
+        }
     }
 
-    /** True when an automatic switch-on has what it needs: a read that cannot lie, or proof the last off was not the user's. */
-    fun userStateProven(context: Context): Boolean =
-        !mayBeRedacted(context) || AdbWriteBlockStore.prefs(context).getBoolean(KEY_NON_USER_OFF, false)
+    /** [state], asking again after a pause while the answer is no information. Blocking. */
+    fun stateWithRetry(context: Context, attempts: Int, pauseMs: Long): WdState {
+        var state = state(context)
+        var left = attempts - 1
+        while (state == WdState.NO_INFO && left-- > 0) {
+            try { Thread.sleep(pauseMs) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); return state }
+            state = state(context)
+        }
+        return state
+    }
 
-    /** Written with commit(): it decides whether a switch may be turned on after a process kill. */
+    /** True when an automatic switch-on has what it needs: a read that cannot lie, or proof (this boot, this watch) that the last off was not the user's. */
+    fun userStateProven(context: Context): Boolean {
+        if (!mayBeRedacted(context)) return true
+        val p = prefs(context)
+        return p.getBoolean(KEY_NON_USER_OFF, false) && p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) == bootCount(context)
+    }
+
+    /** Written with commit() (it decides whether a switch may be turned on after a process kill): off the main thread. */
     fun recordOff(context: Context, nonUser: Boolean) {
-        AdbWriteBlockStore.prefs(context).edit().putBoolean(KEY_NON_USER_OFF, nonUser).commit()
+        prefs(context).edit().putBoolean(KEY_NON_USER_OFF, nonUser).putInt(KEY_PROOF_BOOT, bootCount(context)).commit()
     }
 
+    /**
+     * The watchers have started. Returns true when the earlier watch never stopped cleanly (the process died): a gap in
+     * what was seen, logged. The proof always starts empty. Off the main thread.
+     */
+    fun onWatchersRegistered(context: Context): Boolean {
+        val p = prefs(context)
+        val gap = p.getBoolean(KEY_WATCHING, false)
+        p.edit().putBoolean(KEY_WATCHING, true).putBoolean(KEY_NON_USER_OFF, false).commit()
+        if (gap) {
+            val line = "Wireless debugging watch: the earlier watch ended without a stop (the process died); changes in the gap were not seen, so no off is proven to be Android's"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(context, line) }
+        }
+        return gap
+    }
+
+    fun onWatchersUnregistered(context: Context) {
+        prefs(context).edit().putBoolean(KEY_WATCHING, false).putBoolean(KEY_NON_USER_OFF, false).commit()
+    }
+
+    /**
+     * A change of the switch that nothing could read (a settled [WdState.UNKNOWN]). If we wrote it a moment ago it is our own
+     * off and proves itself; otherwise nothing accounts for it and the proof is dropped.
+     */
+    fun onUnreadableChange(context: Context) {
+        val ours = AdbShell.didWeJustSetWirelessDebugging(enabled = false)
+        recordOff(context, nonUser = ours)
+        runCatching {
+            TransportTimeline.event(context, if (ours) "Wireless debugging changed and could not be read; it is our own switch-off (written a moment ago)" else "Wireless debugging changed and could not be read; no automatic switch-on until an off is accounted for")
+        }
+    }
+
+    /** Only Android's or our own doing proves an off is not the user's. A reverted "on" leaves the user's earlier off in force and proves nothing. */
     fun isProofOfNonUserOff(cause: WirelessDebuggingOffCause): Boolean = when (cause) {
         WirelessDebuggingOffCause.OURS,
         WirelessDebuggingOffCause.ANDROID_REFUSED,
         WirelessDebuggingOffCause.ANDROID_NO_WIFI,
         WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED,
-        WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART,
-        WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON -> true
+        WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART -> true
         else -> false
     }
 

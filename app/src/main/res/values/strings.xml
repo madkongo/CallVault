@@ -1247,4 +1247,5 @@
     <string name="notif_wd_cycle_title">Switch Wireless debugging off and on again</string>
     <string name="notif_wd_cycle_text">Recording is stuck. This version of Android no longer lets CallVault restart it. Tap to open the setting, switch it off, then on again.</string>
     <string name="settings_usb_debugging_call">Not changed: a call is in progress. Try again after it.</string>
+    <string name="settings_usb_debugging_unknown">Could not confirm the change. Check USB debugging in Developer options.</string>
 </resources>

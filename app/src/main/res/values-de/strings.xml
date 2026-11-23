@@ -1033,4 +1033,5 @@
     <string name="notif_wd_cycle_title">Drahtloses Debugging aus- und wieder einschalten</string>
     <string name="notif_wd_cycle_text">Die Aufnahme hängt. Diese Android-Version erlaubt CallVault nicht mehr, es neu zu starten. Tippen Sie, um die Einstellung zu öffnen, es auszuschalten und wieder einzuschalten.</string>
     <string name="settings_usb_debugging_call">Nicht geändert: Ein Anruf läuft. Versuchen Sie es danach erneut.</string>
+    <string name="settings_usb_debugging_unknown">Die Änderung konnte nicht bestätigt werden. Prüfen Sie das USB-Debugging in den Entwickleroptionen.</string>
 </resources>

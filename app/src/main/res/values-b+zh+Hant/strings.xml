@@ -1020,4 +1020,5 @@
     <string name="notif_wd_cycle_title">請將無線偵錯關閉後再開啟</string>
     <string name="notif_wd_cycle_text">錄音卡住了。此版本的 Android 不再允許 CallVault 重新啟動它。點一下開啟設定，先關閉再重新開啟。</string>
     <string name="settings_usb_debugging_call">未變更：通話進行中。請於通話結束後再試。</string>
+    <string name="settings_usb_debugging_unknown">無法確認變更。請在開發人員選項中檢查 USB 偵錯。</string>
 </resources>

@@ -121,8 +121,8 @@ class AdbdRevivalGuardsTest {
         // vetoed before the settle wait and again before the first write of the cycle
         assertTrue(body.indexOf("vetoCycle()") in 0 until body.indexOf("Thread.sleep(REVIVE_SETTLE_MS)"))
         // The first write of the cycle is its off half, now in cycleOffWrite (BabApps #407).
-        assertTrue(body.indexOf("cycleOffWrite(context)") > 0)
-        assertTrue(body.lastIndexOf("vetoCycle()") < body.indexOf("cycleOffWrite(context)"))
+        assertTrue(body.indexOf("runWdCycle(context") > 0)
+        assertTrue(body.lastIndexOf("vetoCycle()") < body.indexOf("runWdCycle(context"))
         assertTrue(src.contains("onCycleEnded("))
     }
 

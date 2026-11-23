@@ -40,8 +40,9 @@ class WirelessDebuggingReadingPolicyTest {
         listOf(
             WirelessDebuggingOffCause.OURS, WirelessDebuggingOffCause.ANDROID_REFUSED, WirelessDebuggingOffCause.ANDROID_NO_WIFI,
             WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART,
-            WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON,
         ).forEach { assertTrue("$it", WirelessDebuggingReading.isProofOfNonUserOff(it)) }
+        // A reverted on leaves the user's earlier off in force; it explains nothing about who turned it off.
+        assertFalse(WirelessDebuggingReading.isProofOfNonUserOff(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON))
         assertFalse(WirelessDebuggingReading.isProofOfNonUserOff(WirelessDebuggingOffCause.USER))
         assertFalse(WirelessDebuggingReading.isProofOfNonUserOff(WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF))
     }
@@ -50,5 +51,14 @@ class WirelessDebuggingReadingPolicyTest {
     fun `the settled verdict proves it only when it is not the user's`() {
         assertFalse(WirelessDebuggingReading.isProofOfNonUserOff(WirelessDebuggingSettledVerdict.USER))
         assertTrue(WirelessDebuggingReading.isProofOfNonUserOff(WirelessDebuggingSettledVerdict.ANDROID_WIFI_DROPPED))
+    }
+
+    @Test
+    fun `a redacted build is one where the shell reads on and the app does not`() {
+        assertTrue(WirelessDebuggingReading.disagreesAsRedacted(appRaw = 0, shell = 1))
+        assertTrue(WirelessDebuggingReading.disagreesAsRedacted(appRaw = null, shell = 1))
+        assertFalse(WirelessDebuggingReading.disagreesAsRedacted(appRaw = 1, shell = 1))
+        assertFalse(WirelessDebuggingReading.disagreesAsRedacted(appRaw = 0, shell = 0))
+        assertFalse(WirelessDebuggingReading.disagreesAsRedacted(appRaw = 0, shell = null))
     }
 }
