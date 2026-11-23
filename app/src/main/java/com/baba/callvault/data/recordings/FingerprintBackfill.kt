@@ -41,29 +41,40 @@ object FingerprintBackfill {
     }
 
     /** Fingerprints up to [limit] device copies that have none; returns how many were taken. */
-    suspend fun run(context: Context, limit: Int = PER_RUN): Int {
+    data class Progress(val taken: Int, val attempted: Int)
+
+    /** Rows whose file could not be read in this process: not tried again until it restarts, so the rest get their turn. */
+    private val unreadable = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    internal fun forgetUnreadableForTest() = unreadable.clear()
+
+    suspend fun run(context: Context, limit: Int = PER_RUN): Progress {
         val dao = RecordingDatabase.get(context).recordingDao()
         var taken = 0
-        var unreadable = 0
+        var failed = 0
+        var moreWaiting = false
         for (row in dao.getAll()) {
-            if (taken >= limit) break
             val uriText = row.localUri ?: continue
-            if (row.fingerprint != null) continue
+            if (row.fingerprint != null || uriText in unreadable) continue
+            // Rows that could not be read count too: otherwise a front of unreadable rows is retried at full cost forever.
+            if (taken + failed >= limit) { moreWaiting = true; break }
             val uri = uriText.toUri()
             val size = row.localSizeBytes?.takeIf { it > 0L } ?: continue
             val modified = runCatching { DocumentFile.fromSingleUri(context, uri)?.lastModified() }.getOrNull()?.takeIf { it > 0L }
             val print = modified?.let { FileFingerprint.of(context, uri, size, it) }
-            if (print == null) { unreadable++; continue }
+            if (print == null) { unreadable += uriText; failed++; continue }
             dao.setFingerprint(row.displayName, uriText, print.encode())
             taken++
         }
-        if (taken > 0 || unreadable > 0) {
-            val line = "Fingerprinted $taken recording(s); $unreadable could not be read"
+        if (taken > 0 || failed > 0) {
+            val line = "Fingerprinted $taken recording(s); $failed could not be read"
             AppLogger.i(TAG, line)
             // Unreadable ones are an unknown that decides whether a later rename can be recognised: always-on.
-            if (unreadable > 0) com.baba.callvault.system.storage.DriveCopyJournal.record(context, "fingerprint: $line")
+            if (failed > 0) com.baba.callvault.system.storage.DriveCopyJournal.record(context, "fingerprint: $line")
         }
-        return taken
+        // A run that stopped at its cap leaves rows behind: ask for another instead of waiting for the next recording.
+        if (moreWaiting) schedule(context)
+        return Progress(taken, taken + failed)
     }
 }
 

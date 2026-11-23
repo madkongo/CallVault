@@ -54,9 +54,9 @@ object RecordingSidecars {
             var renamed = 0
             renamePlan(listing.names, fromAudio, toAudio).forEach { (old, new) ->
                 val uri = listing.uris[listing.names.indexOf(old)]
-                val ok = runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, uri, new) != null }
-                    .getOrDefault(false)
-                if (ok) renamed++ else AppLogger.w(TAG, "A sidecar of a renamed recording was not renamed; it stays under its old name")
+                // renameDocument returns null when the document keeps its URI: the rename still happened (as in SafHelper).
+                val ok = runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, uri, new) }.isSuccess
+                if (ok) renamed++ else com.baba.callvault.system.storage.DriveCopyJournal.record(context, "rename re-link: a sidecar of a renamed recording was not renamed; it stays under its old name")
             }
             renamed
         }.getOrElse { AppLogger.w(TAG, "Could not rename sidecars: ${it.message}"); 0 }
