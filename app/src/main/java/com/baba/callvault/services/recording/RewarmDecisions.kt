@@ -200,32 +200,3 @@ class PairingProbeSchedule {
         const val MIN_SPACING_MS = 2 * 60_000L
     }
 }
-
-/**
- * Which connect routes a pairing probe may use (review C130 fix round). A connect over classic adbd tcp (the loopback
- * listener, adbd's already-open port) authenticates with CallVault's key; if Android forgot the key, adbd shows
- * "Allow USB debugging?". The Wireless-debugging TLS connect with a forgotten pairing is refused without any dialog.
- * So a probe running with nobody looking may only use the TLS route; a probe while CallVault's UI is in the foreground
- * may also use the prompting routes (the user can tap Allow, which repairs the pairing).
- */
-object ProbeRoutePolicy {
-    fun mayUsePromptingRoutes(isProbe: Boolean, uiForeground: Boolean): Boolean = !isProbe || uiForeground
-}
-
-/** Whether any CallVault activity is started (visible), kept by an ActivityLifecycleCallbacks registered in the Application. */
-object AppForeground {
-    private val started = java.util.concurrent.atomic.AtomicInteger(0)
-    val isUiForeground: Boolean get() = started.get() > 0
-
-    fun register(app: android.app.Application) {
-        app.registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
-            override fun onActivityStarted(activity: android.app.Activity) { started.incrementAndGet() }
-            override fun onActivityStopped(activity: android.app.Activity) { if (started.get() > 0) started.decrementAndGet() }
-            override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) = Unit
-            override fun onActivityResumed(activity: android.app.Activity) = Unit
-            override fun onActivityPaused(activity: android.app.Activity) = Unit
-            override fun onActivitySaveInstanceState(activity: android.app.Activity, outState: android.os.Bundle) = Unit
-            override fun onActivityDestroyed(activity: android.app.Activity) = Unit
-        })
-    }
-}
