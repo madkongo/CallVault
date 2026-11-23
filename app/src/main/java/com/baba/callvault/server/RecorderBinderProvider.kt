@@ -168,10 +168,26 @@ class RecorderBinderProvider : ContentProvider() {
         if (extras.getBoolean(EXTRA_REDELIVERY, false) && !acceptRedelivery(binder, extras.getString(EXTRA_HOST_APK))) return
 
         val service = IRecorderService.Stub.asInterface(binder)
-        RecorderConnection.onBinderReceived(service)
+        // A successor the old recorder started (GitHub #92) ends every other recorder BEFORE it is armed, so two recorders
+        // never both hold the VoIP capture policy; one that arrives mid-recording is sent away instead.
+        val verdict = SuccessorArrival.handle(
+            nonce = extras.getString(EXTRA_RESPAWN_NONCE),
+            consume = RespawnHandshake.shared::consume,
+            currentIsRecording = { RecorderConnection.service?.isRecording() == true },
+            killOthers = { service.killStaleRecorders() },
+            arm = { RecorderConnection.onBinderReceived(service) },
+            refuse = {
+                AppLogger.w(TAG, "a successor recorder arrived while the current one is recording; refusing it")
+                runCatching { service.destroy() }
+            },
+        )
+        if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY) return
+        if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
+            context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, "mic heal: the successor recorder arrived; other recorders were ended before it was armed") }
+        }
         AppLogger.i(
             TAG,
-            "received daemon binder uid=${Process.myUid()} pid=${Process.myPid()} alive=${binder.pingBinder()}"
+            "received daemon binder uid=${Process.myUid()} pid=${Process.myPid()} alive=${binder.pingBinder()} verdict=$verdict"
         )
 
         // Clear the holder if the daemon dies so callers see a dead channel instead of an exception.
@@ -264,6 +280,9 @@ class RecorderBinderProvider : ContentProvider() {
 
         /** The APK the sending daemon runs from, so the app can tell a current daemon from one left by an old build. */
         const val EXTRA_HOST_APK = "com.baba.callvault.recorder.extra.HOST_APK"
+
+        /** The one-time nonce a self-started successor recorder delivers with its binder (GitHub #92); see [SuccessorArrival]. */
+        const val EXTRA_RESPAWN_NONCE = "com.baba.callvault.recorder.extra.RESPAWN_NONCE"
 
         /** Bundle key for the cblk ParcelFileDescriptor. */
         const val EXTRA_CBLK_FD = "com.baba.callvault.recorder.extra.CBLK_FD"

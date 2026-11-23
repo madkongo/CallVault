@@ -52,9 +52,10 @@ internal object BinderDelivery {
      *
      * @return true if either path got a non-null reply Bundle from the provider's `call`.
      */
-    fun deliverBinderToApp(binder: IBinder, authority: String): Boolean =
+    fun deliverBinderToApp(binder: IBinder, authority: String, successorNonce: String? = null): Boolean =
         deliver(authority, METHOD_SEND_BINDER, Bundle().apply {
             putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
+            if (successorNonce != null) putString(RecorderBinderProvider.EXTRA_RESPAWN_NONCE, successorNonce)
         })
 
     /**

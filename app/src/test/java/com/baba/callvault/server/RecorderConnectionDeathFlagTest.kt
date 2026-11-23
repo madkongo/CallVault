@@ -48,4 +48,18 @@ class RecorderConnectionDeathFlagTest {
         assertTrue(RecorderConnection.sawRecorderDie)
         assertFalse(RecorderConnection.isConnected)
     }
+
+    @Test
+    fun `the old recorders death during a successor swap is not taken for a recorder death`() {
+        RecorderConnection.onBinderReceived(mockk(relaxed = true))
+        var deathHook = false
+        RecorderConnection.onDeath = { deathHook = true }
+        try {
+            SuccessorArrival.handle("0123456789abcdef", { true }, { false }, { RecorderConnection.onBinderDied() }, {}, {})
+            assertFalse("no relaunch trigger while the successor is arriving", deathHook)
+            assertFalse(RecorderConnection.sawRecorderDie)
+        } finally {
+            RecorderConnection.onDeath = null
+        }
+    }
 }

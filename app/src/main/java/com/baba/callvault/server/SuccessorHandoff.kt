@@ -1,0 +1,134 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+package com.baba.callvault.server
+
+private val NONCE_FORMAT = Regex("[0-9a-f]{16,64}")
+
+/** What the recorder was started with: its APK, the provider authority, and the one-time nonce of a self-started successor. */
+internal data class RecorderArgs(val apkPath: String, val authority: String, val nonce: String?) {
+    companion object {
+        /** `[apkPath, authority?, nonce?]`; null when there is no APK. A nonce that is not lower-case hex is dropped. */
+        fun parse(args: Array<String>): RecorderArgs? {
+            val apk = args.getOrNull(0) ?: return null
+            return RecorderArgs(
+                apkPath = apk,
+                authority = args.getOrNull(1) ?: RecorderBinderProvider.AUTHORITY,
+                nonce = args.getOrNull(2)?.takeIf { NONCE_FORMAT.matches(it) },
+            )
+        }
+    }
+}
+
+/**
+ * The recorder-side half of a self-respawn, which clears a microphone op that only a process ending clears, with no ADB
+ * (GitHub #92): the recorder starts its successor the way the launcher starts a daemon, and the successor, on arriving,
+ * ends the old one ([SuccessorArrival]).
+ */
+internal object SuccessorSpawn {
+    private const val FQCN = "com.baba.callvault.server.RecorderServer"
+
+    /** The launcher's `setsid sh -c 'CLASSPATH=<apk> exec app_process / <class> <apk>'`, with stdio to /dev/null. */
+    private const val SCRIPT = "CLASSPATH=\"\$1\" exec app_process / $FQCN \"\$1\" \"\$2\" \"\$3\" >/dev/null 2>&1 </dev/null"
+
+    /** Why a successor must not be started now, or null when it may. */
+    fun refusal(canRespawn: Boolean, isRecording: Boolean, ownApk: String, expectedApk: String?, nonce: String?): String? = when {
+        !canRespawn -> "this recorder is not a standalone daemon"
+        isRecording -> "a recording is running"
+        nonce == null || !NONCE_FORMAT.matches(nonce) -> "the nonce is not valid"
+        expectedApk.isNullOrEmpty() -> "the app did not say which apk it runs"
+        expectedApk != ownApk -> "this recorder runs from $ownApk but the app is $expectedApk"
+        else -> null
+    }
+
+    /** Values are positional arguments of the script, never part of it, so no path or nonce can inject a command. */
+    fun command(apkPath: String, authority: String, nonce: String): List<String> =
+        listOf("setsid", "sh", "-c", SCRIPT, "sh", apkPath, authority, nonce)
+}
+
+/** The app-side record of the one successor it asked for: a one-time nonce that expires. */
+internal class RespawnHandshake(private val nowMs: () -> Long = System::currentTimeMillis) {
+    private var expected: String? = null
+    private var expiresAt = 0L
+
+    @Synchronized
+    fun expect(nonce: String) { expected = nonce; expiresAt = nowMs() + EXPIRES_MS }
+
+    @Synchronized
+    fun cancel() { expected = null }
+
+    /** True once, for the nonce that was expected and has not expired. A wrong nonce does not use the expectation up. */
+    @Synchronized
+    fun consume(nonce: String?): Boolean {
+        val want = expected ?: return false
+        if (nonce == null || nowMs() > expiresAt) return false
+        if (!java.security.MessageDigest.isEqual(want.toByteArray(), nonce.toByteArray())) return false
+        expected = null
+        return true
+    }
+
+    companion object {
+        const val EXPIRES_MS = 60_000L
+        val shared = RespawnHandshake()
+    }
+}
+
+/**
+ * What the provider does with a delivered binder that may be a successor's. A successor ends the old recorder BEFORE it
+ * is armed: the VoIP capture policy lives in the recorder process and arming cannot be retried, so two recorders must
+ * never both hold it. One that arrives while the old recorder records is refused.
+ */
+internal object SuccessorArrival {
+    enum class Verdict { ORDINARY, ACCEPTED, REFUSED_BUSY }
+
+    /**
+     * True while the old recorder is being ended and the successor armed. The old one's death arrives in the app at the
+     * same time; it must not be taken for "the recorder died" (that fires the keep-alive's ADB relaunch, which could end
+     * the successor). See [RecorderConnection.onBinderDied].
+     */
+    @Volatile
+    var swapping: Boolean = false
+        private set
+
+    fun handle(
+        nonce: String?,
+        consume: (String?) -> Boolean,
+        currentIsRecording: () -> Boolean,
+        killOthers: () -> Unit,
+        arm: () -> Unit,
+        refuse: () -> Unit,
+    ): Verdict {
+        if (!consume(nonce)) {
+            arm()
+            return Verdict.ORDINARY
+        }
+        if (runCatching(currentIsRecording).getOrDefault(false)) {
+            refuse()
+            return Verdict.REFUSED_BUSY
+        }
+        swapping = true
+        try {
+            runCatching(killOthers)
+            arm()
+        } finally {
+            swapping = false
+        }
+        return Verdict.ACCEPTED
+    }
+}
+
+/** Polls until [isArrived], for at most [timeoutMs]; the elapsed ms on arrival, null on timeout. */
+internal object SuccessorWait {
+    fun await(timeoutMs: Long, pollMs: Long, now: () -> Long, sleep: (Long) -> Unit, isArrived: () -> Boolean): Long? {
+        val start = now()
+        while (true) {
+            if (isArrived()) return now() - start
+            if (now() - start >= timeoutMs) return null
+            sleep(pollMs)
+        }
+    }
+}

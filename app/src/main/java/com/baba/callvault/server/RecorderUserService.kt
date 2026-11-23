@@ -51,6 +51,8 @@ class RecorderUserService : RecorderServiceImpl {
         ShellAttribution.detachFromApp()
     }
 
+    override val canRespawn: Boolean get() = false
+
     private companion object {
         const val TAG = "CV:RecorderUserService"
 

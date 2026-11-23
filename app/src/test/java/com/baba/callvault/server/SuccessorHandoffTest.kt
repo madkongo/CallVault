@@ -1,0 +1,168 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+package com.baba.callvault.server
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class SuccessorHandoffTest {
+
+    private val nonce = "0123456789abcdef0123456789abcdef"
+
+    // ---- RecorderArgs ----
+    @Test
+    fun a_launcher_started_recorder_has_no_nonce() {
+        assertEquals(RecorderArgs("/a.apk", "auth", null), RecorderArgs.parse(arrayOf("/a.apk", "auth")))
+        assertEquals(RecorderArgs("/a.apk", RecorderBinderProvider.AUTHORITY, null), RecorderArgs.parse(arrayOf("/a.apk")))
+    }
+
+    @Test
+    fun a_successor_carries_its_nonce_as_the_third_argument() {
+        assertEquals(RecorderArgs("/a.apk", "auth", nonce), RecorderArgs.parse(arrayOf("/a.apk", "auth", nonce)))
+    }
+
+    @Test
+    fun no_arguments_or_a_malformed_nonce_are_not_a_successor() {
+        assertNull(RecorderArgs.parse(emptyArray()))
+        val parsed = RecorderArgs.parse(arrayOf("/a.apk", "auth", "not hex; rm -rf"))
+        assertNotNull("a malformed nonce still parses, without a nonce", parsed)
+        assertNull(parsed!!.nonce)
+    }
+
+    // ---- spawn ----
+    @Test
+    fun a_successor_is_started_only_when_all_is_in_order() {
+        assertNull(SuccessorSpawn.refusal(true, false, "/a.apk", "/a.apk", nonce))
+    }
+
+    @Test
+    fun every_refusal_names_its_reason() {
+        assertTrue(SuccessorSpawn.refusal(false, false, "/a.apk", "/a.apk", nonce)!!.contains("standalone"))
+        assertTrue(SuccessorSpawn.refusal(true, true, "/a.apk", "/a.apk", nonce)!!.contains("recording"))
+        assertTrue(SuccessorSpawn.refusal(true, false, "/old.apk", "/new.apk", nonce)!!.contains("/old.apk"))
+        assertTrue(SuccessorSpawn.refusal(true, false, "/a.apk", null, nonce)!!.contains("apk"))
+        assertNotNull(SuccessorSpawn.refusal(true, false, "/a.apk", "/a.apk", "xyz"))
+        assertNotNull(SuccessorSpawn.refusal(true, false, "/a.apk", "/a.apk", null))
+    }
+
+    @Test
+    fun the_command_is_the_launchers_pattern_with_values_passed_as_arguments_not_spliced_into_the_script() {
+        val c = SuccessorSpawn.command("/data/app/x y/base.apk", "auth", nonce)
+        assertEquals(listOf("setsid", "sh", "-c"), c.take(3))
+        val script = c[3]
+        assertTrue(script, script.contains("exec app_process / com.baba.callvault.server.RecorderServer"))
+        assertTrue(script, script.contains(">/dev/null 2>&1 </dev/null"))
+        assertFalse("the apk path is never spliced into the script", script.contains("base.apk"))
+        assertFalse(script.contains(nonce))
+        assertEquals(listOf("/data/app/x y/base.apk", "auth", nonce), c.drop(5))
+        // The recorder parses these back to the same values.
+        assertEquals(RecorderArgs("/data/app/x y/base.apk", "auth", nonce), RecorderArgs.parse(c.drop(5).toTypedArray()))
+    }
+
+    // ---- handshake ----
+    @Test
+    fun the_expected_nonce_is_consumed_once() {
+        val h = RespawnHandshake { 1_000L }
+        h.expect(nonce)
+        assertTrue(h.consume(nonce))
+        assertFalse("one time only", h.consume(nonce))
+    }
+
+    @Test
+    fun a_wrong_missing_or_cancelled_nonce_is_not_accepted() {
+        val h = RespawnHandshake { 1_000L }
+        assertFalse(h.consume(nonce))
+        h.expect(nonce)
+        assertFalse(h.consume(null))
+        assertFalse(h.consume("ffff" + nonce.drop(4)))
+        assertTrue("a wrong try does not use it up", h.consume(nonce))
+        h.expect(nonce); h.cancel()
+        assertFalse(h.consume(nonce))
+    }
+
+    @Test
+    fun an_old_expectation_expires() {
+        var now = 0L
+        val h = RespawnHandshake { now }
+        h.expect(nonce)
+        now = RespawnHandshake.EXPIRES_MS + 1
+        assertFalse(h.consume(nonce))
+    }
+
+    // ---- arrival ordering ----
+    @Test
+    fun a_successor_kills_the_old_recorder_before_it_is_armed() {
+        val order = mutableListOf<String>()
+        val v = SuccessorArrival.handle(nonce, { order += "consume"; true }, { order += "busy?"; false }, { order += "kill" }, { order += "arm" }, { order += "refuse" })
+        assertEquals(SuccessorArrival.Verdict.ACCEPTED, v)
+        assertEquals(listOf("consume", "busy?", "kill", "arm"), order)
+    }
+
+    @Test
+    fun a_successor_arriving_while_the_old_recorder_records_is_refused_and_nothing_is_killed() {
+        val order = mutableListOf<String>()
+        val v = SuccessorArrival.handle(nonce, { true }, { true }, { order += "kill" }, { order += "arm" }, { order += "refuse" })
+        assertEquals(SuccessorArrival.Verdict.REFUSED_BUSY, v)
+        assertEquals(listOf("refuse"), order)
+    }
+
+    @Test
+    fun a_binder_with_no_or_an_unknown_nonce_is_an_ordinary_delivery_and_kills_nothing() {
+        val order = mutableListOf<String>()
+        assertEquals(SuccessorArrival.Verdict.ORDINARY, SuccessorArrival.handle(null, { false }, { false }, { order += "kill" }, { order += "arm" }, { order += "refuse" }))
+        assertEquals(SuccessorArrival.Verdict.ORDINARY, SuccessorArrival.handle("beef", { false }, { false }, { order += "kill" }, { order += "arm" }, { order += "refuse" }))
+        assertEquals(listOf("arm", "arm"), order)
+    }
+
+    @Test
+    fun a_failing_kill_still_arms_the_successor() {
+        val order = mutableListOf<String>()
+        SuccessorArrival.handle(nonce, { true }, { false }, { error("pgrep failed") }, { order += "arm" }, { order += "refuse" })
+        assertEquals(listOf("arm"), order)
+    }
+
+    @Test
+    fun the_swap_is_flagged_from_before_the_kill_until_after_the_arming() {
+        var during = mutableListOf<Boolean>()
+        assertFalse(SuccessorArrival.swapping)
+        SuccessorArrival.handle(nonce, { true }, { false }, { during += SuccessorArrival.swapping }, { during += SuccessorArrival.swapping }, {})
+        assertEquals(listOf(true, true), during)
+        assertFalse(SuccessorArrival.swapping)
+    }
+
+    @Test
+    fun the_swap_flag_is_cleared_even_when_arming_throws() {
+        runCatching { SuccessorArrival.handle(nonce, { true }, { false }, {}, { error("boom") }, {}) }
+        assertFalse(SuccessorArrival.swapping)
+    }
+
+    // ---- wait ----
+    @Test
+    fun the_wait_returns_the_elapsed_time_when_the_successor_arrives() {
+        var t = 0L
+        val ms = SuccessorWait.await(10_000, 250, { t }, { t += it }, { t >= 1_000 })
+        assertEquals(1_000L, ms)
+    }
+
+    @Test
+    fun the_wait_gives_up_at_the_timeout() {
+        var t = 0L
+        assertNull(SuccessorWait.await(10_000, 250, { t }, { t += it }, { false }))
+        assertTrue(t in 10_000..10_250)
+    }
+
+    @Test
+    fun an_arrival_at_the_last_moment_still_counts() {
+        var t = 0L
+        assertEquals(10_000L, SuccessorWait.await(10_000, 250, { t }, { t += it }, { t >= 10_000 }))
+    }
+}

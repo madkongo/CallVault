@@ -74,6 +74,7 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 34, IRecorderService.Stub.TRANSACTION_drainWifiJoinEvents)
         // Appended for clearing a stuck microphone in place (GitHub #92).
         assertEquals(first + 35, IRecorderService.Stub.TRANSACTION_releaseStrayCaptures)
+        assertEquals(first + 36, IRecorderService.Stub.TRANSACTION_respawnSuccessor)
     }
 
     @Test

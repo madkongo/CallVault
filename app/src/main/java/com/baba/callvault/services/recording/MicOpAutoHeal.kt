@@ -17,7 +17,9 @@ import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.services.recording.MicOpHealPolicy.Decision
+import com.baba.callvault.server.RespawnHandshake
 import com.baba.callvault.server.StrayReleaseReport
+import com.baba.callvault.server.SuccessorWait
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.diagnostics.MicOpReport
 import com.baba.callvault.utils.AppLogger
@@ -175,7 +177,7 @@ object MicOpAutoHeal {
             return StrayReleaseReport.decode(line)
         }
 
-        override fun respawn(): RespawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED, "not wired yet")
+        override fun respawn(): RespawnOutcome = respawnRecorder(context)
 
         override fun shizukuReplace(): Boolean {
             val service = RecorderConnection.service ?: run {
@@ -210,6 +212,61 @@ object MicOpAutoHeal {
         }
 
         override fun log(line: String) = record(context, line)
+    }
+
+    /** How long the old recorder gets to be replaced by its successor before the heal reports it did not start. */
+    private const val SUCCESSOR_WAIT_MS = 10_000L
+
+    /** Let Android update the microphone op after the old process ended. */
+    private const val SUCCESSOR_SETTLE_MS = 500L
+
+    /**
+     * Asks the recorder to start its successor (no ADB) and waits for it to take over. The provider ends the old recorder
+     * when the successor's binder arrives with this call's nonce ([SuccessorArrival]); if it does not arrive in
+     * [SUCCESSOR_WAIT_MS] the old recorder keeps running, untouched.
+     */
+    internal fun respawnRecorder(context: Context): RespawnOutcome {
+        val old = RecorderConnection.service ?: return RespawnOutcome(RespawnOutcome.Kind.REFUSED, "no recorder is connected")
+        val oldBinder = old.asBinder()
+        val nonce = newNonce()
+        RespawnHandshake.shared.expect(nonce)
+        val sentAt = SystemClock.elapsedRealtime()
+        record(context, "respawn: asking the recorder for a successor (nonce $nonce, apk ${context.applicationInfo.sourceDir})")
+        val answer = runCatching { old.respawnSuccessor(context.applicationInfo.sourceDir, nonce) }.getOrElse {
+            RespawnHandshake.shared.cancel()
+            return RespawnOutcome(RespawnOutcome.Kind.REFUSED, "the call failed: ${it.javaClass.simpleName}: ${it.message}")
+        }
+        if (answer == null) {
+            RespawnHandshake.shared.cancel()
+            return RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED, "this recorder is from an older build")
+        }
+        if (!answer.startsWith("started")) {
+            RespawnHandshake.shared.cancel()
+            return RespawnOutcome(RespawnOutcome.Kind.REFUSED, answer)
+        }
+        val arrivedMs = SuccessorWait.await(
+            timeoutMs = SUCCESSOR_WAIT_MS,
+            pollMs = POLL_MS,
+            now = SystemClock::elapsedRealtime,
+            sleep = { Thread.sleep(it) },
+        ) {
+            val now = RecorderConnection.service?.asBinder()
+            now != null && now !== oldBinder && runCatching { now.isBinderAlive }.getOrDefault(false)
+        }
+        if (arrivedMs == null) {
+            RespawnHandshake.shared.cancel()
+            return RespawnOutcome(RespawnOutcome.Kind.TIMED_OUT, "no successor within ${SUCCESSOR_WAIT_MS} ms; the old recorder ($answer) keeps running")
+        }
+        Thread.sleep(SUCCESSOR_SETTLE_MS)
+        return RespawnOutcome(
+            RespawnOutcome.Kind.ARRIVED,
+            "after ${SystemClock.elapsedRealtime() - sentAt} ms (arrival wait $arrivedMs ms); old recorder ($answer) binder alive=${runCatching { oldBinder.isBinderAlive }.getOrDefault(false)}",
+        )
+    }
+
+    private fun newNonce(): String {
+        val bytes = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+        return bytes.joinToString("") { "%02x".format(it) }
     }
 
     /** The latest reason a heal could not clear the indicator, null after a clean heal. For a screen to show. */

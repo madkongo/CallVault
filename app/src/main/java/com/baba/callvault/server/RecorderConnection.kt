@@ -111,6 +111,12 @@ object RecorderConnection {
      * was running perfectly well.
      */
     fun onBinderDied() {
+        // A successor recorder is arriving and the old one was ended on purpose: the replacement is already on its way, and a
+        // relaunch from here could end it (GitHub #92).
+        if (SuccessorArrival.swapping) {
+            AppLogger.i(TAG, "The old recorder's binder died while its successor is arriving; waiting for the successor")
+            return
+        }
         val current = service?.asBinder()
         if (current != null && runCatching { current.isBinderAlive }.getOrDefault(false)) {
             AppLogger.i(TAG, "A previous recorder's binder died; the current one is alive - keeping it")

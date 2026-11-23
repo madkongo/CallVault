@@ -493,6 +493,29 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         return DiagnosticDumps.run(key, arg)
     }
 
+    /** False in the Shizuku-hosted recorder: Shizuku starts and replaces that one, never this process. */
+    protected open val canRespawn: Boolean get() = true
+
+    /** The provider authority this recorder delivers to, handed on to a successor. Set by [RecorderServer]. */
+    @Volatile
+    var deliveryAuthority: String = RecorderBinderProvider.AUTHORITY
+
+    override fun respawnSuccessor(expectedApk: String?, nonce: String?): String {
+        val why = SuccessorSpawn.refusal(canRespawn, isRecording(), apkPath, expectedApk, nonce)
+        if (why != null) {
+            AppLogger.i(TAG, "respawnSuccessor refused: $why")
+            return "refused: $why"
+        }
+        return runCatching {
+            ProcessBuilder(SuccessorSpawn.command(apkPath, deliveryAuthority, nonce!!)).redirectErrorStream(true).start()
+            AppLogger.i(TAG, "respawnSuccessor: started a successor from pid=${android.os.Process.myPid()}")
+            "started from pid=${android.os.Process.myPid()}"
+        }.getOrElse {
+            AppLogger.w(TAG, "respawnSuccessor: could not start: ${it.message}")
+            "refused: could not start the successor: ${it.javaClass.simpleName}: ${it.message}"
+        }
+    }
+
     override fun releaseStrayCaptures(): String {
         val reader = SystemAudioReader()
         val report = StrayRelease.run(
