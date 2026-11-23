@@ -1106,8 +1106,9 @@ class DaemonKeepAliveService : Service() {
             if (ok) watchdogHandler.post { lastReady = true; updateNotification(true) }
             }
             // After the slot is released: the throttle that slot just started would refuse an unforced request, and the
-            // recorder would then wait for a later tick. Forced, it still goes through the readiness, call-in-progress and
-            // single-flight guards of maybeRewarm itself (review C130 fix round).
+            // recorder would then wait for a later tick. Forced, it still goes through maybeRewarm's readiness and single-flight
+            // guards; maybeRewarm has no call check of its own — during a call the launcher protects the recording (a connected
+            // recorder returns at once, a recording daemon is left alone), as on every tick (review C130 fix round).
             if (probeResult?.let { RewarmDecisions.forceRelaunchAfterProbe(it) } == true) {
                 AppLogger.i(TAG, "keep-alive: the pairing probe connected — asking for the recorder relaunch now (not waiting for a tick)")
                 watchdogHandler.post { maybeRewarm(force = true) }

@@ -97,7 +97,8 @@ object RewarmDecisions {
     /**
      * Whether a finished pairing probe asks for an immediate, unthrottled relaunch (review C130 fix round): only a probe that
      * connected. The request is made after the probe's own rewarm slot is released, so the gate's throttle (which that
-     * slot just started) does not swallow it; the readiness, call-in-progress and single-flight guards still apply.
+     * slot just started) does not swallow it; the readiness and single-flight guards still apply. During a call the protection is the
+     * launcher's, as on every tick: a connected recorder returns at once and a recording daemon is left alone.
      */
     fun forceRelaunchAfterProbe(result: PairingProbe.Result): Boolean = result == PairingProbe.Result.CONNECTED
 
