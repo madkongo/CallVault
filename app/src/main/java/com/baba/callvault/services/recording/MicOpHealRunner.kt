@@ -82,7 +82,11 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
                         cause = StuckCause.UNKNOWN
                     } else {
                         ports.log("release in place: ${report.describe()} → cause ${report.cause()}")
-                        if (report.refusedBecause != null) return HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced)
+                        report.refusedBecause?.let { why ->
+                            // A running recording is a call; anything else (a held handoff record, a VoIP session) is the recorder being busy.
+                            return if (why.contains("recording is running")) HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced)
+                            else failed(FailureKind.RECORDER_BUSY, why, replaced)
+                        }
                         cause = report.cause()
                     }
                 }

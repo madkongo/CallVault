@@ -48,9 +48,19 @@ internal class StrayCaptureRegistry {
      * is reported. Returns what it did, in registration order.
      */
     @Synchronized
-    fun releaseAll(): List<ReleasedCapture> {
+    fun releaseAll(): List<ReleasedCapture> = release(snapshot())
+
+    /** The captures not yet released, as they are now: what a release decided on at one moment may touch. */
+    @Synchronized
+    fun snapshot(): List<CaptureHandle> {
         handles.removeAll { it.isReleased() }
-        val out = handles.map { h ->
+        return handles.toList()
+    }
+
+    /** Stops, then releases, exactly [chosen]; a capture registered after the snapshot is not touched. */
+    @Synchronized
+    fun release(chosen: List<CaptureHandle>): List<ReleasedCapture> {
+        val out = chosen.filter { !it.isReleased() }.map { h ->
             val wasStarted = runCatching { h.isStarted() }.getOrDefault(false)
             val stopError = runCatching { h.stop() }.exceptionOrNull()
             val releaseError = runCatching { h.release() }.exceptionOrNull()

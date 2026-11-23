@@ -136,6 +136,16 @@ class MicOpHealRunnerTest {
     }
 
     @Test
+    fun a_release_refused_because_a_handoff_record_is_held_is_a_busy_failure_that_is_looked_at_again() {
+        val p = Ports().apply { release = report(after = null, refused = "a handoff record is held") }
+        val r = MicOpHealRunner(p).run(false, true)
+        assertEquals(HealResult.Outcome.FAILED, r.outcome)
+        assertEquals(FailureKind.RECORDER_BUSY, r.failure)
+        assertTrue(MicOpHealPolicy.staysPending(FailureKind.RECORDER_BUSY))
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
     fun shizuku_mode_replaces_the_recorder_after_the_release_as_before() {
         val p = Ports().apply { clearedBy += "shizuku" }
         val r = MicOpHealRunner(p).run(shizuku = true, canRelaunch = true)

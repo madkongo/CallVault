@@ -135,7 +135,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             return
         }
         // Reject if already recording; only the winner of the CAS proceeds.
-        if (!recordingActive.compareAndSet(false, true)) {
+        if (!synchronized(captureGate) { recordingActive.compareAndSet(false, true) }) {
             AppLogger.w(TAG, "startRecording ignored: already recording")
             return
         }
@@ -213,6 +213,12 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         }
     }
 
+    /**
+     * Taken by the start paths while they claim the recording latch, and by [releaseStrayCaptures] for its whole check and
+     * release: a release then sees either a recording already claimed (and refuses) or runs before any start claims it.
+     */
+    private val captureGate = Any()
+
     override fun isRecording(): Boolean = recordingActive.get()
 
     override fun destroy() {
@@ -237,9 +243,11 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             return false
         }
         return runCatching {
-            HandoffSource.deliverToApp(
-                RecorderBinderProvider.AUTHORITY, source, sampleRate, channels
-            )
+            synchronized(captureGate) {
+                HandoffSource.deliverToApp(
+                    RecorderBinderProvider.AUTHORITY, source, sampleRate, channels
+                )
+            }
         }.onFailure { AppLogger.w(TAG, "startHandoff error: ${it.message}") }.getOrDefault(false)
     }
 
@@ -323,7 +331,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             runCatching { outFd.close() }
             return false
         }
-        if (!recordingActive.compareAndSet(false, true)) {
+        if (!synchronized(captureGate) { recordingActive.compareAndSet(false, true) }) {
             AppLogger.w(TAG, "startVoipRecording ignored: already recording")
             runCatching { outFd.close() }
             return false
@@ -382,13 +390,15 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             return false
         }
         return runCatching {
-            HandoffSource.deliverToApp(
-                authority = RecorderBinderProvider.AUTHORITY,
-                sourceCliKey = source ?: "voice-call",
-                sampleRate = sampleRate,
-                preferredChannels = channels,
-                startTrack = false,
-            )
+            synchronized(captureGate) {
+                HandoffSource.deliverToApp(
+                    authority = RecorderBinderProvider.AUTHORITY,
+                    sourceCliKey = source ?: "voice-call",
+                    sampleRate = sampleRate,
+                    preferredChannels = channels,
+                    startTrack = false,
+                )
+            }
         }.onFailure { AppLogger.w(TAG, "startHandoffHeld failed: ${it.message}") }.getOrDefault(false)
     }
 
@@ -535,14 +545,14 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
     override fun releaseStrayCaptures(): String {
         val reader = SystemAudioReader()
-        val report = StrayRelease.run(
+        val report = synchronized(captureGate) { StrayRelease.run(
             hostUid = android.os.Process.myUid(),
             hostPid = android.os.Process.myPid(),
-            isRecording = ::isRecording,
+            busyReason = ::busyReason,
             registry = StrayCaptureRegistry.shared,
             killScrcpyChildren = ScrcpyChildren::killAll,
             readConfigs = reader::activeRecordings,
-        )
+        ) }
         AppLogger.i(TAG, "releaseStrayCaptures: ${report.describe()}")
         return report.encode()
     }

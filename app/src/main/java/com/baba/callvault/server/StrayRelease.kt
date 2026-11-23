@@ -15,22 +15,22 @@ package com.baba.callvault.server
  * process end clears.
  */
 internal object StrayRelease {
-    const val REFUSED_RECORDING = "a recording is running; nothing released"
-
     fun run(
         hostUid: Int,
         hostPid: Int,
-        isRecording: () -> Boolean,
+        busyReason: () -> String?,
         registry: StrayCaptureRegistry,
         killScrcpyChildren: () -> Int,
         readConfigs: () -> List<RecordingConfigFact>?,
     ): StrayReleaseReport {
-        if (isRecording()) {
-            return StrayReleaseReport(hostUid, hostPid, REFUSED_RECORDING, emptySet(), emptyList(), 0, null, null)
-        }
-        val own = registry.liveSessionIds()
+        busyReason()?.let { return StrayReleaseReport(hostUid, hostPid, it, emptySet(), emptyList(), 0, null, null) }
+        // What may be released is decided here, once: a capture opened while this runs (a call starting) is never in it.
+        val chosen = registry.snapshot()
+        val own = chosen.map { it.sessionId }.toSet()
         val before = runCatching(readConfigs).getOrNull()
-        val released = registry.releaseAll()
+        // Asked again right before touching anything: the read above takes a binder round trip.
+        busyReason()?.let { return StrayReleaseReport(hostUid, hostPid, it, emptySet(), emptyList(), 0, before, null) }
+        val released = registry.release(chosen)
         val killed = runCatching(killScrcpyChildren).getOrDefault(0)
         val after = runCatching(readConfigs).getOrNull()
         return StrayReleaseReport(hostUid, hostPid, null, own, released, killed, before, after)
