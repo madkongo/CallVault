@@ -995,4 +995,8 @@
     <string name="transcription_sim_info">每次通話後，轉錄全部 SIM 卡或其中一張。未自動轉錄的通話可在清單中轉錄。不會刪除任何錄音。</string>
     <string name="transcription_sim_label">自動轉錄</string>
     <string name="sim_choice_unavailable">已儲存的 SIM 卡（不在這支手機中）</string>
+    <string name="notif_wd_off_ask_title">無線偵錯已關閉</string>
+    <string name="notif_wd_off_ask_text">是你關閉的嗎？關閉期間，通話可能不會被錄音。</string>
+    <string name="notif_wd_off_ask_yes">是，保持關閉</string>
+    <string name="notif_wd_off_ask_no">不是，重新開啟</string>
 </resources>

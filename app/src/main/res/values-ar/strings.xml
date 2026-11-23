@@ -1050,4 +1050,8 @@
     <string name="transcription_sim_info">بعد كل مكالمة، انسخ كل الشرائح أو شريحة واحدة. يمكن نسخ الباقي من القائمة. لا يُحذف أي تسجيل.</string>
     <string name="transcription_sim_label">نسخ تلقائي</string>
     <string name="sim_choice_unavailable">الشريحة المحفوظة (ليست في هذا الهاتف)</string>
+    <string name="notif_wd_off_ask_title">تم إيقاف التصحيح اللاسلكي</string>
+    <string name="notif_wd_off_ask_text">هل أوقفته أنت؟ قد لا تُسجَّل المكالمات ما دام متوقفًا.</string>
+    <string name="notif_wd_off_ask_yes">نعم، أبقِه متوقفًا</string>
+    <string name="notif_wd_off_ask_no">لا، أعد تشغيله</string>
 </resources>

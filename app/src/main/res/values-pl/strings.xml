@@ -1014,4 +1014,8 @@
     <string name="transcription_sim_info">Po każdej rozmowie transkrybuj wszystkie SIM albo jedną SIM. Resztę można transkrybować z listy. Nagrania nie są usuwane.</string>
     <string name="transcription_sim_label">Transkrybuj automatycznie</string>
     <string name="sim_choice_unavailable">Zapisana SIM (nie ma jej w tym telefonie)</string>
+    <string name="notif_wd_off_ask_title">Debugowanie bezprzewodowe zostało wyłączone</string>
+    <string name="notif_wd_off_ask_text">Czy to ty? Gdy jest wyłączone, rozmowy mogą nie być nagrywane.</string>
+    <string name="notif_wd_off_ask_yes">Tak, zostaw wyłączone</string>
+    <string name="notif_wd_off_ask_no">Nie, włącz ponownie</string>
 </resources>

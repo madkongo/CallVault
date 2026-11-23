@@ -1012,4 +1012,8 @@
     <string name="transcription_sim_info">Após cada chamada, transcrever todos os SIMs ou um SIM. O resto pode ser transcrito na lista. Isso nunca apaga uma gravação.</string>
     <string name="transcription_sim_label">Transcrever automaticamente</string>
     <string name="sim_choice_unavailable">SIM salvo (não está neste telefone)</string>
+    <string name="notif_wd_off_ask_title">A depuração sem fio foi desativada</string>
+    <string name="notif_wd_off_ask_text">Foi você? Enquanto estiver desativada, as chamadas podem não ser gravadas.</string>
+    <string name="notif_wd_off_ask_yes">Sim, manter desativada</string>
+    <string name="notif_wd_off_ask_no">Não, ativar de novo</string>
 </resources>

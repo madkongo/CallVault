@@ -8,38 +8,49 @@
 
 package com.baba.callvault.integrations.adb
 
-/** One Wi-Fi link change, and how far before the Wireless debugging switch-off it happened (negative: after it). */
+/** One real Wi-Fi network change, and how long before the Wireless debugging switch-off it happened. */
 data class LinkChangeEvidence(val kind: String, val msBeforeOff: Long) {
-    override fun toString() = "$kind ${if (msBeforeOff >= 0) "${msBeforeOff}ms before" else "${-msBeforeOff}ms after"} the switch-off"
+    override fun toString() = "$kind ${msBeforeOff}ms before the switch-off"
 }
 
 /**
- * Remembers when the Wi-Fi link last changed (network up or down, IP or link properties, or the access point when it can
- * be read), so a Wireless debugging switch-off can be attributed to Android rather than the user (audit #10, C99).
+ * Remembers real Wi-Fi network changes (a network lost or newly available, a new access point or network identity), so a
+ * Wireless debugging switch-off can be attributed to Android (audit #10, C99), and counts changes of addresses or routes
+ * so a remembered refusal can end (audit #14). Thread-safe.
  *
- * A mesh roam keeps the SSID, and without the location permission the BSSID reads as hidden, so the network identity
- * alone cannot see it; Android nevertheless switches Wireless debugging off ("Detected wifi network change") and the
- * switch-off was blamed on the user. A switch-off with no link change around it stays the user's.
- * Thread-safe.
+ * Only real changes are evidence. IP, DNS and IPv6 router-advertisement refreshes ([noteLinkProperties]) are not: they come
+ * all the time and say nothing about who switched the setting. The first callbacks after registering are only a baseline.
  */
 class WifiLinkChangeTracker {
-    private var lastAtMs = -1L
+    private var lastRealAtMs = -1L
     private var lastKind = ""
     private var lastIdentity: String? = null
+    private var lastSignature: String? = null
+    private var watchingSinceMs = -1L
     private var changes = 0L
 
-    /** How many link changes have been seen; differs between two looks when the link changed in between. */
+    /** How many real changes have been seen; differs between two looks when the network changed in between. */
     @get:Synchronized
     val generation: Long get() = changes
 
+    /** The callback was just registered: the replays of the current state in the next [INITIAL_CALLBACKS_MS] are not changes. */
+    @Synchronized
+    fun startWatching(nowMs: Long) {
+        watchingSinceMs = nowMs
+    }
+
+    private fun inInitialWindow(nowMs: Long) = watchingSinceMs >= 0 && nowMs - watchingSinceMs < INITIAL_CALLBACKS_MS
+
+    /** A real network change (lost, a new network, a new access point). */
     @Synchronized
     fun note(nowMs: Long, kind: String) {
-        lastAtMs = nowMs
+        if (inInitialWindow(nowMs)) return
+        lastRealAtMs = nowMs
         lastKind = kind
         changes++
     }
 
-    /** A capabilities callback: counts as a link change only when the readable network identity differs from the last one. */
+    /** A capabilities callback: a change only when the readable network identity differs from the last one. */
     @Synchronized
     fun noteIdentity(nowMs: Long, identity: String?) {
         val previous = lastIdentity
@@ -47,16 +58,24 @@ class WifiLinkChangeTracker {
         if (previous != null && identity != null && previous != identity) note(nowMs, "access point or network identity changed")
     }
 
-    /** The link change that makes a switch-off at [offAtMs] Android's, or null when none is near it. */
+    /** A link-properties callback: moves [generation] only when [signature] (addresses and routes) differs; never evidence. */
+    @Synchronized
+    fun noteLinkProperties(nowMs: Long, signature: String) {
+        val previous = lastSignature
+        lastSignature = signature
+        if (previous == null || inInitialWindow(nowMs) || previous == signature) return
+        changes++
+    }
+
+    /** The real change at most [LinkChangeAttribution.REAL_CHANGE_WINDOW_MS] before a switch-off at [offAtMs], or null. */
     @Synchronized
     fun evidenceFor(offAtMs: Long): LinkChangeEvidence? {
-        if (lastAtMs < 0) return null
-        val before = offAtMs - lastAtMs
-        return if (before <= LINK_CHANGE_WINDOW_MS && before >= -LINK_CHANGE_WINDOW_MS) LinkChangeEvidence(lastKind, before) else null
+        if (lastRealAtMs < 0) return null
+        val before = offAtMs - lastRealAtMs
+        return if (before in 0..LinkChangeAttribution.REAL_CHANGE_WINDOW_MS) LinkChangeEvidence(lastKind, before) else null
     }
 
     companion object {
-        /** 📐 chosen, not measured: Android writes the switch off within about a second of its own "Wi-Fi changed" handling. Kept short on purpose: a user's own switch-off just after an unrelated link change must stay the user's. */
-        const val LINK_CHANGE_WINDOW_MS = 5_000L
+        const val INITIAL_CALLBACKS_MS = 2_000L
     }
 }

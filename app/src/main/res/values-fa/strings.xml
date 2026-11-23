@@ -1101,4 +1101,8 @@
     <string name="transcription_sim_info">پس از هر تماس، همه سیم‌کارت‌ها یا یک سیم‌کارت رونویسی شود. بقیه را از فهرست می‌توان رونویسی کرد. هیچ ضبطی حذف نمی‌شود.</string>
     <string name="transcription_sim_label">رونویسی خودکار</string>
     <string name="sim_choice_unavailable">سیم‌کارت ذخیره‌شده (در این گوشی نیست)</string>
+    <string name="notif_wd_off_ask_title">اشکال‌زدایی بی‌سیم خاموش شد</string>
+    <string name="notif_wd_off_ask_text">این کار را شما کردید؟ تا وقتی خاموش است، ممکن است تماس‌ها ضبط نشوند.</string>
+    <string name="notif_wd_off_ask_yes">بله، خاموش بماند</string>
+    <string name="notif_wd_off_ask_no">نه، دوباره روشن شود</string>
 </resources>

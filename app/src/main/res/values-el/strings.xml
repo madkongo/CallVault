@@ -1162,4 +1162,8 @@
     <string name="transcription_sim_info">Μετά από κάθε κλήση, μεταγραφή όλων των SIM ή μίας SIM. Τα υπόλοιπα μεταγράφονται από τη λίστα. Δεν διαγράφει εγγραφές.</string>
     <string name="transcription_sim_label">Αυτόματη μεταγραφή</string>
     <string name="sim_choice_unavailable">Αποθηκευμένη SIM (δεν είναι σε αυτό το τηλέφωνο)</string>
+    <string name="notif_wd_off_ask_title">Η ασύρματη αποσφαλμάτωση απενεργοποιήθηκε</string>
+    <string name="notif_wd_off_ask_text">Το κάνατε εσείς; Όσο είναι απενεργοποιημένη, οι κλήσεις ίσως δεν καταγράφονται.</string>
+    <string name="notif_wd_off_ask_yes">Ναι, να μείνει απενεργοποιημένη</string>
+    <string name="notif_wd_off_ask_no">Όχι, ενεργοποίησέ την ξανά</string>
 </resources>

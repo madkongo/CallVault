@@ -1009,4 +1009,8 @@
     <string name="transcription_sim_info">Dopo ogni chiamata, trascrivi tutte le SIM o una SIM. Il resto si trascrive dall\'elenco. Non elimina mai una registrazione.</string>
     <string name="transcription_sim_label">Trascrizione automatica</string>
     <string name="sim_choice_unavailable">SIM salvata (non in questo telefono)</string>
+    <string name="notif_wd_off_ask_title">Il debug wireless è stato disattivato</string>
+    <string name="notif_wd_off_ask_text">Sei stato tu? Finché è disattivato, le chiamate potrebbero non essere registrate.</string>
+    <string name="notif_wd_off_ask_yes">Sì, lascialo disattivato</string>
+    <string name="notif_wd_off_ask_no">No, riattivalo</string>
 </resources>

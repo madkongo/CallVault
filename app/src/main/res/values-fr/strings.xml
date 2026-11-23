@@ -1009,4 +1009,8 @@
     <string name="transcription_sim_info">Après chaque appel, transcrire toutes les SIM ou une SIM. Le reste se transcrit depuis la liste. Aucun enregistrement n\'est supprimé.</string>
     <string name="transcription_sim_label">Transcription automatique</string>
     <string name="sim_choice_unavailable">SIM enregistrée (absente de ce téléphone)</string>
+    <string name="notif_wd_off_ask_title">Le débogage sans fil a été désactivé</string>
+    <string name="notif_wd_off_ask_text">Est-ce vous ? Tant qu\'il est désactivé, les appels risquent de ne pas être enregistrés.</string>
+    <string name="notif_wd_off_ask_yes">Oui, le laisser désactivé</string>
+    <string name="notif_wd_off_ask_no">Non, le réactiver</string>
 </resources>

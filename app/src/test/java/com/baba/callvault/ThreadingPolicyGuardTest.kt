@@ -63,7 +63,7 @@ class ThreadingPolicyGuardTest {
         "server/WirelessDebuggingApproval.kt" to 1,
         "server/echo/EchoAligner.kt" to 1,
         "services/recording/AppPauseWatch.kt" to 1,
-        "services/recording/DaemonKeepAliveService.kt" to 13,
+        "services/recording/DaemonKeepAliveService.kt" to 12,
         "services/recording/MicOpAutoHeal.kt" to 1,
         "services/recording/OrphanRecorderSession.kt" to 1,
         "services/recording/RecordingSwitch.kt" to 1,

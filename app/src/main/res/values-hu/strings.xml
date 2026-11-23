@@ -1008,4 +1008,8 @@
     <string name="transcription_sim_info">Minden hívás után minden SIM vagy egy SIM. A többit a listából lehet átírni. Felvételt nem töröl.</string>
     <string name="transcription_sim_label">Automatikus átírás</string>
     <string name="sim_choice_unavailable">Mentett SIM (nincs ebben a telefonban)</string>
+    <string name="notif_wd_off_ask_title">A vezeték nélküli hibakeresés ki lett kapcsolva</string>
+    <string name="notif_wd_off_ask_text">Ön volt az? Amíg ki van kapcsolva, előfordulhat, hogy a hívások nem kerülnek rögzítésre.</string>
+    <string name="notif_wd_off_ask_yes">Igen, maradjon kikapcsolva</string>
+    <string name="notif_wd_off_ask_no">Nem, kapcsolja vissza</string>
 </resources>

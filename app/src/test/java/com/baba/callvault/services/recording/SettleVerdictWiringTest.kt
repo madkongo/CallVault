@@ -22,7 +22,7 @@ class SettleVerdictWiringTest {
     private fun body(startMarker: String): String {
         val a = src.indexOf(startMarker)
         assertTrue("missing $startMarker", a >= 0)
-        return src.substring(a, minOf(src.length, a + 5000))
+        return src.substring(a, minOf(src.length, a + 8000))
     }
 
     @Test
@@ -59,7 +59,7 @@ class SettleVerdictWiringTest {
         val b = src.indexOf("userOffPending.clear()", a)
         val fin = src.indexOf("} finally {", a)
         val write = src.indexOf("setWirelessDebuggingTurnedOffByUser(true)", a)
-        assertTrue(fin in 0..(a + 3500) && write in a until fin)
+        assertTrue(fin in 0..(a + 7000) && write in a until fin)
         assertTrue("clear must sit in the finally", b > fin)
     }
 }

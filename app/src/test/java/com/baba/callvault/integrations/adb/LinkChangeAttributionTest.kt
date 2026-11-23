@@ -10,65 +10,42 @@ package com.baba.callvault.integrations.adb
 
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Audit #10, owner rule: a real user switch-off is never read as Android's. */
 class LinkChangeAttributionTest {
-    private fun d(link: Boolean = true, fg: ForegroundAtOff, on: Boolean = true, unlocked: Boolean = true) =
-        LinkChangeAttribution.androidDidIt(link, fg, on, unlocked)
-
-    @Test fun `no link change is never Android's`() {
-        ForegroundAtOff.values().forEach { assertFalse(d(link = false, fg = it, on = false, unlocked = false)) }
+    @Test fun `screen off or locked plus a real network change just before is Android's`() {
+        assertEquals(OffAttribution.ANDROID, LinkChangeAttribution.decide(screenOffOrLockedAtOff = true, realNetworkChangeBeforeOff = true))
     }
 
-    @Test fun `Settings in front is the user's even next to a link change`() {
-        assertFalse(d(fg = ForegroundAtOff.SETTINGS))
-        assertFalse(d(fg = ForegroundAtOff.SETTINGS, on = false))
+    @Test fun `screen on and unlocked with a real network change nearby is asked, never assumed`() {
+        assertEquals(OffAttribution.ASK_USER, LinkChangeAttribution.decide(screenOffOrLockedAtOff = false, realNetworkChangeBeforeOff = true))
     }
 
-    @Test fun `another app in front with a link change is Android's`() {
-        assertTrue(d(fg = ForegroundAtOff.OTHER_APP))
+    @Test fun `no real network change is the user's whatever the screen did`() {
+        assertEquals(OffAttribution.USER, LinkChangeAttribution.decide(true, false))
+        assertEquals(OffAttribution.USER, LinkChangeAttribution.decide(false, false))
     }
 
-    @Test fun `an unreadable foreground with the screen on and unlocked is the user's`() {
-        assertFalse(d(fg = ForegroundAtOff.UNREADABLE))
-    }
+    private fun src(rel: String) = listOf("src/main/java/com/baba/callvault/$rel", "app/src/main/java/com/baba/callvault/$rel")
+        .map(::File).first { it.exists() }.readText()
 
-    @Test fun `an unreadable foreground with the screen off or locked is Android's`() {
-        assertTrue(d(fg = ForegroundAtOff.UNREADABLE, on = false))
-        assertTrue(d(fg = ForegroundAtOff.UNREADABLE, unlocked = false))
-    }
-
-    @Test fun `settings packages are recognised, other apps are not`() {
-        assertTrue(LinkChangeAttribution.isSettingsPackage("com.android.settings"))
-        assertTrue(LinkChangeAttribution.isSettingsPackage("com.vendor.settings"))
-        assertFalse(LinkChangeAttribution.isSettingsPackage("com.whatsapp"))
-        assertEquals(ForegroundAtOff.UNREADABLE, LinkChangeAttribution.classify(null))
-        assertEquals(ForegroundAtOff.OTHER_APP, LinkChangeAttribution.classify("com.whatsapp"))
-        assertEquals(ForegroundAtOff.SETTINGS, LinkChangeAttribution.classify("com.android.settings"))
-    }
-
-    @Test fun `the top resumed activity is read from dumpsys`() {
-        val dump = "  topResumedActivity=ActivityRecord{1a2b3c u0 com.android.settings/.SubSettings t12}\n  other"
-        assertEquals("com.android.settings", LinkChangeAttribution.topPackageFromDumpsys(dump))
-        assertEquals("com.whatsapp", LinkChangeAttribution.topPackageFromDumpsys("  mResumedActivity: ActivityRecord{9 u10 com.whatsapp/.Main t3}"))
-        assertNull(LinkChangeAttribution.topPackageFromDumpsys("nothing here"))
-        assertNull(LinkChangeAttribution.topPackageFromDumpsys(null))
-    }
-
-    private val svc: String = listOf(
-        "src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
-        "app/src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
-    ).map(::File).first { it.exists() }.readText()
-
-    @Test fun `the settle step applies the attribution rule and logs the foreground evidence`() {
-        val settle = svc.substring(svc.indexOf("private val settleWirelessDebuggingOffCause = Runnable {")).take(4500)
-        assertTrue(settle.contains("LinkChangeAttribution.androidDidIt("))
-        assertTrue(settle.contains("foreground"))
+    @Test fun `the observer reads the screen at the moment of the off and the settle step applies the rule`() {
+        val svc = src("services/recording/DaemonKeepAliveService.kt")
         val off = svc.substring(svc.indexOf("WirelessDebuggingOffCause.USER -> {")).take(2500)
-        assertTrue(off.contains("captureForegroundAtOff("))
+        assertTrue(off.contains("OffMoment("))
+        val settle = svc.substring(svc.indexOf("private val settleWirelessDebuggingOffCause = Runnable {")).take(6000)
+        assertTrue(settle.contains("LinkChangeAttribution.decide("))
+        assertTrue(settle.contains("OffAttribution.ASK_USER"))
+        assertTrue(settle.contains("askWirelessDebuggingTurnedOff"))
+        assertTrue("foreground app must play no part", !svc.contains("ForegroundAtOff"))
+    }
+
+    @Test fun `the question notification offers yes keep it off and no turn it back on, the latter through the user-request receiver`() {
+        val n = src("system/health/SilentFailureNotifier.kt")
+        assertTrue(n.contains("fun askWirelessDebuggingTurnedOff"))
+        assertTrue(n.contains("WirelessDebuggingActionReceiver.pendingIntent("))
+        assertTrue(n.contains("WirelessDebuggingActionReceiver.keepOffPendingIntent("))
     }
 }

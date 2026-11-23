@@ -42,6 +42,9 @@ import com.baba.callvault.integrations.adb.AdbdEarlyCheckTrigger
 import com.baba.callvault.integrations.adb.AdbdState
 import com.baba.callvault.integrations.adb.OfflineRecording
 import com.baba.callvault.integrations.adb.WifiLinkChangeTracker
+import com.baba.callvault.integrations.adb.LinkChangeAttribution
+import com.baba.callvault.integrations.adb.OffAttribution
+import com.baba.callvault.integrations.adb.OffMoment
 import com.baba.callvault.integrations.adb.UsbDebuggingRestorer
 import com.baba.callvault.integrations.adb.ShellReadNeed
 import com.baba.callvault.integrations.adb.UsbDebuggingShellRead
@@ -495,6 +498,13 @@ class DaemonKeepAliveService : Service() {
         }
     }
 
+    /** Screen off or device locked right now; an unreadable state counts as "someone may be there" (false). */
+    private fun isScreenOffOrLocked(): Boolean {
+        val interactive = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive }.getOrNull()
+        val locked = runCatching { getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked }.getOrNull()
+        return interactive == false || locked == true
+    }
+
     private fun restartObservationWindow(reason: String) {
         runCatching {
             SetupHealthStore(applicationContext).observationWindowStart(isReady = false, System.currentTimeMillis())
@@ -550,6 +560,7 @@ class DaemonKeepAliveService : Service() {
                 // The user's switch. If recording was paused waiting for it, resume now rather than at the next tick.
                 if (!alive) maybeRewarm(force = true)
                 prefs.setWirelessDebuggingEnabledByUs(false)
+                runCatching { SilentFailureNotifier.clearWirelessDebuggingQuestion(applicationContext) }
                 // The user acted: a refusal remembered for this network no longer stands (audit #14).
                 if (refusalLatch.clear()) AppLogger.i(TAG, "Wireless debugging switched on by hand; the earlier refusal on this network no longer blocks retries")
                 AppLogger.i(TAG, "Wireless debugging switched on by hand; it is the user\'s to manage")
@@ -600,7 +611,10 @@ class DaemonKeepAliveService : Service() {
                     pendingOffAtMs = SystemClock.elapsedRealtime()
                     // A fresh read, not a remembered one, which can be older than the flap that caused this off.
                     pendingOffWifiIdentity = WifiIdentity.of(applicationContext)
-                    captureForegroundAtOff()
+                    pendingOffMoment = OffMoment(
+                        atMs = pendingOffAtMs,
+                        screenOffOrLocked = isScreenOffOrLocked(),
+                    )
                     AdbShell.userOffPending.start()
                     AppLogger.i(TAG, "Wireless debugging off with Wi-Fi up; waiting ${WirelessDebuggingSettledVerdict.SETTLE_WINDOW_MS} ms before calling it the user's")
                     watchdogHandler.removeCallbacks(settleWirelessDebuggingOffCause)
@@ -637,29 +651,8 @@ class DaemonKeepAliveService : Service() {
 
     @Volatile private var pendingOffWifiIdentity: String? = null
 
-    /** What was in front when the switch went off, read in the background; unreadable until the read lands (audit #10). */
-    @Volatile private var pendingOffForeground = com.baba.callvault.integrations.adb.ForegroundAtOff.UNREADABLE
-    @Volatile private var pendingOffForegroundPkg: String? = null
-    @Volatile private var pendingOffForegroundSource: String = "none"
-    private val foregroundCaptureBusy = java.util.concurrent.atomic.AtomicBoolean(false)
-
-    /** One read at a time: a read stuck on a wedged shell must not pile up threads. */
-    private fun captureForegroundAtOff() {
-        pendingOffForeground = com.baba.callvault.integrations.adb.ForegroundAtOff.UNREADABLE
-        pendingOffForegroundPkg = null
-        pendingOffForegroundSource = "none"
-        if (!foregroundCaptureBusy.compareAndSet(false, true)) return
-        Thread {
-            try {
-                val read = com.baba.callvault.integrations.adb.ForegroundAtOffReader.topPackage(applicationContext)
-                pendingOffForegroundPkg = read.pkg
-                pendingOffForegroundSource = read.source
-                pendingOffForeground = com.baba.callvault.integrations.adb.LinkChangeAttribution.classify(read.pkg)
-            } finally {
-                foregroundCaptureBusy.set(false)
-            }
-        }.apply { isDaemon = true; name = "cv-foreground-at-off" }.start()
-    }
+    /** The screen state read in the observer at the instant of the off (not later), as one immutable value (audit #10). */
+    @Volatile private var pendingOffMoment: OffMoment? = null
 
     private val settleWirelessDebuggingOffCause = Runnable {
         // Cleared only in the finally, after the flag write: a recovery thread must see the marker or the flag, never neither.
@@ -669,17 +662,25 @@ class DaemonKeepAliveService : Service() {
             // Switched back on during the window: the on branch already handled it.
             if (AdbShell.isWirelessDebuggingEnabled(applicationContext)) return@Runnable
             val lostInWindow = lastWifiLostAtMs != 0L && lastWifiLostAtMs >= pendingOffAtMs
-            // A link change near the off (a mesh roam: same SSID, BSSID hidden) is Android's doing even when the identity reads the same (audit #10).
-            val rawLinkChange = linkChanges.evidenceFor(pendingOffAtMs)
-            // Never override a switch the user set: a link change only counts when the user was not in Settings (or, when the
-            // foreground could not be read, when nobody could have been tapping: screen off or locked).
-            val foreground = pendingOffForeground
-            val screenOn = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive }.getOrNull() != false
-            val unlocked = runCatching { getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked }.getOrNull() != true
-            val androidDidIt = com.baba.callvault.integrations.adb.LinkChangeAttribution.androidDidIt(rawLinkChange != null, foreground, screenOn, unlocked)
-            val linkChange = rawLinkChange.takeIf { androidDidIt }
-            if (rawLinkChange != null) {
-                AppLogger.i(TAG, "link change near the switch-off ($rawLinkChange): foreground=$foreground (${pendingOffForegroundPkg ?: "unreadable"}, source=$pendingOffForegroundSource), screenOn=$screenOn, unlocked=$unlocked → ${if (androidDidIt) "Android's" else "the user's"}")
+            // Who could have tapped? Only a real Wi-Fi network change a second before the off AND a screen that was off or a
+            // device that was locked at that moment make it Android's. Screen on with a real change nearby is asked about.
+            // Everything else is the user's. The foreground app proves nothing (a Quick Settings tile, adb or Tasker look the same).
+            val moment = pendingOffMoment
+            val realChange = linkChanges.evidenceFor(pendingOffAtMs)
+            val attribution = LinkChangeAttribution.decide(
+                screenOffOrLockedAtOff = moment?.screenOffOrLocked ?: false,
+                realNetworkChangeBeforeOff = realChange != null,
+            )
+            val linkChange = realChange.takeIf { attribution == OffAttribution.ANDROID }
+            if (realChange != null) {
+                val line = "Wireless debugging switch-off near a real Wi-Fi change ($realChange): screenOffOrLocked=${moment?.screenOffOrLocked} → $attribution"
+                AppLogger.i(TAG, line)
+                runCatching { TransportTimeline.event(applicationContext, line) }
+            }
+            if (attribution == OffAttribution.ASK_USER) {
+                // Stays the user's (the flag is set below); only their "No, turn it back on" lets CallVault switch it on.
+                runCatching { SilentFailureNotifier.askWirelessDebuggingTurnedOff(applicationContext) }
+                    .onFailure { AppLogger.w(TAG, "Could not post the Wireless debugging question: ${it.message}") }
             }
             when (
                 val verdict = WirelessDebuggingSettledVerdict.of(
@@ -695,7 +696,7 @@ class DaemonKeepAliveService : Service() {
                     prefs.setWirelessDebuggingTurnedOffByUser(true)
                     AppLogger.i(
                         TAG,
-                        "Wireless debugging switched off by hand (no Wi-Fi link change within ${WifiLinkChangeTracker.LINK_CHANGE_WINDOW_MS} ms of it); " +
+                        "Wireless debugging switched off by hand (no Wi-Fi link change within ${LinkChangeAttribution.REAL_CHANGE_WINDOW_MS} ms of it, or the screen was on); " +
                             if (prefs.isWirelessDebuggingEnforced()) "the override setting is on, so CallVault may switch it back on"
                             else "CallVault will leave it off",
                     )
@@ -727,9 +728,12 @@ class DaemonKeepAliveService : Service() {
             linkChanges.note(lastWifiLostAtMs, "onLost")
         }
 
-        // A new IP or link properties: what a mesh roam or a re-association shows even when the BSSID is hidden (audit #10).
+        // Addresses or routes: a real change moves the generation (it can end a refusal); an IPv6 RA or DNS refresh does not.
         override fun onLinkPropertiesChanged(network: Network, linkProperties: android.net.LinkProperties) {
-            linkChanges.note(SystemClock.elapsedRealtime(), "onLinkPropertiesChanged")
+            // Never evidence for the attribution; moves the generation only when addresses or routes really differ.
+            val signature = linkProperties.linkAddresses.map { it.address.hostAddress }.sorted().joinToString(",") + "|" +
+                linkProperties.routes.map { it.toString() }.sorted().joinToString(",")
+            linkChanges.noteLinkProperties(SystemClock.elapsedRealtime(), signature)
         }
 
         // Fires often (signal strength), so only a changed readable identity counts; see [WifiLinkChangeTracker.noteIdentity].
@@ -876,6 +880,7 @@ class DaemonKeepAliveService : Service() {
                 },
             )
         }.onFailure { AppLogger.w(TAG, "Could not watch the screen: ${it.message}") }.isSuccess
+        linkChanges.startWatching(SystemClock.elapsedRealtime())
         val wifi = runCatching {
             getSystemService(ConnectivityManager::class.java)?.registerNetworkCallback(
                 NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),

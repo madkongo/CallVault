@@ -1006,4 +1006,8 @@
     <string name="transcription_sim_info">Sau mỗi cuộc gọi, chép lời mọi SIM hoặc một SIM. Phần còn lại chép từ danh sách. Không xóa bản ghi.</string>
     <string name="transcription_sim_label">Chép lời tự động</string>
     <string name="sim_choice_unavailable">SIM đã lưu (không có trong máy này)</string>
+    <string name="notif_wd_off_ask_title">Gỡ lỗi không dây đã bị tắt</string>
+    <string name="notif_wd_off_ask_text">Có phải bạn đã tắt không? Khi tính năng này tắt, cuộc gọi có thể không được ghi âm.</string>
+    <string name="notif_wd_off_ask_yes">Đúng, giữ nguyên tắt</string>
+    <string name="notif_wd_off_ask_no">Không, bật lại</string>
 </resources>

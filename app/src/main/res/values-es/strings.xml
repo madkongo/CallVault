@@ -1009,4 +1009,8 @@
     <string name="transcription_sim_info">Después de cada llamada, transcribir todas las SIM o una SIM. Lo demás se puede transcribir desde la lista. Nunca se borra una grabación.</string>
     <string name="transcription_sim_label">Transcribir automáticamente</string>
     <string name="sim_choice_unavailable">SIM guardada (no está en este teléfono)</string>
+    <string name="notif_wd_off_ask_title">Se desactivó la depuración inalámbrica</string>
+    <string name="notif_wd_off_ask_text">¿Fuiste tú? Mientras esté desactivada, es posible que las llamadas no se graben.</string>
+    <string name="notif_wd_off_ask_yes">Sí, dejarla desactivada</string>
+    <string name="notif_wd_off_ask_no">No, volver a activarla</string>
 </resources>

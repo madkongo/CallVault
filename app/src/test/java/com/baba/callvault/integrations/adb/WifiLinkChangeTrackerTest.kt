@@ -15,47 +15,68 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Audit #10 (C99 mesh roam): a switch-off near a Wi-Fi link change is Android's; one with none stays the user's. */
+/** Audit #10 / #14: only REAL Wi-Fi network changes count as evidence; link refreshes only matter when addresses or routes differ. */
 class WifiLinkChangeTrackerTest {
 
     @Test
-    fun `a link change just before the switch-off is the evidence`() {
-        val t = WifiLinkChangeTracker().apply { note(100_000L, "onLinkPropertiesChanged") }
+    fun `a real change up to a second before the switch-off is the evidence`() {
+        val t = WifiLinkChangeTracker().apply { note(100_000L, "onLost") }
         val e = t.evidenceFor(offAtMs = 100_800L)
         assertNotNull(e)
-        assertEquals("onLinkPropertiesChanged", e!!.kind)
+        assertEquals("onLost", e!!.kind)
         assertEquals(800L, e.msBeforeOff)
+        assertNotNull(t.evidenceFor(offAtMs = 100_000L + LinkChangeAttribution.REAL_CHANGE_WINDOW_MS))
     }
 
     @Test
-    fun `a link change just after the switch-off is the evidence too`() {
-        val t = WifiLinkChangeTracker().apply { note(101_500L, "onAvailable") }
-        assertEquals(-1_500L, t.evidenceFor(offAtMs = 100_000L)!!.msBeforeOff)
-    }
-
-    @Test
-    fun `a link change older than the window is no evidence`() {
+    fun `a change after the switch-off or more than a second before it is no evidence`() {
         val t = WifiLinkChangeTracker().apply { note(100_000L, "onLost") }
-        assertNull(t.evidenceFor(offAtMs = 100_000L + WifiLinkChangeTracker.LINK_CHANGE_WINDOW_MS + 1))
+        assertNull(t.evidenceFor(offAtMs = 100_000L + LinkChangeAttribution.REAL_CHANGE_WINDOW_MS + 1))
+        assertNull(t.evidenceFor(offAtMs = 99_000L))
     }
 
     @Test
-    fun `no link change at all leaves the switch-off the user's`() {
+    fun `no change at all leaves the switch-off the user's`() {
         assertNull(WifiLinkChangeTracker().evidenceFor(offAtMs = 100_000L))
     }
 
     @Test
-    fun `a capabilities callback with the same identity is not a link change`() {
+    fun `an IP, DNS or IPv6 refresh is never evidence, even when it changes addresses`() {
+        val t = WifiLinkChangeTracker()
+        t.noteLinkProperties(1_000L, "10.0.0.2|gw1")
+        t.noteLinkProperties(50_000L, "10.0.0.7|gw1")
+        assertNull(t.evidenceFor(offAtMs = 50_100L))
+    }
+
+    @Test
+    fun `a link refresh with the same addresses and routes does not move the generation`() {
+        val t = WifiLinkChangeTracker()
+        t.noteLinkProperties(1_000L, "10.0.0.2|gw1")
+        val g = t.generation
+        t.noteLinkProperties(9_000L, "10.0.0.2|gw1")
+        assertEquals(g, t.generation)
+        t.noteLinkProperties(10_000L, "10.0.0.9|gw1")
+        assertEquals(g + 1, t.generation)
+    }
+
+    @Test
+    fun `callbacks right after registration are only the baseline`() {
+        val t = WifiLinkChangeTracker().apply { startWatching(0L) }
+        t.note(500L, "onAvailable")
+        t.noteLinkProperties(600L, "a")
+        t.noteIdentity(700L, "net|aa")
+        assertEquals(0L, t.generation)
+        assertNull(t.evidenceFor(offAtMs = 800L))
+        t.note(WifiLinkChangeTracker.INITIAL_CALLBACKS_MS + 1_000L, "onLost")
+        assertEquals(1L, t.generation)
+    }
+
+    @Test
+    fun `a capabilities callback with the same identity is not a change, a new access point is`() {
         val t = WifiLinkChangeTracker()
         t.noteIdentity(1_000L, "net1|aa:bb")
         t.noteIdentity(2_000L, "net1|aa:bb")
         assertNull(t.evidenceFor(offAtMs = 2_100L))
-    }
-
-    @Test
-    fun `a capabilities callback with a new access point is a link change`() {
-        val t = WifiLinkChangeTracker()
-        t.noteIdentity(1_000L, "net1|aa:bb")
         t.noteIdentity(50_000L, "net1|cc:dd")
         assertNotNull(t.evidenceFor(offAtMs = 50_400L))
     }
@@ -69,36 +90,20 @@ class WifiLinkChangeTrackerTest {
     }
 
     @Test
-    fun `the settled verdict blames Android for a switch-off near a link change even when Wi-Fi never dropped and the identity reads the same`() {
-        val e = LinkChangeEvidence("onLinkPropertiesChanged", 300L)
-        assertEquals(
-            WirelessDebuggingSettledVerdict.ANDROID_LINK_CHANGED,
-            WirelessDebuggingSettledVerdict.of("net1|", "net1|", WifiState.CONNECTED, wifiLostInWindow = false, linkChange = e),
-        )
+    fun `the tracker counts each real change`() {
+        val t = WifiLinkChangeTracker()
+        t.note(1_000L, "onAvailable")
+        t.note(2_000L, "onLost")
+        assertEquals(2L, t.generation)
     }
 
     @Test
-    fun `the settled verdict stays the user's with no link change`() {
-        assertEquals(
-            WirelessDebuggingSettledVerdict.USER,
-            WirelessDebuggingSettledVerdict.of("net1|", "net1|", WifiState.CONNECTED, wifiLostInWindow = false, linkChange = null),
-        )
-    }
-
-    private val svc: String = listOf(
-        "src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
-        "app/src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
-    ).map(::File).first { it.exists() }.readText()
-
-    @Test
-    fun `the network callback feeds the tracker and the settle step reads it and logs the evidence`() {
+    fun `the callbacks feed the tracker with signatures, not every refresh`() {
+        val svc = listOf("src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt", "app/src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt")
+            .map(::File).first { it.exists() }.readText()
         val cb = svc.substring(svc.indexOf("private val wifiJoinCallback"), svc.indexOf("private val relaunchAfterWifiJoin"))
-        listOf("onLinkPropertiesChanged", "onLost", "onAvailable", "onCapabilitiesChanged").forEach {
-            assertTrue("callback $it", cb.contains("override fun $it("))
-        }
-        assertTrue(cb.contains("linkChanges.note("))
-        val settle = svc.substring(svc.indexOf("private val settleWirelessDebuggingOffCause = Runnable {"))
-        assertTrue(settle.take(3000).contains("linkChanges.evidenceFor(pendingOffAtMs)"))
-        assertTrue(settle.take(3000).contains("linkChange = "))
+        assertTrue(cb.contains("linkChanges.noteLinkProperties("))
+        assertTrue(svc.contains("linkChanges.startWatching("))
+        assertTrue(!cb.contains("note(SystemClock.elapsedRealtime(), \"onLinkPropertiesChanged\")"))
     }
 }

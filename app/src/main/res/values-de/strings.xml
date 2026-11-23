@@ -1008,4 +1008,8 @@
     <string name="transcription_sim_info">Nach jedem Anruf alle SIMs oder eine SIM transkribieren. Alles andere lässt sich aus der Liste transkribieren. Es wird nichts gelöscht.</string>
     <string name="transcription_sim_label">Automatisch transkribieren</string>
     <string name="sim_choice_unavailable">Gespeicherte SIM (nicht in diesem Telefon)</string>
+    <string name="notif_wd_off_ask_title">Das drahtlose Debugging wurde ausgeschaltet</string>
+    <string name="notif_wd_off_ask_text">Waren Sie das? Solange es aus ist, werden Anrufe möglicherweise nicht aufgezeichnet.</string>
+    <string name="notif_wd_off_ask_yes">Ja, ausgeschaltet lassen</string>
+    <string name="notif_wd_off_ask_no">Nein, wieder einschalten</string>
 </resources>

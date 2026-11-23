@@ -1014,4 +1014,8 @@
     <string name="transcription_sim_info">После каждого звонка расшифровывать все SIM или одну SIM. Остальное можно расшифровать из списка. Записи не удаляются.</string>
     <string name="transcription_sim_label">Авторасшифровка</string>
     <string name="sim_choice_unavailable">Сохранённая SIM (нет в этом телефоне)</string>
+    <string name="notif_wd_off_ask_title">Беспроводная отладка выключена</string>
+    <string name="notif_wd_off_ask_text">Это сделали вы? Пока она выключена, звонки могут не записываться.</string>
+    <string name="notif_wd_off_ask_yes">Да, оставить выключенной</string>
+    <string name="notif_wd_off_ask_no">Нет, включить снова</string>
 </resources>

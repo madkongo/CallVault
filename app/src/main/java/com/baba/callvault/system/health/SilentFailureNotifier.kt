@@ -74,11 +74,14 @@ object SilentFailureNotifier {
     /** R5: the one combined "Calls may not be recorded" notice. 4720 is the keep-alive's and is never touched. */
     private const val ID_RECORDING_AT_RISK = 4734
 
+    /** Audit #10: "Wireless debugging was turned off. Was that you?" */
+    private const val ID_WD_TURNED_OFF_ASK = 4736
+
     /** Every id this object posts, for the uniqueness guard test (review C36). */
     internal val ALL_IDS = listOf(
         ID_RECORDER_UNAVAILABLE, ID_SYNC_STALLED, ID_SHIZUKU_STOPPED, ID_PAIRING_LOST, ID_CUT_OFF_SAVED,
         ID_TURNED_OFF_FOR_ANDROID, ID_STOPPED_BY_USER, ID_RETENTION_WAITING_FOR_DRIVE, ID_DRIVE_BACKUP_BROKEN,
-        ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART,
+        ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART, ID_WD_TURNED_OFF_ASK,
     )
 
     /**
@@ -192,6 +195,31 @@ object SilentFailureNotifier {
      * The user stopped CallVault (Active apps -> Stop, or Force stop), and it hears no calls until opened again.
      * Posted at the next start, once per stop (BabApps item 115).
      */
+    /**
+     * Wireless debugging went off with a real Wi-Fi change nearby but the user could have been tapping (audit #10). Quiet.
+     * It stays the user's until they say otherwise: only "No, turn it back on" (the user-request receiver) lets CallVault
+     * switch it on again; "Yes, keep it off" just dismisses.
+     */
+    fun askWirelessDebuggingTurnedOff(context: Context): Boolean {
+        val l = LocalizedContext.of(context)
+        return post(
+            context,
+            id = ID_WD_TURNED_OFF_ASK,
+            info = true,
+            title = l.getString(R.string.notif_wd_off_ask_title),
+            text = l.getString(R.string.notif_wd_off_ask_text),
+            extraActions = listOf(
+                l.getString(R.string.notif_wd_off_ask_yes) to
+                    com.baba.callvault.services.recording.WirelessDebuggingActionReceiver.keepOffPendingIntent(context),
+                l.getString(R.string.notif_wd_off_ask_no) to
+                    com.baba.callvault.services.recording.WirelessDebuggingActionReceiver.pendingIntent(context),
+            ),
+        )
+    }
+
+    /** Takes the question down (the user switched it on by hand, or answered). */
+    fun clearWirelessDebuggingQuestion(context: Context) = clear(context, ID_WD_TURNED_OFF_ASK)
+
     fun noteStoppedByUser(context: Context) = post(
         context,
         id = ID_STOPPED_BY_USER,
@@ -385,6 +413,7 @@ object SilentFailureNotifier {
         quietRepeat: Boolean = false,
         publicText: String? = null,
         actionLabel: String? = null,
+        extraActions: List<Pair<String, PendingIntent>> = emptyList(),
     ): Boolean {
         createChannel(context)
         val open = PendingIntent.getActivity(
@@ -425,6 +454,7 @@ object SilentFailureNotifier {
             .setPriority(if (info) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_DEFAULT)
             .setSilent(!alert)
         if (actionLabel != null) builder.addAction(0, actionLabel, open)
+        extraActions.forEach { (label, intent) -> builder.addAction(0, label, intent) }
         if (publicText != null) {
             builder.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(
                 NotificationCompat.Builder(context, channelId)

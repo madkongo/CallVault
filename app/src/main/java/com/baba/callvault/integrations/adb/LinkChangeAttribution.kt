@@ -8,45 +8,35 @@
 
 package com.baba.callvault.integrations.adb
 
-/** What the foreground app was when Wireless debugging went off. */
-enum class ForegroundAtOff { SETTINGS, OTHER_APP, UNREADABLE }
+/** The screen state read at the instant a Wireless debugging switch-off was seen. */
+data class OffMoment(val atMs: Long, val screenOffOrLocked: Boolean)
+
+/** Who switched Wireless debugging off, as far as the evidence goes. */
+enum class OffAttribution {
+    /** Android did it (a real Wi-Fi network change just before, and nobody could have been tapping). */
+    ANDROID,
+
+    /** The user's, or not provably anyone else's: the default. CallVault never switches it back on against this. */
+    USER,
+
+    /** A real network change was nearby but the user could have been tapping: stays the user's until they say otherwise. */
+    ASK_USER,
+}
 
 /**
- * Decides whether a Wireless debugging switch-off that sits near a Wi-Fi link change is Android's or the user's (audit #10,
- * owner rule: never override a switch the USER set).
- *
- * A link change alone is not enough: the user can tap the switch off within seconds of a roam. So the link change only
- * counts when the user was demonstrably not in Settings. Settings in front is the user's. An unreadable foreground counts as
- * Android's only when nobody could have been tapping: screen off or device locked.
+ * Audit #10, owner rule: never override a switch the user set. A Quick Settings tile, adb, Tasker or an OEM settings app
+ * all look like "another app in front", so the foreground app proves nothing about who tapped. The only thing that does is
+ * that nobody could have: the screen was off or the device locked at the moment of the off, AND a real Wi-Fi network change
+ * (the network lost, a new network, a new access point; not an IP, DNS or IPv6 refresh) came at most [REAL_CHANGE_WINDOW_MS]
+ * before it. Everything else is the user's; with the screen on and a real change nearby the user is asked.
  */
 object LinkChangeAttribution {
-    fun androidDidIt(linkChangeNearOff: Boolean, foreground: ForegroundAtOff, screenOn: Boolean, unlocked: Boolean): Boolean = when {
-        !linkChangeNearOff -> false
-        foreground == ForegroundAtOff.SETTINGS -> false
-        foreground == ForegroundAtOff.OTHER_APP -> true
-        else -> !(screenOn && unlocked)
+    /** 📐 chosen, not measured: Android writes the switch off within about a second of its own "Wi-Fi changed" handling. */
+    const val REAL_CHANGE_WINDOW_MS = 1_000L
+
+    fun decide(screenOffOrLockedAtOff: Boolean, realNetworkChangeBeforeOff: Boolean): OffAttribution = when {
+        !realNetworkChangeBeforeOff -> OffAttribution.USER
+        screenOffOrLockedAtOff -> OffAttribution.ANDROID
+        else -> OffAttribution.ASK_USER
     }
-
-    fun isSettingsPackage(pkg: String?): Boolean =
-        pkg != null && (pkg in KNOWN_SETTINGS || pkg.endsWith(".settings"))
-
-    fun classify(pkg: String?): ForegroundAtOff = when {
-        pkg.isNullOrBlank() -> ForegroundAtOff.UNREADABLE
-        isSettingsPackage(pkg) -> ForegroundAtOff.SETTINGS
-        else -> ForegroundAtOff.OTHER_APP
-    }
-
-    /** The package of the top resumed activity in `dumpsys activity activities` output, or null. */
-    fun topPackageFromDumpsys(dump: String?): String? {
-        if (dump.isNullOrBlank()) return null
-        val line = dump.lineSequence().firstOrNull { it.contains("topResumedActivity") || it.contains("mResumedActivity") } ?: return null
-        return TOP_RE.find(line)?.groupValues?.get(1)
-    }
-
-    private val TOP_RE = Regex("""u\d+\s+([\w.]+)/""")
-    private val KNOWN_SETTINGS = setOf(
-        "com.android.settings", "com.google.android.settings", "com.samsung.android.settings",
-        "com.oplus.settings", "com.coloros.settings", "com.miui.settings", "com.android.settings.intelligence",
-        "com.android.systemui",
-    )
 }
