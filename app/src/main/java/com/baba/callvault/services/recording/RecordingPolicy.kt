@@ -148,5 +148,14 @@ internal object RecordingPolicy {
         selfManagedStart: Boolean,
         silence: com.baba.callvault.server.CaptureSilence.Verdict,
         daemonLost: Boolean,
+        carrierRow: SelfManagedCallLogCheck.Row,
+    ): Boolean = isSilentSelfManagedCandidate(selfManagedStart, silence, daemonLost) &&
+        carrierRow == SelfManagedCallLogCheck.Row.ABSENT
+
+    /** The first half of [discardsSilentSelfManagedCall]: what must hold before the call log is even asked. */
+    fun isSilentSelfManagedCandidate(
+        selfManagedStart: Boolean,
+        silence: com.baba.callvault.server.CaptureSilence.Verdict,
+        daemonLost: Boolean,
     ): Boolean = selfManagedStart && !daemonLost && silence == com.baba.callvault.server.CaptureSilence.Verdict.NOTHING_HEARD
 }

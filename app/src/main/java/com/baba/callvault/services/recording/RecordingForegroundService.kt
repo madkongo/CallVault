@@ -99,6 +99,9 @@ class RecordingForegroundService : Service() {
         /** Tries at [HONOR_LOG_RETRY_MS] for a late-number lookup: as many as the old lookup's 4 × 400 ms, rounded up. */
         private const val LATE_NUMBER_LOG_ATTEMPTS = 4
 
+        /** Call-log tries (at [HONOR_LOG_RETRY_MS]) for the carrier row of a silent self-managed-looking call, ~5 s. */
+        private const val SELF_MANAGED_LOG_ATTEMPTS = 10
+
         /** Slack for a switch queued inside [WifiCallRoute.SWITCH_WINDOW_MS] to reach the release. */
         private const val SWITCH_QUEUE_GRACE_MS = 1_000L
         private const val TAG = "CV:RecordingForegroundService"
@@ -937,7 +940,7 @@ class RecordingForegroundService : Service() {
             isOutgoing = originalMetadata?.direction?.let { it == RecordingDirection.OUTGOING },
             recordedFromAnswer = appPreferences.isRecordFromAnswerEnabled(),
         )
-        val mix = MixResult(appCallMix, farHeard, levels, connected, selfManagedStart = selfManagedStart)
+        val mix = MixResult(appCallMix, farHeard, levels, connected, selfManagedStart = selfManagedStart, startedAtMs = startedAt?.time)
         selfManagedStart = false
 
         // Read the URI AFTER release, never before. The destination document does not exist while the
@@ -1458,14 +1461,45 @@ class RecordingForegroundService : Service() {
         direction: RecordingDirection? = null,
         mix: MixResult = MixResult(appCallMix = false, farHeard = null),
     ) {
-        if (RecordingPolicy.discardsSilentSelfManagedCall(mix.selfManagedStart, mix.silence, daemonLossNotified)) {
-            discardSilentSelfManaged(target, mix)
+        if (!RecordingPolicy.isSilentSelfManagedCandidate(mix.selfManagedStart, mix.silence, daemonLossNotified)) {
+            routeNormally(target, mimeType, knownByteCount, direction, mix)
             return
         }
+        // Silent and started for a call named self-managed: a real carrier call has a row in the phone's call log, a
+        // Meet or Slack call does not (audit #9). Detached scope, like the other end-of-call steps: the service stops now.
+        CoroutineScope(Dispatchers.IO).launch {
+            val row = carrierRowFor(mix.startedAtMs)
+            CallEndLog.record(applicationContext, "silent self-managed-looking phone-call recording: call-log carrier row=$row")
+            if (RecordingPolicy.discardsSilentSelfManagedCall(mix.selfManagedStart, mix.silence, daemonLossNotified, row)) {
+                discardSilentSelfManaged(target, mix)
+            } else {
+                routeNormally(target, mimeType, knownByteCount, direction, mix)
+            }
+        }
+    }
+
+    private fun routeNormally(target: FinishedFile, mimeType: String, knownByteCount: Long?, direction: RecordingDirection?, mix: MixResult) {
         when (target) {
             is FinishedFile.Document -> routeFinalRecording(target.uri, mimeType, knownByteCount, direction, mix)
             is FinishedFile.Waiting -> routeWaitingRecording(target.file, mimeType, knownByteCount, direction, mix)
         }
+    }
+
+    /**
+     * The call log's answer for a recording that started at [startedAtMs], polled because Telecom writes the row of a call
+     * after it ends. Present as soon as a row shows; absent only after a readable log held none for every try; unreadable
+     * or an unknown start is unknown, which keeps the recording.
+     */
+    private suspend fun carrierRowFor(startedAtMs: Long?): SelfManagedCallLogCheck.Row {
+        if (startedAtMs == null) return SelfManagedCallLogCheck.Row.UNKNOWN
+        var last = SelfManagedCallLogCheck.Row.UNKNOWN
+        repeat(SELF_MANAGED_LOG_ATTEMPTS) { attempt ->
+            val rows = PhoneCallReader.sinceOrNull(applicationContext, startedAtMs - PhoneCallMatch.TOLERANCE_MS)
+            last = SelfManagedCallLogCheck.rowFor(rows, startedAtMs)
+            if (last != SelfManagedCallLogCheck.Row.ABSENT) return last
+            if (attempt < SELF_MANAGED_LOG_ATTEMPTS - 1) delay(HONOR_LOG_RETRY_MS)
+        }
+        return last
     }
 
     /**
@@ -1589,6 +1623,8 @@ private data class MixResult(
     val callConnected: Boolean = true,
     /** Started for a call named self-managed (Meet, Slack) with app-call recording off (audit #9). */
     val selfManagedStart: Boolean = false,
+    /** When the recording started (epoch ms), to match the call log; null when unknown. */
+    val startedAtMs: Long? = null,
 ) {
     /** Only the app-call capture can tell whether the far side was heard; unknown counts as not. */
     val healthFarHeard: Boolean? get() = if (appCallMix) farHeard ?: false else null

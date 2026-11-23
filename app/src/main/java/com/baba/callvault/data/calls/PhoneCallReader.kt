@@ -35,8 +35,12 @@ object PhoneCallReader {
     )
 
     /** Calls after [since] (epoch ms), newest first, at most [limit]. */
-    fun since(context: Context, since: Long, limit: Int = DEFAULT_LIMIT): List<PhoneCall> {
-        if (!PermissionChecks.hasCallLogPermission(context)) return emptyList()
+    fun since(context: Context, since: Long, limit: Int = DEFAULT_LIMIT): List<PhoneCall> =
+        sinceOrNull(context, since, limit).orEmpty()
+
+    /** As [since], but null when the log could not be read (no permission, or the read failed): "none" is not "unreadable". */
+    fun sinceOrNull(context: Context, since: Long, limit: Int = DEFAULT_LIMIT): List<PhoneCall>? {
+        if (!PermissionChecks.hasCallLogPermission(context)) return null
         return runCatching {
             context.contentResolver.query(
                 CallLog.Calls.CONTENT_URI, PROJECTION,
@@ -58,10 +62,10 @@ object PhoneCallReader {
                         )
                     }
                 }
-            }.orEmpty()
+            }
         }.getOrElse { e ->
             AppLogger.w(TAG, "Call log unreadable: ${e.message}")
-            emptyList()
+            null
         }
     }
 

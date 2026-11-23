@@ -252,7 +252,8 @@ class RecordingPolicyTest {
         selfManaged: Boolean = true,
         verdict: com.baba.callvault.server.CaptureSilence.Verdict = com.baba.callvault.server.CaptureSilence.Verdict.NOTHING_HEARD,
         daemonLost: Boolean = false,
-    ) = RecordingPolicy.discardsSilentSelfManagedCall(selfManaged, verdict, daemonLost)
+        row: SelfManagedCallLogCheck.Row = SelfManagedCallLogCheck.Row.ABSENT,
+    ) = RecordingPolicy.discardsSilentSelfManagedCall(selfManaged, verdict, daemonLost, row)
 
     @Test
     fun `a self-managed start with nothing heard is discarded at the end`() {
@@ -264,6 +265,16 @@ class RecordingPolicyTest {
         assertFalse(discards(verdict = com.baba.callvault.server.CaptureSilence.Verdict.SOUND))
         assertFalse(discards(verdict = com.baba.callvault.server.CaptureSilence.Verdict.UNKNOWN))
         assertFalse("a real carrier call that records silent keeps its notice", discards(selfManaged = false))
+    }
+
+    @Test
+    fun `a matching carrier row in the call log keeps it and keeps the silent notice`() {
+        assertFalse(discards(row = SelfManagedCallLogCheck.Row.PRESENT))
+    }
+
+    @Test
+    fun `an unreadable call log keeps it`() {
+        assertFalse(discards(row = SelfManagedCallLogCheck.Row.UNKNOWN))
     }
 
     @Test

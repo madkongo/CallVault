@@ -24,7 +24,7 @@ class ThreadingPolicyGuardTest {
         "services/boot/AdbConnectionService.kt" to 1,
         "services/call/CallSessionManager.kt" to 1,
         "services/recording/AudioRecordingEngine.kt" to 1,
-        "services/recording/RecordingForegroundService.kt" to 5,
+        "services/recording/RecordingForegroundService.kt" to 6,
         "services/recording/VoipRecordingCoordinator.kt" to 7,
         "services/recording/VoipToggleEffects.kt" to 1,
         "system/diagnostics/battery/BatteryUseCollector.kt" to 1,
