@@ -98,7 +98,8 @@ object MicOpHealPolicy {
      * An endpoint is what [DaemonRecoveryPolicy] counts as one — Wireless debugging, or an armed loopback port while
      * `adbd` is up — plus the WRITE_SECURE_SETTINGS grant, which lets the recovery switch Wireless debugging back on as
      * long as there is Wi-Fi for it. The network rule is the keep-alive's own: off Wi-Fi it relaunches only when offline
-     * recording is on.
+     * recording is on. [keepAliveStandsDown] is the keep-alive's stand-down rule, so the heal never kills a daemon it
+     * will not relaunch (review C64).
      */
     fun canRelaunch(
         wdEnabled: Boolean,
@@ -108,6 +109,7 @@ object MicOpHealPolicy {
         offlineEnabled: Boolean,
         wifiConnected: Boolean,
         tcpPortOpen: Boolean = false,
+        keepAliveStandsDown: Boolean = false,
     ): Boolean {
         val adbdRunning = wdEnabled || usbDebuggingEnabled
         // tcpPortOpen: adbd already answers on a loopback tcp port (the ROM's own listener). The connect path takes it
@@ -115,6 +117,19 @@ object MicOpHealPolicy {
         val endpoint = wdEnabled || (loopbackArmed && adbdRunning) || (hasWriteSecureSettings && wifiConnected) || tcpPortOpen
         // An already-open loopback port needs no network at all, so it also satisfies the network rule.
         val network = offlineEnabled || wifiConnected || tcpPortOpen
-        return endpoint && network
+        // The keep-alive's own refusals (see [keepAliveStandsDown]) outrank any endpoint found above.
+        return endpoint && network && !keepAliveStandsDown
+    }
+
+    /**
+     * Whether the keep-alive would refuse to relaunch a down daemon for [notice] (review C64): the same rule as
+     * `DaemonKeepAliveService.maybeRewarm`, so the heal never ends a daemon nothing will bring back. Wireless debugging
+     * turned off by the user and no Wi-Fi are dead ends unless adbd already answers on an open loopback tcp port (the
+     * 2.5.1 Pixel 8 fix: [tcpPortOpen] stays an override); a lost pairing refuses every relaunch whatever the port says.
+     */
+    fun keepAliveStandsDown(notice: ReadinessNotice, tcpPortOpen: Boolean): Boolean = when (notice) {
+        ReadinessNotice.PAIRING_LOST -> true
+        ReadinessNotice.WD_OFF_BY_USER, ReadinessNotice.NEEDS_WIFI -> !tcpPortOpen
+        else -> false
     }
 }
