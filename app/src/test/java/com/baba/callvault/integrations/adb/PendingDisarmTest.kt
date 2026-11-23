@@ -101,11 +101,12 @@ class PendingDisarmTest {
     ).map(::File).first { it.exists() }.readText()
 
     @Test
-    fun `disabling during a call stores the request and enabling clears it`() {
+    fun `disabling during a call stores the request and enabling does not clear it`() {
         val disable = offline.substring(offline.indexOf("fun disable(context: Context)"), offline.indexOf("internal fun isLeftOpen"))
         assertTrue(disable.contains("PendingDisarmStore(context).set()"))
         val enable = offline.substring(offline.indexOf("fun enable(context: Context)"), offline.indexOf("fun disable(context: Context)"))
-        assertTrue(enable.contains("PendingDisarmStore(context).clear()"))
+        // Off then on again during one call must not lose the close: the opt-in being on makes the policy DROP it later.
+        assertTrue(!enable.contains("PendingDisarmStore(context).clear()"))
     }
 
     @Test

@@ -41,8 +41,8 @@ object OfflineRecording {
      * It used to print "connect to Wi-Fi once, then try from Settings" for every one of them.
      */
     fun enable(context: Context): LoopbackArm {
-        // Switched on again: a close that was waiting for a call is void (audit #15).
-        PendingDisarmStore(context).clear()
+        // A close that is waiting for a call is NOT cleared here: switching off and on again during one call must not lose it.
+        // While the opt-in is on the policy drops it ([PendingDisarmPolicy]), and a failed enable puts the opt-in back off.
         // Arming restarts adbd, and a restart ends the call being recorded (C35). Only this button asks here;
         // the recorder launcher re-arms through AdbShell directly and is never refused.
         if (!OfflineToggleGuard.mayRestartAdbd(isRecordingLive())) {
