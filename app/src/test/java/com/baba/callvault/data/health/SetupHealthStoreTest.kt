@@ -327,4 +327,40 @@ class SetupHealthStoreTest {
         store.recordSavedInFull(callStartedAt = null, callEndedAt = null)
         assertEquals(FailureReason.CUT_OFF, store.read().lastFailureReason)
     }
+
+    @Test
+    fun `every failure reason stores the call start time when it is known`() {
+        for (reason in FailureReason.entries) {
+            store.recordFailure(9_000L, reason, "Feroza", callAt = 5_000L)
+            assertEquals("$reason", 5_000L, store.read().lastFailureCallAt)
+        }
+    }
+
+    @Test
+    fun `a failure without a known call time reads as unknown and drops an older call time`() {
+        store.recordFailure(9_000L, FailureReason.DAEMON_DIED, "Feroza", callAt = 5_000L)
+        store.recordFailure(9_500L, FailureReason.EMPTY_FILE, "Feroza")
+        assertEquals(0L, store.read().lastFailureCallAt)
+        store.recordFailure(9_600L, FailureReason.EMPTY_FILE, "Feroza", callAt = 0L)
+        assertEquals(0L, store.read().lastFailureCallAt)
+    }
+
+    @Test
+    fun `record() carries the call time of a failed outcome and a verified call clears it`() {
+        val failed = CallOutcome.Failed(FailureReason.ONE_SIDED)
+        store.record(failed, 9_000L, "Feroza", "fp", callAt = 4_000L)
+        assertEquals(4_000L, store.read().lastFailureCallAt)
+        store.record(CallOutcome.Verified, 10_000L, "Feroza", "fp", callAt = 9_900L)
+        assertEquals(0L, store.read().lastFailureCallAt)
+    }
+
+    @Test
+    fun `stored failures from before the call time was kept read as unknown`() {
+        val old = ApplicationProvider.getApplicationContext<android.content.Context>()
+            .getSharedPreferences("cv_setup_health", android.content.Context.MODE_PRIVATE)
+        old.edit().putLong("last_failure_at", 3_000L).putString("last_failure_reason", "DAEMON_DIED").commit()
+        val facts = store.read()
+        assertEquals(FailureReason.DAEMON_DIED, facts.lastFailureReason)
+        assertEquals(0L, facts.lastFailureCallAt)
+    }
 }

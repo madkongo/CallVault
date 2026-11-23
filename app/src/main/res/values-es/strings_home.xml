@@ -371,4 +371,11 @@
     <string name="share_import_kept_only_body">Está esperando en Transcripciones. Inícialo ahí cuando quieras, o bórralo desde el mismo sitio.</string>
     <string name="share_import_no_model">Aún no hay ningún modelo de transcripción instalado, así que CallVault no puede leer esto. El audio se guardó: instala un modelo en Ajustes y luego inícialo desde Transcripciones.</string>
     <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <string name="home_health_failed_daemon_at">La grabación se detuvo durante tu llamada (%1$s).</string>
+    <string name="home_health_failed_empty_at">Tu llamada (%1$s) produjo una grabación vacía (0 bytes).</string>
+    <string name="home_health_failed_no_audio_at">Tu llamada (%1$s) se guardó, pero no contiene audio.</string>
+    <string name="home_health_failed_no_sound_at">No se captó ningún sonido en tu llamada (%1$s). El archivo se conserva.</string>
+    <string name="home_health_failed_one_sided_at">En tu llamada de app (%1$s) solo se grabó tu lado.</string>
+    <string name="home_health_failed_one_sided_vivo_at">En tu llamada de app (%1$s) solo se grabó tu lado. En teléfonos vivo: abre la app Grabadora → Grabación de llamadas en apps y actívala (con Inicio automático).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">En tu llamada de app (%1$s) solo se grabó tu lado. Este teléfono vivo impide que las apps graben a la otra persona en llamadas de apps, sin ninguna opción para permitirlo. Las llamadas telefónicas normales se graban por ambos lados.</string>
 </resources>

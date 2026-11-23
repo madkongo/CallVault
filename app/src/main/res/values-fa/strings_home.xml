@@ -389,4 +389,11 @@
     <string name="share_import_kept_only_body">در بخش رونوشت‌ها در انتظار است. هر وقت خواستید آن را همان‌جا آغاز کنید، یا از همان‌جا حذفش کنید.</string>
     <string name="share_import_no_model">هنوز هیچ مدل رونویسی نصب نشده است، بنابراین CallVault نمی‌تواند این را بخواند. صدا ذخیره شد — یک مدل را در تنظیمات نصب کنید، سپس از بخش رونوشت‌ها آن را آغاز کنید.</string>
     <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <string name="home_health_failed_daemon_at">ضبط‌کننده در حین تماس شما (%1$s) متوقف شد.</string>
+    <string name="home_health_failed_empty_at">تماس شما (%1$s) یک فایل ضبط‌شده خالی تولید کرد (۰ بایت).</string>
+    <string name="home_health_failed_no_audio_at">تماس شما (%1$s) ذخیره شد اما هیچ صدایی ندارد.</string>
+    <string name="home_health_failed_no_sound_at">در تماس شما (%1$s) هیچ صدایی ضبط نشد. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_one_sided_at">در تماس درون‌برنامه‌ای شما (%1$s) فقط صدای شما ضبط شد.</string>
+    <string name="home_health_failed_one_sided_vivo_at">در تماس درون‌برنامه‌ای شما (%1$s) فقط صدای شما ضبط شد. در vivo: برنامه ضبط صدا را باز کنید، گزینه «In-app call recording» را پیدا کرده و آن را روشن کنید (به‌همراه «Auto-start recording»).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">در تماس درون‌برنامه‌ای شما (%1$s) فقط صدای شما ضبط شد. این گوشی vivo اجازه نمی‌دهد برنامه‌ها صدای طرف مقابل را در تماس‌های درون‌برنامه‌ای ضبط کنند و گزینه‌ای برای اجازه دادن ندارد. تماس‌های تلفنی معمولی از هر دو طرف ضبط می‌شوند.</string>
 </resources>

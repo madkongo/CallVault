@@ -68,10 +68,10 @@ object CallOutcomes {
 }
 
 /** Persists [outcome] and remembers that this call was observed at all. */
-fun SetupHealthStore.record(outcome: CallOutcome, atMillis: Long, label: String?, fingerprint: String) {
+fun SetupHealthStore.record(outcome: CallOutcome, atMillis: Long, label: String?, fingerprint: String, callAt: Long? = null) {
     observeCall(atMillis)
     when (outcome) {
         is CallOutcome.Verified -> recordVerified(atMillis, fingerprint)
-        is CallOutcome.Failed -> recordFailure(atMillis, outcome.reason, label)
+        is CallOutcome.Failed -> recordFailure(atMillis, outcome.reason, label, callAt)
     }
 }

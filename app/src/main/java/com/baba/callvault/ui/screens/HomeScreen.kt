@@ -240,7 +240,8 @@ import com.baba.callvault.data.transcripts.export.TranscriptExport
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.data.RecordingState
-import com.baba.callvault.data.health.FailureReason
+import com.baba.callvault.data.health.FailedCallWording
+import com.baba.callvault.data.health.OneSidedKind
 import com.baba.callvault.data.health.Prerequisite
 import com.baba.callvault.data.health.SetupHealth
 import com.baba.callvault.data.health.isProblem
@@ -3021,28 +3022,22 @@ private fun healthMessage(health: SetupHealth): String {
             }
             health.label?.let { stringResource(named, it) } ?: stringResource(unnamed)
         }
-        // N16: a cut-off names its call by time, because "your last call" may well be a later one that recorded fine.
-        is SetupHealth.LastCallFailed -> if (health.reason == FailureReason.CUT_OFF && health.callAtMillis != null) {
+        // N16/N16b: a failed call names itself by its time when known, because "your last call" may well be a later
+        // one that recorded fine. The time sits in parentheses so no language glues a suffix to it.
+        is SetupHealth.LastCallFailed -> {
             val callAt = health.callAtMillis
-            val flags = DateUtils.FORMAT_SHOW_TIME or
-                if (DateUtils.isToday(callAt)) 0 else (DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
-            stringResource(R.string.home_health_failed_cut_off_at, DateUtils.formatDateTime(LocalContext.current, callAt, flags))
-        } else stringResource(
-            when (health.reason) {
-                FailureReason.EMPTY_FILE -> R.string.home_health_failed_empty
-                FailureReason.NO_AUDIO -> R.string.home_health_failed_no_audio
-                FailureReason.NO_SOUND -> R.string.home_health_failed_no_sound
-                FailureReason.DAEMON_DIED -> R.string.home_health_failed_daemon
-                FailureReason.ONE_SIDED ->
-                    when {
-                        !DeviceInfo.isVivo() -> R.string.home_health_failed_one_sided
-                        DeviceInfo.isVivoWithoutInAppRecording() ->
-                            R.string.home_health_failed_one_sided_vivo_overseas
-                        else -> R.string.home_health_failed_one_sided_vivo
-                    }
-                FailureReason.CUT_OFF -> R.string.home_health_failed_cut_off
+            val oneSided = when {
+                !DeviceInfo.isVivo() -> OneSidedKind.PLAIN
+                DeviceInfo.isVivoWithoutInAppRecording() -> OneSidedKind.VIVO_OVERSEAS
+                else -> OneSidedKind.VIVO
             }
-        )
+            val res = FailedCallWording.stringRes(health.reason, callAt != null, oneSided)
+            if (callAt != null) {
+                val flags = DateUtils.FORMAT_SHOW_TIME or
+                    if (DateUtils.isToday(callAt)) 0 else (DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH)
+                stringResource(res, DateUtils.formatDateTime(LocalContext.current, callAt, flags))
+            } else stringResource(res)
+        }
     }
 }
 

@@ -371,4 +371,11 @@
     <string name="share_import_kept_only_body">Sie wartet unter Transkripte. Starte sie dort, wann du willst, oder lösche sie an derselben Stelle.</string>
     <string name="share_import_no_model">Es ist noch kein Transkriptionsmodell installiert, daher kann CallVault das nicht lesen. Die Audiodatei wurde gespeichert — installiere in den Einstellungen ein Modell und starte sie dann unter Transkripte.</string>
     <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <string name="home_health_failed_daemon_at">Die Aufnahme wurde während Ihres Anrufs (%1$s) beendet.</string>
+    <string name="home_health_failed_empty_at">Ihr Anruf (%1$s) ergab eine leere Aufnahme (0 Bytes).</string>
+    <string name="home_health_failed_no_audio_at">Ihr Anruf (%1$s) wurde gespeichert, enthält aber keine Audiodaten.</string>
+    <string name="home_health_failed_no_sound_at">Bei Ihrem Anruf (%1$s) wurde kein Ton aufgenommen. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_one_sided_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet.</string>
+    <string name="home_health_failed_one_sided_vivo_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet. Auf vivo: App „Recorder“ öffnen → In-App-Anrufaufnahme einschalten (samt automatischem Aufnahmestart).</string>
+    <string name="home_health_failed_one_sided_vivo_overseas_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet. Dieses vivo-Telefon hindert Apps daran, die andere Person bei App-Anrufen aufzunehmen, und bietet keine Option, das zu erlauben. Normale Telefonanrufe werden beidseitig aufgenommen.</string>
 </resources>
