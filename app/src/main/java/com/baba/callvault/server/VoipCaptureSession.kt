@@ -59,6 +59,8 @@ internal class VoipCaptureSession(
     private val outFd: ParcelFileDescriptor,
     /** The user asked to keep each side on its own channel (#74); mono when the encoder cannot. */
     private val keepStereo: Boolean = false,
+    /** Whether the system mic mute is on, null when unreadable. A seam for tests; production reads the audio service. */
+    muteReader: () -> Boolean? = SystemAudioReader()::microphoneMuted,
 ) : RecordingSession {
 
     /** Channels actually encoded. Settled in [startInternal] before the mux thread starts. */
@@ -104,7 +106,7 @@ internal class VoipCaptureSession(
     }
 
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(contentionEvidence)).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided))).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the
@@ -118,6 +120,13 @@ internal class VoipCaptureSession(
     @Volatile private var callAppUid = VoipAppIdentity.UID_UNKNOWN
 
     private val ledger = VoipSyncLedger(SAMPLE_RATE, CHUNK_FRAMES)
+
+    /**
+     * The near feeder's quiet-mic streak and the system mic-mute watch it consults. Fields, not feeder locals, so the
+     * always-on diagnostics can report what the mute spared. Read without a Context ([SystemAudioReader]).
+     */
+    private val quietStreak = QuietMicStreak(SILENT_CHUNKS_BEFORE_RETAKE)
+    private val muteWatch = MicMuteWatch(muteReader)
 
     /** The monotonic moment the two records were started; the wall clock of every sync line. */
     @Volatile private var startedNanos = 0L
@@ -506,7 +515,6 @@ internal class VoipCaptureSession(
     private fun feeder(q: BlockingQueue<Chunk>, side: VoipSyncLedger.Side) = Thread {
         val tag = side.name
         val buf = ByteArray(CHUNK_BYTES)
-        val quiet = QuietMicStreak(SILENT_CHUNKS_BEFORE_RETAKE)
         var current: AudioRecord? = null
         var frameIndex = 0L
         var firstReadLogged = false
@@ -575,7 +583,10 @@ internal class VoipCaptureSession(
             if (tag == "near") {
                 val allZero = isAllZero(buf)
                 if (allZero) side.zeroChunk()
-                if (quiet.onChunk(allZero, paused = pauseRequested.get())) {
+                // The call app's mute button zeroes the mic without anything being silenced: no re-take then. The
+                // system is asked only on a zero chunk or while a spell is open, so a healthy unmuted call costs nothing.
+                val muted = if (allZero || muteWatch.muted) sampleMute() else false
+                if (quietStreak.onChunk(allZero, paused = pauseRequested.get(), muted = muted)) {
                     // Asked BEFORE the re-take, of the record that went quiet: did Android silence it, or is
                     // this a pause? Recorded only (backlog #9, step 1) — the re-take happens either way, as
                     // before. Null when the platform will not say.
@@ -603,6 +614,19 @@ internal class VoipCaptureSession(
             if (!q.offer(Chunk(buf.copyOf(), contentNanos))) side.dropped()
         }
     }.apply { isDaemon = true; name = "voip-${side.name}" }
+
+    /** The mute state now; logs each change as it happens (the always-on copy rides on [captureDiagnostics]). */
+    private fun sampleMute(): Boolean {
+        val spellsBefore = muteWatch.spells
+        val wasMuted = muteWatch.muted
+        val wasReadable = muteWatch.readable
+        val muted = muteWatch.sample((System.nanoTime() - startedNanos) / 1_000_000L)
+        val at = (System.nanoTime() - startedNanos) / 1_000_000L
+        if (muted && !wasMuted && muteWatch.spells > spellsBefore) AppLogger.i(TAG, "VoIP mic muted by the call app at ${at}ms")
+        if (!muted && wasMuted) AppLogger.i(TAG, "VoIP mic unmuted at ${at}ms (spell ${muteWatch.spells}, ${muteWatch.totalMutedMs}ms muted so far, ${quietStreak.avoided} re-takes avoided)")
+        if (wasReadable && !muteWatch.readable) AppLogger.w(TAG, "VoIP mic mute state unreadable; re-takes behave as before")
+        return muted
+    }
 
     /**
      * Review N30: after a re-take, asks Android (on its own thread, never the capture's) whether the CALLING app's
