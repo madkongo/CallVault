@@ -29,7 +29,9 @@ class MicOpHealPolicyTest {
         callOrRecordingActive: Boolean = false,
         lastHealAtMs: Long? = null,
         nowMs: Long = 100 * minute,
-    ) = MicOpHealPolicy.decide(shellMicOpsHeld, callOrRecordingActive, lastHealAtMs, nowMs)
+        strayCapturesHeld: Int = 0,
+        appProxyHeld: Boolean = false,
+    ) = MicOpHealPolicy.decide(shellMicOpsHeld, callOrRecordingActive, lastHealAtMs, nowMs, strayCapturesHeld, appProxyHeld)
 
     @Test
     fun a_stuck_op_after_the_call_is_healed() {
@@ -64,5 +66,40 @@ class MicOpHealPolicyTest {
         val now = 100 * minute
         assertEquals(Decision.COOLING_DOWN, decide(lastHealAtMs = now - 2 * minute, nowMs = now))
         assertEquals(Decision.HEAL, decide(lastHealAtMs = now - MicOpHealPolicy.COOLDOWN_MS - 1, nowMs = now))
+    }
+
+    // BabApps #414: a capture can stay registered with the recorder (or held by the app's handoff proxy) with no mic op.
+
+    @Test
+    fun a_registered_capture_with_no_op_and_no_call_is_released() {
+        assertEquals(Decision.RELEASE_STRAY, decide(shellMicOpsHeld = 0, strayCapturesHeld = 1))
+    }
+
+    @Test
+    fun a_held_app_handoff_proxy_with_no_op_and_no_call_is_released() {
+        assertEquals(Decision.RELEASE_STRAY, decide(shellMicOpsHeld = 0, appProxyHeld = true))
+    }
+
+    @Test
+    fun registered_captures_during_a_call_are_the_recording_itself_and_are_left_alone() {
+        assertEquals(Decision.CALL_ACTIVE, decide(shellMicOpsHeld = 0, strayCapturesHeld = 2, callOrRecordingActive = true))
+        assertEquals(Decision.CALL_ACTIVE, decide(shellMicOpsHeld = 0, appProxyHeld = true, callOrRecordingActive = true))
+    }
+
+    @Test
+    fun nothing_registered_and_no_op_is_still_nothing_held() {
+        assertEquals(Decision.NOTHING_HELD, decide(shellMicOpsHeld = 0, strayCapturesHeld = 0, appProxyHeld = false))
+    }
+
+    @Test
+    fun a_running_op_still_heals_as_before_whatever_is_registered() {
+        assertEquals(Decision.HEAL, decide(shellMicOpsHeld = 1, strayCapturesHeld = 1))
+        assertEquals(Decision.COOLING_DOWN, decide(shellMicOpsHeld = 1, strayCapturesHeld = 1, lastHealAtMs = 99 * minute))
+    }
+
+    /** The in-place release ends nothing, so a recent replacement is no reason to leave a leaked capture. */
+    @Test
+    fun a_stray_release_is_not_held_back_by_the_replacement_cooldown() {
+        assertEquals(Decision.RELEASE_STRAY, decide(shellMicOpsHeld = 0, strayCapturesHeld = 1, lastHealAtMs = 99 * minute))
     }
 }

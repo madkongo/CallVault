@@ -11,6 +11,7 @@ package com.baba.callvault.services.recording
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.server.HeldCapturesFact
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuStatus
@@ -21,6 +22,7 @@ import com.baba.callvault.server.SuccessorArrival
 import com.baba.callvault.server.SuccessorSpawn
 import com.baba.callvault.server.SuccessorWait
 import com.baba.callvault.server.TimedOutCleanup
+import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.diagnostics.MicOpReport
@@ -37,6 +39,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * [MicOpHealPolicy.nextStep]: release every capture in the recorder, then (standalone) have the recorder start its own
  * successor with no ADB, or (Shizuku) the existing replace path. Every branch is written to the always-on log with the
  * prefix `mic heal:`, so a report shows what happened with debug logging off.
+ *
+ * A capture can also stay held with its op already stopped (BabApps #414, GH #77, OnePlus 13): the recorder's registry or its
+ * held handoff record, or the app's handoff proxy. With no op that used to read as NOTHING_HELD and the heal settled; now it
+ * is [Decision.RELEASE_STRAY]: the same in-place release, nothing ended unless it fails.
  */
 object MicOpAutoHeal {
 
@@ -51,7 +57,15 @@ object MicOpAutoHeal {
     private var lastHealAtMs: Long? = null
 
     /** Holds a respawn off after any attempt (10 min, doubling to 2 h on failures). */
-    private val respawnBackoff = RespawnBackoff()
+    @Volatile
+    private var respawnBackoff = RespawnBackoff()
+
+    /** This object is process-wide state; a test starts from a clean one. */
+    internal fun resetForTest() {
+        respawnBackoff = RespawnBackoff()
+        lastHealAtMs = null
+        pending.clear()
+    }
 
     /** One check at a time: a carrier and a VoIP recording ending together need one look, not two. */
     private val scheduled = AtomicBoolean(false)
@@ -95,7 +109,7 @@ object MicOpAutoHeal {
         }.apply { isDaemon = true; name = "cv-micop-heal" }.start()
     }
 
-    private fun checkAndHeal(context: Context, what: String) {
+    internal fun checkAndHeal(context: Context, what: String) {
         val prefs = AppPreferences(context)
         val shizuku = prefs.getPrivilegedMode().needsShizuku
         val held = recorderMicOps()
@@ -104,19 +118,26 @@ object MicOpAutoHeal {
             return
         }
 
+        // A capture can stay held with its op stopped (BabApps #414): the recorder's own books and the app's handoff proxy say so.
+        val captures = readHeldCaptures()
+        val proxyHeld = HandoffReceiver.holdsCapture()
         val decision = MicOpHealPolicy.decide(
             shellMicOpsHeld = held.size,
             callOrRecordingActive = callOrRecordingActive(context),
             lastHealAtMs = lastHealAtMs,
             nowMs = SystemClock.elapsedRealtime(),
+            strayCapturesHeld = captures?.strayCount ?: 0,
+            appProxyHeld = proxyHeld,
         )
         record(
             context,
             "after $what${if (shizuku) " (Shizuku)" else ""}: ${held.size} recorder microphone op(s) running" +
-                (if (held.isEmpty()) "" else " (since ${held.joinToString { it.startedAt }})") + " → $decision",
+                (if (held.isEmpty()) "" else " (since ${held.joinToString { it.startedAt }})") +
+                ", registered capture(s) in the recorder: ${captures?.describe() ?: "unknown"}" +
+                ", app handoff proxy held=$proxyHeld → $decision",
         )
         if (decision == Decision.NOTHING_HELD) settle(context, null)
-        if (decision != Decision.HEAL) {
+        if (decision != Decision.HEAL && decision != Decision.RELEASE_STRAY) {
             pending.clear()
             return
         }
@@ -124,7 +145,11 @@ object MicOpAutoHeal {
         // Only Shizuku mode needs a way back (its replace path); the standalone recorder respawns itself with no ADB.
         val canRelaunch = shizuku && MicOpHealPolicy.canRelaunchShizuku(RecorderBackend.shizukuStatus(context) == ShizukuStatus.READY)
         val inputs = if (shizuku) "shizukuReady=$canRelaunch" else "standalone: no way back needed"
-        record(context, "microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])")
+        if (decision == Decision.RELEASE_STRAY) {
+            record(context, "no microphone op is running but a capture is still held with nothing recording: releasing it in place; the recorder is replaced only if that fails (canRelaunch=$canRelaunch [$inputs])")
+        } else {
+            record(context, "microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])")
+        }
 
         val result = MicOpHealRunner(RealPorts(context, shizuku)).run(
             shizuku, canRelaunch, respawnBlockedForMs = respawnBackoff.remainingMs(SystemClock.elapsedRealtime()),
@@ -162,6 +187,8 @@ object MicOpAutoHeal {
         override fun callActive(): Boolean = callOrRecordingActive(context)
 
         override fun heldOps(): List<String>? = recorderMicOps()?.map { it.startedAt }
+
+        override fun strayHeld(): Int = (readHeldCaptures()?.strayCount ?: 0) + if (HandoffReceiver.holdsCapture()) 1 else 0
 
         override fun releaseInPlace(): StrayReleaseReport? {
             val service = RecorderConnection.service ?: return null
@@ -308,6 +335,12 @@ object MicOpAutoHeal {
             ?: runCatching { service.diagnosticDump("appops_all", null) }.getOrNull()?.takeIf { it.isNotBlank() }
             ?: return null
         return MicOpReport.heldMicOps(dump).filter { it.uid == uid }
+    }
+
+    /** What the recorder's own books say it still holds, or null when it cannot say (no recorder, or an older build): unknown, not zero. */
+    private fun readHeldCaptures(): HeldCapturesFact? {
+        val service = RecorderConnection.service ?: return null
+        return HeldCapturesFact.decode(runCatching { service.diagnosticDump(HeldCapturesFact.DUMP_KEY, null) }.getOrNull())
     }
 
     /** Any call in progress or ringing, app calls included (review C54); see [CallActivity]. */

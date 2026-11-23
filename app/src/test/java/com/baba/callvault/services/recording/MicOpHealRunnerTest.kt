@@ -34,13 +34,16 @@ class MicOpHealRunnerTest {
 
         override fun callActive(): Boolean { calls += "callActive"; return callActiveAfterCalls?.let { n -> calls.count { it == "release" || it == "respawn" || it == "shizuku" } >= n } ?: false }
         override fun heldOps(): List<String>? = if (!opsReadable) null else if (cleared) emptyList() else listOf("since 10:00")
-        override fun releaseInPlace(): StrayReleaseReport? { calls += "release"; if ("release" in clearedBy) cleared = true; return release }
+        override fun releaseInPlace(): StrayReleaseReport? { calls += "release"; if ("release" in clearedBy) { cleared = true; strays = 0 }; return release }
         override fun respawn(): RespawnOutcome { calls += "respawn"; if ("respawn" in clearedBy && respawnOutcome.kind == RespawnOutcome.Kind.ARRIVED) cleared = true; return respawnOutcome }
         override fun shizukuReplace(): Boolean { calls += "shizuku"; if ("shizuku" in clearedBy) cleared = true; return shizukuOk }
         var appSide: String? = "app held a handoff capture of session 3 for 95 s after it ended; released"
         var appCaptureStillRunning = false
         override fun releaseAppSide(): AppSideOutcome { calls += "appside"; return AppSideOutcome(appSide, appCaptureStillRunning) }
         override fun log(line: String) { lines += line }
+        /** Captures still registered; a release that clears the op empties it. */
+        var strays = 0
+        override fun strayHeld(): Int = strays
     }
 
     private companion object {
@@ -247,5 +250,35 @@ class MicOpHealRunnerTest {
         assertTrue(p.lines.any { it.contains("respawn") && it.contains("after 1200 ms") })
         assertTrue(p.lines.any { it.contains("clear") })
         assertNull(null)
+    }
+
+    // BabApps #414: no op is running, but a capture is still registered.
+
+    @Test
+    fun a_registered_capture_with_no_op_is_cleared_by_the_in_place_release_and_nothing_is_ended() {
+        val p = Ports().apply { cleared = true; strays = 1; clearedBy += "release" }
+        val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = false)
+        assertEquals(HealResult.Outcome.CLEARED, r.outcome)
+        assertEquals(Step.RELEASE_IN_PLACE, r.clearedBy)
+        assertFalse(r.replacedProcess)
+        assertFalse(r.respawnAttempted)
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
+    fun an_empty_op_list_is_not_clear_while_a_capture_is_still_registered() {
+        val p = Ports().apply { cleared = true; strays = 1; respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.REFUSED, "no") }
+        val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = false)
+        assertEquals(HealResult.Outcome.FAILED, r.outcome)
+        assertEquals(FailureKind.SUCCESSOR_DID_NOT_START, r.failure)
+        assertEquals(listOf("release", "respawn"), steps(p))
+    }
+
+    @Test
+    fun a_registered_capture_that_a_call_interrupts_is_left_alone() {
+        val p = Ports().apply { cleared = true; strays = 1; callActiveAfterCalls = 0 }
+        val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = false)
+        assertEquals(HealResult.Outcome.CALL_STARTED, r.outcome)
+        assertEquals(emptyList<String>(), steps(p))
     }
 }

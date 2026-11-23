@@ -35,6 +35,12 @@ internal interface MicOpHealPorts {
      */
     fun releaseAppSide(): AppSideOutcome = AppSideOutcome(null)
 
+    /**
+     * Captures still registered in the recorder (its registry and held handoff record) plus the app's handoff proxy; 0 when
+     * none, or when the recorder cannot say (an older build). An empty op list is not "clear" while this is above zero.
+     */
+    fun strayHeld(): Int = 0
+
     /** Writes one line to the always-on log. */
     fun log(line: String)
 }
@@ -141,9 +147,10 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
             }
 
             val held = ports.heldOps()
-            ports.log("after $step: ${held?.let { if (it.isEmpty()) "the microphone op is clear" else "${it.size} microphone op(s) still running (since ${it.joinToString()})" } ?: "the microphone op could not be read"}")
+            val strays = ports.strayHeld()
+            ports.log("after $step: ${held?.let { if (it.isEmpty()) "the microphone op is clear" else "${it.size} microphone op(s) still running (since ${it.joinToString()})" } ?: "the microphone op could not be read"}; captures still held: $strays")
             if (held == null) return failed(FailureKind.MIC_OP_UNREADABLE, "after $step", replaced)
-            if (held.isEmpty()) return HealResult(HealResult.Outcome.CLEARED, clearedBy = step, replacedProcess = replaced, respawnAttempted = attempted, appSideReleased = appSide)
+            if (held.isEmpty() && strays <= 0) return HealResult(HealResult.Outcome.CLEARED, clearedBy = step, replacedProcess = replaced, respawnAttempted = attempted, appSideReleased = appSide)
         }
     }
 

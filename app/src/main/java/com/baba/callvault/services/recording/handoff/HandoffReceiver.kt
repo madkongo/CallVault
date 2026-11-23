@@ -335,6 +335,9 @@ object HandoffReceiver {
     /** [stop] only when [session] is still the current one (decided and checked together under the lock); null when it is not. */
     fun stopIfSession(session: Long, joinMs: Long = ENCODE_JOIN_MS, graceMs: Long = ENCODE_GRACE_MS): Boolean? = stopInternal(session, joinMs, graceMs)
 
+    /** Whether the app still holds a handed-off capture (the proxy or its ring); for the stuck-microphone check, which gates on a call itself. */
+    fun holdsCapture(): Boolean = held != null || cblk != null
+
     internal fun bumpSessionForTest() { synchronized(stateLock) { sessionId++ } }
 
     internal fun setHeldForTest(binder: IBinder?, sinceMs: Long, live: Boolean, keepSession: Boolean = false) {

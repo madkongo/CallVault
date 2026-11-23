@@ -40,6 +40,13 @@ object MicOpHealPolicy {
         /** Healed recently; see [COOLDOWN_MS]. */
         COOLING_DOWN,
 
+        /**
+         * No microphone op is running, but a capture is still registered with the recorder (or its handoff record is held), or
+         * the app still holds a handoff proxy, and nothing is recording. The op was stopped and the record never released: other
+         * apps record silence until it is. Only the in-place release runs (BabApps #414); nothing is ended unless it fails.
+         */
+        RELEASE_STRAY,
+
     }
 
     /** The things the heal can do, in the order [nextStep] tries them. */
@@ -131,13 +138,25 @@ object MicOpHealPolicy {
         fun take(): String? = what.also { what = null }
     }
 
+    /**
+     * [shellMicOpsHeld] is the running RECORD_AUDIO ops of the recorder's uid. [strayCapturesHeld] and [appProxyHeld] are the
+     * other ways a capture stays held (BabApps #414): the recorder's own registry and held handoff record, and the app's
+     * handoff proxy. With no op, any of them means a leak that the in-place release can free ([Decision.RELEASE_STRAY]); the
+     * replacement cooldown does not apply to it, since releasing ends nothing.
+     */
     fun decide(
         shellMicOpsHeld: Int,
         callOrRecordingActive: Boolean,
         lastHealAtMs: Long?,
         nowMs: Long,
+        strayCapturesHeld: Int = 0,
+        appProxyHeld: Boolean = false,
     ): Decision = when {
-        shellMicOpsHeld <= 0 -> Decision.NOTHING_HELD
+        shellMicOpsHeld <= 0 -> when {
+            strayCapturesHeld <= 0 && !appProxyHeld -> Decision.NOTHING_HELD
+            callOrRecordingActive -> Decision.CALL_ACTIVE
+            else -> Decision.RELEASE_STRAY
+        }
         callOrRecordingActive -> Decision.CALL_ACTIVE
         lastHealAtMs != null && nowMs - lastHealAtMs < COOLDOWN_MS -> Decision.COOLING_DOWN
         else -> Decision.HEAL
