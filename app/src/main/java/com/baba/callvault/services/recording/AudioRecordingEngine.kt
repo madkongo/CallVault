@@ -995,7 +995,12 @@ class AudioRecordingEngine {
                     .isSuccess
             }
             val plan = HandoffStopPlan.of(finalised, discard, daemonStopped, stopFailed = stopResult.isFailure)
-            if (plan == HandoffStopPlan.Action.KEEP_FOR_CALL_END) return keepForCallEnd()
+            if (plan == HandoffStopPlan.Action.KEEP_FOR_CALL_END) {
+                // The capture may still be writing and the call-end release asks again: it is still recording as far as the
+                // notices and isCurrentlyRecording go (cleared above only for the wait).
+                handoffRecordingFlag.set(true)
+                return keepForCallEnd()
+            }
             if (plan == HandoffStopPlan.Action.WAIT_FOR_ENCODER) {
                 // Review C110: the encoder is still writing into this descriptor. Closing it, or publishing a copy now,
                 // would publish a file without its tail and trailer, and an unclosed descriptor would be closed by the

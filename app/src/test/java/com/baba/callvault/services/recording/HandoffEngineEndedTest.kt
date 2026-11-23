@@ -123,4 +123,22 @@ class HandoffEngineEndedTest {
         assertFalse(finishedInTime)
         assertFalse(engine.isFinishingLate)
     }
+
+    @Test
+    fun `a discard whose stop was not confirmed keeps saying it is recording`() {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = liveEngine()
+        val encoder = Thread { latch.await() }.apply { isDaemon = true; start() }
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.begin(
+            com.baba.callvault.services.recording.handoff.HandoffReceiver.Target(java.io.FileDescriptor(), "audio/mp4a-latm", 0, 64_000, true),
+        )
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.setEncodeThreadForTest(encoder)
+        engine.handoffStopJoinMs = 20
+
+        val stopped = engine.release(discard = true)
+        latch.countDown()
+
+        assertFalse("the capture may still be writing", stopped)
+        assertTrue("the engine is still recording as far as the notices go", engine.handoffRecording)
+    }
 }
