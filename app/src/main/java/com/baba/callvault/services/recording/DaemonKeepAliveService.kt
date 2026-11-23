@@ -956,6 +956,7 @@ class DaemonKeepAliveService : Service() {
             watchdogHandler.removeCallbacks(healSharedNoticeRunnable)
             watchdogHandler.postDelayed(healSharedNoticeRunnable, SHARED_NOTICE_HEAL_DELAY_MS)
             // The call is over: close an off-Wi-Fi listener that was left open when the setting went off during it (audit #15).
+            OfflineRecording.noteCallEnded()
             OfflineRecording.runPendingDisarmAsync(applicationContext, "call ended")
         }
         // The Record button on the "Ask me" prompt. Handled after startForeground above, so the

@@ -61,14 +61,23 @@ class PendingDisarmTest {
         assertFalse(PendingDisarmStore(app).isPending)
     }
 
+    private fun run(
+        store: PendingDisarmStore, callUp: Boolean = false, optInOn: Boolean = false, listenerOpen: Boolean = true,
+        screenOff: Boolean = true, since: Long? = null,
+        disarm: (() -> String?) -> Boolean = { true }, veto: () -> String? = { null },
+        afterClose: () -> Unit = { }, log: (String) -> Unit = { },
+    ) = OfflineRecording.runPendingDisarm(store, callUp, optInOn, listenerOpen, screenOff, since, disarm, veto, afterClose, log)
+
     @Test
-    fun `running the pending disarm closes the listener once, clears the request and says so`() {
+    fun `running the pending disarm closes the listener once, clears the request, relaunches and says so`() {
         val store = PendingDisarmStore(app).also { it.set() }
         val log = mutableListOf<String>()
         var disarms = 0
-        val done = OfflineRecording.runPendingDisarm(store, callUp = false, optInOn = false, listenerOpen = true, disarm = { disarms++ }, log = { log += it })
+        var relaunches = 0
+        val done = run(store, disarm = { disarms++; true }, afterClose = { relaunches++ }, log = { log += it })
         assertEquals(PendingDisarmPolicy.Action.DISARM, done)
         assertEquals(1, disarms)
+        assertEquals(1, relaunches)
         assertFalse(store.isPending)
         assertTrue(log.toString(), log.any { it.contains("closing the off-Wi-Fi listener") })
     }
@@ -77,18 +86,60 @@ class PendingDisarmTest {
     fun `during a call nothing runs and the request stays`() {
         val store = PendingDisarmStore(app).also { it.set() }
         var disarms = 0
-        OfflineRecording.runPendingDisarm(store, callUp = true, optInOn = false, listenerOpen = true, disarm = { disarms++ }, log = { })
+        run(store, callUp = true, disarm = { disarms++; true })
         assertEquals(0, disarms)
         assertTrue(store.isPending)
-        PendingDisarmStore(app).clear()
+        store.clear()
     }
 
     @Test
-    fun `a failed close keeps the request for the next look`() {
+    fun `right after a call with the screen on it waits, two minutes later or with the screen off it runs`() {
+        assertEquals(PendingDisarmPolicy.Action.NONE, decide2(screenOff = false, since = 30_000L))
+        assertEquals(PendingDisarmPolicy.Action.DISARM, decide2(screenOff = false, since = PendingDisarmPolicy.QUIET_AFTER_CALL_MS))
+        assertEquals(PendingDisarmPolicy.Action.DISARM, decide2(screenOff = true, since = 1_000L))
+        assertEquals("a call end that is not known (process restarted) is long ago", PendingDisarmPolicy.Action.DISARM, decide2(screenOff = false, since = null))
+    }
+
+    private fun decide2(screenOff: Boolean, since: Long?) = PendingDisarmPolicy.decide(true, false, false, true, screenOff, since)
+
+    @Test
+    fun `a failed or vetoed close keeps the request and does not relaunch`() {
         val store = PendingDisarmStore(app).also { it.set() }
-        OfflineRecording.runPendingDisarm(store, callUp = false, optInOn = false, listenerOpen = true, disarm = { throw RuntimeException("x") }, log = { })
+        var relaunches = 0
+        run(store, disarm = { false }, afterClose = { relaunches++ })
         assertTrue(store.isPending)
-        PendingDisarmStore(app).clear()
+        assertEquals(0, relaunches)
+        run(store, disarm = { throw RuntimeException("x") }, afterClose = { relaunches++ })
+        assertTrue(store.isPending)
+        assertEquals(0, relaunches)
+        store.clear()
+    }
+
+    @Test
+    fun `the veto is handed to the close so it is asked right before usb is sent`() {
+        val store = PendingDisarmStore(app).also { it.set() }
+        var asked: (() -> String?)? = null
+        run(store, veto = { "a call started" }, disarm = { v -> asked = v; v() == null })
+        assertEquals("a call started", asked!!.invoke())
+        assertTrue("a vetoed close keeps the request", store.isPending)
+        store.clear()
+    }
+
+    @Test
+    fun `two looks at once close the listener once`() {
+        val store = PendingDisarmStore(app).also { it.set() }
+        val inside = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        var disarms = 0
+        val first = Thread { run(store, disarm = { disarms++; inside.countDown(); release.await(5, java.util.concurrent.TimeUnit.SECONDS); true }) }
+        first.start()
+        assertTrue(inside.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val second = run(store, disarm = { disarms++; true })
+        assertEquals(PendingDisarmPolicy.Action.NONE, second)
+        release.countDown()
+        first.join(5_000)
+        assertEquals(1, disarms)
+        store.clear()
     }
 
     private val offline: String = listOf(
@@ -115,5 +166,26 @@ class PendingDisarmTest {
         assertTrue(released.take(1500).contains("runPendingDisarmAsync"))
         val tick = keepAlive.substring(keepAlive.indexOf("private val watchdog = object : Runnable"))
         assertTrue(tick.take(6000).contains("runPendingDisarmAsync"))
+    }
+
+    @Test
+    fun `the request is committed, the close is re-checked inside the lease before usb, and enable and the close share one lock`() {
+        val store = listOf("src/main/java/com/baba/callvault/integrations/adb/PendingDisarm.kt", "app/src/main/java/com/baba/callvault/integrations/adb/PendingDisarm.kt")
+            .map(::File).first { it.exists() }.readText()
+        assertTrue(store.contains("putBoolean(KEY, true).commit()"))
+        val shell = listOf("src/main/java/com/baba/callvault/integrations/adb/AdbShell.kt", "app/src/main/java/com/baba/callvault/integrations/adb/AdbShell.kt")
+            .map(::File).first { it.exists() }.readText()
+        val d = shell.substring(shell.indexOf("fun disarmLoopback("))
+        val veto = d.indexOf("mayProceed()")
+        val usb = d.indexOf("openStream(\"usb:\")")
+        assertTrue("veto must come before usb: is sent: $veto $usb", veto in 0 until usb)
+        assertTrue(offline.contains("transitionLock"))
+        val enable = offline.substring(offline.indexOf("fun enable(context: Context)"), offline.indexOf("fun disable(context: Context)"))
+        assertTrue(enable.contains("transitionLock"))
+        val due = offline.substring(offline.indexOf("fun runPendingDisarmIfDue"))
+        assertTrue(due.contains("transitionLock"))
+        assertTrue(offline.contains("LocalFallbackLease.shared.active"))
+        assertTrue(due.contains("callBlockReason("))
+        assertTrue(keepAlive.contains("OfflineRecording.noteCallEnded()"))
     }
 }

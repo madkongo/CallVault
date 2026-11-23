@@ -1189,23 +1189,30 @@ object AdbShell {
      * recording. Best-effort + bounded (adbd restarts on the request, so it can stall); if it can't run
      * now, the port simply closes on the next reboot. Call OFF the main thread.
      */
-    fun disarmLoopback(context: Context) = synchronized(heavyOperationLock) {
+    fun disarmLoopback(context: Context, mayProceed: () -> String? = { null }): Boolean = synchronized(heavyOperationLock) {
         // A listener another app armed (a Shizuku fork's TCP mode) is not ours to close: closing it restarts
         // adbd, stops that app, and takes away what it set up.
         // Read the port itself: offline mode is already off by now, so isLoopbackArmed would not see it.
         if (LoopbackPorts.isListening(adbdTcpPort()) && !isOwnLoopbackArmed(context)) {
             AppLogger.i(TAG, "disarmLoopback: adbd's tcp listener was armed by another app; leaving it")
-            return@synchronized
+            return@synchronized true
         }
         // Nothing is listening: `usb:` would restart adbd for no reason, and that stops a running Shizuku (C35).
         if (!LoopbackPorts.isListening(adbdTcpPort())) {
             AppLogger.i(TAG, "disarmLoopback: adbd has no tcp listener; nothing to close, adbd left alone")
-            return@synchronized
+            return@synchronized true
         }
         val mgr = AdbConnectionManager.getInstance(context)
         if (!mgr.isConnected && !ensureConnected(context)) {
             AppLogger.i(TAG, "disarmLoopback: no connection to send usb: (port closes on next reboot)")
-            return@synchronized
+            return@synchronized false
+        }
+        // Asked last, inside the heavy-operation lock and the caller's lease, right before `usb:` restarts adbd: a call that began
+        // while this waited for the connection must not lose its recorder (audit #15).
+        mayProceed()?.let { why ->
+            AppLogger.i(TAG, "disarmLoopback: not closing the listener: $why")
+            runCatching { TransportTimeline.event(context, "off-Wi-Fi listener not closed just now: $why") }
+            return@synchronized false
         }
         AppLogger.i(TAG, "Disarming loopback tcpip (reverting adbd to usb mode)…")
         // Closing the listener restarts adbd exactly as opening it did, so it stops a running Shizuku the
@@ -1221,6 +1228,7 @@ object AdbShell {
             Thread.sleep(TCPIP_RESTART_WAIT_MS)
             runCatching { mgr.disconnect() }.onFailure { AppLogger.d(TAG, "post-disarm disconnect ignored: ${it.message}") }
         }
+        true
     }
 
     // ---- Wireless-debugging helpers ----

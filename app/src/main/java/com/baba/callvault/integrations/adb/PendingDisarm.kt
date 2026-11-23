@@ -17,6 +17,9 @@ import android.content.Context
  * a call leaves the port open. It is closed here once the call is over, and only if no call is up then.
  */
 object PendingDisarmPolicy {
+    /** Closing restarts adbd, which drops the recorder; right after a call it could cost the next one, so wait this long unless the screen is off. */
+    const val QUIET_AFTER_CALL_MS = 120_000L
+
     enum class Action {
         /** Nothing pending, or a call is still up: look again later. */
         NONE,
@@ -28,26 +31,31 @@ object PendingDisarmPolicy {
         DROP,
     }
 
-    fun decide(pending: Boolean, callUp: Boolean, optInOn: Boolean, listenerOpen: Boolean): Action = when {
+    fun decide(
+        pending: Boolean, callUp: Boolean, optInOn: Boolean, listenerOpen: Boolean,
+        screenOff: Boolean = true, msSinceCallEnded: Long? = null,
+    ): Action = when {
         !pending -> Action.NONE
         // Switched on again meanwhile: the listener is wanted, and enabling cleared the request anyway.
         optInOn -> Action.DROP
         // A reboot or another path closed it: restarting adbd for nothing would stop a Shizuku server (C35).
         !listenerOpen -> Action.DROP
         callUp -> Action.NONE
+        // Closing restarts adbd and drops the recorder: not in the seconds after a call with the screen on, when the next one may be starting.
+        !screenOff && (msSinceCallEnded ?: Long.MAX_VALUE) < QUIET_AFTER_CALL_MS -> Action.NONE
         else -> Action.DISARM
     }
 }
 
-/** The pending-disarm request, kept across an app restart (a file of its own, so it is not an exported setting). */
+/** The pending-disarm request, kept across an app restart (written with commit(): it must survive a process kill; call off the main thread) (a file of its own, so it is not an exported setting). */
 class PendingDisarmStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     val isPending: Boolean get() = prefs.getBoolean(KEY, false)
 
-    fun set() = prefs.edit().putBoolean(KEY, true).apply()
+    fun set() { prefs.edit().putBoolean(KEY, true).commit() }
 
-    fun clear() = prefs.edit().remove(KEY).apply()
+    fun clear() { prefs.edit().remove(KEY).commit() }
 
     private companion object {
         const val FILE = "cv_pending_disarm"
