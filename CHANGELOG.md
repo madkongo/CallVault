@@ -42,8 +42,8 @@ All notable changes to CallVault are documented here. The format is based on
   When Wi-Fi joins and the recorder is still down, CallVault now switches Wireless debugging off and on once (never if
   you turned it off yourself, never during a call, and not again on a network where Android already refused it),
   keeps looking for the connect port where a cut-short search stopped instead of giving up, waits longer between
-  tries while Wireless debugging offers nothing, and, if it is still stuck, the status notification says: "Connect to
-  Wi-Fi and tap Allow if Android asks about wireless debugging." The debug report now records each Wi-Fi join with the
+  tries while Wireless debugging offers nothing, and, if it is still stuck, the status notification says: "Wi-Fi is
+  connected but the recorder is down. Tap Allow if Android asks about wireless debugging on this network." The debug report now records each Wi-Fi join with the
   recorder down, the toggle, the port search and the waiting, with logging off too.
   <!-- 🧪 VERIFYING (BabApps item 143): a test build for the Pixel 8 reporter. Settle it by restarting the phone away
   from Wi-Fi, joining Wi-Fi, and checking the recorder comes back (or the notice appears) and the debug report shows the

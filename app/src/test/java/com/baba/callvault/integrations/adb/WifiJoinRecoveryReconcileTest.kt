@@ -68,4 +68,61 @@ class WifiJoinRecoveryReconcileTest {
         assertFalse(ConnectServiceBackoff.feedsBackoff(AdbShell.BaseConnect.CONNECT_LOCK_BUSY))
         assertFalse(ConnectServiceBackoff.feedsBackoff(AdbShell.BaseConnect.PAIRING_REQUIRED))
     }
+
+    // ---- review of the port: when the toggle may fire (H1), the marker (H2), the user's setting (M1) ----
+
+    private fun decideFull(
+        p: WifiJoinRecoveryPolicy,
+        join: Long,
+        endedNoService: Boolean = true,
+        neverTurnOff: Boolean = false,
+    ) = p.decide(
+        join = join, recorderAlive = false, wifiConnected = true, wirelessDebuggingOn = true,
+        wirelessDebuggingOffByUser = false, hasGrant = true, loopbackArmed = false,
+        relaunchEndedNoService = endedNoService, neverTurnOff = neverTurnOff,
+    )
+
+    @Test
+    fun `no join since the service started means no toggle`() {
+        val p = WifiJoinRecoveryPolicy()
+        assertEquals(0L, p.current())
+        assertEquals(Decision.NO_JOIN, decideFull(p, p.current()))
+    }
+
+    @Test
+    fun `only a relaunch that ended with no connect service may be followed by the toggle`() {
+        val p = WifiJoinRecoveryPolicy()
+        assertEquals(Decision.CAUSE_NOT_NO_SERVICE, decideFull(p, p.onJoin(), endedNoService = false))
+    }
+
+    @Test
+    fun `a relaunch that began before a newer join does not toggle for it`() {
+        val p = WifiJoinRecoveryPolicy()
+        val startedAt = p.onJoin()
+        p.onJoin()
+        assertEquals(Decision.SUPERSEDED, decideFull(p, startedAt))
+    }
+
+    @Test
+    fun `the setting never to turn Wireless debugging off blocks the toggle`() {
+        val p = WifiJoinRecoveryPolicy()
+        assertEquals(Decision.NEVER_TURN_OFF, decideFull(p, p.onJoin(), neverTurnOff = true))
+    }
+
+    @Test
+    fun `a marker found at start with the switch still off is switched back on and ownership restored`() {
+        assertEquals(JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE, JoinToggleRecovery.decide(true, 0, userTurnedOff = false))
+    }
+
+    @Test
+    fun `a marker is never used to switch on what the user turned off since`() {
+        assertEquals(JoinToggleRecovery.Action.RESTORE_ONLY, JoinToggleRecovery.decide(true, 0, userTurnedOff = true))
+    }
+
+    @Test
+    fun `a marker with the switch on or unreadable only restores ownership`() {
+        assertEquals(JoinToggleRecovery.Action.RESTORE_ONLY, JoinToggleRecovery.decide(true, 1, false))
+        assertEquals(JoinToggleRecovery.Action.RESTORE_ONLY, JoinToggleRecovery.decide(true, null, false))
+        assertEquals(JoinToggleRecovery.Action.NOTHING, JoinToggleRecovery.decide(false, 0, false))
+    }
 }

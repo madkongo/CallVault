@@ -1357,62 +1357,122 @@ object AdbShell {
         /** Written 0 then 1, but Android put it back to an explicit 0: it will not run Wireless debugging on this network (prompt or no trust). */
         ANDROID_PUT_IT_BACK_OFF,
 
-        /** A write was refused or threw. If the 0 was written but the 1 could not be, the switch is left off and the caller must say so. */
+        /** A write was refused or threw. If the 0 was written but the 1 could not be, the marker stays and [recoverInterruptedJoinToggle] puts it back. */
         WRITE_FAILED,
 
         /** Another revival or toggle holds the lock: nothing was written. */
         BUSY,
 
-        /** The caller's last look before writing said no (a call began, the mode changed, the user switched it off): nothing was written. */
+        /** The caller's last look before writing said no (a call began, the service stopped, the user switched it off): nothing was written. */
         VETOED_AT_WRITE,
     }
 
     /**
      * Switches Wireless debugging off and on once, so Android looks at the Wi-Fi the phone has just joined again
-     * (BabApps item 143). The caller has already decided it may ([WifiJoinRecoveryPolicy]): the user did not turn
-     * the switch off, the grant is held, it reads on, the recorder is down. Both writes are marked as ours so the
-     * switch observer does not take them for the user's. Leaves the "enabled by us" bookkeeping alone: the switch
-     * was already on, whoever turned it on. Blocking (about [JOIN_TOGGLE_OFF_MS] + [JOIN_TOGGLE_READBACK_MS]);
-     * call off the main thread.
+     * (BabApps item 143). The caller has already decided it may ([WifiJoinRecoveryPolicy]). Both writes are marked as
+     * ours so the switch observer does not take them for the user's, but only when the write was accepted. Blocking
+     * (about [JOIN_TOGGLE_OFF_MS] + [JOIN_TOGGLE_READBACK_MS]); call off the main thread.
      *
-     * Reconciled with 2.5.2: it takes the revival lock (one cycle of the switch at a time), asks [mayWriteNow] once more
-     * right before the first write (never during a call, never against the user), always tries to put the switch back on
-     * once it has written the off (a switch the user left on is not left off by us), and reads the result back the way
-     * the connect path does, where an unreadable value is not a refusal ([WirelessDebuggingRefusal]).
+     * Safety (review H2): a [JoinToggleMarker] with the prior ownership is committed BEFORE the 0 is written and cleared
+     * only after the switch is on again and ownership is put back exactly (as the revival cycle does). A process that dies
+     * in between is repaired by [recoverInterruptedJoinToggle] at the next start. The revival lock is held only for the
+     * writes (about 1 s, under its 2 s entry wait), so a call-start revival is never made to wait out the read-back.
+     * [mayWriteNow] is asked right before the 0; [callUp] is polled during the off wait and cuts it short, because the
+     * 1 is always written.
      */
-    fun toggleWirelessDebuggingForJoin(context: Context, mayWriteNow: () -> Boolean): JoinToggle =
-        reviveLock.withLockIfFree(onBusy = { JoinToggle.BUSY }) {
+    fun toggleWirelessDebuggingForJoin(context: Context, mayWriteNow: () -> Boolean, callUp: () -> Boolean = { false }): JoinToggle {
+        val resolver = context.contentResolver
+        val prefs = AppPreferences(context)
+        val marker = JoinToggleMarker(context)
+        var busy = true
+        val written = reviveLock.withLockIfFree(onBusy = { null }) {
+            busy = false
             if (!mayWriteNow()) return@withLockIfFree JoinToggle.VETOED_AT_WRITE
-            val resolver = context.contentResolver
+            val prior = prefs.wasWirelessDebuggingEnabledByUs()
+            if (!marker.begin(prior)) {
+                AppLogger.w(TAG, "Join toggle: could not persist the in-flight marker; not toggling")
+                return@withLockIfFree JoinToggle.WRITE_FAILED
+            }
             markOwnWirelessDebuggingWrite(0)
             val off = runCatching { android.provider.Settings.Global.putInt(resolver, "adb_wifi_enabled", 0) }
                 .onFailure { AppLogger.w(TAG, "Join toggle: could not write adb_wifi_enabled=0: ${it.message}") }
                 .getOrDefault(false)
-            if (!off) return@withLockIfFree JoinToggle.WRITE_FAILED
+            if (!off) {
+                unmarkOwnWirelessDebuggingWrite(0)
+                marker.clear()
+                return@withLockIfFree JoinToggle.WRITE_FAILED
+            }
             // From here the switch is off by our hand: the 1 is written whatever happens to the wait in between.
-            var on = false
             try {
-                Thread.sleep(JOIN_TOGGLE_OFF_MS)
+                var waited = 0L
+                while (waited < JOIN_TOGGLE_OFF_MS && !callUp()) {
+                    Thread.sleep(JOIN_TOGGLE_STEP_MS)
+                    waited += JOIN_TOGGLE_STEP_MS
+                }
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
-            } finally {
-                repeat(JOIN_TOGGLE_ON_TRIES) { attempt ->
-                    if (on) return@repeat
-                    markOwnWirelessDebuggingWrite(1)
-                    on = runCatching { android.provider.Settings.Global.putInt(resolver, "adb_wifi_enabled", 1) }
-                        .onFailure { AppLogger.w(TAG, "Join toggle: could not write adb_wifi_enabled=1 (try ${attempt + 1}): ${it.message}") }
-                        .getOrDefault(false)
-                }
             }
-            if (!on) return@withLockIfFree JoinToggle.WRITE_FAILED
-            Thread.sleep(JOIN_TOGGLE_READBACK_MS)
-            val readBack = runCatching { android.provider.Settings.Global.getInt(resolver, "adb_wifi_enabled") }.getOrNull()
-            if (WirelessDebuggingRefusal.isRefusal(readBack)) JoinToggle.ANDROID_PUT_IT_BACK_OFF else JoinToggle.ON_AFTER_TOGGLE
+            if (!writeWirelessDebuggingOnWithRetries(resolver)) return@withLockIfFree JoinToggle.WRITE_FAILED // marker stays
+            prefs.setWirelessDebuggingEnabledByUs(prior)
+            marker.clear()
+            null
         }
+        if (busy) return JoinToggle.BUSY
+        if (written != null) return written
+        Thread.sleep(JOIN_TOGGLE_READBACK_MS)
+        val readBack = runCatching { android.provider.Settings.Global.getInt(resolver, "adb_wifi_enabled") }.getOrNull()
+        return if (WirelessDebuggingRefusal.isRefusal(readBack)) JoinToggle.ANDROID_PUT_IT_BACK_OFF else JoinToggle.ON_AFTER_TOGGLE
+    }
+
+    /** Writes `adb_wifi_enabled=1` up to [JOIN_TOGGLE_ON_TRIES] times; a mark is kept only for a write that was accepted. */
+    private fun writeWirelessDebuggingOnWithRetries(resolver: android.content.ContentResolver): Boolean {
+        repeat(JOIN_TOGGLE_ON_TRIES) { attempt ->
+            markOwnWirelessDebuggingWrite(1)
+            val ok = runCatching { android.provider.Settings.Global.putInt(resolver, "adb_wifi_enabled", 1) }
+                .onFailure { AppLogger.w(TAG, "Join toggle: could not write adb_wifi_enabled=1 (try ${attempt + 1}): ${it.message}") }
+                .getOrDefault(false)
+            if (ok) return true
+            unmarkOwnWirelessDebuggingWrite(1)
+        }
+        return false
+    }
+
+    /**
+     * Repairs a join toggle that was cut short (the process died between the 0 and the 1, or the 1 was refused): the marker
+     * says it was in flight; if the switch still reads off and the user has not turned it off since, it is written back on;
+     * ownership is put back exactly as it was and the marker cleared (review H2). Cheap and safe to call often; never throws.
+     * Never while the revival lock is held elsewhere (it tries again at the next call). Returns a line for the journal, or null.
+     */
+    fun recoverInterruptedJoinToggle(context: Context): String? = runCatching {
+        val marker = JoinToggleMarker(context)
+        if (!marker.isPending()) return@runCatching null
+        val prefs = AppPreferences(context)
+        var line: String? = null
+        reviveLock.withLockIfFree(onBusy = { null }) {
+            val raw = runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull()
+            val userOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()
+            val action = JoinToggleRecovery.decide(markerPending = true, wdRaw = raw, userTurnedOff = userOff)
+            if (action == JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE && !writeWirelessDebuggingOnWithRetries(context.contentResolver)) {
+                line = "an interrupted Wireless debugging toggle could not be switched back on; will try again"
+                return@withLockIfFree null // marker stays
+            }
+            val prior = marker.priorEnabledByUs()
+            prefs.setWirelessDebuggingEnabledByUs(prior)
+            marker.clear()
+            line = "an interrupted Wireless debugging toggle was repaired ($action; read=$raw, userOff=$userOff, ownership put back to $prior)"
+            null
+        }
+        line
+    }.getOrNull()
+
+    private fun unmarkOwnWirelessDebuggingWrite(value: Int) {
+        if (ownWdWriteValue == value) ownWdWriteAtMs = -OWN_WRITE_WINDOW_MS
+    }
 
     private const val JOIN_TOGGLE_OFF_MS = 1_000L
     private const val JOIN_TOGGLE_READBACK_MS = 3_000L
     private const val JOIN_TOGGLE_ON_TRIES = 3
+    private const val JOIN_TOGGLE_STEP_MS = 100L
 
     /** Asks the recorder to approve the current Wi-Fi. False when not allowed, or when it did not work. */
     private fun approveNetworkViaRecorder(

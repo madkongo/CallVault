@@ -32,10 +32,17 @@ class WifiJoinRecoveryPolicy {
         NOT_ADB_MODE("the privileged mode is not the built-in one (Shizuku carries its own recorder)"),
         CALL_IN_PROGRESS("a call is in progress"),
         REFUSAL_STANDS("Android refused Wireless debugging on this network and nothing has changed since"),
+        NO_JOIN("no Wi-Fi join since the service started (the callback for a network that was already connected does not count)"),
+        CAUSE_NOT_NO_SERVICE("the relaunch did not end with 'no connect service', so a toggle cannot be the fix"),
+        NEVER_TURN_OFF("'Never turn Wireless debugging off' is on"),
     }
 
     private var currentJoin = 0L
     private var toggledJoin = -1L
+
+    /** The id of the latest join, 0 when none was seen; a relaunch notes it when it starts and asks [decide] with it when it ends. */
+    @Synchronized
+    fun current(): Long = currentJoin
 
     /** A new Wi-Fi join was seen; the returned id names it. Older joins are superseded. */
     @Synchronized
@@ -53,7 +60,10 @@ class WifiJoinRecoveryPolicy {
         adbMode: Boolean = true,
         callInProgress: Boolean = false,
         refusalStands: Boolean = false,
+        relaunchEndedNoService: Boolean = true,
+        neverTurnOff: Boolean = false,
     ): Decision = when {
+        join <= 0L -> Decision.NO_JOIN
         recorderAlive -> Decision.RECORDER_UP
         join != currentJoin -> Decision.SUPERSEDED
         // The mode and the call are asked again here, not only when the join was seen: this runs a grace period later
@@ -64,6 +74,8 @@ class WifiJoinRecoveryPolicy {
         !wirelessDebuggingOn -> Decision.WD_OFF
         !hasGrant -> Decision.NO_GRANT
         loopbackArmed -> Decision.LOOPBACK_ARMED
+        neverTurnOff -> Decision.NEVER_TURN_OFF
+        !relaunchEndedNoService -> Decision.CAUSE_NOT_NO_SERVICE
         callInProgress -> Decision.CALL_IN_PROGRESS
         // Android refused Wireless debugging here and nothing has changed since: writing the switch again is exactly what
         // the typed refusal forbids until the network changes or the user switches it on (audit #14).

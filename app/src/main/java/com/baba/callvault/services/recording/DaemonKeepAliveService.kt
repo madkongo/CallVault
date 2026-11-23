@@ -342,6 +342,8 @@ class DaemonKeepAliveService : Service() {
             // unrecordable window that never existed. Only a proven off counts as off.
             // The recorder's read describes the switch as it was; drop it and read again in the background.
             UsbDebuggingShellRead.forget()
+            // Can change the answer (adbd restarts with the switch): a backed-off relaunch loop starts over (item 143).
+            endBackoff("the USB debugging switch changed")
             refreshShellUsbRead()
             TransportTimeline.event(applicationContext, "USB debugging switch changed")
             val usb = AdbShell.usbDebuggingState(applicationContext)
@@ -737,6 +739,7 @@ class DaemonKeepAliveService : Service() {
             linkChanges.note(lastWifiLostAtMs, "onLost")
             // Can change the answer: a backed-off relaunch loop starts over at once (BabApps item 143).
             endBackoff("Wi-Fi lost")
+            wifiLostSinceRegistration = true
         }
 
         // Addresses or routes: a real change moves the generation (it can end a refusal); an IPv6 RA or DNS refresh does not.
@@ -774,8 +777,9 @@ class DaemonKeepAliveService : Service() {
             watchdogHandler.postDelayed(relaunchAfterWifiJoin, WIFI_JOIN_SETTLE_MS)
             // A new Wi-Fi can change the answer, so a backed-off relaunch loop starts over at once (BabApps item 143).
             endBackoff("Wi-Fi joined")
-            val join = WifiJoinRecoveryPolicy.shared.onJoin()
-            watchdogHandler.postDelayed({ startJoinRecovery(join) }, WIFI_JOIN_SETTLE_MS)
+            // The callback also fires for a Wi-Fi that was already up when it was registered (every service start):
+            // that is not a join, and it must not arm the toggle (review H1).
+            if (isRealWifiJoin()) WifiJoinRecoveryPolicy.shared.onJoin()
         }
     }
 
@@ -790,33 +794,23 @@ class DaemonKeepAliveService : Service() {
         AppLogger.i(TAG, text)
     }
 
-    private fun startJoinRecovery(join: Long) {
-        Thread {
-            runCatching { recoverAfterJoin(join) }
-                .onFailure { journal("Wi-Fi join #$join: recovery step failed unexpectedly: ${it.javaClass.simpleName}: ${it.message}") }
-        }.apply { isDaemon = true; name = "cv-wifi-join-recovery" }.start()
-    }
+    /** True from registering the Wi-Fi callback while Wi-Fi was already up, until Wi-Fi is lost: its first onAvailable replays an existing network, not a join. */
+    @Volatile private var wifiWasUpAtRegistration = false
+    @Volatile private var wifiLostSinceRegistration = false
+
+    /** Whether this onAvailable is a real join (BabApps item 143 review H1). */
+    private fun isRealWifiJoin(): Boolean = !(wifiWasUpAtRegistration && !wifiLostSinceRegistration)
 
     /**
-     * The phone joined a Wi-Fi. If the recorder is down and Wireless debugging reads on, give the normal relaunch
-     * [JOIN_GRACE_MS] to find the connect service, then switch Wireless debugging off and on once so Android looks
-     * at the network again (BabApps item 143). Every branch writes a line to the journal.
+     * The last step of an un-forced relaunch, still inside its [rewarmGate] slot (BabApps item 143, review H1): switches
+     * Wireless debugging off and on once, so Android looks at the network again, but ONLY when a Wi-Fi join was seen
+     * before this relaunch began, this relaunch has finished, the recorder is still down and the cause was "no connect
+     * service" ([noService]). Every refusal is a named line in the journal. Runs on the relaunch thread.
      */
-    private fun recoverAfterJoin(join: Long) {
+    private fun joinToggleStep(joinAtStart: Long, noService: Boolean) {
         val prefs = AppPreferences(applicationContext)
-        if (isDaemonAlive()) {
-            journal("Wi-Fi joined (join #$join): the recorder is up, nothing to recover")
-            return
-        }
-        journal(
-            "Wi-Fi joined while the recorder is down (join #$join): wd=${AdbShell.isWirelessDebuggingEnabled(applicationContext)} " +
-                "usb=${AdbShell.usbDebuggingState(applicationContext)} offlinePort=${AdbShell.isLoopbackArmed(applicationContext)} " +
-                "wdOffByUser=${prefs.wasWirelessDebuggingTurnedOffByUser()} grant=${AdbShell.hasWriteSecureSettings(applicationContext)}; " +
-                WifiJoinFacts.describe(applicationContext),
-        )
-        Thread.sleep(JOIN_GRACE_MS)
         val decision = WifiJoinRecoveryPolicy.shared.decide(
-            join = join,
+            join = joinAtStart,
             recorderAlive = isDaemonAlive(),
             wifiConnected = WifiState.of(applicationContext) == WifiState.CONNECTED,
             wirelessDebuggingOn = AdbShell.isWirelessDebuggingEnabled(applicationContext),
@@ -826,47 +820,78 @@ class DaemonKeepAliveService : Service() {
             adbMode = usesAdb(),
             callInProgress = isCallInProgressNow(),
             refusalStands = refusalLatch.blocks(WifiIdentity.of(applicationContext), linkChanges.generation),
+            relaunchEndedNoService = noService,
+            neverTurnOff = prefs.isWirelessDebuggingNeverTurnOff(),
         )
         if (decision != WifiJoinRecoveryPolicy.Decision.TOGGLE) {
-            journal("Wi-Fi join #$join: not toggling Wireless debugging: ${decision.reason}; connect port so far: ${ConnectPortFinder.lastOutcome}")
+            // Quiet for the ordinary relaunch that has nothing to do with a join; a line only when a join is waiting.
+            if (joinAtStart > 0L && decision != WifiJoinRecoveryPolicy.Decision.ALREADY_TRIED) {
+                journal("Wi-Fi join #$joinAtStart: not toggling Wireless debugging: ${decision.reason}; connect port so far: ${ConnectPortFinder.lastOutcome}")
+            }
             return
         }
-        WifiJoinRecoveryPolicy.shared.markToggled(join)
-        journal("Wi-Fi join #$join: recorder still down $JOIN_GRACE_MS ms after the join; connect port so far: ${ConnectPortFinder.lastOutcome}; toggling adb_wifi_enabled 0 → 1 once")
-        val result = AdbShell.toggleWirelessDebuggingForJoin(applicationContext) {
-            // The last look before the first write: the grace period was long enough for a call to begin, the mode to
-            // change or the user to switch Wireless debugging off.
-            val reason = when {
-                !usesAdb() -> "the mode changed"
-                isCallInProgressNow() -> "a call is in progress"
-                prefs.wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending() -> "the user switched Wireless debugging off"
-                else -> null
-            }
-            if (reason != null) journal("Wi-Fi join #$join: not toggling Wireless debugging after all: $reason")
-            reason == null
-        }
+        WifiJoinRecoveryPolicy.shared.markToggled(joinAtStart)
+        journal("Wi-Fi join #$joinAtStart: the relaunch ended with no connect service; connect port so far: ${ConnectPortFinder.lastOutcome}; toggling adb_wifi_enabled 0 → 1 once")
+        val result = AdbShell.toggleWirelessDebuggingForJoin(
+            applicationContext,
+            mayWriteNow = {
+                // The last look before the first write.
+                val reason = when {
+                    !isRunning || !watchersForAdb -> "the service is stopping or the mode changed"
+                    !usesAdb() -> "the mode changed"
+                    isCallInProgressNow() -> "a call is in progress"
+                    prefs.wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending() -> "the user switched Wireless debugging off"
+                    else -> null
+                }
+                if (reason != null) journal("Wi-Fi join #$joinAtStart: not toggling Wireless debugging after all: $reason")
+                reason == null
+            },
+            callUp = { isCallInProgressNow() },
+        )
         when (result) {
             AdbShell.JoinToggle.ON_AFTER_TOGGLE -> {
-                journal("Wi-Fi join #$join: toggled adb_wifi_enabled, it reads on again; retrying the connection now")
-                watchdogHandler.post { maybeRewarm(force = true) }
+                journal("Wi-Fi join #$joinAtStart: toggled adb_wifi_enabled, it reads on again; retrying the connection shortly")
+                watchdogHandler.removeCallbacks(retryAfterJoinToggle)
+                watchdogHandler.postDelayed(retryAfterJoinToggle, JOIN_RETRY_DELAY_MS)
             }
             AdbShell.JoinToggle.ANDROID_PUT_IT_BACK_OFF -> {
-                // Writing it again made Android show its "Allow wireless debugging on this network?" prompt, or refuse
-                // outright. A relaunch now would only write the switch again, so the notice asks for the tap instead.
                 // The same typed refusal the relaunch records: terminal until the network changes or the user switches it on.
                 refusalLatch.onRefused(WifiIdentity.of(applicationContext), linkChanges.generation)
-                journal("Wi-Fi join #$join: toggled adb_wifi_enabled but Android put it back off: this network is not trusted for Wireless debugging, or its approval prompt is waiting for a tap; not retrying until the network changes or you switch it on")
+                journal("Wi-Fi join #$joinAtStart: toggled adb_wifi_enabled but Android put it back off: this network is not trusted for Wireless debugging, or its approval prompt is waiting for a tap; not retrying until the network changes or you switch it on")
                 watchdogHandler.post { updateNotification(isDaemonAlive()) }
             }
-            AdbShell.JoinToggle.WRITE_FAILED ->
-                journal("Wi-Fi join #$join: toggling adb_wifi_enabled failed (a write was refused); if it was switched off it could not be switched back on, the normal relaunch will try")
+            AdbShell.JoinToggle.WRITE_FAILED -> {
+                journal("Wi-Fi join #$joinAtStart: toggling adb_wifi_enabled failed (a write was refused); the in-flight marker stays and the switch is put back on at the next attempt")
+                watchdogHandler.removeCallbacks(recoverToggleRunnable)
+                watchdogHandler.postDelayed(recoverToggleRunnable, JOIN_RETRY_DELAY_MS)
+            }
             AdbShell.JoinToggle.BUSY ->
-                journal("Wi-Fi join #$join: another switch cycle is running; not toggling, the normal relaunch carries on")
+                journal("Wi-Fi join #$joinAtStart: another switch cycle is running; not toggling, the normal relaunch carries on")
             AdbShell.JoinToggle.VETOED_AT_WRITE -> Unit // the reason was journalled by the last look
         }
-        // The same thread looks again about a minute later; no thread of its own for that.
-        runCatching { Thread.sleep(JOIN_CHECK_AFTER_MS) }
-        runCatching { checkAfterToggle(join) }
+        if (result == AdbShell.JoinToggle.ON_AFTER_TOGGLE || result == AdbShell.JoinToggle.ANDROID_PUT_IT_BACK_OFF) {
+            checkJoin = joinAtStart
+            watchdogHandler.removeCallbacks(checkAfterToggleRunnable)
+            watchdogHandler.postDelayed(checkAfterToggleRunnable, JOIN_CHECK_AFTER_MS)
+        }
+    }
+
+    @Volatile private var checkJoin = 0L
+
+    /** The ordinary un-forced relaunch, once the join toggle has been made. Named so teardown can remove it. */
+    private val retryAfterJoinToggle = Runnable { if (isRunning) maybeRewarm() }
+
+    /** Puts back a join toggle that was cut short ([AdbShell.recoverInterruptedJoinToggle]); runs where the other switch reads run. */
+    private val recoverToggleRunnable = Runnable { recoverInterruptedToggle("retry") }
+
+    private fun recoverInterruptedToggle(why: String) {
+        if (!isRunning || !usesAdb()) return
+        AdbShell.recoverInterruptedJoinToggle(applicationContext)?.let { journal("Wi-Fi join toggle ($why): $it") }
+    }
+
+    /** About a minute after the toggle: say whether it worked, and if not, what the connect search last said. */
+    private val checkAfterToggleRunnable = Runnable {
+        if (isRunning) checkAfterToggle(checkJoin)
     }
 
     /** A call is up right now, asked fresh; unreadable counts as up, because switching Wireless debugging during a call costs a recording. */
@@ -958,6 +983,8 @@ class DaemonKeepAliveService : Service() {
         // The debugging switches are our embedded ADB's business only. This service outlives a mode switch, so the
         // watchers are reconciled with the mode now and again at every start and tick (P1a review).
         reconcileAdbWatchers("create")
+        // A Wireless debugging toggle cut short by a dead process is put back (BabApps item 143, review H2).
+        watchdogHandler.post { recoverInterruptedToggle("service start") }
     }
 
     /** True while the debugging-switch observers, screen receiver and Wi-Fi callback are registered. */
@@ -1005,6 +1032,8 @@ class DaemonKeepAliveService : Service() {
             )
         }.onFailure { AppLogger.w(TAG, "Could not watch the screen: ${it.message}") }.isSuccess
         linkChanges.startWatching(SystemClock.elapsedRealtime())
+        wifiWasUpAtRegistration = WifiState.of(applicationContext) == WifiState.CONNECTED
+        wifiLostSinceRegistration = false
         val wifi = runCatching {
             getSystemService(ConnectivityManager::class.java)?.registerNetworkCallback(
                 NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build(),
@@ -1026,6 +1055,9 @@ class DaemonKeepAliveService : Service() {
         watchdogHandler.removeCallbacks(approveJoinedWifi)
         watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
         watchdogHandler.removeCallbacks(earlyConfirmRunnable)
+        watchdogHandler.removeCallbacks(retryAfterJoinToggle)
+        watchdogHandler.removeCallbacks(recoverToggleRunnable)
+        watchdogHandler.removeCallbacks(checkAfterToggleRunnable)
         // A verdict still settling is dropped with the watchers (onDestroy, or a switch to Shizuku mode).
         watchdogHandler.removeCallbacks(settleWirelessDebuggingOffCause)
         AdbShell.userOffPending.clear()
@@ -1159,6 +1191,8 @@ class DaemonKeepAliveService : Service() {
         if (!usesAdb()) return
         // The confirming look is part of an admitted check; only a fresh event goes through the gate.
         if (!confirming && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) return
+        // The early check exists to recover before a call (audit #4): a backed-off loop must not hold it up (item 143).
+        endBackoff("early adbd check (${trigger.label})")
         Thread {
             runCatching {
                 // Binder and preference reads happen here, not in the receiver on the main thread.
@@ -1378,8 +1412,18 @@ class DaemonKeepAliveService : Service() {
             }
             val startedAt = SystemClock.elapsedRealtime()
             val attemptRefused = java.util.concurrent.atomic.AtomicBoolean(false)
+            // The join toggle is the last step of an un-forced relaunch, inside this slot, and only when the join was
+            // seen before this relaunch began and it ended with "no connect service" (BabApps item 143, review H1).
+            val joinAtStart = WifiJoinRecoveryPolicy.shared.current()
+            val noServiceBefore = ConnectServiceBackoff.shared.streak()
             val outcome = try {
-                launchDaemonBounded(noWirelessDebuggingEnable = switchFree, refused = attemptRefused)
+                launchDaemonBounded(noWirelessDebuggingEnable = switchFree, refused = attemptRefused).also { launched ->
+                    if (launched != LaunchOutcome.CONNECTED && !force && !viaOpenPort) {
+                        val endedNoService = ConnectServiceBackoff.shared.streak() > noServiceBefore
+                        runCatching { joinToggleStep(joinAtStart, endedNoService) }
+                            .onFailure { journal("Wi-Fi join #$joinAtStart: the toggle step failed unexpectedly: ${it.javaClass.simpleName}: ${it.message}") }
+                    }
+                }
             } finally {
                 // ALWAYS release, even if the bounded launch threw. The gate expiring is the safety net;
                 // this is the normal path, and leaving it to the net would cost a whole stuck window.
@@ -1602,7 +1646,7 @@ class DaemonKeepAliveService : Service() {
         if ((notice == ReadinessNotice.WIFI_UP_ALLOW_PROMPT) != (lastNoticeWasAllowPrompt)) {
             lastNoticeWasAllowPrompt = notice == ReadinessNotice.WIFI_UP_ALLOW_PROMPT
             journal(
-                if (lastNoticeWasAllowPrompt) "notice shown: connect to Wi-Fi and tap Allow if Android asks about wireless debugging (Wi-Fi is up, the recorder is down, no connect service found)"
+                if (lastNoticeWasAllowPrompt) "notice shown: tap Allow if Android asks about wireless debugging on this network (Wi-Fi is up, the recorder is down, no connect service found)"
                 else "notice cleared: the \"tap Allow\" notice is gone (now $notice)",
             )
         }
@@ -1762,11 +1806,8 @@ class DaemonKeepAliveService : Service() {
             /** After joining a Wi-Fi, before approving it: Android writes its own "Wi-Fi changed" off first. */
         private const val WIFI_JOIN_SETTLE_MS = 4_000L
 
-        /**
-         * After a Wi-Fi join with the recorder down: how long the normal relaunch gets to find the connect service
-         * before Wireless debugging is toggled. Covers Android's own mDNS registration after a join.
-         */
-        private const val JOIN_GRACE_MS = 15_000L
+        /** After the join toggle: the pause before the retry (or the repair of a cut-short toggle), so the relaunch slot is free again. */
+        private const val JOIN_RETRY_DELAY_MS = 2_000L
 
         /** How long after the toggle the outcome is checked and written down (the owner's "after 60 s"). */
         private const val JOIN_CHECK_AFTER_MS = 60_000L

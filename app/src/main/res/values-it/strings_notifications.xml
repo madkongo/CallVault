@@ -73,5 +73,5 @@
     <string name="recording_error_start_refused_action">Allow unrestricted battery use</string>
     <string name="home_status_battery_advised_suggestion">Without unrestricted battery use, Android may stop CallVault from starting the recorder when a call comes in. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
     <string name="home_hero_pill_battery_setting">Battery setting needed</string>
-    <string name="notif_readiness_wifi_allow_text">Connettiti al Wi-Fi e tocca Consenti se Android chiede del debug wireless.</string>
+    <string name="notif_readiness_wifi_allow_text">Il Wi-Fi è connesso ma il registratore è fermo. Tocca Consenti se Android chiede del debug wireless su questa rete.</string>
 </resources>
