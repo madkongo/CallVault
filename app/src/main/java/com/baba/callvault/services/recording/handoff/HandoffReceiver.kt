@@ -491,6 +491,9 @@ object HandoffReceiver {
                 }.getOrNull()
 
                 val exit = AudioHandoffNative.DrainExit.of(code ?: -1)
+                // Native closed the recording's own pipe on a clean stop: say so BEFORE anything below that can throw, or the
+                // outer finally closes the same descriptor number again.
+                if (exit.isClean) (segment?.pipe ?: pipe).nativeClosedIt()
                 val s = AudioHandoffNative.DrainStats.read(stats)
                 // Everything the native side knows, in the log that survives an export. Ring overrun is
                 // called out separately because it loses audio WITHOUT ending the drain: the encoder
