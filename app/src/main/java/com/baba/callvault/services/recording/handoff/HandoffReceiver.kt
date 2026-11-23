@@ -389,6 +389,22 @@ object HandoffReceiver {
     /** Closes every write end of the encoder's input (the recording's pipe, a converted segment's pipe and relay). */
     @Volatile private var activeTeardown: (() -> Unit)? = null
 
+    /** Clears the teardown only if it is still [own]: a newer call may have set its own since (compare-and-clear). */
+    @Synchronized
+    internal fun clearTeardownIf(own: () -> Unit) { if (activeTeardown === own) activeTeardown = null }
+
+    /**
+     * A replacement capture that arrived for an earlier recording is nobody's: stop its track, close its ring and let go of the
+     * binder, exactly as a replaced capture is, so neither the microphone app-op nor the input stays held.
+     */
+    internal fun discardStaleRearm(binder: IBinder?, closeCblk: () -> Unit, stopTrack: (IBinder) -> Unit, releaseProxy: (IBinder) -> Unit) {
+        binder?.let { runCatching { stopTrack(it) } }
+        runCatching { closeCblk() }
+        binder?.let { runCatching { releaseProxy(it) } }
+    }
+
+    internal fun hasTeardownForTest(): Boolean = activeTeardown != null
+
     internal fun setActiveTeardownForTest(teardown: (() -> Unit)?) { activeTeardown = teardown }
 
     /** Test hook: stands in for the encoder thread that [stop] waits for. */
@@ -529,7 +545,6 @@ object HandoffReceiver {
         } finally {
             // The single close of the write end (review C116), whichever way the loop ended, an exception included.
             pipe.close()
-            activeTeardown = null
         }
     }
 
@@ -551,7 +566,8 @@ object HandoffReceiver {
         // What the encoder was built for; a capture rebuilt in another shape is converted to this (review C117).
         val targetChannels = firstGeometry.channels
         var segment: ConvertedSegment? = null
-        activeTeardown = { segment?.forceClose(); pipe.close() }
+        val ownTeardown: () -> Unit = { segment?.forceClose(); pipe.close() }
+        activeTeardown = ownTeardown
         try {
             while (true) {
                 // A drain that returns before it fills the stats (a failed mmap) must not be read as the last segment's numbers.
@@ -634,7 +650,11 @@ object HandoffReceiver {
                 if (next != null && session != sessionId) {
                     // A new call began while this drain waited for its replacement: that capture is nobody's now.
                     AppLogger.w(T, "a replacement capture arrived for an earlier recording; closing it, the current recording is not affected")
-                    runCatching { next.cblk.close() }
+                    discardStaleRearm(
+                        next.binder, { next.cblk.close() },
+                        { HeldRecordControl.stop(it) },
+                        { forceReleaseCaptureInput(java.lang.ref.WeakReference(it)) },
+                    )
                     return
                 }
                 if (next == null && (isStoppingFor(session) || flag.getInt(0) != 0)) {
@@ -692,6 +712,8 @@ object HandoffReceiver {
             }
         } finally {
             segment?.finish(cleanStop = false)
+            // Only this drain's own teardown: a newer call may have set its own since (compare, then clear).
+            clearTeardownIf(ownTeardown)
         }
     }
 

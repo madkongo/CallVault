@@ -71,4 +71,30 @@ class HandoffSessionTest {
         HandoffReceiver.captureEndedForGood("now", HandoffEarlyEnd.Outcome.REBUILD_FAILED, 1, session = HandoffReceiver.currentSession)
         assertEquals(1, told.size)
     }
+
+    @Test
+    fun `an old drain ending late does not wipe the new call's teardown`() {
+        val old: () -> Unit = { }
+        val new: () -> Unit = { }
+        HandoffReceiver.begin(target)
+        HandoffReceiver.setActiveTeardownForTest(old)
+        HandoffReceiver.begin(target)
+        HandoffReceiver.setActiveTeardownForTest(new)
+
+        HandoffReceiver.clearTeardownIf(old)
+
+        assertTrue("the new call's teardown is still there", HandoffReceiver.hasTeardownForTest())
+        HandoffReceiver.clearTeardownIf(new)
+        assertFalse(HandoffReceiver.hasTeardownForTest())
+    }
+
+    @Test
+    fun `a replacement capture that arrives for an earlier recording is stopped and released, not only its ring closed`() {
+        val binder = android.os.Binder()
+        val calls = mutableListOf<String>()
+
+        HandoffReceiver.discardStaleRearm(binder, closeCblk = { calls += "cblk" }, stopTrack = { calls += "stop:${it === binder}" }, releaseProxy = { calls += "release:${it === binder}" })
+
+        assertEquals(listOf("stop:true", "cblk", "release:true"), calls)
+    }
 }
