@@ -40,8 +40,11 @@ object SetupJournal {
     @Volatile private var closed = false
     private val gate = RepeatGate()
 
+    /** One lock for every change of the file and of the state describing it (review): record, seal, reopen, clear, init. */
+    private val lock = Any()
+
     /** Opens (or reopens) the journal for this process. Called once, from [AppLogger.init]. */
-    fun init(context: Context) {
+    fun init(context: Context) = synchronized(lock) {
         runCatching {
             val f = File(context.filesDir, "setup-journal.log")
             file = f
@@ -62,14 +65,19 @@ object SetupJournal {
      */
     fun record(tag: String, line: String) {
         if (!SetupJournalPolicy.shouldRecord(tag, closed, bytesWritten)) return
-        // Everything after "yyyy-MM-dd HH:mm:ss.SSS " is the message, which is what repeats.
-        val skipped = synchronized(gate) { gate.admit(tag, line.drop(24), System.currentTimeMillis()) }
-        if (skipped < 0) return
-        if (skipped > 0) append("(… $skipped identical $tag lines since the one before were left out)")
-        append(line)
-        if (bytesWritten >= SetupJournalPolicy.MAX_BYTES) {
-            append("=== journal full; setup was still not finished at this point $END_MARKER ===")
-            closed = true
+        val clean = SetupJournalPolicy.scrub(line)
+        synchronized(lock) {
+            // Asked again under the lock: a seal or a reopen may have happened since the cheap look above.
+            if (!SetupJournalPolicy.shouldRecord(tag, closed, bytesWritten)) return
+            // Everything after "yyyy-MM-dd HH:mm:ss.SSS " is the message, which is what repeats.
+            val skipped = gate.admit(tag, clean.drop(24), System.currentTimeMillis())
+            if (skipped < 0) return
+            if (skipped > 0) append("(… $skipped identical $tag lines since the one before were left out)")
+            append(clean)
+            if (bytesWritten >= SetupJournalPolicy.MAX_BYTES) {
+                append("=== journal full; setup was still not finished at this point $END_MARKER ===")
+                closed = true
+            }
         }
     }
 
@@ -80,9 +88,11 @@ object SetupJournal {
      * the first time is worth a line.
      */
     fun markSetupSucceeded() {
-        if (closed) return
-        closed = true
-        append("=== a recorder connected; setup finished $END_MARKER ===")
+        synchronized(lock) {
+            if (closed) return
+            closed = true
+            append("=== a recorder connected; setup finished $END_MARKER ===")
+        }
     }
 
     /**
@@ -101,19 +111,29 @@ object SetupJournal {
     /** Whether a setup screen showing should reopen a sealed journal: only while no recorder is connected. */
     fun mayReopen(recorderConnected: Boolean): Boolean = !recorderConnected
 
-    fun reopenForNewSetup(reason: String) {
-        if (!closed) return
+    fun reopenForNewSetup(reason: String) = synchronized(lock) {
+        if (!closed) return@synchronized
         runCatching {
-            val f = file ?: return
+            val f = file ?: return@runCatching
             if (f.exists()) {
                 val text = f.readText()
                 val trimmed = trimForReopen(text, REOPEN_KEEP_BYTES)
-                if (trimmed != text) f.writeText(trimmed)
+                if (trimmed != text) writeAtomically(f, trimmed)
             }
             bytesWritten = if (f.exists()) f.length() else 0L
             closed = false
             append("=== setup needed again ($reason); $REOPEN_MARKER ===")
         }.onFailure { android.util.Log.w(TAG, "Could not reopen the setup journal: ${it.message}") }
+    }
+
+    /** Replaces [f] with [text] through a temporary file and a rename, so a kill mid-write cannot leave half a journal. */
+    private fun writeAtomically(f: File, text: String) {
+        val tmp = File(f.parentFile, f.name + ".tmp")
+        tmp.writeText(text)
+        if (!tmp.renameTo(f)) {
+            runCatching { tmp.delete() }
+            throw java.io.IOException("could not replace ${f.name}")
+        }
     }
 
     /** The journal's size on disk, for the Debug screen. Zero when there is none. */
@@ -133,7 +153,7 @@ object SetupJournal {
      * path says nothing at all on a phone that is already recording, and the next bug report went out
      * with no journal in it. Re-seeding the header here means the file exists from this moment on.
      */
-    fun clear() {
+    fun clear() = synchronized(lock) {
         runCatching {
             file?.delete()
             bytesWritten = 0L

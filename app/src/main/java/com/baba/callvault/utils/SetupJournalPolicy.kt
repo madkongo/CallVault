@@ -88,6 +88,14 @@ object SetupJournalPolicy {
         (!isClosed || tag in WRITTEN_WHEN_SEALED) && bytesWritten < MAX_BYTES && tag in TAGS
 
     fun isNeverThinned(tag: String): Boolean = tag in NEVER_THINNED
+
+    private val ADB_SERVICE_NAME = Regex("""\badb-[A-Za-z0-9]+-""")
+
+    /**
+     * Wireless debugging service names read `adb-<serial>-<random>`: the serial belongs to a device, ours or another on
+     * the network, and has no place in a report. The random part stays, so two names can still be told apart.
+     */
+    fun scrub(line: String): String = ADB_SERVICE_NAME.replace(line, "adb-[SERIAL]-")
 }
 
 /**

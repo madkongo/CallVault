@@ -81,4 +81,38 @@ class SetupJournalSealedByOldSuccessTest {
         SetupJournal.record("CV:AdbPairing", line("after the second success"))
         assertFalse(SetupJournal.readForReport()!!.contains("after the second success"))
     }
+
+    @Test
+    fun a_reopen_rewrites_the_file_through_a_temp_file_and_leaves_none_behind() {
+        repeat(600) { SetupJournal.record("CV:AdbPairing", line("padding line number $it with some more text to grow the file ".repeat(2))) }
+        SetupJournal.markSetupSucceeded()
+        SetupJournal.reopenForNewSetup("the Wizard screen is showing")
+        assertTrue(File(app.filesDir, "setup-journal.log").length() < SetupJournal.REOPEN_KEEP_BYTES + 512)
+        assertFalse(app.filesDir.listFiles().orEmpty().any { it.name.startsWith("setup-journal") && it.name.endsWith(".tmp") })
+    }
+
+    @Test
+    fun concurrent_writers_a_seal_and_a_reopen_never_lose_the_file_or_its_lines() {
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        try {
+            val tasks = (0 until 4).map { t ->
+                pool.submit { repeat(200) { i -> SetupJournal.record("CV:AdbPairing", line("t$t line $i")) } }
+            }
+            repeat(20) { SetupJournal.markSetupSucceeded(); SetupJournal.reopenForNewSetup("again $it") }
+            tasks.forEach { it.get() }
+        } finally { pool.shutdown() }
+        val text = SetupJournal.readForReport()!!
+        // Every line in the file is whole: nothing torn between two writers.
+        text.lines().filter { it.isNotBlank() }.forEach {
+            assertTrue(it, it.startsWith("===") || it.startsWith("(…") || it.contains("CV:AdbPairing") || it.contains("setup needed again"))
+        }
+    }
+
+    @Test
+    fun the_serial_part_of_an_adb_service_name_is_redacted_in_the_journal() {
+        SetupJournal.record("CV:AdbMdns", line("onServiceFound adb-R5CT123ABCD-x7Kq9z (_adb-tls-pairing._tcp.); resolving"))
+        val text = SetupJournal.readForReport()!!
+        assertFalse(text, text.contains("R5CT123ABCD"))
+        assertTrue(text, text.contains("adb-[SERIAL]-x7Kq9z"))
+    }
 }
