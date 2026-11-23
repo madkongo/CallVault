@@ -144,37 +144,62 @@ class CallEpisodes {
 }
 
 /**
- * Samples the combined call signal for the WHOLE recording session into [CallEpisodes], independent of any app death, so the
- * Shizuku host (which has no orphan watch) reports the same count as the standalone daemon. Pure: [tick] does one poll.
+ * Samples the combined call signal while an APP-call recording runs into [CallEpisodes], independent of any app death, so
+ * the Shizuku host (which has no orphan watch) reports the same count as the standalone daemon. Pure: [tick] does one poll.
  *
- * A "down" read must repeat on two consecutive ticks before it counts as a gap: one dip (mode dropping while voice playback
- * is momentarily absent mid-call) is not a second call. At a 2 s tick a real gap of more than 4 s always spans two ticks, so
- * the debounce hides no gap between two calls of that length; shorter ones may merge (they cannot be told from a dip).
+ * Every down read counts as a gap (no debounce): a false "saved in full" is worse than a false "cut off", and a tap on
+ * Call again after a drop lands in a 1-4 s gap that a debounce would merge into one episode. Mid-call dips only read down
+ * when EVERY signal is false (voice playback runs through mode dips; held/muted calls show the foreign recorder).
+ * KNOWN, safe-side limitation: the measured Telegram ring dip (6-10 s) before the app died counts as a gap, so an
+ * outgoing Telegram orphan always reads cut off.
  */
 class CallEpisodeSampler(
     private val read: () -> Boolean?,
     private val isRecording: () -> Boolean,
     private val isCurrent: () -> Boolean,
     private val episodes: CallEpisodes,
+    private val unreadableNames: () -> List<String> = { emptyList() },
+    private val now: () -> Long = { 0L },
+    private val log: (String) -> Unit = {},
 ) {
-    private var downTicks = 0
+    private val startedAt = now()
+    private val unreadableLogged = mutableSetOf<String>()
+    private var summaryLogged = false
 
     /** One poll; false when the loop must end (recording over, or a newer session took over). */
     fun tick(): Boolean {
-        if (!isCurrent() || !isRecording()) return false
-        val value = try { read() } catch (t: Exception) { null }
-        when (value) {
-            false -> if (++downTicks >= DOWN_TICKS_FOR_GAP) episodes.onPoll(false)
-            else -> { downTicks = 0; episodes.onPoll(value) }
+        if (!isCurrent() || !isRecording()) {
+            if (!summaryLogged) {
+                summaryLogged = true
+                log("Call episodes at session end: ${episodes.fact()}")
+            }
+            return false
         }
+        val value = try { read() } catch (t: Exception) { log("Call-episode sampler could not read the call signals: ${t.message}"); null }
+        val before = episodes.episodes
+        episodes.onPoll(value)
+        if (value == null) {
+            unreadableNames().filter { unreadableLogged.add(it) }.forEach { log("Cannot read the call signal '$it'; an app call judged by this count reads cut off") }
+        }
+        if (episodes.episodes > before) log("Call episode ${episodes.episodes} began at +${(now() - startedAt) / 1000}s into the recording")
         return true
     }
 
     companion object {
-        const val DOWN_TICKS_FOR_GAP = 2
-
         /** The audio-mode read, the playback read and the extra signals as one "call is up" value. */
         fun combine(mode: Boolean?, playback: Boolean?, extras: List<Boolean?>): Boolean? =
             OrphanSelfStop.callUpAny(mode, playback, *extras.toTypedArray())
+    }
+}
+
+/** Starts the sampler thread without ever letting a failure to start leave the recording latch stuck. */
+object EpisodeSamplerLauncher {
+    fun launch(episodes: CallEpisodes, log: (String) -> Unit, starter: () -> Unit) {
+        try {
+            starter()
+        } catch (t: Throwable) {
+            episodes.onPoll(null) // unreadable: the verdict falls back to cut off
+            log("Could not start the call-episode sampler (${t.javaClass.simpleName}: ${t.message}); an app call reads cut off")
+        }
     }
 }

@@ -140,7 +140,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             return
         }
         AppStartBinderSender.noteOwnerCall() // only a start that won the latch owns the session (see ClientSignals)
-        AppStartBinderSender.noteSessionStarted(::isRecording)
+        AppStartBinderSender.noteSessionStarted()
 
         // Resolve cliKey strings to enums on the binder thread (cheap, validates input early).
         val sourceEnum = runCatching { ScrcpyAudioSource.fromKey(source) }.getOrNull()
@@ -330,7 +330,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         }
         AppStartBinderSender.noteOwnerCall()
         // A new session starts the app-restart budget over, as the carrier path does (the handoff paths hold no daemon session).
-        AppStartBinderSender.noteSessionStarted(::isRecording)
+        AppStartBinderSender.noteAppCallSessionStarted(::isRecording)
         val codecEnum = runCatching { ScrcpyAudioCodec.fromKey(codec) }.getOrNull()
         if (codecEnum == null) {
             AppLogger.e(TAG, "startVoipRecording: bad codec key $codec")

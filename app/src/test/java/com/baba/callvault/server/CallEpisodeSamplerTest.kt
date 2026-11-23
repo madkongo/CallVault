@@ -20,13 +20,19 @@ class CallEpisodeSamplerTest {
         var recording = true
         var current = true
         private val queue = ArrayDeque(reads.toList())
+        val logs = mutableListOf<String>()
+        var clock = 0L
+        var names: List<String> = emptyList()
         val sampler = CallEpisodeSampler(
             read = { val v = queue.removeFirstOrNull(); if (v is Throwable) throw v else v as Boolean? },
+            unreadableNames = { names },
+            now = { clock },
+            log = { logs += it },
             isRecording = { recording },
             isCurrent = { current },
             episodes = episodes,
         )
-        fun ticks(n: Int) = repeat(n) { sampler.tick() }
+        fun ticks(n: Int) = repeat(n) { clock += 1_000; sampler.tick() }
     }
 
     @Test fun `a call up then down is one episode with no app death at all`() {
@@ -47,10 +53,10 @@ class CallEpisodeSamplerTest {
         assertEquals("call_episodes=2 unreadable=0", r.episodes.fact())
     }
 
-    @Test fun `a single down tick mid call is not a gap`() {
-        val r = Rig(true, false, true, true)
-        r.ticks(4)
-        assertEquals("call_episodes=1 unreadable=0", r.episodes.fact())
+    @Test fun `a single down tick between two calls IS a gap (a false full is worse than a false cut-off)`() {
+        val r = Rig(true, false, true)
+        r.ticks(3)
+        assertEquals("call_episodes=2 unreadable=0", r.episodes.fact())
     }
 
     @Test fun `an unreadable poll is remembered`() {
@@ -88,4 +94,41 @@ class CallEpisodeCombineTest {
         assertEquals(null, CallEpisodeSampler.combine(false, null, listOf(false)))
     @Test fun `all down is down`() =
         assertEquals(false, CallEpisodeSampler.combine(false, false, listOf(false)))
+}
+
+class CallEpisodeSamplerLoggingTest {
+    @Test fun `each new episode is logged with its offset and the first null of a signal once by name`() {
+        val q = ArrayDeque<Boolean?>(listOf(true, null, null, false, true)); val logs = mutableListOf<String>(); var clock = 0L
+        val s = CallEpisodeSampler(read = { q.removeFirst() }, unreadableNames = { listOf("Telecom in-call flag") }, isRecording = { true },
+            isCurrent = { true }, episodes = CallEpisodes(), now = { clock }, log = { logs += it })
+        repeat(5) { clock += 1_000; s.tick() }
+        assertEquals(2, logs.count { it.contains("episode") && it.contains("began") })
+        assertTrue(logs.any { it.contains("episode 1") && it.contains("+1s") })
+        assertTrue(logs.any { it.contains("episode 2") && it.contains("+5s") })
+        assertEquals(1, logs.count { it.contains("Telecom in-call flag") })
+    }
+
+    @Test fun `the end of the session logs one summary line`() {
+        var rec = true; val logs = mutableListOf<String>(); val q = ArrayDeque<Boolean?>(listOf(true))
+        val s = CallEpisodeSampler(read = { q.removeFirst() }, isRecording = { rec }, isCurrent = { true },
+            episodes = CallEpisodes(), now = { 0L }, log = { logs += it })
+        s.tick(); rec = false; s.tick(); s.tick()
+        assertEquals(1, logs.count { it.contains("episodes=1 unreadable=0") })
+    }
+}
+
+class EpisodeSamplerLauncherTest {
+    @Test fun `a thread that cannot start marks the episodes unreadable and does not throw`() {
+        val ep = CallEpisodes(); val logs = mutableListOf<String>()
+        EpisodeSamplerLauncher.launch(ep, { logs += it }) { throw OutOfMemoryError("no thread") }
+        assertEquals("call_episodes=0 unreadable=1", ep.fact())
+        assertEquals(1, logs.size)
+    }
+
+    @Test fun `a thread that starts leaves the episodes alone`() {
+        val ep = CallEpisodes(); var started = false
+        EpisodeSamplerLauncher.launch(ep, {}) { started = true }
+        assertTrue(started)
+        assertEquals("call_episodes=0 unreadable=0", ep.fact())
+    }
 }

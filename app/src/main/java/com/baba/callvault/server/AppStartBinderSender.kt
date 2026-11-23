@@ -114,9 +114,15 @@ internal object AppStartBinderSender {
     private val restartCycles = RestartCycles()
 
     /** A new recording session starts the restart budget over (the cap is per session, not per daemon lifetime). */
-    fun noteSessionStarted(isRecording: () -> Boolean) {
+    fun noteSessionStarted() {
         restartCycles.onSessionStarted()
         callEpisodes.reset()
+        episodeGen++ // ends a previous session's sampler; a carrier session counts no episodes (it reads 0)
+    }
+
+    /** An app-call session: as [noteSessionStarted], plus the episode sampler (only app calls need the count; carrier sessions skip its battery cost). */
+    fun noteAppCallSessionStarted(isRecording: () -> Boolean) {
+        noteSessionStarted()
         startEpisodeSampler(isRecording)
     }
 
@@ -139,28 +145,33 @@ internal object AppStartBinderSender {
      */
     private fun startEpisodeSampler(isRecording: () -> Boolean) {
         val gen = ++episodeGen
-        val sampler = Thread({
-            val audio = AudioProbe()
-            val telecom = TelecomProbe()
-            val extras = callSignals(audio, telecom)
-            var errorLogged = false
-            val s = CallEpisodeSampler(
-                read = {
-                    try {
-                        CallEpisodeSampler.combine(audio.mode()?.let(OrphanSelfStop::isCallAudioMode), audio.voiceCommPlaybackActive(), CallSignals.read(extras).values)
-                    } catch (t: Exception) {
-                        if (!errorLogged) { errorLogged = true; AppLogger.w(TAG, "Call-episode sampler could not read the call signals: ${t.message}") }
-                        throw t
-                    }
-                },
-                isRecording = { runCatching(isRecording).getOrDefault(false) },
-                isCurrent = { gen == episodeGen },
-                episodes = callEpisodes,
-            )
-            while (s.tick()) runCatching { Thread.sleep(EPISODE_TICK_MS) }
-        }, "cv-call-episodes")
-        sampler.isDaemon = true
-        sampler.start()
+        EpisodeSamplerLauncher.launch(callEpisodes, { AppLogger.w(TAG, it) }) {
+            val thread = Thread({
+                val audio = AudioProbe()
+                val telecom = TelecomProbe()
+                val extras = callSignals(audio, telecom)
+                extras.filter { it.absent() }.forEach { AppLogger.i(TAG, "Call signal '${it.name}' is not available on this ROM; the episode count does not use it") }
+                var unreadable = emptyList<String>()
+                val s = CallEpisodeSampler(
+                    read = {
+                        val mode = audio.mode()
+                        val playback = audio.voiceCommPlaybackActive()
+                        val reading = CallSignals.read(extras)
+                        unreadable = listOfNotNull("audio mode".takeIf { mode == null }, "voice-communication playback".takeIf { playback == null }) + reading.unreadable
+                        CallEpisodeSampler.combine(mode?.let(OrphanSelfStop::isCallAudioMode), playback, reading.values)
+                    },
+                    unreadableNames = { unreadable },
+                    isRecording = { runCatching(isRecording).getOrDefault(false) },
+                    isCurrent = { gen == episodeGen },
+                    episodes = callEpisodes,
+                    now = android.os.SystemClock::elapsedRealtime,
+                    log = { AppLogger.i(TAG, it) },
+                )
+                while (s.tick()) runCatching { Thread.sleep(EPISODE_TICK_MS) }
+            }, "cv-call-episodes")
+            thread.isDaemon = true
+            thread.start()
+        }
     }
 
     private fun onAppDied() {
@@ -271,6 +282,12 @@ internal object AppStartBinderSender {
             val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "audio") as? IBinder
             binder?.let { Class.forName("android.media.IAudioService\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, it) }
         }.getOrNull()
+        private val methodCache = HashMap<String, java.lang.reflect.Method?>()
+
+        /** getMethod once per class and name (the sampler reads every config on every tick). */
+        private fun method(c: Class<*>, name: String): java.lang.reflect.Method? =
+            methodCache.getOrPut(c.name + "#" + name) { try { c.getMethod(name) } catch (e: NoSuchMethodException) { null } }
+
         private val getMode = runCatching { service?.javaClass?.getMethod("getMode") }.getOrNull()
         private val getPlayback = runCatching { service?.javaClass?.getMethod("getActivePlaybackConfigurations") }.getOrNull()
 
@@ -291,8 +308,8 @@ internal object AppStartBinderSender {
             val list = getRecording?.invoke(service) as? List<*> ?: return@runCatching null
             val own = android.os.Process.myUid()
             list.filterNotNull().any { config ->
-                val source = config.javaClass.getMethod("getClientAudioSource").invoke(config) as? Int
-                val uid = try { config.javaClass.getMethod("getClientUid").invoke(config) as? Int } catch (e: NoSuchMethodException) { null }
+                val source = method(config.javaClass, "getClientAudioSource")?.invoke(config) as? Int
+                val uid = method(config.javaClass, "getClientUid")?.invoke(config) as? Int
                 // No visible uid (missing method, or -1): every recorder would look foreign. The probe is dropped instead.
                 if (uid == null || uid < 0) { uidsHidden = true; return@any false }
                 source == SOURCE_VOICE_COMMUNICATION && uid != own
@@ -303,9 +320,9 @@ internal object AppStartBinderSender {
         fun voiceCommPlaybackActive(): Boolean? = runCatching {
             val list = getPlayback?.invoke(service) as? List<*> ?: return@runCatching null
             list.filterNotNull().any { config ->
-                val attrs = config.javaClass.getMethod("getAudioAttributes").invoke(config)
-                val usage = attrs?.javaClass?.getMethod("getUsage")?.invoke(attrs) as? Int
-                val active = runCatching { config.javaClass.getMethod("isActive").invoke(config) as? Boolean }.getOrNull() ?: true
+                val attrs = method(config.javaClass, "getAudioAttributes")?.invoke(config)
+                val usage = attrs?.let { method(it.javaClass, "getUsage")?.invoke(it) } as? Int
+                val active = runCatching { method(config.javaClass, "isActive")?.invoke(config) as? Boolean }.getOrNull() ?: true
                 usage == USAGE_VOICE_COMMUNICATION && active
             }
         }.getOrNull()
@@ -439,8 +456,8 @@ internal object AppStartBinderSender {
 
     private const val WATCH_TICK_MS = 1_000L
 
-    /** Episode sampling runs through every recording (not only after an app death), so it ticks slower than the watch: each tick is a few binder reads, and 2 s still resolves any call gap over 4 s. */
-    private const val EPISODE_TICK_MS = 2_000L
+    /** Episode sampling runs through every recording (not only after an app death), at the watch's 1 s rate (a tap on Call again after a drop can be a 1 s gap), only for app calls (the battery cost). */
+    private const val EPISODE_TICK_MS = 1_000L
     private const val USAGE_VOICE_COMMUNICATION = 2
     private const val SOURCE_VOICE_COMMUNICATION = 7
 }
