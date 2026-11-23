@@ -433,6 +433,14 @@ object RecorderBackend {
         }
 
         prefs.setPrivilegedMode(to)
+        // Who changed the mode and when, in the always-on setup journal (BabApps item 92: the reporter's log
+        // showed Shizuku mode on 10-22 and standalone by 11-15, with nothing saying how it got there).
+        AppLogger.i(
+            com.baba.callvault.utils.SetupSnapshot.MODE_TAG,
+            com.baba.callvault.utils.SetupSnapshot.modeChange(
+                from.name, to.name, com.baba.callvault.utils.SetupSnapshot.triggerOf(Throwable().stackTrace)
+            )
+        )
         if (to.needsShizuku) {
             com.baba.callvault.integrations.adb.KeepPaired.logLeftAsIs(
                 com.baba.callvault.integrations.adb.KeepPaired.systemLimit(context),

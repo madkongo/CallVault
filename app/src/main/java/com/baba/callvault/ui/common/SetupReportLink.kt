@@ -42,6 +42,9 @@ import com.baba.callvault.system.diagnostics.SystemLogCollector
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.shareLogFiles
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SetupJournal
+import com.baba.callvault.utils.SetupSnapshot
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -120,7 +123,20 @@ object DebugReportBuilder {
  * here and consumed, so the wrapped screen's own system-bar padding does not add a second gap.
  */
 @Composable
-fun SetupScreenWithReportLink(content: @Composable () -> Unit) {
+fun SetupScreenWithReportLink(screenName: String, content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    // Any setup screen on show while no recorder is connected means setup is not finished, so the always-on
+    // journal must be writing again even if an earlier recorder connection sealed it. Disclaimer, Permissions
+    // and Wizard all count: he can be stuck on any of them. With a recorder connected nothing is reopened (the
+    // journal has done its job, and nothing would close it again). Then one line says what the phone looks like.
+    LaunchedEffect(screenName) {
+        withContext(Dispatchers.IO) {
+            if (SetupJournal.mayReopen(RecorderConnection.isConnected)) {
+                SetupJournal.reopenForNewSetup("the $screenName screen is showing")
+            }
+            SetupSnapshot.record(context, screenName)
+        }
+    }
     Column(modifier = Modifier.navigationBarsPadding().imePadding()) {
         Box(modifier = Modifier.weight(1f)) { content() }
         SetupReportLink()
