@@ -689,6 +689,9 @@ object AdbShell {
             mgr.isConnected || connectWithoutEnabling(context, mgr, connectBudgetMs, isCancelled)
         }
 
+    /** The typed refusal ([BaseConnect.WIRELESS_DEBUGGING_REFUSED]) is reported to whoever asked for the capture on this thread ([RefusalCapture]). */
+    private fun noteWirelessDebuggingRefused() { RefusalCapture.note() }
+
     private fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
         connectLock.withLockOrElse(onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY }) {
             connectViaWirelessDebuggingLocked(context)
@@ -716,10 +719,14 @@ object AdbShell {
             // shows its own "Allow on this network?" prompt instead. Waiting 12 s for an mDNS service that
             // cannot exist is how #39 spent three minutes before giving up. We cannot read
             // service.adb.tls.port instead: SELinux gives it only to adbd and system_server.
-            if (!isWirelessDebuggingEnabled(context)) {
+            val readBack = runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull()
+            if (WirelessDebuggingRefusal.isRefusal(readBack)) {
                 AppLogger.w(TAG, "Android switched Wireless debugging back off after we turned it on (untrusted network or no Wi-Fi)")
+                noteWirelessDebuggingRefused()
                 return BaseConnect.WIRELESS_DEBUGGING_REFUSED
             }
+            // Unreadable (Android 17 hides it, Q04) is not a refusal: carry on to look for the port, as for a switch that reads on.
+            if (readBack == null) trace(context, "wd-readback-hidden", "Wireless debugging reads back unreadable after our write (hidden on Android 17?); not treating it as a refusal")
         }
         // Last good port → mDNS → loopback search (#65: some ROMs never advertise the connect service).
         // The search runs under whatever locks the caller holds — heavyOperationLock on the launcher and
@@ -1177,23 +1184,30 @@ object AdbShell {
      * recording. Best-effort + bounded (adbd restarts on the request, so it can stall); if it can't run
      * now, the port simply closes on the next reboot. Call OFF the main thread.
      */
-    fun disarmLoopback(context: Context) = synchronized(heavyOperationLock) {
+    fun disarmLoopback(context: Context, mayProceed: () -> String? = { null }): Boolean = synchronized(heavyOperationLock) {
         // A listener another app armed (a Shizuku fork's TCP mode) is not ours to close: closing it restarts
         // adbd, stops that app, and takes away what it set up.
         // Read the port itself: offline mode is already off by now, so isLoopbackArmed would not see it.
         if (LoopbackPorts.isListening(adbdTcpPort()) && !isOwnLoopbackArmed(context)) {
             AppLogger.i(TAG, "disarmLoopback: adbd's tcp listener was armed by another app; leaving it")
-            return@synchronized
+            return@synchronized true
         }
         // Nothing is listening: `usb:` would restart adbd for no reason, and that stops a running Shizuku (C35).
         if (!LoopbackPorts.isListening(adbdTcpPort())) {
             AppLogger.i(TAG, "disarmLoopback: adbd has no tcp listener; nothing to close, adbd left alone")
-            return@synchronized
+            return@synchronized true
         }
         val mgr = AdbConnectionManager.getInstance(context)
         if (!mgr.isConnected && !ensureConnected(context)) {
             AppLogger.i(TAG, "disarmLoopback: no connection to send usb: (port closes on next reboot)")
-            return@synchronized
+            return@synchronized false
+        }
+        // Asked last, inside the heavy-operation lock and the caller's lease, right before `usb:` restarts adbd: a call that began
+        // while this waited for the connection must not lose its recorder (audit #15).
+        mayProceed()?.let { why ->
+            AppLogger.i(TAG, "disarmLoopback: not closing the listener: $why")
+            runCatching { TransportTimeline.event(context, "off-Wi-Fi listener not closed just now: $why") }
+            return@synchronized false
         }
         AppLogger.i(TAG, "Disarming loopback tcpip (reverting adbd to usb mode)…")
         // Closing the listener restarts adbd exactly as opening it did, so it stops a running Shizuku the
@@ -1209,6 +1223,7 @@ object AdbShell {
             Thread.sleep(TCPIP_RESTART_WAIT_MS)
             runCatching { mgr.disconnect() }.onFailure { AppLogger.d(TAG, "post-disarm disconnect ignored: ${it.message}") }
         }
+        true
     }
 
     // ---- Wireless-debugging helpers ----
@@ -1271,6 +1286,7 @@ object AdbShell {
         val enabled = approveNetworkViaRecorder(context, prefs, WirelessDebuggingEnable.WRITE) || runCatching {
             android.provider.Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 1)
         }.onFailure { AppLogger.e(TAG, "Failed to enable Wireless debugging", it) }.isSuccess
+        if (enabled && userRequest.get() == true) WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
         if (enabled) recordOurEnable(prefs, borrowing) else lastEnableGate = "WRITE (the write or the recorder's approval failed)"
         return enabled
     }
@@ -1315,6 +1331,7 @@ object AdbShell {
         markOwnWirelessDebuggingWrite(1)
         if (!approveNetworkViaRecorder(context, prefs, gate)) return false
         recordOurEnable(prefs, borrowing)
+        WirelessDebuggingRefusalLatch.shared.clear() // "Always allow on this network": the refusal that was remembered is answered
         return true
     }
 

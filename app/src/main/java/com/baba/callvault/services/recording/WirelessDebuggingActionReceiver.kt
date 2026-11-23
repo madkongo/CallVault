@@ -25,8 +25,16 @@ import com.baba.callvault.utils.AppLogger
 class WirelessDebuggingActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION) return
         val app = context.applicationContext
+        if (intent.action == ACTION_KEEP_OFF) {
+            // The user confirmed they turned it off: it stays theirs. Nothing is written.
+            com.baba.callvault.system.health.SilentFailureNotifier.clearWirelessDebuggingQuestion(app)
+            AppLogger.i(TAG, "User confirmed they turned Wireless debugging off; leaving it off")
+            runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(app, "user confirmed the Wireless debugging switch-off is theirs; left off") }
+            return
+        }
+        if (intent.action != ACTION) return
+        com.baba.callvault.system.health.SilentFailureNotifier.clearWirelessDebuggingQuestion(app)
         val pending = goAsync()
         Thread {
             val on = try {
@@ -51,6 +59,15 @@ class WirelessDebuggingActionReceiver : BroadcastReceiver() {
     companion object {
         private const val TAG = "CV:WdAction"
         private const val ACTION = "com.baba.callvault.action.TURN_WIRELESS_DEBUGGING_ON"
+        private const val ACTION_KEEP_OFF = "com.baba.callvault.action.KEEP_WIRELESS_DEBUGGING_OFF"
+
+        /** "Yes, keep it off": answers the question without touching the switch. */
+        fun keepOffPendingIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
+            context,
+            1,
+            Intent(context, WirelessDebuggingActionReceiver::class.java).setAction(ACTION_KEEP_OFF),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
 
         fun pendingIntent(context: Context): PendingIntent = PendingIntent.getBroadcast(
             context,

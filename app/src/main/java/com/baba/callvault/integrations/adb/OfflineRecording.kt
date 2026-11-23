@@ -14,6 +14,7 @@ import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.SharedStatusNotice
 import com.baba.callvault.utils.AppLogger
+import kotlin.concurrent.withLock
 
 /**
  * Enables/disables the opt-in "offline recording" (classic-tcpip loopback) transport, so the same
@@ -40,7 +41,11 @@ object OfflineRecording {
      * The outcome is a [LoopbackArm] rather than a boolean so the screen can name the actual failure.
      * It used to print "connect to Wi-Fi once, then try from Settings" for every one of them.
      */
-    fun enable(context: Context): LoopbackArm {
+    fun enable(context: Context): LoopbackArm = transitionLock.withLock { enableLocked(context) }
+
+    private fun enableLocked(context: Context): LoopbackArm {
+        // A close that is waiting for a call is NOT cleared here: switching off and on again during one call must not lose it.
+        // While the opt-in is on the policy drops it ([PendingDisarmPolicy]), and a failed enable puts the opt-in back off.
         // Arming restarts adbd, and a restart ends the call being recorded (C35). Only this button asks here;
         // the recorder launcher re-arms through AdbShell directly and is never refused.
         if (!OfflineToggleGuard.mayRestartAdbd(isRecordingLive())) {
@@ -83,10 +88,12 @@ object OfflineRecording {
      * Turns offline recording OFF: clears the opt-in and closes the loopback port (best-effort).
      *
      * Returns true when nothing was left open. False means a call is being recorded AND the listener CallVault armed is
-     * open: closing it restarts adbd and would end the call (C35), and nothing closes it afterwards, so it stays until
-     * the phone restarts or the user switches this on and off again once the call is over (UI-2). The screen says so.
+     * open: closing it restarts adbd and would end the call (C35). The close is remembered ([PendingDisarmStore]) and done when
+     * the call ends and no call is up ([runPendingDisarmIfDue]), across an app restart (audit #15, UI-2). The screen says so.
      */
-    fun disable(context: Context): Boolean {
+    fun disable(context: Context): Boolean = transitionLock.withLock { disableLocked(context) }
+
+    private fun disableLocked(context: Context): Boolean {
         val mayDisarm = OfflineToggleGuard.mayRestartAdbd(isRecordingLive())
         val listenerOpen = !mayDisarm && AdbShell.isOwnLoopbackListenerOpen(context)
         disableInOrder(
@@ -98,12 +105,125 @@ object OfflineRecording {
             },
             skipped = {
                 // Closing the listener restarts adbd and would end the call being recorded (C35).
-                TransportTimeline.event(context, "off-Wi-Fi listener left open: a call is being recorded (it closes on reboot, or when this is switched on and off again after the call); listener open=$listenerOpen")
+                TransportTimeline.event(context, "off-Wi-Fi listener left open: a call is being recorded (closed by CallVault when the call ends, or on reboot); listener open=$listenerOpen")
                 AppLogger.i(TAG, "Not closing the off-Wi-Fi listener: a call is being recorded (listener open=$listenerOpen)")
             },
             clearOptIn = { AppPreferences(context).setOfflineRecordingEnabled(false) },
         )
-        return !isLeftOpen(mayDisarm, listenerOpen)
+        val leftOpen = isLeftOpen(mayDisarm, listenerOpen)
+        // Not forgotten: closed when the call ends, and it survives an app restart (audit #15, UI-2).
+        if (leftOpen) PendingDisarmStore(context).set()
+        return !leftOpen
+    }
+
+    /**
+     * Audit #15: closes a listener whose disarm had to wait for a call, once no call is up. Returns what was decided.
+     * A request is cleared only after the close ran without throwing, so a failure is retried at the next look.
+     */
+    internal fun runPendingDisarm(
+        store: PendingDisarmStore, callUp: Boolean, optInOn: Boolean, listenerOpen: Boolean,
+        screenOff: Boolean, msSinceCallEnded: Long?,
+        disarm: (veto: () -> String?) -> Boolean, veto: () -> String?, afterClose: () -> Unit, log: (String) -> Unit,
+    ): PendingDisarmPolicy.Action {
+        // One at a time across the tick and the call-ended path: two closes would restart adbd twice.
+        if (!pendingDisarmRunning.compareAndSet(false, true)) return PendingDisarmPolicy.Action.NONE
+        try {
+            val action = PendingDisarmPolicy.decide(store.isPending, callUp, optInOn, listenerOpen, screenOff, msSinceCallEnded)
+            when (action) {
+                PendingDisarmPolicy.Action.NONE -> Unit
+                PendingDisarmPolicy.Action.DROP -> {
+                    store.clear()
+                    log("pending close of the off-Wi-Fi listener dropped: ${if (optInOn) "the setting is on again" else "the listener is already closed"}")
+                }
+                PendingDisarmPolicy.Action.DISARM -> {
+                    log("no call is up: closing the off-Wi-Fi listener that was left open when the setting was switched off during a call")
+                    val closed = runCatching { disarm(veto) }
+                        .onFailure { log("pending close of the off-Wi-Fi listener failed (${it.javaClass.simpleName}: ${it.message}); will try again") }
+                        .getOrDefault(false)
+                    if (closed) {
+                        store.clear()
+                        log("pending close of the off-Wi-Fi listener done")
+                        afterClose()
+                    } else {
+                        log("pending close of the off-Wi-Fi listener not done (a call began, or no connection); will try again")
+                    }
+                }
+            }
+            return action
+        } finally {
+            pendingDisarmRunning.set(false)
+        }
+    }
+
+    private val pendingDisarmRunning = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Held by [enable] and by the pending close, so arming and closing the listener never overlap. */
+    private val transitionLock = java.util.concurrent.locks.ReentrantLock()
+
+    /** Why the listener must not be closed right now: a recorded call, a call or ring, or a recording on the local fallback. */
+    private fun callBlockReason(context: Context): String? = when {
+        isRecordingLive() -> "a call is being recorded"
+        runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }.getOrDefault(false) -> "a call is up or ringing"
+        com.baba.callvault.services.recording.LocalFallbackLease.shared.active -> "a recording is running on the local ADB fallback"
+        else -> null
+    }
+
+    /**
+     * Looks at the pending disarm request; blocking ADB I/O when it acts, so call off the main thread. Cheap when nothing is
+     * pending. [trigger] names who asked, for the log.
+     */
+    fun runPendingDisarmIfDue(context: Context, trigger: String) {
+        val store = PendingDisarmStore(context)
+        if (!store.isPending) return
+        // Not while the enable path is arming; the next look tries again.
+        if (!transitionLock.tryLock()) return
+        try {
+            val log: (String) -> Unit = { line ->
+                AppLogger.i(TAG, "$line ($trigger)")
+                if (!line.startsWith("pending") || line.contains("not done") || line.contains("failed") || line.contains("dropped")) {
+                    runCatching { TransportTimeline.event(context, "$line ($trigger)") }
+                }
+            }
+            // The call end is persisted (wall clock, it must survive a restart). Unknown counts as "just now": record it now and wait
+            // the quiet period from here, never skip the wait because the process was restarted.
+            val nowWall = System.currentTimeMillis()
+            val endedAt = store.callEndedAtWallMs ?: nowWall.also { store.recordCallEnded(it) }
+            val sinceEnd = (nowWall - endedAt).coerceAtLeast(0L)
+            runPendingDisarm(
+                store,
+                callUp = callBlockReason(context) != null,
+                optInOn = AppPreferences(context).isOfflineRecordingEnabled(),
+                listenerOpen = AdbShell.isOwnLoopbackListenerOpen(context),
+                screenOff = runCatching { context.getSystemService(android.os.PowerManager::class.java)?.isInteractive }.getOrNull() == false,
+                msSinceCallEnded = sinceEnd,
+                veto = { callBlockReason(context) },
+                disarm = { veto -> AdbShell.asAdbUser(context, "closing the off-Wi-Fi listener after the call") { AdbShell.disarmLoopback(context, veto) } },
+                afterClose = {
+                    // Closing restarted adbd and the recorder went with it: ask for the ordinary relaunch, which brings it back over
+                    // Wireless debugging on Wi-Fi. Off Wi-Fi the user chose not to record when they switched this off: say so.
+                    if (WifiState.of(context) == WifiState.NOT_CONNECTED) {
+                        log("no Wi-Fi after closing the off-Wi-Fi listener: the recorder stays down until Wi-Fi is back (the user switched off-Wi-Fi recording off)")
+                    } else {
+                        runCatching { RecorderBackend.ensureRunning(context) }
+                            .onFailure { AppLogger.w(TAG, "recorder relaunch after closing the listener failed: ${it.message}") }
+                    }
+                },
+                log = log,
+            )
+        } finally {
+            transitionLock.unlock()
+        }
+    }
+
+    /** [runPendingDisarmIfDue] on a thread of its own, for the keep-alive's tick and the end of a call. */
+    fun runPendingDisarmAsync(context: Context, trigger: String, callJustEnded: Boolean = false) {
+        if (!PendingDisarmStore(context).isPending) return
+        Thread {
+            // Stamped here, on the worker thread: commit() must not run on the caller's (possibly main) thread.
+            if (callJustEnded) PendingDisarmStore(context).recordCallEnded(System.currentTimeMillis())
+            runCatching { runPendingDisarmIfDue(context, trigger) }
+        }
+            .apply { isDaemon = true; name = "cv-pending-disarm" }.start()
     }
 
     /** UI-2: the listener stays open when the disarm was skipped for a call and a listener of ours is really open. */

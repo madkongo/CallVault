@@ -963,7 +963,7 @@
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">目前正在录制通话。开启此项会重启 Android 的调试服务，并会中断通话。请在通话结束后再试。</string>
-    <string name="offline_left_open_recording">正在录制通话，因此非 Wi-Fi 连接会一直保持开启，直到通话结束后你先开启此选项、再将其关闭，或重启手机。其他所有内容均已关闭。</string>
+    <string name="offline_left_open_recording">正在录制通话，因此非 Wi-Fi 连接会一直保持开启，直到通话结束。之后 CallVault 会自动将其关闭。其他所有内容均已关闭。</string>
     <!-- batch B22: English fallback, pending translation -->
     <string name="permission_battery_hint_xiaomi">Battery exemption set. On this App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
     <string name="permission_battery_hint_samsung">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
@@ -1008,4 +1008,8 @@
     <string name="transcription_sim_info">每次通话后转写全部 SIM 或一张 SIM。其余可在列表中转写。不会删除录音。</string>
     <string name="transcription_sim_label">自动转写</string>
     <string name="sim_choice_unavailable">已保存的 SIM（不在这台手机里）</string>
+    <string name="notif_wd_off_ask_title">无线调试已关闭</string>
+    <string name="notif_wd_off_ask_text">是你关闭的吗？关闭期间，通话可能不会被录音。</string>
+    <string name="notif_wd_off_ask_yes">是，保持关闭</string>
+    <string name="notif_wd_off_ask_no">不是，重新开启</string>
 </resources>

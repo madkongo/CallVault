@@ -85,8 +85,8 @@ Hand-made scopes (candidate owner in brackets):
 `runBlocking`: `CallVaultApplication` (stale-work release at start, on a thread), `AudioRecordingEngine`,
 `AfterCallDecision`, `VoipRecordingCoordinator`.
 
-Fire-and-forget threads: `CallVaultApplication` (11), `DaemonKeepAliveService` (11), `AdbShell` (6, reader threads: allowed), and
-`AppStartBinderSender` (2, owned by the recorder daemon: its delivery executor, and one short-lived watch thread per app death
+Fire-and-forget threads: `CallVaultApplication` (11), `DaemonKeepAliveService` (12; the twelfth is `cv-early-adbd-check`, one blocking adbd look and revival per admitted event, audit #4), `AdbShell` (6, reader threads: allowed), and
+`OfflineRecording` (1, `cv-pending-disarm`: the close of the off-Wi-Fi listener after a call, blocking ADB I/O, audit #15), `AppStartBinderSender` (2, owned by the recorder daemon: its delivery executor, and one short-lived watch thread per app death
 while recording, which re-delivers the binder and finalises the recording itself; restarts of the app are capped at 3 per
 recording session), and
 about 40 single ones across receivers and helpers; the receiver ones should hand off to the process scope.
