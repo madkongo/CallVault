@@ -38,7 +38,8 @@ Rules:
 Raw `Thread`, `HandlerThread` and `Executors` are allowed for exactly these, each named `cv-...` and daemon unless it
 must outlive the process:
 1. The audio thread(s): the AudioRecord read loop and the encoder/mux loop (`DirectAudioRecorderSession`,
-   `VoipCaptureSession`, `HandoffReceiver`). These are urgent-audio threads like BCR's; they must never wait on
+   `VoipCaptureSession`, `HandoffReceiver`, and `PcmChannelRelay`, the per-segment channel converter of a rebuilt
+   handoff capture). These are urgent-audio threads like BCR's; they must never wait on
    Main or on a coroutine dispatcher, which is why they are not coroutines.
 2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `ScrcpyLauncher`): a blocking read cannot be
    cancelled by a coroutine, so a thread with a timeout and a join owns it.

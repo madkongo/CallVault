@@ -91,6 +91,40 @@ object HandoffReceiver {
     private class Rearm(val binder: IBinder?, val cblk: ParcelFileDescriptor, val geometry: HandoffGeometry)
 
     /**
+     * A rebuilt capture whose channel count differs from the recording's (review C117): the native drain writes its frames
+     * into [writeFd], a pipe of its own, and [relay] converts them into the recording's pipe, which the encoder reads.
+     */
+    private class ConvertedSegment(val writeFd: Int, val pipe: HandoffPipeOwner, val relay: PcmChannelRelay) {
+
+        /** Ends the segment's pipe (unless native already did) and waits for the relay to pass everything on. */
+        fun finish(cleanStop: Boolean): Boolean {
+            if (cleanStop) pipe.nativeClosedIt()
+            pipe.close()
+            val done = relay.awaitDone(RELAY_DONE_MS)
+            if (!done) AppLogger.e(T, "channel conversion still running ${RELAY_DONE_MS}ms after its capture ended")
+            return done
+        }
+
+        companion object {
+            /** Null when the pipe or relay could not be made; the recording then ends, said in the log. */
+            fun open(recordingWriteFd: Int, fromChannels: Int, toChannels: Int): ConvertedSegment? = runCatching {
+                val seg = ParcelFileDescriptor.createPipe() // [0]=read, [1]=write
+                // The relay writes into the recording's pipe through its OWN duplicate of the write end: it closes that, and
+                // the pipe's owner still closes the original once. adoptFd + dup + detachFd leaves the original's number alone.
+                val recordingEnd = ParcelFileDescriptor.adoptFd(recordingWriteFd).let { tmp -> tmp.dup().also { tmp.detachFd() } }
+                val relay = PcmChannelRelay(
+                    ParcelFileDescriptor.AutoCloseInputStream(seg[0]),
+                    ParcelFileDescriptor.AutoCloseOutputStream(recordingEnd),
+                    fromChannels, toChannels,
+                )
+                val fd = seg[1].detachFd()
+                relay.start()
+                ConvertedSegment(fd, HandoffPipeOwner(fd) { ParcelFileDescriptor.adoptFd(it).close() }, relay)
+            }.onFailure { AppLogger.e(T, "could not set up the channel conversion: ${it.message}", it) }.getOrNull()
+        }
+    }
+
+    /**
      * How many times one recording may rebuild its capture.
      *
      * Bounded so a track that is torn down the instant it is created cannot spin: each attempt costs a
@@ -101,6 +135,9 @@ object HandoffReceiver {
 
     /** How long to wait for the daemon's re-armed delivery before giving up on the recording. */
     private const val REARM_WAIT_MS = 4000L
+
+    /** How long to wait for a channel-conversion relay to pass its last bytes on once its capture has ended. */
+    private const val RELAY_DONE_MS = 3000L
 
     /** Below this, the ratio is dominated by start-up and rounding and says nothing useful. */
     private const val MIN_CHECKABLE_SECONDS = 5f
@@ -398,110 +435,139 @@ object HandoffReceiver {
 
         val stats = ByteBuffer.allocateDirect(AudioHandoffNative.STATS_BYTES).order(ByteOrder.nativeOrder())
 
-        while (true) {
-            // A drain that returns before it fills the stats (a failed mmap) must not be read as the last segment's numbers.
-            for (i in 0 until AudioHandoffNative.STATS_BYTES step Long.SIZE_BYTES) stats.putLong(i, 0L)
-            val code = runCatching {
-                AudioHandoffNative.nativeDrainToPipe(
-                    cblkFdNum, geometry.cblkSize, geometry.wrapFrames, geometry.dataOff,
-                    geometry.frameSize, HandoffGeometry.GUARD_FRAMES, writeFd, flag, MAX_SECONDS,
-                    // Always keep it open on an abnormal exit: native closes it only on a clean stop, and every other
-                    // end is closed once by [pipe]. Passing false on the last rebuild had native close it and then
-                    // Kotlin close the same number again (review C116).
-                    true,
-                    stats,
-                )
-            }.onFailure {
-                // ERROR with the throwable: an UnsatisfiedLinkError here means no audio at all, and its
-                // message alone says nothing useful.
-                AppLogger.e(T, "handoff drain threw — the recording stops here: ${it.message}", it)
-            }.getOrNull()
+        // What the encoder was built for; a capture rebuilt in another shape is converted to this (review C117).
+        val targetChannels = firstGeometry.channels
+        var segment: ConvertedSegment? = null
+        try {
+            while (true) {
+                // A drain that returns before it fills the stats (a failed mmap) must not be read as the last segment's numbers.
+                for (i in 0 until AudioHandoffNative.STATS_BYTES step Long.SIZE_BYTES) stats.putLong(i, 0L)
+                val code = runCatching {
+                    AudioHandoffNative.nativeDrainToPipe(
+                        cblkFdNum, geometry.cblkSize, geometry.wrapFrames, geometry.dataOff,
+                        geometry.frameSize, HandoffGeometry.GUARD_FRAMES, segment?.writeFd ?: writeFd, flag, MAX_SECONDS,
+                        // Always keep it open on an abnormal exit: native closes it only on a clean stop, and every other
+                        // end is closed once by [pipe]. Passing false on the last rebuild had native close it and then
+                        // Kotlin close the same number again (review C116).
+                        true,
+                        stats,
+                    )
+                }.onFailure {
+                    // ERROR with the throwable: an UnsatisfiedLinkError here means no audio at all, and its
+                    // message alone says nothing useful.
+                    AppLogger.e(T, "handoff drain threw — the recording stops here: ${it.message}", it)
+                }.getOrNull()
 
-            val exit = AudioHandoffNative.DrainExit.of(code ?: -1)
-            val s = AudioHandoffNative.DrainStats.read(stats)
-            // Everything the native side knows, in the log that survives an export. Ring overrun is
-            // called out separately because it loses audio WITHOUT ending the drain: the encoder
-            // inserts no silence, so the timeline compresses and the file just comes out short.
-            if (s.hasLoss) {
-                AppLogger.e(T, "drain segment LOST AUDIO: $s — the file is short by roughly that much")
-            } else {
-                AppLogger.i(T, "drain segment: $s")
-            }
-            if (exit.isClean) {
-                AppLogger.i(T, "handoff drain ended: ${exit.label}")
-                pipe.nativeClosedIt() // native closed the write end on this clean stop
-                return
-            }
-            // A segment that ran healthily gives its rebuilds back (review C116); a drain that threw has no numbers.
-            if (code != null) rearms = HandoffEarlyEnd.rearmsAfterSegment(rearms, s.elapsedMs)
+                val exit = AudioHandoffNative.DrainExit.of(code ?: -1)
+                val s = AudioHandoffNative.DrainStats.read(stats)
+                // Everything the native side knows, in the log that survives an export. Ring overrun is
+                // called out separately because it loses audio WITHOUT ending the drain: the encoder
+                // inserts no silence, so the timeline compresses and the file just comes out short.
+                if (s.hasLoss) {
+                    AppLogger.e(T, "drain segment LOST AUDIO: $s — the file is short by roughly that much")
+                } else {
+                    AppLogger.i(T, "drain segment: $s")
+                }
+                // The converted segment's pipe is drained to its end first, so everything it holds reaches the
+                // recording's pipe before anything else is written there.
+                val converted = segment
+                segment = null
+                val relayDone = converted?.finish(cleanStop = exit.isClean) ?: true
+                if (exit.isClean) {
+                    AppLogger.i(T, "handoff drain ended: ${exit.label}")
+                    if (converted == null) pipe.nativeClosedIt() // native closed the recording's own pipe on this clean stop
+                    return
+                }
+                if (!relayDone) {
+                    AppLogger.e(T, "the channel conversion did not finish; the recording ends here")
+                    captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
+                    return
+                }
+                // A segment that ran healthily gives its rebuilds back (review C116); a drain that threw has no numbers.
+                if (code != null) rearms = HandoffEarlyEnd.rearmsAfterSegment(rearms, s.elapsedMs)
 
-            // Abnormal. Say so in the app's own log — the native side's identical message goes only to
-            // logcat, whose ring rotates long before a user exports a report.
-            AppLogger.e(T, "handoff drain ended EARLY after ${geometry.sampleRate}Hz capture: ${exit.label}")
-            if (exit == AudioHandoffNative.DrainExit.INVALIDATED) snapshot("track invalidated")
+                // Abnormal. Say so in the app's own log — the native side's identical message goes only to
+                // logcat, whose ring rotates long before a user exports a report.
+                AppLogger.e(T, "handoff drain ended EARLY after ${geometry.sampleRate}Hz capture: ${exit.label}")
+                if (exit == AudioHandoffNative.DrainExit.INVALIDATED) snapshot("track invalidated")
 
-            val outcome = HandoffEarlyEnd.decide(code == null, rearms, MAX_REARMS, flag.getInt(0) != 0)
-            if (outcome == HandoffEarlyEnd.Outcome.BUDGET_SPENT) {
-                AppLogger.e(
-                    T,
-                    "not rebuilding the capture (attempts=$rearms/$MAX_REARMS): the recording ends " +
-                        "here and the rest of the call is NOT in the file"
-                )
-                // Stop claiming to be recording. Until this line the drain could die and every other
-                // part of the app carried on saying "recording" — the notification, the service, the
-                // engine — for the rest of the call. That is how a 710-second call came back as 1.06
-                // seconds with nothing amiss on screen.
-                captureEndedForGood(exit.label, outcome, rearms)
-                return
-            }
-            // A stop that landed while we were between drains: not a failure, just the end.
-            if (outcome == HandoffEarlyEnd.Outcome.STOP_REQUESTED) {
-                AppLogger.i(T, "stop requested during rebuild — ending normally")
-                return
-            }
+                val outcome = HandoffEarlyEnd.decide(code == null, rearms, MAX_REARMS, flag.getInt(0) != 0)
+                if (outcome == HandoffEarlyEnd.Outcome.BUDGET_SPENT) {
+                    AppLogger.e(
+                        T,
+                        "not rebuilding the capture (attempts=$rearms/$MAX_REARMS): the recording ends " +
+                            "here and the rest of the call is NOT in the file"
+                    )
+                    // Stop claiming to be recording. Until this line the drain could die and every other
+                    // part of the app carried on saying "recording" — the notification, the service, the
+                    // engine — for the rest of the call. That is how a 710-second call came back as 1.06
+                    // seconds with nothing amiss on screen.
+                    captureEndedForGood(exit.label, outcome, rearms)
+                    return
+                }
+                // A stop that landed while we were between drains: not a failure, just the end.
+                if (outcome == HandoffEarlyEnd.Outcome.STOP_REQUESTED) {
+                    AppLogger.i(T, "stop requested during rebuild — ending normally")
+                    return
+                }
 
-            rearms++
-            AppLogger.w(T, "rebuilding the capture, attempt $rearms/$MAX_REARMS (call is still up)")
-            val next = rebuild()
-            if (next == null) {
-                AppLogger.e(T, "capture rebuild failed — the recording ends here")
-                captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
-                return
+                rearms++
+                AppLogger.w(T, "rebuilding the capture, attempt $rearms/$MAX_REARMS (call is still up)")
+                val next = rebuild()
+                if (next == null) {
+                    AppLogger.e(T, "capture rebuild failed — the recording ends here")
+                    captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
+                    return
+                }
+                // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
+                // not also throw away the reference that keeps the app's claim on the old one.
+                val oldHeld = held
+                val oldCblk = cblk
+                held = next.binder
+                cblk = next.cblk
+                // STOP the invalidated track before dropping it, for the reason spelled out in
+                // [releaseRefs]: letting the last reference go runs releaseInput() without
+                // finishRecording(), and only stopInput() finishes the microphone app-op. That fix was made
+                // for the end-of-call path and this rebuild reintroduced the same leak — with evidence
+                // (2026-09-07, the tester's phone): capture#1 was invalidated 0.79 s into a call, rebuilt as
+                // capture#2, and five minutes after the call ended the phone still reported
+                // `uid=2000 op=RECORD_AUDIO running since +5m4s` — the age of capture#1, not of the
+                // recording, which finished clean. The green dot never went out.
+                //
+                // Whether AudioFlinger accepts a stop on an already-invalidated track is the one thing we
+                // cannot know from here, so the result is logged: `accepted=` answers it in the next report.
+                if (oldHeld != null) {
+                    val accepted = HeldRecordControl.stop(oldHeld)
+                    AppLogger.i(T, "invalidated track stop() before rebuild: accepted=$accepted (finishes the mic app-op)")
+                    // The op's state right after the stop and again 2 s later: does the stop finish it, or does it linger?
+                    snapshot("invalidated track stopped (accepted=$accepted)")
+                    Thread {
+                        runCatching { Thread.sleep(2_000) }
+                        snapshot("2 s after the invalidated track's stop")
+                    }.apply { isDaemon = true; name = "cv-mic-diag-later"; priority = Thread.MIN_PRIORITY }.start()
+                }
+                runCatching { oldCblk?.close() }
+                // The old BinderProxy still holds the native ref until it is collected — same reason
+                // [forceReleaseCaptureInput] exists at end of call.
+                if (oldHeld != null) forceReleaseCaptureInput(java.lang.ref.WeakReference(oldHeld))
+                cblkFdNum = next.cblk.fd
+                geometry = next.geometry
+                if (geometry.sampleRate != firstGeometry.sampleRate) {
+                    // Not converted: a re-arm asks for the original rate, so this is not expected; said, never silent.
+                    AppLogger.e(T, "capture rebuilt at ${geometry.sampleRate} Hz, not ${firstGeometry.sampleRate} Hz: the rest of the call will play at the wrong speed")
+                }
+                if (geometry.channels != targetChannels) {
+                    segment = ConvertedSegment.open(writeFd, geometry.channels, targetChannels)
+                    if (segment == null) {
+                        captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
+                        return
+                    }
+                    AppLogger.w(T, "capture rebuilt with ${geometry.channels} channel(s), not ${targetChannels}: converting it so the recording keeps its shape")
+                }
+                AppLogger.i(T, "capture rebuilt (cblkFd=$cblkFdNum ch=${geometry.channels} rate=${geometry.sampleRate}) — recording continues")
             }
-            // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
-            // not also throw away the reference that keeps the app's claim on the old one.
-            val oldHeld = held
-            val oldCblk = cblk
-            held = next.binder
-            cblk = next.cblk
-            // STOP the invalidated track before dropping it, for the reason spelled out in
-            // [releaseRefs]: letting the last reference go runs releaseInput() without
-            // finishRecording(), and only stopInput() finishes the microphone app-op. That fix was made
-            // for the end-of-call path and this rebuild reintroduced the same leak — with evidence
-            // (2026-09-07, the tester's phone): capture#1 was invalidated 0.79 s into a call, rebuilt as
-            // capture#2, and five minutes after the call ended the phone still reported
-            // `uid=2000 op=RECORD_AUDIO running since +5m4s` — the age of capture#1, not of the
-            // recording, which finished clean. The green dot never went out.
-            //
-            // Whether AudioFlinger accepts a stop on an already-invalidated track is the one thing we
-            // cannot know from here, so the result is logged: `accepted=` answers it in the next report.
-            if (oldHeld != null) {
-                val accepted = HeldRecordControl.stop(oldHeld)
-                AppLogger.i(T, "invalidated track stop() before rebuild: accepted=$accepted (finishes the mic app-op)")
-                // The op's state right after the stop and again 2 s later: does the stop finish it, or does it linger?
-                snapshot("invalidated track stopped (accepted=$accepted)")
-                Thread {
-                    runCatching { Thread.sleep(2_000) }
-                    snapshot("2 s after the invalidated track's stop")
-                }.apply { isDaemon = true; name = "cv-mic-diag-later"; priority = Thread.MIN_PRIORITY }.start()
-            }
-            runCatching { oldCblk?.close() }
-            // The old BinderProxy still holds the native ref until it is collected — same reason
-            // [forceReleaseCaptureInput] exists at end of call.
-            if (oldHeld != null) forceReleaseCaptureInput(java.lang.ref.WeakReference(oldHeld))
-            cblkFdNum = next.cblk.fd
-            geometry = next.geometry
-            AppLogger.i(T, "capture rebuilt (cblkFd=$cblkFdNum ch=${geometry.channels} rate=${geometry.sampleRate}) — recording continues")
+        } finally {
+            segment?.finish(cleanStop = false)
         }
     }
 

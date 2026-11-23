@@ -77,6 +77,7 @@ class ThreadingPolicyGuardTest {
         "services/recording/aftercall/AfterCallSettings.kt" to 1,
         "services/recording/handoff/HandoffReceiver.kt" to 4,
         "services/recording/handoff/HandoffSource.kt" to 1,
+        "services/recording/handoff/PcmChannelRelay.kt" to 1,
         "services/recording/handoff/TrackAProbe.kt" to 1,
         "system/diagnostics/MicOpDiagnostics.kt" to 1,
         "system/storage/DriveCopyService.kt" to 1,
