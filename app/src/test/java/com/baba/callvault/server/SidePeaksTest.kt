@@ -110,4 +110,9 @@ class SidePeaksTest {
         repeat(100) { p.accept(quiet, pcm(20_000), pcm(20_000), it * 20L) }
         assertEquals(0L, p.nearSpeechMs)
     }
+
+    @Test
+    fun theNearSpeechPeakIsLowEnoughForQuietSpeakers() {
+        assertEquals(600, SidePeaks.NEAR_SPEECH_PEAK)
+    }
 }

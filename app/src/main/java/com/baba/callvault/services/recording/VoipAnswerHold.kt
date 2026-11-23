@@ -75,12 +75,14 @@ object VoipAnswerHold {
     /** The recorder's near-speech figure from the capture health, or null (an older recorder: unmeasured). */
     fun nearSpeechMsIn(health: String?): Long? = health?.let { NEAR_SPEECH.find(it)?.groupValues?.get(1)?.toLongOrNull() }
 
+    // Only when this package's far side was heard on an earlier normal-mode call ([farProven], FarCaptureProof): without
+    // it, a silent far side can be a far capture that failed or that the app opted out of, and the call is kept.
     fun neverAnsweredNormalMode(
         settingOn: Boolean, viaNormalMode: Boolean, answerSeen: Boolean, farHeard: Boolean,
-        daemonDied: Boolean, captureNormal: Boolean, recordedMs: Long?, nearSpeechMs: Long?,
+        daemonDied: Boolean, captureNormal: Boolean, recordedMs: Long?, nearSpeechMs: Long?, farProven: Boolean,
     ): Boolean = settingOn && viaNormalMode && !answerSeen && !farHeard && !daemonDied && captureNormal &&
         recordedMs != null && recordedMs <= MAX_HOLD_MS &&
-        nearSpeechMs != null && nearSpeechMs < NEAR_SPEECH_KEEP_MS
+        nearSpeechMs != null && nearSpeechMs < NEAR_SPEECH_KEEP_MS && farProven
 
     /**
      * Why a started app call is discarded at its end, or null to keep it. Unanswered is asked FIRST (review N17): a

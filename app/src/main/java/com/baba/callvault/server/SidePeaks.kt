@@ -26,7 +26,7 @@ class SidePeaks(private val firstSecondFrames: Int) {
     private var nearSpeechFrames = 0L
 
     companion object {
-        const val NEAR_SPEECH_PEAK = 1_500
+        const val NEAR_SPEECH_PEAK = 600
     }
 
     private var windowNear = 0

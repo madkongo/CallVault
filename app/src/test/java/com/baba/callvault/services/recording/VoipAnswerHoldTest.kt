@@ -122,8 +122,8 @@ class VoipAnswerHoldTest {
 
     private fun neverAnswered(
         settingOn: Boolean = true, viaNormalMode: Boolean = true, answerSeen: Boolean = false, farHeard: Boolean = false,
-        daemonDied: Boolean = false, captureNormal: Boolean = true, recordedMs: Long? = 40_000L, nearSpeechMs: Long? = 0L,
-    ) = VoipAnswerHold.neverAnsweredNormalMode(settingOn, viaNormalMode, answerSeen, farHeard, daemonDied, captureNormal, recordedMs, nearSpeechMs)
+        daemonDied: Boolean = false, captureNormal: Boolean = true, recordedMs: Long? = 40_000L, nearSpeechMs: Long? = 0L, farProven: Boolean = true,
+    ) = VoipAnswerHold.neverAnsweredNormalMode(settingOn, viaNormalMode, answerSeen, farHeard, daemonDied, captureNormal, recordedMs, nearSpeechMs, farProven)
 
     @Test
     fun `a normal-mode call with no answer sign and a far side never heard is discarded as unanswered`() {
@@ -159,5 +159,10 @@ class VoipAnswerHoldTest {
         assertEquals(2_500L, VoipAnswerHold.nearSpeechMsIn("sync ok firstSecondPeak near=1 far=2 nearSpeechMs=2500"))
         assertEquals(null, VoipAnswerHold.nearSpeechMsIn("sync ok from an older recorder"))
         assertEquals(null, VoipAnswerHold.nearSpeechMsIn(null))
+    }
+
+    @Test
+    fun `a package whose far capture was never proven on this phone is never discarded as unanswered`() {
+        assertEquals(false, neverAnswered(farProven = false))
     }
 }
