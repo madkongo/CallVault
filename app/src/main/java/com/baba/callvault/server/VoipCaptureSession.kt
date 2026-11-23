@@ -386,11 +386,9 @@ internal class VoipCaptureSession(
         val readers = listOf(feeder(qNear, ledger.near), feeder(qFar, ledger.far))
         feeders = readers
         readers.forEach { it.start() }
-        var nearPeak = 0
+        val peaks = SidePeaks(SAMPLE_RATE)
         // The loudest sample of each side in the first second of audio (BabApps item 108): said once, in the
         // capture health line, so a report shows whether both sides were there from the start.
-        var firstSecNear = 0
-        var firstSecFar = 0
         var nextSnapshotFrames = SNAPSHOT_FRAMES
 
         val silence = ByteArray(CHUNK_BYTES)
@@ -446,27 +444,15 @@ internal class VoipCaptureSession(
                 if (pauseRequested.get() || suspended.get()) continue
                 val fMix = farAligner.align(n, f)
                 var o = 0
-                var farPeak = 0
-                var chunkNear = 0
                 for (i in 0 until CHUNK_BYTES step 2) {
                     stereo[o] = n[i]; stereo[o + 1] = n[i + 1]          // L = near
                     stereo[o + 2] = fMix[i]; stereo[o + 3] = fMix[i + 1] // R = far, lined up
-                    val fs = ((f[i].toInt() and 0xFF) or (f[i + 1].toInt() shl 8)).toShort().toInt()
-                    val fa = if (fs < 0) -fs else fs
-                    if (fa > farPeak) farPeak = fa
-                    val ns = ((n[i].toInt() and 0xFF) or (n[i + 1].toInt() shl 8)).toShort().toInt()
-                    val na = if (ns < 0) -ns else ns
-                    if (na > nearPeak) nearPeak = na
-                    if (na > chunkNear) chunkNear = na
                     o += 4
                 }
-                if (totalFrames < SAMPLE_RATE) {
-                    if (chunkNear > firstSecNear) firstSecNear = chunkNear
-                    if (farPeak > firstSecFar) firstSecFar = farPeak
-                }
+                peaks.accept(n, f, fMix, totalFrames)
                 // A silenced mix is EXACTLY zero, so any real signal clears the threshold easily; the
-                // margin only guards against dither.
-                if (!farPartyHeard && farPeak > FAR_SILENCE_THRESHOLD) farPartyHeard = true
+                // margin only guards against dither. Measured on the raw far samples, as always.
+                if (peaks.heard) farPartyHeard = true
                 // Mono for the encoder, so the whole bitrate goes to one channel — the same reasoning
                 // as the carrier path, where encoding stereo starved the far party.
                 // Before the downmix, which is the only moment the two directions still exist
@@ -499,12 +485,12 @@ internal class VoipCaptureSession(
                     nextSnapshotFrames += SNAPSHOT_FRAMES
                     // The peaks say whether a side was silent while the counters say it was late;
                     // an all-zero near side with no re-take is a silencing the re-take missed.
+                    val win = peaks.takeWindow()
                     AppLogger.i(
                         TAG,
                         ledger.snapshot(totalFrames, System.nanoTime() - startedNanos, qNear.size, qFar.size) +
-                            " peak near=$nearPeak far=$farPeak",
+                            " peak near=${win.near} far=${win.far} farActive=${win.farActivePercent}%",
                     )
-                    nearPeak = 0; farPeak = 0
                     // Once per call, at the first snapshot: what Android itself says about each record —
                     // silenced by the platform, and the device it is really routed to. A far side that reads
                     // pure zeros while "not silenced" and routed to the right submix is being zeroed below the
@@ -522,7 +508,7 @@ internal class VoipCaptureSession(
             drainEncoder(enc, mux, info, muxerStarted, drainToEos = true)
             AppLogger.i(TAG, "VoIP capture finished: ${totalFrames / SAMPLE_RATE}s, $substituted silence-filled chunks, farPartyHeard=$farPartyHeard")
             syncSummary = ledger.summary(totalFrames, System.nanoTime() - startedNanos) +
-                " firstSecondPeak near=$firstSecNear far=$firstSecFar"
+                " firstSecondPeak near=${peaks.firstSecondNear} far=${peaks.firstSecondFar}"
             AppLogger.i(TAG, syncSummary)
             FarAudibilityLine.atEnd(farPartyHeard, totalFrames, pauseSeen, framesAfterResume)?.let {
                 if (it.warn) AppLogger.w(TAG, it.text) else AppLogger.i(TAG, it.text)
