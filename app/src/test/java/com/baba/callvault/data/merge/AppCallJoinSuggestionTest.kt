@@ -214,4 +214,25 @@ class AppCallJoinSuggestionTest {
         assertEquals(listOf(partA to partB), merges)
         assertTrue(outcome is MergeService.Outcome.Merged)
     }
+
+    @Test
+    fun `a tap on Join is refused while a part has queued transcription, like the offer`() = runBlocking {
+        seedInterruptedCall()
+        TranscriptDatabase.get(context).transcriptDao().upsertTranscript(TranscriptEntry(partA, TranscriptState.QUEUED, modelId = "m"))
+
+        assertTrue(AppCallJoin.join(context, partA, partB) is MergeService.Outcome.Refused)
+        assertTrue(merges.isEmpty())
+    }
+
+    @Test
+    fun `a tap on Join is refused for a part with a parked run, and in Drive-only mode`() = runBlocking {
+        seedInterruptedCall()
+        TranscriptionParking.park(context, TranscriptionParking.Parked(partB, null, userRequested = false, service = null, afterCall = true))
+        assertTrue(AppCallJoin.join(context, partA, partB) is MergeService.Outcome.Refused)
+
+        TranscriptionParking.clear(context, "n:$partB")
+        prefs.setStorageTarget(StorageTarget.DRIVE)
+        assertTrue(AppCallJoin.join(context, partA, partB) is MergeService.Outcome.Refused)
+        assertTrue(merges.isEmpty())
+    }
 }

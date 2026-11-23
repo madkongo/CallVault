@@ -24,6 +24,7 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,6 +72,7 @@ object TranscriptionScheduler {
     private const val AFTER_CALL_BACKOFF_MINUTES = 1L
 
     private const val TAG = "CV:TranscriptionScheduler"
+    private const val WORK_QUERY_SECONDS = 5L
     private const val DAILY_PERIOD_HOURS = 24L
     private const val STATE_FILE = "cv_transcription_scheduler"
     private const val KEY_SIGNATURE = "signature"
@@ -373,7 +375,7 @@ object TranscriptionScheduler {
                 return@forEach
             }
             val states = runCatching {
-                workManager.getWorkInfosForUniqueWork(PARKED_WORK_PREFIX + parked.key).get().map { it.state }
+                workManager.getWorkInfosForUniqueWork(PARKED_WORK_PREFIX + parked.key).get(WORK_QUERY_SECONDS, TimeUnit.SECONDS).map { it.state }
             }.getOrDefault(emptyList())
             if (androidx.work.WorkInfo.State.RUNNING in states) return@forEach
             enqueueParked(context, parked)
@@ -395,7 +397,7 @@ object TranscriptionScheduler {
     suspend fun releaseParked(context: Context) {
         val app = context.applicationContext
         withContext(Dispatchers.IO) {
-            runCatching { releaseParkedNow(app) }
+            runCatchingSuspend { releaseParkedNow(app) }
                 .onFailure { AppLogger.w(TAG, "Could not re-queue the parked cloud runs: ${it.message}") }
         }
     }

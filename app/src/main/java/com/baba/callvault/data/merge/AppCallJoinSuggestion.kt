@@ -34,6 +34,7 @@ import com.baba.callvault.transcription.TranscriptionInFlight
 import com.baba.callvault.transcription.TranscriptionParking
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -190,8 +191,8 @@ object AppCallJoinSuggestion {
      * Which of [names] have transcription work of any kind: a queued or running transcript, a run in flight, a parked
      * run, or an after-call run in WorkManager that has not finished.
      */
-    private suspend fun namesWithTranscriptionWork(context: Context, names: List<String>): List<String> = withContext(Dispatchers.IO) {
-        val states = runCatching {
+    internal suspend fun namesWithTranscriptionWork(context: Context, names: List<String>): List<String> = withContext(Dispatchers.IO) {
+        val states = runCatchingSuspend {
             if (!TranscriptDatabase.exists(context)) emptyList()
             else with(TranscriptDatabase.get(context).transcriptDao()) {
                 displayNamesWithState(TranscriptState.QUEUED) + displayNamesWithState(TranscriptState.RUNNING)
@@ -216,7 +217,7 @@ object AppCallJoinSuggestion {
 class AppCallJoinSuggestionWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         if (AppCallJoinSuggestion.isBusy() && runAttemptCount < MAX_WAITS) return Result.retry()
-        runCatching { AppCallJoinSuggestion.run(applicationContext) }
+        runCatchingSuspend { AppCallJoinSuggestion.run(applicationContext) }
             .onFailure { DriveCopyJournal.record(applicationContext, "app-call join: the check failed: ${it.javaClass.simpleName}: ${it.message}") }
         return Result.success()
     }
@@ -244,8 +245,13 @@ object AppCallJoin {
         if (!present) return refuse(context, "a part is no longer in the catalog")
         if (AfterCallDecisions.pendingNames(context).let { first in it || then in it }) return refuse(context, "a part is waiting for its keep-or-delete answer")
         if (TranscriptionInFlight.isAmong(listOf(first, then))) return refuse(context, "a part is being transcribed")
+        // The same checks as the offer, at the moment of the tap: the offer may be hours old.
+        if (AppPreferences(context).getStorageTarget() == StorageTarget.DRIVE) return refuse(context, "Drive-only storage, an un-merge could not download the parts")
+        if (AppCallJoinSuggestion.namesWithTranscriptionWork(context, listOf(first, then)).isNotEmpty()) {
+            return refuse(context, "transcription work is queued, running or parked for a part")
+        }
         DriveCopyJournal.record(context, "app-call join: the user tapped Join for ${first.take(NAME_CHARS)} + ${then.take(NAME_CHARS)}")
-        val outcome = runCatching { merger(context, first, then) }
+        val outcome = runCatchingSuspend { merger(context, first, then) }
             .getOrElse { MergeService.Outcome.Failed("${it.javaClass.simpleName}: ${it.message}") }
         DriveCopyJournal.record(context, "app-call join: result ${outcome.javaClass.simpleName}")
         return outcome
