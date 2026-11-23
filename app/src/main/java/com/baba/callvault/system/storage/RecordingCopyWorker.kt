@@ -142,7 +142,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         }
         if (driveSize == 0L) {
             // A 0-byte Drive document is what an upload still settling, or an interrupted one, looks like (quirk Q47). It is
-            // never replaced here (deleting it lost recordings), so say so always-on instead of letting it pass as a copy.
+            // not replaced here (deleting it lost recordings); SafHelper replaces one only after a day and a whole new copy (EmptyDriveCopyPolicy). Say so always-on instead of letting it pass as a copy.
             val line = "'$name': Drive copy reads 0 bytes; not treated as a verified copy, the device copy is kept (after the call)"
             AppLogger.w(TAG, line)
             DriveCopyJournal.record(applicationContext, line)

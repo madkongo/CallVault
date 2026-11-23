@@ -52,4 +52,12 @@ object EmptyDriveCopyPolicy {
         existingSizeNow > 0L -> Swap.KEEP_EXISTING
         else -> Swap.PUBLISH
     }
+
+    /**
+     * A staging document left by an earlier attempt (its rename failed after the empty document was removed) holds the
+     * whole recording: publish it instead of uploading again. Only when no document has the final name and its size is
+     * exactly the source's.
+     */
+    fun canPublishLeftover(stagedSize: Long, sourceSize: Long, finalNameExists: Boolean): Boolean =
+        !finalNameExists && sourceSize > 0L && stagedSize == sourceSize
 }

@@ -74,4 +74,12 @@ class EmptyDriveCopyPolicyTest {
         assertEquals(Swap.DISCARD_STAGED, EmptyDriveCopyPolicy.swapDecision(0L, 4_999L, 5_000L))
         assertEquals(Swap.DISCARD_STAGED, EmptyDriveCopyPolicy.swapDecision(0L, 0L, 5_000L))
     }
+
+    @Test
+    fun `a whole staged copy left by a failed publish is published, not uploaded again`() {
+        assertTrue(EmptyDriveCopyPolicy.canPublishLeftover(stagedSize = 5_000L, sourceSize = 5_000L, finalNameExists = false))
+        assertFalse("a final copy exists", EmptyDriveCopyPolicy.canPublishLeftover(5_000L, 5_000L, finalNameExists = true))
+        assertFalse("not whole", EmptyDriveCopyPolicy.canPublishLeftover(4_999L, 5_000L, finalNameExists = false))
+        assertFalse("unknown source", EmptyDriveCopyPolicy.canPublishLeftover(0L, 0L, finalNameExists = false))
+    }
 }
