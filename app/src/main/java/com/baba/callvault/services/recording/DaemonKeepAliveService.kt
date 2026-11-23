@@ -37,6 +37,7 @@ import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.OfflineRecording
 import com.baba.callvault.integrations.adb.UsbDebuggingRestorer
 import com.baba.callvault.integrations.adb.ShellReadNeed
 import com.baba.callvault.integrations.adb.UsbDebuggingShellRead
@@ -177,6 +178,8 @@ class DaemonKeepAliveService : Service() {
             if (alive && usesAdb()) syncShellUsbRead()
             if (usesAdb()) timelineSnapshot(alive, "tick")
             healSharedNotice()
+            // A disarm that waited for a call (audit #15); a cheap flag read when nothing is pending. Looks for no call itself.
+            OfflineRecording.runPendingDisarmAsync(applicationContext, "keep-alive tick")
             // The recording folder, at most every few minutes and on its own thread (review C98): a folder deleted
             // between calls turns Home red and raises the alert before the next call, not after it.
             // Rides this existing tick (no timer of its own) and skips while a call is up (review 2026-11-20).
@@ -864,6 +867,8 @@ class DaemonKeepAliveService : Service() {
             }
             watchdogHandler.removeCallbacks(healSharedNoticeRunnable)
             watchdogHandler.postDelayed(healSharedNoticeRunnable, SHARED_NOTICE_HEAL_DELAY_MS)
+            // The call is over: close an off-Wi-Fi listener that was left open when the setting went off during it (audit #15).
+            OfflineRecording.runPendingDisarmAsync(applicationContext, "call ended")
         }
         // The Record button on the "Ask me" prompt. Handled after startForeground above, so the
         // service is always in a legal foreground state before any work begins.
