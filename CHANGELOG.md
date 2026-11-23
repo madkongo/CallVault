@@ -53,6 +53,25 @@ All notable changes to CallVault are documented here. The format is based on
   fingerprints; transcripts and notes live in another database and are not touched. Do not downgrade over a build that
   has merged calls. -->
 
+- **Resilient recording: a mid-call rebuild that comes back with another channel count or sample rate no longer garbles the
+  rest of the call.** The rebuilt capture is converted to the first capture's shape (mono is doubled, stereo averaged, the
+  rate resampled), so the call stays in one file at the right speed. Before, the rest of the call played at double or half speed.
+  <!-- 🧪 VERIFYING (review C117): unit-tested converter, resampler and non-blocking pipe writer; never run on a phone with a forced route change. -->
+- **Resilient recording: more than three route changes in a long call no longer end the recording.** The rebuild budget
+  now counts quick failures in a row, not rebuilds over the whole call (a capture that ran 30 s or more gives them back),
+  and the capture pipe is closed once, not twice.
+  <!-- 🧪 VERIFYING (review C116): pure decision unit-tested; the native drain was not changed and was not run on a phone. -->
+- **Resilient recording: a recording whose encoder is slow to finish is no longer published without its end.** If the
+  encoder is still writing when the call ends, the call end does not wait; the file is finished in the background (up to
+  60 s) while the app stays up with a quiet "Saving…" notice, then saved with the usual name, after-call question and
+  routing. If the encoder never finishes and the file does not open, the call counts as failed with a specific notice
+  (all 17 languages) and the raw audio is kept, never deleted. A hang-up that drops the capture is no longer reported as
+  "stopped early".
+  <!-- 🧪 VERIFYING (review C110): unit-tested; the slow-encoder case was not reproduced on a phone. -->
+- **Resilient recording that ends early mid-call is no longer shown as recording or counted Verified, and a normal
+  hang-up is not mistaken for one.** The notification and the call's outcome say it stopped early (new message in all 17
+  languages), and the call is counted as a failed recording, not a verified one.
+  <!-- 🧪 VERIFYING (review C33 engine half): unit-tested hand-over and the hang-up race; not seen on a phone. -->
 - **Summaries no longer show stray fragments such as "decisions]: [" as a bullet.** A small model could write a piece
   of the summary's own structure into a list (seen in Persian). Such items are now dropped when the summary is read;
   ordinary sentences that mention "decisions" stay.

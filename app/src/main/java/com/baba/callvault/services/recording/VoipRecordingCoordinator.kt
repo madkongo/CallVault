@@ -30,6 +30,7 @@ import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.server.CaptureRecoveryLog
 import com.baba.callvault.server.DaemonSessionOwnership
 import com.baba.callvault.server.DaemonStereo
+import com.baba.callvault.server.MicMuteWatch
 import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.MicYield
 import com.baba.callvault.server.RecorderConnection
@@ -120,6 +121,9 @@ object VoipRecordingCoordinator {
 
     /** The running recording was started from the call-voice audio, not the mode (BabApps item 108). */
     @Volatile private var startedViaNormalMode = false
+
+    /** "Start when they answer" was on for a normal-mode call that therefore could not be held (audit #8). */
+    @Volatile private var normalModeAnswerWanted = false
 
     /** True while a VoIP recording is running, so the UI can say so. */
     val isRecording: Boolean get() = recording
@@ -405,6 +409,7 @@ object VoipRecordingCoordinator {
             }
         }
         startedViaNormalMode = viaNormalMode
+        normalModeAnswerWanted = viaNormalMode && callPackage != null && prefs.isRecordFromAnswerEnabled()
         pending = saf
         // The rescue must never take this file for an abandoned one while the call goes on (C12): a pause stops
         // its writes, and a LINE call (item 108) shows no call mode. Released when the call's end is done with it.
@@ -1100,6 +1105,7 @@ object VoipRecordingCoordinator {
     ) {
         recording = false
         // A next recording of the same app moments from now is this call split, not a new outgoing one (C20).
+        val callPkg = currentCallPackage
         currentCallPackage?.let { VoipRingMemory.noteRecordingEnded(it, android.os.SystemClock.elapsedRealtime()) }
         currentCallPackage = null
         val saf = pending
@@ -1191,6 +1197,9 @@ object VoipRecordingCoordinator {
                 // both sides, also goes to the always-on file.
                 if (startedViaNormalMode) CallEndLog.record(context, "normal-mode app call capture health: $it")
             }
+        val wasNormalMode = startedViaNormalMode
+        val answerWaitedOnNormalMode = normalModeAnswerWanted
+        normalModeAnswerWanted = false
         startedViaNormalMode = false
         // Review N30: the call app's own capture was found silenced right after our mic re-take. Always-on, with the
         // evidence (which client, when, how long the check took, and whether we yielded). Only the default-off yield
@@ -1206,6 +1215,10 @@ object VoipRecordingCoordinator {
             }
         }
 
+        // Audit #3: the stale-mute verdicts and the mid-call mute note ride on the capture health, which only reaches the
+        // debug-gated log; copied to the always-on one so a field report shows them.
+        MicMuteWatch.verdictLinesIn(captureHealth).forEach { CallEndLog.record(context, "app call mic mute: $it") }
+
         // A recording where the far party was never audible is one-sided. Say so now rather than let it
         // be discovered weeks later — the app may have opted out of capture, or this OEM build may not
         // attach calls to our mix; from here the two are indistinguishable.
@@ -1218,6 +1231,12 @@ object VoipRecordingCoordinator {
             startHostIsCurrent = VoipDaemonContinuity.hostIsStartHost(startWatch, RecorderConnection.service?.asBinder()),
             wallRecordedMs = wallRecordedMs,
             readFarHeard = { runCatching { RecorderConnection.service?.voipFarPartyHeard() }.getOrNull() },
+            // Only asked after a death: the staged file's own length (audit #6), null when it cannot be read.
+            readEncodedMs = {
+                saf?.stagingFile?.takeIf { it.exists() && it.length() > 0L }?.let { f ->
+                    runCatching { com.baba.callvault.transcription.AudioDecoder.durationMs(context, android.net.Uri.fromFile(f)) }.getOrNull()
+                }
+            },
         )   // no service, or an error: assume fine; never cry wolf
         val farHeard = verdict.farHeard
         val daemonDied = verdict.daemonDied
@@ -1225,7 +1244,7 @@ object VoipRecordingCoordinator {
         if (daemonDied) {
             CallEndLog.record(
                 context,
-                VoipDaemonContinuity.deathLine(verdict.diedAfterStartMs, wallRecordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length()),
+                VoipDaemonContinuity.deathLine(verdict.diedAfterStartMs, wallRecordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length(), verdict.encodedMs),
             )
             AppLogger.w(TAG, "The recorder died during the app call; the recording stopped early")
             runCatching {
@@ -1233,11 +1252,51 @@ object VoipRecordingCoordinator {
                     .showErrorNotification(LocalizedContext.of(context).getString(R.string.voip_recorder_died_warning))
             }.onFailure { AppLogger.w(TAG, "Could not tell the user the recorder closed during the app call: ${it.message}") }
         }
+        if (!daemonDied && startWatch?.diedAtMs() != null) {
+            CallEndLog.record(
+                context,
+                "app call: a recorder death was noted, but it is not a stopped-early recording (encoded=${verdict.encodedMs ?: "unmeasured"} ms, " +
+                    "recorded(wall)=${wallRecordedMs} ms); not labelled stopped early",
+            )
+        }
         // A capture that never started wrote nothing, and "the far party was not heard" is then trivially
         // true — which used to blame the other app ("it blocks capture") for our own failure to open the
         // microphone (vivo, 2026-09-28). Nothing recorded is reported as that, below; not as one-sided.
         val wroteAnything = saf?.stagingFile?.let { it.exists() && it.length() > 0L } ?: true
-        when (VoipAnswerHold.endDiscardReason(unanswered, wroteAnything, recordedMs, farHeard)) {
+        // Audit #8: a normal-mode call cannot be held for the answer, so its ringback was recorded. At the end it is
+        // thrown away as unanswered only on the full evidence in [VoipAnswerHold.neverAnsweredNormalMode].
+        val nearSpeechMs = VoipAnswerHold.nearSpeechMsIn(captureHealth)
+        val farProofStore = FarCaptureProof.prefsStore(context)
+        val neverAnsweredNormal = wroteAnything && VoipAnswerHold.neverAnsweredNormalMode(
+            settingOn = answerWaitedOnNormalMode, viaNormalMode = wasNormalMode, answerSeen = answeredByRing.get(), farHeard = farHeard,
+            daemonDied = daemonDied, captureNormal = CaptureRecoveryLog.callEndLine(diagnostics) == null, recordedMs = recordedMs,
+            nearSpeechMs = nearSpeechMs, farProven = callPkg?.let { FarCaptureProof.isProven(farProofStore, it) } == true,
+        )
+        if (answerWaitedOnNormalMode && wasNormalMode) {
+            CallEndLog.record(
+                context,
+                "normal-mode app call answer check: answerSeen=${answeredByRing.get()} farHeard=$farHeard daemonDied=$daemonDied " +
+                    "captureRecovered=${CaptureRecoveryLog.callEndLine(diagnostics) != null} recorded=${recordedMs ?: "?"} ms nearSpeech=${nearSpeechMs ?: "?"} ms -> " +
+                    when {
+                    neverAnsweredNormal -> "never answered, discarded like an unanswered call"
+                    !farHeard && !answeredByRing.get() && (nearSpeechMs ?: 0L) >= VoipAnswerHold.NEAR_SPEECH_KEEP_MS -> "answer not seen but you spoke, kept"
+                    else -> "kept"
+                },
+            )
+        }
+        // What this call proves for the next one: a normal-mode call whose far side the start host measured and heard.
+        val proofChange = FarCaptureProof.noteCallEnded(
+            farProofStore, callPkg, wasNormalMode, verdict.farMeasured, farHeard,
+            nearSpoke = (nearSpeechMs ?: 0L) >= VoipAnswerHold.NEAR_SPEECH_KEEP_MS,
+        )
+        if (proofChange != FarCaptureProof.Change.NONE) {
+            CallEndLog.record(
+                context,
+                "normal-mode app call far-capture proof for ${callPkg ?: "?"}: ${proofChange.name.lowercase()} " +
+                    "(farHeard=$farHeard nearSpeech=${nearSpeechMs ?: "?"} ms)",
+            )
+        }
+        when (VoipAnswerHold.endDiscardReason(unanswered || neverAnsweredNormal, wroteAnything, recordedMs, farHeard)) {
             // Ending while still held means nobody picked up (N17: asked before the short-stub check, which a held
             // call's stopped clock always matches, and before any one-sided warning about a call nobody answered).
             VoipOutcome.Reason.UNANSWERED -> {

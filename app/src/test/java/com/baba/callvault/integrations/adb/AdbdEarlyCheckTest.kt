@@ -1,0 +1,108 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.integrations.adb
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Audit #4 (a17transport): a stuck adbd is noticed and recovered within seconds of an event, before a call needs it. */
+class AdbdEarlyCheckTest {
+
+    @Test
+    fun `an early check runs only where the ADB transport is in use, recording is on and the recorder is down`() {
+        assertTrue(AdbdEarlyCheckPolicy.shouldRun(usesAdb = true, recordingSwitchedOff = false, recorderAlive = false))
+        assertFalse(AdbdEarlyCheckPolicy.shouldRun(usesAdb = false, recordingSwitchedOff = false, recorderAlive = false))
+        assertFalse(AdbdEarlyCheckPolicy.shouldRun(usesAdb = true, recordingSwitchedOff = true, recorderAlive = false))
+        assertFalse("a live recorder proves adbd is up", AdbdEarlyCheckPolicy.shouldRun(usesAdb = true, recordingSwitchedOff = false, recorderAlive = true))
+    }
+
+    @Test
+    fun `a first stopped sighting is confirmed by a second look, a running or twice-seen one is not`() {
+        val first = AdbdStoppedStreak(checks = 1, stoppedForMs = 0)
+        assertTrue(AdbdEarlyCheckPolicy.needsConfirmingLook(AdbdState.STOPPED, first))
+        assertFalse(AdbdEarlyCheckPolicy.needsConfirmingLook(AdbdState.STOPPED, AdbdStoppedStreak(2, 12_000)))
+        assertFalse(AdbdEarlyCheckPolicy.needsConfirmingLook(AdbdState.RUNNING, AdbdStoppedStreak(0, 0)))
+        assertFalse(AdbdEarlyCheckPolicy.needsConfirmingLook(AdbdState.UNKNOWN, AdbdStoppedStreak(0, 0)))
+    }
+
+    @Test
+    fun `the confirming look lands after the stop counts as stuck`() {
+        assertTrue(AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS > AdbdRevivalPolicy.STUCK_AFTER_MS)
+        assertTrue(AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS >= AdbdStoppedTracker.MIN_GAP_MS)
+    }
+
+    @Test
+    fun `events that arrive together are one check`() {
+        val gate = AdbdEarlyCheckPolicy.Gate()
+        assertTrue(gate.admit(1_000L))
+        assertFalse(gate.admit(1_000L + AdbdEarlyCheckPolicy.MIN_GAP_MS - 1))
+        assertTrue(gate.admit(1_000L + AdbdEarlyCheckPolicy.MIN_GAP_MS))
+    }
+
+    @Test
+    fun `two stopped looks 10 s apart with both switches on are a stuck adbd that is cycled`() {
+        // Evidence is strong: USB on, WD on, adbd stopped on two spaced looks. It no longer waits 30 s.
+        assertEquals(10_000L, AdbdRevivalPolicy.STUCK_AFTER_MS)
+        assertEquals(
+            AdbdRevival.CYCLE_WIRELESS_DEBUGGING,
+            AdbdRevivalPolicy.decide(AdbdState.STOPPED, true, true, WifiState.CONNECTED, true, stoppedStreak = AdbdStoppedStreak(2, 10_000)),
+        )
+        assertEquals(
+            AdbdRevival.NOTHING,
+            AdbdRevivalPolicy.decide(AdbdState.STOPPED, true, true, WifiState.CONNECTED, true, stoppedStreak = AdbdStoppedStreak(2, 9_999)),
+        )
+    }
+
+    private val svc: String = listOf(
+        "src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
+        "app/src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
+    ).map(::File).first { it.exists() }.readText()
+
+    @Test
+    fun `screen on, USB state, Wi-Fi join and a recorder death each ask for an early check`() {
+        val screen = svc.substring(svc.indexOf("private val screenReceiver"), svc.indexOf("private fun restartObservationWindow"))
+        assertTrue(screen.contains("AdbdEarlyCheckTrigger.SCREEN_ON"))
+        assertTrue(screen.contains("AdbdEarlyCheckTrigger.USB_STATE_CHANGED"))
+        val wifi = svc.substring(svc.indexOf("private val wifiJoinCallback"), svc.indexOf("private val relaunchAfterWifiJoin"))
+        assertTrue(wifi.contains("AdbdEarlyCheckTrigger.WIFI_JOINED"))
+        val died = svc.substring(svc.indexOf("private fun onDaemonDiedImmediate"), svc.indexOf("private fun readUsbDefaultIfStillUnknown"))
+        assertTrue(died.contains("AdbdEarlyCheckTrigger.RECORDER_DIED"))
+        assertTrue(svc.contains("android.hardware.usb.action.USB_STATE"))
+    }
+
+    @Test
+    fun `the early check is gated, logged, revives through the guarded path and confirms once`() {
+        val fn = svc.substring(svc.indexOf("private fun requestEarlyAdbdCheck("))
+        val body = fn.take(4500)
+        assertTrue(body.contains("AdbdEarlyCheckPolicy.shouldRun("))
+        assertTrue(body.contains("earlyAdbdGate.admit("))
+        assertTrue(body.contains("TransportTimeline.event("))
+        assertTrue(body.contains("AdbShell.reviveAdbdIfStopped("))
+        assertTrue(body.contains("AdbdEarlyCheckPolicy.needsConfirmingLook("))
+        assertTrue(body.contains("AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS"))
+    }
+
+    @Test
+    fun `an early check never writes Wireless debugging on while a refusal stands`() {
+        assertFalse(AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb = true, refusalStands = true))
+        assertTrue(AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb = true, refusalStands = false))
+        assertFalse(AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb = false, refusalStands = false))
+        val body = svc.substring(svc.indexOf("private fun requestEarlyAdbdCheck(")).take(4500)
+        assertTrue(body.contains("refusalLatch.blocks("))
+        assertTrue(body.contains("mayEnable = AdbdEarlyCheckPolicy.mayEnableWirelessDebugging("))
+    }
+
+    @Test
+    fun `the settle step uses the one immutable off moment`() {
+        assertFalse(svc.contains("pendingOffAtMs"))
+    }
+}

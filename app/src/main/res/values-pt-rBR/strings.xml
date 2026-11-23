@@ -328,6 +328,8 @@
     <string name="playback_unstar">Remover marcação</string>
     <string name="recording_error_capture_never_started">A gravação não começou — tente outro formato de áudio nas Configurações</string>
     <string name="recording_error_daemon_died">O serviço de gravação parou — esta chamada NÃO está sendo gravada. Verifique se as Opções do desenvolvedor e a Depuração sem fio estão ativadas.</string>
+    <string name="recording_error_late_finish_failed">Não foi possível concluir a gravação desta chamada. O áudio bruto foi mantido.</string>
+    <string name="recording_error_handoff_ended">A gravação desta chamada parou antes da hora e o restante não está sendo gravado. A parte gravada até agora foi mantida.</string>
     <string name="recording_error_drive_copy_failed">Não foi possível copiar uma gravação para a sua pasta na nuvem. Ela continua salva neste dispositivo — confira a pasta nas Configurações.</string>
     <string name="recording_error_empty_file">A gravação está vazia — nenhum áudio foi capturado porque o serviço de gravação não estava em execução. Verifique se as Opções do desenvolvedor e a Depuração sem fio estão ativadas.</string>
     <string name="recording_error_empty_file_shizuku">A gravação está vazia — nenhum áudio foi capturado. Abra o Shizuku e verifique se ainda está em execução; ele para sempre que o telefone reinicia.</string>
@@ -860,7 +862,7 @@
     <string name="voip_missed_capture_failed">Uma chamada de aplicativo não foi gravada — o gravador não conseguiu abrir o áudio da chamada neste telefone. Se acontecer de novo, compartilhe um relatório de depuração nas Configurações.</string>
     <string name="voip_one_sided_warning">Só o seu lado dessa chamada de app foi gravado — o outro app não permite que o áudio da chamada dele seja capturado.</string>
     <string name="voip_recorder_died_warning">O gravador foi encerrado durante essa chamada de app, então a gravação parou antes da hora. A parte gravada até então foi mantida.</string>
-    <string name="voip_mic_yielded_warning">This app call couldn\'t be recorded without muting you, so recording stopped. The audio saved so far is kept.</string>
+    <string name="voip_mic_yielded_warning">Não foi possível gravar esta chamada de aplicativo sem silenciar você, então a gravação parou. O áudio salvo até agora foi mantido.</string>
     <string name="voip_one_sided_warning_vivo">Somente o seu lado dessa chamada por app foi gravado. No vivo, abra o app Gravador → Gravação de chamadas em apps e ative-a (com Início automático) para gravar também a outra pessoa.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Somente o seu lado dessa chamada por app foi gravado. Este celular vivo impede que apps gravem a outra pessoa em chamadas por app, e o app Gravador dele não tem nenhuma opção para permitir isso. Chamadas telefônicas normais continuam sendo gravadas dos dois lados.</string>
     <string name="voip_prompt_text">Toque em Gravar para gravar esta chamada.</string>
@@ -967,7 +969,7 @@
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Uma chamada está sendo gravada agora. Ativar isto reinicia o serviço de depuração do Android e encerraria a chamada. Tente novamente depois da chamada.</string>
-    <string name="offline_left_open_recording">Uma chamada está sendo gravada, então a conexão fora do Wi-Fi continua aberta até a chamada terminar e você ativar esta opção e depois desativá-la de novo, ou reiniciar o telefone. Todo o resto está desativado.</string>
+    <string name="offline_left_open_recording">Uma chamada está sendo gravada, então a conexão fora do Wi-Fi continua aberta até a chamada terminar. Depois, o CallVault a fecha sozinho. Todo o resto está desativado.</string>
     <!-- batch B22: English fallback, pending translation -->
     <string name="permission_battery_hint_xiaomi">Battery exemption set. On this App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
     <string name="permission_battery_hint_samsung">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
@@ -1012,4 +1014,8 @@
     <string name="transcription_sim_info">Após cada chamada, transcrever todos os SIMs ou um SIM. O resto pode ser transcrito na lista. Isso nunca apaga uma gravação.</string>
     <string name="transcription_sim_label">Transcrever automaticamente</string>
     <string name="sim_choice_unavailable">SIM salvo (não está neste telefone)</string>
+    <string name="notif_wd_off_ask_title">A depuração sem fio foi desativada</string>
+    <string name="notif_wd_off_ask_text">Foi você? Enquanto estiver desativada, as chamadas podem não ser gravadas.</string>
+    <string name="notif_wd_off_ask_yes">Sim, manter desativada</string>
+    <string name="notif_wd_off_ask_no">Não, ativar de novo</string>
 </resources>

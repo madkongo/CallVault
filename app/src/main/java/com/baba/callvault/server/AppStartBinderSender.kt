@@ -159,10 +159,12 @@ internal object AppStartBinderSender {
                 episodeDetail.unsupported(extras.filter { it.absent() }.map { it.name })
                 extras.filter { it.absent() }.forEach { AppLogger.i(TAG, "Call signal '${it.name}' is not available on this ROM; the episode count does not use it") }
                 var unreadable = emptyList<String>()
+                var playbackUp = false
                 val s = CallEpisodeSampler(
                     read = {
                         val mode = audio.mode()
                         val playback = audio.voiceCommPlaybackActive()
+                        playbackUp = playback == true
                         val reading = CallSignals.read(extras)
                         unreadable = listOfNotNull("audio mode".takeIf { mode == null }, "voice-communication playback".takeIf { playback == null }) + reading.unreadable
                         CallEpisodeSampler.combine(mode?.let(OrphanSelfStop::isCallAudioMode), playback, reading.values)
@@ -174,6 +176,8 @@ internal object AppStartBinderSender {
                     now = android.os.SystemClock::elapsedRealtime,
                     log = { AppLogger.i(TAG, it) },
                     detail = episodeDetail,
+                    // The call-voice player (VOICE_COMMUNICATION) is what the ring dip policy treats as the answer.
+                    answerSign = { playbackUp },
                 )
                 while (s.tick()) runCatching { Thread.sleep(EPISODE_TICK_MS) }
             }, "cv-call-episodes")

@@ -21,6 +21,14 @@ class SidePeaks(private val firstSecondFrames: Int) {
     var firstSecondFar: Int = 0
         private set
 
+    /** Milliseconds of near-side audio above [NEAR_SPEECH_PEAK] over the whole call: did the user talk. */
+    val nearSpeechMs: Long get() = nearSpeechFrames * 1000L / firstSecondFrames.coerceAtLeast(1)
+    private var nearSpeechFrames = 0L
+
+    companion object {
+        const val NEAR_SPEECH_PEAK = 600
+    }
+
     private var windowNear = 0
     private var windowFar = 0
     private var chunks = 0
@@ -33,6 +41,7 @@ class SidePeaks(private val firstSecondFrames: Int) {
         if (nearPeak > windowNear) windowNear = nearPeak
         if (farMixPeak > windowFar) windowFar = farMixPeak
         chunks++
+        if (nearPeak > NEAR_SPEECH_PEAK) nearSpeechFrames += near.size / 2
         if (farMixPeak > CaptureSilence.SILENCE_PEAK) activeChunks++
         if (atFrame < firstSecondFrames) {
             if (nearPeak > firstSecondNear) firstSecondNear = nearPeak

@@ -30,6 +30,8 @@ class NearCaptureTest {
     private var silenced: Boolean? = false
     private val lines = ArrayList<String>()
     private var swaps = 0
+    private var callAppLive: Boolean? = null
+    private var callAppLiveReads = 0
 
     private val slot = RecordSlot<Rec> { it.release() }
     private val quiet = QuietMicStreak(15)
@@ -42,7 +44,7 @@ class NearCaptureTest {
     private fun open(@Suppress("UNUSED_PARAMETER") old: Rec): Rec? { opened++; onOpen(); return Rec(live) }
 
     private fun chunk(rec: Rec, atMs: Long, allZero: Boolean = true, paused: Boolean = false) =
-        near.onChunk(rec, allZero, paused, atMs, { silenced }, ::open, { swaps++ })
+        near.onChunk(rec, allZero, paused, atMs, { silenced }, ::open, { swaps++ }, { callAppLiveReads++; callAppLive })
 
     private fun feedZero(rec: Rec, from: Long, count: Int): List<NearCapture.Result<Rec>> =
         (0 until count).map { chunk(rec, from + it * 20L) }
@@ -180,5 +182,98 @@ class NearCaptureTest {
         fail = false
         val second = (0 until 15).map { flaky.onChunk(rec, true, false, 1_000L + it * 20, { false }, { Rec(live) }, { swaps++ }) }
         assertEquals(1, second.count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    // Audit #3 (stale mute): a mute that was already on when the capture began and never changed is not the user's;
+    // when the call app's own capture is live (not silenced) we are the one that is dead, so the mic is re-taken.
+
+    private fun startMutedAtBegin(): Rec {
+        muteState = true
+        val r = start()
+        muteWatch.sample(0)
+        return r
+    }
+
+    @Test
+    fun `a stale mute with the call app capturing is re-taken and the verdict is logged`() {
+        val rec = startMutedAtBegin(); callAppLive = true
+        assertEquals(1, feedZero(rec, 100, 15).count { it.kind == NearCapture.Kind.RETOOK })
+        assertTrue(muteWatch.diagnostics(0).contains("stale"))
+    }
+
+    @Test
+    fun `a stale mute with the call app not capturing is the user's and is left alone`() {
+        val rec = startMutedAtBegin(); callAppLive = false
+        assertEquals(0, feedZero(rec, 100, 60).count { it.kind == NearCapture.Kind.RETOOK })
+        assertTrue(muteWatch.diagnostics(0).contains("no re-take"))
+    }
+
+    @Test
+    fun `an unknown call app state never re-takes under a mute`() {
+        val rec = startMutedAtBegin(); callAppLive = null
+        assertEquals(0, feedZero(rec, 100, 60).count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    @Test
+    fun `a mute pressed during the call is the user's, never re-taken, and the case that could be stale is logged`() {
+        val rec = start(); muteState = false
+        muteWatch.sample(0)                    // the capture's own start sample, as in the session
+        chunk(rec, 100, allZero = false)
+        muteState = true; callAppLive = true
+        assertEquals(0, feedZero(rec, 2_000, 300).count { it.kind == NearCapture.Kind.RETOOK })
+        val diag = muteWatch.diagnostics(0)
+        assertTrue(diag, diag.contains("mute began during the call"))
+        assertTrue(diag, diag.contains("call app capturing"))
+    }
+
+    @Test
+    fun `the mid-call case is logged once however long the mute lasts`() {
+        val rec = start(); muteState = false
+        muteWatch.sample(0)
+        chunk(rec, 100, allZero = false)
+        muteState = true; callAppLive = true
+        feedZero(rec, 2_000, 600)
+        assertEquals(1, muteWatch.diagnostics(0).lines().count { it.contains("mute began during the call") })
+    }
+
+    @Test
+    fun `stale-mute rescues are bounded per call`() {
+        val rec = startMutedAtBegin(); callAppLive = true
+        val results = feedZero(rec, 100, 15 * 10)
+        assertEquals(NearCapture.MAX_STALE_RESCUES, results.count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    @Test
+    fun `Android saying the record is silenced still rescues a real mute spell as before`() {
+        val rec = start(); muteState = false
+        muteWatch.sample(0)
+        chunk(rec, 100, allZero = false)
+        muteState = true; silenced = true
+        assertEquals(1, feedZero(rec, 2_000, 15).count { it.kind == NearCapture.Kind.RETOOK })
+    }
+
+    @Test
+    fun `a definite answer is asked once per mute spell`() {
+        val rec = start(); muteState = false
+        muteWatch.sample(0)
+        chunk(rec, 100, allZero = false)
+        muteState = true; callAppLive = true
+        feedZero(rec, 2_000, 600)
+        assertEquals(1, callAppLiveReads)
+        muteState = false
+        feedZero(rec, 20_000, 20)
+        muteState = true
+        feedZero(rec, 30_000, 600)
+        assertEquals("a new spell asks again", 2, callAppLiveReads)
+    }
+
+    @Test
+    fun `an unknown answer keeps asking until it is known`() {
+        val rec = start(); muteState = false
+        muteWatch.sample(0)
+        chunk(rec, 100, allZero = false)
+        muteState = true; callAppLive = null
+        feedZero(rec, 2_000, 150)
+        assertEquals(true, callAppLiveReads > 1)
     }
 }

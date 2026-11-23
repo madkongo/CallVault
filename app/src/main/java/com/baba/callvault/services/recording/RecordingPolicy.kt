@@ -136,4 +136,26 @@ internal object RecordingPolicy {
         managedCallUp: Boolean,
         modeIsInCommunication: Boolean,
     ): Boolean = !voipEnabled && telecomReadable && !managedCallUp && modeIsInCommunication
+
+    /**
+     * Audit #9 (N29): the end of a phone-call recording that was started for a call named self-managed
+     * ([startsForSelfManagedCall]). The recording always starts (a real carrier call is never lost on a wrong Telecom
+     * answer); when the silence check then says nothing was heard, it is thrown away quietly, with no "silent call"
+     * notice: it was Meet or Slack, not a call to record. Anything heard keeps it. A lost recorder is its own failure
+     * (it has its own message) and is left to that path.
+     */
+    fun discardsSilentSelfManagedCall(
+        selfManagedStart: Boolean,
+        silence: com.baba.callvault.server.CaptureSilence.Verdict,
+        daemonLost: Boolean,
+        carrierRow: SelfManagedCallLogCheck.Row,
+    ): Boolean = isSilentSelfManagedCandidate(selfManagedStart, silence, daemonLost) &&
+        carrierRow == SelfManagedCallLogCheck.Row.ABSENT
+
+    /** The first half of [discardsSilentSelfManagedCall]: what must hold before the call log is even asked. */
+    fun isSilentSelfManagedCandidate(
+        selfManagedStart: Boolean,
+        silence: com.baba.callvault.server.CaptureSilence.Verdict,
+        daemonLost: Boolean,
+    ): Boolean = selfManagedStart && !daemonLost && silence == com.baba.callvault.server.CaptureSilence.Verdict.NOTHING_HEARD
 }

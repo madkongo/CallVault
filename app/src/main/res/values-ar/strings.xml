@@ -363,6 +363,8 @@
     <string name="playback_unstar">إزالة النجمة</string>
     <string name="recording_error_capture_never_started">لم يبدأ التسجيل؛ حاول تنسيق صوت مختلف في الإعدادات</string>
     <string name="recording_error_daemon_died">توقف ديمون التسجيل في الخلفية: لم يتم تسجيل هذه المكالمة. تحقق من استمرار تفعيل خيارات المطور وتصحيح الأخطاء اللاسلكي.</string>
+    <string name="recording_error_late_finish_failed">تعذّر إنهاء تسجيل هذه المكالمة. حُفظ الصوت الخام.</string>
+    <string name="recording_error_handoff_ended">توقف تسجيل هذه المكالمة مبكرًا، ولا يتم تسجيل بقيتها. حُفظ الجزء الذي سُجّل حتى الآن.</string>
     <string name="recording_error_drive_copy_failed">تعذر نسخ تسجيل إلى مجلدك السحابي. لا يزال محفوظًا على هذا الجهاز. تحقق من المجلد في الإعدادات.</string>
     <string name="recording_error_empty_file">التسجيل فارغ: لم يتم التقاط الصوت لأن ديمون التسجيل الخلفي لم يكن قيد التشغيل. تحقق من تفعيل خيارات المطور وتصحيح الأخطاء اللاسلكي.</string>
     <string name="recording_error_empty_file_shizuku">التسجيل فارغ: لم يتم التقاط أي صوت. افتح Shizuku وتحقق من أنه لا يزال يعمل؛ يتوقف كلما أعيد تشغيل الهاتف.</string>
@@ -896,7 +898,7 @@
     <string name="voip_missed_capture_failed">لم يتم تسجيل مكالمة تطبيق: تعذّر على المسجّل فتح صوت المكالمة على هذا الهاتف. إذا تكرر ذلك، يُرجى مشاركة تقرير تصحيح الأخطاء من الإعدادات.</string>
     <string name="voip_one_sided_warning">تم تسجيل جانبك فقط من مكالمة التطبيق هذه؛ التطبيق الآخر لا يسمح بالتقاط صوت المكالمة.</string>
     <string name="voip_recorder_died_warning">تم إغلاق المسجّل أثناء مكالمة التطبيق تلك، فتوقف التسجيل مبكرًا. الجزء المسجّل حتى الآن محفوظ.</string>
-    <string name="voip_mic_yielded_warning">This app call couldn\'t be recorded without muting you, so recording stopped. The audio saved so far is kept.</string>
+    <string name="voip_mic_yielded_warning">لم يكن ممكنًا تسجيل مكالمة التطبيق هذه دون كتم صوتك، لذلك توقّف التسجيل. يتم الاحتفاظ بالصوت المحفوظ حتى الآن.</string>
     <string name="voip_one_sided_warning_vivo">تم تسجيل جانبك فقط من مكالمة التطبيق تلك. على هواتف vivo، افتح تطبيق المسجّل ▸ «In-app call recording» وشغّله (مع «Auto-start recording») لتسجيل الطرف الآخر أيضًا.</string>
     <string name="voip_one_sided_warning_vivo_overseas">تم تسجيل جانبك فقط من مكالمة التطبيق تلك. يمنع هاتف vivo هذا التطبيقات من تسجيل الطرف الآخر في مكالمات التطبيقات، ولا يحتوي تطبيق المسجّل فيه على خيار للسماح بذلك. المكالمات الهاتفية العادية لا تزال تُسجَّل من الجانبين.</string>
     <string name="voip_prompt_text">انقر على "تسجيل" لتسجيل هذه المكالمة.</string>
@@ -1005,7 +1007,7 @@
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">تُسجَّل مكالمة الآن. تشغيل هذا الخيار يعيد تشغيل خدمة التصحيح في Android وسيُنهي المكالمة. حاول مرة أخرى بعد انتهاء المكالمة.</string>
-    <string name="offline_left_open_recording">يجري تسجيل مكالمة الآن، لذا يبقى اتصال التسجيل خارج شبكة Wi-Fi مفتوحًا حتى تنتهي المكالمة وتقوم بتشغيل هذا الخيار ثم إيقافه من جديد، أو تعيد تشغيل الهاتف. كل ما عدا ذلك تم إيقافه.</string>
+    <string name="offline_left_open_recording">يجري تسجيل مكالمة الآن، لذا يبقى اتصال التسجيل خارج شبكة Wi-Fi مفتوحًا حتى تنتهي المكالمة. بعد ذلك يغلقه CallVault تلقائيًا. كل ما عدا ذلك تم إيقافه.</string>
     <!-- batch B22: English fallback, pending translation -->
     <string name="permission_battery_hint_xiaomi">Battery exemption set. On this App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
     <string name="permission_battery_hint_samsung">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
@@ -1050,4 +1052,8 @@
     <string name="transcription_sim_info">بعد كل مكالمة، انسخ كل الشرائح أو شريحة واحدة. يمكن نسخ الباقي من القائمة. لا يُحذف أي تسجيل.</string>
     <string name="transcription_sim_label">نسخ تلقائي</string>
     <string name="sim_choice_unavailable">الشريحة المحفوظة (ليست في هذا الهاتف)</string>
+    <string name="notif_wd_off_ask_title">تم إيقاف التصحيح اللاسلكي</string>
+    <string name="notif_wd_off_ask_text">هل أوقفته أنت؟ قد لا تُسجَّل المكالمات ما دام متوقفًا.</string>
+    <string name="notif_wd_off_ask_yes">نعم، أبقِه متوقفًا</string>
+    <string name="notif_wd_off_ask_no">لا، أعد تشغيله</string>
 </resources>
