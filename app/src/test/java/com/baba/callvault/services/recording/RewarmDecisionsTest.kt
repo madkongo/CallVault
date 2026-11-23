@@ -44,6 +44,14 @@ class RewarmDecisionsTest {
     }
 
     @Test
+    fun `pairing lost stands down without probing the port (review C130)`() {
+        var probed = false
+        val plan = RewarmDecisions.relaunchPlan(ReadinessNotice.PAIRING_LOST, 0) { probed = true; true }
+        assertEquals(RewarmDecisions.RelaunchPlan.STAND_DOWN, plan)
+        assertFalse(probed)
+    }
+
+    @Test
     fun `other notices take the normal path without probing the port`() {
         var probed = false
         val plan = RewarmDecisions.relaunchPlan(ReadinessNotice.STARTING, 0) { probed = true; true }

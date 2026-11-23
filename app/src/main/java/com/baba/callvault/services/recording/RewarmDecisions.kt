@@ -49,7 +49,9 @@ object RewarmDecisions {
         consecutiveOpenPortFailures: Int,
         openPortReachable: () -> Boolean,
     ): RelaunchPlan = when (notice) {
-        ReadinessNotice.NEEDS_WIFI -> RelaunchPlan.STAND_DOWN
+        // PAIRING_LOST: Android forgot our pairing, so every relaunch is refused (and, with Wireless debugging flipped
+        // each minute, churns the switch); only pairing again helps, and that clears the notice (review C130).
+        ReadinessNotice.NEEDS_WIFI, ReadinessNotice.PAIRING_LOST -> RelaunchPlan.STAND_DOWN
         // The cap comes first so an exhausted back-off never probes: a port that answers but whose launch keeps
         // failing would otherwise re-run the launch every minute for ever (and, if Android forgot our key, show
         // "Allow USB debugging?" every minute).
