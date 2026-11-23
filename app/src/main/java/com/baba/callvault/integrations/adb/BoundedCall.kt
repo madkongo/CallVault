@@ -8,27 +8,119 @@
 
 package com.baba.callvault.integrations.adb
 
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+
+/** How a [BoundedCall] ended. Told apart on purpose: a timeout, a throw and an empty answer are three different facts. */
+sealed class BoundedResult<out T> {
+    data class Done<T>(val value: T) : BoundedResult<T>()
+
+    /** The work finished and had nothing to give. */
+    object NoValue : BoundedResult<Nothing>()
+
+    /** The caller gave up (the cap passed, or the caller was interrupted). The work may still be running. */
+    object TimedOut : BoundedResult<Nothing>()
+
+    /** An earlier call of the same name is still running, so this one was not started. */
+    object Busy : BoundedResult<Nothing>()
+
+    data class Threw(val error: Throwable) : BoundedResult<Nothing>()
+}
 
 /**
  * A blocking call (a binder transaction, a shell round trip) with a deadline that really bounds (BabApps #407): the work
- * runs on its own daemon thread, the caller waits at most [capMs], and on a timeout [onTimeout] closes what the work holds
- * and the thread is interrupted. A timed-out binder call cannot be cancelled, but it can no longer hold the caller.
+ * runs on its own daemon thread, the caller waits at most `capMs`, and on giving up the caller closes what the work holds
+ * and interrupts it. A timed-out binder call cannot be cancelled, so ONE call per name may be in flight: while a hung one is
+ * still running the next returns [BoundedResult.Busy] at once instead of piling up another stuck thread. Every throwable and
+ * every give-up is reported through `log` (the callers pass the always-on log).
  * One of the "blocking reader with a timeout and a join" threads of docs/dev-notes/threading-policy.md (2).
  */
 internal object BoundedCall {
 
-    /** The work's result, or null when it threw, returned null, or did not finish within [capMs]. */
-    fun <T : Any> run(name: String, capMs: Long, onTimeout: () -> Unit = {}, work: () -> T?): T? {
-        val result = AtomicReference<T?>(null)
-        val worker = Thread { runCatching { result.set(work()) } }.apply { isDaemon = true; this.name = name }
-        worker.start()
-        worker.join(capMs)
+    private val inFlight = ConcurrentHashMap<String, Boolean>()
+
+    fun forgetForTest() = inFlight.clear()
+
+    fun <T : Any> run(
+        name: String,
+        capMs: Long,
+        log: (String) -> Unit = {},
+        onTimeout: () -> Unit = {},
+        work: () -> T?,
+    ): BoundedResult<T> {
+        if (inFlight.putIfAbsent(name, true) != null) {
+            log("$name: the previous call is still running; this one was not started")
+            return BoundedResult.Busy
+        }
+        val result = AtomicReference<BoundedResult<T>?>(null)
+        val worker = Thread {
+            try {
+                val value = work()
+                result.set(if (value == null) BoundedResult.NoValue else BoundedResult.Done(value))
+            } catch (t: Throwable) {
+                result.set(BoundedResult.Threw(t))
+                runCatching { log("$name threw ${t.javaClass.name}: ${t.message}") }
+            } finally {
+                inFlight.remove(name)
+            }
+        }.apply { isDaemon = true; this.name = name }
+        try {
+            worker.start()
+        } catch (t: Throwable) {
+            inFlight.remove(name)
+            runCatching { log("$name could not start a thread: ${t.javaClass.name}: ${t.message}") }
+            return BoundedResult.Threw(t)
+        }
+        try {
+            worker.join(capMs)
+        } catch (e: InterruptedException) {
+            runCatching(onTimeout)
+            worker.interrupt()
+            Thread.currentThread().interrupt() // not swallowed: the caller's own cancellation still stands
+            runCatching { log("$name: the caller was interrupted while waiting; gave up") }
+            return BoundedResult.TimedOut
+        }
         if (worker.isAlive) {
             runCatching(onTimeout)
             worker.interrupt()
-            return null
+            runCatching { log("$name did not finish in $capMs ms; gave up (it may still be running)") }
+            return BoundedResult.TimedOut
         }
-        return result.get()
+        return result.get() ?: BoundedResult.NoValue
+    }
+
+    /**
+     * Like [run], for work that opens something that must be closed (a shell stream). It is closed exactly once: by the
+     * work when it ends, by the caller when it gives up, or, when it only opens after the caller gave up, right then.
+     */
+    fun <R : AutoCloseable, T : Any> runWithResource(
+        name: String,
+        capMs: Long,
+        log: (String) -> Unit = {},
+        open: () -> R,
+        use: (R) -> T?,
+    ): BoundedResult<T> {
+        val held = AtomicReference<R?>(null)
+        val gaveUp = AtomicBoolean(false)
+        // Whoever takes it closes it; nobody else can.
+        fun closeIfHeld() {
+            val resource = held.getAndSet(null) ?: return
+            runCatching { resource.close() }
+        }
+        return run(name, capMs, log, onTimeout = { gaveUp.set(true); closeIfHeld() }) {
+            val resource = open()
+            held.set(resource)
+            if (gaveUp.get()) {
+                closeIfHeld()
+                null
+            } else {
+                try {
+                    use(resource)
+                } finally {
+                    closeIfHeld()
+                }
+            }
+        }
     }
 }

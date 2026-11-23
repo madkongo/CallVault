@@ -245,13 +245,18 @@ object SilentFailureNotifier {
     }
 
     /** Wireless debugging is off and nothing of ours can switch it on: the tap opens the row the user has to flip. */
-    fun askToSwitchWirelessDebuggingOn(context: Context): Boolean {
+    fun askToSwitchWirelessDebuggingOn(context: Context, kind: com.baba.callvault.integrations.adb.WdAsk): Boolean {
         val l = LocalizedContext.of(context)
+        val (title, text) = when (kind) {
+            com.baba.callvault.integrations.adb.WdAsk.SWITCH_ON -> R.string.notif_wd_needed_title to R.string.notif_wd_needed_text
+            com.baba.callvault.integrations.adb.WdAsk.CHECK -> R.string.notif_wd_check_title to R.string.notif_wd_check_text
+            com.baba.callvault.integrations.adb.WdAsk.CYCLE -> R.string.notif_wd_cycle_title to R.string.notif_wd_cycle_text
+        }
         return post(
             context,
             id = ID_WD_NEEDS_USER,
-            title = l.getString(R.string.notif_wd_needed_title),
-            text = l.getString(R.string.notif_wd_needed_text),
+            title = l.getString(title),
+            text = l.getString(text),
             quietRepeat = true,
             contentIntent = context.wirelessDebuggingRowPendingIntent(ID_WD_NEEDS_USER),
         )

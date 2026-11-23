@@ -24,10 +24,11 @@ import com.baba.callvault.integrations.adb.TransportTimeline
  * `adb shell run-as <pkg> cat files/usb_debugging_events.txt`), line "a17 debug: ...".
  *
  *  - `-a com.baba.callvault.debug.A17_BLOCK_ON`  : the app's own `Settings.Global.put*` of an adb_* key now throws the platform's
- *    SecurityException (MANAGE_DEBUGGING). Shell writes through the recorder still work, as on a real build.
+ *    SecurityException (MANAGE_DEBUGGING), and the app's own READ of adb_wifi_enabled reads 0, as QPR3 redacts it. Shell writes
+ *    and reads through the recorder still work, as on a real build.
  *  - `-a com.baba.callvault.debug.A17_BLOCK_OFF` : back to normal.
  *  - `-a com.baba.callvault.debug.A17_FORGET`    : forget what was learnt about this build and the told-once flag.
- *  - `-a com.baba.callvault.debug.A17_SHUTDOWN`  : runs the shutdown hook now, as ACTION_SHUTDOWN would (a real `adb reboot` also does).
+ *  - `-a com.baba.callvault.debug.A17_SHUTDOWN`  : runs the shutdown hook now, as ACTION_SHUTDOWN would. A real shutdown: `adb shell svc power reboot` (a plain `adb reboot` skips ACTION_SHUTDOWN).
  *  - `-a com.baba.callvault.debug.A17_STATE`     : writes the current state (latch, fault switch).
  *
  * Send with: `adb shell am broadcast -a <action> -n <pkg>/com.baba.callvault.debug.A17WriteBlockDebugReceiver`.

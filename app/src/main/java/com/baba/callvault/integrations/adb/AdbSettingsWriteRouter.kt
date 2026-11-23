@@ -115,14 +115,14 @@ object AdbSettingsWriteRouter {
         routes: SettingWriteRoutes,
         latch: AppWriteLatch,
         callInProgress: () -> Boolean,
-        mayBeBlocked: Boolean,
     ): SettingWriteResult {
         // Re-asked right before acting, never trusted from earlier.
         if (callInProgress()) return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, "a call is in progress")
         val state = latch.state()
         val trail = StringBuilder()
         if (plan == WritePlan.APP_ONLY) return appOnly(key, value, state, routes, latch, trail)
-        if (plan == WritePlan.APP_FIRST_TO_LEARN && state == AppWriteState.UNKNOWN && mayBeBlocked) {
+        // No build is assumed to be fine: until an app write of Wireless or USB debugging has worked, this build is unknown.
+        if (plan == WritePlan.APP_FIRST_TO_LEARN && state == AppWriteState.UNKNOWN) {
             return appPut(key, value, routes, latch, trail)
         }
         when (val answer = routes.viaRecorder(key, value)) {
@@ -130,6 +130,8 @@ object AdbSettingsWriteRouter {
             RecorderWriteAnswer.REFUSED_CALL -> return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, "the recorder says a recording is running")
             else -> trail.append("recorder: ").append(answer.name.lowercase()).append("; ")
         }
+        // A call may have started while the earlier route ran: asked again before each fallback.
+        if (callInProgress()) return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, trail.append("a call started meanwhile").toString())
         if (routes.viaAppShell(key, value)) {
             return SettingWriteResult(WriteOutcome.WRITTEN, WriteRoute.APP_SHELL, trail.append("app shell wrote it").toString())
         }
@@ -137,8 +139,12 @@ object AdbSettingsWriteRouter {
         if (state == AppWriteState.BLOCKED) {
             return SettingWriteResult(WriteOutcome.BLOCKED, null, trail.append("app write skipped: this build refuses it").toString())
         }
+        if (callInProgress()) return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, trail.append("a call started meanwhile").toString())
         return appPut(key, value, routes, latch, trail)
     }
+
+    /** Only these two keys say whether the app can switch the debugging transports; another key working proves nothing about them. */
+    private val LEARNING_KEYS = setOf("adb_wifi_enabled", "adb_enabled")
 
     private fun appOnly(
         key: String, value: String, state: AppWriteState, routes: SettingWriteRoutes, latch: AppWriteLatch, trail: StringBuilder,
@@ -153,7 +159,7 @@ object AdbSettingsWriteRouter {
         key: String, value: String, routes: SettingWriteRoutes, latch: AppWriteLatch, trail: StringBuilder,
     ): SettingWriteResult = try {
         routes.viaAppPut(key, value)
-        if (latch.state() != AppWriteState.WORKS) latch.markWorks()
+        if (key in LEARNING_KEYS && latch.state() != AppWriteState.WORKS) latch.markWorks()
         SettingWriteResult(WriteOutcome.WRITTEN, WriteRoute.APP_PUT, trail.append("app write worked").toString())
     } catch (e: SecurityException) {
         if (isBlockRefusal(e)) {

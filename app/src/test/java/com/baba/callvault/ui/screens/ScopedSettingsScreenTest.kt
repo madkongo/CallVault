@@ -161,7 +161,7 @@ class ScopedSettingsScreenTest {
     /** Live status or a warning the user must see before acting: stays inline on both screens. */
     private val inlineHints = setOf(
         "voip_recording_arming", "voip_recording_unavailable",
-        "settings_usb_debugging_shizuku_hint", "settings_usb_debugging_failed",
+        "settings_usb_debugging_shizuku_hint", "settings_usb_debugging_failed", "settings_usb_debugging_call",
         "settings_usb_debugging_on_hint", "settings_usb_debugging_recommended",
         "settings_usb_default_busy", "transcription_language_auto_hint",
         "settings_wd_left_on_by_setting", "settings_wd_left_on_by_user",

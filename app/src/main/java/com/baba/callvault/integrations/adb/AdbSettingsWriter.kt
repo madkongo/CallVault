@@ -13,10 +13,10 @@ import android.os.Build
 import android.provider.Settings
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.server.DebuggingSettingWrite
+import io.github.muntashirakon.adb.AdbStream
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.utils.AppLogger
-import java.util.concurrent.atomic.AtomicReference
 
 /**
  * DEBUG BUILDS ONLY: makes the app's own writes to the `adb_*` settings throw what Android 17 QPR3 Beta 3+ throws, so the
@@ -64,8 +64,6 @@ object AdbWriteBlockStoreForDebug {
 class PrefsAppWriteLatch(
     context: Context,
     private val fingerprint: String = Build.FINGERPRINT,
-    private val sdk: Int = Build.VERSION.SDK_INT,
-    private val firstBlockableSdk: Int = AdbSettingsWriter.firstBlockableSdk,
 ) : AppWriteLatch {
 
     private val prefs = AdbWriteBlockStore.prefs(context)
@@ -76,7 +74,8 @@ class PrefsAppWriteLatch(
     override fun state(): AppWriteState = when (stored()) {
         STATE_BLOCKED -> AppWriteState.BLOCKED
         STATE_WORKS -> AppWriteState.WORKS
-        else -> if (sdk >= firstBlockableSdk) AppWriteState.UNKNOWN else AppWriteState.WORKS
+        // Every build starts unknown, whatever its Android version, until a write of ours has really worked on it.
+        else -> AppWriteState.UNKNOWN
     }
 
     override fun markWorks() {
@@ -106,7 +105,7 @@ class PrefsAppWriteLatch(
  * Android 17 QPR3 Beta 3+ makes the app's own `Settings.Global.putInt` for those keys throw (MANAGE_DEBUGGING); the shell
  * can still write them. So the order is the live recorder (either host), then the app's own ADB shell connection, then the
  * app's own write ([AdbSettingsWriteRouter]). The callers' rules are untouched and stay in front; a write during a call is
- * refused here as well, asked again right before acting.
+ * refused here as well, asked again right before each route.
  */
 object AdbSettingsWriter {
 
@@ -115,16 +114,21 @@ object AdbSettingsWriter {
     const val USB = "adb_enabled"
     private const val CONNECTION_TIME = "adb_allowed_connection_time"
     private const val SHELL_CAP_MS = 4_000L
+    private const val SHELL_DONE = "cv-setting-done"
 
     /** A little over the recorder's own 10 s cap on a `settings` command. */
     private const val RECORDER_CAP_MS = 12_000L
-    private const val SHELL_DONE = "cv-setting-done"
+    private const val READ_CAP_MS = 3_000L
 
-    /** The first Android API level whose QPR3 betas refuse the app's own write (Android 17 is API 37). Tests lower it. */
-    @Volatile internal var firstBlockableSdk = 37
+    /** The same refusal is said once in the always-on file, then again only after this long. */
+    private const val REPEAT_QUIET_MS = 10 * 60 * 1000L
 
     /** The app's own ADB shell connection as a way to write; replaced in unit tests, where no connection can exist. */
     @Volatile internal var appShellRoute: (Context, String, String) -> Boolean = ::viaOwnAdbShell
+
+    private val lastSaid = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    internal fun forgetLogThinningForTest() = lastSaid.clear()
 
     fun appWriteState(context: Context): AppWriteState = PrefsAppWriteLatch(context).state()
 
@@ -140,26 +144,44 @@ object AdbSettingsWriter {
             override fun markBlocked(cause: String): Boolean = latch.markBlocked(cause).also { if (it) firstRefusal = true }
         }
         val routes = RealRoutes(app)
-        val result = AdbSettingsWriteRouter.write(
+        var result = AdbSettingsWriteRouter.write(
             key = key,
             value = value,
             plan = plan,
             routes = routes,
             latch = seen,
             callInProgress = { callInProgress(app) },
-            mayBeBlocked = Build.VERSION.SDK_INT >= firstBlockableSdk,
         )
+        // The recorder's reply may have been lost (a timeout, or USB debugging going off killed it): look before saying it failed.
+        if (!result.written && result.outcome != WriteOutcome.REFUSED_CALL && routes.recorderAmbiguous) {
+            readBack(app, key)?.let { now ->
+                if (now.toString() == value) {
+                    result = SettingWriteResult(WriteOutcome.WRITTEN, WriteRoute.RECORDER, "${result.trail}; the recorder gave no clear answer but the shell reads $key=$now")
+                }
+            }
+        }
         if (firstRefusal) {
             say(app, "this build of Android refuses the app's own write of $key (MANAGE_DEBUGGING is required, the shell has it); " +
                 "remembered for build ${Build.FINGERPRINT}; from now on adb_* settings are written through the recorder or the app's ADB shell only")
         }
-        say(app, "setting write $key=$value plan=$plan: ${result.outcome}${result.route?.let { " via ${it.label}" }.orEmpty()} (${result.trail}${routes.recorderSaid?.let { "; the recorder said: $it" }.orEmpty()})")
+        val line = "setting write $key=$value plan=$plan: ${result.outcome}${result.route?.let { " via ${it.label}" }.orEmpty()} " +
+            "(${result.trail}${routes.recorderSaid?.let { "; the recorder said: $it" }.orEmpty()})"
+        // A refusal repeated at every attempt says nothing new: once, then again after a quiet spell.
+        if (result.outcome == WriteOutcome.BLOCKED && !firstSayDue("$key=$value")) AppLogger.i(TAG, line) else say(app, line)
         return result
     }
 
-    /** The Settings row's USB-debugging switch. True when it was written. */
-    fun writeUsbDebugging(context: Context, turnOn: Boolean): Boolean =
-        write(context, USB, if (turnOn) "1" else "0").written
+    private fun firstSayDue(what: String): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val last = lastSaid[what]
+        if (last != null && now - last < REPEAT_QUIET_MS) return false
+        lastSaid[what] = now
+        return true
+    }
+
+    /** The Settings row's USB-debugging switch. The result says why when it was not written (a call, a refusal). */
+    fun writeUsbDebugging(context: Context, turnOn: Boolean): SettingWriteResult =
+        write(context, USB, if (turnOn) "1" else "0")
 
     /**
      * Whether switching Wireless debugging off now would leave nothing able to switch it on later: this build refuses the
@@ -169,6 +191,19 @@ object AdbSettingsWriter {
         state = appWriteState(context),
         secondWayBack = AdbShell.isLoopbackArmed(context) && AdbShell.isUsbDebuggingEnabled(context),
     )
+
+    /** One of the shell's reads through the recorder: `setting_adb_wifi_enabled` or `setting_adb_enabled`. Bounded; null when unreadable. */
+    internal fun readAsShell(dumpKey: String, log: (String) -> Unit = {}): Int? {
+        val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) } ?: return null
+        val answer = (BoundedCall.run("cv-recorder-setting-read", READ_CAP_MS, log) { recorder.diagnosticDump(dumpKey, null) } as? BoundedResult.Done)?.value
+        return com.baba.callvault.server.WirelessDebuggingApproval.parseSettingValue(answer)
+    }
+
+    private fun readBack(context: Context, key: String): Int? = when (key) {
+        WD -> readAsShell("setting_adb_wifi_enabled") { say(context, it) }
+        USB -> readAsShell("setting_adb_enabled") { say(context, it) }
+        else -> null
+    }
 
     /** A wrongly-held guess about the state of a call is worse than a refused write: any doubt reads as "a call". */
     private fun callInProgress(context: Context): Boolean =
@@ -184,20 +219,20 @@ object AdbSettingsWriter {
         /** What the recorder last said, for the log: its own words are the only record of why a shell write failed. */
         var recorderSaid: String? = null
 
+        /** A recorder was there but gave no clear "ok": a failure, a timeout, or a reply that never came. The write may still have happened. */
+        @Volatile var recorderAmbiguous = false
+
         override fun viaRecorder(key: String, value: String): RecorderWriteAnswer {
             val recorder = RecorderConnection.service?.takeIf { it.asBinder().isBinderAlive } ?: return RecorderWriteAnswer.UNAVAILABLE
-            // Bounded: a hung recorder must not hold the caller (the binder call itself cannot be cancelled).
-            val answer = BoundedCall.run("cv-recorder-setting-write", RECORDER_CAP_MS) {
-                try {
-                    recorder.setDebuggingSetting(key, value)
-                } catch (e: Exception) {
-                    // A recorder from an older APK throws for a call it does not know; a dead one throws too. Same answer.
-                    AppLogger.d(TAG, "The recorder could not write $key: ${e.javaClass.simpleName}: ${e.message}")
-                    null
-                }
+            // Bounded, one in flight: a hung recorder must not hold the caller, nor pile up stuck threads.
+            val outcome = BoundedCall.run("cv-recorder-setting-write", RECORDER_CAP_MS, { say(context, it) }) {
+                recorder.setDebuggingSetting(key, value)
             }
-            recorderSaid = answer ?: "no answer (dead, too old or did not finish in $RECORDER_CAP_MS ms)"
-            return RecorderWriteAnswer.parse(answer)
+            val answer = (outcome as? BoundedResult.Done)?.value
+            recorderSaid = answer ?: "no answer (${outcome.javaClass.simpleName}${(outcome as? BoundedResult.Threw)?.error?.let { ": ${it.javaClass.simpleName}: ${it.message}" }.orEmpty()})"
+            val parsed = RecorderWriteAnswer.parse(answer)
+            if (parsed == RecorderWriteAnswer.FAILED || parsed == RecorderWriteAnswer.UNAVAILABLE) recorderAmbiguous = true
+            return parsed
         }
 
         override fun viaAppShell(key: String, value: String): Boolean = appShellRoute(context, key, value)
@@ -212,17 +247,23 @@ object AdbSettingsWriter {
 
     /**
      * The app's own ADB connection, if one is open right now: `settings put global`, as the shell. Never opens a connection
-     * (that is what switches Wireless debugging on). Bounded: the check and the stream run on their own thread and are
-     * closed when the cap passes, as the shell probe does.
+     * (that is what switches Wireless debugging on). Bounded and one in flight; the stream is closed whichever way it ends.
      */
     private fun viaOwnAdbShell(context: Context, key: String, value: String): Boolean {
         if (DebuggingSettingWrite.refusal(key, value) != null) return false
-        val stream = AtomicReference<io.github.muntashirakon.adb.AdbStream?>(null)
-        return BoundedCall.run("cv-adb-setting-write", SHELL_CAP_MS, onTimeout = { stream.get()?.close() }) {
-            if (!AdbConnectionManager.getInstance(context).isConnected) return@run false
-            val s = AdbShell.openShell(context, "settings put global $key $value && echo $SHELL_DONE")
-            stream.set(s)
-            s.use { ShellOutputRead.readInto(it.openInputStream(), StringBuffer()) { text -> text.contains(SHELL_DONE) } }
-        } == true
+        val done = BoundedCall.runWithResource<AdbStream, Boolean>(
+            name = "cv-adb-setting-write",
+            capMs = SHELL_CAP_MS,
+            // "No connection open" is the ordinary answer, not news: only real failures reach the always-on file.
+            log = { if (!it.contains(NoAdbConnection::class.java.simpleName)) say(context, it) },
+            open = {
+                if (!AdbConnectionManager.getInstance(context).isConnected) throw NoAdbConnection()
+                AdbShell.openShell(context, "settings put global $key $value && echo $SHELL_DONE")
+            },
+            use = { stream -> ShellOutputRead.readInto(stream.openInputStream(), StringBuffer()) { text -> text.contains(SHELL_DONE) } },
+        )
+        return (done as? BoundedResult.Done)?.value == true
     }
+
+    private class NoAdbConnection : RuntimeException("no ADB connection is open")
 }

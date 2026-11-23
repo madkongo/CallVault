@@ -92,10 +92,8 @@ object ShutdownWdHook {
     private const val TAG = "CV:ShutdownWd"
     private const val READ_KEY = "setting_adb_wifi_enabled"
 
-    /** The shell's read of Wireless debugging (the app's own read is hidden on these builds), or null. */
-    internal fun readWdAsShell(): Int? = runCatching {
-        WirelessDebuggingApproval.parseSettingValue(RecorderConnection.service?.diagnosticDump(READ_KEY, null))
-    }.getOrNull()
+    /** The shell's read of Wireless debugging (the app's own read is hidden on these builds), or null. Bounded, one in flight. */
+    internal fun readWdAsShell(): Int? = AdbSettingsWriter.readAsShell(READ_KEY)
 
     private fun bootCount(context: Context): Int =
         runCatching { Settings.Global.getInt(context.contentResolver, "boot_count", -1) }.getOrDefault(-1)
@@ -120,7 +118,12 @@ object ShutdownWdHook {
             userTurnedOff = prefs.wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending(),
             enforced = prefs.isWirelessDebuggingEnforced(),
         )
-        val decision = ShutdownWdPolicy.decide(modeAllows, recordingOn, recorder != null, call, before, gate)
+        // Only where the app cannot write by itself: a phone where it can has the keep-alive to switch it on after boot.
+        val appCanWrite = AdbSettingsWriter.appWriteState(app) == AppWriteState.WORKS
+        val decision = ShutdownWdPolicy.decide(
+            modeAllows, recordingOn, recorder != null, call, before, gate,
+            appCanWrite = appCanWrite, userStateProven = WirelessDebuggingReading.userStateProven(app),
+        )
         var after: Int? = null
         var wrote = "no write"
         if (decision == ShutdownWdDecision.SWITCH_ON) {
@@ -171,11 +174,10 @@ class ShutdownWdReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_SHUTDOWN) return
         val app = context.applicationContext
         // Bounded: ShutdownThread waits for receivers, but not for long.
-        val decision = BoundedCall.run("cv-shutdown-wd", BUDGET_MS) {
-            runCatching { ShutdownWdHook.run(app) }
-                .onFailure { AppLogger.w(TAG, "The shutdown hook failed: ${it.javaClass.simpleName}: ${it.message}") }
-                .getOrNull()
-        }
+        val decision = (BoundedCall.run(
+            "cv-shutdown-wd", BUDGET_MS,
+            log = { runCatching { TransportTimeline.event(app, it) } },
+        ) { ShutdownWdHook.run(app) } as? BoundedResult.Done)?.value
         if (decision == null) {
             AppLogger.w(TAG, "The shutdown hook did not finish in ${BUDGET_MS} ms; leaving it")
             runCatching { TransportTimeline.event(app, "shutdown: the hook did not finish in $BUDGET_MS ms") }

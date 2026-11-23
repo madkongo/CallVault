@@ -39,6 +39,12 @@ enum class ShutdownWdDecision {
 
     /** The enable gate says no for another reason (no grant). */
     SKIP_NOT_ALLOWED,
+
+    /** The app can write by itself on this phone; nothing is toggled at shutdown there. */
+    SKIP_APP_CAN_WRITE,
+
+    /** Wireless debugging is off and nothing proves that it was not the user who turned it off. */
+    SKIP_USER_STATE_UNPROVEN,
 }
 
 /**
@@ -57,18 +63,23 @@ object ShutdownWdPolicy {
         callInProgress: Boolean,
         trueWd: Int?,
         gate: WirelessDebuggingEnable,
+        appCanWrite: Boolean = false,
+        userStateProven: Boolean = true,
     ): ShutdownWdDecision = when {
         !modeAllows -> ShutdownWdDecision.SKIP_MODE
         !recordingOn -> ShutdownWdDecision.SKIP_RECORDING_OFF
         !recorderAlive -> ShutdownWdDecision.SKIP_NO_RECORDER
         callInProgress -> ShutdownWdDecision.SKIP_CALL
+        appCanWrite -> ShutdownWdDecision.SKIP_APP_CAN_WRITE
         trueWd == null -> ShutdownWdDecision.SKIP_UNREADABLE
         else -> when (gate) {
             WirelessDebuggingEnable.ALREADY_ON -> ShutdownWdDecision.LEAVE_ALREADY_ON
             WirelessDebuggingEnable.RESPECT_USER -> ShutdownWdDecision.LEAVE_USERS_OFF
             WirelessDebuggingEnable.NO_WIFI -> ShutdownWdDecision.LEAVE_NO_WIFI
             WirelessDebuggingEnable.NO_GRANT -> ShutdownWdDecision.SKIP_NOT_ALLOWED
-            WirelessDebuggingEnable.WRITE -> ShutdownWdDecision.SWITCH_ON
+            // An off nobody has accounted for may be the user's; the read that would say so was hidden.
+            WirelessDebuggingEnable.WRITE ->
+                if (userStateProven) ShutdownWdDecision.SWITCH_ON else ShutdownWdDecision.SKIP_USER_STATE_UNPROVEN
         }
     }
 }

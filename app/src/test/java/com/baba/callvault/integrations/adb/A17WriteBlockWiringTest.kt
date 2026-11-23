@@ -57,7 +57,8 @@ class A17WriteBlockWiringTest {
     fun setUp() {
         context.getSharedPreferences("cv_adb_write_block", Context.MODE_PRIVATE).edit().clear().commit()
         AdbSettingsFault.set(context, true)
-        AdbSettingsWriter.firstBlockableSdk = 30 // this Robolectric phone is API 35: treat it as one that can be blocked
+        AdbSettingsWriter.forgetLogThinningForTest()
+        BoundedCall.forgetForTest()
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
         shadowOf(context as android.app.Application).grantPermissions(
             android.Manifest.permission.WRITE_SECURE_SETTINGS, android.Manifest.permission.POST_NOTIFICATIONS,
@@ -71,8 +72,12 @@ class A17WriteBlockWiringTest {
         recorderAnswer = "ok"
         recorder = mockk(relaxed = true)
         every { recorder.asBinder().isBinderAlive } returns true
+        // The shell's own reads: the truth, where the app's own read is redacted by the debug fault.
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { Settings.Global.getInt(cr, "adb_wifi_enabled", 0).toString() }
+        every { recorder.diagnosticDump("setting_adb_enabled", any()) } answers { Settings.Global.getInt(cr, "adb_enabled", 0).toString() }
         every { recorder.setDebuggingSetting(any(), any()) } answers { recorderWrites += firstArg<String>() to secondArg<String>(); recorderAnswer }
         RecorderConnection.forceClear("test setup")
+        WirelessDebuggingReading.recordOff(context, nonUser = true) // most tests: an off that is Android's or ours
         onWifi()
         shadowOf(context.getSystemService(TelephonyManager::class.java)).setCallState(TelephonyManager.CALL_STATE_IDLE)
     }
@@ -81,7 +86,6 @@ class A17WriteBlockWiringTest {
     fun tearDown() {
         RecorderConnection.forceClear("test teardown")
         AdbSettingsFault.set(context, false)
-        AdbSettingsWriter.firstBlockableSdk = 37
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
     }
 
@@ -95,6 +99,8 @@ class A17WriteBlockWiringTest {
     private fun recorderUp() { RecorderConnection.onBinderReceived(recorder) }
 
     private fun wd() = Settings.Global.getInt(cr, "adb_wifi_enabled", -1)
+
+    private fun title(id: Int) = notification(id)?.extras?.getString(android.app.Notification.EXTRA_TITLE)
 
     private fun notification(id: Int) =
         shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(id)
@@ -269,24 +275,26 @@ class A17WriteBlockWiringTest {
     @Test
     fun `the Settings row's USB-debugging switch writes through the recorder and reports the truth`() {
         recorderUp()
-        assertTrue(AdbSettingsWriter.writeUsbDebugging(context, turnOn = false))
+        assertTrue(AdbSettingsWriter.writeUsbDebugging(context, turnOn = false).written)
         assertEquals(listOf("adb_enabled" to "0"), recorderWrites)
 
         recorderAnswer = "failed: exit 1: nope"
-        assertFalse(AdbSettingsWriter.writeUsbDebugging(context, turnOn = true))
+        Settings.Global.putInt(cr, "adb_enabled", 1)
+        assertFalse(AdbSettingsWriter.writeUsbDebugging(context, turnOn = false).written)
     }
 
     @Test
     fun `the Settings row cannot switch USB debugging during a call`() {
         recorderUp()
         duringACall()
-        assertFalse(AdbSettingsWriter.writeUsbDebugging(context, turnOn = false))
+        val r = AdbSettingsWriter.writeUsbDebugging(context, turnOn = false)
+        assertEquals(WriteOutcome.REFUSED_CALL, r.outcome)
         assertTrue(recorderWrites.isEmpty())
     }
 
     @Test
     fun `the Settings row reports a refusal as not written when nothing can write`() {
-        assertFalse(AdbSettingsWriter.writeUsbDebugging(context, turnOn = true))
+        assertFalse(AdbSettingsWriter.writeUsbDebugging(context, turnOn = true).written)
         assertEquals(1, Settings.Global.getInt(cr, "adb_enabled", -1))
     }
 
@@ -392,5 +400,130 @@ class A17WriteBlockWiringTest {
         assertNotNull(notification(4739))
         com.baba.callvault.system.health.SilentFailureNotifier.clearWirelessDebuggingSwitchOnRequest(context)
         assertNull(notification(4739))
+    }
+
+    // ---- review round: the read, the proof, the readback ----
+
+    @Test
+    fun `the debug fault also redacts the app's own read of Wireless debugging, as QPR3 does`() {
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        assertFalse(AdbShell.isWirelessDebuggingEnabled(context))
+        AdbSettingsFault.set(context, false)
+        assertTrue(AdbShell.isWirelessDebuggingEnabled(context))
+    }
+
+    @Test
+    fun `the state is read through the shell where the app's read is redacted, and unknown without a recorder`() {
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        assertEquals(WdState.UNKNOWN, WirelessDebuggingReading.state(context))
+        recorderUp()
+        assertEquals(WdState.ON, WirelessDebuggingReading.state(context))
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        assertEquals(WdState.OFF, WirelessDebuggingReading.state(context))
+    }
+
+    @Test
+    fun `an automatic switch-on is not made when nothing proves the off was not the user's`() {
+        recorderUp()
+        WirelessDebuggingReading.recordOff(context, nonUser = false)
+        assertFalse(AdbShell.enableWirelessDebugging(context))
+        assertTrue(recorderWrites.isEmpty())
+    }
+
+    @Test
+    fun `a switch-on the user asked for does not need the proof`() {
+        recorderUp()
+        WirelessDebuggingReading.recordOff(context, nonUser = false)
+        assertTrue(AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(context) })
+        assertEquals(listOf("adb_wifi_enabled" to "1"), recorderWrites)
+    }
+
+    @Test
+    fun `a switch the shell reads as on is not written again and not claimed as ours`() {
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        recorderUp()
+        assertTrue(AdbShell.enableWirelessDebugging(context))
+        assertTrue(recorderWrites.isEmpty())
+        assertFalse(AppPreferences(context).wasWirelessDebuggingEnabledByUs())
+    }
+
+    @Test
+    fun `at shutdown an off nobody has accounted for is left alone`() {
+        recorderUp(); shutdownReads("0")
+        WirelessDebuggingReading.recordOff(context, nonUser = false)
+        assertEquals(ShutdownWdDecision.SKIP_USER_STATE_UNPROVEN, ShutdownWdHook.run(context))
+        assertTrue(recorderWrites.isEmpty())
+    }
+
+    @Test
+    fun `at shutdown nothing is done on a phone where the app can write by itself`() {
+        recorderUp(); shutdownReads("0")
+        PrefsAppWriteLatch(context).markWorks()
+        assertEquals(ShutdownWdDecision.SKIP_APP_CAN_WRITE, ShutdownWdHook.run(context))
+        assertTrue(recorderWrites.isEmpty())
+    }
+
+    @Test
+    fun `the release with no recorder and a redacted read still runs the learning write`() {
+        weTurnedItOn()
+        AdbShell.releaseWirelessDebugging(context, "test")
+        assertEquals(AppWriteState.BLOCKED, AdbSettingsWriter.appWriteState(context))
+        assertEquals(1, wd())
+    }
+
+    @Test
+    fun `a recorder that answered failed but whose shell read shows the setting changed is a success`() {
+        recorderUp()
+        recorderAnswer = "failed: exit 1: reply lost"
+        Settings.Global.putInt(cr, "adb_enabled", 0) // what the shell sees: it did change
+        assertTrue(AdbSettingsWriter.writeUsbDebugging(context, turnOn = false).written)
+    }
+
+    @Test
+    fun `an ambiguous answer is read back before failure is reported, and a real failure is still one`() {
+        recorderUp()
+        recorderAnswer = "failed: exit 1: nope"
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        assertFalse(AdbSettingsWriter.write(context, "adb_wifi_enabled", "1").written)
+    }
+
+    @Test
+    fun `the ask for a blocked switch-on says turn it on only when the shell read says it is off`() {
+        recorderUp()
+        recorderAnswer = "failed: exit 1: nope"
+        assertFalse(AdbShell.enableWirelessDebugging(context))
+        assertEquals(context.getString(com.baba.callvault.R.string.notif_wd_needed_title), title(4739))
+    }
+
+    @Test
+    fun `with no way to read the switch the ask says check it, not turn it on`() {
+        assertFalse(AdbShell.enableWirelessDebugging(context))
+        assertEquals(context.getString(com.baba.callvault.R.string.notif_wd_check_title), title(4739))
+    }
+
+    @Test
+    fun `when the shell reads it as on, a failed write asks nothing`() {
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        recorderUp()
+        recorderAnswer = "failed: exit 1: nope"
+        // already on: the gate answers ALREADY_ON before any write
+        assertTrue(AdbShell.enableWirelessDebugging(context))
+        assertNull(notification(4739))
+    }
+
+    @Test
+    fun `the cycle that cannot run asks for an off and on again, not a turn on`() {
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        markBlocked()
+        AdbShell.cycleOffWrite(context)
+        assertEquals(context.getString(com.baba.callvault.R.string.notif_wd_cycle_title), title(4739))
+    }
+
+    @Test
+    fun `a refusal repeated at every attempt is written to the always-on log once`() {
+        markBlocked()
+        repeat(4) { AdbShell.enableWirelessDebugging(context) }
+        val lines = events().lines().count { it.contains("setting write adb_wifi_enabled=1") && it.contains("BLOCKED") }
+        assertEquals(events(), 1, lines)
     }
 }

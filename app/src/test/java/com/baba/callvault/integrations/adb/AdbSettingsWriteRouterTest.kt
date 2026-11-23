@@ -40,10 +40,10 @@ class AdbSettingsWriteRouterTest {
         routes: FakeRoutes,
         latch: FakeLatch = FakeLatch(AppWriteState.WORKS),
         plan: WritePlan = WritePlan.SHELL_FIRST,
-        call: Boolean = false,
-        mayBeBlocked: Boolean = true,
+        call: () -> Boolean = { false },
+        key: String = "adb_wifi_enabled",
         value: String = "0",
-    ) = AdbSettingsWriteRouter.write("adb_wifi_enabled", value, plan, routes, latch, { call }, mayBeBlocked)
+    ) = AdbSettingsWriteRouter.write(key, value, plan, routes, latch, call)
 
     private val blocked = { throw SecurityException("Permission denial, must have one of: [android.permission.MANAGE_DEBUGGING]") }
 
@@ -71,7 +71,7 @@ class AdbSettingsWriteRouterTest {
     @Test
     fun `a write during a call is refused before any route is tried`() {
         val routes = FakeRoutes(recorder = RecorderWriteAnswer.OK)
-        val r = write(routes, call = true)
+        val r = write(routes, call = { true })
         assertEquals(WriteOutcome.REFUSED_CALL, r.outcome)
         assertTrue(routes.calls.isEmpty())
     }
@@ -161,14 +161,39 @@ class AdbSettingsWriteRouterTest {
     }
 
     @Test
-    fun `learning plan is plain recorder-first once the build is known, or when it cannot be blocked`() {
+    fun `learning plan is plain recorder-first once the build is known`() {
         val known = FakeRoutes(recorder = RecorderWriteAnswer.OK)
         write(known, FakeLatch(AppWriteState.WORKS), plan = WritePlan.APP_FIRST_TO_LEARN)
         assertEquals(listOf("recorder:adb_wifi_enabled=0"), known.calls)
+    }
 
-        val old = FakeRoutes(recorder = RecorderWriteAnswer.OK)
-        write(old, FakeLatch(AppWriteState.UNKNOWN), plan = WritePlan.APP_FIRST_TO_LEARN, mayBeBlocked = false)
-        assertEquals(listOf("recorder:adb_wifi_enabled=0"), old.calls)
+    @Test
+    fun `an app write of the pairing limit that works does not teach that Wireless debugging can be written`() {
+        val latch = FakeLatch(AppWriteState.UNKNOWN)
+        write(FakeRoutes(), latch, key = "adb_allowed_connection_time", value = "0")
+        assertEquals(0, latch.worksMarked)
+        write(FakeRoutes(), latch, key = "allow_charging_adb", value = "1")
+        assertEquals(0, latch.worksMarked)
+        write(FakeRoutes(), latch, key = "adb_enabled", value = "1")
+        assertEquals(1, latch.worksMarked)
+    }
+
+    @Test
+    fun `a call that starts between two routes stops the write before the next route`() {
+        var asked = 0
+        val routes = FakeRoutes(recorder = RecorderWriteAnswer.FAILED, appShell = true)
+        val r = write(routes, call = { ++asked > 1 })
+        assertEquals(WriteOutcome.REFUSED_CALL, r.outcome)
+        assertEquals(listOf("recorder:adb_wifi_enabled=0"), routes.calls)
+    }
+
+    @Test
+    fun `a call that starts before the app's own write stops it`() {
+        var asked = 0
+        val routes = FakeRoutes(recorder = RecorderWriteAnswer.UNAVAILABLE, appShell = false)
+        val r = write(routes, call = { ++asked > 2 })
+        assertEquals(WriteOutcome.REFUSED_CALL, r.outcome)
+        assertTrue(routes.calls.none { it.startsWith("put:") })
     }
 
     @Test

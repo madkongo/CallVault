@@ -31,12 +31,11 @@ class AppWriteLatchTest {
         context.getSharedPreferences("cv_adb_write_block", android.content.Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    private fun latch(fingerprint: String = "build-A", sdk: Int = 37) = PrefsAppWriteLatch(context, fingerprint, sdk, firstBlockableSdk = 37)
+    private fun latch(fingerprint: String = "build-A") = PrefsAppWriteLatch(context, fingerprint)
 
     @Test
-    fun `a build that has never refused is unknown on Android 17 and assumed fine before it`() {
-        assertEquals(AppWriteState.UNKNOWN, latch(sdk = 37).state())
-        assertEquals(AppWriteState.WORKS, latch(sdk = 36).state())
+    fun `every build is unknown until an app write has really worked, whatever its Android version`() {
+        assertEquals(AppWriteState.UNKNOWN, latch().state())
     }
 
     @Test
@@ -61,15 +60,24 @@ class AppWriteLatchTest {
     }
 
     @Test
-    fun `the user is told once per build`() {
-        assertTrue(AdbWriteBlockNotice.shouldTell(context, "build-A"))
-        assertFalse(AdbWriteBlockNotice.shouldTell(context, "build-A"))
-        assertTrue(AdbWriteBlockNotice.shouldTell(context, "build-B"))
+    fun `the user is told once per build, and only a notice that was really shown counts as told`() {
+        assertFalse(AdbWriteBlockNotice.wasTold(context, "build-A"))
+        AdbWriteBlockNotice.markTold(context, "build-A")
+        assertTrue(AdbWriteBlockNotice.wasTold(context, "build-A"))
+        assertFalse(AdbWriteBlockNotice.wasTold(context, "build-B"))
+    }
+
+    @Test
+    fun `a notice that could not be posted is not marked as told`() {
+        assertFalse(AdbWriteBlockNotice.tellOnce(context, post = { false }, fingerprint = "build-A"))
+        assertFalse(AdbWriteBlockNotice.wasTold(context, "build-A"))
+        assertTrue(AdbWriteBlockNotice.tellOnce(context, post = { true }, fingerprint = "build-A"))
+        assertFalse("not posted again", AdbWriteBlockNotice.tellOnce(context, post = { error("must not post") }, fingerprint = "build-A"))
     }
 
     @Test
     fun `the real fingerprint is what the default latch keys on`() {
-        PrefsAppWriteLatch(context, sdk = 37, firstBlockableSdk = 37).markBlocked("x")
-        assertEquals(AppWriteState.BLOCKED, PrefsAppWriteLatch(context, Build.FINGERPRINT, 37, 37).state())
+        PrefsAppWriteLatch(context).markBlocked("x")
+        assertEquals(AppWriteState.BLOCKED, PrefsAppWriteLatch(context, Build.FINGERPRINT).state())
     }
 }

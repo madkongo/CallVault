@@ -33,9 +33,20 @@ still holds it.
 ## Debug switch (debug builds only)
 
 `adb shell am broadcast -a com.baba.callvault.debug.A17_BLOCK_ON -n <pkg>/com.baba.callvault.debug.A17WriteBlockDebugReceiver`
-makes the app's own writes throw the real message. Also `A17_BLOCK_OFF`, `A17_FORGET`, `A17_SHUTDOWN`, `A17_STATE`.
+makes the app's own writes throw the real message. The same switch also makes the app's own read of `adb_wifi_enabled` read 0, as QPR3 redacts it. Also `A17_BLOCK_OFF`, `A17_FORGET`, `A17_SHUTDOWN`, `A17_STATE`.
 Lines to look for are in the always-on file (`files/usb_debugging_events.txt`): `a17 debug:`, `setting write`, `refuses the app's
 own write`, `kept ON (decision KEEP_CANNOT_RESTORE)`, `shutdown:`, `after the reboot:`.
+
+A real shutdown: `adb shell svc power reboot`. A plain `adb reboot` does not send ACTION_SHUTDOWN, so it does not exercise the hook.
+
+## Review round 1 (2026-11-24)
+
+- Where the app's read of Wireless debugging can be redacted, every decision uses the shell's read (`WirelessDebuggingReading`); with no
+  recorder the state is UNKNOWN, never "off". An automatic switch-on (the restore rules, the shutdown hook) also needs proof that
+  the last off was Android's or ours (`recordOff`); no record means no proof.
+- The shutdown hook acts only where the app cannot write by itself (latch not WORKS). Every build starts UNKNOWN; only a working
+  write of `adb_wifi_enabled` / `adb_enabled` teaches WORKS.
+- `BoundedCall`: one call in flight per name; every throwable and give-up is logged always-on; a late-opened stream is closed.
 
 ## Known consequences
 

@@ -47,6 +47,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.ModeCapability
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.integrations.adb.AdbSettingsWriter
+import com.baba.callvault.integrations.adb.WriteOutcome
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.KeepPaired
 import com.baba.callvault.integrations.adb.UsbDebuggingOff
@@ -314,13 +315,24 @@ internal fun UsbDebuggingToggle() {
     // The cost of switching it off, while the user decides; null when no question is open.
     var pendingOff by remember { mutableStateOf<UsbDebuggingOff?>(null) }
     val scope = rememberCoroutineScope()
+    // One write at a time: a second tap while the first is still asking the recorder would race it.
+    var writing by remember { mutableStateOf(false) }
+    var refusedForCall by remember { mutableStateOf(false) }
     // The write asks the live recorder, then the app's own ADB shell (BabApps #407): a binder call and maybe a shell round
     // trip, so never on the main thread.
     val writeUsbDebugging: (Boolean) -> Unit = { turnOn ->
-        scope.launch {
-            val ok = withContext(Dispatchers.IO) { AdbSettingsWriter.writeUsbDebugging(context, turnOn) }
-            failed = !ok
-            if (ok) enabled = turnOn
+        if (!writing) {
+            writing = true
+            scope.launch {
+                val result = try {
+                    withContext(Dispatchers.IO) { AdbSettingsWriter.writeUsbDebugging(context, turnOn) }
+                } finally {
+                    writing = false
+                }
+                failed = !result.written
+                refusedForCall = result.outcome == WriteOutcome.REFUSED_CALL
+                if (result.written) enabled = turnOn
+            }
         }
     }
     // Shizuku's server is a shell-uid process hosted by adbd, so turning USB debugging off takes it
@@ -335,7 +347,7 @@ internal fun UsbDebuggingToggle() {
         label = stringResource(R.string.settings_usb_debugging_label),
         description = stringResource(R.string.settings_usb_debugging_description),
         checked = enabled,
-        enabled = usesEmbeddedAdb,
+        enabled = usesEmbeddedAdb && !writing,
         onCheckedChange = { turnOn ->
             // Say what turning it off costs BEFORE the switch moves. AOSP stops adbd when both debugging
             // flags are off and clears Wireless debugging itself off Wi-Fi, so this toggle could leave the
@@ -379,6 +391,7 @@ internal fun UsbDebuggingToggle() {
     }
     when {
         !usesEmbeddedAdb -> SettingsHint(stringResource(R.string.settings_usb_debugging_shizuku_hint))
+        failed && refusedForCall -> SettingsHint(stringResource(R.string.settings_usb_debugging_call))
         failed -> SettingsHint(stringResource(R.string.settings_usb_debugging_failed))
         enabled -> SettingsHint(stringResource(R.string.settings_usb_debugging_on_hint))
         else -> SettingsHint(stringResource(R.string.settings_usb_debugging_recommended))

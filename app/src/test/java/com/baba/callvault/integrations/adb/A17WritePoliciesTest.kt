@@ -57,7 +57,8 @@ class A17WritePoliciesTest {
     private fun shutdown(
         mode: Boolean = true, recording: Boolean = true, recorder: Boolean = true, call: Boolean = false,
         wd: Int? = 0, gate: WirelessDebuggingEnable = WirelessDebuggingEnable.WRITE,
-    ) = ShutdownWdPolicy.decide(mode, recording, recorder, call, wd, gate)
+        appCanWrite: Boolean = false, proven: Boolean = true,
+    ) = ShutdownWdPolicy.decide(mode, recording, recorder, call, wd, gate, appCanWrite, proven)
 
     @Test
     fun `at shutdown the switch is turned on only when every existing rule allows it`() {
@@ -70,6 +71,18 @@ class A17WritePoliciesTest {
         assertEquals(ShutdownWdDecision.SKIP_RECORDING_OFF, shutdown(recording = false))
         assertEquals(ShutdownWdDecision.SKIP_NO_RECORDER, shutdown(recorder = false))
         assertEquals(ShutdownWdDecision.SKIP_CALL, shutdown(call = true))
+    }
+
+    @Test
+    fun `at shutdown nothing is done on a phone where the app can write by itself`() {
+        assertEquals(ShutdownWdDecision.SKIP_APP_CAN_WRITE, shutdown(appCanWrite = true))
+    }
+
+    @Test
+    fun `at shutdown an off whose cause is not proven is not the keep-alive's to undo`() {
+        assertEquals(ShutdownWdDecision.SKIP_USER_STATE_UNPROVEN, shutdown(proven = false))
+        // an on switch needs no proof
+        assertEquals(ShutdownWdDecision.LEAVE_ALREADY_ON, shutdown(wd = 1, gate = WirelessDebuggingEnable.ALREADY_ON, proven = false))
     }
 
     @Test

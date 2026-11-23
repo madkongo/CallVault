@@ -1034,4 +1034,9 @@
     <string name="notif_wd_blocked_info_text">Ta wersja Androida nie pozwala już aplikacjom włączać ani wyłączać debugowania bezprzewodowego. CallVault zostawia je włączone, dopóki go potrzebuje. Jeśli kiedyś zostanie wyłączone, trzeba je włączyć samodzielnie.</string>
     <string name="notif_wd_needed_title">Włącz debugowanie bezprzewodowe</string>
     <string name="notif_wd_needed_text">Nagrywanie jest wstrzymane. Ta wersja Androida nie pozwala już CallVault włączać debugowania bezprzewodowego. Dotknij, aby otworzyć ustawienie i je włączyć.</string>
+    <string name="notif_wd_check_title">Sprawdź debugowanie bezprzewodowe</string>
+    <string name="notif_wd_check_text">Nagrywanie jest wstrzymane. Ta wersja Androida nie pozwala już CallVault sprawdzać ani włączać debugowania bezprzewodowego. Dotknij, aby otworzyć ustawienie i upewnić się, że jest włączone.</string>
+    <string name="notif_wd_cycle_title">Wyłącz i ponownie włącz debugowanie bezprzewodowe</string>
+    <string name="notif_wd_cycle_text">Nagrywanie utknęło. Ta wersja Androida nie pozwala już CallVault go uruchomić ponownie. Dotknij, aby otworzyć ustawienie, wyłączyć je i włączyć ponownie.</string>
+    <string name="settings_usb_debugging_call">Bez zmian: trwa rozmowa. Spróbuj ponownie po rozmowie.</string>
 </resources>

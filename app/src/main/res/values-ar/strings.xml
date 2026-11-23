@@ -1070,4 +1070,9 @@
     <string name="notif_wd_blocked_info_text">لم يعد هذا الإصدار من أندرويد يسمح للتطبيقات بتشغيل التصحيح اللاسلكي أو إيقافه. يتركه CallVault قيد التشغيل طالما يحتاج إليه. وإذا تم إيقافه يوماً ما، فعليك تشغيله بنفسك.</string>
     <string name="notif_wd_needed_title">شغّل التصحيح اللاسلكي</string>
     <string name="notif_wd_needed_text">التسجيل متوقف مؤقتاً. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بتشغيل التصحيح اللاسلكي. اضغط لفتح الإعداد ثم شغّله.</string>
+    <string name="notif_wd_check_title">تحقّق من التصحيح اللاسلكي</string>
+    <string name="notif_wd_check_text">التسجيل متوقف مؤقتاً. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بفحص التصحيح اللاسلكي أو تشغيله. اضغط لفتح الإعداد والتأكد من أنه قيد التشغيل.</string>
+    <string name="notif_wd_cycle_title">أوقف التصحيح اللاسلكي ثم شغّله مجدداً</string>
+    <string name="notif_wd_cycle_text">التسجيل عالق. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بإعادة تشغيله. اضغط لفتح الإعداد وأوقفه ثم شغّله مجدداً.</string>
+    <string name="settings_usb_debugging_call">لم يتم التغيير: توجد مكالمة جارية. حاول مرة أخرى بعد انتهائها.</string>
 </resources>

@@ -12,26 +12,46 @@ import android.content.Context
 import android.os.Build
 import com.baba.callvault.system.health.SilentFailureNotifier
 
+/** What the "turn it on" notification asks, by what is known about the switch. */
+enum class WdAsk {
+    /** The shell read says it is off. */
+    SWITCH_ON,
+
+    /** Nothing could read it: say "check", never "turn on" (it may be on already). */
+    CHECK,
+
+    /** A stuck adbd needs the switch cycled. */
+    CYCLE,
+}
+
 /** Says, once per build, that Android now controls the debugging switches. Shown only where CallVault's behaviour changed because of it. */
 object AdbWriteBlockNotice {
     private const val KEY_TOLD = "told_fingerprint"
     private val lock = Any()
 
-    /** True the first time it is asked on a build; remembered with commit(). */
-    fun shouldTell(context: Context, fingerprint: String = Build.FINGERPRINT): Boolean = synchronized(lock) {
-        val prefs = AdbWriteBlockStore.prefs(context)
-        if (prefs.getString(KEY_TOLD, null) == fingerprint) return false
-        prefs.edit().putString(KEY_TOLD, fingerprint).commit()
-        true
+    fun wasTold(context: Context, fingerprint: String = Build.FINGERPRINT): Boolean =
+        AdbWriteBlockStore.prefs(context).getString(KEY_TOLD, null) == fingerprint
+
+    /** Remembered with commit(). Only a notice that was really shown is marked. */
+    fun markTold(context: Context, fingerprint: String = Build.FINGERPRINT) {
+        AdbWriteBlockStore.prefs(context).edit().putString(KEY_TOLD, fingerprint).commit()
+    }
+
+    /** Posts with [post] unless this build was told already; marked told only when the post worked. True when posted now. */
+    fun tellOnce(context: Context, post: () -> Boolean, fingerprint: String = Build.FINGERPRINT): Boolean = synchronized(lock) {
+        if (wasTold(context, fingerprint)) return false
+        val posted = post()
+        if (posted) markTold(context, fingerprint)
+        posted
     }
 
     /** "Android now controls Wireless debugging; CallVault leaves it on", once per build. */
     fun tellOnce(context: Context) {
-        if (shouldTell(context)) SilentFailureNotifier.noteWirelessDebuggingWriteBlocked(context.applicationContext)
+        tellOnce(context, post = { SilentFailureNotifier.noteWirelessDebuggingWriteBlocked(context.applicationContext) })
     }
 
-    /** "Turn on Wireless debugging", with a tap that opens its row. Re-posting the same one is quiet. */
-    fun askToSwitchOn(context: Context) {
-        SilentFailureNotifier.askToSwitchWirelessDebuggingOn(context.applicationContext)
+    /** The request to the user, with a tap that opens the Wireless-debugging row. Re-posting the same one is quiet. */
+    fun askToSwitchOn(context: Context, kind: WdAsk) {
+        SilentFailureNotifier.askToSwitchWirelessDebuggingOn(context.applicationContext, kind)
     }
 }

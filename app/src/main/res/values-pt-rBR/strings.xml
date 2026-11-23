@@ -1032,4 +1032,9 @@
     <string name="notif_wd_blocked_info_text">Esta versão do Android não permite mais que aplicativos ativem ou desativem a depuração sem fio. O CallVault a mantém ativada enquanto precisa dela. Se ela for desativada algum dia, você precisará ativá-la por conta própria.</string>
     <string name="notif_wd_needed_title">Ative a depuração sem fio</string>
     <string name="notif_wd_needed_text">A gravação está pausada. Esta versão do Android não permite mais que o CallVault ative a depuração sem fio. Toque para abrir a configuração e ativá-la.</string>
+    <string name="notif_wd_check_title">Verifique a depuração sem fio</string>
+    <string name="notif_wd_check_text">A gravação está pausada. Esta versão do Android não permite mais que o CallVault verifique ou ative a depuração sem fio. Toque para abrir a configuração e conferir se está ativada.</string>
+    <string name="notif_wd_cycle_title">Desative e ative novamente a depuração sem fio</string>
+    <string name="notif_wd_cycle_text">A gravação travou. Esta versão do Android não permite mais que o CallVault a reinicie. Toque para abrir a configuração, desative-a e ative-a novamente.</string>
+    <string name="settings_usb_debugging_call">Nada foi alterado: há uma chamada em andamento. Tente de novo depois dela.</string>
 </resources>

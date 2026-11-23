@@ -1026,4 +1026,9 @@
     <string name="notif_wd_blocked_info_text">此版本的 Android 不再允许应用开启或关闭无线调试。CallVault 会在需要时让它保持开启。如果它被关闭，您需要自己开启。</string>
     <string name="notif_wd_needed_title">请开启无线调试</string>
     <string name="notif_wd_needed_text">录音已暂停。此版本的 Android 不再允许 CallVault 开启无线调试。点按即可打开设置并开启。</string>
+    <string name="notif_wd_check_title">请检查无线调试</string>
+    <string name="notif_wd_check_text">录音已暂停。此版本的 Android 不再允许 CallVault 检查或开启无线调试。点按即可打开设置并确认它已开启。</string>
+    <string name="notif_wd_cycle_title">请将无线调试关闭后再开启</string>
+    <string name="notif_wd_cycle_text">录音卡住了。此版本的 Android 不再允许 CallVault 重新启动它。点按打开设置，先关闭再重新开启。</string>
+    <string name="settings_usb_debugging_call">未更改：通话进行中。请在通话结束后再试。</string>
 </resources>

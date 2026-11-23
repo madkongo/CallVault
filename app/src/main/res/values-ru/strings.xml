@@ -1034,4 +1034,9 @@
     <string name="notif_wd_blocked_info_text">Эта версия Android больше не позволяет приложениям включать и выключать беспроводную отладку. CallVault оставляет её включённой, пока она нужна. Если её когда-нибудь выключат, включить её придётся вам самим.</string>
     <string name="notif_wd_needed_title">Включите беспроводную отладку</string>
     <string name="notif_wd_needed_text">Запись приостановлена. Эта версия Android больше не позволяет CallVault включать беспроводную отладку. Нажмите, чтобы открыть настройку и включить её.</string>
+    <string name="notif_wd_check_title">Проверьте беспроводную отладку</string>
+    <string name="notif_wd_check_text">Запись приостановлена. Эта версия Android больше не позволяет CallVault проверять или включать беспроводную отладку. Нажмите, чтобы открыть настройку и убедиться, что она включена.</string>
+    <string name="notif_wd_cycle_title">Выключите и снова включите беспроводную отладку</string>
+    <string name="notif_wd_cycle_text">Запись зависла. Эта версия Android больше не позволяет CallVault перезапустить её. Нажмите, чтобы открыть настройку, выключить её и включить снова.</string>
+    <string name="settings_usb_debugging_call">Не изменено: идёт звонок. Повторите после звонка.</string>
 </resources>
