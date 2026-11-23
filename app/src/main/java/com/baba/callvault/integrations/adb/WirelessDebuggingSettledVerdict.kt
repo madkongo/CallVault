@@ -19,7 +19,10 @@ package com.baba.callvault.integrations.adb
 enum class WirelessDebuggingSettledVerdict {
     USER,
     ANDROID_WIFI_DROPPED,
-    ANDROID_NETWORK_CHANGED;
+    ANDROID_NETWORK_CHANGED,
+
+    /** A Wi-Fi link change (a mesh roam, new IP) happened near the switch-off, though the identity reads the same (audit #10). */
+    ANDROID_LINK_CHANGED;
 
     companion object {
         /** About the measured gap between Android's write and Wi-Fi being reported gone (0.18 s), with margin. */
@@ -30,9 +33,11 @@ enum class WirelessDebuggingSettledVerdict {
             identityNow: String?,
             wifiNow: WifiState,
             wifiLostInWindow: Boolean,
+            linkChange: LinkChangeEvidence? = null,
         ): WirelessDebuggingSettledVerdict = when {
             wifiLostInWindow || wifiNow == WifiState.NOT_CONNECTED -> ANDROID_WIFI_DROPPED
             identityAtOff != null && identityNow != null && identityAtOff != identityNow -> ANDROID_NETWORK_CHANGED
+            linkChange != null -> ANDROID_LINK_CHANGED
             else -> USER
         }
     }

@@ -38,6 +38,7 @@ import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.OfflineRecording
+import com.baba.callvault.integrations.adb.WifiLinkChangeTracker
 import com.baba.callvault.integrations.adb.UsbDebuggingRestorer
 import com.baba.callvault.integrations.adb.ShellReadNeed
 import com.baba.callvault.integrations.adb.UsbDebuggingShellRead
@@ -580,9 +581,8 @@ class DaemonKeepAliveService : Service() {
                 WirelessDebuggingOffCause.ANDROID_NO_WIFI ->
                     AppLogger.i(TAG, "Wireless debugging went off with Wi-Fi; Android's doing, not the user's")
                 WirelessDebuggingOffCause.USER -> {
-                    // Known gap: with no location permission BSSID reads as hidden, so identity is the network handle
-                    // alone. A mesh roam between access points of one network (Android: "Detected wifi network
-                    // change") keeps the same handle and can still be blamed on the user.
+                    // With no location permission BSSID reads as hidden, so identity is the network handle alone; a mesh
+                    // roam keeps it. The settle step therefore also asks [linkChanges] for a link change near the off (audit #10).
                     // C99 (OP9): Android can write the switch off a few ms before Wi-Fi is reported gone, which reads
                     // exactly like a tap. So no verdict now: look again once the network has settled, and only then
                     // attribute it to the user (Wi-Fi never dropped, same network). One decision, so it cannot flip.
@@ -633,12 +633,15 @@ class DaemonKeepAliveService : Service() {
             // Switched back on during the window: the on branch already handled it.
             if (AdbShell.isWirelessDebuggingEnabled(applicationContext)) return@Runnable
             val lostInWindow = lastWifiLostAtMs != 0L && lastWifiLostAtMs >= pendingOffAtMs
+            // A link change near the off (a mesh roam: same SSID, BSSID hidden) is Android's doing even when the identity reads the same (audit #10).
+            val linkChange = linkChanges.evidenceFor(pendingOffAtMs)
             when (
                 val verdict = WirelessDebuggingSettledVerdict.of(
                     identityAtOff = pendingOffWifiIdentity,
                     identityNow = WifiIdentity.of(applicationContext),
                     wifiNow = WifiState.of(applicationContext),
                     wifiLostInWindow = lostInWindow,
+                    linkChange = linkChange,
                 )
             ) {
                 WirelessDebuggingSettledVerdict.USER -> {
@@ -646,12 +649,16 @@ class DaemonKeepAliveService : Service() {
                     prefs.setWirelessDebuggingTurnedOffByUser(true)
                     AppLogger.i(
                         TAG,
-                        "Wireless debugging switched off by hand; " +
+                        "Wireless debugging switched off by hand (no Wi-Fi link change within ${WifiLinkChangeTracker.LINK_CHANGE_WINDOW_MS} ms of it); " +
                             if (prefs.isWirelessDebuggingEnforced()) "the override setting is on, so CallVault may switch it back on"
                             else "CallVault will leave it off",
                     )
                 }
-                else -> AppLogger.i(TAG, "Wireless debugging went off and Wi-Fi changed within the settle window ($verdict); Android's doing, not the user's")
+                else -> {
+                    val line = "Wireless debugging went off and Wi-Fi changed around it ($verdict; link change: ${linkChange ?: "none"}); Android's doing, not the user's, so the restore rules may switch it back on"
+                    AppLogger.i(TAG, line)
+                    if (verdict == WirelessDebuggingSettledVerdict.ANDROID_LINK_CHANGED) runCatching { TransportTimeline.event(applicationContext, line) }
+                }
             }
             updateNotification(isDaemonAlive())
     
@@ -671,9 +678,23 @@ class DaemonKeepAliveService : Service() {
     private val wifiJoinCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onLost(network: Network) {
             lastWifiLostAtMs = SystemClock.elapsedRealtime()
+            linkChanges.note(lastWifiLostAtMs, "onLost")
+        }
+
+        // A new IP or link properties: what a mesh roam or a re-association shows even when the BSSID is hidden (audit #10).
+        override fun onLinkPropertiesChanged(network: Network, linkProperties: android.net.LinkProperties) {
+            linkChanges.note(SystemClock.elapsedRealtime(), "onLinkPropertiesChanged")
+        }
+
+        // Fires often (signal strength), so only a changed readable identity counts; see [WifiLinkChangeTracker.noteIdentity].
+        override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
+            val bssid = (networkCapabilities.transportInfo as? android.net.wifi.WifiInfo)?.bssid
+                ?.takeIf { it != "02:00:00:00:00:00" }.orEmpty()
+            linkChanges.noteIdentity(SystemClock.elapsedRealtime(), "${network.networkHandle}|$bssid")
         }
 
         override fun onAvailable(network: Network) {
+            linkChanges.note(SystemClock.elapsedRealtime(), "onAvailable")
             if (!usesAdb()) return
             // Let Android finish its own "Wi-Fi changed" handling of the switch first.
             // Never sooner than 30 s after the last approval began (R16); a join inside that window is delayed, not dropped.
@@ -698,6 +719,9 @@ class DaemonKeepAliveService : Service() {
         AppLogger.i(TAG, "keep-alive: Wi-Fi joined while the recorder is down — asking for a relaunch")
         maybeRewarm()
     }
+
+    /** When the Wi-Fi link last changed, so a switch-off near one is Android's, not the user's (audit #10). */
+    private val linkChanges = com.baba.callvault.integrations.adb.WifiLinkChangeTracker()
 
     /** The last Wireless-debugging value the observer saw (null before the first), and when it last saw "on". */
     @Volatile
