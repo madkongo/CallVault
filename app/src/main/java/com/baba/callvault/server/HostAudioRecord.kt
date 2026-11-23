@@ -35,7 +35,8 @@ internal object HostAudioRecord {
      */
     @SuppressLint("MissingPermission")
     fun open(what: String, source: Int, sampleRate: Int, channelMask: Int, encoding: Int, bufferBytes: Int): AudioRecord? =
-        buildWithRecovery(
+        // Every record is also held by the registry, so one that leaks can be released in place (GitHub #92).
+        AudioRecordHandle.track(what, buildWithRecovery(
             what,
             build = { AudioRecord(source, sampleRate, channelMask, encoding, bufferBytes) },
             bypass = {
@@ -53,7 +54,7 @@ internal object HostAudioRecord {
             onOtherFailure = { error ->
                 AppLogger.w(TAG, "$what: AudioRecord(source=$source) threw: ${error.javaClass.simpleName}: ${error.message}")
             },
-        )
+        ))
 
     /**
      * Builds a record, recovering only from the crash a vendor put into `AudioRecord`'s constructor

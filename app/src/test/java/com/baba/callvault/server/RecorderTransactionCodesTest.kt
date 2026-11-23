@@ -72,6 +72,8 @@ class RecorderTransactionCodesTest {
         // Appended for review N15 (the recorder watches Wi-Fi joins itself).
         assertEquals(first + 33, IRecorderService.Stub.TRANSACTION_armWifiJoinWatch)
         assertEquals(first + 34, IRecorderService.Stub.TRANSACTION_drainWifiJoinEvents)
+        // Appended for clearing a stuck microphone in place (GitHub #92).
+        assertEquals(first + 35, IRecorderService.Stub.TRANSACTION_releaseStrayCaptures)
     }
 
     @Test

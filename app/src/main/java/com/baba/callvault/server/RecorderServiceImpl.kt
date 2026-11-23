@@ -493,6 +493,20 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         return DiagnosticDumps.run(key, arg)
     }
 
+    override fun releaseStrayCaptures(): String {
+        val reader = SystemAudioReader()
+        val report = StrayRelease.run(
+            hostUid = android.os.Process.myUid(),
+            hostPid = android.os.Process.myPid(),
+            isRecording = ::isRecording,
+            registry = StrayCaptureRegistry.shared,
+            killScrcpyChildren = ScrcpyChildren::killAll,
+            readConfigs = reader::activeRecordings,
+        )
+        AppLogger.i(TAG, "releaseStrayCaptures: ${report.describe()}")
+        return report.encode()
+    }
+
     override fun killStaleRecorders() {
         // Kills EVERY other CallVault recorder process, of either kind, leaving only this one.
         //

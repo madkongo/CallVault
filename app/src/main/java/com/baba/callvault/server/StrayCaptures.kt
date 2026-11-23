@@ -63,4 +63,26 @@ internal class StrayCaptureRegistry {
 
     @Synchronized
     fun sizeForTest(): Int = handles.size
+
+    companion object {
+        /** The one registry of this recorder process. */
+        val shared = StrayCaptureRegistry()
+    }
+}
+
+/** An [android.media.AudioRecord] as a registry entry. */
+internal class AudioRecordHandle(override val label: String, private val record: android.media.AudioRecord) : CaptureHandle {
+    override val sessionId: Int = runCatching { record.audioSessionId }.getOrDefault(-1)
+    override fun isReleased() = runCatching { record.state == android.media.AudioRecord.STATE_UNINITIALIZED }.getOrDefault(true)
+    override fun isStarted() = runCatching { record.recordingState == android.media.AudioRecord.RECORDSTATE_RECORDING }.getOrDefault(false)
+    override fun stop() = record.stop()
+    override fun release() = record.release()
+
+    companion object {
+        /** Registers [record] (when not null) in the shared registry and returns it unchanged. */
+        fun track(label: String, record: android.media.AudioRecord?): android.media.AudioRecord? {
+            if (record != null) StrayCaptureRegistry.shared.register(AudioRecordHandle(label, record))
+            return record
+        }
+    }
 }

@@ -380,4 +380,13 @@ interface IRecorderService {
      * recorder forgets them once returned. Appended last: transaction codes are positional.
      */
     String[] drainWifiJoinEvents();
+
+    /**
+     * Stops and releases every capture this recorder ever opened that is still open, force-kills a scrcpy child it
+     * remembers, and reports what it did and which recordings the audio service listed before and after, as one encoded
+     * StrayReleaseReport line. Refuses (a report that says so) while a recording is running. Used to clear a stuck
+     * microphone indicator without ending the recorder (GitHub #92). Appended last: transaction codes are positional.
+     * A daemon from an older APK lacks it; the app then goes on to the next step.
+     */
+    String releaseStrayCaptures();
 }
