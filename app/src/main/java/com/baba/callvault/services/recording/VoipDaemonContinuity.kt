@@ -80,6 +80,8 @@ object VoipDaemonContinuity {
         val daemonDied: Boolean, val farHeard: Boolean, val recordedMs: Long?, val diedAfterStartMs: Long?,
         /** The encoded file's own length when it was measured (only after a death), the evidence behind the verdict. */
         val encodedMs: Long? = null,
+        /** A death was noted but the file could not be measured: neither "stopped early" nor healthy is claimed. */
+        val lengthUnknown: Boolean = false,
     )
 
     /**
@@ -104,7 +106,7 @@ object VoipDaemonContinuity {
     /**
      * "Stopped early" and "may the far side be judged" are separate questions. Stopped early: a death was noted AND the
      * encoded file is shorter than the call by more than [FILE_SHORT_TOLERANCE_MS] ([readEncodedMs], read only after
-     * a death); when the file cannot be measured, a death more than [END_GRACE_MS] before the first sign of the end. The far side is asked of the host only when it is the start
+     * a death); when the file cannot be measured the verdict is unknown (the grace window no longer decides). The far side is asked of the host only when it is the start
      * host and nothing died; in every other case it is unknown, which reads as heard (no blame).
      */
     fun atEnd(
@@ -123,15 +125,11 @@ object VoipDaemonContinuity {
         // A death was noted. The file decides whether it cost audio (audit #6): measured only now, so a healthy call
         // pays nothing. The death time against the end stamp is the fallback when the file cannot be measured.
         val encoded = readEncodedMs()?.takeIf { it > 0L }
-        val stoppedEarly = if (encoded != null && wallRecordedMs != null) {
-            encoded < wallRecordedMs - FILE_SHORT_TOLERANCE_MS
-        } else {
-            diedAtMs < endSeenAtMs - END_GRACE_MS
-        }
-        if (!stoppedEarly) return EndVerdict(false, true, wallRecordedMs, null, encoded)
+        // The file cannot be measured: no claim either way (neither "stopped early" nor healthy), no warning.
+        if (encoded == null || wallRecordedMs == null) return EndVerdict(false, true, wallRecordedMs, null, null, lengthUnknown = true)
+        if (encoded >= wallRecordedMs - FILE_SHORT_TOLERANCE_MS) return EndVerdict(false, true, wallRecordedMs, null, encoded)
         val afterStart = startedAtMs?.let { (diedAtMs - it).coerceAtLeast(0L) }
-        val recorded = encoded ?: (afterStart?.let { minOf(it, wallRecordedMs ?: it) } ?: wallRecordedMs)
-        return EndVerdict(true, true, recorded, afterStart, encoded)
+        return EndVerdict(true, true, encoded, afterStart, encoded)
     }
 
     /**
