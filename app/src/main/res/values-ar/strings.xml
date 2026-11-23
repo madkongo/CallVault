@@ -5,6 +5,10 @@
 %1$s
 
 لا يمكنك فعل أي شيء حيال هذا، التطبيق لا يمكنه العمل وسيتم إغلاقه الآن.</string>
+    <string name="mobile_data_download_body">حجم هذا النموذج %1$s. هل تريد تنزيله الآن عبر بيانات الجوال، أم الانتظار ليبدأ تلقائيًا عند اتصالك بشبكة Wi-Fi؟</string>
+    <string name="mobile_data_download_now">التنزيل الآن عبر بيانات الجوال</string>
+    <string name="mobile_data_download_title">أنت غير متصل بشبكة Wi-Fi</string>
+    <string name="mobile_data_download_wait">انتظار Wi-Fi</string>
     <string name="voip_recording_warning_message">يخضع تسجيل مكالمات التطبيق لتنظيم أكثر صرامة من تسجيل المكالمات الهاتفية، وفي العديد من الأماكن يجب أن يوافق جميع المشاركين أولاً. يرجى التأكد من أنك مسموح لك بذلك.
 
 يعمل مع بعض التطبيقات وليس غيرها، ويمكن للتطبيق منع التسجيل في أي وقت في تحديث.</string>
@@ -35,6 +39,7 @@
     <string name="transcription_warning_message">تستغرق معالجة المكالمة وقتًا مقاربًا لمدتها الفعلية وتستخدم أنوية المعالج بكثافة، مما قد يرفع حرارة الهاتف ويزيد استهلاك البطارية.
 
 يمكنك إيقاف المعالجة في أي وقت عبر النقر على الشارة المجاورة للعنوان.</string>
+    <string name="summary_card_blocked_model_action">تنزيل أداة التلخيص</string>
     <string name="transcribe_confirm_message">يؤدي تحويل هذه المكالمة إلى نص إلى إشغال هاتفك واستهلاك ملحوظ للبطارية. يمكنك إيقافه في أي وقت.
 
 يمكن إعادة تشغيل هذا السؤال ضمن "التفريغ الصوتي" في الإعدادات.</string>
@@ -81,39 +86,9 @@
     
 
     
-    <plurals name="settings_search_matches">
-        <item quantity="zero">لا توجد نتائج</item>
-        <item quantity="one">نتيجة واحدة</item>
-        <item quantity="two">نتيجتان</item>
-        <item quantity="few">%d نتائج</item>
-        <item quantity="many">%d نتيجة</item>
-        <item quantity="other">%d نتيجة</item>
-    </plurals>
-    <!-- Where to transcribe: on this phone or with the user's own cloud key (issue #48). No prices anywhere. -->
-    <!-- Transcribe again (#72) -->
-    <plurals name="notif_retention_waiting_for_drive_title">
-        <item quantity="zero">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
-        <item quantity="one">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
-        <item quantity="two">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
-        <item quantity="few">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
-        <item quantity="many">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
-        <item quantity="other">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
-    </plurals>
-    <!-- batch B10 -->
-    <!-- batch B4: English fallback, pending translation -->
-    <!-- batch B22: English fallback, pending translation -->
-    <!-- batch B26: English fallback, pending translation -->
-    <!-- batch B30 (pending translation: English fallback) -->
-    <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <!-- op9 fixes (pending translation: English fallback) -->
-    <!-- emu fixes -->
-    <!-- update tap -->
-    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
     <string name="app_lock_locked">مقفول</string>
     <string name="app_lock_prompt_title">إلغاء قفل CallVault</string>
     <string name="app_lock_unlock">إلغاء القفل</string>
-    <string name="audio_channels_mono">أحادي</string>
-    <string name="audio_channels_stereo">ستيريو</string>
     <string name="audio_source_mic_camcorder_description">تم ضبطه لتسجيل الفيديو، مع التركيز على الصوت من اتجاه الكاميرا.</string>
     <string name="audio_source_mic_description">يلتقط الصوت مباشرة من الميكروفون الرئيسي للجهاز. تقليل الضوضاء بشكل طفيف.</string>
     <string name="audio_source_mic_unprocessed_description">يلتقط صوت الميكروفون الخام والطبيعي بدون أي تصفية أو تحسين تلقائي.</string>
@@ -125,7 +100,6 @@
     <string name="audio_source_voice_call_uplink_description">يسجل جانبك فقط من المكالمة الهاتفية (الربط الصاعد).</string>
     <string name="audio_source_voice_comm_description">مصدر صوت الميكروفون مضبوط للاتصالات الصوتية. إلغاء الصدى مدمج.</string>
     <string name="audio_source_voice_performance_description">وضع ميكروفون عالي السرعة مصمم للموسيقى الحية وتطبيقات الصوت في الوقت الفعلي.</string>
-    <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
     <string name="contact_search_hint">البحث بالاسم أو الرقم...</string>
     <string name="contact_select_all">تحديد الكل</string>
     <string name="contact_unselect_all">إلغاء تحديد الكل</string>
@@ -136,14 +110,11 @@
     <string name="disclaimer_introduction">يرجى قراءة إخلاء المسؤولية أدناه بعناية قبل المتابعة.</string>
     <string name="disclaimer_must_read">يجب عليك قراءة إخلاء المسؤولية.</string>
     <string name="disclaimer_title">مرحبًا بك في CallVault</string>
-    <string name="drive_copy_progress">تم نسخ %1$d من %2$d</string>
-    <string name="drive_copy_stop">إيقاف حاليًا</string>
-    <string name="drive_copy_title">نسخ التسجيلات إلى Drive</string>
     <string name="export_heading_transcript">النص المكتوب</string>
     <string name="folder_cloud_rejected">لا يمكن استخدام المجلدات السحابية (مثل Google Drive) للتسجيل. اختر تخزينًا على الجهاز - استخدم خيار النسخ الاحتياطي على Google Drive للحصول على نسخ سحابية.</string>
-    <string name="folder_cloud_warning">⚠ مجلد التسجيلات هذا موجود في السحابة، وهو غير موثوق به لالتقاط الصوت. اختر مجلدًا على الجهاز.</string>
-    <string name="folder_drive_overlap_warning">هذا هو مجلد التسجيلات (أو يتداخل معه)، لذلك لا يُنسخ شيء إلى Drive. اختر مجلدًا في Google Drive.</string>
     <string name="folder_drive_overlaps_recordings">لا يمكن أن يكون مجلد Drive هو مجلد التسجيلات. اختر مجلدًا في Google Drive.</string>
+    <string name="folder_drive_overlap_warning">هذا هو مجلد التسجيلات (أو يتداخل معه)، لذلك لا يُنسخ شيء إلى Drive. اختر مجلدًا في Google Drive.</string>
+    <string name="folder_cloud_warning">⚠ مجلد التسجيلات هذا موجود في السحابة، وهو غير موثوق به لالتقاط الصوت. اختر مجلدًا على الجهاز.</string>
     <string name="general_back">رجوع</string>
     <string name="general_cancel">إلغاء</string>
     <string name="general_close">إغلاق</string>
@@ -162,8 +133,6 @@
     <string name="general_reset">إعادة تعيين</string>
     <string name="general_resume">استئناف</string>
     <string name="general_settings">الإعدادات</string>
-    <string name="general_show_less">أقل</string>
-    <string name="general_show_more">المزيد</string>
     <string name="general_stop">إيقاف</string>
     <string name="general_system_limitation">قيود النظام</string>
     <string name="heavy_work_backing_up_model">نسخ نموذج احتياطيًا</string>
@@ -172,6 +141,9 @@
     <string name="heavy_work_notification_text">قد يصبح هاتفك دافئًا أثناء تشغيله.</string>
     <string name="heavy_work_summarising">تلخيص تسجيل</string>
     <string name="heavy_work_transcribing">تحويل تسجيل إلى نص</string>
+    <string name="drive_copy_title">نسخ التسجيلات إلى Drive</string>
+    <string name="drive_copy_progress">تم نسخ %1$d من %2$d</string>
+    <string name="drive_copy_stop">إيقاف حاليًا</string>
     <string name="home_all_set_message">أنت جاهز تمامًا. CallVault جاهز لتسجيل مكالماتك.</string>
     <string name="home_bulk_delete_both">كلتا النسختين</string>
     <string name="home_bulk_delete_device_only">الجهاز فقط</string>
@@ -242,9 +214,6 @@
     <string name="honor_dialer_hint">يمكن لتطبيق الهاتف تشغيل التسجيل من سجل المكالمات فقط إذا حُفظ في %1$s بصيغة .m4a. في CallVault، اضبط %2$s على هذا المجلد و%3$s على AAC.</string>
     <string name="honor_dialer_missing">ما زال يجب تغيير: %1$s</string>
     <string name="honor_dialer_ready">✓ جاهز: تم ضبط المجلد والصيغة.</string>
-    <string name="language_search_clear">مسح البحث</string>
-    <string name="language_search_no_match">لا توجد لغة مطابقة</string>
-    <string name="language_search_placeholder">البحث عن لغة</string>
     <string name="library_bulk_delete_summaries_message">سيتم حذف الملخصات. يتم الاحتفاظ بالنصوص والتسجيلات.</string>
     <string name="library_bulk_delete_transcripts_message">سيتم حذف الكلمات. يتم الاحتفاظ بالتسجيلات، ويمكنك تفريغها صوتيًا مرة أخرى لاحقًا.</string>
     <string name="library_nothing_to_share">لم يعد هناك أي شيء للمشاركة.</string>
@@ -257,10 +226,6 @@
     <string name="min_duration_off">احتفظ بها كلها</string>
     <string name="min_duration_one_minute">أقصر من دقيقة</string>
     <string name="min_duration_seconds">أقصر من %1$d ثوانٍ</string>
-    <string name="mobile_data_download_body">حجم هذا النموذج %1$s. هل تريد تنزيله الآن عبر بيانات الجوال، أم الانتظار ليبدأ تلقائيًا عند اتصالك بشبكة Wi-Fi؟</string>
-    <string name="mobile_data_download_now">التنزيل الآن عبر بيانات الجوال</string>
-    <string name="mobile_data_download_title">أنت غير متصل بشبكة Wi-Fi</string>
-    <string name="mobile_data_download_wait">انتظار Wi-Fi</string>
     <string name="mode_switch_done_shizuku">جاهز: يستخدم Shizuku</string>
     <string name="mode_switch_done_standalone">جاهز: يستخدم CallVault</string>
     <string name="mode_switch_done_title">جاهز للتسجيل</string>
@@ -294,24 +259,17 @@
     <string name="model_importing">جارٍ الاستيراد والتحقق… %1$d%%</string>
     <string name="note_saved">تم الحفظ</string>
     <string name="note_saving">جارٍ الحفظ…</string>
-    <string name="notif_call_saved_after_restart_ran_on_text">أُغلق CallVault أثناء مكالمة، لكن المسجّل واصل العمل وحفظ المكالمة كاملة باسم %1$s. وظل يسجّل لمدة %2$d ثانية بعد انتهاء المكالمة.</string>
-    <string name="notif_call_saved_after_restart_text">أُغلق CallVault أثناء مكالمة، لكن المسجّل واصل العمل وحفظ المكالمة كاملة باسم %1$s.</string>
-    <string name="notif_call_saved_after_restart_title">حُفظت المكالمة بعد إعادة تشغيل CallVault</string>
     <string name="notif_cut_off_saved_text">أغلق هاتفك CallVault أثناء مكالمة. تم حفظ ما سُجِّل قبل ذلك باسم %1$s.</string>
-    <string name="notif_cut_off_saved_text_public">Open CallVault to see what was saved.</string>
+    <string name="notif_call_saved_after_restart_title">حُفظت المكالمة بعد إعادة تشغيل CallVault</string>
+    <string name="notif_call_saved_after_restart_text">أُغلق CallVault أثناء مكالمة، لكن المسجّل واصل العمل وحفظ المكالمة كاملة باسم %1$s.</string>
+    <string name="notif_call_saved_after_restart_ran_on_text">أُغلق CallVault أثناء مكالمة، لكن المسجّل واصل العمل وحفظ المكالمة كاملة باسم %1$s. وظل يسجّل لمدة %2$d ثانية بعد انتهاء المكالمة.</string>
     <string name="notif_cut_off_saved_title">قُطِعت مكالمة</string>
-    <string name="notif_drive_backup_reason_copies">لا يقبل Google Drive النسخ</string>
-    <string name="notif_drive_backup_reason_error">أوقفه خطأ (%1$s)</string>
-    <string name="notif_drive_backup_reason_folder">لا يمكن قراءة مجلد Drive</string>
-    <string name="notif_drive_backup_reason_no_answer">Google Drive لا يستجيب</string>
-    <string name="notif_drive_backup_text">النسخ الاحتياطي إلى Drive لا يعمل: %1$s. تسجيلاتك آمنة على هذا الهاتف. سيحاول CallVault مرة أخرى في الموعد المجدول التالي.</string>
-    <string name="notif_drive_backup_title">النسخ الاحتياطي إلى Drive لا يعمل</string>
     <string name="notif_health_channel">مشكلات تحتاج إليك</string>
-    <string name="notif_health_down_generic_text">CallVault could not bring the recorder back up. Open the app to see why and what to do.</string>
-    <string name="notif_health_down_title">Calls are not being recorded</string>
     <string name="notif_health_recorder_text">لن يتم تسجيل المكالمات حتى يتصل هذا الهاتف بشبكة Wi-Fi مرة واحدة. ستفي أي شبكة بالغرض ولا تحتاج إلى إنترنت؛ بضع ثوانٍ تكفي، ثم يستمر في العمل حتى بدون Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">لن يتم تسجيل المكالمات حتى يعمل Shizuku مرة أخرى. تؤدي إعادة التشغيل إلى إيقافه، لذا يجب تشغيله مرة واحدة بعد إعادة تشغيل الهاتف.</string>
     <string name="notif_health_recorder_title">لا يمكن لـ CallVault التسجيل حاليًا</string>
+    <string name="notif_health_down_title">Calls are not being recorded</string>
+    <string name="notif_health_down_generic_text">CallVault could not bring the recorder back up. Open the app to see why and what to do.</string>
     <string name="notif_health_shizuku_restart_failed_text">اضطر CallVault إلى إعادة تشغيل خدمة تصحيح أخطاء Android، وهذا يوقف Shizuku. حاول بدء Shizuku مرة أخرى ولم يتمكن؛ افتح Shizuku وشغّله بنفسك.</string>
     <string name="notif_health_shizuku_restart_failed_title">تم إيقاف Shizuku</string>
     <string name="notif_health_shizuku_restarted_text">اضطر CallVault إلى إعادة تشغيل خدمة تصحيح أخطاء Android، مما يوقف Shizuku، لذا فقد بدأ Shizuku مرة أخرى لك. لا يوجد شيء تفعله.</string>
@@ -319,13 +277,15 @@
     <string name="notif_health_shizuku_stopped_text">اضطر CallVault إلى إعادة تشغيل خدمة تصحيح أخطاء Android، وهذا يوقف Shizuku. افتح Shizuku وشغّله مرة أخرى إذا كنت تستخدمه مع تطبيقات أخرى.</string>
     <string name="notif_health_shizuku_stopped_title">تم إيقاف Shizuku</string>
     <string name="notif_health_sync_text">توقف النسخ إلى Google Drive منذ بعض الوقت. لم يُفقد أي شيء؛ التسجيلات لا تزال على هذا الهاتف؛ ولكنها ليست مدعومة. افتح CallVault للتحقق من إعدادات التخزين الخاصة بك.</string>
+    <string name="notif_drive_backup_title">النسخ الاحتياطي إلى Drive لا يعمل</string>
+    <string name="notif_drive_backup_text">النسخ الاحتياطي إلى Drive لا يعمل: %1$s. تسجيلاتك آمنة على هذا الهاتف. سيحاول CallVault مرة أخرى في الموعد المجدول التالي.</string>
+    <string name="notif_drive_backup_reason_no_answer">Google Drive لا يستجيب</string>
+    <string name="notif_drive_backup_reason_folder">لا يمكن قراءة مجلد Drive</string>
+    <string name="notif_drive_backup_reason_error">أوقفه خطأ (%1$s)</string>
+    <string name="notif_drive_backup_reason_copies">لا يقبل Google Drive النسخ</string>
     <string name="notif_health_sync_title">التسجيلات لا تصل إلى Drive</string>
     <string name="notif_info_channel">إشعارات CallVault</string>
-    <string name="notif_mic_held_text">مؤشر الميكروفون قيد التشغيل وليس السبب CallVault: عملية أخرى على هذا الهاتف تستخدم الميكروفون. إيقافها يطفئ المؤشر.</string>
-    <string name="notif_mic_held_title">عملية أخرى تستخدم الميكروفون</string>
     <string name="notif_readiness_pairing_lost_text">نسي Android اقتران CallVault، لذا لا يمكن تسجيل المكالمات. افتح CallVault وانقر على بطاقة الحالة لإعادة الاقتران.</string>
-    <string name="notif_readiness_wd_off_by_user_usb_on_text">You turned Wireless debugging off, and nothing else lets CallVault restart the recorder. Turn Wireless debugging back on, or turn on \"Keep recording off Wi-Fi\" in CallVault settings.</string>
-    <string name="notif_retention_waiting_for_drive_text">كانت إعدادات التنظيف ستحذف هذه التسجيلات من الهاتف، لكن Google Drive لا يملك نسخة مؤكدة منها بعد، لذا تبقى هنا. افتح CallVault لتتحقق من إعدادات Drive.</string>
     <string name="notif_turned_off_for_android_text">%1$s: يتطلب هذا إصدار Android أحدث من الموجود على هذا الهاتف (Android %2$s)، لذا تم إيقافه. لا تزال المكالمات الهاتفية تُسجَّل.</string>
     <string name="notif_turned_off_for_android_title">تم إيقاف بعض الإعدادات</string>
     <string name="notif_voip_recording_text">يسجل CallVault مكالمة تطبيق.</string>
@@ -337,8 +297,6 @@
     <string name="oem_gate_continue_hint">يمكنك المتابعة في الوقت الحالي، ولكن لن يتم تسجيل المكالمات حتى يتم الانتهاء من ذلك.</string>
     <string name="oem_gate_open_dev_options">فتح خيارات المطور</string>
     <string name="oem_gate_title">يمنع هاتفك هذه الخطوة</string>
-    <string name="offline_failed_recording">تُسجَّل مكالمة الآن. تشغيل هذا الخيار يعيد تشغيل خدمة التصحيح في Android وسيُنهي المكالمة. حاول مرة أخرى بعد انتهاء المكالمة.</string>
-    <string name="offline_left_open_recording">يجري تسجيل مكالمة الآن، لذا يبقى اتصال التسجيل خارج شبكة Wi-Fi مفتوحًا حتى تنتهي المكالمة وتقوم بتشغيل هذا الخيار ثم إيقافه من جديد، أو تعيد تشغيل الهاتف. كل ما عدا ذلك تم إيقافه.</string>
     <string name="offline_recording_warning_continue">متابعة على أي حال</string>
     <string name="offline_recording_warning_message">يؤدي هذا إلى فتح منفذ تصحيح أخطاء محلي على هاتفك بحيث يمكن تسجيل المكالمات بدون Wi-Fi. إنه محمي بمفتاح جهازك، ولكنه يمثل تضحية أمنية صغيرة. قم بتمكينه فقط إذا كنت بحاجة إلى تسجيل المكالمات بدون Wi-Fi.</string>
     <string name="offline_recording_warning_shizuku">Shizuku قيد التشغيل. يؤدي تشغيل هذا إلى إعادة تشغيل خدمة تصحيح أخطاء Android، مما يوقف Shizuku؛ سيبدأ CallVault تشغيله مرة أخرى مباشرة بعد ذلك، وسيخبرك إذا لم يتمكن.</string>
@@ -347,12 +305,6 @@
     <string name="permission_adb_not_connected">غير متصل: انقر للإعداد</string>
     <string name="permission_adb_setup">تخويل</string>
     <string name="permission_battery_description">يضمن بقاء التطبيق قيد التشغيل عند الحاجة وتجاوز قيود قتل التطبيقات في الخلفية. على هواتف OnePlus و OxygenOS، يرجى ضبط وضع البطارية على "السماح بالنشاط في الخلفية (غير مقيد)".</string>
-    <string name="permission_battery_hint_huawei_honor">Battery exemption set. Open Settings > Apps > App launch, find CallVault, switch it to \"Manage manually\" and allow Auto-launch, Secondary launch and Run in background. Do not open Developer options while doing this. More: dontkillmyapp.com/huawei</string>
-    <string name="permission_battery_hint_oppo_realme">Battery exemption set. On this App info page, tap \"Battery usage\" and choose \"Allow background activity\", then also turn on \"Allow auto launch\". More: dontkillmyapp.com/oppo</string>
-    <string name="permission_battery_hint_other">Battery exemption set. On this App info page, open the battery setting and choose \"Unrestricted\" or \"Allow background activity\". If your phone has \"Autostart\" or \"Sleeping apps\", allow CallVault there too. More: dontkillmyapp.com</string>
-    <string name="permission_battery_hint_samsung">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
-    <string name="permission_battery_hint_vivo">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Allow background activity\" (or \"No restriction\"). Also allow CallVault under \"Autostart\" and \"High background power consumption\". More: dontkillmyapp.com/vivo</string>
-    <string name="permission_battery_hint_xiaomi">Battery exemption set. On this App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
     <string name="permission_battery_label">تحسين استهلاك البطارية</string>
     <string name="permission_battery_oem_hint">تم تعيين إعفاء البطارية. الآن في صفحة معلومات التطبيق هذه، انقر على "البطارية"، ثم اختر "السماح بالنشاط في الخلفية" (غير مقيد)؛ مطلوب لكي يستمر التسجيل في الخلفية على OnePlus/OxygenOS.</string>
     <string name="permission_call_log_description">مطلوب للحصول على رقم الهاتف الدقيق غير المشفر عند وقوع أحداث المكالمات.</string>
@@ -382,12 +334,13 @@
     <string name="placeholder_contact_name_desc">اسم جهة الاتصال، إذا كان متاحًا</string>
     <string name="placeholder_cross_country_desc">يشير إلى ما إذا كانت المكالمة عابرة للبلدان (صحيح/خطأ)</string>
     <string name="placeholder_date_desc">التاريخ والوقت الحاليين</string>
-    <string name="placeholder_day_dashed_desc">اليوم مع الشرطات، مثل 2026-11-12</string>
     <string name="placeholder_day_desc">اليوم، مثل 20261112</string>
+    <string name="placeholder_day_dashed_desc">اليوم مع الشرطات، مثل 2026-11-12</string>
+    <string name="placeholder_time_desc">الوقت، مثل 143520</string>
+    <string name="placeholder_time_dashed_desc">الوقت مع الشرطات، مثل 14-35-20</string>
+    <string name="settings_file_name_error_day_time">استخدم {day} و{time} معًا، اليوم أولًا، وبينهما _ أو - أو مسافة أو T (مثل {day}_{time})، أو استخدم {date}.</string>
     <string name="placeholder_direction_desc">اتجاه المكالمة (واردة/صادرة)</string>
     <string name="placeholder_phone_number_desc">رقم الهاتف</string>
-    <string name="placeholder_time_dashed_desc">الوقت مع الشرطات، مثل 14-35-20</string>
-    <string name="placeholder_time_desc">الوقت، مثل 143520</string>
     <string name="playback_marked_moments">لحظات مميزة</string>
     <string name="playback_note_hint">حول ماذا كانت هذه المكالمة…</string>
     <string name="playback_note_title">ملاحظة</string>
@@ -402,9 +355,9 @@
     <string name="playback_tags_manage_explain">تغيير الاسم يغير هذه العلامة في كل تسجيل يحتوي عليها. تغيير اسمها إلى علامة موجودة بالفعل يدمج الاثنتين.</string>
     <string name="playback_tags_manage_title">علامة</string>
     <string name="playback_tags_remove">إزالة العلامة</string>
-    <string name="playback_tags_rename">إعادة تسمية</string>
     <string name="playback_tags_suggested">العلامات المقترحة</string>
     <string name="playback_tags_suggested_dismiss">تجاهل الاقتراح</string>
+    <string name="playback_tags_rename">إعادة تسمية</string>
     <string name="playback_tags_title">العلامات</string>
     <string name="playback_title">التسجيل</string>
     <string name="playback_unstar">إزالة النجمة</string>
@@ -424,7 +377,6 @@
     <string name="recording_notification_press_to_pause">اضغط لإيقاف التسجيل مؤقتًا</string>
     <string name="recording_notification_press_to_resume">اضغط لاستئناف التسجيل</string>
     <string name="recording_notification_press_to_start">اضغط لبدء التسجيل</string>
-    <string name="recording_notification_recording">This call is being recorded</string>
     <string name="recording_notification_title">التسجيل قيد التقدم</string>
     <string name="recording_notification_waiting">جارٍ التحضير للتسجيل…</string>
     <string name="recording_standby_notification_title">المكالمة جارية</string>
@@ -434,9 +386,6 @@
     <string name="recording_toast_resumed">تم استئناف التسجيل.</string>
     <string name="recording_toast_standby">دخول وضع الاستعداد لمكالمة %1$s.</string>
     <string name="recording_unexpected_error">حدث خطأ غير متوقع أثناء التسجيل. يرجى الإبلاغ عن هذا مع خطوات إعادة الإنتاج وسجلات التطبيق.</string>
-    <string name="retention_120_days">120 يومًا</string>
-    <string name="retention_60_days">60 يومًا</string>
-    <string name="retention_90_days">90 يومًا</string>
     <string name="retention_biweekly">كل أسبوعين (14 يومًا)</string>
     <string name="retention_confirm_enable">تمكين</string>
     <string name="retention_confirm_message">سيتم حذف التسجيلات الأقدم من الفترة المحددة بشكل دائم من جهازك و/أو Google Drive. لا يمكن التراجع عن ذلك.</string>
@@ -445,38 +394,15 @@
     <string name="retention_description">يتم حذف التسجيلات الأقدم من الفترة المحددة بشكل دائم، باستثناء المفضلة. يتم التحقق مرة واحدة يوميًا في الوقت المحدد أدناه.</string>
     <string name="retention_drive_label">تسجيلات Drive</string>
     <string name="retention_keep_forever">احتفظ بها إلى الأبد</string>
-    <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="retention_linked_label">نفس الفترة للجهاز و Drive</string>
     <string name="retention_local_label">تسجيلات الجهاز</string>
     <string name="retention_monthly">شهريًا (30 يومًا)</string>
+    <string name="retention_60_days">60 يومًا</string>
+    <string name="retention_90_days">90 يومًا</string>
+    <string name="retention_120_days">120 يومًا</string>
     <string name="retention_period_label">حذف التسجيلات تلقائيًا</string>
     <string name="retention_time_label">التشغيل في (وقتك المحلي)</string>
     <string name="retention_weekly">أسبوعيًا (7 أيام)</string>
-    <string name="risk_card_title">Ready, but at risk</string>
-    <string name="risk_fix_battery">Allow unrestricted battery use</string>
-    <string name="risk_fix_hibernation">Stop pausing CallVault</string>
-    <string name="risk_fix_mic_check">تحقق مرة أخرى</string>
-    <string name="risk_fix_notifications">Turn on notifications</string>
-    <string name="risk_fix_restricted">Open app settings</string>
-    <string name="risk_hide">Hide</string>
-    <string name="risk_line_battery">Battery limits are on, so Android may stop CallVault in the background.</string>
-    <string name="risk_line_hibernation">Android may pause CallVault when you do not open it for a while.</string>
-    <string name="risk_line_mic_held">مؤشر الميكروفون قيد التشغيل لأن عملية أخرى على هذا الهاتف تستخدم الميكروفون وليس CallVault. إيقاف تلك العملية يطفئه.</string>
-    <string name="risk_line_mic_restart">مؤشر الميكروفون ما زال قيد التشغيل. حاول مسجّل CallVault إعادة تشغيل نفسه لإطفائه ولم ينجح. ما زال يعمل وسيُعاد الفحص.</string>
-    <string name="risk_line_notifications">Notifications are off, so CallVault cannot tell you about problems.</string>
-    <string name="risk_line_restricted">Android set CallVault to \"Restricted\", so it cannot run in the background.</string>
-    <string name="risk_more_many">%1$d more: %2$s and others</string>
-    <string name="risk_more_one">1 more: %1$s</string>
-    <string name="risk_notice_action">Fix</string>
-    <string name="risk_notice_title">Calls may not be recorded</string>
-    <string name="risk_pill">At risk</string>
-    <string name="risk_short_battery">Battery limits are on</string>
-    <string name="risk_short_hibernation">Android may pause CallVault when unused</string>
-    <string name="risk_short_mic_held">الميكروفون مستخدم من عملية أخرى</string>
-    <string name="risk_short_mic_restart">تعذّر إطفاء مؤشر الميكروفون</string>
-    <string name="risk_short_notifications">Notifications are off</string>
-    <string name="risk_short_restricted">Android set CallVault to \"Restricted\"</string>
-    <string name="risk_show">Show</string>
     <string name="search_clear">مسح</string>
     <string name="search_no_matches_hint">لا يوجد شيء هنا يحتوي على "%1$s". تطابق الكلمات من بدايتها، لذا قد يجد شكل أقصر المزيد.</string>
     <string name="search_no_matches_title">لا يوجد تطابق</string>
@@ -489,8 +415,6 @@
     <string name="settings_app_lock_unavailable">قم بتعيين قفل شاشة على هاتفك لاستخدام هذا.</string>
     <string name="settings_audio_bitrate">معدل البت للصوت (Bitrate)</string>
     <string name="settings_audio_bitrate_recommendation">إذا واجهت أي مشاكل في التوافق، اختر ترميز AAC فهو مدعوم عتاديًا لدى معظم الشركات المصنعة للهواتف.</string>
-    <string name="settings_audio_channels">القنوات</string>
-    <string name="settings_audio_channels_info">الأحادي يدمج الطرفين في قناة واحدة. الستيريو يحفظ صوتك وصوت الطرف الآخر في قناتين منفصلتين، يسار ويمين، لتفريغ كل طرف على حدة. ملفات الستيريو نحو ضعف الحجم، وفي سماعات الرأس يُسمع كل طرف في أذن واحدة.</string>
     <string name="settings_audio_codec">برنامج ترميز الصوت</string>
     <string name="settings_audio_source">مصدر الصوت</string>
     <string name="settings_auto_record_incoming">التسجيل التلقائي للمكالمات الهاتفية الواردة</string>
@@ -525,14 +449,6 @@
     <string name="settings_export">تصدير</string>
     <string name="settings_export_done">تم حفظ الإعدادات.</string>
     <string name="settings_export_failed">تعذّر حفظ إعداداتك.</string>
-    <string name="settings_file_name_custom_desc">اكتب التنسيق الخاص بك</string>
-    <string name="settings_file_name_custom_tap_tag">اضغط على وسم لإضافته:</string>
-    <string name="settings_file_name_error_bad_character">لا يمكن أن يحتوي اسم الملف على / \\ : * ? \" &lt; &gt; |</string>
-    <string name="settings_file_name_error_day_time">استخدم {day} و{time} معًا، اليوم أولًا، وبينهما _ أو - أو مسافة أو T (مثل {day}_{time})، أو استخدم {date}.</string>
-    <string name="settings_file_name_error_empty">اكتب تنسيقًا لاسم الملف.</string>
-    <string name="settings_file_name_error_needs_date">أضف {date}: يحتاج CallVault إلى التاريخ لترتيب المكالمات ودمجها.</string>
-    <string name="settings_file_name_error_too_long">اجعله أقل من %1$d حرفًا.</string>
-    <string name="settings_file_name_error_unknown_tag">لا يعرف CallVault الوسم %1$s.</string>
     <string name="settings_file_name_preset_contact_date">جهة الاتصال · التاريخ</string>
     <string name="settings_file_name_preset_contact_number_date">جهة الاتصال · الرقم · التاريخ</string>
     <string name="settings_file_name_preset_custom">مخصص</string>
@@ -548,6 +464,13 @@
     <string name="settings_file_name_template_placeholders">العناصر النائبة:</string>
     <string name="settings_file_name_template_placeholders_preview">معاينة: %1$s</string>
     <string name="settings_file_name_template_preset">جاهز</string>
+    <string name="settings_file_name_custom_desc">اكتب التنسيق الخاص بك</string>
+    <string name="settings_file_name_custom_tap_tag">اضغط على وسم لإضافته:</string>
+    <string name="settings_file_name_error_empty">اكتب تنسيقًا لاسم الملف.</string>
+    <string name="settings_file_name_error_needs_date">أضف {date}: يحتاج CallVault إلى التاريخ لترتيب المكالمات ودمجها.</string>
+    <string name="settings_file_name_error_bad_character">لا يمكن أن يحتوي اسم الملف على / \\ : * ? \" &lt; &gt; |</string>
+    <string name="settings_file_name_error_unknown_tag">لا يعرف CallVault الوسم %1$s.</string>
+    <string name="settings_file_name_error_too_long">اجعله أقل من %1$d حرفًا.</string>
     <string name="settings_group_app">التطبيق</string>
     <string name="settings_group_calls_to_record">التسجيل</string>
     <string name="settings_group_calls_to_skip">المكالمات المراد تخطيها</string>
@@ -557,8 +480,11 @@
     <string name="settings_group_model_and_language">النموذج واللغة</string>
     <string name="settings_group_save_and_sync">الحفظ والمزامنة</string>
     <string name="settings_group_sound_and_names">الصوت وأسماء الملفات</string>
-    <string name="settings_group_transcription_and_summaries">التفريغ الصوتي والملخصات</string>
     <string name="settings_group_when_to_transcribe">توقيت بدء التفريغ الصوتي</string>
+    <string name="settings_group_transcription_and_summaries">التفريغ الصوتي والملخصات</string>
+    <string name="summary_language_label">لغة الملخصات</string>
+    <string name="summary_language_same_as_call">مثل لغة المكالمة</string>
+    <string name="summary_language_hint">تُكتب الملخصات بلغة المكالمة، ما لم تختر لغة أخرى هنا.</string>
     <string name="settings_handoff_persist_description">استمر في التسجيل حتى لو تم قتل المساعد في الخلفية أثناء المكالمة (على سبيل المثال، عند قفل الشاشة).</string>
     <string name="settings_handoff_persist_label">مواصلة التسجيل إذا توقف المساعد</string>
     <string name="settings_hide_recordings_desc">إبقاء تسجيلاتك خارج مشغلات الموسيقى والمعارض وتطبيقات الوسائط الأخرى</string>
@@ -587,6 +513,25 @@
     <string name="settings_link_share_debug_report">مشاركة تقرير تصحيح الأخطاء</string>
     <string name="settings_metadata_file_desc">احفظ ملف .json صغير بجانب كل تسجيل</string>
     <string name="settings_metadata_file_hint">يستخدم نفس التنسيق مثل BCR، بحيث يمكن للتطبيقات المبنية عليه؛ مثل bcr-gui؛ قراءة تفاصيل تسجيلاتك. يستحق التشغيل فقط إذا كنت تستخدم واحدًا.</string>
+    <string name="settings_search_hint">البحث في الإعدادات</string>
+    <string name="settings_search_no_matches">لا توجد نتائج</string>
+    <string name="settings_search_none">لا يوجد إعداد يطابق «%1$s»</string>
+    <plurals name="settings_search_matches">
+        <item quantity="zero">لا توجد نتائج</item>
+        <item quantity="one">نتيجة واحدة</item>
+        <item quantity="two">نتيجتان</item>
+        <item quantity="few">%d نتائج</item>
+        <item quantity="many">%d نتيجة</item>
+        <item quantity="other">%d نتيجة</item>
+    </plurals>
+    <string name="summary_requirements_toggle_label">إظهار المتطلبات</string>
+    <string name="settings_sim_label_label">إظهار شريحة SIM التي استُخدمت في كل مكالمة</string>
+    <string name="settings_sim_label_desc">للهواتف ذات شريحتين: يعرض الاسم الذي أعطيته للشريحة، أو SIM 1 / SIM 2</string>
+    <string name="settings_audio_channels">القنوات</string>
+    <string name="audio_channels_mono">أحادي</string>
+    <string name="audio_channels_stereo">ستيريو</string>
+    <string name="settings_audio_channels_info">الأحادي يدمج الطرفين في قناة واحدة. الستيريو يحفظ صوتك وصوت الطرف الآخر في قناتين منفصلتين، يسار ويمين، لتفريغ كل طرف على حدة. ملفات الستيريو نحو ضعف الحجم، وفي سماعات الرأس يُسمع كل طرف في أذن واحدة.</string>
+    <string name="sim_label_word">SIM</string>
     <string name="settings_metadata_file_label">كتابة ملف تفاصيل</string>
     <string name="settings_needs_newer_android">يتطلب Android %1$s أو أحدث؛ يعمل هذا الهاتف بنظام Android %2$s.</string>
     <string name="settings_offline_recording_desc">اضبطه عبر Wi-Fi مرة واحدة، ثم مرة أخرى بعد إعادة التشغيل؛ بعد ذلك تُسجَّل المكالمات عبر بيانات الجوال أو بدون أي شبكة. يحتاج إلى تشغيل تصحيح أخطاء USB.</string>
@@ -602,9 +547,6 @@
     <string name="settings_record_only_selected_contacts">تسجيل جهات الاتصال المحددة فقط</string>
     <string name="settings_record_only_selected_hint">يتم تسجيل جهات الاتصال التي تختارها فقط تلقائيًا. تظهر المكالمات الأخرى، بما في ذلك الأرقام المخفية، زر "تسجيل" بدلاً من ذلك.</string>
     <string name="settings_recording_folder_label">مجلد التسجيلات</string>
-    <string name="settings_search_hint">البحث في الإعدادات</string>
-    <string name="settings_search_no_matches">لا توجد نتائج</string>
-    <string name="settings_search_none">لا يوجد إعداد يطابق «%1$s»</string>
     <string name="settings_section_about">حول</string>
     <string name="settings_section_audio">تكوين الصوت</string>
     <string name="settings_section_debug">تصحيح الأخطاء</string>
@@ -629,10 +571,6 @@
     <string name="settings_shizuku_not_running">Shizuku مثبت ولكنه لا يعمل. يجب تشغيله مرة أخرى بعد كل إعادة تشغيل للهاتف.</string>
     <string name="settings_shizuku_ready">Shizuku يعمل وجاهز. مع تشغيل هذا، لا يحتاج CallVault إلى اقترانه الخاص.</string>
     <string name="settings_show_toasts">إظهار الرسائل المنبثقة</string>
-    <string name="settings_sim_label_desc">للهواتف ذات شريحتين: يعرض الاسم الذي أعطيته للشريحة، أو SIM 1 / SIM 2</string>
-    <string name="settings_sim_label_label">إظهار شريحة SIM التي استُخدمت في كل مكالمة</string>
-    <string name="settings_start_page">فتح التطبيق على</string>
-    <string name="settings_start_page_hub">المركز (الرئيسية)</string>
     <string name="settings_storage_section">التخزين</string>
     <string name="settings_storage_target_label">أين يتم حفظ التسجيلات</string>
     <string name="settings_subheader_all_calls">كل المكالمات</string>
@@ -657,6 +595,8 @@
     <string name="settings_support_value">اشترِ لي قهوة</string>
     <string name="settings_tap_to_select_folder">انقر لتحديد المجلد...</string>
     <string name="settings_theme_mode">وضع الثيم</string>
+    <string name="settings_start_page">فتح التطبيق على</string>
+    <string name="settings_start_page_hub">المركز (الرئيسية)</string>
     <string name="settings_theme_mode_dark">داكن</string>
     <string name="settings_theme_mode_light">فاتح</string>
     <string name="settings_theme_mode_system">افتراضي النظام</string>
@@ -696,30 +636,27 @@
     <string name="settings_voip_recording_label">تسجيل مكالمات التطبيقات</string>
     <string name="settings_wd_auto_approve_description">عندما يتصل الهاتف بشبكة Wi-Fi، يجيب CallVault بنفسه على سؤال Android \"السماح بتصحيح الأخطاء اللاسلكي على هذه الشبكة؟\"، فلا ينتظر التسجيل نقرتك. يعمل ما دام المسجّل قيد التشغيل. لا يمكن أن تتصل إلا الأجهزة المقترنة مسبقًا بهذا الهاتف.</string>
     <string name="settings_wd_auto_approve_description_shizuku">عندما يتصل الهاتف بشبكة Wi-Fi أثناء تشغيل المسجّل، يضيفها CallVault إلى الشبكات الموثوقة في Android لتصحيح الأخطاء اللاسلكي، فيستطيع Shizuku أن يبدأ عليها بعد إعادة التشغيل دون أن يسأل Android \"السماح بتصحيح الأخطاء اللاسلكي على هذه الشبكة؟\". ثم يُعاد إيقاف تصحيح الأخطاء اللاسلكي إن كان متوقفًا. لا يمكن أن تتصل إلا الأجهزة المقترنة مسبقًا بهذا الهاتف.</string>
+    <string name="settings_wd_mode_label">تصحيح الأخطاء اللاسلكي</string>
+    <string name="settings_wd_mode_when_needed">عند الحاجة فقط</string>
+    <string name="settings_wd_mode_keep_on">إبقاؤه قيد التشغيل</string>
+    <string name="settings_wd_mode_keep_on_always">إبقاؤه قيد التشغيل حتى لو أوقفته</string>
+    <string name="settings_wd_mode_when_needed_desc">يشغّله CallVault للتسجيل ويوقفه مجددًا عند عدم الحاجة إليه. إذا أوقفته بنفسك، يبقى متوقفًا.</string>
+    <string name="settings_wd_mode_keep_on_desc">لا يوقفه CallVault أبدًا، لذا يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi. إذا أوقفته بنفسك، يبقى متوقفًا.</string>
+    <string name="settings_wd_mode_keep_on_always_desc">لا يوقفه CallVault أبدًا ويعيد تشغيله إذا أوقفته، لكي يستمر تسجيل المكالمات. يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi.</string>
+    <string name="settings_wd_never_off_label">عدم إيقاف تصحيح الأخطاء اللاسلكي أبدًا</string>
+    <string name="settings_wd_never_off_description">لن يوقف CallVault تصحيح الأخطاء اللاسلكي، لذا يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi لديك. قد يشغّله CallVault مع ذلك عندما يحتاج إليه المسجّل. في الوضع المدمج فقط.</string>
+    <string name="settings_wd_left_on_by_setting">تصحيح الأخطاء اللاسلكي قيد التشغيل. يتركه CallVault قيد التشغيل بسبب هذا الإعداد.</string>
+    <string name="settings_wd_left_on_by_user">تصحيح الأخطاء اللاسلكي قيد التشغيل. أنت شغّلته، لذا يتركه CallVault قيد التشغيل.</string>
     <string name="settings_wd_auto_approve_label">الموافقة تلقائيًا على شبكات Wi-Fi الجديدة</string>
     <string name="settings_wd_disable_when_idle">إيقاف تصحيح الأخطاء اللاسلكي عند خمول التطبيق</string>
     <string name="settings_wd_disable_when_idle_description">تعطيل تصحيح الأخطاء اللاسلكي فور اتصال خدمة المسجل، وإعادة تفعيله لحظيًا فقط عند الحاجة.</string>
     <string name="settings_wd_enforce_description">إذا قمت بإيقاف تصحيح الأخطاء اللاسلكي دون توفر وسيلة اتصال بديلة، سيقوم CallVault بإعادة تفعيله لضمان استمرار تسجيل المكالمات.</string>
     <string name="settings_wd_enforce_label">إبقاء تصحيح الأخطاء اللاسلكي قيد التشغيل للتسجيل</string>
-    <string name="settings_wd_left_on_by_setting">تصحيح الأخطاء اللاسلكي قيد التشغيل. يتركه CallVault قيد التشغيل بسبب هذا الإعداد.</string>
-    <string name="settings_wd_left_on_by_user">تصحيح الأخطاء اللاسلكي قيد التشغيل. أنت شغّلته، لذا يتركه CallVault قيد التشغيل.</string>
-    <string name="settings_wd_mode_keep_on">إبقاؤه قيد التشغيل</string>
-    <string name="settings_wd_mode_keep_on_always">إبقاؤه قيد التشغيل حتى لو أوقفته</string>
-    <string name="settings_wd_mode_keep_on_always_desc">لا يوقفه CallVault أبدًا ويعيد تشغيله إذا أوقفته، لكي يستمر تسجيل المكالمات. يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi.</string>
-    <string name="settings_wd_mode_keep_on_desc">لا يوقفه CallVault أبدًا، لذا يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi. إذا أوقفته بنفسك، يبقى متوقفًا.</string>
-    <string name="settings_wd_mode_label">تصحيح الأخطاء اللاسلكي</string>
-    <string name="settings_wd_mode_when_needed">عند الحاجة فقط</string>
-    <string name="settings_wd_mode_when_needed_desc">يشغّله CallVault للتسجيل ويوقفه مجددًا عند عدم الحاجة إليه. إذا أوقفته بنفسك، يبقى متوقفًا.</string>
-    <string name="settings_wd_never_off_description">لن يوقف CallVault تصحيح الأخطاء اللاسلكي، لذا يبقى منفذ تصحيح الأخطاء مفتوحًا على شبكة Wi-Fi لديك. قد يشغّله CallVault مع ذلك عندما يحتاج إليه المسجّل. في الوضع المدمج فقط.</string>
-    <string name="settings_wd_never_off_label">عدم إيقاف تصحيح الأخطاء اللاسلكي أبدًا</string>
-    <string name="sim_choice_unavailable">الشريحة المحفوظة (ليست في هذا الهاتف)</string>
-    <string name="sim_label_word">SIM</string>
     <string name="storage_cap_caption">بمجرد أن تتجاوز تسجيلاتك هذا الحد، يقوم التنظيف اليومي بحذف الأقدم من هذا الهاتف حتى تتناسب. لا يتم حذف التسجيلات المميزة بنجمة أبدًا، حتى لو كان ذلك يعني تجاوز الحد. التسجيل المحفوظ في Drive أيضًا يفقد نسخته هنا فقط. لا يتم حذف الصوت الذي قمت باستيراده بواسطة الحد أيضًا: لا توجد نسخة منه في Drive، لذا يحمل هذا الهاتف النسخة الوحيدة.</string>
     <string name="storage_cap_confirm_message">سيتم حذف التسجيلات من هذا الهاتف كلما تجاوزت الحد، الأقدم أولاً. لا يتم أخذ التسجيلات المميزة بنجمة أبدًا. لا يمكن التراجع عن ذلك.</string>
     <string name="storage_cap_gigabytes">%1$d جيجابايت على هذا الهاتف</string>
     <string name="storage_cap_label">الحد الأقصى للمساحة المستخدمة</string>
     <string name="storage_cap_off">بلا حدود</string>
-    <string name="storage_low_none_text">No space is left. Calls can stop recording. Free some space.</string>
     <string name="storage_target_both">الجهاز + Google Drive</string>
     <string name="storage_target_drive">Google Drive فقط</string>
     <string name="storage_target_local">على هذا الجهاز فقط</string>
@@ -727,7 +664,6 @@
     <string name="summary_card_actions">للقيام به</string>
     <string name="summary_card_blocked_empty">لا يحتوي هذا النص على كلمات، لذا لا يوجد شيء لتلخيصه.</string>
     <string name="summary_card_blocked_model">يرجى تنزيل نموذج التلخيص من الإعدادات أولاً.</string>
-    <string name="summary_card_blocked_model_action">تنزيل أداة التلخيص</string>
     <string name="summary_card_blocked_no_transcript">قم بتحويل هذه المكالمة إلى نص أولاً؛ يتم كتابة الملخص من النص.</string>
     <string name="summary_card_blocked_summarising">جارٍ تلخيص مكالمة أخرى.</string>
     <string name="summary_card_blocked_transcribing">في انتظار انتهاء التفريغ الصوتي، لا يمكنهما مشاركة الهاتف.</string>
@@ -741,8 +677,6 @@
     <string name="summary_card_provenance">تم إنشاؤه من النص</string>
     <string name="summary_card_redo">أعد كتابته</string>
     <string name="summary_card_running">جارٍ التلخيص… %1$d%%</string>
-    <string name="summary_card_state_collapsed">مطوي</string>
-    <string name="summary_card_state_expanded">موسّع</string>
     <string name="summary_card_stop">إيقاف</string>
     <string name="summary_card_title">ملخص</string>
     <string name="summary_delete_confirm_body">يؤدي هذا إلى تحرير %1$.1f جيجابايت. يتم الاحتفاظ بالملخصات التي كتبتها بالفعل، ولكن ستحتاج إلى تنزيلها مرة أخرى لكتابة المزيد.</string>
@@ -751,9 +685,6 @@
     <string name="summary_discard_confirm_body">يؤدي هذا إلى التخلص من %1$.1f جيجابايت التي تم تنزيلها بالفعل. سيتطلب البدء من جديد جلب كل شيء من البداية.</string>
     <string name="summary_discard_confirm_confirm">تجاهل</string>
     <string name="summary_discard_confirm_title">تجاهل التنزيل؟</string>
-    <string name="summary_language_hint">تُكتب الملخصات بلغة المكالمة، ما لم تختر لغة أخرى هنا.</string>
-    <string name="summary_language_label">لغة الملخصات</string>
-    <string name="summary_language_same_as_call">مثل لغة المكالمة</string>
     <string name="summary_model_cancel">إلغاء التنزيل</string>
     <string name="summary_model_delete">حذف نموذج التلخيص</string>
     <string name="summary_model_discard">حذف الملف غير المكتمل</string>
@@ -781,28 +712,19 @@
     <string name="summary_requirements_time">حوالي دقيقة أو دقيقتين لمكالمة قصيرة، أطول للمكالمات الطويلة</string>
     <string name="summary_requirements_title">ماذا يتطلب هذا</string>
     <string name="summary_requirements_toggle_description">إظهار تكلفة نموذج التلخيص قبل تنزيلها</string>
-    <string name="summary_requirements_toggle_label">إظهار المتطلبات</string>
     <string name="support_appeal_body">أعتني بـ CallVault في وقت فراغي. بدأ كنسخة متفرعة (fork) من ShizuCallRecorder من تطوير kitsumed، وقد نما كثيرًا منذ ذلك الحين. مجاني ومفتوح المصدر وبدون إعلانات وبدون تتبع. إذا كان مفيدًا لك، فإن إكرامية صغيرة تساعدني على الاستمرار. شكرًا! 🙏</string>
     <string name="support_appeal_title">إكرامية لـ CallVault ☕</string>
-    <string name="support_copy_wallet_address">انسخ عنوان المحفظة</string>
-    <string name="support_crypto_copied">تم نسخ العنوان</string>
-    <string name="support_crypto_copy">نسخ العنوان</string>
     <string name="support_crypto_warning">أرسل USDT عبر شبكة TON فقط. أي شبكة أخرى (TRC20 أو ERC20…) تُفقدك المبلغ.</string>
+    <string name="support_opens_in_browser">يُفتح في المتصفح</string>
+    <string name="support_copy_wallet_address">انسخ عنوان المحفظة</string>
+    <string name="support_crypto_copy">نسخ العنوان</string>
+    <string name="support_crypto_copied">تم نسخ العنوان</string>
     <string name="support_donate">تبرّع</string>
     <string name="support_not_now">ليس الآن</string>
-    <string name="support_opens_in_browser">يُفتح في المتصفح</string>
     <string name="tile_recording_on">التسجيل مُفعّل</string>
     <string name="tile_recording_stopped">متوقّف</string>
-    <string name="transcribe_again_delete_summary">احذف الملخص أيضًا. لقد كُتب من النص القديم.</string>
-    <string name="transcribe_again_estimate">حوالي %1$s.</string>
-    <string name="transcribe_again_message_many">النصوص المراد إعادتها: %1$d. إذا فشل تشغيل أو أُوقف، يبقى ذلك النص كما هو.</string>
-    <string name="transcribe_again_message_one">سيُعاد تفريغ %1$s. إذا فشل التشغيل الجديد أو أُوقف، يُحتفظ بالنص الحالي.</string>
-    <string name="transcribe_again_run_on">التشغيل على</string>
-    <string name="transcribe_again_running">جارٍ إعادة التفريغ… %1$d%%</string>
-    <string name="transcribe_again_running_plain">جارٍ إعادة التفريغ…</string>
-    <string name="transcribe_again_title">إعادة التفريغ؟</string>
-    <string name="transcribe_again_waiting">في انتظار إعادة التفريغ…</string>
     <string name="transcribe_confirm_dont_ask">لا تسأل مرة أخرى</string>
+    <string name="transcribe_long_call_line">مدة هذه المكالمة %1$s. على هذا الهاتف، يستغرق تحويلها إلى نص نحو %2$s× مدتها — أي نحو %3$s.</string>
     <string name="transcribe_confirm_title">سيستغرق هذا حوالي %1$s</string>
     <string name="transcribe_confirm_title_first_run">قد يستغرق الأول بعض الوقت</string>
     <string name="transcribe_confirm_title_unknown">تحويل هذه المكالمة إلى نص؟</string>
@@ -812,7 +734,6 @@
     <string name="transcribe_language_confirm">تفريغ صوتي</string>
     <string name="transcribe_language_message">تحويل %1$s إلى نص في:</string>
     <string name="transcribe_language_title">أي لغة؟</string>
-    <string name="transcribe_long_call_line">مدة هذه المكالمة %1$s. على هذا الهاتف، يستغرق تحويلها إلى نص نحو %2$s× مدتها — أي نحو %3$s.</string>
     <string name="transcribing_pill_percent">%1$d%%</string>
     <string name="transcribing_pill_progress">%1$d/%2$d</string>
     <string name="transcribing_pill_progress_percent">%1$d/%2$d · %3$d%%</string>
@@ -832,9 +753,7 @@
     <string name="transcript_delete_confirm_title">حذف هذا النص؟</string>
     <string name="transcript_export_chooser">مشاركة النص</string>
     <string name="transcript_export_failed">تعذر تصدير النص</string>
-    <string name="transcript_follow_playback">متابعة التشغيل</string>
     <string name="transcript_loading">جارٍ تحميل النص…</string>
-    <string name="transcript_next_call">التالية</string>
     <string name="transcript_no_model_message">تتم معالجة التفريغ الصوتي محليًا على هذا الهاتف لحماية خصوصيتك، لذا يلزم توفر نموذج التعرف الصوتي أولاً. يمكنك تنزيل النموذج أو استيراده من الإعدادات.</string>
     <string name="transcript_no_model_open_settings">فتح الإعدادات</string>
     <string name="transcript_no_model_title">لا يتوفر نموذج تفريغ صوتي بعد</string>
@@ -842,9 +761,11 @@
     <string name="transcript_none">لا يوجد نص لهذه المكالمة. لم يتم تفريغها صوتيًا أبدًا، أو تم حذف النص.</string>
     <string name="transcript_note_add">إضافة ملاحظة</string>
     <string name="transcript_note_hint">عن ماذا كانت، أو ماذا تفعل حيالها…</string>
-    <string name="transcript_previous_call">السابقة</string>
     <string name="transcript_retranscribe">إعادة التفريغ الصوتي</string>
     <string name="transcript_share">مشاركة</string>
+    <string name="transcript_previous_call">السابقة</string>
+    <string name="transcript_next_call">التالية</string>
+    <string name="transcript_follow_playback">متابعة التشغيل</string>
     <string name="transcript_share_text">نص</string>
     <string name="transcript_speaker_a">المتحدث أ</string>
     <string name="transcript_speaker_b">المتحدث ب</string>
@@ -855,61 +776,74 @@
     <string name="transcript_speakers_swap_names">تبديل الأسماء</string>
     <string name="transcript_speakers_which_is_you">من هو أنت؟</string>
     <string name="transcription_ask_language_subtitle">اختر اللغة لكل تسجيل بدلاً من استخدام اللغة المذكورة أعلاه دائمًا. ينطبق ذلك على هذا التسجيل فقط.</string>
+    <!-- Where to transcribe: on this phone or with the user's own cloud key (issue #48). No prices anywhere. -->
+    <string name="transcription_where_title">مكان التفريغ الصوتي</string>
+    <string name="transcription_where_on_device">على هذا الهاتف</string>
+    <string name="transcription_where_on_device_desc">خاص. أبطأ: نحو دقيقة ونصف لكل دقيقة من المكالمة.</string>
+    <string name="transcription_where_groq_desc">سريع: عادةً ثوانٍ لكل مكالمة.</string>
+    <string name="transcription_where_openrouter_desc">مفتاح واحد لخدمات كثيرة. Microsoft MAI-Transcribe.</string>
+    <string name="transcription_where_custom">مخصص (متقدم)</string>
+    <string name="transcription_where_custom_desc">أي خادم متوافق مع OpenAI.</string>
+    <string name="transcription_where_custom_service">خادمك</string>
+    <string name="transcription_where_recommended">مُوصى به</string>
+    <string name="transcription_cloud_key_label">مفتاحك لدى %1$s</string>
+    <string name="transcription_cloud_key_label_custom">مفتاح خادمك</string>
+    <string name="transcription_cloud_key_show">إظهار المفتاح</string>
+    <string name="transcription_cloud_key_hide">إخفاء المفتاح</string>
+    <string name="transcription_cloud_test">اختبار</string>
+    <string name="transcription_cloud_testing">جارٍ الاختبار…</string>
+    <string name="transcription_cloud_get_key">احصل على مفتاح من %1$s</string>
+    <string name="transcription_cloud_custom_url">عنوان الخادم</string>
+    <string name="transcription_cloud_custom_url_hint">https://… (الجزء الذي يسبق /audio/transcriptions)</string>
+    <string name="transcription_cloud_custom_url_invalid">استخدم عنوانًا يبدأ بـ http(s)://.</string>
+    <string name="transcription_cloud_custom_model">النموذج</string>
+    <string name="transcription_cloud_mobile_data">السماح باستخدام بيانات الجوال</string>
+    <string name="transcription_cloud_mobile_data_desc">عند الإيقاف، تنتظر المكالمات شبكة Wi-Fi قبل إرسالها.</string>
+    <string name="transcription_cloud_privacy_note">يُرسَل صوت المكالمة إلى %1$s لتحويله إلى نص. يعود النص إلى هذا الهاتف، وتنطبق شروط الخصوصية لدى %1$s. عبر Wi-Fi فقط ما لم تسمح باستخدام بيانات الجوال.</string>
+    <string name="transcription_cloud_consent_title">هل تريد إرسال صوت المكالمات إلى %1$s؟</string>
+    <string name="transcription_cloud_consent_body">عند تحويل مكالمة إلى نص، يُرسَل صوتها إلى %1$s مع مفتاحك، ويعود النص إلى هذا الهاتف. تنطبق شروط الخصوصية لدى %1$s. تبقى الملخصات على هذا الهاتف.</string>
+    <string name="transcription_cloud_consent_confirm">استخدام %1$s</string>
+    <string name="transcription_cloud_test_ok">المفتاح يعمل.</string>
+    <string name="transcription_cloud_test_bad_key">رُفض المفتاح. تحقق منه وحاول مرة أخرى.</string>
+    <string name="transcription_cloud_test_no_timings">ردّت الخدمة دون توقيتات، لذا لا يمكن استخدامها. جرّب نموذجًا آخر.</string>
+    <string name="transcription_cloud_test_unreachable">تعذّر الوصول إلى الخدمة. تحقق من الاتصال وحاول مرة أخرى.</string>
+    <string name="transcription_cloud_test_refused">رفضت الخدمة الطلب. تحقق من العنوان والنموذج.</string>
+    <string name="transcription_cloud_test_no_key">الصق مفتاحًا أولاً.</string>
+    <string name="transcription_cloud_test_incomplete">أدخل عنوان الخادم والنموذج أولاً.</string>
     <string name="transcription_ask_language_title">اسأل عن اللغة في كل مرة</string>
     <string name="transcription_batch_label">المكالمات لكل تشغيل</string>
     <string name="transcription_batch_no_limit">بلا حدود</string>
     <string name="transcription_charging_subtitle">تفريغ الصوت يستهلك طاقة المعالج بكثافة وقد يستنزف البطارية.</string>
     <string name="transcription_charging_title">فقط أثناء الشحن</string>
-    <string name="transcription_cloud_consent_body">عند تحويل مكالمة إلى نص، يُرسَل صوتها إلى %1$s مع مفتاحك، ويعود النص إلى هذا الهاتف. تنطبق شروط الخصوصية لدى %1$s. تبقى الملخصات على هذا الهاتف.</string>
-    <string name="transcription_cloud_consent_confirm">استخدام %1$s</string>
-    <string name="transcription_cloud_consent_title">هل تريد إرسال صوت المكالمات إلى %1$s؟</string>
-    <string name="transcription_cloud_custom_model">النموذج</string>
-    <string name="transcription_cloud_custom_url">عنوان الخادم</string>
-    <string name="transcription_cloud_custom_url_hint">https://… (الجزء الذي يسبق /audio/transcriptions)</string>
-    <string name="transcription_cloud_custom_url_invalid">استخدم عنوانًا يبدأ بـ http(s)://.</string>
-    <string name="transcription_cloud_get_key">احصل على مفتاح من %1$s</string>
-    <string name="transcription_cloud_key_hide">إخفاء المفتاح</string>
-    <string name="transcription_cloud_key_label">مفتاحك لدى %1$s</string>
-    <string name="transcription_cloud_key_label_custom">مفتاح خادمك</string>
-    <string name="transcription_cloud_key_show">إظهار المفتاح</string>
-    <string name="transcription_cloud_mobile_data">السماح باستخدام بيانات الجوال</string>
-    <string name="transcription_cloud_mobile_data_desc">عند الإيقاف، تنتظر المكالمات شبكة Wi-Fi قبل إرسالها.</string>
-    <string name="transcription_cloud_privacy_note">يُرسَل صوت المكالمة إلى %1$s لتحويله إلى نص. يعود النص إلى هذا الهاتف، وتنطبق شروط الخصوصية لدى %1$s. عبر Wi-Fi فقط ما لم تسمح باستخدام بيانات الجوال.</string>
-    <string name="transcription_cloud_test">اختبار</string>
-    <string name="transcription_cloud_test_bad_key">رُفض المفتاح. تحقق منه وحاول مرة أخرى.</string>
-    <string name="transcription_cloud_test_incomplete">أدخل عنوان الخادم والنموذج أولاً.</string>
-    <string name="transcription_cloud_test_no_key">الصق مفتاحًا أولاً.</string>
-    <string name="transcription_cloud_test_no_timings">ردّت الخدمة دون توقيتات، لذا لا يمكن استخدامها. جرّب نموذجًا آخر.</string>
-    <string name="transcription_cloud_test_ok">المفتاح يعمل.</string>
-    <string name="transcription_cloud_test_refused">رفضت الخدمة الطلب. تحقق من العنوان والنموذج.</string>
-    <string name="transcription_cloud_test_unreachable">تعذّر الوصول إلى الخدمة. تحقق من الاتصال وحاول مرة أخرى.</string>
-    <string name="transcription_cloud_testing">جارٍ الاختبار…</string>
     <string name="transcription_confirm_subtitle">يظهر المدة التي سيستغرقها ويسمح لك بالإلغاء.</string>
     <string name="transcription_confirm_title">اسأل قبل التفريغ الصوتي</string>
     <string name="transcription_hour_label">ساعة</string>
     <string name="transcription_language_arabic">العربية</string>
     <string name="transcription_language_auto">الكشف تلقائياً</string>
+    <string name="language_search_placeholder">البحث عن لغة</string>
+    <string name="language_search_clear">مسح البحث</string>
+    <string name="language_search_no_match">لا توجد لغة مطابقة</string>
     <string name="transcription_language_auto_hint">الكشف غير موثوق به للغات التي لا تكتب بالحروف اللاتينية؛ غالبًا ما تعود العبرية والعربية والروسية والصينية مكتوبة بأحرف إنجليزية، أو ككتلة نصية طويلة. سمِ اللغة إذا استطعت.</string>
-    <string name="transcription_language_bengali">البنغالية</string>
-    <string name="transcription_language_cantonese">الكانتونية (粵語)</string>
     <string name="transcription_language_chinese">الصينية</string>
     <string name="transcription_language_english">الإنجليزية</string>
     <string name="transcription_language_french">الفرنسية</string>
     <string name="transcription_language_german">الألمانية</string>
     <string name="transcription_language_greek">اليونانية</string>
     <string name="transcription_language_hebrew">العبرية</string>
-    <string name="transcription_language_hindi">الهندية</string>
     <string name="transcription_language_hungarian">المجرية</string>
     <string name="transcription_language_italian">الإيطالية</string>
     <string name="transcription_language_label">اللغة</string>
     <string name="transcription_language_persian">الفارسية</string>
+    <string name="transcription_language_urdu">الأردية</string>
+    <string name="transcription_language_bengali">البنغالية</string>
+    <string name="transcription_language_hindi">الهندية</string>
+    <string name="transcription_language_cantonese">الكانتونية (粵語)</string>
     <string name="transcription_language_polish">البولندية</string>
     <string name="transcription_language_portuguese">البرتغالية</string>
     <string name="transcription_language_russian">الروسية</string>
     <string name="transcription_language_spanish">الإسبانية</string>
     <string name="transcription_language_turkish">التركية</string>
     <string name="transcription_language_ukrainian">الأوكرانية</string>
-    <string name="transcription_language_urdu">الأردية</string>
     <string name="transcription_language_vietnamese">الفيتنامية</string>
     <string name="transcription_minute_label">دقيقة</string>
     <string name="transcription_mode_after_each_call">بعد كل مكالمة</string>
@@ -918,6 +852,8 @@
     <string name="transcription_mode_manual">يدويًا</string>
     <string name="transcription_model_best">أعلى جودة (موصى به)</string>
     <string name="transcription_model_best_small_download">أعلى جودة بحجم أصغر</string>
+    <string name="transcription_model_persian">مُحسَّن للفارسية</string>
+    <string name="transcription_model_persian_licence">أفضل جودة، مُدرَّب على الكلام الفارسي. نموذج Whisper large-v3-turbo Persian من givia، بترخيص CC BY 4.0، ومضغوط لـ whisper.cpp. يُنزَّل بشكل منفصل ولا يُضمَّن في CallVault.</string>
     <string name="transcription_model_delete">حذف النموذج</string>
     <string name="transcription_model_download">تنزيل النموذج</string>
     <string name="transcription_model_download_subtitle">%1$d ميغابايت</string>
@@ -927,8 +863,6 @@
     <string name="transcription_model_failed_verify">ملف التنزيل تالف وتم حذفه. يرجى إعادة المحاولة.</string>
     <string name="transcription_model_installed">مُنزَّل وجاهز للاستخدام</string>
     <string name="transcription_model_label">النموذج</string>
-    <string name="transcription_model_persian">مُحسَّن للفارسية</string>
-    <string name="transcription_model_persian_licence">أفضل جودة، مُدرَّب على الكلام الفارسي. نموذج Whisper large-v3-turbo Persian من givia، بترخيص CC BY 4.0، ومضغوط لـ whisper.cpp. يُنزَّل بشكل منفصل ولا يُضمَّن في CallVault.</string>
     <string name="transcription_model_resume">استئناف التنزيل</string>
     <string name="transcription_model_resume_subtitle">تم تنزيل %1$d ميغابايت من أصل %2$d ميغابايت</string>
     <string name="transcription_model_small">سريع وخفيف (جودة أساسية)</string>
@@ -936,24 +870,10 @@
     <string name="transcription_note_after_each_call">يتم تحويل كل مكالمة إلى نص بمجرد انتهائها. لا يتم المساس بالمكالمات القديمة؛ قم بتفريغها صوتيًا من الزر الموجود على التسجيل.</string>
     <string name="transcription_note_automatic">يتم تحويل المكالمات التي لا تحتوي على نص بعد إلى نص في الوقت المختار. تستغرق مكالمة مدتها 30 دقيقة حوالي 30 دقيقة.</string>
     <string name="transcription_note_manual">يتم إنشاء النصوص فقط عندما تطلب ذلك، من الزر الموجود على التسجيل.</string>
-    <string name="transcription_sim_all">كل شرائح SIM</string>
-    <string name="transcription_sim_info">بعد كل مكالمة، انسخ كل الشرائح أو شريحة واحدة. يمكن نسخ الباقي من القائمة. لا يُحذف أي تسجيل.</string>
-    <string name="transcription_sim_label">نسخ تلقائي</string>
     <string name="transcription_time_label">التشغيل في</string>
     <string name="transcription_warning_confirm">تشغيله</string>
     <string name="transcription_warning_title">عملية التفريغ الصوتي تستهلك موارد المعالج</string>
-    <string name="transcription_where_custom">مخصص (متقدم)</string>
-    <string name="transcription_where_custom_desc">أي خادم متوافق مع OpenAI.</string>
-    <string name="transcription_where_custom_service">خادمك</string>
-    <string name="transcription_where_groq_desc">سريع: عادةً ثوانٍ لكل مكالمة.</string>
-    <string name="transcription_where_on_device">على هذا الهاتف</string>
-    <string name="transcription_where_on_device_desc">خاص. أبطأ: نحو دقيقة ونصف لكل دقيقة من المكالمة.</string>
-    <string name="transcription_where_openrouter_desc">مفتاح واحد لخدمات كثيرة. Microsoft MAI-Transcribe.</string>
-    <string name="transcription_where_recommended">مُوصى به</string>
-    <string name="transcription_where_title">مكان التفريغ الصوتي</string>
     <string name="transcripts_search_hint">البحث عما قيل</string>
-    <string name="update_notif_ready_text">Your call is over. Tap to open CallVault and install.</string>
-    <string name="update_notif_ready_title">Update ready: v%1$s, tap to open and install</string>
     <string name="update_popup_later">لاحقًا</string>
     <string name="update_popup_text">يتوفر إصدار جديد جاهز للتثبيت. يحافظ التحديث على موثوقية التسجيل ويجلب أحدث الإصلاحات.</string>
     <string name="update_popup_title">يتوفر CallVault %1$s</string>
@@ -970,18 +890,18 @@
     <string name="usb_mode_ptp">PTP</string>
     <string name="usb_mode_tethering">ربط USB</string>
     <string name="voicemail_contact_label">البريد الصوتي</string>
-    <string name="voip_mic_yielded_warning">This app call couldn\'t be recorded without muting you, so recording stopped. The audio saved so far is kept.</string>
-    <string name="voip_missed_capture_failed">لم يتم تسجيل مكالمة تطبيق: تعذّر على المسجّل فتح صوت المكالمة على هذا الهاتف. إذا تكرر ذلك، يُرجى مشاركة تقرير تصحيح الأخطاء من الإعدادات.</string>
     <string name="voip_missed_label">مكالمة تطبيق</string>
     <string name="voip_missed_no_folder">لم يتم تسجيل مكالمة تطبيق: مجلد التسجيلاتات مفقود أو لا يمكن الكتابة فيه. اختره مرة أخرى في الإعدادات.</string>
     <string name="voip_missed_not_ready">لم يتم تسجيل مكالمة تطبيق: لم يكن CallVault جاهزًا في الوقت المناسب. يمكن أن يحدث هذا لفترة قصيرة بعد انتهاء المكالمة الهاتفية. يجب أن تسجل المكالمة التالية بشكل طبيعي.</string>
+    <string name="voip_missed_capture_failed">لم يتم تسجيل مكالمة تطبيق: تعذّر على المسجّل فتح صوت المكالمة على هذا الهاتف. إذا تكرر ذلك، يُرجى مشاركة تقرير تصحيح الأخطاء من الإعدادات.</string>
     <string name="voip_one_sided_warning">تم تسجيل جانبك فقط من مكالمة التطبيق هذه؛ التطبيق الآخر لا يسمح بالتقاط صوت المكالمة.</string>
+    <string name="voip_recorder_died_warning">تم إغلاق المسجّل أثناء مكالمة التطبيق تلك، فتوقف التسجيل مبكرًا. الجزء المسجّل حتى الآن محفوظ.</string>
+    <string name="voip_mic_yielded_warning">This app call couldn\'t be recorded without muting you, so recording stopped. The audio saved so far is kept.</string>
     <string name="voip_one_sided_warning_vivo">تم تسجيل جانبك فقط من مكالمة التطبيق تلك. على هواتف vivo، افتح تطبيق المسجّل ▸ «In-app call recording» وشغّله (مع «Auto-start recording») لتسجيل الطرف الآخر أيضًا.</string>
     <string name="voip_one_sided_warning_vivo_overseas">تم تسجيل جانبك فقط من مكالمة التطبيق تلك. يمنع هاتف vivo هذا التطبيقات من تسجيل الطرف الآخر في مكالمات التطبيقات، ولا يحتوي تطبيق المسجّل فيه على خيار للسماح بذلك. المكالمات الهاتفية العادية لا تزال تُسجَّل من الجانبين.</string>
     <string name="voip_prompt_text">انقر على "تسجيل" لتسجيل هذه المكالمة.</string>
     <string name="voip_prompt_text_named">مكالمة %1$s. انقر على "تسجيل" لتسجيلها.</string>
     <string name="voip_prompt_title">مكالمة تطبيق جارية</string>
-    <string name="voip_recorder_died_warning">تم إغلاق المسجّل أثناء مكالمة التطبيق تلك، فتوقف التسجيل مبكرًا. الجزء المسجّل حتى الآن محفوظ.</string>
     <string name="voip_recording_arming">جارٍ إعداد تسجيل VoIP…</string>
     <string name="voip_recording_held">معلق لمكالمة هاتفية. سيستمر هذا التسجيل عند العودة.</string>
     <string name="voip_recording_names_hint">تأتي أسماء جهات الاتصال من إشعار المكالمة الخاص بالتطبيق المتصل. إذا تم إيقاف تشغيل الإشعارات لهذا التطبيق، يتم حفظ تسجيلاته بدون اسم.</string>
@@ -992,10 +912,6 @@
     <string name="voip_recording_unavailable">تعذر التمكين على هذا الجهاز؛ تسجيل VoIP غير متاح هنا.</string>
     <string name="voip_recording_warning_continue">أفهم، قم بتشغيله</string>
     <string name="voip_recording_warning_title">تسجيل مكالمات التطبيقات؟</string>
-    <string name="wifi_call_far_unknown">سُجّلت مكالمة Wi-Fi هذه، لكن تعذّر على CallVault التحقق من وجود صوت الطرف الآخر فيها. يُرجى الاستماع إلى التسجيل.</string>
-    <string name="wifi_call_one_sided">سُجّل جانبك فقط من مكالمة Wi-Fi هذه. إذا تكرر ذلك، اضبط الاتصال عبر Wi-Fi على تفضيل شبكة الجوال في إعدادات تطبيق الهاتف.</string>
-    <string name="wifi_call_switch_aborted">توقف تسجيل مكالمة Wi-Fi هذه مبكرًا: تعذّر تبديل طريقة التسجيل بأمان. حُفظ الجزء الذي سُجّل حتى الآن.</string>
-    <string name="wifi_call_switch_failed">يبدو أن هذه مكالمة عبر Wi-Fi، لكن تعذّر بدء التسجيل الذي يلتقط الطرفين. يجري تسجيلها بالطريقة المعتادة، وقد لا يُسمع فيها الطرف الآخر.</string>
     <string name="wizard_audio_line">اختر الصيغة والجودة.</string>
     <string name="wizard_audio_subtitle">اختر تنسيق التسجيل ومعدل البت. يوصى بـ Opus بسرعة 16 كيلوبت/ثانية للحصول على صوت واضح بحجم ملف صغير.</string>
     <string name="wizard_audio_title">جودة الصوت</string>
@@ -1057,4 +973,89 @@
     <string name="wizard_updates_line">كيف يجد CallVault الإصدارات الجديدة.</string>
     <string name="wizard_updates_subtitle">لا يتوفر CallVault في متجر تطبيقات، لذا فإنه يتحقق من GitHub بحثًا عن إصدارات جديدة بنفسه.</string>
     <string name="wizard_updates_title">البقاء على اطلاع</string>
+    <!-- Transcribe again (#72) -->
+    <string name="transcribe_again_title">إعادة التفريغ؟</string>
+    <string name="transcribe_again_message_one">سيُعاد تفريغ %1$s. إذا فشل التشغيل الجديد أو أُوقف، يُحتفظ بالنص الحالي.</string>
+    <string name="transcribe_again_message_many">النصوص المراد إعادتها: %1$d. إذا فشل تشغيل أو أُوقف، يبقى ذلك النص كما هو.</string>
+    <string name="transcribe_again_run_on">التشغيل على</string>
+    <string name="transcribe_again_estimate">حوالي %1$s.</string>
+    <string name="transcribe_again_delete_summary">احذف الملخص أيضًا. لقد كُتب من النص القديم.</string>
+    <string name="transcribe_again_running">جارٍ إعادة التفريغ… %1$d%%</string>
+    <string name="transcribe_again_running_plain">جارٍ إعادة التفريغ…</string>
+    <string name="transcribe_again_waiting">في انتظار إعادة التفريغ…</string>
+    <string name="wifi_call_switch_failed">يبدو أن هذه مكالمة عبر Wi-Fi، لكن تعذّر بدء التسجيل الذي يلتقط الطرفين. يجري تسجيلها بالطريقة المعتادة، وقد لا يُسمع فيها الطرف الآخر.</string>
+    <string name="wifi_call_one_sided">سُجّل جانبك فقط من مكالمة Wi-Fi هذه. إذا تكرر ذلك، اضبط الاتصال عبر Wi-Fi على تفضيل شبكة الجوال في إعدادات تطبيق الهاتف.</string>
+    <string name="wifi_call_switch_aborted">توقف تسجيل مكالمة Wi-Fi هذه مبكرًا: تعذّر تبديل طريقة التسجيل بأمان. حُفظ الجزء الذي سُجّل حتى الآن.</string>
+    <string name="wifi_call_far_unknown">سُجّلت مكالمة Wi-Fi هذه، لكن تعذّر على CallVault التحقق من وجود صوت الطرف الآخر فيها. يُرجى الاستماع إلى التسجيل.</string>
+    <string name="general_show_more">المزيد</string>
+    <string name="general_show_less">أقل</string>
+    <string name="summary_card_state_expanded">موسّع</string>
+    <string name="summary_card_state_collapsed">مطوي</string>
+    <plurals name="notif_retention_waiting_for_drive_title">
+        <item quantity="zero">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="one">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="two">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="few">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="many">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+        <item quantity="other">تسجيلات قديمة محفوظة على الهاتف: لم يحفظ Drive نسخة منها بعد (%1$d)</item>
+    </plurals>
+    <string name="notif_retention_waiting_for_drive_text">كانت إعدادات التنظيف ستحذف هذه التسجيلات من الهاتف، لكن Google Drive لا يملك نسخة مؤكدة منها بعد، لذا تبقى هنا. افتح CallVault لتتحقق من إعدادات Drive.</string>
+    <!-- batch B10 -->
+    <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
+    <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <!-- batch B4: English fallback, pending translation -->
+    <string name="offline_failed_recording">تُسجَّل مكالمة الآن. تشغيل هذا الخيار يعيد تشغيل خدمة التصحيح في Android وسيُنهي المكالمة. حاول مرة أخرى بعد انتهاء المكالمة.</string>
+    <string name="offline_left_open_recording">يجري تسجيل مكالمة الآن، لذا يبقى اتصال التسجيل خارج شبكة Wi-Fi مفتوحًا حتى تنتهي المكالمة وتقوم بتشغيل هذا الخيار ثم إيقافه من جديد، أو تعيد تشغيل الهاتف. كل ما عدا ذلك تم إيقافه.</string>
+    <!-- batch B22: English fallback, pending translation -->
+    <string name="permission_battery_hint_xiaomi">Battery exemption set. On this App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
+    <string name="permission_battery_hint_samsung">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
+    <string name="permission_battery_hint_huawei_honor">Battery exemption set. Open Settings > Apps > App launch, find CallVault, switch it to \"Manage manually\" and allow Auto-launch, Secondary launch and Run in background. Do not open Developer options while doing this. More: dontkillmyapp.com/huawei</string>
+    <string name="permission_battery_hint_vivo">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Allow background activity\" (or \"No restriction\"). Also allow CallVault under \"Autostart\" and \"High background power consumption\". More: dontkillmyapp.com/vivo</string>
+    <string name="permission_battery_hint_oppo_realme">Battery exemption set. On this App info page, tap \"Battery usage\" and choose \"Allow background activity\", then also turn on \"Allow auto launch\". More: dontkillmyapp.com/oppo</string>
+    <string name="permission_battery_hint_other">Battery exemption set. On this App info page, open the battery setting and choose \"Unrestricted\" or \"Allow background activity\". If your phone has \"Autostart\" or \"Sleeping apps\", allow CallVault there too. More: dontkillmyapp.com</string>
+    <!-- batch B26: English fallback, pending translation -->
+    <string name="recording_notification_recording">This call is being recorded</string>
+    <!-- batch B30 (pending translation: English fallback) -->
+    <string name="notif_cut_off_saved_text_public">Open CallVault to see what was saved.</string>
+    <!-- R5 home risk card + notice (pending translation: English fallback) -->
+    <string name="risk_card_title">Ready, but at risk</string>
+    <string name="risk_pill">At risk</string>
+    <string name="risk_short_battery">Battery limits are on</string>
+    <string name="risk_short_restricted">Android set CallVault to \"Restricted\"</string>
+    <string name="risk_short_hibernation">Android may pause CallVault when unused</string>
+    <string name="risk_short_notifications">Notifications are off</string>
+    <string name="risk_line_battery">Battery limits are on, so Android may stop CallVault in the background.</string>
+    <string name="risk_line_restricted">Android set CallVault to \"Restricted\", so it cannot run in the background.</string>
+    <string name="risk_line_hibernation">Android may pause CallVault when you do not open it for a while.</string>
+    <string name="risk_line_notifications">Notifications are off, so CallVault cannot tell you about problems.</string>
+    <string name="risk_fix_battery">Allow unrestricted battery use</string>
+    <string name="risk_fix_restricted">Open app settings</string>
+    <string name="risk_fix_hibernation">Stop pausing CallVault</string>
+    <string name="risk_fix_notifications">Turn on notifications</string>
+    <string name="risk_more_one">1 more: %1$s</string>
+    <string name="risk_more_many">%1$d more: %2$s and others</string>
+    <string name="risk_show">Show</string>
+    <string name="risk_hide">Hide</string>
+    <string name="risk_notice_title">Calls may not be recorded</string>
+    <string name="risk_notice_action">Fix</string>
+    <!-- op9 fixes (pending translation: English fallback) -->
+    <string name="notif_readiness_wd_off_by_user_usb_on_text">You turned Wireless debugging off, and nothing else lets CallVault restart the recorder. Turn Wireless debugging back on, or turn on \"Keep recording off Wi-Fi\" in CallVault settings.</string>
+    <!-- emu fixes -->
+    <string name="storage_low_none_text">No space is left. Calls can stop recording. Free some space.</string>
+    <!-- update tap -->
+    <string name="update_notif_ready_title">Update ready: v%1$s, tap to open and install</string>
+    <string name="update_notif_ready_text">Your call is over. Tap to open CallVault and install.</string>
+    <!-- PR #85 (issue #81): after-call transcription for one SIM -->
+    <string name="transcription_sim_all">كل شرائح SIM</string>
+    <string name="transcription_sim_info">بعد كل مكالمة، انسخ كل الشرائح أو شريحة واحدة. يمكن نسخ الباقي من القائمة. لا يُحذف أي تسجيل.</string>
+    <string name="transcription_sim_label">نسخ تلقائي</string>
+    <string name="sim_choice_unavailable">الشريحة المحفوظة (ليست في هذا الهاتف)</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">الميكروفون مستخدم من عملية أخرى</string>
+    <string name="risk_line_mic_held">مؤشر الميكروفون قيد التشغيل لأن عملية أخرى على هذا الهاتف تستخدم الميكروفون وليس CallVault. إيقاف تلك العملية يطفئه.</string>
+    <string name="risk_short_mic_restart">تعذّر إطفاء مؤشر الميكروفون</string>
+    <string name="risk_line_mic_restart">مؤشر الميكروفون ما زال قيد التشغيل. حاول مسجّل CallVault إعادة تشغيل نفسه لإطفائه ولم ينجح. ما زال يعمل وسيُعاد الفحص.</string>
+    <string name="risk_fix_mic_check">تحقق مرة أخرى</string>
+    <string name="notif_mic_held_title">عملية أخرى تستخدم الميكروفون</string>
+    <string name="notif_mic_held_text">مؤشر الميكروفون قيد التشغيل وليس السبب CallVault: عملية أخرى على هذا الهاتف تستخدم الميكروفون. إيقافها يطفئ المؤشر.</string>
 </resources>
