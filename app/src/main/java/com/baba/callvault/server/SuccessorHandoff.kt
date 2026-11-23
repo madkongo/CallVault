@@ -101,6 +101,7 @@ internal object SuccessorArrival {
         killOthers: () -> Unit,
         arm: () -> Unit,
         refuse: (String) -> Unit,
+        armFirst: Boolean = false,
     ): Verdict {
         if (nonce == null) {
             arm()
@@ -121,8 +122,9 @@ internal object SuccessorArrival {
         }
         swapping = true
         try {
-            runCatching(killOthers)
-            arm()
+            // Production kills first, so two recorders never both hold the VoIP capture policy. The other order exists only
+            // for a debug-build measurement of whether a call's far side survives an overlap (see [ArmFirst]).
+            if (armFirst) { arm(); runCatching(killOthers) } else { runCatching(killOthers); arm() }
         } finally {
             swapping = false
         }
@@ -165,4 +167,11 @@ internal object RecorderBusy {
         voipSession -> "a VoIP session is open"
         else -> null
     }
+}
+
+/** The debug-only variant switch that arms the successor before the old recorder is killed; never honoured in a release build. */
+internal object ArmFirst {
+    @Volatile var requested: Boolean = false
+
+    fun effective(isDebugBuild: Boolean, requested: Boolean): Boolean = isDebugBuild && requested
 }

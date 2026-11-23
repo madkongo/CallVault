@@ -165,6 +165,23 @@ class SuccessorHandoffTest {
     }
 
     @Test
+    fun the_debug_variant_arms_before_it_kills_and_production_kills_before_it_arms() {
+        val order = mutableListOf<String>()
+        SuccessorArrival.handle(nonce, { true }, { null }, { order += "kill" }, { order += "arm" }, {}, armFirst = true)
+        assertEquals(listOf("arm", "kill"), order)
+        order.clear()
+        SuccessorArrival.handle(nonce, { true }, { null }, { order += "kill" }, { order += "arm" }, {})
+        assertEquals(listOf("kill", "arm"), order)
+    }
+
+    @Test
+    fun the_arm_first_request_is_ignored_in_a_release_build() {
+        assertFalse(ArmFirst.effective(isDebugBuild = false, requested = true))
+        assertTrue(ArmFirst.effective(isDebugBuild = true, requested = true))
+        assertFalse(ArmFirst.effective(isDebugBuild = true, requested = false))
+    }
+
+    @Test
     fun a_failing_kill_still_arms_the_successor() {
         val order = mutableListOf<String>()
         SuccessorArrival.handle(nonce, { true }, { null }, { error("pgrep failed") }, { order += "arm" }, { order += "refuse" })

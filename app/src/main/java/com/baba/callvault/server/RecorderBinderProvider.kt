@@ -179,6 +179,7 @@ class RecorderBinderProvider : ContentProvider() {
             },
             killOthers = { service.killStaleRecorders() },
             arm = { RecorderConnection.onBinderReceived(service) },
+            armFirst = ArmFirst.effective(com.baba.callvault.BuildConfig.DEBUG, ArmFirst.requested),
             refuse = { why ->
                 AppLogger.w(TAG, "a recorder carrying a respawn nonce was refused ($why); telling it to exit")
                 context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, "mic heal: successor recorder refused and told to exit: $why") }

@@ -30,6 +30,7 @@
                 <action android:name="com.baba.callvault.debug.LEAK_CAPTURE" />
                 <action android:name="com.baba.callvault.debug.RUN_HEAL" />
                 <action android:name="com.baba.callvault.debug.FORCE_RESPAWN" />
+                <action android:name="com.baba.callvault.debug.FORCE_RESPAWN_ARM_FIRST" />
             </intent-filter>
         </receiver>
     </application>
