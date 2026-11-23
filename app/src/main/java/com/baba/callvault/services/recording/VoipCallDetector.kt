@@ -221,8 +221,7 @@ class VoipCallDetector(private val context: Context) {
             VoipRecordPrompt.cancel(context)
             val neverConnected = VoipRingDipPolicy.neverConnected(endDeferredAsRingDip, voicePlayerSeen)
             endDeferredAsRingDip = false
-            val endSeenAtMs = endSeen.value()
-            endSeen.clear()
+            val endSeenAtMs = endSeen.take()
             runCatching { VoipRecordingCoordinator.onCallEnded(context, neverConnected, endSeenAtMs) }
                 .onFailure { AppLogger.w(TAG, "VoIP stop failed: ${it.message}") }
             CutOffRescueWorker.schedule(context)
@@ -342,7 +341,8 @@ class VoipCallDetector(private val context: Context) {
         suspendedForCarrier = false
         VoipRecordPrompt.cancel(context)
         // Off the main thread (the stop can take seconds); the phone call's start waits for it, bounded (C1).
-        VoipRecordingCoordinator.endInBackground(context)
+        // The carrier answer is this call's real end: its stamp is the earlier END mark if one is up, else now.
+        VoipRecordingCoordinator.endInBackground(context, endSeen.take() ?: android.os.SystemClock.elapsedRealtime())
         isRecording = false
         onRecordingStateChanged?.invoke()
     }
@@ -460,6 +460,7 @@ class VoipCallDetector(private val context: Context) {
             }
             handler.removeCallbacks(debouncedEndRunnable)
             callActive = true
+            endSeen.clear()   // the stamp belongs to one call: nothing a previous call left over
             callDetectedAt = android.os.SystemClock.elapsedRealtime()
             // Its beginning, if this detector saw it begin (a non-call mode before it). A call already up when the
             // detector registered is one CallVault was restarted into (Q25): the killed process's value stays (C2).
@@ -744,6 +745,8 @@ class VoipCallDetector(private val context: Context) {
         if (normalModeCall && VoipNormalModePolicy.shouldEnd(snap.mode, snap.voiceCallPlayers, snap.voiceCommRecorders)) {
             AppLogger.i(TAG, "Call-voice player and recording are both gone — ending the normal-mode call")
             endCallRunnable.run()
+        } else {
+            endSeen.clear()   // voice audio is back: the end was not one
         }
     }
 

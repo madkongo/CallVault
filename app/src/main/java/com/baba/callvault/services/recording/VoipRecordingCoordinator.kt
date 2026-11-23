@@ -211,7 +211,7 @@ object VoipRecordingCoordinator {
      * being released at once, on the caller's thread, so the phone call's start waits for this stop instead of
      * failing on a busy recorder.
      */
-    fun endInBackground(context: Context) {
+    fun endInBackground(context: Context, endSeenAtMs: Long? = null) {
         if (!recording) {
             // Not recording here, but a start that found no recorder still needs its end (N18). Only the record is
             // taken here; the check itself (a binder call, a folder listing, the library) runs off this thread, so it
@@ -223,7 +223,7 @@ object VoipRecordingCoordinator {
         val app = context.applicationContext
         Thread {
             val t0 = android.os.SystemClock.elapsedRealtime()
-            runCatching { onCallEnded(app) }.onFailure { AppLogger.w(TAG, "VoIP stop failed: ${it.message}") }
+            runCatching { onCallEnded(app, endSeenAtMs = endSeenAtMs) }.onFailure { AppLogger.w(TAG, "VoIP stop failed: ${it.message}") }
             AppLogger.i(TAG, "App-call recording ended for the phone call in ${android.os.SystemClock.elapsedRealtime() - t0}ms")
             // Whatever happened, the phone call's start must not wait on a claim nobody will give back.
             DaemonSessionOwnership.release(this)

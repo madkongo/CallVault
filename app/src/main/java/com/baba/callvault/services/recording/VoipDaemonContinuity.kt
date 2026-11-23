@@ -125,6 +125,9 @@ object VoipDaemonContinuity {
         fun mark() { at.compareAndSet(NONE, now()) }
         fun clear() { at.set(NONE) }
         fun value(): Long? = at.get().takeIf { it != NONE }
+
+        /** Reads the stamp and clears it, so it can only belong to the call that is ending now. */
+        fun take(): Long? = at.getAndSet(NONE).takeIf { it != NONE }
         private companion object { const val NONE = Long.MIN_VALUE }
     }
 

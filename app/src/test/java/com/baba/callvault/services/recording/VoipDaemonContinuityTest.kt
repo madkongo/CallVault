@@ -245,6 +245,46 @@ class VoipDaemonContinuityTest {
         assertFalse(line, line.contains("blocks capture"))
     }
 
+    @Test
+    fun `take hands the stamp to the ending call and leaves nothing for the next`() {
+        var t = 5_000L
+        val stamp = VoipDaemonContinuity.EndSeenStamp { t }
+        stamp.mark()
+        assertEquals(5_000L, stamp.take())
+        assertNull("nothing left behind", stamp.value())
+    }
+
+    @Test
+    fun `a call aborted after its end was seen does not leak that stamp into the next call, whose death counts`() {
+        var t = 100_000L
+        val stamp = VoipDaemonContinuity.EndSeenStamp { t }
+        stamp.mark()                       // END on IN_COMMUNICATION -> IN_CALL
+        val abortStamp = stamp.take()      // the abort ends the call with its own stamp
+        assertEquals(100_000L, abortStamp)
+        t = 400_000L
+        stamp.clear()                      // the next call starts: per call
+        t = 500_000L
+        stamp.mark()                       // its real end
+        val endSeen = stamp.take()!!
+        // a recorder death 30 s into that call, 70 s before its end, is a died recording
+        val v = VoipDaemonContinuity.atEnd(
+            diedAtMs = 430_000L, startedAtMs = 400_000L, endSeenAtMs = endSeen, wallRecordedMs = 100_000L,
+            startHostIsCurrent = false, readFarHeard = { false },
+        )
+        assertTrue(v.daemonDied)
+    }
+
+    @Test
+    fun `voice audio coming back clears the first mark so the later real end uses the later stamp`() {
+        var t = 10_000L
+        val stamp = VoipDaemonContinuity.EndSeenStamp { t }
+        stamp.mark()
+        stamp.clear()                      // voice came back inside the debounce
+        t = 90_000L
+        stamp.mark()                       // the real end
+        assertEquals(90_000L, stamp.take())
+    }
+
     // Carrier path liveness.
 
     @Test
