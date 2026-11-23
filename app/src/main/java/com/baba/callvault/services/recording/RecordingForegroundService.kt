@@ -46,6 +46,7 @@ import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.recordings.RecordingMetadata
 import com.baba.callvault.system.storage.SafHelper
+import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.HONOR_DIALER_TEMPLATE
@@ -279,7 +280,11 @@ class RecordingForegroundService : Service() {
      * recording will probably be silent, which the end-of-call silence check flags. This only says so in the
      * always-on log, so the later "silent call" notice can be explained.
      */
+    /** The running recording was started for a call named self-managed (audit #9); read at the end, per call. */
+    @Volatile private var selfManagedStart = false
+
     private fun logSelfManagedStart(manual: Boolean) {
+        selfManagedStart = false
         runCatching {
             val managed = VoipTelephonyGate.managedCallOrNull(this)
             val mode = getSystemService(AudioManager::class.java)?.mode
@@ -290,10 +295,11 @@ class RecordingForegroundService : Service() {
                     modeIsInCommunication = mode == AudioManager.MODE_IN_COMMUNICATION,
                 )
             ) {
+                selfManagedStart = true
                 CallEndLog.record(
                     applicationContext,
                     "phone-call recording started for what looks like a self-managed app call (Telecom: no managed call, " +
-                        "audio mode in-communication, app-call recording off, manual=$manual); it is probably silent and will be flagged if so",
+                        "audio mode in-communication, app-call recording off, manual=$manual); it is probably silent and will be discarded quietly if so",
                 )
             }
         }
@@ -931,7 +937,8 @@ class RecordingForegroundService : Service() {
             isOutgoing = originalMetadata?.direction?.let { it == RecordingDirection.OUTGOING },
             recordedFromAnswer = appPreferences.isRecordFromAnswerEnabled(),
         )
-        val mix = MixResult(appCallMix, farHeard, levels, connected)
+        val mix = MixResult(appCallMix, farHeard, levels, connected, selfManagedStart = selfManagedStart)
+        selfManagedStart = false
 
         // Read the URI AFTER release, never before. The destination document does not exist while the
         // call is in progress — the recording is staged to app-private storage and published by
@@ -1450,9 +1457,41 @@ class RecordingForegroundService : Service() {
         knownByteCount: Long? = null,
         direction: RecordingDirection? = null,
         mix: MixResult = MixResult(appCallMix = false, farHeard = null),
-    ) = when (target) {
-        is FinishedFile.Document -> routeFinalRecording(target.uri, mimeType, knownByteCount, direction, mix)
-        is FinishedFile.Waiting -> routeWaitingRecording(target.file, mimeType, knownByteCount, direction, mix)
+    ) {
+        if (RecordingPolicy.discardsSilentSelfManagedCall(mix.selfManagedStart, mix.silence, daemonLossNotified)) {
+            discardSilentSelfManaged(target, mix)
+            return
+        }
+        when (target) {
+            is FinishedFile.Document -> routeFinalRecording(target.uri, mimeType, knownByteCount, direction, mix)
+            is FinishedFile.Waiting -> routeWaitingRecording(target.file, mimeType, knownByteCount, direction, mix)
+        }
+    }
+
+    /**
+     * Audit #9 (N29): a recording started for a self-managed app call (Meet, Slack) that the silence check found silent.
+     * Thrown away with no notice and nothing in the health card; the always-on line says why, with the levels, so a
+     * real carrier call wrongly named self-managed can still be found in a report.
+     */
+    private fun discardSilentSelfManaged(target: FinishedFile, mix: MixResult) {
+        val levels = mix.levels?.line()?.removePrefix(CaptureLevels.PREFIX)?.trim() ?: "?"
+        val name = when (target) {
+            is FinishedFile.Document -> DocumentFile.fromSingleUri(applicationContext, target.uri)?.name
+            is FinishedFile.Waiting -> target.file.name
+        }
+        CallEndLog.record(
+            applicationContext,
+            "self-managed app call (Telecom: no managed call, audio mode in-communication, app-call recording off): its silent " +
+                "phone-call recording ${name?.let { CallEndLog.safeName(it) } ?: ""} is discarded quietly, no notice; levels: $levels",
+        )
+        when (target) {
+            is FinishedFile.Document ->
+                SafHelper.deleteDocument(DocumentFile.fromSingleUri(applicationContext, target.uri), "the silent self-managed call recording")
+            is FinishedFile.Waiting -> StagingNote.deleteWithNote(target.file)
+        }
+        // Seen, so the call-log sweep does not report it as a call that should have been recorded (as C113).
+        runCatching { SetupHealthStore(applicationContext).observeCall(System.currentTimeMillis()) }
+            .onFailure { AppLogger.w(TAG, "Could not note the discarded call as seen: ${it.message}") }
     }
 
     /**
@@ -1548,6 +1587,8 @@ private data class MixResult(
     val levels: CaptureLevels? = null,
     /** The call had connected when its recording began (see [CaptureSilence.connectedWhenRecorded]). */
     val callConnected: Boolean = true,
+    /** Started for a call named self-managed (Meet, Slack) with app-call recording off (audit #9). */
+    val selfManagedStart: Boolean = false,
 ) {
     /** Only the app-call capture can tell whether the far side was heard; unknown counts as not. */
     val healthFarHeard: Boolean? get() = if (appCallMix) farHeard ?: false else null
