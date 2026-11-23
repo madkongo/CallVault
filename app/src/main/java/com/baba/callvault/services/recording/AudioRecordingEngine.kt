@@ -358,16 +358,21 @@ class AudioRecordingEngine {
         }
     }
 
+    /** The recorder binder this recording started on; a different one later means that recorder died (C63). */
+    @Volatile private var startBinder: android.os.IBinder? = null
+
     private val livenessHandler = Handler(Looper.getMainLooper())
     private val livenessWatch = object : Runnable {
         override fun run() {
             if (!daemonRecording) return
             // pingBinder() probes the daemon process directly, so a dead daemon is detected even if
             // the provider's linkToDeath failed and RecorderConnection.isConnected never cleared.
-            val alive = runCatching {
-                RecorderConnection.service?.asBinder()?.pingBinder() == true
-            }.getOrDefault(false)
-            if (!alive) {
+            // C63: a recorder relaunched in under a poll interval answers the ping too, so the binder is also compared
+            // with the one this recording started on; another binder is another process, and this capture died.
+            val current = RecorderConnection.service?.asBinder()
+            val answers = runCatching { current?.pingBinder() == true }.getOrDefault(false)
+            val lost = VoipDaemonContinuity.recorderLost(startBinder, current, answers)
+            if (lost) {
                 AppLogger.e(TAG, "Recorder daemon binder died while a recording is live — no audio is being captured")
                 onDaemonLostDuringRecording?.invoke()
                 return // One-shot: the daemon-mode pipeline cannot recover mid-call.
@@ -654,6 +659,7 @@ class AudioRecordingEngine {
             return false
         }
         daemonRecording = true
+        startBinder = runCatching { service.asBinder() }.getOrNull()
         livenessHandler.postDelayed(livenessWatch, DAEMON_LIVENESS_POLL_MS)
         captureDispatchedAt = android.os.SystemClock.elapsedRealtime()
         livenessHandler.postDelayed(captureStartWatch, CAPTURE_START_CHECK_MS)
@@ -714,6 +720,7 @@ class AudioRecordingEngine {
         if (admitStart(context, "daemon")) {
             // Our own capture for this call is still running (item 6): it is the recording.
             daemonRecording = true
+            startBinder = runCatching { service.asBinder() }.getOrNull()
             livenessHandler.postDelayed(livenessWatch, DAEMON_LIVENESS_POLL_MS)
             return true
         }
@@ -740,6 +747,7 @@ class AudioRecordingEngine {
             )
             // A successful dispatch only proves the binder was alive at that instant — watch it so a
             // daemon that dies moments later surfaces as a failure instead of a silent empty file.
+            startBinder = runCatching { service.asBinder() }.getOrNull()
             livenessHandler.postDelayed(livenessWatch, DAEMON_LIVENESS_POLL_MS)
             // And separately: did a capture actually BEGIN? The liveness watch above only asks
             // whether the daemon is alive, and a daemon whose encoder refused to configure is very

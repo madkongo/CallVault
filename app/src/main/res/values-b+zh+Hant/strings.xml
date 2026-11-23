@@ -817,6 +817,7 @@
     <string name="voip_missed_no_folder">一通 App 通話未被錄製 — 錄音資料夾缺失或無法寫入。請在設定中重新選擇。</string>
     <string name="voip_missed_not_ready">一通 App 通話未被錄製 — CallVault 未能及時就緒。這可能出現在通話結束後的短時間內。下一通通話應可正常錄製。</string>
     <string name="voip_one_sided_warning">那通 App 通話只錄到你這一方——對方 App 不允許擷取其通話音訊。</string>
+    <string name="voip_recorder_died_warning">那通 App 通話進行中錄音程式被關閉，錄音因此提前停止。已錄下的部分會保留。</string>
     <string name="voip_one_sided_warning_vivo">該 App 通話僅錄下了你這一方。在 vivo 手機上，開啟「錄音機」 App → App 通話錄音並開啟（同時開啟自動開始錄音），即可同時錄下對方。</string>
     <string name="voip_one_sided_warning_vivo_overseas">該 App 通話僅錄下了你這一方。這支 vivo 手機不允許 App 在 App 通話中錄製對方的聲音，且其「錄音機」 App 沒有可開啟此功能的選項。一般電話通話仍會錄下雙方。</string>
     <string name="voip_prompt_text">輕觸「錄製」即可錄製此通話。</string>

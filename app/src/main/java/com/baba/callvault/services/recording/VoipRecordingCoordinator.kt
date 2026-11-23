@@ -106,6 +106,9 @@ object VoipRecordingCoordinator {
 
     @Volatile private var recording = false
 
+    /** Watches the recorder binder the running recording started on, so its death mid-call is known (C32). */
+    @Volatile private var startBinderWatch: VoipDaemonContinuity.StartBinderWatch? = null
+
     /** How long a ring that is not yet answered is given to turn into the answer that started this call. */
     private const val RING_ANSWER_WAIT_MS = VoipDirection.RING_ANSWER_WAIT_MS
 
@@ -387,6 +390,12 @@ object VoipRecordingCoordinator {
         }
 
         recording = true
+        // C32: the binder this recording started on is watched for its death (a relaunched recorder is another binder).
+        startBinderWatch = runCatching {
+            VoipDaemonContinuity.StartBinderWatch(service.asBinder(), android.os.SystemClock.elapsedRealtime()) {
+                android.os.SystemClock.elapsedRealtime()
+            }
+        }.getOrNull()
         startedViaNormalMode = viaNormalMode
         pending = saf
         // The rescue must never take this file for an abandoned one while the call goes on (C12): a pause stops
@@ -1013,9 +1022,14 @@ object VoipRecordingCoordinator {
         }
         callEnds++
         val liveStaging = pending?.stagingFile
+        // C32: the moment the end was seen, before any stop call; a recorder death after it never counts.
+        val callEndedAtMs = android.os.SystemClock.elapsedRealtime()
+        val startWatch = startBinderWatch
+        startBinderWatch = null
         try {
-            endRecording(context, neverConnected)
+            endRecording(context, neverConnected, startWatch, callEndedAtMs)
         } finally {
+            startWatch?.close()
             // Only once the file is published, discarded, or knowingly left to the rescue (C12).
             LiveStagingFiles.release(liveStaging)
         }
@@ -1069,7 +1083,12 @@ object VoipRecordingCoordinator {
     }
 
     /** The body of [onCallEnded], under its lock: stop, then publish or discard. */
-    private fun endRecording(context: Context, neverConnected: Boolean) {
+    private fun endRecording(
+        context: Context,
+        neverConnected: Boolean,
+        startWatch: VoipDaemonContinuity.StartBinderWatch?,
+        callEndedAtMs: Long,
+    ) {
         recording = false
         // A next recording of the same app moments from now is this call split, not a new outgoing one (C20).
         currentCallPackage?.let { VoipRingMemory.noteRecordingEnded(it, android.os.SystemClock.elapsedRealtime()) }
@@ -1107,7 +1126,7 @@ object VoipRecordingCoordinator {
         // already stopped, and a Stop button that lingers invites a second press at a moment when
         // the next call may already be starting.
         VoipRecordingNotification.dismiss(context)
-        val recordedMs = clock.audioElapsedMs()
+        val wallRecordedMs = clock.audioElapsedMs()
         clock.reset()
         currentAppLabel = null
         paused = false
@@ -1133,7 +1152,7 @@ object VoipRecordingCoordinator {
             // Not stopped. Its file stays a KNOWN session (the key is kept): a phone call starting now finds an orphan
             // older than its own beginning, stops it and records, instead of adopting it. Nothing is published from a
             // file still being written; the cut-off rescue saves it under its own name once it is stopped.
-            CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.NOT_STOPPED, recordedMs, saf?.stagingFile?.length()))
+            CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.NOT_STOPPED, wallRecordedMs, saf?.stagingFile?.length()))
             AppLogger.w(TAG, "App-call recording did not confirm it stopped; not publishing a file still being written")
             runCatching { saf?.descriptor?.close() }
             CutOffRescueWorker.schedule(context)
@@ -1144,12 +1163,12 @@ object VoipRecordingCoordinator {
             // Before any warning or diagnostic: a call the user asked us to skip is not a one-sided or
             // failed recording, and nothing about it should be reported or kept.
             discardLate = null
-            discardStarted(context, saf, reason, recordedMs, "the ignored caller's app call")
+            discardStarted(context, saf, reason, wallRecordedMs, "the ignored caller's app call")
             return
         }
         if (neverConnected) {
-            AppLogger.i(TAG, "The app call never connected (call mode did not return, no call-voice player seen; ${recordedMs} ms); discarding the ring, no warning")
-            discardStarted(context, saf, VoipOutcome.Reason.NEVER_CONNECTED, recordedMs, "the app call that never connected")
+            AppLogger.i(TAG, "The app call never connected (call mode did not return, no call-voice player seen; ${wallRecordedMs} ms); discarding the ring, no warning")
+            discardStarted(context, saf, VoipOutcome.Reason.NEVER_CONNECTED, wallRecordedMs, "the app call that never connected")
             return
         }
         // The capture's own account of how its two sides lined up (read above), written to the APP's log — the
@@ -1181,8 +1200,29 @@ object VoipRecordingCoordinator {
         // A recording where the far party was never audible is one-sided. Say so now rather than let it
         // be discovered weeks later — the app may have opted out of capture, or this OEM build may not
         // attach calls to our mix; from here the two are indistinguishable.
-        val farHeard = runCatching { RecorderConnection.service?.voipFarPartyHeard() ?: true }
-            .getOrDefault(true)   // no service, or an error: assume fine; never cry wolf
+        // C32: a recorder that died during the call and came back answers from an empty session; it is not asked then,
+        // and the recording is said to have stopped early instead of blaming the other app.
+        val verdict = VoipDaemonContinuity.atEnd(
+            diedAtMs = startWatch?.diedAtMs(),
+            startedAtMs = startWatch?.startedAtMs,
+            callEndedAtMs = callEndedAtMs,
+            wallRecordedMs = wallRecordedMs,
+            readFarHeard = { runCatching { RecorderConnection.service?.voipFarPartyHeard() }.getOrNull() },
+        )   // no service, or an error: assume fine; never cry wolf
+        val farHeard = verdict.farHeard
+        val daemonDied = verdict.daemonDied
+        val recordedMs = verdict.recordedMs
+        if (daemonDied) {
+            CallEndLog.record(
+                context,
+                VoipDaemonContinuity.deathLine(verdict.diedAfterStartMs, wallRecordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length()),
+            )
+            AppLogger.w(TAG, "The recorder died during the app call; the recording stopped early")
+            runCatching {
+                RecordingNotificationHelper(context)
+                    .showErrorNotification(LocalizedContext.of(context).getString(R.string.voip_recorder_died_warning))
+            }.onFailure { AppLogger.w(TAG, "Could not tell the user the recorder closed during the app call: ${it.message}") }
+        }
         // A capture that never started wrote nothing, and "the far party was not heard" is then trivially
         // true — which used to blame the other app ("it blocks capture") for our own failure to open the
         // microphone (vivo, 2026-09-28). Nothing recorded is reported as that, below; not as one-sided.
@@ -1261,7 +1301,7 @@ object VoipRecordingCoordinator {
                 // The folder was not usable when the call started (review N5): kept under its final name, with the
                 // after-call steps of a saved call, and saved into a folder once one is usable.
                 if (WaitingRecordings.end(context, staging, outName, mime, kind = "app call")) {
-                    keepWaiting(context, staging, outName, mime, recordedMs, farHeard, callDirection)
+                    keepWaiting(context, staging, outName, mime, recordedMs, farHeard, callDirection, daemonDied)
                 } else {
                     logOutcome(context, VoipOutcome.Reason.NO_AUDIO, recordedMs, 0L)
                 }
@@ -1287,7 +1327,7 @@ object VoipRecordingCoordinator {
                 val adopted = WaitingRecordings.adopt(context, staging, outName, mime, kind = "app call", finished = false)
                 if (adopted != null) {
                     AppLogger.e(TAG, "Could not publish the VoIP recording; moved into waiting storage to save later")
-                    keepWaiting(context, adopted, outName, mime, recordedMs, farHeard, callDirection)
+                    keepWaiting(context, adopted, outName, mime, recordedMs, farHeard, callDirection, daemonDied)
                 } else {
                     AppLogger.e(TAG, "Could not publish the VoIP recording; it stays at ${staging.path}")
                     logOutcome(context, VoipOutcome.Reason.NOT_PUBLISHED, recordedMs, bytes)
@@ -1399,7 +1439,7 @@ object VoipRecordingCoordinator {
                             AppLogger.i(TAG, "VoIP file size unknown for '$name' (SAF reported $size); skipping the setup-health write")
                         } else {
                             runCatching {
-                                val outcome = CallOutcomes.of(size, daemonDied = false, farPartyHeard = farHeard)
+                                val outcome = CallOutcomes.of(size, daemonDied = daemonDied, farPartyHeard = farHeard)
                                 SetupHealthStore(context).record(
                                     outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context))
                                 )
@@ -1449,7 +1489,7 @@ object VoipRecordingCoordinator {
      * its one outcome line. The details file, the keep-or-delete question, the library entry, transcription and the
      * Drive copy follow when it is saved into a folder (WaitingRecordingsWorker).
      */
-    private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?) {
+    private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?, daemonDied: Boolean) {
         val size = file.length()
         CoroutineScope(Dispatchers.IO).launch {
             val kept = runCatching { WaitingCallSteps.atCallEnd(context, file, name, "VoIP", outgoingForTurns = false) }
@@ -1461,7 +1501,7 @@ object VoipRecordingCoordinator {
             }
             logOutcome(context, VoipOutcome.Reason.WAITING_FOR_FOLDER, recordedMs, size)
             runCatching {
-                val outcome = CallOutcomes.of(size, daemonDied = false, farPartyHeard = farHeard)
+                val outcome = CallOutcomes.of(size, daemonDied = daemonDied, farPartyHeard = farHeard)
                 SetupHealthStore(context).record(outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)))
             }.onFailure { AppLogger.w(TAG, "Could not record setup health for the waiting '$name': ${it.message}") }
             WaitingRecordings.ready(
