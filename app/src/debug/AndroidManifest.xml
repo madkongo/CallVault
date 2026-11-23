@@ -21,4 +21,17 @@
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
 
+    <application>
+        <!-- Debug builds only: lets `am broadcast` leak a capture / run the heal / force a respawn (GitHub #92). -->
+        <receiver
+            android:name="com.baba.callvault.debug.StuckMicDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.baba.callvault.debug.LEAK_CAPTURE" />
+                <action android:name="com.baba.callvault.debug.RUN_HEAL" />
+                <action android:name="com.baba.callvault.debug.FORCE_RESPAWN" />
+            </intent-filter>
+        </receiver>
+    </application>
+
 </manifest>

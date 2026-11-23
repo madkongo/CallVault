@@ -487,10 +487,23 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
      */
     override fun diagnosticDump(key: String?, arg: String?): String? {
         if (key == null) return null
+        if (key == DebugLeakDump.KEY) return DebugLeakDump.handle(key, com.baba.callvault.BuildConfig.DEBUG, ::leakCaptureForTest)
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
         if (key == CALL_EPISODES_DUMP_KEY) return AppStartBinderSender.callEpisodesFact()
         if (key == CALL_EPISODES_DETAIL_DUMP_KEY) return AppStartBinderSender.callEpisodeDetailFact()
         return DiagnosticDumps.run(key, arg)
+    }
+
+    /** Debug builds only ([DebugLeakDump]): a started microphone capture that is never released, as the stuck-mic fault leaves one. */
+    private fun leakCaptureForTest(): String {
+        val rate = 16_000
+        val minBuf = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
+        val record = HostAudioRecord.open(
+            "debug leak", android.media.MediaRecorder.AudioSource.MIC, rate,
+            android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, minBuf * 2,
+        ) ?: error("could not open a record")
+        HostAudioRecord.start("debug leak", record)
+        return "leaked session=${record.audioSessionId} recordingState=${record.recordingState} pid=${android.os.Process.myPid()}"
     }
 
     /** False in the Shizuku-hosted recorder: Shizuku starts and replaces that one, never this process. */
