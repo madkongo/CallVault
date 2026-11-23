@@ -18,10 +18,15 @@ class HandoffEarlyEndTest {
     }
 
     @Test
-    fun `a spent budget ends the recording even if a stop is also pending`() {
+    fun `a pending stop wins over a spent budget, because the call is simply over`() {
         val o = HandoffEarlyEnd.decide(false, rearms = max, maxRearms = max, stopRequested = true)
-        assertEquals(Outcome.BUDGET_SPENT, o)
-        assertTrue(o.endsRecording)
+        assertEquals(Outcome.STOP_REQUESTED, o)
+        assertFalse(o.endsRecording)
+    }
+
+    @Test
+    fun `a pending stop wins over a drain that threw`() {
+        assertEquals(Outcome.STOP_REQUESTED, HandoffEarlyEnd.decide(true, rearms = 0, maxRearms = max, stopRequested = true))
     }
 
     @Test
@@ -53,5 +58,71 @@ class HandoffEarlyEndTest {
         assertTrue(line, "heldTrackStop=accepted" in line)
         assertTrue("refused" in HandoffEarlyEnd.timelineLine("x", Outcome.BUDGET_SPENT, 3, max, 0, false))
         assertTrue("none held" in HandoffEarlyEnd.timelineLine("x", Outcome.BUDGET_SPENT, 3, max, 0, null))
+    }
+}
+
+/**
+ * Review C116: the rebuild budget counts trouble, not minutes of a long call, and the pipe's write end has one owner.
+ */
+class HandoffEarlyEndBudgetTest {
+
+    @Test
+    fun `a segment that ran healthily gives the rebuilds back`() {
+        assertEquals(0, HandoffEarlyEnd.rearmsAfterSegment(rearms = 3, segmentElapsedMs = HandoffEarlyEnd.HEALTHY_SEGMENT_MS))
+        assertEquals(0, HandoffEarlyEnd.rearmsAfterSegment(rearms = 2, segmentElapsedMs = 10 * 60_000L))
+    }
+
+    @Test
+    fun `a segment that died quickly keeps counting`() {
+        assertEquals(3, HandoffEarlyEnd.rearmsAfterSegment(rearms = 3, segmentElapsedMs = HandoffEarlyEnd.HEALTHY_SEGMENT_MS - 1))
+        assertEquals(1, HandoffEarlyEnd.rearmsAfterSegment(rearms = 1, segmentElapsedMs = 0L))
+    }
+
+    @Test
+    fun `the fourth abnormal exit of a long call is rebuilt when every earlier segment ran healthily`() {
+        var rearms = 0
+        repeat(5) {
+            rearms = HandoffEarlyEnd.rearmsAfterSegment(rearms, segmentElapsedMs = 4 * 60_000L)
+            assertEquals(Outcome.REBUILD, HandoffEarlyEnd.decide(false, rearms, 3, stopRequested = false))
+            rearms++
+        }
+    }
+
+    @Test
+    fun `a track that dies the instant it is created still runs out of budget`() {
+        var rearms = 0
+        var ended = false
+        repeat(10) {
+            if (ended) return@repeat
+            rearms = HandoffEarlyEnd.rearmsAfterSegment(rearms, segmentElapsedMs = 200L)
+            if (HandoffEarlyEnd.decide(false, rearms, 3, false).endsRecording) ended = true else rearms++
+        }
+        assertTrue(ended)
+        assertEquals(3, rearms)
+    }
+
+    @Test
+    fun `the pipe write end is closed once by its owner when native left it open`() {
+        val closed = mutableListOf<Int>()
+        val owner = HandoffPipeOwner(writeFd = 42) { closed += it }
+        owner.close()
+        owner.close()
+        assertEquals(listOf(42), closed)
+    }
+
+    @Test
+    fun `the pipe write end is never closed by the owner after native closed it on a clean stop`() {
+        val closed = mutableListOf<Int>()
+        val owner = HandoffPipeOwner(writeFd = 42) { closed += it }
+        owner.nativeClosedIt()
+        owner.close()
+        assertTrue(closed.isEmpty())
+    }
+
+    @Test
+    fun `a failing close is reported once and does not throw`() {
+        val owner = HandoffPipeOwner(writeFd = 7) { throw IllegalStateException("EBADF") }
+        owner.close()
+        owner.close()
     }
 }

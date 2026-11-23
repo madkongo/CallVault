@@ -28,6 +28,8 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.calls.PhoneCallMatch
 import com.baba.callvault.data.calls.PhoneCallReader
 import com.baba.callvault.data.calls.SimLabels
+import com.baba.callvault.data.health.CallOutcome
+import com.baba.callvault.data.health.FailureReason
 import com.baba.callvault.data.health.CallOutcomes
 import com.baba.callvault.data.health.CapturedCaptureLevels
 import com.baba.callvault.data.health.SetupFingerprint
@@ -45,6 +47,8 @@ import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.recordings.RecordingMetadata
+import com.baba.callvault.services.recording.handoff.LateFinishSteps
+import com.baba.callvault.services.recording.handoff.ServiceForegroundPolicy
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.StorageRouter
@@ -219,6 +223,18 @@ class RecordingForegroundService : Service() {
      */
     @Volatile
     private var daemonLossNotified: Boolean = false
+
+    /**
+     * Late handoff finishes still running (review C110); the service leaves the foreground only when this is 0 and no
+     * recording is in progress, so a second call that ends first cannot take the service down under a file still finishing.
+     */
+    private val lateFinishesPending = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /**
+     * Owns the late finishes. Deliberately NOT cancelled in [onDestroy]: a late finish owns a recording file (it closes the
+     * descriptor and publishes), so a destroyed service must not cut it short. Each job is bounded (about 60 s) and ends by itself.
+     */
+    private val lateFinishScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** The "capture never started" notice has been shown for this session, so the end-of-call check does not repeat it. */
     @Volatile
@@ -690,6 +706,13 @@ class RecordingForegroundService : Service() {
             SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
             notificationHelper.showErrorNotification(getString(R.string.recording_error_daemon_died))
         }
+        // Resilient recording that ended early mid-call (review C33): the call may still be up and nothing more is being
+        // recorded. Counted like the recorder dying, so the short file is not judged Verified, and said at once.
+        onHandoffCaptureEnded = {
+            daemonLossNotified = true
+            SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
+            notificationHelper.showErrorNotification(getString(R.string.recording_error_handoff_ended))
+        }
         // A live daemon that never started a capture — typically a codec or bit rate the device
         // refuses. Not routed through daemonLossNotified, because the daemon is alive and the two
         // messages say different things.
@@ -940,139 +963,197 @@ class RecordingForegroundService : Service() {
             isOutgoing = originalMetadata?.direction?.let { it == RecordingDirection.OUTGOING },
             recordedFromAnswer = appPreferences.isRecordFromAnswerEnabled(),
         )
+        // The one per-call snapshot, built at release time, before anything late runs: a call that starts during "Saving..." resets
+        // these fields (selfManagedStart is reset right below), so nothing after this reads the live ones for this call.
         val mix = MixResult(appCallMix, farHeard, levels, connected, selfManagedStart = selfManagedStart, startedAtMs = startedAt?.time,
-            daemonLoss = daemonLossNotified, callAtMs = captureStartedWallMs.takeIf { it > 0L })
+            daemonLoss = daemonLossNotified, callAtMs = captureStartedWallMs.takeIf { it > 0L },
+            neverStarted = captureNeverStartedNotified,
+            capturedMs = android.os.SystemClock.elapsedRealtime() - captureStartedAt)
         selfManagedStart = false
 
-        // Read the URI AFTER release, never before. The destination document does not exist while the
-        // call is in progress — the recording is staged to app-private storage and published by
-        // release() — so reading it earlier yields null and silently skips everything downstream,
-        // including the call-log rename fallback below.
-        val uriToRename = activeSession.currentRecordingUri
-        // Review N5 / 2026-11-20: a call kept in CallVault's own storage (the folder was not usable) takes the same
-        // after-call steps, on its file. For a call saved into the folder this is just its document, as before.
-        val finished: FinishedFile? = uriToRename?.let { FinishedFile.Document(it) }
-            ?: activeSession.waitingRecording?.let { FinishedFile.Waiting(it) }
-        if (activeSession.waitingEmpty) {
-            AppLogger.e(TAG, "The waiting recording is empty (0 bytes) — capture never ran. Notifying instead of keeping it.")
-            notifyEmptyCapture(mix.lost(daemonLossNotified))
-            recordHealth(0L, "the waiting recording", mix.healthFarHeard, null, mix.lost(daemonLossNotified), mix.callAtMs ?: captureStartedWallMs.takeIf { it > 0L })
-        } else if (finished == null) {
-            reportNoFile(activeSession, mix)
-        }
-
-        // If the initialization metadata do not contain a phone number, we attempt to query the call log as a fallback.
-        // TODO: Remove this fallback logic once we have a more reliable way to get phone number (using a privileged shell and hidden api)
-        val isHonorPreset = AppPreferences(applicationContext).getFileNameTemplate() == HONOR_DIALER_TEMPLATE
-        if (originalMetadata != null && originalMetadata.rawPhoneNumber.isNullOrBlank() && finished != null) {
-            AppLogger.d(TAG, "Recording ended without a phone number. Querying CallLog as a fallback to get more information...")
-            // We use GlobalScope/IO because the Service's scope might be cancelled immediately in onDestroy.
-            // Android gives the process some time to live, so this is safe for a few seconds.
-            CoroutineScope(Dispatchers.IO).launch {
-                val rawNumber =
-                    tryGetFinalNumberFromLog(applicationContext, originalMetadata.direction, startedAt)
-                val sanitizedRaw = PhoneNumberManager.sanitizeOemNumber(rawNumber) ?: ""
-
-                val finalNumber = if (sanitizedRaw.isNotBlank()) {
-                    val parsed = phoneNumberManager.parsePhoneNumber(sanitizedRaw)
-                    if (parsed != null) {
-                        phoneNumberManager.formatToE164(parsed)
-                    }
-                    sanitizedRaw
-                } else {
-                    sanitizedRaw
+        // The steps below read what release() produced. When the handoff encoder was still writing at the call's end
+        // (review C110), release() returned without closing or publishing; the file is finished in the background and these
+        // steps then run on it, exactly as for any other call (call-log rename, after-call decision, routing).
+        val afterRelease: () -> Unit = afterRelease@{
+            when (activeSession.lateOutcome) {
+                AudioRecordingEngine.LateOutcome.FAILED_RAW_KEPT -> {
+                    // The encoder never finished and its file does not open: not a recording, not Verified, and the raw audio is
+                    // kept (never deleted). Said at once and counted as a failed call.
+                    AppLogger.e(TAG, "The late handoff file does not open; the raw audio is kept and the call counts as failed")
+                    CallEndLog.record(applicationContext, "call counted as failed: the recording could not be finished, raw audio kept")
+                    notificationHelper.showErrorNotification(getString(R.string.recording_error_late_finish_failed))
+                    runCatching {
+                        SetupHealthStore(applicationContext).record(
+                            CallOutcome.Failed(FailureReason.NO_AUDIO), System.currentTimeMillis(), "the unfinished recording",
+                            SetupFingerprint.of(appPreferences), callAt = mix.callAtMs,
+                        )
+                    }.onFailure { AppLogger.w(TAG, "Could not record the failed late finish: ${it.message}") }
+                    return@afterRelease
                 }
+                AudioRecordingEngine.LateOutcome.INTERRUPTED -> {
+                    AppLogger.w(TAG, "The late handoff finish was interrupted; the file is left for the cut-off rescue")
+                    return@afterRelease
+                }
+                else -> Unit
+            }
+            // Read the URI AFTER release, never before. The destination document does not exist while the
+            // call is in progress — the recording is staged to app-private storage and published by
+            // release() — so reading it earlier yields null and silently skips everything downstream,
+            // including the call-log rename fallback below.
+            val uriToRename = activeSession.currentRecordingUri
+            // Review N5 / 2026-11-20: a call kept in CallVault's own storage (the folder was not usable) takes the same
+            // after-call steps, on its file. For a call saved into the folder this is just its document, as before.
+            val finished: FinishedFile? = uriToRename?.let { FinishedFile.Document(it) }
+                ?: activeSession.waitingRecording?.let { FinishedFile.Waiting(it) }
+            if (activeSession.waitingEmpty) {
+                AppLogger.e(TAG, "The waiting recording is empty (0 bytes) — capture never ran. Notifying instead of keeping it.")
+                notifyEmptyCapture(mix.lost(daemonLossNotified))
+                recordHealth(0L, "the waiting recording", mix.healthFarHeard, null, mix.lost(daemonLossNotified), mix.callAtMs ?: captureStartedWallMs.takeIf { it > 0L })
+            } else if (finished == null) {
+                reportNoFile(activeSession, mix)
+            }
 
-                // finalUri tracks the URI after any rename attempt, for routing exactly once.
-                val finalUri: FinishedFile
-                if (finalNumber.isNotBlank()) {
-                    val updatedMeta = originalMetadata.copy(rawPhoneNumber = finalNumber)
-                    val stamp = startedAt ?: Date()
-                    val nameStamp = if (isHonorPreset) {
-                        honorCallStartFromLog(applicationContext, originalMetadata.direction, finalNumber, stamp) ?: stamp
-                    } else stamp
-                    val newName = RecordingFileNameFormatter.formatFileName(
-                        applicationContext, updatedMeta, activeSession.currentCodecEnum,
-                        startedAt = nameStamp
-                    )
-                    // Use DocumentsContract.renameDocument (NOT DocumentFile.renameTo): the latter is a
-                    // SingleDocumentFile here and throws UnsupportedOperationException, while
-                    // renameDocument is supported by ExternalStorageProvider and returns the new URI.
-                    var renamedUri: FinishedFile? = null
-                    try {
-                        renamedUri = finished.renamedTo(newName)
-                        if (renamedUri != null) {
-                            AppLogger.d(TAG, "Successfully renamed wrongly detected anonymous recording to: $newName")
+            // If the initialization metadata do not contain a phone number, we attempt to query the call log as a fallback.
+            // TODO: Remove this fallback logic once we have a more reliable way to get phone number (using a privileged shell and hidden api)
+            val isHonorPreset = AppPreferences(applicationContext).getFileNameTemplate() == HONOR_DIALER_TEMPLATE
+            if (originalMetadata != null && originalMetadata.rawPhoneNumber.isNullOrBlank() && finished != null) {
+                AppLogger.d(TAG, "Recording ended without a phone number. Querying CallLog as a fallback to get more information...")
+                // We use GlobalScope/IO because the Service's scope might be cancelled immediately in onDestroy.
+                // Android gives the process some time to live, so this is safe for a few seconds.
+                CoroutineScope(Dispatchers.IO).launch {
+                    val rawNumber =
+                        tryGetFinalNumberFromLog(applicationContext, originalMetadata.direction, startedAt)
+                    val sanitizedRaw = PhoneNumberManager.sanitizeOemNumber(rawNumber) ?: ""
+
+                    val finalNumber = if (sanitizedRaw.isNotBlank()) {
+                        val parsed = phoneNumberManager.parsePhoneNumber(sanitizedRaw)
+                        if (parsed != null) {
+                            phoneNumberManager.formatToE164(parsed)
                         }
-                    } catch (e: Exception) {
-                        AppLogger.e(TAG, "Failed to rename file using CallLog fallback", e)
+                        sanitizedRaw
+                    } else {
+                        sanitizedRaw
                     }
-                    // renameDocument may return a new document URI; fall back to the original on failure.
-                    finalUri = renamedUri ?: finished
-                } else {
-                    AppLogger.d(TAG, "Call log confirmed the call is anonymous, or no actual number was found. Keeping file name as is.")
-                    finalUri = finished
-                }
 
-                // Route exactly once, after any rename has been applied.
+                    // finalUri tracks the URI after any rename attempt, for routing exactly once.
+                    val finalUri: FinishedFile
+                    if (finalNumber.isNotBlank()) {
+                        val updatedMeta = originalMetadata.copy(rawPhoneNumber = finalNumber)
+                        val stamp = startedAt ?: Date()
+                        val nameStamp = if (isHonorPreset) {
+                            honorCallStartFromLog(applicationContext, originalMetadata.direction, finalNumber, stamp) ?: stamp
+                        } else stamp
+                        val newName = RecordingFileNameFormatter.formatFileName(
+                            applicationContext, updatedMeta, activeSession.currentCodecEnum,
+                            startedAt = nameStamp
+                        )
+                        // Use DocumentsContract.renameDocument (NOT DocumentFile.renameTo): the latter is a
+                        // SingleDocumentFile here and throws UnsupportedOperationException, while
+                        // renameDocument is supported by ExternalStorageProvider and returns the new URI.
+                        var renamedUri: FinishedFile? = null
+                        try {
+                            renamedUri = finished.renamedTo(newName)
+                            if (renamedUri != null) {
+                                AppLogger.d(TAG, "Successfully renamed wrongly detected anonymous recording to: $newName")
+                            }
+                        } catch (e: Exception) {
+                            AppLogger.e(TAG, "Failed to rename file using CallLog fallback", e)
+                        }
+                        // renameDocument may return a new document URI; fall back to the original on failure.
+                        finalUri = renamedUri ?: finished
+                    } else {
+                        AppLogger.d(TAG, "Call log confirmed the call is anonymous, or no actual number was found. Keeping file name as is.")
+                        finalUri = finished
+                    }
+
+                    // Route exactly once, after any rename has been applied.
+                    routeFinished(
+                        finalUri, mimeType, activeSession.lastCapturedByteCount, originalMetadata.direction, mix
+                    )
+                }
+            } else if (finished != null && originalMetadata != null && startedAt != null &&
+                (isHonorPreset || originalMetadata.direction == RecordingDirection.OUTGOING)
+            ) {
+                CoroutineScope(Dispatchers.IO).launch {
+                    // A call redirection app (e.g. Google Voice) gave this call a proxy number; the call log has the
+                    // dialled one. Only needed when NEW_OUTGOING_CALL did not already settle it, see [RedirectedCall].
+                    // TODO: one post-call step that reads this call's log entry once for the blank-number, redirected-number
+                    //  and Honor-time cases, instead of three branches.
+                    val logEntry = if (originalMetadata.direction == RecordingDirection.OUTGOING && !originalMetadata.isDialledNumberChecked) {
+                        outgoingCallLogEntry(applicationContext, startedAt)
+                    } else null
+                    val dialled = logEntry?.let { RedirectedCall.dialledNumber(it, originalMetadata.rawPhoneNumber, PhoneNumberUtils::compare) }
+                        ?.let { PhoneNumberManager.sanitizeOemNumber(it) }
+                        ?.also { AppLogger.i(TAG, "Call log has '$it' for this call, the system gave '${originalMetadata.rawPhoneNumber}' (call redirection)") }
+                    val metadata = if (dialled != null) {
+                        RecordingMetadata.enrichMetadata(applicationContext, RecordingMetadata(dialled, originalMetadata.direction))
+                    } else originalMetadata
+                    // Honor's phone app links the file only if its name carries the call-log time (#56); see [HonorCallStart].
+                    // When this call's entry was already read above, its DATE is that time.
+                    val callStart = if (isHonorPreset) {
+                        logEntry?.let { Date(it.date) }
+                            ?: honorCallStartFromLog(applicationContext, metadata.direction, metadata.getBestNumber(), startedAt)
+                    } else null
+                    val movesTime = callStart != null && callStart.time / 1000 != startedAt.time / 1000
+                    val finalUri = if (dialled != null || movesTime) {
+                        val newName = RecordingFileNameFormatter.formatFileName(
+                            applicationContext, metadata, activeSession.currentCodecEnum, startedAt = callStart ?: startedAt
+                        )
+                        val renamed = runCatching { finished.renamedTo(newName) }
+                            .onFailure { AppLogger.e(TAG, "Could not rename the recording to its dialled number or call-log time", it) }
+                            .getOrNull()
+                        if (renamed != null) AppLogger.d(TAG, "Renamed to the dialled number or call-log time: '$newName'")
+                        renamed ?: finished
+                    } else {
+                        finished
+                    }
+                    routeFinished(finalUri, mimeType, activeSession.lastCapturedByteCount, originalMetadata.direction, mix)
+                }
+            } else if (finished != null) {
+                // Phone number was already known at recording start — no rename needed.
+                // Route the file with its current name immediately (once).
                 routeFinished(
-                    finalUri, mimeType, activeSession.lastCapturedByteCount, originalMetadata.direction, mix
+                    finished, mimeType, activeSession.lastCapturedByteCount, originalMetadata?.direction, mix
                 )
             }
-        } else if (finished != null && originalMetadata != null && startedAt != null &&
-            (isHonorPreset || originalMetadata.direction == RecordingDirection.OUTGOING)
-        ) {
-            CoroutineScope(Dispatchers.IO).launch {
-                // A call redirection app (e.g. Google Voice) gave this call a proxy number; the call log has the
-                // dialled one. Only needed when NEW_OUTGOING_CALL did not already settle it, see [RedirectedCall].
-                // TODO: one post-call step that reads this call's log entry once for the blank-number, redirected-number
-                //  and Honor-time cases, instead of three branches.
-                val logEntry = if (originalMetadata.direction == RecordingDirection.OUTGOING && !originalMetadata.isDialledNumberChecked) {
-                    outgoingCallLogEntry(applicationContext, startedAt)
-                } else null
-                val dialled = logEntry?.let { RedirectedCall.dialledNumber(it, originalMetadata.rawPhoneNumber, PhoneNumberUtils::compare) }
-                    ?.let { PhoneNumberManager.sanitizeOemNumber(it) }
-                    ?.also { AppLogger.i(TAG, "Call log has '$it' for this call, the system gave '${originalMetadata.rawPhoneNumber}' (call redirection)") }
-                val metadata = if (dialled != null) {
-                    RecordingMetadata.enrichMetadata(applicationContext, RecordingMetadata(dialled, originalMetadata.direction))
-                } else originalMetadata
-                // Honor's phone app links the file only if its name carries the call-log time (#56); see [HonorCallStart].
-                // When this call's entry was already read above, its DATE is that time.
-                val callStart = if (isHonorPreset) {
-                    logEntry?.let { Date(it.date) }
-                        ?: honorCallStartFromLog(applicationContext, metadata.direction, metadata.getBestNumber(), startedAt)
-                } else null
-                val movesTime = callStart != null && callStart.time / 1000 != startedAt.time / 1000
-                val finalUri = if (dialled != null || movesTime) {
-                    val newName = RecordingFileNameFormatter.formatFileName(
-                        applicationContext, metadata, activeSession.currentCodecEnum, startedAt = callStart ?: startedAt
-                    )
-                    val renamed = runCatching { finished.renamedTo(newName) }
-                        .onFailure { AppLogger.e(TAG, "Could not rename the recording to its dialled number or call-log time", it) }
-                        .getOrNull()
-                    if (renamed != null) AppLogger.d(TAG, "Renamed to the dialled number or call-log time: '$newName'")
-                    renamed ?: finished
-                } else {
-                    finished
-                }
-                routeFinished(finalUri, mimeType, activeSession.lastCapturedByteCount, originalMetadata.direction, mix)
-            }
-        } else if (finished != null) {
-            // Phone number was already known at recording start — no rename needed.
-            // Route the file with its current name immediately (once).
-            routeFinished(
-                finished, mimeType, activeSession.lastCapturedByteCount, originalMetadata?.direction, mix
-            )
         }
         // A capture AudioFlinger invalidated mid-call can leave the microphone indicator on with nothing recording;
         // a few seconds from now this looks, and replaces the daemon if it is safe to. See [MicOpAutoHeal].
         MicOpAutoHeal.scheduleAfterCall(applicationContext, "the carrier recording")
         currentState = RecordingServiceState.Standby(null)
-        AppLogger.i(TAG, "The recording session has been stopped and resources have been released. Stopping foreground service. Goodbye >3")
-        stopForeground(STOP_FOREGROUND_REMOVE)
-            // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
-            SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
-        stopSelf() // Stop the service since the session is over
+        AppLogger.i(TAG, "The recording session has been stopped and resources have been released.")
+        val endService = {
+            // A new call may have started while a late finish was running: its recording owns the service now.
+            if (ServiceForegroundPolicy.mayLeaveForeground(currentState is RecordingServiceState.Standby, lateFinishesPending.get())) {
+                AppLogger.i(TAG, "Stopping foreground service. Goodbye >3")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
+                SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
+                stopSelf() // Stop the service since the session is over
+            }
+        }
+        if (activeSession.isFinishingLate) {
+            // Review C110: the handoff encoder was still writing at the call's end. The service stays in the foreground,
+            // quietly, until the file is finished and the after-call steps have run, then stops itself. The job runs in [lateFinishScope],
+            // which onDestroy does not cancel, and is counted in [lateFinishesPending] so an overlapping call cannot stop the service.
+            AppLogger.i(TAG, "The handoff encoder is still finishing this call's file; the service stays up until it is done")
+            runCatching { startForegroundWithType(notificationHelper.getSavingNotification()) }
+                .onFailure { AppLogger.w(TAG, "Could not post the saving notice: ${it.message}") }
+            lateFinishesPending.incrementAndGet()
+            lateFinishScope.launch {
+                LateFinishSteps.run(
+                    complete = { activeSession.completeLateFinish() },
+                    afterRelease = afterRelease,
+                    endService = {
+                        lateFinishesPending.decrementAndGet()
+                        android.os.Handler(android.os.Looper.getMainLooper()).post { endService() }
+                    },
+                )
+            }
+        } else {
+            afterRelease()
+            endService()
+        }
     }
 
     /**
@@ -1344,12 +1425,12 @@ class RecordingForegroundService : Service() {
      * recording is not lost. Reporting only, after the stop.
      */
     private fun reportNoFile(engine: AudioRecordingEngine, mix: MixResult) {
-        val capturedMs = android.os.SystemClock.elapsedRealtime() - captureStartedAt
-        val plan = NoFileReport.plan(engine.capturedNothing, captureNeverStartedNotified, capturedMs)
+        val capturedMs = mix.capturedMs ?: (android.os.SystemClock.elapsedRealtime() - captureStartedAt)
+        val plan = NoFileReport.plan(engine.capturedNothing, mix.neverStarted(captureNeverStartedNotified), capturedMs)
         CallEndLog.record(
             applicationContext,
             "carrier call ended with no file: capturedNothing=${engine.capturedNothing} ran=${capturedMs}ms " +
-                "daemonLossNotified=$daemonLossNotified neverStartedNotified=$captureNeverStartedNotified " +
+                "daemonLost=${mix.lost(daemonLossNotified)} neverStarted=${mix.neverStarted(captureNeverStartedNotified)} " +
                 "-> notify=${plan.notify} health=${plan.recordHealth}",
         )
         if (plan.notify) notifyEmptyCapture(mix.lost(daemonLossNotified))
@@ -1373,7 +1454,7 @@ class RecordingForegroundService : Service() {
         CallEndLog.record(
             applicationContext,
             "recording empty: ${if (free < 0) "free space unknown" else "${free / (1024 * 1024)} MB free"}, " +
-                "lowAtCallStart=${FreeSpaceMonitor.lowAtCallStart}, daemonLossNotified=$lost, " +
+                "lowAtCallStart=${FreeSpaceMonitor.lowAtCallStart}, daemonLost=$lost, " +
                 "${FreeSpaceMonitor.volumeNote(applicationContext)} -> $cause",
         )
         if (cause == FreeSpacePolicy.EmptyCause.STORAGE_FULL) {
@@ -1462,11 +1543,11 @@ class RecordingForegroundService : Service() {
         direction: RecordingDirection? = null,
         mix: MixResult = MixResult(appCallMix = false, farHeard = null),
     ) {
-        if (!RecordingPolicy.isSilentSelfManagedCandidate(mix.selfManagedStart, mix.silence, daemonLossNotified)) {
+        if (!RecordingPolicy.isSilentSelfManagedCandidate(mix.selfManagedStart, mix.silence, mix.lost(daemonLossNotified))) {
             routeNormally(target, mimeType, knownByteCount, direction, mix)
             return
         }
-        val lost = daemonLossNotified // read now: a new call resets the field while the call log is polled
+        val lost = mix.lost(daemonLossNotified) // the call's own snapshot: a new call resets the live field while the call log is polled
         // Silent and started for a call named self-managed: a real carrier call has a row in the phone's call log, a
         // Meet or Slack call does not (audit #9). Detached scope, like the other end-of-call steps: the service stops now.
         CoroutineScope(Dispatchers.IO).launch {
@@ -1633,8 +1714,12 @@ private data class MixResult(
     /** Snapshots taken when the call ended (see [EndSnapshot]); null reads the live field. */
     val daemonLoss: Boolean? = null,
     val callAtMs: Long? = null,
+    val neverStarted: Boolean? = null,
+    /** How long the capture ran, taken at call end. */
+    val capturedMs: Long? = null,
 ) {
     fun lost(live: Boolean) = EndSnapshot.pick(daemonLoss, live)
+    fun neverStarted(live: Boolean) = EndSnapshot.pick(neverStarted, live)
 
     /** Only the app-call capture can tell whether the far side was heard; unknown counts as not. */
     val healthFarHeard: Boolean? get() = if (appCallMix) farHeard ?: false else null

@@ -418,6 +418,8 @@
     <string name="playback_unstar">حذف ستاره</string>
     <string name="recording_error_capture_never_started">ضبط شروع نشد — یک قالب صدای دیگر را در تنظیمات امتحان کنید</string>
     <string name="recording_error_daemon_died">دیمن ضبط‌کننده متوقف شد — این تماس ضبط نمی‌شود. بررسی کنید که گزینه‌های توسعه‌دهنده و اشکال‌زدایی بی‌سیم فعال باشند.</string>
+    <string name="recording_error_late_finish_failed">ضبط این تماس به پایان نرسید. صدای خام نگه داشته شده است.</string>
+    <string name="recording_error_handoff_ended">ضبط این تماس زودتر متوقف شد و بقیهٔ آن ضبط نمی‌شود. بخشی که تا اینجا ضبط شده نگه داشته می‌شود.</string>
     <string name="recording_error_drive_copy_failed">یک فایل ضبط‌شده نتوانست در پوشه ابری شما کپی شود. هنوز روی این دستگاه ذخیره است — پوشه را در تنظیمات بررسی کنید.</string>
     <string name="recording_error_empty_file">ضبط خالی است — هیچ صدایی گرفته نشد چون دیمن ضبط‌کننده در حال اجرا نبود. بررسی کنید که گزینه‌های توسعه‌دهنده و اشکال‌زدایی بی‌سیم فعال باشند.</string>
     <string name="recording_error_empty_file_shizuku">ضبط خالی است — هیچ صدایی گرفته نشد. Shizuku را باز کنید و بررسی کنید که هنوز در حال اجراست؛ هر بار که گوشی راه‌اندازی مجدد شود متوقف می‌شود.</string>

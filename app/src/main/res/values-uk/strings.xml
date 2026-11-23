@@ -335,6 +335,8 @@
     <string name="playback_unstar">Прибрати з обраного</string>
     <string name="recording_error_capture_never_started">Не вдалося почати захоплення аудіо — виберіть інший формат у налаштуваннях.</string>
     <string name="recording_error_daemon_died">Служба запису зупинилася — цей дзвінок НЕ записується. Перевірте, чи ввімкнені параметри розробника та бездротове налагодження.</string>
+    <string name="recording_error_late_finish_failed">Не вдалося завершити запис цього дзвінка. Необроблений звук збережено.</string>
+    <string name="recording_error_handoff_ended">Запис цього дзвінка зупинився передчасно, решта не записується. Записану частину збережено.</string>
     <string name="recording_error_drive_copy_failed">Не вдалося скопіювати запис у хмару. Він залишився на телефоні — перевірте папку в налаштуваннях.</string>
     <string name="recording_error_empty_file">Файл запису порожній — служба рекордера не працювала. Перевірте параметри розробника та бездротове налагодження.</string>
     <string name="recording_error_empty_file_shizuku">Запис порожній — звук не було записано. Відкрийте Shizuku і перевірте, чи він досі працює: він зупиняється щоразу, коли телефон перезавантажується.</string>

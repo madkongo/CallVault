@@ -304,6 +304,8 @@
     <string name="playback_unstar">取消星標</string>
     <string name="recording_error_capture_never_started">未開始錄音 — 請在設定中嘗試其他音訊格式</string>
     <string name="recording_error_daemon_died">錄音守護程序已停止 — 此通話未被錄音。請檢查開發人員選項和無線偵錯是否已啟用。</string>
+    <string name="recording_error_late_finish_failed">這通通話的錄音無法完成。原始音訊已保留。</string>
+    <string name="recording_error_handoff_ended">這通通話的錄音提前停止了，其餘部分不會被錄下。已錄下的部分會保留。</string>
     <string name="recording_error_drive_copy_failed">有一個錄音無法複製到你的雲端資料夾。它仍儲存在本裝置上 — 請在設定中檢查該資料夾。</string>
     <string name="recording_error_empty_file">錄音為空 — 由於錄音守護程序未執行，未擷取任何音訊。請檢查開發人員選項和無線偵錯是否已啟用。</string>
     <string name="recording_error_empty_file_shizuku">錄音為空——未擷取到音訊。請開啟 Shizuku 確認它仍在執行；每次重啟手機後它都會停止。</string>

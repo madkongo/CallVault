@@ -36,10 +36,24 @@ object HandoffEarlyEnd {
 
     /** What to do with a drain that ended abnormally. [drainThrew] is true when the native call produced no exit code. */
     fun decide(drainThrew: Boolean, rearms: Int, maxRearms: Int, stopRequested: Boolean): Outcome = when {
-        drainThrew || rearms >= maxRearms -> Outcome.BUDGET_SPENT
+        // A stop that is already pending wins over everything: the call is over, so this is not an early end (review C33).
         stopRequested -> Outcome.STOP_REQUESTED
+        drainThrew || rearms >= maxRearms -> Outcome.BUDGET_SPENT
         else -> Outcome.REBUILD
     }
+
+    /** A segment that ran at least this long before dying counts as healthy; see [rearmsAfterSegment]. */
+    const val HEALTHY_SEGMENT_MS = 30_000L
+
+    /**
+     * The rebuilds still counted against the budget after a segment that ended abnormally (review C116).
+     *
+     * The budget exists to stop a track that dies the instant it is created from spinning, so it counts consecutive quick
+     * failures, not rebuilds over a whole call: a segment that ran for [HEALTHY_SEGMENT_MS] or more before the platform took
+     * it gives them all back. Otherwise the fourth route change of a long call ended the recording for good.
+     */
+    fun rearmsAfterSegment(rearms: Int, segmentElapsedMs: Long): Int =
+        if (segmentElapsedMs >= HEALTHY_SEGMENT_MS) 0 else rearms
 
     /** The always-on timeline line: why it ended, whether the rebuild worked, how far into the capture, and the stop result. */
     fun timelineLine(exitLabel: String, outcome: Outcome, rearms: Int, maxRearms: Int, elapsedMs: Long, stopAccepted: Boolean?): String =

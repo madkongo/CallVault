@@ -38,7 +38,8 @@ Rules:
 Raw `Thread`, `HandlerThread` and `Executors` are allowed for exactly these, each named `cv-...` and daemon unless it
 must outlive the process:
 1. The audio thread(s): the AudioRecord read loop and the encoder/mux loop (`DirectAudioRecorderSession`,
-   `VoipCaptureSession`, `HandoffReceiver`). These are urgent-audio threads like BCR's; they must never wait on
+   `VoipCaptureSession`, `HandoffReceiver`, and `PcmChannelRelay`, the per-segment channel converter of a rebuilt
+   handoff capture). These are urgent-audio threads like BCR's; they must never wait on
    Main or on a coroutine dispatcher, which is why they are not coroutines.
 2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `ScrcpyLauncher`): a blocking read cannot be
    cancelled by a coroutine, so a thread with a timeout and a join owns it.
@@ -76,7 +77,7 @@ Main-thread work (known defects, tracked in the review):
 - `services/recording/RecordingForegroundService.kt`: `serviceScope` is Main; four more IO scopes beside it.
 
 Hand-made scopes (candidate owner in brackets):
-- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x5 (service scope, cancelled in onDestroy)
+- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x7 (service scope, cancelled in onDestroy; one is the silent-self-managed discard route's detached call-log poll (audit #9); the other, `lateFinishScope` (review C110), is owned by the service, is NOT cancelled in onDestroy because its jobs own a recording file, and each job is bounded at about 60 s and counted so the service stays in the foreground until the last one ends)
 - `CallVaultApplication`, `AppLogger`, `CloudKeySaver`, `BatteryUseCollector`, `SetupReportLink` (process scope)
 - `AdbConnectionService`, `AdbPairingService`, `AudioRecordingEngine`, `CallSessionManager`, `VoipToggleEffects` (service scope)
 - `SettingsReconcile` (ViewModel scope), `AfterCallOverlay` (Main immediate, overlay lifetime)

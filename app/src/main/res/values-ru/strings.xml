@@ -327,6 +327,8 @@
     <string name="playback_unstar">Снять отметку</string>
     <string name="recording_error_capture_never_started">Запись не началась — попробуйте другой аудиоформат в настройках</string>
     <string name="recording_error_daemon_died">Демон записи остановился — этот вызов НЕ записывается. Убедитесь, что параметры разработчика и беспроводная отладка включены.</string>
+    <string name="recording_error_late_finish_failed">Не удалось завершить запись этого звонка. Исходный звук сохранён.</string>
+    <string name="recording_error_handoff_ended">Запись этого звонка остановилась раньше времени, остальная часть не записывается. Записанная часть сохранена.</string>
     <string name="recording_error_drive_copy_failed">Не удалось скопировать запись в вашу облачную папку. Она по-прежнему сохранена на этом устройстве — проверьте папку в настройках.</string>
     <string name="recording_error_empty_file">Запись пуста — звук не был захвачен, так как демон записи не был запущен. Убедитесь, что параметры разработчика и беспроводная отладка включены.</string>
     <string name="recording_error_empty_file_shizuku">Запись пуста — звук не был записан. Откройте Shizuku и проверьте, работает ли он: он останавливается при каждой перезагрузке телефона.</string>
