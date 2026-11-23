@@ -65,6 +65,8 @@ class PcmChannelRelay(
     private val output: OutputStream,
     private val fromChannels: Int,
     private val toChannels: Int,
+    private val fromRate: Int = 0,
+    private val toRate: Int = 0,
 ) {
     private val done = CountDownLatch(1)
 
@@ -108,6 +110,7 @@ class PcmChannelRelay(
         val frameBytes = fromChannels * 2
         val buf = ByteArray(CHUNK_BYTES)
         val out = ByteArray(CHUNK_BYTES * 2)
+        val resampler = if (fromRate > 0 && toRate > 0 && fromRate != toRate) PcmResampler(toChannels, fromRate, toRate) else null
         var held = 0 // bytes of a split frame carried over from the last read
         while (true) {
             val n = input.read(buf, held, buf.size - held)
@@ -116,7 +119,7 @@ class PcmChannelRelay(
             val whole = total - total % frameBytes
             if (whole > 0) {
                 val written = PcmChannelConverter.convert(buf, whole, fromChannels, toChannels, out)
-                output.write(out, 0, written)
+                if (resampler == null) output.write(out, 0, written) else resampler.process(out, written).let { output.write(it, 0, it.size) }
             }
             held = total - whole
             if (held > 0) System.arraycopy(buf, whole, buf, 0, held)

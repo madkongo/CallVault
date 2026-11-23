@@ -111,7 +111,7 @@ object HandoffReceiver {
 
         companion object {
             /** Null when the pipe or relay could not be made; the recording then ends, said in the log. Nothing leaks on a throw. */
-            fun open(recordingWriteFd: Int, fromChannels: Int, toChannels: Int): ConvertedSegment? {
+            fun open(recordingWriteFd: Int, fromChannels: Int, toChannels: Int, fromRate: Int, toRate: Int): ConvertedSegment? {
                 var seg: Array<ParcelFileDescriptor>? = null
                 var recordingEnd: ParcelFileDescriptor? = null
                 var segWriteFd = -1
@@ -125,7 +125,7 @@ object HandoffReceiver {
                     try { recordingEnd = tmp.dup() } finally { tmp.detachFd() }
                     val ownEnd = recordingEnd
                     val writer = RetryingFdWriter.over(ownEnd.fileDescriptor) { ownEnd.close() }
-                    val relay = PcmChannelRelay(ParcelFileDescriptor.AutoCloseInputStream(seg[0]), writer, fromChannels, toChannels)
+                    val relay = PcmChannelRelay(ParcelFileDescriptor.AutoCloseInputStream(seg[0]), writer, fromChannels, toChannels, fromRate, toRate)
                     segWriteFd = seg[1].detachFd()
                     val fd = segWriteFd
                     relay.start()
@@ -592,17 +592,13 @@ object HandoffReceiver {
                 if (oldHeld != null) forceReleaseCaptureInput(java.lang.ref.WeakReference(oldHeld))
                 cblkFdNum = next.cblk.fd
                 geometry = next.geometry
-                if (geometry.sampleRate != firstGeometry.sampleRate) {
-                    // Not converted: a re-arm asks for the original rate, so this is not expected; said, never silent.
-                    AppLogger.e(T, "capture rebuilt at ${geometry.sampleRate} Hz, not ${firstGeometry.sampleRate} Hz: the rest of the call will play at the wrong speed")
-                }
-                if (geometry.channels != targetChannels) {
-                    segment = ConvertedSegment.open(writeFd, geometry.channels, targetChannels)
+                if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
+                    segment = ConvertedSegment.open(writeFd, geometry.channels, targetChannels, geometry.sampleRate, firstGeometry.sampleRate)
                     if (segment == null) {
                         captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
                         return
                     }
-                    AppLogger.w(T, "capture rebuilt with ${geometry.channels} channel(s), not ${targetChannels}: converting it so the recording keeps its shape")
+                    AppLogger.w(T, "capture rebuilt as ${geometry.channels} ch / ${geometry.sampleRate} Hz, not $targetChannels ch / ${firstGeometry.sampleRate} Hz: converting it so the recording keeps its shape and speed")
                 }
                 AppLogger.i(T, "capture rebuilt (cblkFd=$cblkFdNum ch=${geometry.channels} rate=${geometry.sampleRate}) — recording continues")
             }
