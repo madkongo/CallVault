@@ -192,15 +192,30 @@ object OrphanRecorderSession {
                         var callEnded = !inCall && ended
                         // Downgrade only (it can never cut a live call): a call logged after the orphan began means the file
                         // may span two calls (call B's start went unseen); then it is not "the whole call". Unreadable log: same.
-                        // An app call's orphan is never "saved in full": the call log cannot show a second app call, so the
-                        // guard below could not see a file spanning two. It keeps the cut-off wording.
-                        if (callEnded && env.orphanWasAppCall()) {
-                            callEnded = false
-                            env.record("orphan session [$trigger]: not marked saved-in-full, the session was an app call (not in the call log)")
+                        // An app call (N16c): the recorder was still recording when WE stopped it, and the restarted app saw a
+                        // call-free moment after the orphan began, so it recorded through to the call's end: saved in full (a
+                        // recorder that had died or stopped never gets here, it is the daemon-finalised path, still a cut-off).
+                        // The call log cannot show a second app call, so the one thing checked is that no call was seen to begin
+                        // after this one (a later call span would be a cut-off, as before).
+                        if (env.orphanWasAppCall()) {
+                            val laterCallBegan = began != null && startedAt != null &&
+                                began > startedAt + OrphanSessionPolicy.SAME_CALL_LOG_SLACK_MS
+                            when {
+                                !callEnded -> env.record("orphan session [$trigger]: app call judged cut off: its end is not shown " +
+                                    "(call in progress=$inCall, orphanCallEnded=$ended)")
+                                laterCallBegan -> {
+                                    callEnded = false
+                                    env.record("orphan session [$trigger]: app call judged cut off: another call began after it " +
+                                        "(the file may span two calls)")
+                                }
+                                else -> env.record("orphan session [$trigger]: app call judged saved in full: the recorder was still " +
+                                    "recording when it was stopped after the call ended")
+                            }
                         }
                         if (callEnded && startedAt != null) {
                             val other = env.callLoggedAfter(startedAt + OrphanSessionPolicy.SAME_CALL_LOG_SLACK_MS)
-                            if (other != false) {
+                            // An app call has no call-log row of its own, so an unreadable log (no permission) says nothing about it.
+                            if (other == true || (other == null && !env.orphanWasAppCall())) {
                                 callEnded = false
                                 env.record("orphan session [$trigger]: not marked saved-in-full, " +
                                     if (other == true) "a later call is in the call log (the file may span two calls)" else "the call log could not be read")
