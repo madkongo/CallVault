@@ -13,6 +13,7 @@ import androidx.annotation.StringRes
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.ConnectServiceBackoff
 import com.baba.callvault.integrations.adb.LoopbackBorrowPolicy
 import com.baba.callvault.integrations.adb.PairingLoss
 import com.baba.callvault.integrations.adb.UsbDebuggingState
@@ -55,6 +56,12 @@ enum class ReadinessNotice {
     /** Android forgot CallVault's Wireless-debugging pairing (issue #43); only pairing again fixes it. */
     PAIRING_LOST,
 
+    /**
+     * Wi-Fi is up, the recorder is down, and Wireless debugging has repeatedly offered no connect service on it
+     * (BabApps item 143): Android may be waiting for a tap on "Allow wireless debugging on this network?".
+     */
+    WIFI_UP_ALLOW_PROMPT,
+
     /** Recovery keeps failing for a reason these switches do not explain. */
     STUCK;
 
@@ -71,6 +78,7 @@ enum class ReadinessNotice {
             enforced: Boolean,
             offlineRecordingOn: Boolean,
             pairingLost: Boolean = false,
+            noConnectService: Boolean = false,
         ): ReadinessNotice = when {
             // Only a PROVEN "off" pauses off-Wi-Fi recording in the text. On a build that redacts the
             // setting (Android 17), an unreadable state used to read as off and told every off-Wi-Fi
@@ -93,6 +101,10 @@ enum class ReadinessNotice {
             !wirelessDebuggingOn && wirelessDebuggingOffByUser && !enforced &&
                 !(usbDebugging.isOn && loopbackArmed) &&
                 !LoopbackBorrowPolicy.mayBorrow(offlineRecordingOn, usbDebugging.isOn, loopbackArmed) -> WD_OFF_BY_USER
+            // On Wi-Fi with an unarmed listener, repeated "no connect service": the only thing left that a person can
+            // do is allow the network when Android asks. Only a positive CONNECTED counts, and the user's own
+            // "off" has already been named above. It outranks STUCK because it says what to do.
+            wifi == WifiState.CONNECTED && noConnectService && !loopbackArmed -> WIFI_UP_ALLOW_PROMPT
             recoveryStuck -> STUCK
             else -> STARTING
         }
@@ -127,6 +139,7 @@ object ReadinessNoticeText {
             enforced = prefs.isWirelessDebuggingEnforced(),
             offlineRecordingOn = prefs.isOfflineRecordingEnabled(),
             pairingLost = PairingLoss.isLost(context),
+            noConnectService = ConnectServiceBackoff.shared.noServiceRepeated(),
         )
     }
 
@@ -148,6 +161,7 @@ object ReadinessNoticeText {
         ReadinessNotice.NEEDS_WIFI_TO_RESTART,
         ReadinessNotice.WD_OFF_BY_USER,
         ReadinessNotice.PAIRING_LOST,
+        ReadinessNotice.WIFI_UP_ALLOW_PROMPT,
         ReadinessNotice.STUCK -> R.string.notif_readiness_down_title
     }
 
@@ -164,6 +178,7 @@ object ReadinessNoticeText {
         ReadinessNotice.NEEDS_WIFI -> R.string.notif_readiness_needs_wifi_text
         ReadinessNotice.NEEDS_WIFI_TO_RESTART -> R.string.notif_readiness_needs_wifi_restart_text
         ReadinessNotice.PAIRING_LOST -> R.string.notif_readiness_pairing_lost_text
+        ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> R.string.notif_readiness_wifi_allow_text
         ReadinessNotice.STUCK -> R.string.notif_readiness_stuck_text
     }
 }

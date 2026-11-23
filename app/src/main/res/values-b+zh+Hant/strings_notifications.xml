@@ -72,4 +72,5 @@
     <string name="recording_error_start_refused_action">允許不受限制的電池用量</string>
     <string name="home_status_battery_advised_suggestion">沒有不受限制的電池用量時，Android 可能會在來電時阻止 CallVault 啟動錄音器。輕觸後選擇「允許」。在某些手機上，這個設定稱為「不受限制」或「不要最佳化」。</string>
     <string name="home_hero_pill_battery_setting">需要設定電池</string>
+    <string name="notif_readiness_wifi_allow_text">請連線 Wi-Fi，如果 Android 詢問無線偵錯，請點按“允許”。</string>
 </resources>

@@ -37,6 +37,18 @@ All notable changes to CallVault are documented here. The format is based on
 
 ### Fixed
 
+- **After a restart away from Wi-Fi, the recorder now tries to come back by itself once Wi-Fi joins.** On a Pixel 8
+  (Android 17) the recorder stayed down for hours after a restart even though Wi-Fi came back and a call was lost.
+  When Wi-Fi joins and the recorder is still down, CallVault now switches Wireless debugging off and on once (never if
+  you turned it off yourself, never during a call, and not again on a network where Android already refused it),
+  keeps looking for the connect port where a cut-short search stopped instead of giving up, waits longer between
+  tries while Wireless debugging offers nothing, and, if it is still stuck, the status notification says: "Connect to
+  Wi-Fi and tap Allow if Android asks about wireless debugging." The debug report now records each Wi-Fi join with the
+  recorder down, the toggle, the port search and the waiting, with logging off too.
+  <!-- 🧪 VERIFYING (BabApps item 143): a test build for the Pixel 8 reporter. Settle it by restarting the phone away
+  from Wi-Fi, joining Wi-Fi, and checking the recorder comes back (or the notice appears) and the debug report shows the
+  "Wi-Fi joined while the recorder is down" lines. Why Wireless debugging publishes no service on that Wi-Fi is not proven;
+  the new lines are meant to show it. Not tried on a Pixel or Android 17. -->
 - **Calls keep their transcript and notes when the file is renamed or forgotten; split app calls and renamed files are
   offered, never changed by themselves.** A recording renamed in a file manager is recognised by a fingerprint of its
   bytes and keeps its transcript, notes, star and tags. When a refresh forgets a call, its transcript, summary, notes and

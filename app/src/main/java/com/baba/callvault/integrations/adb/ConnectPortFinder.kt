@@ -101,10 +101,13 @@ internal object ConnectPortFinder {
         val now = SystemClock.elapsedRealtime()
         if (!gate.mayScan(session, now)) {
             lastOutcome = "mDNS found nothing (init.svc.mdnsd: $mdnsd); loopback search skipped (it already failed in this Wireless-debugging session)"
-            if (gate.shouldLogSkip()) AppLogger.i(TAG, "mDNS found no connect port (init.svc.mdnsd: $mdnsd); not searching loopback again: it found nothing earlier in this Wireless-debugging session")
+            if (gate.shouldLogSkip()) {
+                TransportTimeline.event(context, "port search: skipped, an earlier search in this Wireless-debugging session already gave up")
+                AppLogger.i(TAG, "mDNS found no connect port (init.svc.mdnsd: $mdnsd); not searching loopback again: it found nothing earlier in this Wireless-debugging session")
+            }
             return null
         }
-        return search(lastGood, excludePorts, session, now, mdnsd)
+        return search(context, lastGood, excludePorts, session, now, mdnsd)
     }
 
     /** After an mDNS look found nothing, the next one waits (same Wi-Fi session, a few minutes) — M2. */
@@ -143,33 +146,64 @@ internal object ConnectPortFinder {
     fun recordSuccess(context: Context, port: Int) {
         runCatching { AppPreferences(context).setLastAdbConnectPort(port) }
         gate.reset()
+        resume.reset()
     }
 
     /** Wireless debugging was switched (by anyone): adbd's port is new, so a failed search no longer holds. */
     fun onWirelessDebuggingChanged() {
         gate.reset()
         lookGate.reset()
+        resume.reset()
     }
 
+    /** A cut-short search's unasked ports, carried to the next attempt (BabApps item 143). */
+    private val resume = ConnectPortScanResume()
+
     private fun search(
+        context: Context,
         lastGood: Int?,
         excludePorts: Set<Int>,
         session: String,
         startedAt: Long,
         mdnsd: String,
     ): Found? {
-        val ports = ConnectPortScan.order(lastGood, exclude = excludePorts)
+        val plan = resume.plan(session, ConnectPortScan.order(lastGood, exclude = excludePorts))
+        val ports = plan.ports
+        // Always-on lines (the journal), so a debug report without debug logging still says how far each search got.
         AppLogger.i(TAG, "mDNS found no connect port (init.svc.mdnsd: $mdnsd); searching ${ports.size} loopback ports" +
-            (lastGood?.let { ", starting at the last good port :$it" } ?: ""))
+            (if (plan.resumed) " (resuming a cut-short search, pass ${plan.pass})" else lastGood?.let { ", starting at the last good port :$it" } ?: ""))
+        if (plan.resumed) TransportTimeline.event(context, "port search: resuming a cut-short search at pass ${plan.pass} with ${ports.size} ports still to ask")
         val result = ConnectPortScan.scan(ports, SCAN_THREADS, SCAN_BUDGET_MS) {
             probe(it, SCAN_CONNECT_TIMEOUT_MS, SCAN_READ_TIMEOUT_MS)
         }
         val detail = "${result.open} ports open, ${result.probed} asked, took ${result.tookMs} ms" +
             (if (result.plainAdbPorts.isNotEmpty()) ", classic adb listeners skipped: ${result.plainAdbPorts}" else "")
-        result.port?.let { return found(it, Source.SCAN, " ($detail)") }
+        val outcome = resume.record(session, plan, result)
+        result.port?.let {
+            TransportTimeline.event(context, "port search: found :$it ($detail)")
+            return found(it, Source.SCAN, " ($detail)")
+        }
+        when (outcome) {
+            is ConnectPortScanResume.Outcome.Cut -> {
+                // Not a miss: the gate stays open so the next keep-alive attempt carries on from here.
+                lastOutcome = "mDNS (init.svc.mdnsd: $mdnsd) found nothing; loopback search ran out of its ${SCAN_BUDGET_MS} ms budget at ${outcome.asked} of ${outcome.total} ports ($detail), ${outcome.left} left for the next attempt (pass ${outcome.pass})"
+                TransportTimeline.event(context, "port search: budget ran out at ${outcome.asked} of ${outcome.total} ports (pass ${outcome.pass}); ${outcome.left} left, the next attempt resumes there")
+                AppLogger.w(TAG, "Loopback search ran out of budget (${outcome.asked} of ${outcome.total} ports asked; $detail); it resumes at the next attempt")
+                return null
+            }
+            is ConnectPortScanResume.Outcome.GaveUp -> {
+                gate.recordFailure(session, startedAt)
+                lastOutcome = "mDNS (init.svc.mdnsd: $mdnsd) and loopback search found nothing (budget ran out on ${outcome.pass} passes in a row; $detail; ${outcome.left} ports never asked)"
+                TransportTimeline.event(context, "port search: gave up after ${outcome.pass} cut-short passes (${outcome.left} ports never asked); not searching again until Wireless debugging or the Wi-Fi changes")
+                AppLogger.w(TAG, "Loopback search gave up after ${outcome.pass} cut-short passes ($detail). Not searching again until Wireless debugging or the Wi-Fi network changes")
+                return null
+            }
+            else -> Unit
+        }
         gate.recordFailure(session, startedAt)
-        val failure = if (result.incomplete) "budget of ${SCAN_BUDGET_MS} ms ran out" else "no port answered as Wireless debugging"
+        val failure = "no port answered as Wireless debugging"
         lastOutcome = "mDNS (init.svc.mdnsd: $mdnsd) and loopback search found nothing ($failure; $detail)"
+        TransportTimeline.event(context, "port search: finished, every port asked, none answered ($detail)")
         AppLogger.w(TAG, "Loopback search found no Wireless-debugging port: $failure ($detail). Not searching again until Wireless debugging or the Wi-Fi network changes")
         return null
     }
