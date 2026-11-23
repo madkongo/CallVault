@@ -120,4 +120,10 @@ class AppCallResumeMatcherTest {
         val partC = app("d", phone2.endMs!! + 3_000L, phone2.endMs!! + 8 * minute)
         assertEquals(listOf("a" to "b"), pairs(partA, phoneCall, partB, phone2, partC))
     }
+
+    @Test
+    fun `another app call with that contact in between is not one clean interruption`() {
+        val between = app("m", phoneCall.endMs!! + 1_000L, phoneCall.endMs!! + 3_000L, app = "Telegram")
+        assertTrue(pairs(partA, phoneCall, between, partB.copy(startMs = phoneCall.endMs!! + 20_000L)).isEmpty())
+    }
 }

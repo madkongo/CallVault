@@ -14,9 +14,9 @@ package com.baba.callvault.data.merge
  * Answering a phone call during an app call ends the app recording so the phone call can be recorded; going back to the
  * app call then starts a new file. The two parts are told apart from any two calls with the same person by what lies
  * between them: the SAME app and contact, one carrier call that starts when the first part ended, and the second part
- * starting soon after that carrier call ended. Anything less exact is left alone, because merging replaces files.
+ * starting soon after that carrier call ended. Anything less exact is left alone. The result is only ever a suggestion: nothing is merged without the user's tap.
  *
- * Pure, so the rules are tested; [AppCallPartsMerge] gathers the facts and carries the merge out.
+ * Pure, so the rules are tested; [AppCallJoinSuggestion] gathers the facts and offers the join; the user's tap runs the merge.
  */
 object AppCallResumeMatcher {
 
@@ -53,6 +53,7 @@ object AppCallResumeMatcher {
             val then = nextPartOf(first, appCalls) ?: continue
             if (nowMs - then.startMs > MAX_AGE_MS) continue
             if (!phoneCallBetween(first, then, carriers)) continue
+            if (otherCallWithContactBetween(first, then, calls)) continue
             found += Pair(first.name, then.name)
         }
         // A part is joined to one neighbour only: where two pairs share a recording, the earlier pair stands.
@@ -63,6 +64,13 @@ object AppCallResumeMatcher {
     /** The next recording of the same app and contact after [first], whatever lies between. */
     private fun nextPartOf(first: Call, appCalls: List<Call>): Call? = appCalls.firstOrNull {
         it.startMs > first.endMs!! && sameConversation(first, it)
+    }
+
+    /** Any other app call with the same contact, in any app, between the two parts: then it is not one clean interruption. */
+    private fun otherCallWithContactBetween(first: Call, then: Call, calls: List<Call>): Boolean = calls.any {
+        !it.isCarrier && it.name != first.name && it.name != then.name &&
+            it.contact?.trim().equals(first.contact!!.trim(), ignoreCase = true) &&
+            it.startMs >= first.endMs!! && it.startMs <= then.startMs
     }
 
     private fun sameConversation(a: Call, b: Call): Boolean =
