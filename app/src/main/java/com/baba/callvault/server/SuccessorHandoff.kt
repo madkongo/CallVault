@@ -196,3 +196,29 @@ internal object ArmFirst {
 
     fun effective(isDebugBuild: Boolean, requested: Boolean): Boolean = isDebugBuild && requested
 }
+
+/**
+ * Remembers which binder was armed as a successor, so that its death soon after is recognised as "armed but the successor is
+ * gone" (its delivery reply was lost and it exited, or it crashed). The normal death handling then relaunches as for any
+ * recorder; this only makes the case visible in the always-on log.
+ */
+internal class ArmedSuccessorWatch(private val nowMs: () -> Long = System::currentTimeMillis) {
+    private var key: Any? = null
+    private var armedAt = 0L
+
+    @Synchronized
+    fun armed(binderKey: Any) { key = binderKey; armedAt = nowMs() }
+
+    /** True once, when [binderKey] is the armed successor and died within [WINDOW_MS] of being armed. */
+    @Synchronized
+    fun diedSoonAfterArm(binderKey: Any): Boolean {
+        val match = key === binderKey && nowMs() - armedAt <= WINDOW_MS
+        if (key === binderKey) key = null
+        return match
+    }
+
+    companion object {
+        const val WINDOW_MS = 60_000L
+        val shared = ArmedSuccessorWatch()
+    }
+}

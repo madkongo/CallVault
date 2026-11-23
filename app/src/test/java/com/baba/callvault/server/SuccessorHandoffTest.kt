@@ -264,4 +264,26 @@ class SuccessorHandoffTest {
         var t = 0L
         assertEquals(10_000L, SuccessorWait.await(10_000, 250, { t }, { t += it }, { t >= 10_000 }))
     }
+
+    @Test
+    fun an_armed_successor_that_dies_soon_after_is_recognised_once() {
+        var now = 0L
+        val w = ArmedSuccessorWatch { now }
+        val b = Any()
+        w.armed(b)
+        now = 5_000
+        assertTrue(w.diedSoonAfterArm(b))
+        assertFalse("only once", w.diedSoonAfterArm(b))
+    }
+
+    @Test
+    fun a_late_death_or_another_binder_is_not_the_armed_successor() {
+        var now = 0L
+        val w = ArmedSuccessorWatch { now }
+        val b = Any()
+        w.armed(b)
+        assertFalse(w.diedSoonAfterArm(Any()))
+        now = ArmedSuccessorWatch.WINDOW_MS + 1
+        assertFalse(w.diedSoonAfterArm(b))
+    }
 }

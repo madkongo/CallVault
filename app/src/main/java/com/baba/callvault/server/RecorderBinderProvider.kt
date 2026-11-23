@@ -46,6 +46,11 @@ class RecorderBinderProvider : ContentProvider() {
 
     override fun onCreate(): Boolean {
         AppLogger.i(TAG, "RecorderBinderProvider onCreate (pid=${Process.myPid()} uid=${Process.myUid()})")
+        RecorderConnection.onSuccessorGone = {
+            context?.let {
+                com.baba.callvault.system.diagnostics.CallEndLog.record(it, "mic heal: the successor recorder died soon after it was armed (its delivery reply was probably lost, or it crashed); the normal relaunch follows")
+            }
+        }
         return true
     }
 
@@ -188,6 +193,7 @@ class RecorderBinderProvider : ContentProvider() {
         )
         if (verdict == SuccessorArrival.Verdict.REFUSED_BUSY || verdict == SuccessorArrival.Verdict.REFUSED_NONCE) return false
         if (verdict == SuccessorArrival.Verdict.ACCEPTED) {
+            ArmedSuccessorWatch.shared.armed(binder)
             context?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(it, "mic heal: the successor recorder arrived; other recorders were ended before it was armed") }
         }
         AppLogger.i(

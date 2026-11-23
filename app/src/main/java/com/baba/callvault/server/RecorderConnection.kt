@@ -100,6 +100,10 @@ object RecorderConnection {
     @Volatile
     var onDeath: (() -> Unit)? = null
 
+    /** Told when a recorder armed as a successor dies soon after; set by the provider, which has a context for the always-on log. */
+    @Volatile
+    var onSuccessorGone: (() -> Unit)? = null
+
     /**
      * Cleared when the daemon dies (via [deathRecipient]) so callers observe a stale channel.
      *
@@ -121,6 +125,11 @@ object RecorderConnection {
         if (current != null && runCatching { current.isBinderAlive }.getOrDefault(false)) {
             AppLogger.i(TAG, "A previous recorder's binder died; the current one is alive - keeping it")
             return
+        }
+        if (current != null && ArmedSuccessorWatch.shared.diedSoonAfterArm(current)) {
+            // Armed as a successor, then gone within a minute: its delivery reply was lost (it exits when not taken) or it crashed.
+            // The ordinary death handling below relaunches; this makes the case visible in the always-on log.
+            runCatching { onSuccessorGone?.invoke() }
         }
         // Only a death of a recorder this process held is "its recorder died". A cleanup that found nothing to clean
         // (a restarted app's Shizuku stop, 15 ms after its start) used to set the flag, which skipped the wait for a
