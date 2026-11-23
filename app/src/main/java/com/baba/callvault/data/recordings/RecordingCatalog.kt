@@ -10,6 +10,7 @@ package com.baba.callvault.data.recordings
 
 import android.content.Context
 import android.net.Uri
+import androidx.room.withTransaction
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.TranscriptCascade
@@ -63,6 +64,41 @@ object RecordingCatalog {
             )
             dao.upsert(merged)
         }.onFailure { AppLogger.w(TAG, "recordLocal('$displayName') failed: ${it.message}") }.exceptionOrNull()
+    }
+
+    /**
+     * The recording called [from] was renamed to [to] in the device folder (C100): its row moves to the new name with
+     * its Drive copy, duration and un-merge manifest, and NOTHING is cascaded away (unlike [removeName]). The caller
+     * moves the transcript data first ([com.baba.callvault.data.transcripts.TranscriptRekey]). False when there was no
+     * row under [from] to move, or it failed; then nothing changed.
+     */
+    suspend fun renameLocal(
+        context: Context, from: String, to: String, localUri: Uri, sizeBytes: Long, lastModified: Long,
+    ): Boolean = withContext(NonCancellable) {
+        runCatching {
+            val db = RecordingDatabase.get(context)
+            db.withTransaction {
+                val dao = db.recordingDao()
+                val old = dao.findByName(from) ?: return@withTransaction false
+                val target = dao.findByName(to)
+                dao.upsert(
+                    old.copy(
+                        displayName = to,
+                        localUri = localUri.toString(),
+                        localSizeBytes = sizeBytes.takeIf { it > 0L } ?: old.localSizeBytes,
+                        driveUri = old.driveUri ?: target?.driveUri,
+                        driveSizeBytes = if (old.driveUri != null) old.driveSizeBytes else target?.driveSizeBytes,
+                        lastModified = lastModified.takeIf { it > 0L } ?: old.lastModified,
+                    )
+                )
+                db.mergePartDao().renameMerged(from, to)
+                dao.deleteByName(from)
+                true
+            }
+        }.getOrElse {
+            AppLogger.w(TAG, "renameLocal failed: ${it.message}")
+            false
+        }
     }
 
     /**

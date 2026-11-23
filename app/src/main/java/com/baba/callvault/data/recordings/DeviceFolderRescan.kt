@@ -14,6 +14,7 @@ import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.transcripts.TranscriptRekey
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.utils.AppLogger
@@ -38,6 +39,7 @@ import java.io.FileNotFoundException
 object DeviceFolderRescan {
 
     private const val TAG = "CV:FolderRescan"
+    private const val LOG_NAME_CHARS = 60
 
     /** How recent a copy may be and still be left alone: long enough for a finishing call to be published. */
     private const val SETTLE_MS = 2 * 60 * 1000L
@@ -47,7 +49,12 @@ object DeviceFolderRescan {
     /** A file the folder listing returned, reduced to what the plan needs. */
     data class Listed(val name: String, val uri: String, val sizeBytes: Long, val lastModified: Long)
 
-    data class Plan(val add: List<Listed>, val forgetCandidates: List<String>)
+    data class Plan(
+        val add: List<Listed>,
+        val forgetCandidates: List<String>,
+        val renames: List<RenameMatcher.Rename> = emptyList(),
+        val ambiguousUris: List<String> = emptyList(),
+    )
 
     /**
      * What to add and which device copies may be gone, before any document is asked.
@@ -71,12 +78,19 @@ object DeviceFolderRescan {
         val add = audio.filter { it.name !in knownNames && RecordingsRepository.seedsFromDevice(target, it.name) }
         // No listing proves nothing, so then nothing is a candidate. An empty listing is still a listing: the
         // per-document check below decides each one.
-        val candidates = if (allNames == null) emptyList()
+        val missing = if (allNames == null) emptyList()
         else knownLocal
             .filter { it.displayName !in allNames && now - it.lastModified > SETTLE_MS }
-            .mapNotNull { it.localUri }
-            .filter(inFolder)
-        return Plan(add, candidates)
+            .filter { it.localUri != null && inFolder(it.localUri) }
+        // A missing copy that matches a new file only by what the catalog remembers of it is a RENAME (C100); one
+        // that might be is left alone. Neither is forgotten here.
+        val paired = RenameMatcher.pair(
+            missing.map { RenameMatcher.Gone(it.displayName, it.localUri!!, it.localSizeBytes, it.lastModified) },
+            add,
+        )
+        val ambiguous = paired.ambiguous.map { it.uri }.toSet()
+        val candidates = missing.mapNotNull { it.localUri }.filter { it !in ambiguous }
+        return Plan(add, candidates, paired.renames, ambiguous.toList())
     }
 
     /** Runs the rescan. Off the main thread; never throws. */
@@ -97,17 +111,47 @@ object DeviceFolderRescan {
                 prefs.getStorageTarget(), audio, listedNames(context, folder), RecordingCatalog.all(context),
                 inFolder, System.currentTimeMillis(),
             )
-            plan.add.forEach {
+            val gone = plan.forgetCandidates.filter { isGone(context, it.toUri()) }.toSet()
+            // Renamed in the folder (C100): the call moves to its new name with its transcript and notes. Only for a
+            // copy proven gone. A pair whose data could not be moved is neither renamed nor forgotten: it stays listed.
+            val renamedFrom = mutableSetOf<String>()
+            val renamedTo = mutableSetOf<String>()
+            plan.renames.filter { it.from.uri in gone }.forEach { rename ->
+                if (applyRename(context, rename)) {
+                    renamedFrom += rename.from.uri
+                    renamedTo += rename.to.name
+                }
+            }
+            plan.add.filter { it.name !in renamedTo }.forEach {
                 RecordingCatalog.recordLocal(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified)
             }
-            val gone = plan.forgetCandidates.filter { isGone(context, it.toUri()) }
-            gone.forEach { RecordingCatalog.removeCopyByUri(context, it.toUri()) }
-            AppLogger.i(TAG, "Rescanned the device folder: ${plan.add.size} added, ${gone.size} of ${plan.forgetCandidates.size} missing forgotten")
-            Result(plan.add.size, gone.size)
+            val forgotten = gone - renamedFrom - plan.renames.map { it.from.uri }.toSet()
+            forgotten.forEach { RecordingCatalog.removeCopyByUri(context, it.toUri()) }
+            plan.ambiguousUris.forEach {
+                AppLogger.w(TAG, "A missing copy could be a renamed file but not for certain; kept listed (not forgotten): ${it.substringAfterLast('/')}")
+            }
+            AppLogger.i(
+                TAG,
+                "Rescanned the device folder: ${plan.add.size - renamedTo.size} added, ${renamedFrom.size} renamed, " +
+                    "${forgotten.size} of ${plan.forgetCandidates.size} missing forgotten",
+            )
+            Result(plan.add.size - renamedTo.size, forgotten.size)
         }.getOrElse {
             AppLogger.w(TAG, "Rescan failed: ${it.message}")
             Result(0, 0)
         }
+    }
+
+    /** Moves a renamed recording's data and catalog row to its new name. False (nothing lost) when it could not. */
+    private suspend fun applyRename(context: Context, rename: RenameMatcher.Rename): Boolean {
+        val from = rename.from.displayName
+        val to = rename.to.name
+        if (!TranscriptRekey.rename(context, from, to)) return false
+        val moved = RecordingCatalog.renameLocal(
+            context, from, to, rename.to.uri.toUri(), rename.to.sizeBytes, rename.to.lastModified,
+        )
+        AppLogger.i(TAG, "Re-linked a renamed recording: '${from.take(LOG_NAME_CHARS)}' is now '${to.take(LOG_NAME_CHARS)}' (catalog row moved=$moved)")
+        return moved
     }
 
     /**

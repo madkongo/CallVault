@@ -72,4 +72,8 @@ interface MergePartDao {
     /** Drops the manifest — the second half of an un-merge, once the parts are back on disk. */
     @Query("DELETE FROM merge_parts WHERE mergedName = :mergedName")
     suspend fun deleteParts(mergedName: String)
+
+    /** A merged recording renamed outside the app keeps its un-merge manifest under the new name (C100). */
+    @Query("UPDATE merge_parts SET mergedName = :to WHERE mergedName = :from")
+    suspend fun renameMerged(from: String, to: String)
 }
