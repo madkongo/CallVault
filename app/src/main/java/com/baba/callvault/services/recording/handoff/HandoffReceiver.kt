@@ -292,24 +292,31 @@ object HandoffReceiver {
         }
         // STOP_STALE_LIVE: no call signal and no recording notice, yet the session calls itself live: its drain is nobody's.
         // Its own stop() ends it (bounded by the join and grace below), then the capture is checked to really be gone.
-        val finalised = stop(stopJoinMs, stopGraceMs)
+        val finalised = stopIfSession(seenSession, stopJoinMs, stopGraceMs)
+            ?: return LeftoverResult("app handoff capture of session $seenSession changed before it was stopped (a new session began); left alone", false)
         val gone = held == null && !isLive
         return if (finalised && gone) {
-            LeftoverResult("app handoff capture of session $seenSession was still running $age with no call signal; stopped by its own stop()", false)
+            LeftoverResult("app handoff capture of session $seenSession was still running $age with no call signal; stopped by its own stop()", false, stoppedStaleLive = true)
         } else {
             LeftoverResult(
                 "app handoff capture of session $seenSession is still running after its stop() " +
                     "(encoder did not finish=${!finalised}, still held=${held != null}, live=$isLive); the encoder did not finish or the capture was not released",
                 true,
+                stoppedStaleLive = true,
             )
         }
     }
 
     /** What [releaseLeftover] did: [note] for the log (null when nothing was held), [captureStillRunning] when the heal must stop. */
-    data class LeftoverResult(val note: String?, val captureStillRunning: Boolean)
+    data class LeftoverResult(val note: String?, val captureStillRunning: Boolean, val stoppedStaleLive: Boolean = false)
 
     /** Taken wherever the held binder, cblk or session change, so [releaseLeftover] can compare and clear. */
     private val stateLock = Any()
+
+    /** [stop] only when [session] is still the current one (decided and checked together under the lock); null when it is not. */
+    fun stopIfSession(session: Long, joinMs: Long = ENCODE_JOIN_MS, graceMs: Long = ENCODE_GRACE_MS): Boolean? = stopInternal(session, joinMs, graceMs)
+
+    internal fun bumpSessionForTest() { synchronized(stateLock) { sessionId++ } }
 
     internal fun setHeldForTest(binder: IBinder?, sinceMs: Long, live: Boolean) {
         held = binder; heldSinceMs = sinceMs; isLive = live
@@ -418,9 +425,18 @@ object HandoffReceiver {
      * @return whether the container was finalised: the encoder thread finished within [joinMs], so its trailer is written.
      *   False means it is still writing; the caller must then neither close the output nor publish it (review C110).
      */
-    fun stop(joinMs: Long = ENCODE_JOIN_MS, graceMs: Long = ENCODE_GRACE_MS): Boolean {
+    fun stop(joinMs: Long = ENCODE_JOIN_MS, graceMs: Long = ENCODE_GRACE_MS): Boolean = stopInternal(null, joinMs, graceMs) ?: false
+
+    /**
+     * [stop], optionally only for [only]: the session is checked and told to stop in one step under [stateLock], so a
+     * [begin] in between is never stopped. Null when [only] is no longer the current session (nothing was done).
+     */
+    private fun stopInternal(only: Long?, joinMs: Long, graceMs: Long): Boolean? {
         AppLogger.i(T, "stop requested")
-        stoppedUpTo = sessionId
+        synchronized(stateLock) {
+            if (only != null && sessionId != only) return null
+            stoppedUpTo = sessionId
+        }
         stopFlag?.putInt(0, 1) // drain exits within one poll cycle → closes writeFd → encoder hits EOF
         val enc = encodeThread
         runCatching { enc?.join(joinMs) }
@@ -440,9 +456,14 @@ object HandoffReceiver {
             AppLogger.e(T, "handoff encoder still running after ${joinMs}ms — the file is left open for it to finish, not published now")
         }
         reportCompleteness()
-        releaseRefs()
-        isLive = false
-        pending = null
+        synchronized(stateLock) {
+            // A session that began meanwhile (only for a stop aimed at one session) keeps its own state.
+            if (only == null || sessionId == only) {
+                releaseRefs()
+                isLive = false
+                pending = null
+            }
+        }
         return finalised
     }
 

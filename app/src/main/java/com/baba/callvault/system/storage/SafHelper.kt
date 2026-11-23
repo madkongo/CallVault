@@ -72,6 +72,13 @@ object SafHelper {
         val waiting: Boolean = false,
     )
 
+    /** The note beside a staged file: where it is going and when it began, so a rescue (or a stuck-mic hand-over) can name and mark it. */
+    internal fun writeStagingNote(tempFile: File, folderUri: String, fileName: String, mimeType: String, nowMs: Long = System.currentTimeMillis()): Boolean =
+        StagingNote.writeAtomically(
+            StagingNote.fileFor(tempFile),
+            StagingNote(folderUri, fileName, mimeType, nowMs).encode(),
+        )
+
     /**
      * Creates a new audio file inside the user-chosen SAF folder and returns a **seekable read-write**
      * descriptor for [MediaMuxer][android.media.MediaMuxer] to write into (it seeks back to patch the
@@ -120,14 +127,8 @@ object SafHelper {
         // Where this recording is going, beside it, so a call cut off by the app being killed can still be
         // saved under its own name (CutOffRescueWorker). Best effort: without it the rescue uses a generic name.
         if (recoverable) {
-            runCatching {
-                check(
-                    StagingNote.writeAtomically(
-                        StagingNote.fileFor(tempFile),
-                        StagingNote(folderUri.toString(), fileName, mimeType, System.currentTimeMillis()).encode(),
-                    ),
-                ) { "write failed" }
-            }.onFailure { AppLogger.w(TAG, "Could not write the staging note for ${tempFile.name}: ${it.message}") }
+            runCatching { check(writeStagingNote(tempFile, folderUri.toString(), fileName, mimeType)) { "write failed" } }
+                .onFailure { AppLogger.w(TAG, "Could not write the staging note for ${tempFile.name}: ${it.message}") }
         }
         val tempFd = runCatching {
             ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE)

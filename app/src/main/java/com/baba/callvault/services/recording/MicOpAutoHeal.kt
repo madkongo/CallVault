@@ -190,9 +190,16 @@ object MicOpAutoHeal {
             return true
         }
 
-        override fun releaseAppSide(): AppSideOutcome =
-            com.baba.callvault.services.recording.handoff.HandoffReceiver.releaseLeftover(callActive = callOrRecordingActive(context))
-                .let { AppSideOutcome(it.note, it.captureStillRunning) }
+        override fun releaseAppSide(): AppSideOutcome {
+            val out = com.baba.callvault.services.recording.handoff.HandoffReceiver.releaseLeftover(callActive = callOrRecordingActive(context))
+            // The heal stopped the app's own session, which the engine's release never reaches: its file goes to the rescue.
+            if (out.stoppedStaleLive) {
+                val late = com.baba.callvault.services.recording.handoff.HandoffReceiver.takeLateEncoder()
+                runCatching { OwnCaptureHandOver.handOver(OrphanRecorderSession.environmentFor(context), late) }
+                    .onFailure { record(context, "own capture stopped; the hand-over of its file failed: ${it.javaClass.simpleName}: ${it.message}") }
+            }
+            return AppSideOutcome(out.note, out.captureStillRunning)
+        }
 
         override fun log(line: String) = record(context, line)
     }

@@ -74,4 +74,21 @@ class HandoffReceiverLeftoverTest {
         HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = false)
         assertTrue(HandoffReceiver.releaseLeftover(callActive = true).note!!.contains("left alone"))
     }
+
+    @Test
+    fun a_stop_for_another_session_than_the_one_decided_on_is_refused_and_marks_nothing() {
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = true)
+        val seen = HandoffReceiver.currentSession
+        HandoffReceiver.bumpSessionForTest() // a new call begins
+        assertNull(HandoffReceiver.stopIfSession(seen, 50, 50))
+        assertFalse("the new session was not told to stop", HandoffReceiver.isStopping)
+        assertTrue(HandoffReceiver.isLive)
+    }
+
+    @Test
+    fun the_stale_live_stop_says_it_stopped_so_its_file_is_handed_over() {
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = true)
+        val out = HandoffReceiver.releaseLeftover(callActive = false, nowMs = 96_000)
+        assertTrue(out.stoppedStaleLive)
+    }
 }

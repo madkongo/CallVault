@@ -135,6 +135,9 @@ object OrphanRecorderSession {
     /** Files already told about as "not shown", so the line comes once per file, not at every call end. Guarded by [lock]. */
     private val notShownLogged = HashSet<String>()
 
+    /** The Android environment the settle uses, for the stuck-mic hand-over of the app's own session file. */
+    internal fun environmentFor(context: Context): Environment = AndroidEnvironment(context.applicationContext)
+
     /** The core, free of Android. Serialised: two triggers must never both stop, or decide on a half-stopped session. */
     fun resolve(recorder: Recorder?, env: Environment, trigger: String, exclude: File? = null): Outcome = synchronized(lock) {
         if (recorder == null) {
