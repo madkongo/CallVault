@@ -461,26 +461,39 @@ object AdbShell {
             val grant = hasWriteSecureSettings(context)
             // Asked every time, not cached: the point of the check is to catch a `init.svc.adbd`
             // reading that has gone stale in the seconds since, which a cached answer would share.
-            val shizuku = runCatching { ShizukuBackend.isRunning() }
-                .onFailure { logReadFailureOnce(context, "ShizukuBackend.isRunning", it) }
-                .getOrDefault(false)
+            val shizuku = runCatching { ShizukuBackend.probe() }
+                .onFailure { logReadFailureOnce(context, "ShizukuBackend.probe", it) }
+                .getOrDefault(ShizukuProbe(false, "probe failed"))
             val rawAdbd = adbdRawForReport()
-            val decision = AdbdRevivalPolicy.decideWithReason(
-                adbd = AdbdState.of(rawAdbd),
-                usbDebuggingOn = usbOn,
-                wirelessDebuggingOn = wdOn,
-                wifi = wifi,
-                hasGrant = grant,
-                mayEnable = mayEnable && !userOff,
-                shizukuServerRunning = shizuku,
-                stoppedStreak = streak,
+            val verdict = AdbdRevivalWiring.decide(
+                RevivalReads(
+                    adbdRaw = rawAdbd,
+                    usbOn = usbOn,
+                    usbSource = usbDebuggingSource(context),
+                    wirelessDebuggingOn = wdOn,
+                    wifi = wifi,
+                    hasGrant = grant,
+                    callerMayEnable = mayEnable,
+                    userTurnedWirelessDebuggingOff = userOff,
+                    shizuku = shizuku,
+                    mode = prefs.getPrivilegedMode(),
+                    streak = streak,
+                ),
             )
+            val decision = verdict.decision
             // Inputs for the log: which switch said what, and where the USB answer came from (GH89-2).
             lastReason = decision.reason.text
             lastRawAdbd = rawAdbd
-            lastInputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(rawAdbd)} (init.svc.adbd=$rawAdbd), usbOn=$usbOn (${usbDebuggingSource(context)}), wd=$wdOn, " +
-                "wifi=$wifi, grant=$grant, mayEnable=${mayEnable && !userOff} (callerMayEnable=$mayEnable, userOff=$userOff), " +
-                "shizukuRunning=$shizuku, stoppedChecks=${streak.checks}, stoppedFor=${streak.stoppedForMs}ms"
+            lastInputs = verdict.inputs
+            if (shizuku.answers && AdbdState.of(rawAdbd) == AdbdState.STOPPED) {
+                // Which Shizuku answered, the mode, and what was decided: always on, so a report shows it with debug logging off (#413).
+                trace(
+                    context, "shizuku-answers:${decision.reason}:${decision.revival}:${shizuku.identity}",
+                    "a Shizuku server answers (${shizuku.identity}) while adbd reads ${AdbdState.of(rawAdbd)}; mode=${prefs.getPrivilegedMode()}; " +
+                        "decision ${decision.revival}: ${decision.reason.text}; veto ${if (decision.reason == AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS) "kept" else "not the deciding branch"}",
+                    always = true,
+                )
+            }
             // A switch-free launch (pairing probe, open-port path) never writes the switch, in either direction (only undo switches we set).
             val effective = AdbdRevivalPolicy.forSwitchFreeLaunch(decision.revival, wirelessDebuggingEnableAllowed())
             if (effective != decision.revival) {
@@ -573,6 +586,7 @@ object AdbShell {
                 }
                 // enableWirelessDebugging records the switch as ours; it was not necessarily.
                 AppPreferences(context).setWirelessDebuggingEnabledByUs(ours)
+            
             }
         }
         val deadline = android.os.SystemClock.elapsedRealtime() + ADBD_REVIVE_WAIT_MS

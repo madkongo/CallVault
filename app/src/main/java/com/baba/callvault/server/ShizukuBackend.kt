@@ -119,6 +119,19 @@ object ShizukuBackend {
     /** Whether a Shizuku server is running right now and reachable. */
     fun isRunning(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
+    private val identityProbe = ShizukuIdentityProbe(PROBE_TIMEOUT_MS) { "uid=${Shizuku.getUid()} version=${Shizuku.getVersion()}" }
+
+    /**
+     * Whether a server answers and, if so, which one: `uid` (2000 = adbd-hosted shell server, 0 = root/Sui) and API
+     * `version`, for the always-on revival log (#413). Bounded; every failure is spelled out. Never throws.
+     */
+    fun probe(): com.baba.callvault.integrations.adb.ShizukuProbe {
+        if (!isRunning()) return com.baba.callvault.integrations.adb.ShizukuProbe(false, "no server")
+        return com.baba.callvault.integrations.adb.ShizukuProbe(true, identityProbe.read())
+    }
+
+    private const val PROBE_TIMEOUT_MS = 1_500L
+
     /** Whether the user has granted CallVault permission to use Shizuku. */
     fun hasPermission(): Boolean = runCatching {
         Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
@@ -345,4 +358,29 @@ private val NO_OP_CONNECTION = object : ServiceConnection {
 /** Indirection so the args above do not drag a BuildConfig import through every file that reads them. */
 private object BuildConfigPackage {
     val name: String get() = com.baba.callvault.BuildConfig.APPLICATION_ID
+}
+
+/**
+ * One bounded read of the Shizuku server's identity. A binder call stuck in `getUid()` cannot be interrupted, so while
+ * one is in flight no second is submitted ("identity read still busy"): threads cannot pile up behind it.
+ */
+internal class ShizukuIdentityProbe(private val timeoutMs: Long, private val readIdentity: () -> String) {
+    private val executor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "cv-shizuku-probe").apply { isDaemon = true }
+    }
+
+    private val inFlight = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    fun read(): String {
+        if (!inFlight.compareAndSet(false, true)) return "identity read still busy"
+        val task = executor.submit<String> { try { readIdentity() } finally { inFlight.set(false) } }
+        return try {
+            task.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            task.cancel(true)
+            "identity unreadable: no answer within ${timeoutMs}ms"
+        } catch (e: Exception) {
+            "identity unreadable: ${e.cause?.javaClass?.simpleName ?: e.javaClass.simpleName}: ${e.cause?.message ?: e.message}"
+        }
+    }
 }

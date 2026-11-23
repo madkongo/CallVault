@@ -57,6 +57,7 @@ class ThreadingPolicyGuardTest {
         "server/RecorderServerLauncher.kt" to 2,
         "server/RecorderServiceImpl.kt" to 1,
         "server/RecorderSession.kt" to 2,
+        "server/ShizukuBackend.kt" to 1,
         "server/ShizukuLifecycleWatcher.kt" to 2,
         "server/VoipCaptureSession.kt" to 4,
         "server/WifiJoinHost.kt" to 2,
