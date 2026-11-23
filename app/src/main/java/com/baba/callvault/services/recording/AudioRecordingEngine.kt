@@ -990,6 +990,7 @@ class AudioRecordingEngine {
                 bitRate = bitRate,
                 downmixToMono = !recordStereo,
             ),
+            stagingFile = stagingFile,
             // How the receiver rebuilds a capture the platform tore down mid-call. It asks for exactly
             // what was asked for originally, so the replacement matches the recording already in
             // progress; the daemon releases the dead track before creating the new one.

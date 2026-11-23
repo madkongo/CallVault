@@ -233,8 +233,14 @@ object HandoffReceiver {
         onSnapshot: ((String) -> Unit)? = null,
         onCaptureEnded: ((String) -> Unit)? = null,
         callUp: (() -> Boolean?)? = null,
+        stagingFile: java.io.File? = null,
     ) {
-        synchronized(stateLock) { sessionId++ }
+        synchronized(stateLock) {
+            sessionId++
+            // The session's own file, kept with its id: whoever stops this session later hands over exactly this file.
+            sessionFile = stagingFile
+            sessionFileOwner = sessionId
+        }
         awaitingRearm = false // a drain of the previous session may still be waiting; its delivery is not ours
         pending = target
         this.callUp = callUp
@@ -265,11 +271,13 @@ object HandoffReceiver {
         // them; acted on only if both are still the same (compare-and-clear), so a call that begins meanwhile is never hit.
         val seenSession: Long
         val seenBinder: IBinder?
+        val seenFile: java.io.File?
         val holds: Boolean
         val decision: HandoffLeftover.Decision
         synchronized(stateLock) {
             seenSession = sessionId
             seenBinder = held
+            seenFile = if (sessionFileOwner == sessionId) sessionFile else null
             holds = held != null || cblk != null
             decision = HandoffLeftover.decide(holds, isLive, isStopping, pending != null, callActive)
         }
@@ -296,19 +304,30 @@ object HandoffReceiver {
             ?: return LeftoverResult("app handoff capture of session $seenSession changed before it was stopped (a new session began); left alone", false)
         val gone = held == null && !isLive
         return if (finalised && gone) {
-            LeftoverResult("app handoff capture of session $seenSession was still running $age with no call signal; stopped by its own stop()", false, stoppedStaleLive = true)
+            LeftoverResult("app handoff capture of session $seenSession was still running $age with no call signal; stopped by its own stop()", false, stoppedStaleLive = true, file = seenFile)
         } else {
             LeftoverResult(
                 "app handoff capture of session $seenSession is still running after its stop() " +
                     "(encoder did not finish=${!finalised}, still held=${held != null}, live=$isLive); the encoder did not finish or the capture was not released",
                 true,
                 stoppedStaleLive = true,
+                file = seenFile,
             )
         }
     }
 
     /** What [releaseLeftover] did: [note] for the log (null when nothing was held), [captureStillRunning] when the heal must stop. */
-    data class LeftoverResult(val note: String?, val captureStillRunning: Boolean, val stoppedStaleLive: Boolean = false)
+    data class LeftoverResult(
+        val note: String?,
+        val captureStillRunning: Boolean,
+        val stoppedStaleLive: Boolean = false,
+        /** The stopped session's own staging file (only with [stoppedStaleLive]); null when the session had none. */
+        val file: java.io.File? = null,
+    )
+
+    /** The staging file of session [sessionFileOwner], or null; read and written under [stateLock]. */
+    private var sessionFile: java.io.File? = null
+    private var sessionFileOwner: Long = -1L
 
     /** Taken wherever the held binder, cblk or session change, so [releaseLeftover] can compare and clear. */
     private val stateLock = Any()
@@ -318,10 +337,11 @@ object HandoffReceiver {
 
     internal fun bumpSessionForTest() { synchronized(stateLock) { sessionId++ } }
 
-    internal fun setHeldForTest(binder: IBinder?, sinceMs: Long, live: Boolean) {
+    internal fun setHeldForTest(binder: IBinder?, sinceMs: Long, live: Boolean, keepSession: Boolean = false) {
         held = binder; heldSinceMs = sinceMs; isLive = live
         // The receiver is process-wide state other tests also move: start from a session that was not told to stop.
         stoppedUpTo = -1L; pending = null
+        if (!keepSession) synchronized(stateLock) { sessionFile = null; sessionFileOwner = -1L }
     }
 
     /** Clears a pending/failed handoff without a live capture (used when establishment fails → fall back). */

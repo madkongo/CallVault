@@ -195,7 +195,7 @@ object MicOpAutoHeal {
             // The heal stopped the app's own session, which the engine's release never reaches: its file goes to the rescue.
             if (out.stoppedStaleLive) {
                 val late = com.baba.callvault.services.recording.handoff.HandoffReceiver.takeLateEncoder()
-                runCatching { OwnCaptureHandOver.handOver(OrphanRecorderSession.environmentFor(context), late) }
+                runCatching { OwnCaptureHandOver.handOver(OwnCaptureEnv(context), out.file, late) }
                     .onFailure { record(context, "own capture stopped; the hand-over of its file failed: ${it.javaClass.simpleName}: ${it.message}") }
             }
             return AppSideOutcome(out.note, out.captureStillRunning)
@@ -312,4 +312,17 @@ object MicOpAutoHeal {
 
     /** Any call in progress or ringing, app calls included (review C54); see [CallActivity]. */
     private fun callOrRecordingActive(context: Context): Boolean = CallActivity.isActive(context)
+
+    /** The phone side of [OwnCaptureHandOver]: the call log, the call-end time, and the two rescue queues. */
+    private class OwnCaptureEnv(private val context: Context) : OwnCaptureHandOver.Env {
+        private val orphan = OrphanRecorderSession.environmentFor(context)
+        override fun callLoggedAfter(sinceMillis: Long) = orphan.callLoggedAfter(sinceMillis)
+        override fun callEndedAt() = orphan.callEndedAt()
+        override fun now() = System.currentTimeMillis()
+        override fun scheduleRescueNow(file: java.io.File) = orphan.scheduleRescueNow(file)
+        override fun scheduleRescue() = orphan.scheduleRescue()
+        override fun finishWaiting(file: java.io.File, name: String, mimeType: String) =
+            com.baba.callvault.system.storage.WaitingRecordings.finish(context, file, name, mimeType, "phone call")
+        override fun record(line: String) = record(context, line)
+    }
 }
