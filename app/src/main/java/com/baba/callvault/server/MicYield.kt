@@ -26,22 +26,22 @@ internal object MicYield {
     enum class Action { KEEP, YIELD }
 
     /** What Android says about one live capture of the call app. */
-    data class ClientState(val pack: String, val source: String, val silenced: Boolean)
+    data class ClientState(
+        val pack: String, val source: String, val silenced: Boolean,
+        val riid: String = "",
+        /** Its silenced event comes AFTER our own latest capture start in the dump: we are what silenced it. */
+        val silencedAfterOurStart: Boolean = false,
+    )
 
     /** Marks the evidence line inside the capture-health text the recorder hands to the app. */
     const val MARKER = "MIC_CONTENTION"
 
     /**
-     * Whether the yield itself is switched on. OFF in 2.5.2 (owner rule: nothing that cannot be tested on phones before
-     * release unless certain). Detection and the always-on evidence line run regardless; only the behaviour change waits.
-     *
-     * Safe to switch on once real reports show, for the phones that matter, that (1) the call app's `silenced` flag in
-     * `dumpsys audio` flips to true right after our re-take and back to false when we hold off (the evidence lines in
-     * reports, with the "kept re-taking" action, show the flag really is read), and (2) the far party then did not hear
-     * the user (a report or a test), and (3) no phone shows the flag silenced while the call is fine (a false yield would
-     * end a good recording). Also before enabling: the dump ring keeps only 50 events, so an evicted `stop` can leave a
-     * dead capture reading "silenced" (a stale yes), and `voip_mic_yielded_warning` must first be translated (it is English
-     * in every locale now). The S24 FE case, where the re-take rescued near audio, must be re-measured with it.
+     * The yield stays OFF. Giving the mic back ends the WHOLE capture (the rest of the call is not recorded), which
+     * trades "the far party stops hearing the user" for "the rest of the call is lost"; and on One UI (Q37) every
+     * re-take would produce the evidence. The proper fix is a near capture that does not contend with the call app
+     * (research, BabApps #390). What runs instead is the evidence: detected, hardened ([isPositiveEvidence],
+     * [confirmed]) and written to the always-on log, so the extent of the problem is measured on real phones.
      */
     const val YIELD_ENABLED = false
 
@@ -49,30 +49,63 @@ internal object MicYield {
     fun decide(callAppSilenced: Boolean?, yieldEnabled: Boolean = YIELD_ENABLED): Action =
         if (yieldEnabled && callAppSilenced == true) Action.YIELD else Action.KEEP
 
+    const val NO_SESSION = -1
+
+    /**
+     * Positive evidence that OUR re-take silenced the call app: its capture is silenced, and that event comes after our
+     * own latest capture start (found by our record's session id) with no other client having started the mic in between.
+     */
+    fun isPositiveEvidence(state: ClientState?): Boolean = state != null && state.silenced && state.silencedAfterOurStart
+
+    /** The second dump agrees: the same capture, still silenced and still ordered after our start. */
+    fun confirmed(first: ClientState?, second: ClientState?): Boolean =
+        isPositiveEvidence(first) && isPositiveEvidence(second) && first!!.riid.isNotEmpty() && first.riid == second!!.riid
+
     private val EVENT = Regex(
-        """rec (start|update|stop) riid:(\d+) uid:(\d+) session:\d+ src:(\w+)\s+(not silenced|silenced)\s+pack:(\S+)"""
+        """rec (start|update|stop) riid:(\d+) uid:(\d+) session:(\d+) src:(\w+)\s+(not silenced|silenced)\s+pack:(\S+)"""
     )
 
     /**
      * The state of the call app's live capture, from the latest event of each of its captures, or null when the dump
      * shows none (no dump, a ring that evicted it, or the app is not capturing). Several live captures: silenced if any is.
      */
-    fun callAppState(dump: String, uid: Int): ClientState? {
+    fun callAppState(dump: String, uid: Int, ourSession: Int = NO_SESSION): ClientState? {
         if (!VoipAppIdentity.isAppUid(uid)) return null   // the shell (ours) or the platform is never the call app
-        val latest = LinkedHashMap<String, ClientState?>()
+        class Latest(val state: ClientState, val index: Int)
+        class MicStart(val index: Int, val uid: Int, val session: Int)
+        val latest = LinkedHashMap<String, Latest?>()
+        val micStarts = ArrayList<MicStart>()
+        var ourLatestStart = -1
+        var index = 0
         for (m in EVENT.findAll(dump)) {
-            val (kind, riid, eventUid, source, silence, pack) = m.destructured
-            if (eventUid.toIntOrNull() != uid) continue
-            latest[riid] = if (kind == "stop") null else ClientState(pack, source, silence == "silenced")
+            val (kind, riid, eventUid, session, source, silence, pack) = m.destructured
+            index++
+            val eventUidInt = eventUid.toIntOrNull() ?: continue
+            val sessionInt = session.toIntOrNull() ?: -2
+            // Our near capture is a MIC record, found by ITS session id: the shell uid is shared with other recorders.
+            if (kind == "start" && source == "MIC") {
+                micStarts += MicStart(index, eventUidInt, sessionInt)
+                if (ourSession != NO_SESSION && sessionInt == ourSession) ourLatestStart = index
+            }
+            if (eventUidInt != uid) continue
+            latest[riid] = if (kind == "stop") null else Latest(ClientState(pack, source, silence == "silenced", riid), index)
         }
         val live = latest.values.filterNotNull()
-        return live.firstOrNull { it.silenced } ?: live.lastOrNull()
+        val chosen = live.firstOrNull { it.state.silenced } ?: live.lastOrNull() ?: return null
+        // Nobody else may have started the mic between our start and the silenced event: then it is not clear who silenced it.
+        val intruder = ourLatestStart >= 0 && micStarts.any {
+            it.index > ourLatestStart && it.index < chosen.index && it.uid != uid && it.session != ourSession
+        }
+        val ordered = chosen.state.silenced && ourLatestStart in 0 until chosen.index && !intruder
+        return chosen.state.copy(silencedAfterOurStart = ordered)
     }
 
     /** The one line the recorder adds to its capture health; no phone numbers or names, only the client and timings. */
-    fun evidenceLine(state: ClientState, atMs: Long, retakes: Int, checkMs: Long, action: Action = Action.KEEP): String =
+    fun evidenceLine(state: ClientState, atMs: Long, retakes: Int, checkMs: Long, action: Action = Action.KEEP, confirmed: Boolean? = null): String =
         "$MARKER: ${state.pack} (src=${state.source}) was silenced after our mic re-take #$retakes, " +
             "seen ${atMs}ms into the capture, check took ${checkMs}ms; " +
+            (if (state.silencedAfterOurStart) "its capture was silenced after our own capture start, no other client started the mic between; " else "") +
+            (confirmed?.let { if (it) "the same capture was still silenced on a second dump; " else "a second dump did not confirm it; " } ?: "") +
             if (action == Action.YIELD) "action=yielded (our mic released, recording stopped)"
             else "action=kept re-taking (yield is off)"
 

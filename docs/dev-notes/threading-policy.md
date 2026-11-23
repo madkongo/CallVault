@@ -44,7 +44,7 @@ must outlive the process:
 2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `ScrcpyLauncher`): a blocking read cannot be
    cancelled by a coroutine, so a thread with a timeout and a join owns it.
 3. Single-purpose serial workers and watchdogs with a name (`cv-transcribe`, `cv-binder-sender`,
-   `cv-adb-open-watchdog`, `recorder-worker`): one executor, one job kind.
+   `cv-adb-open-watchdog`, `recorder-worker`, `cv-callapp-live`): one executor, one job kind.
 
 Everything else that is currently `Thread { ... }.start()` is a short fire-and-forget job that should move to the
 process or service scope (see the burn-down list).
@@ -77,7 +77,7 @@ Main-thread work (known defects, tracked in the review):
 - `services/recording/RecordingForegroundService.kt`: `serviceScope` is Main; four more IO scopes beside it.
 
 Hand-made scopes (candidate owner in brackets):
-- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x6 (service scope, cancelled in onDestroy; the sixth, `lateFinishScope` (review C110), is owned by the service, is NOT cancelled in onDestroy because its jobs own a recording file, and each job is bounded at about 60 s and counted so the service stays in the foreground until the last one ends)
+- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x7 (service scope, cancelled in onDestroy; one is the silent-self-managed discard route's detached call-log poll (audit #9); the other, `lateFinishScope` (review C110), is owned by the service, is NOT cancelled in onDestroy because its jobs own a recording file, and each job is bounded at about 60 s and counted so the service stays in the foreground until the last one ends)
 - `CallVaultApplication`, `AppLogger`, `CloudKeySaver`, `BatteryUseCollector`, `SetupReportLink` (process scope)
 - `AdbConnectionService`, `AdbPairingService`, `AudioRecordingEngine`, `CallSessionManager`, `VoipToggleEffects` (service scope)
 - `SettingsReconcile` (ViewModel scope), `AfterCallOverlay` (Main immediate, overlay lifetime)

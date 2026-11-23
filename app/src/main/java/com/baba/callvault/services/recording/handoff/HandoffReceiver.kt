@@ -360,6 +360,7 @@ object HandoffReceiver {
             runCatching { enc.join(graceMs) }
         }
         val finalised = enc?.isAlive != true
+        if (!finalised) encoderRef?.publishOutputs = false // a late encoder must not publish into a newer call's holders
         synchronized(this) { lateEncoder = if (finalised) null else enc }
         if (!finalised) {
             // The encoder didn't finish flushing/finalising the container in time (expected only under severe load;
@@ -406,6 +407,8 @@ object HandoffReceiver {
     internal fun hasTeardownForTest(): Boolean = activeTeardown != null
 
     internal fun setActiveTeardownForTest(teardown: (() -> Unit)?) { activeTeardown = teardown }
+
+    internal fun setEncoderForTest(e: HandoffEncoder?) { encoderRef = e }
 
     /** Test hook: stands in for the encoder thread that [stop] waits for. */
     internal fun setEncodeThreadForTest(thread: Thread?) { encodeThread = thread }

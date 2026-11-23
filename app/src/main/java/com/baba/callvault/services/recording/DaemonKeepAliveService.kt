@@ -104,6 +104,7 @@ class DaemonKeepAliveService : Service() {
     /** Serialises and throttles relaunch attempts, and expires one that never came back. */
     private val rewarmGate = RewarmGate(stuckAfterMs = REWARM_STUCK_MS, throttleMs = REWARM_THROTTLE_MS)
     private val openPortFailures = OpenPortFailures()
+    private val pairingProbe = PairingProbeSchedule()
 
     /**
      * Decides how to recover, and notices when recovery itself has stopped working.
@@ -116,6 +117,9 @@ class DaemonKeepAliveService : Service() {
     /** Consecutive "daemon down" readings — we only relaunch after a couple, to not churn on a blip. */
     private var downStreak = 0
 
+    /** Set when BootReceiver started this service; the first watchdog tick uses and clears it (review C48). */
+    private val bootStartTick = BootStartTick()
+
     /** Writes the transport-properties line once per period the recorder is down, whichever path sees it first. */
     private val downPeriodLogged = OncePerDownPeriod()
 
@@ -127,6 +131,8 @@ class DaemonKeepAliveService : Service() {
                 runCatching { AdbShell.observeAdbd() }
                     .onFailure { AdbShell.logReadFailureOnce(applicationContext, "observeAdbd", it) }
             }
+            // Consumed by EVERY tick, up or down: a flag left set by an up first tick would skip the debounce hours later.
+            val firstTickAfterBoot = bootStartTick.consume()
             val alive = isDaemonAlive()
             // A recorder that went down without a binder-death signal (killed with its process group, or never
             // came up) used to leave no death line at all. Once per down period; the death path marks it too.
@@ -158,9 +164,12 @@ class DaemonKeepAliveService : Service() {
                 // it recorded fine (OP9, 2026-09-29).
                 recoveryPolicy.onAttemptSucceeded()
             } else {
-                downStreak++
                 // Debounce: act only after DOWN_STREAK_THRESHOLD consecutive down reads, so a transient
                 // binder blip doesn't trigger a relaunch (which would kill+respawn a daemon that was fine).
+                // The first tick of a boot-started keep-alive is already debounced (review C48): nothing ran before it.
+                val afterBoot = firstTickAfterBoot
+                downStreak = RewarmDecisions.downStreakAfterTick(downStreak, alive = false, firstTickAfterBoot = afterBoot)
+                if (afterBoot) AppLogger.i(TAG, "keep-alive: first tick after a boot start finds the recorder down — relaunching without waiting a second tick")
                 if (downStreak >= DOWN_STREAK_THRESHOLD) maybeRewarm()
             }
             runCatching { downAlert.onTick(alive) }
@@ -461,6 +470,7 @@ class DaemonKeepAliveService : Service() {
             timelineSnapshot(isDaemonAlive(), "screen")
             if (intent.action == android.content.Intent.ACTION_SCREEN_ON) {
                 MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.SCREEN_ON)
+                pairingProbe.nudge() // brings a lost-pairing probe forward (review C130); the next tick may run it
             }
         }
     }
@@ -663,7 +673,20 @@ class DaemonKeepAliveService : Service() {
                 WifiApprovalSpacing.delayMs(SystemClock.elapsedRealtime(), lastApprovalStartedAtMs, WIFI_JOIN_SETTLE_MS),
             )
             MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.WIFI_JOINED)
+            // A recorder that is down (a boot that began before Wi-Fi associated) otherwise waits for the next tick
+            // or two to notice (review C48). Asks the ordinary un-forced relaunch, so the throttle, the Wi-Fi and
+            // readiness stand-downs, the user-off rules and the call guards all still apply.
+            pairingProbe.nudge()
+            watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
+            watchdogHandler.postDelayed(relaunchAfterWifiJoin, WIFI_JOIN_SETTLE_MS)
         }
+    }
+
+    private val relaunchAfterWifiJoin = Runnable {
+        val alive = isDaemonAlive()
+        if (!RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb(), alive)) return@Runnable
+        AppLogger.i(TAG, "keep-alive: Wi-Fi joined while the recorder is down — asking for a relaunch")
+        maybeRewarm()
     }
 
     /** The last Wireless-debugging value the observer saw (null before the first), and when it last saw "on". */
@@ -787,6 +810,7 @@ class DaemonKeepAliveService : Service() {
         runCatching { contentResolver.unregisterContentObserver(developerOptionsObserver) }
         runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(wifiJoinCallback) }
         watchdogHandler.removeCallbacks(approveJoinedWifi)
+        watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
         // A verdict still settling is dropped with the watchers (onDestroy, or a switch to Shizuku mode).
         watchdogHandler.removeCallbacks(settleWirelessDebuggingOffCause)
         AdbShell.userOffPending.clear()
@@ -798,6 +822,7 @@ class DaemonKeepAliveService : Service() {
         // left over from standalone cannot relaunch our daemon in Shizuku mode (the OP9 bug).
         logDecisionIfChanged(applicationContext)
         reconcileAdbWatchers("start command")
+        if (intent?.getBooleanExtra(EXTRA_AFTER_BOOT, false) == true) bootStartTick.arm()
 
         val startedForeground = runCatching {
             // While a call is recorded the shared notification shows the recording, with its controls;
@@ -981,7 +1006,9 @@ class DaemonKeepAliveService : Service() {
         // retest, OP9: stood down 4+ min with :5555 open). The probe is a network call, so it runs in the thread below.
         // Checked AFTER the Wi-Fi guard so a relaunch we never attempt does not consume the throttle.
         if (!rewarmGate.tryEnter(SystemClock.elapsedRealtime(), force)) return
-        Thread { rewarmGate.leavingAfter {
+        Thread {
+            var probeResult: PairingProbe.Result? = null
+            rewarmGate.leavingAfter {
             AppLogger.i(TAG, "keep-alive: daemon down — ${RecorderLogMarkers.RELAUNCH} (force=$force offline=$offline)")
             // Restore a usable endpoint FIRST, explicitly. The connect path only rediscovers a missing
             // one after ~12 s of failing loopback probes, so doing it here is the difference between
@@ -996,7 +1023,7 @@ class DaemonKeepAliveService : Service() {
             // A switch that reads on is not proof adbd is up: turning USB debugging off stops it while Wireless
             // debugging still reads on, and every attempt below would then dial nothing. Catches the case
             // the switch observer missed — the service was not running when it happened, or it rebooted.
-            val plan = RewarmDecisions.relaunchPlan(known, openPortFailures.count) { probeOpenPort() }
+            val plan = RewarmDecisions.relaunchPlan(known, openPortFailures.count, pairingProbeDue = pairingProbe.due(SystemClock.elapsedRealtime())) { probeOpenPort() }
             if (plan == RewarmDecisions.RelaunchPlan.STAND_DOWN) {
                 timelineSkip("recovery impossible: $known (no open adb tcp port answers, or ${openPortFailures.count} launches through it failed)")
                 watchdogHandler.post { updateNotification(false) }
@@ -1004,11 +1031,18 @@ class DaemonKeepAliveService : Service() {
             }
             // Via the open port the switch is never touched: no adbd revive, no Wireless debugging enable, just connect.
             val viaOpenPort = plan == RewarmDecisions.RelaunchPlan.VIA_OPEN_PORT
+            if (plan == RewarmDecisions.RelaunchPlan.PROBE_PAIRING) {
+                // Not a recorder launch (review C130 fix round): one short, cancellable Wireless-debugging connect, so it
+                // never joins or leads a bring-up and a call that starts meanwhile cancels it and goes its own way.
+                probeResult = runPairingProbe()
+                return@leavingAfter
+            }
+            val switchFree = viaOpenPort
             if (viaOpenPort) AppLogger.i(TAG, "keep-alive: Wireless debugging is off by the user's choice but adbd answers on an open tcp port — relaunching through it (earlier failures in a row: ${openPortFailures.count})")
             if (!adbStillAllowed("revive adbd")) return@leavingAfter
-            if (!viaOpenPort) runCatching { AdbShell.reviveAdbdIfStopped(applicationContext, "keep-alive relaunch", mayEnable = usesAdb()) }
+            if (!switchFree) runCatching { AdbShell.reviveAdbdIfStopped(applicationContext, "keep-alive relaunch", mayEnable = usesAdb()) }
                 .onFailure { AppLogger.w(TAG, "keep-alive: could not check adbd: ${it.message}") }
-            if (!viaOpenPort) when (
+            if (!switchFree) when (
                 recoveryPolicy.nextStep(
                     wirelessDebuggingEnabled = AdbShell.isWirelessDebuggingEnabled(applicationContext),
                     usbDebuggingEnabled = AdbShell.isUsbDebuggingEnabled(applicationContext),
@@ -1044,7 +1078,7 @@ class DaemonKeepAliveService : Service() {
             }
             val startedAt = SystemClock.elapsedRealtime()
             val outcome = try {
-                launchDaemonBounded(noWirelessDebuggingEnable = viaOpenPort)
+                launchDaemonBounded(noWirelessDebuggingEnable = switchFree)
             } finally {
                 // ALWAYS release, even if the bounded launch threw. The gate expiring is the safety net;
                 // this is the normal path, and leaving it to the net would cost a whole stuck window.
@@ -1070,7 +1104,16 @@ class DaemonKeepAliveService : Service() {
             // 60s watchdog tick. Without this the daemon reconnects in seconds but the user would still see
             // "starting up" for up to a minute (a perceived-but-false slow recovery).
             if (ok) watchdogHandler.post { lastReady = true; updateNotification(true) }
-        } }.apply { isDaemon = true; name = "cv-keepalive-rewarm" }.start()
+            }
+            // After the slot is released: the throttle that slot just started would refuse an unforced request, and the
+            // recorder would then wait for a later tick. Forced, it still goes through maybeRewarm's readiness and single-flight
+            // guards; maybeRewarm has no call check of its own — during a call the launcher protects the recording (a connected
+            // recorder returns at once, a recording daemon is left alone), as on every tick (review C130 fix round).
+            if (probeResult?.let { RewarmDecisions.forceRelaunchAfterProbe(it) } == true) {
+                AppLogger.i(TAG, "keep-alive: the pairing probe connected — asking for the recorder relaunch now (not waiting for a tick)")
+                watchdogHandler.post { maybeRewarm(force = true) }
+            }
+        }.apply { isDaemon = true; name = "cv-keepalive-rewarm" }.start()
     }
 
     /** Asks adbd's already-open tcp port; never throws, and says why when it is not usable (not paired / closed / threw). */
@@ -1084,6 +1127,39 @@ class DaemonKeepAliveService : Service() {
             .getOrDefault(false)
         if (!reachable) AppLogger.w(TAG, "keep-alive: no open-port relaunch: no adb tcp port answers on loopback")
         return reachable
+    }
+
+    /**
+     * The lost-pairing probe (review C130): one connect that never writes Wireless debugging and never uses a route that can
+     * show "Allow USB debugging?". Bounded by [PairingProbe.MAX_RUN_MS]; a call's bring-up cancels it through
+     * [PairingProbeGate]. A success clears the loss, and the next relaunch (asked for at once) brings the recorder up.
+     */
+    private fun runPairingProbe(): PairingProbe.Result? {
+        val gate = PairingProbeGate.shared
+        if (!gate.tryStart()) {
+            AppLogger.i(TAG, "keep-alive: pairing probe skipped: another probe is still running")
+            return null
+        }
+        pairingProbe.markTried(SystemClock.elapsedRealtime())
+        AppLogger.i(TAG, "keep-alive: pairing is believed lost — one probe connect that does not touch Wireless debugging (at most ${PairingProbe.MAX_RUN_MS} ms; next one no sooner than ${PairingProbeSchedule.MIN_SPACING_MS / 60_000} min, at most every ${PairingProbeSchedule.INTERVAL_MS / 60_000} min)")
+        val result = try {
+            PairingProbe.run(
+                isCancelled = gate::isCancelled,
+                connect = { AdbShell.probePairing(applicationContext, PairingProbe.CONNECT_BUDGET_MS, gate::isCancelled) },
+                onConnected = { },
+            )
+        } finally {
+            gate.finish()
+        }
+        val line = "keep-alive: pairing probe → $result" + when (result) {
+            PairingProbe.Result.CONNECTED -> "; the connect worked, so the pairing is clear again"
+            PairingProbe.Result.REFUSED -> "; still refused, standing down until the next probe"
+            PairingProbe.Result.BUSY -> "; the ADB connect lock was busy, not waited for"
+            PairingProbe.Result.CANCELLED_BEFORE_CONNECT, PairingProbe.Result.CANCELLED_AFTER_CONNECT -> "; a recorder bring-up started and cancelled it"
+        }
+        AppLogger.i(TAG, line)
+        TransportTimeline.event(applicationContext, line)
+        return result
     }
 
     /**
@@ -1402,7 +1478,7 @@ class DaemonKeepAliveService : Service() {
         private const val REWARM_STUCK_MS = 90_000L
 
         /** Consecutive down reads before relaunching — debounces a transient binder blip into no action. */
-        private const val DOWN_STREAK_THRESHOLD = 2
+        private const val DOWN_STREAK_THRESHOLD = RewarmDecisions.DOWN_STREAK_THRESHOLD
 
         private val decisionLog = KeepAliveDecisionLog()
 
@@ -1421,10 +1497,21 @@ class DaemonKeepAliveService : Service() {
         /** Which retry started this run (review R3); absent on a normal start. */
         internal const val EXTRA_RETRY_ATTEMPT = "keep_alive_retry_attempt"
 
+        /** Set by the boot receiver: the first watchdog tick need not wait for a second down reading (review C48). */
+        internal const val EXTRA_AFTER_BOOT = "keep_alive_after_boot"
+
         /** Start (or no-op if already running) the persistent keep-alive anchor. Safe to call repeatedly. */
         fun start(context: Context) {
             // A refused start used to leave the keep-alive down with nothing to try again (review R3).
             if (!startOnce(context, retryAttempt = 0)) KeepAliveRetry.schedule(context, 1, "start refused")
+        }
+
+        /** [start] for the boot receiver: the first tick relaunches a down recorder at once (review C48). */
+        fun startAfterBoot(context: Context) {
+            if (!startOnce(context, retryAttempt = 0, afterBoot = true)) {
+                AppLogger.w(TAG, "boot start of the keep-alive refused; the retry does not carry the after-boot flag, so its first tick is debounced as usual")
+                KeepAliveRetry.schedule(context, 1, "start refused")
+            }
         }
 
         /**
@@ -1436,7 +1523,7 @@ class DaemonKeepAliveService : Service() {
         }
 
         /** One start attempt. False only when Android refused the foreground start; a switched-off recorder counts as done. */
-        internal fun startOnce(context: Context, retryAttempt: Int): Boolean {
+        internal fun startOnce(context: Context, retryAttempt: Int, afterBoot: Boolean = false): Boolean {
             // The user turned recording off — honour it here so EVERY caller (boot, app launch,
             // post-update, Settings) respects it without each having to check. STOPPED survives a reboot:
             // the recorder stays down until the user turns it back on.
@@ -1453,6 +1540,7 @@ class DaemonKeepAliveService : Service() {
                     context,
                     Intent(context, DaemonKeepAliveService::class.java).apply {
                         if (retryAttempt > 0) putExtra(EXTRA_RETRY_ATTEMPT, retryAttempt)
+                        if (afterBoot) putExtra(EXTRA_AFTER_BOOT, true)
                     },
                 )
             }

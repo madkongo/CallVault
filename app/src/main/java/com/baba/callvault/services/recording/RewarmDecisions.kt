@@ -34,6 +34,12 @@ object RewarmDecisions {
         /** Wireless debugging is off by the user's choice but adbd answers on an already-open tcp port: dial that, never touch the switch. */
         VIA_OPEN_PORT,
 
+        /**
+         * The pairing is believed lost, but a probe is due (review C130 fix round): one connect that never writes the
+         * Wireless-debugging switch. A success clears the loss; a failure stands down until the next probe.
+         */
+        PROBE_PAIRING,
+
         /** The ordinary relaunch path. */
         NORMAL,
     }
@@ -47,9 +53,14 @@ object RewarmDecisions {
     fun relaunchPlan(
         notice: ReadinessNotice,
         consecutiveOpenPortFailures: Int,
+        pairingProbeDue: Boolean = false,
         openPortReachable: () -> Boolean,
     ): RelaunchPlan = when (notice) {
         ReadinessNotice.NEEDS_WIFI -> RelaunchPlan.STAND_DOWN
+        // PAIRING_LOST: Android refused our pairing, so a normal relaunch churns the Wireless-debugging switch for
+        // nothing (review C130). But the loss can be a flaky handshake and clears only on a successful connect, so
+        // never stand down for good: one switch-free probe now and then (see [PairingProbeSchedule]).
+        ReadinessNotice.PAIRING_LOST -> if (pairingProbeDue) RelaunchPlan.PROBE_PAIRING else RelaunchPlan.STAND_DOWN
         // The cap comes first so an exhausted back-off never probes: a port that answers but whose launch keeps
         // failing would otherwise re-run the launch every minute for ever (and, if Android forgot our key, show
         // "Allow USB debugging?" every minute).
@@ -60,6 +71,36 @@ object RewarmDecisions {
             else RelaunchPlan.STAND_DOWN
         else -> RelaunchPlan.NORMAL
     }
+
+    /** Consecutive "daemon down" readings before the keep-alive relaunches — debounces a transient binder blip into no action. */
+    const val DOWN_STREAK_THRESHOLD = 2
+
+    /**
+     * The down streak after one watchdog tick (review C48). A live daemon clears it. The first tick of a keep-alive
+     * that BOOT started counts as already debounced: nothing was recorded before it, so there is no blip to wait out,
+     * and waiting a whole tick (60 s) for a second reading is what left the recorder down for 1-2 minutes after a
+     * reboot. Any other first tick is debounced like every other.
+     */
+    fun downStreakAfterTick(previous: Int, alive: Boolean, firstTickAfterBoot: Boolean): Int = when {
+        alive -> 0
+        firstTickAfterBoot -> maxOf(previous + 1, DOWN_STREAK_THRESHOLD)
+        else -> previous + 1
+    }
+
+    /**
+     * Whether a Wi-Fi network becoming available should trigger a relaunch (review C48): the recorder is down and the ADB
+     * transport is in use. Everything else (throttle, Wi-Fi/readiness stand-down, user-off rules, call guards) is
+     * `maybeRewarm`'s own, so this only decides whether to ask.
+     */
+    fun shouldRelaunchOnWifiJoin(usesAdb: Boolean, daemonAlive: Boolean): Boolean = usesAdb && !daemonAlive
+
+    /**
+     * Whether a finished pairing probe asks for an immediate, unthrottled relaunch (review C130 fix round): only a probe that
+     * connected. The request is made after the probe's own rewarm slot is released, so the gate's throttle (which that
+     * slot just started) does not swallow it; the readiness and single-flight guards still apply. During a call the protection is the
+     * launcher's, as on every tick: a connected recorder returns at once and a recording daemon is left alone.
+     */
+    fun forceRelaunchAfterProbe(result: PairingProbe.Result): Boolean = result == PairingProbe.Result.CONNECTED
 
     /** Failed launches through the open port, in a row, before the keep-alive stands down as it did before this path existed. */
     const val MAX_OPEN_PORT_FAILURES = 3
@@ -119,4 +160,113 @@ class OpenPortFailures {
     val count: Int get() = failures.get()
     fun recordFailure(): Int = failures.incrementAndGet()
     fun reset() = failures.set(0)
+}
+
+/**
+ * "This keep-alive was started by a boot": read once by the FIRST watchdog tick, whatever that tick finds, then gone
+ * (review C48 fix round). A flag cleared only on a down tick stayed set for the whole uptime when the recorder was up,
+ * so a transient down hours later skipped the debounce.
+ */
+class BootStartTick {
+    @Volatile private var pending = false
+    fun arm() { pending = true }
+
+    /** True only for the first call after [arm]; every tick calls it, down or up. */
+    fun consume(): Boolean {
+        val was = pending
+        pending = false
+        return was
+    }
+}
+
+/**
+ * When the keep-alive may probe a lost pairing (review C130 fix round). PairingLoss admits that three refusals can be a
+ * flaky handshake, and it clears only on a successful connect, which a stood-down keep-alive never tries. So every
+ * [INTERVAL_MS] one probe runs; a Wi-Fi join or the screen coming on ([nudge]) may bring it forward, but never closer
+ * than [MIN_SPACING_MS] to the last one. Thread-safe.
+ */
+class PairingProbeSchedule {
+    private var lastAtMs: Long? = null
+    private var nudged = false
+
+    @Synchronized fun nudge() { nudged = true }
+
+    @Synchronized fun due(nowMs: Long): Boolean {
+        val last = lastAtMs ?: return true
+        val since = nowMs - last
+        return since >= INTERVAL_MS || (nudged && since >= MIN_SPACING_MS)
+    }
+
+    /** Call when a probe starts (due or not): the next one is measured from here. */
+    @Synchronized fun markTried(nowMs: Long) {
+        lastAtMs = nowMs
+        nudged = false
+    }
+
+    companion object {
+        const val INTERVAL_MS = 20 * 60_000L
+        const val MIN_SPACING_MS = 2 * 60_000L
+    }
+}
+
+/**
+ * One short, cancellable look at whether a lost pairing works again (review C130 fix round). It is NOT a recorder launch:
+ * it makes one Wireless-debugging connect that never writes the switch and never uses a route that can show
+ * "Allow USB debugging?", and stops. It never joins or leads a recorder bring-up, so a call can never inherit its limits;
+ * a success only clears the loss, and the ordinary relaunch then brings the recorder up. Each step first asks [isCancelled].
+ */
+object PairingProbe {
+    /** The connect's own budget (the mDNS look adds [com.baba.callvault.integrations.adb.ConnectBeforeEnable.LOOK_MDNS_MS]). */
+    const val CONNECT_BUDGET_MS = 3_000L
+
+    /** The most one probe can take: the mDNS look plus the connect. */
+    const val MAX_RUN_MS = com.baba.callvault.integrations.adb.ConnectBeforeEnable.LOOK_MDNS_MS + CONNECT_BUDGET_MS
+
+    enum class Result { CONNECTED, REFUSED, BUSY, CANCELLED_BEFORE_CONNECT, CANCELLED_AFTER_CONNECT }
+
+    /** [connect] returns null when the ADB connect lock is busy (the probe never queues for it). */
+    fun run(isCancelled: () -> Boolean, connect: () -> Boolean?, onConnected: () -> Unit): Result {
+        if (isCancelled()) return Result.CANCELLED_BEFORE_CONNECT
+        val connected = connect() ?: return Result.BUSY
+        if (isCancelled()) return Result.CANCELLED_AFTER_CONNECT
+        if (!connected) return Result.REFUSED
+        onConnected()
+        return Result.CONNECTED
+    }
+}
+
+/** Lets a call's bring-up cancel a running [PairingProbe] and wait (bounded) for it to be gone. */
+class PairingProbeGate {
+    private val monitor = Object()
+    private var running = false
+    private var cancelled = false
+
+    fun tryStart(): Boolean = synchronized(monitor) {
+        if (running) return false
+        running = true
+        cancelled = false
+        true
+    }
+
+    fun isCancelled(): Boolean = synchronized(monitor) { cancelled }
+
+    fun finish() = synchronized(monitor) {
+        running = false
+        monitor.notifyAll()
+    }
+
+    /** Cancels a running probe and waits up to [maxWaitMs] for it to finish; true when none is running on return. */
+    fun cancelAndAwait(maxWaitMs: Long): Boolean = synchronized(monitor) {
+        if (!running) return true
+        cancelled = true
+        val deadline = System.currentTimeMillis() + maxWaitMs
+        while (running) {
+            val left = deadline - System.currentTimeMillis()
+            if (left <= 0) return false
+            monitor.wait(left)
+        }
+        true
+    }
+
+    companion object { val shared = PairingProbeGate() }
 }

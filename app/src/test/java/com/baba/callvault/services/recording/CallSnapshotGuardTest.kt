@@ -31,9 +31,24 @@ class CallSnapshotGuardTest {
     }
 
     @Test
-    fun the_late_capable_steps_do_not_read_the_live_daemon_loss_field() {
-        for (fn in listOf("notifyEmptyCapture", "warnIfCutShortByFullStorage", "reportCarrierLevels", "reportMixOutcome", "reportNoFile")) {
-            assertTrue("$fn reads the live daemonLossNotified", "daemonLossNotified" !in body(fn))
+    fun the_late_capable_steps_read_the_unified_call_snapshot_not_the_live_fields() {
+        for (fn in listOf("notifyEmptyCapture", "warnIfCutShortByFullStorage", "reportCarrierLevels", "reportMixOutcome", "reportNoFile", "routeFinished", "routeNormally")) {
+            val live = body(fn)
+                .replace("mix.lost(daemonLossNotified)", "")      // the snapshot's own fallback for a path that cannot run late
+                .replace("mix.neverStarted(captureNeverStartedNotified)", "")
+                .replace("= daemonLossNotified", "")               // a parameter default, overridden by every late caller
+            assertTrue("$fn reads a live per-call field", "daemonLossNotified" !in live && "captureNeverStartedNotified" !in live)
         }
+    }
+
+    @Test
+    fun the_snapshot_and_the_capture_levels_are_taken_at_release_time_before_the_late_lambda() {
+        val mix = source.indexOf("val mix = MixResult(")
+        val levels = source.indexOf("CapturedCaptureLevels.take()")
+        val lambda = source.indexOf("val afterRelease: () -> Unit")
+        assertTrue(mix > 0 && levels > 0 && lambda > 0)
+        assertTrue("MixResult (snapshot) must be built before the late lambda", mix < lambda)
+        assertTrue("the levels must be taken before the late lambda, or a call started while saving could have them taken", levels < lambda)
+        assertTrue("one snapshot only", !source.contains("CallSnapshot("))
     }
 }

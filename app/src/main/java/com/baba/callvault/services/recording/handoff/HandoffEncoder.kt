@@ -58,6 +58,13 @@ class HandoffEncoder(
     var encodedSeconds: Float = 0f
         private set
 
+    /**
+     * False once a stop gave up waiting for this encoder: it is a late one, and the call it belonged to is over. Its speaker turns
+     * and capture levels are then not published, because the global holders they go to may by then belong to a newer call.
+     */
+    @Volatile
+    var publishOutputs: Boolean = true
+
     fun encodeBlocking() {
         var encodeChannels = StereoBitRate.encodeChannels(!downmixToMono, captureChannels) {
             EncoderLimits.supportsFormat(mime, sampleRate, StereoBitRate.STEREO)
@@ -131,12 +138,12 @@ class HandoffEncoder(
 
             // Published before the tail is flushed, so the turns are waiting by the time the
             // recording is catalogued and the app comes looking for them.
-            if (speakers != null) {
+            if (speakers != null && publishOutputs) {
                 runCatching { CapturedSpeakerTurns.publish(SpeakerTurnCodec.encode(speakers.finish())) }
                     .onFailure { AppLogger.w(TAG, "Could not encode speaker turns: ${it.message}") }
             }
 
-            runCatching { CapturedCaptureLevels.publish(meter.levels()) }
+            if (publishOutputs) runCatching { CapturedCaptureLevels.publish(meter.levels()) }
                 .onFailure { AppLogger.w(TAG, "Could not publish the capture levels: ${it.message}") }
 
             // Flush the encoder tail, then drain to EOS so the container trailer is complete.

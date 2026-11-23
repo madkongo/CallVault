@@ -143,4 +143,30 @@ class HandoffStopFinalisedTest {
         assertFalse(HandoffReceiver.stop(joinMs = 20, graceMs = 50))
         never.countDown()
     }
+
+    private fun idleEncoder() = HandoffEncoder(java.io.ByteArrayInputStream(ByteArray(0)), FileDescriptor())
+
+    @Test
+    fun a_late_encoder_may_not_publish_levels_or_speaker_turns_into_a_newer_call() {
+        val release = CountDownLatch(1)
+        val thread = Thread { release.await() }.apply { isDaemon = true; start() }
+        val encoder = idleEncoder()
+        HandoffReceiver.begin(target)
+        HandoffReceiver.setEncodeThreadForTest(thread)
+        HandoffReceiver.setEncoderForTest(encoder)
+
+        assertFalse(HandoffReceiver.stop(joinMs = 20, graceMs = 20))
+
+        assertFalse("its results would land in whatever call is current by then", encoder.publishOutputs)
+        release.countDown()
+    }
+
+    @Test
+    fun an_encoder_that_finished_in_time_keeps_publishing() {
+        val encoder = idleEncoder()
+        HandoffReceiver.begin(target)
+        HandoffReceiver.setEncoderForTest(encoder)
+        assertTrue(HandoffReceiver.stop(joinMs = 20))
+        assertTrue(encoder.publishOutputs)
+    }
 }
