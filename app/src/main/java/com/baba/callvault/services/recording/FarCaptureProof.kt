@@ -19,19 +19,34 @@ object FarCaptureProof {
     interface Store {
         fun has(pkg: String): Boolean
         fun add(pkg: String)
+        fun remove(pkg: String)
     }
 
     fun isProven(store: Store, pkg: String): Boolean = store.has(pkg)
 
     /** At the end of a call: a normal-mode call whose far side the start host measured, and heard, proves its package. */
-    fun noteCallEnded(store: Store, pkg: String?, wasNormalMode: Boolean, farMeasured: Boolean, farHeard: Boolean) {
-        if (pkg == null || !wasNormalMode || !farMeasured || !farHeard || store.has(pkg)) return
+    enum class Change { NONE, PROVEN, CLEARED }
+
+    fun noteCallEnded(
+        store: Store, pkg: String?, wasNormalMode: Boolean, farMeasured: Boolean, farHeard: Boolean, nearSpoke: Boolean = false,
+    ): Change {
+        if (pkg == null || !wasNormalMode || !farMeasured) return Change.NONE
+        if (!farHeard) {
+            // The user talked (so the call was answered) and the far side was never heard: the app may have opted out of
+            // capture since (an update). The proof no longer holds; the LINE discard falls back to keep-with-warning.
+            if (!nearSpoke || !store.has(pkg)) return Change.NONE
+            store.remove(pkg)
+            return Change.CLEARED
+        }
+        if (store.has(pkg)) return Change.NONE
         store.add(pkg)
+        return Change.PROVEN
     }
 
     fun prefsStore(context: Context): Store = object : Store {
         private val prefs = context.getSharedPreferences("far_capture_proof", Context.MODE_PRIVATE)
         override fun has(pkg: String) = prefs.getBoolean(pkg, false)
         override fun add(pkg: String) { prefs.edit().putBoolean(pkg, true).apply() }
+        override fun remove(pkg: String) { prefs.edit().remove(pkg).apply() }
     }
 }

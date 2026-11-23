@@ -1285,7 +1285,17 @@ object VoipRecordingCoordinator {
             )
         }
         // What this call proves for the next one: a normal-mode call whose far side the start host measured and heard.
-        FarCaptureProof.noteCallEnded(farProofStore, callPkg, wasNormalMode, verdict.farMeasured, farHeard)
+        val proofChange = FarCaptureProof.noteCallEnded(
+            farProofStore, callPkg, wasNormalMode, verdict.farMeasured, farHeard,
+            nearSpoke = (nearSpeechMs ?: 0L) >= VoipAnswerHold.NEAR_SPEECH_KEEP_MS,
+        )
+        if (proofChange != FarCaptureProof.Change.NONE) {
+            CallEndLog.record(
+                context,
+                "normal-mode app call far-capture proof for ${callPkg ?: "?"}: ${proofChange.name.lowercase()} " +
+                    "(farHeard=$farHeard nearSpeech=${nearSpeechMs ?: "?"} ms)",
+            )
+        }
         when (VoipAnswerHold.endDiscardReason(unanswered || neverAnsweredNormal, wroteAnything, recordedMs, farHeard)) {
             // Ending while still held means nobody picked up (N17: asked before the short-stub check, which a held
             // call's stopped clock always matches, and before any one-sided warning about a call nobody answered).
