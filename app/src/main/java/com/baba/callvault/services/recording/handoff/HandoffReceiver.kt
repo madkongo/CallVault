@@ -58,6 +58,31 @@ object HandoffReceiver {
     /** Where the always-on line about an early end goes (the transport timeline); Context-less like the rest of this object. */
     @Volatile private var onEvent: ((String) -> Unit)? = null
 
+    /** Whether the phone call is still up (null when it cannot be told); supplied by the engine, Context-less like the rest. */
+    @Volatile private var callUp: (() -> Boolean?)? = null
+
+    @Volatile internal var callEndWaitMsForTest: Long = HandoffCallEnd.DEFAULT_WAIT_MS
+
+    /**
+     * The capture is over while no stop has been requested. Before it is reported as an early end, the call state is asked
+     * and the call-ended event is given a bounded moment (review C33): a track that drops at hang-up and a recorder that
+     * refuses the re-arm look exactly like an early end otherwise. Returns true when it was reported as an early end.
+     */
+    internal fun endForGoodUnlessCallOver(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int): Boolean {
+        val verdict = HandoffCallEnd.settle(
+            callUp = callUp,
+            stopRequested = { isStopping || (stopFlag?.getInt(0) ?: 0) != 0 },
+            waitMs = callEndWaitMsForTest,
+        )
+        AppLogger.i(T, "capture ended ($exitLabel, ${outcome.label}): call-end check says $verdict")
+        if (verdict == HandoffCallEnd.Verdict.CALL_ENDED) {
+            runCatching { onEvent?.invoke("handoff capture ended at the end of the call (not an early end): exit=$exitLabel check=$verdict") }
+            return false
+        }
+        captureEndedForGood(exitLabel, outcome, rearms)
+        return true
+    }
+
     /** Takes an always-on microphone snapshot with this label (BabApps #95); the engine supplies it. Runs off-thread. */
     @Volatile private var onSnapshot: ((String) -> Unit)? = null
 
@@ -187,8 +212,10 @@ object HandoffReceiver {
         onEvent: ((String) -> Unit)? = null,
         onSnapshot: ((String) -> Unit)? = null,
         onCaptureEnded: ((String) -> Unit)? = null,
+        callUp: (() -> Boolean?)? = null,
     ) {
         pending = target
+        this.callUp = callUp
         isStopping = false
         this.requestRearm = requestRearm
         this.onEvent = onEvent
@@ -566,7 +593,7 @@ object HandoffReceiver {
                     // part of the app carried on saying "recording" — the notification, the service, the
                     // engine — for the rest of the call. That is how a 710-second call came back as 1.06
                     // seconds with nothing amiss on screen.
-                    captureEndedForGood(exit.label, outcome, rearms)
+                    endForGoodUnlessCallOver(exit.label, outcome, rearms)
                     return
                 }
                 // A stop that landed while we were between drains: not a failure, just the end.
@@ -585,7 +612,7 @@ object HandoffReceiver {
                 }
                 if (next == null) {
                     AppLogger.e(T, "capture rebuild failed — the recording ends here")
-                    captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
+                    endForGoodUnlessCallOver(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
                     return
                 }
                 // Let go of the dead track only once its replacement is in hand, so a failed rebuild does

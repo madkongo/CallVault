@@ -978,6 +978,7 @@ class AudioRecordingEngine {
             onEvent = { line -> appContext?.let { com.baba.callvault.integrations.adb.TransportTimeline.event(it, line) } },
             onSnapshot = { label -> appContext?.let { com.baba.callvault.system.diagnostics.MicOpDiagnostics.snapshotAsync(it, label) } },
             onCaptureEnded = { line -> handoffCaptureEnded(line) },
+            callUp = { appContext?.let { CallActivity.deviceCallStillUp(it) } },
         )
         AppLogger.i(TAG, "Handoff: calling daemon startHandoff(${audioSourceEnum.cliKey}, $HANDOFF_SAMPLE_RATE, $preferredChannels)")
         val t1 = System.currentTimeMillis()

@@ -43,6 +43,22 @@ object CallActivity {
 
     fun isActive(context: Context): Boolean = isActive(read(context))
 
+    /**
+     * Whether the phone's own call state still says a call is up: Telecom, the telephony state or the audio mode. Null when none
+     * of the three could be read. Deliberately without our own notice or any app call: this asks about the line, for the
+     * resilient recording's "was that the hang-up?" check (review C33).
+     */
+    fun deviceCallStillUp(context: Context): Boolean? {
+        val telecom = runCatching { context.getSystemService(TelecomManager::class.java)?.isInCall }.getOrNull()
+        @Suppress("DEPRECATION")
+        val telephony = runCatching { context.getSystemService(TelephonyManager::class.java)?.callState }.getOrNull()
+            ?.let { it != TelephonyManager.CALL_STATE_IDLE }
+        val mode = runCatching { context.getSystemService(AudioManager::class.java)?.mode }.getOrNull()
+            ?.let { it != AudioManager.MODE_NORMAL }
+        val reads = listOfNotNull(telecom, telephony, mode)
+        return if (reads.isEmpty()) null else reads.any { it }
+    }
+
     private fun read(context: Context) = Inputs(
         // The carrier recording service holds the shared notification for as long as it is in the foreground,
         // including a ringing call it is only offering to record.
