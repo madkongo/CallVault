@@ -110,7 +110,7 @@ internal class VoipCaptureSession(
     }
 
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote)).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, quietStreak.diagnostics())).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the

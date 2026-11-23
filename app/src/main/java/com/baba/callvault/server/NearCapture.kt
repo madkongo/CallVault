@@ -57,7 +57,11 @@ internal class NearCapture<T : Any>(
             if (!silencedRead) { silenced = runCatching { isSilenced(current) }.getOrNull(); silencedRead = true }
             return silenced
         }
-        if (!quiet.onChunk(allZero, paused, muted, blocked) { silencedNow() == true || staleMuteRescue(callAppLive) }) return Result(Kind.IDLE)
+        if (!quiet.onChunk(
+                allZero, paused, muted, blocked,
+                silencedWhileMuted = { silencedNow() == true || staleMuteRescue(callAppLive) },
+                silencedOnRun = { silencedNow() },
+            )) return Result(Kind.IDLE)
         val platformSilenced = silencedNow()
         val fresh = openFresh(current) ?: return Result(Kind.OPEN_FAILED)
         val startFailure = start(fresh)

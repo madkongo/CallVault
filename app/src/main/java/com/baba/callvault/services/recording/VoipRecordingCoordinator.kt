@@ -31,6 +31,7 @@ import com.baba.callvault.server.CaptureRecoveryLog
 import com.baba.callvault.server.DaemonSessionOwnership
 import com.baba.callvault.server.DaemonStereo
 import com.baba.callvault.server.MicMuteWatch
+import com.baba.callvault.server.QuietMicStreak
 import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.MicYield
 import com.baba.callvault.server.RecorderConnection
@@ -1218,6 +1219,8 @@ object VoipRecordingCoordinator {
         // Audit #3: the stale-mute verdicts and the mid-call mute note ride on the capture health, which only reaches the
         // debug-gated log; copied to the always-on one so a field report shows them.
         MicMuteWatch.verdictLinesIn(captureHealth).forEach { CallEndLog.record(context, "app call mic mute: $it") }
+        // Quiet runs Android said were pauses, not silencing: the re-takes that were not made (always-on, like the mute ones).
+        QuietMicStreak.linesIn(captureHealth).forEach { CallEndLog.record(context, "app call mic quiet: $it") }
 
         // A recording where the far party was never audible is one-sided. Say so now rather than let it
         // be discovered weeks later — the app may have opted out of capture, or this OEM build may not
