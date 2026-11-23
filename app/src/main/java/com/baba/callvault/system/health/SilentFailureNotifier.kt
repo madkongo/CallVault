@@ -75,7 +75,7 @@ object SilentFailureNotifier {
     private const val ID_RECORDING_AT_RISK = 4734
 
     /** Another process holds the microphone, which the user can stop (stuck-mic heal, GitHub #92). */
-    private const val ID_MIC_HELD_BY_OTHER = 4736
+    private const val ID_MIC_HELD_BY_OTHER = 4737
 
     /** Every id this object posts, for the uniqueness guard test (review C36). */
     internal val ALL_IDS = listOf(

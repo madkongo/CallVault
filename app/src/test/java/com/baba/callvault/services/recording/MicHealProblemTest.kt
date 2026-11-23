@@ -47,8 +47,19 @@ class MicHealProblemTest {
     fun a_clear_heal_or_another_kind_of_failure_breaks_the_streak() {
         val broken = after(FailureKind.SUCCESSOR_DID_NOT_START, FailureKind.SUCCESSOR_DID_NOT_START, null, FailureKind.SUCCESSOR_DID_NOT_START)
         assertEquals(1, broken.streak)
-        val other = after(FailureKind.SUCCESSOR_DID_NOT_START, FailureKind.SUCCESSOR_DID_NOT_START, FailureKind.RECORDER_BUSY, FailureKind.SUCCESSOR_DID_NOT_START)
+        val other = after(FailureKind.SUCCESSOR_DID_NOT_START, FailureKind.SUCCESSOR_DID_NOT_START, FailureKind.OLD_RECORDER, FailureKind.SUCCESSOR_DID_NOT_START)
         assertEquals(1, other.streak)
+    }
+
+    @Test
+    fun a_backoff_or_a_busy_recorder_says_nothing_new_so_the_stored_state_stays() {
+        for (k in listOf(FailureKind.RESPAWN_BACKING_OFF, FailureKind.RECORDER_BUSY)) {
+            val three = after(FailureKind.SUCCESSOR_DID_NOT_START, FailureKind.SUCCESSOR_DID_NOT_START, FailureKind.SUCCESSOR_DID_NOT_START, k)
+            assertEquals(k.name, Shown.RESTART_FAILED, MicHealProblem.shown(three))
+            assertEquals(k.name, 3, three.streak)
+            val other = after(FailureKind.OTHER_SHELL_PROCESS, k)
+            assertTrue("the other-holder notification is not cleared by $k", MicHealProblem.notifies(other))
+        }
     }
 
     @Test

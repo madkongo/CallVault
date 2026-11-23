@@ -26,6 +26,8 @@ object MicHealProblem {
     /** The state after a heal: [failure] null = the indicator is clear (or was never held). */
     fun next(prev: State, failure: FailureKind?): State = when {
         failure == null -> State.NONE
+        // Nothing was learned: the attempt was held off, or the recorder was busy. Keep what is stored.
+        failure == FailureKind.RESPAWN_BACKING_OFF || failure == FailureKind.RECORDER_BUSY -> prev
         failure == FailureKind.SUCCESSOR_DID_NOT_START && prev.kind == failure -> State(failure, prev.streak + 1)
         else -> State(failure, 1)
     }
