@@ -26,6 +26,16 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
     @Volatile var spells = 0; private set
     @Volatile var totalMutedMs = 0L; private set
 
+    /** The open spell was already on when the capture began and has not changed since: a mute no one pressed in this call. */
+    val spellAtCaptureStart: Boolean get() = muted && mutedAtStart && spells == 1
+
+    private val verdicts = java.util.concurrent.CopyOnWriteArrayList<String>()
+
+    /** An always-on line about a stale-mute verdict (audit #3); the same text is kept once, at most [MAX_VERDICT_LINES]. */
+    fun noteStaleVerdict(line: String) {
+        if (verdicts.size < MAX_VERDICT_LINES && line !in verdicts) verdicts += line
+    }
+
     private var nextPollMs = Long.MIN_VALUE
     private var mutedAtStart = false
     private var mutedSinceMs = 0L
@@ -79,6 +89,7 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
     /** Lines for the always-on log; "" when the mic was never muted and the state was always readable. */
     fun diagnostics(retakesAvoided: Int): String {
         val out = ArrayList<String>(lines)
+        out += verdicts
         unreadableNote?.let {
             out += "VoIP mic mute state unreadable ($it); re-takes behave as without mute detection"
         }
@@ -96,5 +107,6 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
         /** Spells listed one by one; the summary counts all of them. */
         private const val MAX_SPELL_LINES = 4
         const val MAX_LISTED_LINES = MAX_SPELL_LINES * 2 + 1
+        const val MAX_VERDICT_LINES = 3
     }
 }

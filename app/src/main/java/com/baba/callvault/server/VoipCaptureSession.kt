@@ -121,6 +121,18 @@ internal class VoipCaptureSession(
     /** Set when the (default-off) yield took effect: the near mic is released and the capture loop ends. */
     private val yielded = AtomicBoolean(false)
     private val contentionBudget = MicContentionBudget()
+
+    /** Audit #3: whether the call app's own capture is live, read off the capture thread when a stale mute is suspected. */
+    private val callAppLiveProbe = CallAppLiveProbe(read = {
+        if (callAppUid == VoipAppIdentity.UID_UNKNOWN && contentionBudget.mayResolveUid()) {
+            callAppUid = VoipAppIdentity.currentVoiceCommUid()
+            contentionBudget.uidResolved(callAppUid != VoipAppIdentity.UID_UNKNOWN)
+        }
+        val uid = callAppUid
+        val dump = if (uid == VoipAppIdentity.UID_UNKNOWN) null else VoipAppIdentity.readAudioDump()
+        // Unknown without a uid or a dump; "not capturing" (false) when the dump shows no live capture of the call app.
+        dump?.let { d -> MicYield.callAppState(d, uid)?.let { !it.silenced } ?: false }
+    })
     @Volatile private var callAppUid = VoipAppIdentity.UID_UNKNOWN
 
     private val ledger = VoipSyncLedger(SAMPLE_RATE, CHUNK_FRAMES)
@@ -623,6 +635,7 @@ internal class VoipCaptureSession(
                     record, allZero, pauseRequested.get(), nowMs,
                     isSilenced = { it.activeRecordingConfiguration?.isClientSilenced },
                     openFresh = ::retakeMic,
+                    callAppLive = { callAppLiveProbe.request(); callAppLiveProbe.latest() },
                     swapAudit = {
                         // Under the slot's lock, with the swap: a stop or suspend never sees the new record with the old id.
                         CaptureAudit.released(nearAuditId.getAndSet(0))
