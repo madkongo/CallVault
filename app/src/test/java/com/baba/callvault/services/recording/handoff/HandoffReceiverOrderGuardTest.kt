@@ -34,4 +34,14 @@ class HandoffReceiverOrderGuardTest {
         assertTrue("stats read must exist", stats > 0)
         assertTrue("nativeClosedIt (at $told) must come before the stats read (at $stats)", told < stats)
     }
+
+    @Test
+    fun every_terminal_branch_of_the_drain_loop_goes_through_the_call_end_check() {
+        val start = source.indexOf("private fun drainAndRebuild")
+        val end = source.indexOf("internal fun captureEndedForGood")
+        assertTrue(start > 0 && end > start)
+        val loop = source.substring(start, end)
+        val direct = Regex("""captureEndedForGood\(""").findAll(loop).count()
+        assertTrue("$direct direct captureEndedForGood call(s) skip the hang-up check", direct == 0)
+    }
 }

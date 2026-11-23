@@ -597,7 +597,7 @@ object HandoffReceiver {
                 }
                 if (!relayDone) {
                     AppLogger.e(T, "the channel conversion did not finish; the recording ends here")
-                    captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
+                    endForGoodUnlessCallOver(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                     return
                 }
                 // A segment that ran healthily gives its rebuilds back (review C116); a drain that threw has no numbers.
@@ -683,7 +683,7 @@ object HandoffReceiver {
                 if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
                     segment = ConvertedSegment.open(writeFd, geometry.channels, targetChannels, geometry.sampleRate, firstGeometry.sampleRate)
                     if (segment == null) {
-                        captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
+                        endForGoodUnlessCallOver(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                         return
                     }
                     AppLogger.w(T, "capture rebuilt as ${geometry.channels} ch / ${geometry.sampleRate} Hz, not $targetChannels ch / ${firstGeometry.sampleRate} Hz: converting it so the recording keeps its shape and speed")
