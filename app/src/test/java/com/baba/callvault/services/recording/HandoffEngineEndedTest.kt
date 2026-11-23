@@ -141,4 +141,19 @@ class HandoffEngineEndedTest {
         assertFalse("the capture may still be writing", stopped)
         assertTrue("the engine is still recording as far as the notices go", engine.handoffRecording)
     }
+
+    @Test
+    fun `an interrupted wait for the late encoder closes nothing and leaves the file for the rescue`() {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = releaseWithEncoder(latch)
+
+        Thread.currentThread().interrupt()
+        val finished = engine.completeLateFinish(waitMs = 5_000)
+        val stillInterrupted = Thread.interrupted() // also clears the flag for the next test
+        latch.countDown()
+
+        assertFalse(finished)
+        assertTrue("the interrupt is passed on", stillInterrupted)
+        assertTrue("the encoder may still be writing: nothing was closed or published", engine.isFinishingLate)
+    }
 }

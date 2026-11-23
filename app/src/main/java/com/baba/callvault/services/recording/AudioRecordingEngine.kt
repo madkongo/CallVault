@@ -253,6 +253,12 @@ class AudioRecordingEngine {
     /** How long [release] waits for the encoder before the call end moves on; tests shorten it. */
     internal var handoffStopJoinMs: Long = 8000L
 
+    enum class LateOutcome { NONE, PUBLISHED, FAILED_RAW_KEPT, INTERRUPTED }
+
+    /** How [completeLateFinish] ended; [LateOutcome.NONE] before it has. */
+    @Volatile var lateOutcome: LateOutcome = LateOutcome.NONE
+        private set
+
     /** The encoder a release gave up waiting for, until [completeLateFinish] has seen it end. */
     @Volatile private var lateEncoder: Thread? = null
 
@@ -273,18 +279,32 @@ class AudioRecordingEngine {
      */
     fun completeLateFinish(waitMs: Long = LATE_FINISH_MS): Boolean {
         val encoder = lateEncoder ?: return true
-        val finished = runCatching { encoder.join(waitMs) }.isSuccess && !encoder.isAlive
+        val finished = try {
+            encoder.join(waitMs)
+            !encoder.isAlive
+        } catch (e: InterruptedException) {
+            // Not a finished encoder and not a reason to close its descriptor under it: pass the interrupt on, release the
+            // staged file for the cut-off rescue (which waits until it has been quiet) and say so.
+            Thread.currentThread().interrupt()
+            AppLogger.e(TAG, "The wait for the handoff encoder was interrupted; nothing is closed, the file is left for the rescue worker")
+            appContext?.let { CallEndLog.record(it, "handoff stop: the wait for the encoder was interrupted; the file was left open for it and for the rescue") }
+            lateStaging?.let { LiveStagingFiles.release(it) }
+            lateStaging = null
+            lateOutcome = LateOutcome.INTERRUPTED
+            return false
+        }
         if (finished) {
             AppLogger.i(TAG, "The handoff encoder finished after the call ended; closing and publishing the file now")
         } else {
-            AppLogger.e(TAG, "The handoff encoder had not finished ${waitMs}ms after the call ended; closing and publishing the file as it is")
-            appContext?.let { CallEndLog.record(it, "handoff stop: the encoder had not finished its file ${waitMs / 1000} s after the call ended; saved as it was, its end may be missing") }
+            AppLogger.e(TAG, "The handoff encoder had not finished ${waitMs}ms after the call ended; closing the file and checking it")
+            appContext?.let { CallEndLog.record(it, "handoff stop: the encoder had not finished its file ${waitMs / 1000} s after the call ended; checking whether it opens") }
         }
         lateEncoder = null
         runCatching { outputPfd?.close() }
         lateStaging?.let { LiveStagingFiles.release(it) }
         lateStaging = null
         finalizeStagingIfNeeded()
+        lateOutcome = LateOutcome.PUBLISHED
         return finished
     }
 
