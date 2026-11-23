@@ -32,8 +32,14 @@ class VoipDaemonContinuityTest {
         override fun dump(fd: FileDescriptor, args: Array<out String>?) = Unit
         override fun dumpAsync(fd: FileDescriptor, args: Array<out String>?) = Unit
         override fun transact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean = false
-        override fun linkToDeath(recipient: IBinder.DeathRecipient, flags: Int) { recipients += recipient }
-        override fun unlinkToDeath(recipient: IBinder.DeathRecipient, flags: Int): Boolean = recipients.remove(recipient)
+        override fun linkToDeath(recipient: IBinder.DeathRecipient, flags: Int) {
+            if (!alive) throw android.os.RemoteException("dead")
+            recipients += recipient
+        }
+        override fun unlinkToDeath(recipient: IBinder.DeathRecipient, flags: Int): Boolean {
+            if (!recipients.remove(recipient)) throw NoSuchElementException("not linked")
+            return true
+        }
     }
 
     private var clockMs = 1_000L
@@ -93,8 +99,13 @@ class VoipDaemonContinuityTest {
 
     // The verdict at the end.
 
-    private fun verdict(died: Long?, ended: Long, wall: Long = 110_165L, far: () -> Boolean? = { false }) =
-        VoipDaemonContinuity.atEnd(died, startedAtMs = 1_000L, callEndedAtMs = ended, wallRecordedMs = wall, readFarHeard = far)
+    private fun verdict(
+        died: Long?, ended: Long, wall: Long = 110_165L, hostCurrent: Boolean = true, far: () -> Boolean? = { false },
+    ) = VoipDaemonContinuity.atEnd(
+        died, startedAtMs = 1_000L, endSeenAtMs = ended, wallRecordedMs = wall, startHostIsCurrent = hostCurrent, readFarHeard = far,
+    )
+
+    private val grace = VoipDaemonContinuity.END_GRACE_MS
 
     @Test
     fun `a death before the call ended is a died recording, not asked of the new recorder`() {
@@ -106,11 +117,102 @@ class VoipDaemonContinuityTest {
     }
 
     @Test
-    fun `a death after the call ended does not count`() {
-        val v = verdict(died = 111_500L, ended = 111_000L, far = { true })
+    fun `a death after the call ended does not count and the relaunched host is never asked`() {
+        var asked = false
+        val v = verdict(died = 111_500L, ended = 111_000L, far = { asked = true; false })
+        assertFalse(v.daemonDied)
+        assertEquals(110_165L, v.recordedMs)
+        assertTrue("no one-sided blame from a relaunched host", v.farHeard)
+        assertFalse(asked)
+    }
+
+    @Test
+    fun `a death inside the grace window before the end falls back to the healthy label`() {
+        val v = verdict(died = 111_000L - grace + 1, ended = 111_000L)
         assertFalse(v.daemonDied)
         assertEquals(110_165L, v.recordedMs)
         assertTrue(v.farHeard)
+    }
+
+    @Test
+    fun `a death just outside the grace window counts as a died recording`() {
+        val v = verdict(died = 111_000L - grace - 1, ended = 111_000L)
+        assertTrue(v.daemonDied)
+    }
+
+    @Test
+    fun `the grace window is a couple of seconds, no more`() {
+        assertTrue(grace in 1_500L..3_000L)
+    }
+
+    @Test
+    fun `no watch or a host that is not the start host is not asked about the far side`() {
+        var asked = false
+        val v = verdict(died = null, ended = 111_000L, hostCurrent = false, far = { asked = true; false })
+        assertFalse(v.daemonDied)
+        assertTrue("no blame without proof the same host ran the call", v.farHeard)
+        assertFalse(asked)
+    }
+
+    @Test
+    fun `hostIsStartHost needs a watch, no death noted, and the same binder now`() {
+        val start = FakeBinder()
+        val w = watch(start)
+        assertTrue(VoipDaemonContinuity.hostIsStartHost(w, start))
+        assertFalse("no watch", VoipDaemonContinuity.hostIsStartHost(null, start))
+        assertFalse("another binder now", VoipDaemonContinuity.hostIsStartHost(w, FakeBinder()))
+        assertFalse("no recorder now", VoipDaemonContinuity.hostIsStartHost(w, null))
+        start.die()
+        assertFalse("death noted", VoipDaemonContinuity.hostIsStartHost(w, start))
+    }
+
+    @Test
+    fun `linking to an already dead binder is reported, not silent`() {
+        val dead = FakeBinder().also { it.alive = false }
+        val w = watch(dead)
+        assertFalse(w.linked)
+        assertTrue(w.linkFailure.toString(), w.linkFailure?.isNotBlank() == true)
+        assertNull(w.diedAtMs())
+    }
+
+    @Test
+    fun `a linked watch says so`() {
+        val w = watch(FakeBinder())
+        assertTrue(w.linked)
+        assertNull(w.linkFailure)
+    }
+
+    @Test
+    fun `closing twice is harmless`() {
+        val start = FakeBinder()
+        val w = watch(start)
+        w.close()
+        w.close()
+        assertTrue(start.recipients.isEmpty())
+    }
+
+    // The earliest sign of an ending.
+
+    @Test
+    fun `the end stamp keeps the first mark, not a later one`() {
+        var t = 5_000L
+        val stamp = VoipDaemonContinuity.EndSeenStamp { t }
+        stamp.mark()
+        t = 9_000L
+        stamp.mark()
+        assertEquals(5_000L, stamp.value())
+    }
+
+    @Test
+    fun `the end stamp is cleared when the call goes on`() {
+        var t = 5_000L
+        val stamp = VoipDaemonContinuity.EndSeenStamp { t }
+        stamp.mark()
+        stamp.clear()
+        assertNull(stamp.value())
+        t = 7_000L
+        stamp.mark()
+        assertEquals(7_000L, stamp.value())
     }
 
     @Test

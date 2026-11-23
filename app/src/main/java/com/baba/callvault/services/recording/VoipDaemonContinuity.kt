@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import android.os.IBinder
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 /**
@@ -36,18 +37,37 @@ object VoipDaemonContinuity {
         // in (the holder may already have dropped its reference), and a newer binder's death is not ours.
         private val recipient = IBinder.DeathRecipient { diedAt.compareAndSet(NOT_DIED, now()) }
 
+        /** False when the death link could not be made: the call then has no death watch, and says so. */
+        var linked: Boolean = false
+            private set
+
+        /** Why the link failed, when it did. */
+        var linkFailure: String? = null
+            private set
+
         init {
-            // An already-dead binder cannot be linked: that is not a death DURING this call, so it is not noted.
+            // An already-dead binder cannot be linked. That is not a death DURING this call, so it is not noted as
+            // one, but it is reported: a silent failure here would switch the detection off without a trace.
             runCatching { binder.linkToDeath(recipient, 0) }
+                .onSuccess { linked = true }
+                .onFailure { linkFailure = "${it.javaClass.simpleName}: ${it.message}" }
         }
 
-        /** When the start binder died (same clock as [startedAtMs]), or null while it has not. Counted once. */
+        /**
+         * When the start binder died (same clock as [startedAtMs]), or null while it has not. Counted once. This is
+         * the time the death callback was DELIVERED, which is never earlier than the death: biased late, which is the
+         * safe side (a late stamp can only turn a "died" into a healthy label, never the reverse).
+         */
         fun diedAtMs(): Long? = diedAt.get().takeIf { it != NOT_DIED }
 
         fun isFor(other: IBinder?): Boolean = other != null && other === binder
 
+        private val closed = AtomicBoolean(false)
+
+        /** Idempotent. Unlinking a recipient that is not linked (or whose binder died) throws; that is fine here. */
         fun close() {
-            runCatching { binder.unlinkToDeath(recipient, 0) }
+            if (!closed.compareAndSet(false, true)) return
+            if (linked) runCatching { binder.unlinkToDeath(recipient, 0) }
         }
 
         private companion object {
@@ -59,23 +79,53 @@ object VoipDaemonContinuity {
     data class EndVerdict(val daemonDied: Boolean, val farHeard: Boolean, val recordedMs: Long?, val diedAfterStartMs: Long?)
 
     /**
-     * Only a death noted BEFORE the call ended counts; one after it (OnePlus kills the recorder on screen changes)
-     * leaves a complete file alone. After a death the new recorder is not asked about the far side and the length is
-     * capped by when the recorder died: its capture could not run past that.
+     * How long before the first sign of the ending a death still counts as "before the end". OnePlus kills the recorder
+     * on the screen change at hang-up, which can land at, or just before, the audio-mode change that is our first sign
+     * of the end; a death inside this window falls back to the healthy label (the safe side: a complete file is never
+     * labelled died).
+     */
+    const val END_GRACE_MS = 2_000L
+
+    /**
+     * Whether the host asked about the far side now is the one the call ran on: a watch exists, no death was noted
+     * on its binder, and it is still the recorder the app holds. A relaunched host answers from an empty session, so
+     * its "far party heard: no" is never evidence about this call.
+     */
+    fun hostIsStartHost(watch: StartBinderWatch?, current: IBinder?): Boolean =
+        watch != null && watch.diedAtMs() == null && watch.isFor(current)
+
+    /**
+     * "Stopped early" and "may the far side be judged" are separate questions. Stopped early: a death noted more than
+     * [END_GRACE_MS] before the first sign of the end. The far side is asked of the host only when it is the start
+     * host and nothing died; in every other case it is unknown, which reads as heard (no blame).
      */
     fun atEnd(
         diedAtMs: Long?,
         startedAtMs: Long?,
-        callEndedAtMs: Long,
+        endSeenAtMs: Long,
         wallRecordedMs: Long?,
+        startHostIsCurrent: Boolean,
         readFarHeard: () -> Boolean?,
     ): EndVerdict {
-        if (diedAtMs == null || diedAtMs >= callEndedAtMs) {
-            return EndVerdict(false, readFarHeard() ?: true, wallRecordedMs, null)
+        if (diedAtMs == null || diedAtMs >= endSeenAtMs - END_GRACE_MS) {
+            val far = if (diedAtMs == null && startHostIsCurrent) readFarHeard() ?: true else true
+            return EndVerdict(false, far, wallRecordedMs, null)
         }
         val afterStart = startedAtMs?.let { (diedAtMs - it).coerceAtLeast(0L) }
         val recorded = afterStart?.let { minOf(it, wallRecordedMs ?: it) } ?: wallRecordedMs
         return EndVerdict(true, true, recorded, afterStart)
+    }
+
+    /**
+     * The earliest sign that a call is ending (the audio mode left call mode, or the call-voice audio went), kept until
+     * the call really ends or goes on. The first mark wins; [clear] when the call continues.
+     */
+    class EndSeenStamp(private val now: () -> Long) {
+        private val at = AtomicLong(NONE)
+        fun mark() { at.compareAndSet(NONE, now()) }
+        fun clear() { at.set(NONE) }
+        fun value(): Long? = at.get().takeIf { it != NONE }
+        private companion object { const val NONE = Long.MIN_VALUE }
     }
 
     fun deathLine(diedAfterStartMs: Long?, wallRecordedMs: Long?, fileBytes: Long?): String =

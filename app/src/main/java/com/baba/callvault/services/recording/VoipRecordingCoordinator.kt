@@ -391,11 +391,19 @@ object VoipRecordingCoordinator {
 
         recording = true
         // C32: the binder this recording started on is watched for its death (a relaunched recorder is another binder).
+        startBinderWatch?.close()
         startBinderWatch = runCatching {
             VoipDaemonContinuity.StartBinderWatch(service.asBinder(), android.os.SystemClock.elapsedRealtime()) {
                 android.os.SystemClock.elapsedRealtime()
             }
-        }.getOrNull()
+        }.onFailure {
+            CallEndLog.record(context, "app call: no recorder death watch (could not read the recorder binder: ${it.message}); a recorder death mid-call will not be told")
+        }.getOrNull()?.also { w ->
+            AppLogger.i(TAG, "Recorder death watch linked=${w.linked}")
+            w.linkFailure?.let {
+                CallEndLog.record(context, "app call: no recorder death watch (could not link to the recorder binder: $it); a recorder death mid-call will not be told")
+            }
+        }
         startedViaNormalMode = viaNormalMode
         pending = saf
         // The rescue must never take this file for an abandoned one while the call goes on (C12): a pause stops
@@ -1004,9 +1012,9 @@ object VoipRecordingCoordinator {
      *   and call mode never back (BabApps item 107): a ring, not a conversation. Discarded quietly.
      */
     @Synchronized
-    fun onCallEnded(context: Context, neverConnected: Boolean = false) {
+    fun onCallEnded(context: Context, neverConnected: Boolean = false, endSeenAtMs: Long? = null) {
         try {
-            stopAtCallEnd(context, neverConnected)
+            stopAtCallEnd(context, neverConnected, endSeenAtMs)
         } finally {
             // C3: last, after the stop and publish (which can take seconds): an update install held back by this call
             // is announced as ready (one notice, no install). Never throws.
@@ -1014,7 +1022,7 @@ object VoipRecordingCoordinator {
         }
     }
 
-    private fun stopAtCallEnd(context: Context, neverConnected: Boolean) {
+    private fun stopAtCallEnd(context: Context, neverConnected: Boolean, endSeenAtMs: Long?) {
         if (!recording) {
             takeNotReadyAtEnd(context)
             callEnds++
@@ -1022,8 +1030,9 @@ object VoipRecordingCoordinator {
         }
         callEnds++
         val liveStaging = pending?.stagingFile
-        // C32: the moment the end was seen, before any stop call; a recorder death after it never counts.
-        val callEndedAtMs = android.os.SystemClock.elapsedRealtime()
+        // C32: the FIRST sign of the ending (the detector stamps it when the audio mode leaves call mode, before the
+        // debounce), else now; a recorder death after it (less the grace window) never counts.
+        val callEndedAtMs = endSeenAtMs ?: android.os.SystemClock.elapsedRealtime()
         val startWatch = startBinderWatch
         startBinderWatch = null
         try {
@@ -1205,7 +1214,8 @@ object VoipRecordingCoordinator {
         val verdict = VoipDaemonContinuity.atEnd(
             diedAtMs = startWatch?.diedAtMs(),
             startedAtMs = startWatch?.startedAtMs,
-            callEndedAtMs = callEndedAtMs,
+            endSeenAtMs = callEndedAtMs,
+            startHostIsCurrent = VoipDaemonContinuity.hostIsStartHost(startWatch, RecorderConnection.service?.asBinder()),
             wallRecordedMs = wallRecordedMs,
             readFarHeard = { runCatching { RecorderConnection.service?.voipFarPartyHeard() }.getOrNull() },
         )   // no service, or an error: assume fine; never cry wolf
