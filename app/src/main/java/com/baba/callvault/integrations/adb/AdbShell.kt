@@ -447,6 +447,7 @@ object AdbShell {
         var lastInputs = ""
         var lastReason = ""
         var lastRawAdbd = ""
+        var lastShizukuOverruled = false
         fun decideNow(): AdbdRevival {
             val prefs = AppPreferences(context)
             // A switch we may borrow is not a switch that blocks revival: after a reboot the listener is
@@ -461,26 +462,40 @@ object AdbShell {
             val grant = hasWriteSecureSettings(context)
             // Asked every time, not cached: the point of the check is to catch a `init.svc.adbd`
             // reading that has gone stale in the seconds since, which a cached answer would share.
-            val shizuku = runCatching { ShizukuBackend.isRunning() }
-                .onFailure { logReadFailureOnce(context, "ShizukuBackend.isRunning", it) }
-                .getOrDefault(false)
+            val shizuku = runCatching { ShizukuBackend.probe() }
+                .onFailure { logReadFailureOnce(context, "ShizukuBackend.probe", it) }
+                .getOrDefault(ShizukuProbe(false, "probe failed"))
             val rawAdbd = adbdRawForReport()
-            val decision = AdbdRevivalPolicy.decideWithReason(
-                adbd = AdbdState.of(rawAdbd),
-                usbDebuggingOn = usbOn,
-                wirelessDebuggingOn = wdOn,
-                wifi = wifi,
-                hasGrant = grant,
-                mayEnable = mayEnable && !userOff,
-                shizukuServerRunning = shizuku,
-                stoppedStreak = streak,
+            val verdict = AdbdRevivalWiring.decide(
+                RevivalReads(
+                    adbdRaw = rawAdbd,
+                    usbOn = usbOn,
+                    usbSource = usbDebuggingSource(context),
+                    wirelessDebuggingOn = wdOn,
+                    wifi = wifi,
+                    hasGrant = grant,
+                    callerMayEnable = mayEnable,
+                    userTurnedWirelessDebuggingOff = userOff,
+                    shizuku = shizuku,
+                    mode = prefs.getPrivilegedMode(),
+                    streak = streak,
+                ),
             )
+            val decision = verdict.decision
             // Inputs for the log: which switch said what, and where the USB answer came from (GH89-2).
             lastReason = decision.reason.text
             lastRawAdbd = rawAdbd
-            lastInputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(rawAdbd)} (init.svc.adbd=$rawAdbd), usbOn=$usbOn (${usbDebuggingSource(context)}), wd=$wdOn, " +
-                "wifi=$wifi, grant=$grant, mayEnable=${mayEnable && !userOff} (callerMayEnable=$mayEnable, userOff=$userOff), " +
-                "shizukuRunning=$shizuku, stoppedChecks=${streak.checks}, stoppedFor=${streak.stoppedForMs}ms"
+            lastInputs = verdict.inputs
+            lastShizukuOverruled = verdict.shizukuVetoOverruled
+            if (shizuku.answers && AdbdState.of(rawAdbd) == AdbdState.STOPPED) {
+                // Which Shizuku answered, the mode, and what was decided: always on, so a report shows it with debug logging off (#413).
+                trace(
+                    context, "shizuku-answers:${decision.reason}:${decision.revival}:${shizuku.identity}",
+                    "a Shizuku server answers (${shizuku.identity}) while adbd reads ${AdbdState.of(rawAdbd)}; mode=${prefs.getPrivilegedMode()}; " +
+                        "decision ${decision.revival}: ${decision.reason.text}; veto ${if (verdict.shizukuVetoOverruled) "overruled (stuck stop, standalone mode)" else "kept"}",
+                    always = true,
+                )
+            }
             // A switch-free launch (pairing probe, open-port path) never writes the switch, in either direction (only undo switches we set).
             val effective = AdbdRevivalPolicy.forSwitchFreeLaunch(decision.revival, wirelessDebuggingEnableAllowed())
             if (effective != decision.revival) {
@@ -550,29 +565,34 @@ object AdbShell {
             }
             AdbdRevival.CYCLE_WIRELESS_DEBUGGING -> {
                 trace(context, "cycle-start", "revival cycle START after $reason: Wireless debugging reads on while adbd is stopped; switching it off and on ($lastInputs)", always = true)
-                val ours = AppPreferences(context).wasWirelessDebuggingEnabledByUs()
-                // It reads on right now, so a saved "the user turned it off" is stale; left set, the enable below
-                // is refused and the cycle ends with adbd stopped (C99).
-                if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), isWirelessDebuggingEnabled(context))) {
-                    AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
-                    AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
-                }
-                markOwnWirelessDebuggingWrite(0)
-                runCatching { android.provider.Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 0) }
-                    .onFailure {
-                        cycleOffWrite = "write threw ${TraceText.failureCause(it)}"
-                        AppLogger.w(TAG, "Could not switch Wireless debugging off to restart adbd: ${it.message}")
+                // A Shizuku server answered and the veto was overruled (#413): if the cycle takes it down, say so and start
+                // it again (AdbdChurnNotice); a server that survives, as measured with USB debugging on, is left untouched.
+                val cycle = {
+                    val ours = AppPreferences(context).wasWirelessDebuggingEnabledByUs()
+                    // It reads on right now, so a saved "the user turned it off" is stale; left set, the enable below
+                    // is refused and the cycle ends with adbd stopped (C99).
+                    if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), isWirelessDebuggingEnabled(context))) {
+                        AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
+                        AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
                     }
-                    .onSuccess { cycleOffWrite = "write ok" }
-                Thread.sleep(WD_CYCLE_OFF_MS)
-                // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
-                cycleReadBack = TraceText.readBack(runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull())
-                cycleEnabledOk = enableWirelessDebugging(context)
-                if (!cycleEnabledOk) {
-                    AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on after $reason; adbd stays stopped")
+                    markOwnWirelessDebuggingWrite(0)
+                    runCatching { android.provider.Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 0) }
+                        .onFailure {
+                            cycleOffWrite = "write threw ${TraceText.failureCause(it)}"
+                            AppLogger.w(TAG, "Could not switch Wireless debugging off to restart adbd: ${it.message}")
+                        }
+                        .onSuccess { cycleOffWrite = "write ok" }
+                    Thread.sleep(WD_CYCLE_OFF_MS)
+                    // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
+                    cycleReadBack = TraceText.readBack(runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull())
+                    cycleEnabledOk = enableWirelessDebugging(context)
+                    if (!cycleEnabledOk) {
+                        AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on after $reason; adbd stays stopped")
+                    }
+                    // enableWirelessDebugging records the switch as ours; it was not necessarily.
+                    AppPreferences(context).setWirelessDebuggingEnabledByUs(ours)
                 }
-                // enableWirelessDebugging records the switch as ours; it was not necessarily.
-                AppPreferences(context).setWirelessDebuggingEnabledByUs(ours)
+                if (lastShizukuOverruled) AdbdChurnNotice.around(context, "reviving adbd (Wireless debugging cycle)") { cycle() } else cycle()
             }
         }
         val deadline = android.os.SystemClock.elapsedRealtime() + ADBD_REVIVE_WAIT_MS

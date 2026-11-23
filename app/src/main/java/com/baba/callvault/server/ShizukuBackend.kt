@@ -119,6 +119,32 @@ object ShizukuBackend {
     /** Whether a Shizuku server is running right now and reachable. */
     fun isRunning(): Boolean = runCatching { Shizuku.pingBinder() }.getOrDefault(false)
 
+    /** Dedicated single thread for [probe]: a binder call that hangs parks this thread, never a caller or the common pool. */
+    private val probeExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "cv-shizuku-probe").apply { isDaemon = true }
+    }
+
+    /**
+     * Whether a server answers and, if so, which one: `uid` (2000 = adbd-hosted shell server, 0 = root/Sui) and API
+     * `version`, for the always-on revival log (#413). Bounded to [PROBE_TIMEOUT_MS]; every failure is spelled out in
+     * the identity text rather than swallowed. Never throws.
+     */
+    fun probe(): com.baba.callvault.integrations.adb.ShizukuProbe {
+        if (!isRunning()) return com.baba.callvault.integrations.adb.ShizukuProbe(false, "no server")
+        val task = probeExecutor.submit<String> { "uid=${Shizuku.getUid()} version=${Shizuku.getVersion()}" }
+        val identity = try {
+            task.get(PROBE_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: java.util.concurrent.TimeoutException) {
+            task.cancel(true)
+            "identity unreadable: no answer within ${PROBE_TIMEOUT_MS}ms"
+        } catch (e: Exception) {
+            "identity unreadable: ${e.cause?.javaClass?.simpleName ?: e.javaClass.simpleName}: ${e.cause?.message ?: e.message}"
+        }
+        return com.baba.callvault.integrations.adb.ShizukuProbe(true, identity)
+    }
+
+    private const val PROBE_TIMEOUT_MS = 1_500L
+
     /** Whether the user has granted CallVault permission to use Shizuku. */
     fun hasPermission(): Boolean = runCatching {
         Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED

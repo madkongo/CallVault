@@ -247,6 +247,8 @@ object AdbdRevivalPolicy {
      * @param shizukuServerRunning Whether a Shizuku server answers right now. It is a shell-uid process hosted
      *   by adbd and dies with it, so one that answers is proof adbd is up whatever `init.svc.adbd` said a
      *   moment ago. Cycling on the stale reading would restart a live adbd and kill the server (#39).
+     * @param shizukuIsRecorderHost True in Shizuku mode, where the answering server IS our recorder host and the
+     *   veto is absolute. False in standalone mode: the veto then holds only until the stop is [STUCK_AFTER_MS] old.
      * @param stoppedStreak how long adbd has read stopped. With USB debugging on, init normally restarts adbd
      *   within a moment, so the first sighting waits; but on an Honor BVL-N49 (Android 17, GH #89) it stayed
      *   stopped ~48 h with both switches reading on, and "init restarts it" blocked revival forever. Two spaced checks AND
@@ -261,13 +263,20 @@ object AdbdRevivalPolicy {
         mayEnable: Boolean = true,
         shizukuServerRunning: Boolean = false,
         stoppedStreak: AdbdStoppedStreak = AdbdStoppedStreak(checks = 1, stoppedForMs = 0),
+        shizukuIsRecorderHost: Boolean = true,
     ): AdbdRevivalDecision {
         fun d(r: AdbdRevival, why: AdbdRevivalReason) = AdbdRevivalDecision(r, why)
         if (adbd != AdbdState.STOPPED) return d(AdbdRevival.NOTHING, AdbdRevivalReason.ADBD_NOT_STOPPED)
-        if (shizukuServerRunning) return d(AdbdRevival.NOTHING, AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS)
+        // Both: two looks AND stopped for a while (H1). One long-ago sighting is not a stuck adbd.
+        val stuck = stoppedStreak.checks >= 2 && stoppedStreak.stoppedForMs >= STUCK_AFTER_MS
+        // An answering server vetoes while adbd's stop may only be a stale reading (#39), and always where that server
+        // is our own recorder host (Shizuku mode). In standalone mode a stop that has held across two spaced looks
+        // for [STUCK_AFTER_MS] outweighs it: the server may be root/Sui-hosted, a leftover, or a stale binder, and the
+        // veto left an Honor (GH #89) without a recorder for ~48 h (#413). The cycle's own guards still apply.
+        if (shizukuServerRunning && (shizukuIsRecorderHost || !stuck)) {
+            return d(AdbdRevival.NOTHING, AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS)
+        }
         if (usbDebuggingOn) {
-            // Both: two looks AND stopped for a while (H1). One long-ago sighting is not a stuck adbd.
-            val stuck = stoppedStreak.checks >= 2 && stoppedStreak.stoppedForMs >= STUCK_AFTER_MS
             if (!stuck) return d(AdbdRevival.NOTHING, AdbdRevivalReason.USB_ON_WAITING_FOR_INIT)
             // Never switches Wireless debugging on from off: only a switch that reads on is cycled.
             if (!wirelessDebuggingOn) return d(AdbdRevival.NOTHING, AdbdRevivalReason.USB_ON_STUCK_WD_OFF)
