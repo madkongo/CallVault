@@ -58,6 +58,19 @@ object VoipAnswerHold {
     fun discardAsUnanswered(heldForAnswer: Boolean, viaNormalMode: Boolean): Boolean = heldForAnswer && !viaNormalMode
 
     /**
+     * Whether a normal-mode call (LINE) that was never held is discarded at its end as unanswered (audit #8). The hold
+     * cannot run for it (its notice is no proven answer signal, see [applies]), so the end decides, and only on all of:
+     * "start when they answer" is on, no answer sign was seen, the far side had no real audio over the whole call, the
+     * recorder did not die, the capture was built the normal way (a capture that needed recovery cannot be trusted to
+     * have heard the far side), and the call is no longer than a hold may last ([MAX_HOLD_MS]). Any one missing keeps it.
+     */
+    fun neverAnsweredNormalMode(
+        settingOn: Boolean, viaNormalMode: Boolean, answerSeen: Boolean, farHeard: Boolean,
+        daemonDied: Boolean, captureNormal: Boolean, recordedMs: Long?,
+    ): Boolean = settingOn && viaNormalMode && !answerSeen && !farHeard && !daemonDied && captureNormal &&
+        recordedMs != null && recordedMs <= MAX_HOLD_MS
+
+    /**
      * Why a started app call is discarded at its end, or null to keep it. Unanswered is asked FIRST (review N17): a
      * held call's clock stops at the hold, so a 22 s unanswered ring has well under 3 s of audio and no far side,
      * which also reads as [VoipStubPolicy.endedBeforeCapture]. Said that way, the log blamed the capture for

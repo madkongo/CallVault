@@ -121,6 +121,9 @@ object VoipRecordingCoordinator {
     /** The running recording was started from the call-voice audio, not the mode (BabApps item 108). */
     @Volatile private var startedViaNormalMode = false
 
+    /** "Start when they answer" was on for a normal-mode call that therefore could not be held (audit #8). */
+    @Volatile private var normalModeAnswerWanted = false
+
     /** True while a VoIP recording is running, so the UI can say so. */
     val isRecording: Boolean get() = recording
     @Volatile private var pending: SafHelper.SafResult? = null
@@ -405,6 +408,7 @@ object VoipRecordingCoordinator {
             }
         }
         startedViaNormalMode = viaNormalMode
+        normalModeAnswerWanted = viaNormalMode && callPackage != null && prefs.isRecordFromAnswerEnabled()
         pending = saf
         // The rescue must never take this file for an abandoned one while the call goes on (C12): a pause stops
         // its writes, and a LINE call (item 108) shows no call mode. Released when the call's end is done with it.
@@ -1191,6 +1195,9 @@ object VoipRecordingCoordinator {
                 // both sides, also goes to the always-on file.
                 if (startedViaNormalMode) CallEndLog.record(context, "normal-mode app call capture health: $it")
             }
+        val wasNormalMode = startedViaNormalMode
+        val answerWaitedOnNormalMode = normalModeAnswerWanted
+        normalModeAnswerWanted = false
         startedViaNormalMode = false
         // Review N30: the call app's own capture was found silenced right after our mic re-take. Always-on, with the
         // evidence (which client, when, how long the check took, and whether we yielded). Only the default-off yield
@@ -1250,7 +1257,21 @@ object VoipRecordingCoordinator {
         // true — which used to blame the other app ("it blocks capture") for our own failure to open the
         // microphone (vivo, 2026-09-28). Nothing recorded is reported as that, below; not as one-sided.
         val wroteAnything = saf?.stagingFile?.let { it.exists() && it.length() > 0L } ?: true
-        when (VoipAnswerHold.endDiscardReason(unanswered, wroteAnything, recordedMs, farHeard)) {
+        // Audit #8: a normal-mode call cannot be held for the answer, so its ringback was recorded. At the end it is
+        // thrown away as unanswered only on the full evidence in [VoipAnswerHold.neverAnsweredNormalMode].
+        val neverAnsweredNormal = wroteAnything && VoipAnswerHold.neverAnsweredNormalMode(
+            settingOn = answerWaitedOnNormalMode, viaNormalMode = wasNormalMode, answerSeen = answeredByRing.get(), farHeard = farHeard,
+            daemonDied = daemonDied, captureNormal = CaptureRecoveryLog.callEndLine(diagnostics) == null, recordedMs = recordedMs,
+        )
+        if (answerWaitedOnNormalMode && wasNormalMode) {
+            CallEndLog.record(
+                context,
+                "normal-mode app call answer check: answerSeen=${answeredByRing.get()} farHeard=$farHeard daemonDied=$daemonDied " +
+                    "captureRecovered=${CaptureRecoveryLog.callEndLine(diagnostics) != null} recorded=${recordedMs ?: "?"} ms -> " +
+                    if (neverAnsweredNormal) "never answered, discarded like an unanswered call" else "kept",
+            )
+        }
+        when (VoipAnswerHold.endDiscardReason(unanswered || neverAnsweredNormal, wroteAnything, recordedMs, farHeard)) {
             // Ending while still held means nobody picked up (N17: asked before the short-stub check, which a held
             // call's stopped clock always matches, and before any one-sided warning about a call nobody answered).
             VoipOutcome.Reason.UNANSWERED -> {
