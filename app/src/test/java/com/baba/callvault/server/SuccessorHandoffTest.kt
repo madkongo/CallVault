@@ -55,6 +55,15 @@ class SuccessorHandoffTest {
     }
 
     @Test
+    fun an_apk_mismatch_is_recognised_as_a_stale_recorder_and_nothing_else_is() {
+        val stale = "refused: " + SuccessorSpawn.refusal(true, null, "/old.apk", "/new.apk", nonce)
+        assertTrue(SuccessorSpawn.isStaleApkRefusal(stale))
+        assertFalse(SuccessorSpawn.isStaleApkRefusal("refused: a recording is running"))
+        assertFalse(SuccessorSpawn.isStaleApkRefusal("started from pid=1"))
+        assertFalse(SuccessorSpawn.isStaleApkRefusal(null))
+    }
+
+    @Test
     fun the_command_is_the_launchers_pattern_with_values_passed_as_arguments_not_spliced_into_the_script() {
         val c = SuccessorSpawn.command("/data/app/x y/base.apk", "auth", nonce)
         assertEquals(listOf("setsid", "sh", "-c"), c.take(3))

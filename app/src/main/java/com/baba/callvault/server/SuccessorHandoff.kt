@@ -35,13 +35,18 @@ internal object SuccessorSpawn {
     /** The launcher's `setsid sh -c 'CLASSPATH=<apk> exec app_process / <class> <apk>'`, with stdio to /dev/null. */
     private const val SCRIPT = "CLASSPATH=\"\$1\" exec app_process / $FQCN \"\$1\" \"\$2\" \"\$3\" >/dev/null 2>&1 </dev/null"
 
+    const val STALE_APK_TEXT = "stale apk"
+
+    /** True when [answer] (a respawnSuccessor reply) is the refusal for a recorder running an older apk. */
+    fun isStaleApkRefusal(answer: String?): Boolean = answer != null && answer.startsWith("refused: $STALE_APK_TEXT")
+
     /** Why a successor must not be started now, or null when it may. */
     fun refusal(canRespawn: Boolean, busyReason: String?, ownApk: String, expectedApk: String?, nonce: String?): String? = when {
         !canRespawn -> "this recorder is not a standalone daemon"
         busyReason != null -> busyReason
         nonce == null || !NONCE_FORMAT.matches(nonce) -> "the nonce is not valid"
         expectedApk.isNullOrEmpty() -> "the app did not say which apk it runs"
-        expectedApk != ownApk -> "this recorder runs from $ownApk but the app is $expectedApk"
+        expectedApk != ownApk -> "$STALE_APK_TEXT: this recorder runs from $ownApk but the app is $expectedApk"
         else -> null
     }
 

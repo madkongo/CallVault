@@ -17,6 +17,7 @@ import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.services.recording.MicOpHealPolicy.Decision
 import com.baba.callvault.server.RespawnHandshake
 import com.baba.callvault.server.StrayReleaseReport
+import com.baba.callvault.server.SuccessorSpawn
 import com.baba.callvault.server.SuccessorWait
 import com.baba.callvault.server.TimedOutCleanup
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -213,6 +214,11 @@ object MicOpAutoHeal {
         if (answer == null) {
             RespawnHandshake.shared.cancel()
             return RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED, "this recorder is from an older build")
+        }
+        if (SuccessorSpawn.isStaleApkRefusal(answer)) {
+            // Not a respawn that failed: a recorder left by an older build, which the update/start path replaces as before.
+            RespawnHandshake.shared.cancel()
+            return RespawnOutcome(RespawnOutcome.Kind.STALE_APK, answer)
         }
         if (!answer.startsWith("started")) {
             RespawnHandshake.shared.cancel()

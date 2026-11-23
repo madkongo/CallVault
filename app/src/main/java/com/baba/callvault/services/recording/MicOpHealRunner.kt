@@ -35,7 +35,7 @@ internal interface MicOpHealPorts {
 
 /** How a successor respawn went. */
 data class RespawnOutcome(val kind: Kind, val detail: String = "") {
-    enum class Kind { ARRIVED, UNSUPPORTED, REFUSED, TIMED_OUT }
+    enum class Kind { ARRIVED, UNSUPPORTED, REFUSED, TIMED_OUT, STALE_APK }
 }
 
 /** How a heal ended. [replacedProcess]: a recorder process was really ended and replaced (starts the cooldown). */
@@ -97,10 +97,11 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
                 }
                 Step.SELF_RESPAWN -> {
                     val out = ports.respawn()
-                    if (out.kind != RespawnOutcome.Kind.UNSUPPORTED) attempted = true
+                    if (out.kind != RespawnOutcome.Kind.UNSUPPORTED && out.kind != RespawnOutcome.Kind.STALE_APK) attempted = true
                     ports.log("respawn: ${out.kind} ${out.detail}")
                     when (out.kind) {
                         RespawnOutcome.Kind.UNSUPPORTED -> return failed(FailureKind.OLD_RECORDER, out.detail.ifEmpty { "no respawn call" }, replaced)
+                        RespawnOutcome.Kind.STALE_APK -> return failed(FailureKind.OLD_RECORDER, out.detail, replaced)
                         RespawnOutcome.Kind.REFUSED, RespawnOutcome.Kind.TIMED_OUT ->
                             return failed(FailureKind.SUCCESSOR_DID_NOT_START, "${out.kind.name.lowercase().replace('_', ' ')}: ${out.detail}", replaced)
                         RespawnOutcome.Kind.ARRIVED -> { replaced = true; lastDetail = out.detail }

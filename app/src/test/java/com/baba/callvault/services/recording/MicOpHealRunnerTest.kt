@@ -107,6 +107,15 @@ class MicOpHealRunnerTest {
     }
 
     @Test
+    fun a_recorder_from_another_apk_goes_to_the_normal_replacement_not_the_respawn_failure() {
+        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.STALE_APK, "runs from /old.apk") }
+        val r = MicOpHealRunner(p).run(false, true)
+        assertEquals(FailureKind.OLD_RECORDER, r.failure)
+        assertFalse("not a failed attempt: no backoff", r.respawnAttempted)
+        assertFalse(r.replacedProcess)
+    }
+
+    @Test
     fun nothing_is_done_when_a_call_is_active_at_the_start_or_starts_between_steps() {
         val atStart = Ports().apply { callActiveAfterCalls = 0 }
         assertEquals(HealResult.Outcome.CALL_STARTED, MicOpHealRunner(atStart).run(false, true).outcome)
