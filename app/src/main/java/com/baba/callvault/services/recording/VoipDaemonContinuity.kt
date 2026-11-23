@@ -76,7 +76,11 @@ object VoipDaemonContinuity {
     }
 
     /** What the end of the call concludes about the recorder, the far side and the length. */
-    data class EndVerdict(val daemonDied: Boolean, val farHeard: Boolean, val recordedMs: Long?, val diedAfterStartMs: Long?)
+    data class EndVerdict(
+        val daemonDied: Boolean, val farHeard: Boolean, val recordedMs: Long?, val diedAfterStartMs: Long?,
+        /** The encoded file's own length when it was measured (only after a death), the evidence behind the verdict. */
+        val encodedMs: Long? = null,
+    )
 
     /**
      * How long before the first sign of the ending a death still counts as "before the end". OnePlus kills the recorder
@@ -85,6 +89,9 @@ object VoipDaemonContinuity {
      * labelled died).
      */
     const val END_GRACE_MS = 2_000L
+
+    /** How much shorter than the call the encoded file may be before it counts as cut (encoder and clock slack). */
+    const val FILE_SHORT_TOLERANCE_MS = 1_500L
 
     /**
      * Whether the host asked about the far side now is the one the call ran on: a watch exists, no death was noted
@@ -95,8 +102,9 @@ object VoipDaemonContinuity {
         watch != null && watch.diedAtMs() == null && watch.isFor(current)
 
     /**
-     * "Stopped early" and "may the far side be judged" are separate questions. Stopped early: a death noted more than
-     * [END_GRACE_MS] before the first sign of the end. The far side is asked of the host only when it is the start
+     * "Stopped early" and "may the far side be judged" are separate questions. Stopped early: a death was noted AND the
+     * encoded file is shorter than the call by more than [FILE_SHORT_TOLERANCE_MS] ([readEncodedMs], read only after
+     * a death); when the file cannot be measured, a death more than [END_GRACE_MS] before the first sign of the end. The far side is asked of the host only when it is the start
      * host and nothing died; in every other case it is unknown, which reads as heard (no blame).
      */
     fun atEnd(
@@ -106,14 +114,24 @@ object VoipDaemonContinuity {
         wallRecordedMs: Long?,
         startHostIsCurrent: Boolean,
         readFarHeard: () -> Boolean?,
+        readEncodedMs: () -> Long? = { null },
     ): EndVerdict {
-        if (diedAtMs == null || diedAtMs >= endSeenAtMs - END_GRACE_MS) {
-            val far = if (diedAtMs == null && startHostIsCurrent) readFarHeard() ?: true else true
+        if (diedAtMs == null) {
+            val far = if (startHostIsCurrent) readFarHeard() ?: true else true
             return EndVerdict(false, far, wallRecordedMs, null)
         }
+        // A death was noted. The file decides whether it cost audio (audit #6): measured only now, so a healthy call
+        // pays nothing. The death time against the end stamp is the fallback when the file cannot be measured.
+        val encoded = readEncodedMs()?.takeIf { it > 0L }
+        val stoppedEarly = if (encoded != null && wallRecordedMs != null) {
+            encoded < wallRecordedMs - FILE_SHORT_TOLERANCE_MS
+        } else {
+            diedAtMs < endSeenAtMs - END_GRACE_MS
+        }
+        if (!stoppedEarly) return EndVerdict(false, true, wallRecordedMs, null, encoded)
         val afterStart = startedAtMs?.let { (diedAtMs - it).coerceAtLeast(0L) }
-        val recorded = afterStart?.let { minOf(it, wallRecordedMs ?: it) } ?: wallRecordedMs
-        return EndVerdict(true, true, recorded, afterStart)
+        val recorded = encoded ?: (afterStart?.let { minOf(it, wallRecordedMs ?: it) } ?: wallRecordedMs)
+        return EndVerdict(true, true, recorded, afterStart, encoded)
     }
 
     /**
@@ -131,10 +149,10 @@ object VoipDaemonContinuity {
         private companion object { const val NONE = Long.MIN_VALUE }
     }
 
-    fun deathLine(diedAfterStartMs: Long?, wallRecordedMs: Long?, fileBytes: Long?): String =
+    fun deathLine(diedAfterStartMs: Long?, wallRecordedMs: Long?, fileBytes: Long?, encodedMs: Long? = null): String =
         "app call: the recorder died during the app call, ${diedAfterStartMs?.let { "$it ms after the start" } ?: "at an unknown time"}; " +
             "the recording is cut where it died (an app call cannot be continued) and the far side is not judged; " +
-            "recorded(wall)=${wallRecordedMs ?: "?"} ms file=${fileBytes?.let { "$it bytes" } ?: "?"}"
+            "recorded(wall)=${wallRecordedMs ?: "?"} ms file=${fileBytes?.let { "$it bytes" } ?: "?"} encoded=${encodedMs?.let { "$it ms" } ?: "unmeasured"}"
 
     /** Carrier path: the recorder the recording started on is gone, or has been replaced by another. */
     fun recorderLost(startBinder: IBinder?, current: IBinder?, pingAlive: Boolean): Boolean =

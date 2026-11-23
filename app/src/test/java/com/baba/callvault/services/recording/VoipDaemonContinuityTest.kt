@@ -101,8 +101,10 @@ class VoipDaemonContinuityTest {
 
     private fun verdict(
         died: Long?, ended: Long, wall: Long = 110_165L, hostCurrent: Boolean = true, far: () -> Boolean? = { false },
+        encoded: Long? = null, onEncodedRead: () -> Unit = {},
     ) = VoipDaemonContinuity.atEnd(
         died, startedAtMs = 1_000L, endSeenAtMs = ended, wallRecordedMs = wall, startHostIsCurrent = hostCurrent, readFarHeard = far,
+        readEncodedMs = { onEncodedRead(); encoded },
     )
 
     private val grace = VoipDaemonContinuity.END_GRACE_MS
@@ -138,6 +140,52 @@ class VoipDaemonContinuityTest {
     fun `a death just outside the grace window counts as a died recording`() {
         val v = verdict(died = 111_000L - grace - 1, ended = 111_000L)
         assertTrue(v.daemonDied)
+    }
+
+    // Audit #6 (C32 grace): the file's own length decides "stopped early"; the death time only supports it.
+
+    @Test
+    fun `a death inside the grace window with a file far shorter than the call is a died recording`() {
+        val v = verdict(died = 111_000L - grace + 1, ended = 111_000L, encoded = 60_000L)
+        assertTrue("a cut file is never labelled healthy", v.daemonDied)
+        assertEquals("the length is the file's, not the wall clock", 60_000L, v.recordedMs)
+    }
+
+    @Test
+    fun `a death inside the grace window with a complete file stays healthy`() {
+        val v = verdict(died = 111_000L - grace + 1, ended = 111_000L, encoded = 110_000L)
+        assertFalse(v.daemonDied)
+        assertEquals(110_165L, v.recordedMs)
+    }
+
+    @Test
+    fun `a death well before the end but a complete file is not stopped early`() {
+        val v = verdict(died = 28_500L, ended = 111_000L, encoded = 109_900L)
+        assertFalse("a complete file is never stopped early", v.daemonDied)
+        assertTrue(v.farHeard)
+    }
+
+    @Test
+    fun `a death before the end with a short file is died and reports the file length`() {
+        val v = verdict(died = 28_500L, ended = 111_000L, encoded = 27_000L)
+        assertTrue(v.daemonDied)
+        assertEquals(27_000L, v.recordedMs)
+    }
+
+    @Test
+    fun `an unreadable or zero file length falls back to the grace rule`() {
+        assertTrue(verdict(died = 28_500L, ended = 111_000L, encoded = null).daemonDied)
+        assertTrue(verdict(died = 28_500L, ended = 111_000L, encoded = 0L).daemonDied)
+        assertFalse(verdict(died = 111_000L - grace + 1, ended = 111_000L, encoded = null).daemonDied)
+    }
+
+    @Test
+    fun `the file is only measured when a death was noted, a healthy call costs nothing`() {
+        var read = false
+        verdict(died = null, ended = 111_000L, onEncodedRead = { read = true }, encoded = 5_000L)
+        assertFalse(read)
+        val v = verdict(died = null, ended = 111_000L, encoded = 5_000L)
+        assertFalse(v.daemonDied)
     }
 
     @Test

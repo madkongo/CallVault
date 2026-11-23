@@ -1218,6 +1218,12 @@ object VoipRecordingCoordinator {
             startHostIsCurrent = VoipDaemonContinuity.hostIsStartHost(startWatch, RecorderConnection.service?.asBinder()),
             wallRecordedMs = wallRecordedMs,
             readFarHeard = { runCatching { RecorderConnection.service?.voipFarPartyHeard() }.getOrNull() },
+            // Only asked after a death: the staged file's own length (audit #6), null when it cannot be read.
+            readEncodedMs = {
+                saf?.stagingFile?.takeIf { it.exists() && it.length() > 0L }?.let { f ->
+                    runCatching { com.baba.callvault.transcription.AudioDecoder.durationMs(context, android.net.Uri.fromFile(f)) }.getOrNull()
+                }
+            },
         )   // no service, or an error: assume fine; never cry wolf
         val farHeard = verdict.farHeard
         val daemonDied = verdict.daemonDied
@@ -1225,13 +1231,20 @@ object VoipRecordingCoordinator {
         if (daemonDied) {
             CallEndLog.record(
                 context,
-                VoipDaemonContinuity.deathLine(verdict.diedAfterStartMs, wallRecordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length()),
+                VoipDaemonContinuity.deathLine(verdict.diedAfterStartMs, wallRecordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length(), verdict.encodedMs),
             )
             AppLogger.w(TAG, "The recorder died during the app call; the recording stopped early")
             runCatching {
                 RecordingNotificationHelper(context)
                     .showErrorNotification(LocalizedContext.of(context).getString(R.string.voip_recorder_died_warning))
             }.onFailure { AppLogger.w(TAG, "Could not tell the user the recorder closed during the app call: ${it.message}") }
+        }
+        if (!daemonDied && startWatch?.diedAtMs() != null) {
+            CallEndLog.record(
+                context,
+                "app call: a recorder death was noted, but the file is not short of the call (encoded=${verdict.encodedMs?.let { "$it ms" } ?: "unmeasured"}, " +
+                    "recorded(wall)=${wallRecordedMs} ms); not labelled stopped early",
+            )
         }
         // A capture that never started wrote nothing, and "the far party was not heard" is then trivially
         // true — which used to blame the other app ("it blocks capture") for our own failure to open the
