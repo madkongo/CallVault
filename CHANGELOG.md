@@ -396,6 +396,15 @@ All notable changes to CallVault are documented here. The format is based on
   its name. The short files before a real call are a separate matter and not changed here.
   <!-- 🧪 VERIFYING: needs a call in AyuGram (a tester's S25 Ultra, Android 17): the file should carry the contact's name
   instead of "Telegram call". Unit-tested only; the Nekogram package name is not checked on a device. (BabApps item 107) -->
+- **A call is no longer cut short when the phone takes the recording away several times in a row, and the notice says
+  who stopped.** On a OnePlus with Android 16 the phone cancelled the capture four times in one second right after
+  answering; CallVault gave up after three tries and then crashed, losing the rest of the call. It now waits a moment
+  between tries, allows five, starts counting again after 10 seconds of good recording, and lets go of the last dead
+  capture properly before it stops. When CallVault itself crashed, the notice and the status card now say "CallVault
+  stopped during a call" (not "your phone closed CallVault") and show how long the saved part is. The debug report
+  also keeps the crash trace and logs where the call audio was routed at each cancellation.
+  <!-- 🧪 VERIFYING: test build 2.5.1-cutoff1, needs a real call on the OnePlus CPH2653 (Android 16) that used to lose
+  the call: it should record to the end, or at least not crash. Emulator and unit tests only so far. (BabApps item 104) -->
 - **An app-call recording is no longer named after the battery ("Charging (59 m until full)").** On some phones the
   system's own screen (System UI) was taken for the app on the call, and its charging notification became the
   contact's name. CallVault now ignores system components that are not calling apps and looks for the real one.

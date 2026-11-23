@@ -87,6 +87,11 @@ class CallVaultApplication : Application() {
         // phone that never records a phone call (review N22: a missing channel crashed every app call on a vivo).
         com.baba.callvault.services.recording.RecordingNotificationHelper.ensureChannels(applicationContext)
 
+        // Where the call audio was routed each time the handoff capture was invalidated (BabApps item 104).
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.routeDescriber = {
+            com.baba.callvault.services.recording.handoff.AudioRouteSnapshot.describe(applicationContext)
+        }
+
         // Hide Recordings is a property of the folder, and the folder can change under us: a settings
         // import, a wizard re-pick, a user deleting the marker by hand. Re-checking is one folder lookup.
         com.baba.callvault.system.storage.HideRecordings.applyAsync(applicationContext)
@@ -115,8 +120,13 @@ class CallVaultApplication : Application() {
 
         // A downloaded update that was declined or never installed (about 70 MB) is dropped once it is no longer newer
         // than this build or a week old (review R35). Own thread, touches only cacheDir/updates, never throws.
-        Thread { com.baba.callvault.system.updates.UpdateManager.pruneStaleDownloads(applicationContext) }
-            .apply { isDaemon = true; name = "cv-update-cache-prune" }.start()
+        // The same housekeeping thread keeps the tombstone of a native crash for the debug report (BabApps item 104): file
+        // work too, and one thread fewer than a thread of its own (the threading ratchet allows none new here).
+        Thread {
+            com.baba.callvault.system.updates.UpdateManager.pruneStaleDownloads(applicationContext)
+            runCatching { com.baba.callvault.system.health.CrashTraceStore.saveNew(applicationContext) }
+                .onFailure { AppLogger.w(TAG, "Could not keep the native crash trace: ${it.message}") }
+        }.apply { isDaemon = true; name = "cv-update-cache-prune" }.start()
 
         // Keep or delete after the call: a reboot clears every notification and a killed process can lose
         // the steps after a hold, so each held recording gets its 24-hour check and its question back here.

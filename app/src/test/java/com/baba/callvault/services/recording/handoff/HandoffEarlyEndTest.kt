@@ -101,6 +101,38 @@ class HandoffEarlyEndBudgetTest {
         assertEquals(3, rearms)
     }
 
+    // ---- BabApps item 104: one budget rule, C116's give-back plus a pause and five tries ----
+
+    @Test
+    fun `five rebuilds with a 400 ms pause before each`() {
+        assertEquals(5, HandoffEarlyEnd.MAX_REARMS)
+        assertEquals(400L, HandoffEarlyEnd.REARM_BACKOFF_MS)
+    }
+
+    @Test
+    fun `the four invalidations in one second of the OnePlus log are all rebuilt`() {
+        // Segments of 0.9 s, 0.09 s, 0.45 s and 0.52 s, as in the 12 Nov log: the old budget of three ended the recording.
+        var rearms = 0
+        for (ms in listOf(900L, 90L, 450L, 520L)) {
+            rearms = HandoffEarlyEnd.rearmsAfterSegment(rearms, ms)
+            assertEquals(Outcome.REBUILD, HandoffEarlyEnd.decide(false, rearms, HandoffEarlyEnd.MAX_REARMS, stopRequested = false))
+            rearms++
+        }
+        assertEquals(Outcome.REBUILD, HandoffEarlyEnd.decide(false, rearms, HandoffEarlyEnd.MAX_REARMS, stopRequested = false))
+    }
+
+    @Test
+    fun `a burst of quick invalidations still gives up once the five are spent`() {
+        var rearms = 0
+        repeat(HandoffEarlyEnd.MAX_REARMS) {
+            rearms = HandoffEarlyEnd.rearmsAfterSegment(rearms, 50L)
+            assertEquals(Outcome.REBUILD, HandoffEarlyEnd.decide(false, rearms, HandoffEarlyEnd.MAX_REARMS, false))
+            rearms++
+        }
+        rearms = HandoffEarlyEnd.rearmsAfterSegment(rearms, 50L)
+        assertEquals(Outcome.BUDGET_SPENT, HandoffEarlyEnd.decide(false, rearms, HandoffEarlyEnd.MAX_REARMS, false))
+    }
+
     @Test
     fun `the pipe write end is closed once by its owner when native left it open`() {
         val closed = mutableListOf<Int>()

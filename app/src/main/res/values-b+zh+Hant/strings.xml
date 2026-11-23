@@ -1011,4 +1011,6 @@
     <string name="notif_wd_off_ask_no">不是，重新開啟</string>
     <string name="risk_short_mic_own">通話擷取仍在執行</string>
     <string name="risk_line_mic_own">麥克風指示燈亮著，是因為通話結束後 CallVault 自己的通話擷取仍在執行。會再次檢查，也可以點按「重新檢查」。</string>
+    <string name="home_health_failed_crashed">CallVault 在你上一次通話期間停止運作。此前錄下的部分（%1$s）已儲存。</string>
+    <string name="notif_cut_off_crashed_text">CallVault 在通話期間停止運作。此前錄下的部分（%1$s）已儲存為 %2$s。</string>
 </resources>

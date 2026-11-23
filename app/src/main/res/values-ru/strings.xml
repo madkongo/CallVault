@@ -1030,4 +1030,6 @@
     <string name="notif_wd_off_ask_no">Нет, включить снова</string>
     <string name="risk_short_mic_own">Захват звонка всё ещё работает</string>
     <string name="risk_line_mic_own">Индикатор микрофона горит, потому что захват звонка CallVault всё ещё работает после звонка. Проверка повторится, или нажмите «Проверить снова».</string>
+    <string name="home_health_failed_crashed">CallVault остановился во время вашего последнего звонка. Записанная до этого часть (%1$s) сохранена.</string>
+    <string name="notif_cut_off_crashed_text">CallVault остановился во время звонка. Записанная до этого часть (%1$s) сохранена как %2$s.</string>
 </resources>

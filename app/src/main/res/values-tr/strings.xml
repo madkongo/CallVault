@@ -1120,4 +1120,6 @@
     <string name="notif_wd_off_ask_no">Hayır, yeniden aç</string>
     <string name="risk_short_mic_own">Çağrı yakalama hâlâ çalışıyor</string>
     <string name="risk_line_mic_own">Mikrofon göstergesi açık, çünkü CallVault çağrı yakalaması çağrıdan sonra hâlâ çalışıyor. Kontrol tekrarlanacak veya Tekrar kontrol et düğmesine dokunun.</string>
+    <string name="home_health_failed_crashed">CallVault son aramanız sırasında durdu. O ana kadar kaydedilen kısım (%1$s) saklandı.</string>
+    <string name="notif_cut_off_crashed_text">CallVault bir arama sırasında durdu. O ana kadar kaydedilen kısım (%1$s), %2$s olarak kaydedildi.</string>
 </resources>

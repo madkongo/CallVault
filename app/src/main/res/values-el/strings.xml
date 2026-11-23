@@ -1178,4 +1178,6 @@
     <string name="notif_wd_off_ask_no">Όχι, ενεργοποίησέ την ξανά</string>
     <string name="risk_short_mic_own">Η καταγραφή της κλήσης εξακολουθεί να τρέχει</string>
     <string name="risk_line_mic_own">Η ένδειξη μικροφώνου είναι αναμμένη επειδή η καταγραφή κλήσης του CallVault εξακολουθεί να τρέχει μετά την κλήση. Ο έλεγχος θα επαναληφθεί ή πατήστε Έλεγχος ξανά.</string>
+    <string name="home_health_failed_crashed">Το CallVault σταμάτησε κατά την τελευταία σας κλήση. Το μέρος που καταγράφηκε πριν από αυτό (%1$s) αποθηκεύτηκε.</string>
+    <string name="notif_cut_off_crashed_text">Το CallVault σταμάτησε κατά τη διάρκεια μιας κλήσης. Το μέρος που καταγράφηκε πριν από αυτό (%1$s) αποθηκεύτηκε ως %2$s.</string>
 </resources>

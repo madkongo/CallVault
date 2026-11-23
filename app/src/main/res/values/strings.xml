@@ -1238,4 +1238,6 @@
     <string name="notif_wd_off_ask_text">Was that you? Calls may not be recorded while it is off.</string>
     <string name="notif_wd_off_ask_yes">Yes, keep it off</string>
     <string name="notif_wd_off_ask_no">No, turn it back on</string>
+    <string name="home_health_failed_crashed">CallVault stopped during your last call. The part recorded before that (%1$s) was saved.</string>
+    <string name="notif_cut_off_crashed_text">CallVault stopped during a call. The part recorded before that (%1$s) was saved as %2$s.</string>
 </resources>

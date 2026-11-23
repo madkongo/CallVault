@@ -1022,4 +1022,6 @@
     <string name="notif_wd_off_ask_no">不是，重新开启</string>
     <string name="risk_short_mic_own">通话采集仍在运行</string>
     <string name="risk_line_mic_own">麦克风指示灯亮着，是因为通话结束后 CallVault 自己的通话采集仍在运行。会再次检查，也可以点按“重新检查”。</string>
+    <string name="home_health_failed_crashed">CallVault 在你上一次通话期间停止运行。此前录下的部分（%1$s）已保存。</string>
+    <string name="notif_cut_off_crashed_text">CallVault 在通话期间停止运行。此前录下的部分（%1$s）已保存为 %2$s。</string>
 </resources>

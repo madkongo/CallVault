@@ -641,6 +641,9 @@ object AppLogger {
         // A missing recording channel crashed every app call on a vivo (review N22); a blocked one hides the controls.
         writer.println("--- Notification channels ---")
         com.baba.callvault.system.health.NotificationChannelsReport.reportLines(context).forEach { writer.println(it) }
+        // The tombstone of a native crash, kept at start-up (always on), so a crash can be read, not guessed (BabApps item 104).
+        writer.println("--- Native crash traces ---")
+        com.baba.callvault.system.health.CrashTraceStore.reportLines(context).forEach { writer.println(it) }
         writer.println("--- Recorder ---")
         // The stuck-microphone heal's last unresolved failure (GitHub #92); its steps are in the always-on log as "mic heal:".
         writer.println("Stuck-microphone heal, last failure: ${runCatching { p.getMicHealProblem() }.getOrNull()?.ifEmpty { null } ?: "none"}")
