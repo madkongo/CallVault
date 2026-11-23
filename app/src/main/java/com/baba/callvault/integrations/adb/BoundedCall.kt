@@ -34,6 +34,7 @@ sealed class BoundedResult<out T> {
  * and interrupts it. A timed-out binder call cannot be cancelled, so ONE call per name may be in flight: while a hung one is
  * still running the next returns [BoundedResult.Busy] at once instead of piling up another stuck thread. Every throwable and
  * every give-up is reported through `log` (the callers pass the always-on log).
+ * The worst case a caller waits is `queueMs` for the slot plus `capMs` for the work.
  * One of the "blocking reader with a timeout and a join" threads of docs/dev-notes/threading-policy.md (2).
  */
 internal object BoundedCall {

@@ -164,6 +164,14 @@ object WirelessDebuggingReading {
         }
     }
 
+    /**
+     * A change that could not be read after every retry: a settled "unknown" and a "no answer" that stayed one are treated the
+     * same, so the proof survives only when the change is our own off. A real answer is not handled here.
+     */
+    fun onChangeWithoutReading(context: Context, state: WdState) {
+        if (state == WdState.UNKNOWN || state == WdState.NO_INFO) onUnreadableChange(context)
+    }
+
     /** Only Android's or our own doing proves an off is not the user's. A reverted "on" leaves the user's earlier off in force and proves nothing. */
     fun isProofOfNonUserOff(cause: WirelessDebuggingOffCause): Boolean = when (cause) {
         WirelessDebuggingOffCause.OURS,

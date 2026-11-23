@@ -1462,7 +1462,14 @@ object AdbShell {
 
     private val enableForbidden = ThreadLocal<Boolean>()
 
-    /** Set while the revival cycle puts back the switch it has just turned off itself: that off is ours, whatever the observer could read. */
+    /**
+     * Set while the revival cycle puts back the switch it has just turned off itself: that off is ours, whatever the observer
+     * could read. Reachable only on builds whose app read is truthful or whose cycle started from a read of "on": the revival
+     * policy starts a cycle only when the app's own read says on, and on a build that redacts that read it never does (it
+     * chooses ENABLE instead). Starting the cycle from the shell's read there would not help: the cycle's off half is the app's
+     * own write, which such a build refuses (`WritePlan.APP_ONLY`), so it could not begin. The token is kept for the builds
+     * where the cycle can run; on the others the own-write proof recorded by [cycleOffWrite] does the same job.
+     */
     private val ownCycle = ThreadLocal<Boolean>()
 
     private fun <T> asOwnCycle(block: () -> T): T {
@@ -1559,13 +1566,20 @@ object AdbShell {
         // On an Android 17 build not yet known, the app's own write goes FIRST: a refusal then changes nothing, where a
         // shell write first would switch it off and only then show that nothing could switch it back on (BabApps #407).
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "0", WritePlan.APP_FIRST_TO_LEARN)
+        // An ambiguous answer (the recorder died with the write and nothing could read it back) may have been a real switch-off:
+        // the mark stays, so the observer calls that off ours, and it is said in the log.
+        if (result.ambiguous) {
+            val line = "Wireless debugging switch-off: no clear answer, the write may have happened; keeping the own-write mark (${result.trail})"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(context, line) }
+        }
         if (result.outcome == WriteOutcome.BLOCKED) {
-            unmarkOwnWirelessDebuggingWrite()
+            if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite()
             keepBecauseNothingCouldSwitchItOn(context, "the write was refused: ${result.trail}")
             return false
         }
         if (!result.written) {
-            unmarkOwnWirelessDebuggingWrite()
+            if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite()
             AppLogger.w(TAG, "Failed to disable Wireless debugging: ${result.outcome} (${result.trail})")
             return false
         }

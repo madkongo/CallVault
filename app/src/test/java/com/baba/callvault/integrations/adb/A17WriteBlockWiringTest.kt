@@ -692,4 +692,53 @@ class A17WriteBlockWiringTest {
         AdbShell.releaseWirelessDebugging(context, "test")
         assertTrue(WirelessDebuggingReading.userStateProven(context))
     }
+
+    // ---- review round 4 ----
+
+    @Test
+    fun `a build first seen with Wireless debugging off is learnt as redacting after our own on is answered ok`() {
+        AdbSettingsFault.set(context, false)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0) // the app's read stays 0 ...
+        recorderUp()
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } returns "1" // ... while the shell reads on
+        assertTrue(AdbSettingsWriter.write(context, "adb_wifi_enabled", "1").written)
+        assertTrue(WirelessDebuggingReading.isRedactedBuild(context))
+    }
+
+    @Test
+    fun `no answer after every retry is treated as unreadable, which keeps the proof only for our own write`() {
+        WirelessDebuggingReading.recordOff(context, nonUser = true)
+        WirelessDebuggingReading.onChangeWithoutReading(context, WdState.NO_INFO)
+        assertFalse(WirelessDebuggingReading.userStateProven(context))
+        AdbShell.markOwnWirelessDebuggingWrite(0)
+        WirelessDebuggingReading.onChangeWithoutReading(context, WdState.NO_INFO)
+        assertTrue(WirelessDebuggingReading.userStateProven(context))
+        // a real answer is not this function's business
+        WirelessDebuggingReading.recordOff(context, nonUser = true)
+        WirelessDebuggingReading.onChangeWithoutReading(context, WdState.OFF)
+        assertTrue(WirelessDebuggingReading.userStateProven(context))
+    }
+
+    @Test
+    fun `a release whose answer is ambiguous keeps the mark that the switch-off may have been ours`() {
+        weTurnedItOn()
+        PrefsAppWriteLatch(context).markWorks()
+        recorderUp()
+        every { recorder.setDebuggingSetting(any(), any()) } throws android.os.DeadObjectException()
+        every { recorder.diagnosticDump(any(), any()) } throws android.os.DeadObjectException()
+        AdbSettingsFault.set(context, false) // the app's own write is not the issue here; the recorder died with the write
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        // the app's own write would succeed, so make it refuse: only a refusal leaves the answer ambiguous
+        AdbSettingsFault.set(context, true)
+        AdbShell.disableWirelessDebugging(context)
+        assertTrue(AdbShell.didWeJustSetWirelessDebugging(enabled = false))
+    }
+
+    @Test
+    fun `a plain refusal still takes the mark back`() {
+        weTurnedItOn()
+        PrefsAppWriteLatch(context).markBlocked("test")
+        AdbShell.disableWirelessDebugging(context)
+        assertFalse(AdbShell.didWeJustSetWirelessDebugging(enabled = false))
+    }
 }

@@ -179,6 +179,10 @@ object AdbSettingsWriter {
                 else -> result
             }
         }
+        // Our own switch-on answered ok is a moment when the shell certainly reads "on": the cheapest time to learn whether the app's read hides it.
+        if (key == WD && value == "1" && result.written && result.route == WriteRoute.RECORDER) {
+            runCatching { WirelessDebuggingReading.learnRedaction(app) }
+        }
         if (firstRefusal) {
             say(app, "this build of Android refuses the app's own write of $key (MANAGE_DEBUGGING is required, the shell has it); " +
                 "remembered for build ${Build.FINGERPRINT}; from now on adb_* settings are written through the recorder or the app's ADB shell only")
