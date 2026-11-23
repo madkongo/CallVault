@@ -148,11 +148,12 @@ class AfterCallUnansweredWorker(ctx: Context, params: WorkerParameters) : Corout
         val action = AfterCallPolicy.unansweredAction(setting, facts)
         if (setting == AppPreferences.AfterCallUnanswered.DELETE_AFTER_24H && facts.stillPending && !facts.deleteRequested) {
             // Always on: the one place a call is ever deleted unasked, so the reason is on record (C104).
-            AppLogger.i(
-                "CV:AfterCall",
+            val verdict = (
                 "24-hour check under delete-if-unanswered: ${if (facts.shownAtMs > 0L) "question shown ${(facts.nowMs - facts.shownAtMs) / 60_000L} min ago" else "question never shown"}" +
-                    ", engaged=${facts.engaged} -> $action",
-            )
+                    ", engaged=${facts.engaged} -> $action"
+                )
+            AppLogger.i("CV:AfterCall", verdict)
+            com.baba.callvault.system.storage.DriveCopyJournal.record(context, "after-call: $verdict")
         }
         when (action) {
             UnansweredAction.NOTHING -> Unit

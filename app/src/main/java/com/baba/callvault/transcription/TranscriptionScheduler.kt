@@ -20,6 +20,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.utils.AppLogger
@@ -165,6 +166,7 @@ object TranscriptionScheduler {
         /** A per-run engine (#72 "transcribe again"); null uses the setting. Only reaches a named recording. */
         service: TranscriptionService? = null,
     ) {
+        supersedeParked(context, displayName)
         val request = oneTimeRequest(context, displayName, requiresCharging, language, userRequested, service)
 
         // APPEND rather than KEEP: two different recordings tapped in a row must both be transcribed,
@@ -296,6 +298,7 @@ object TranscriptionScheduler {
             return
         }
 
+        supersedeParked(context, displayName)
         val requiresCharging = prefs.getTranscriptionRequiresCharging()
         AppLogger.i(
             TAG,
@@ -322,7 +325,20 @@ object TranscriptionScheduler {
     internal fun parkForMobileData(context: Context, parked: TranscriptionParking.Parked) {
         TranscriptionParking.park(context, parked)
         enqueueParked(context, parked)
-        AppLogger.i(TAG, "A cloud run was parked: mobile data is not allowed on this network")
+        journal(context, "a cloud run was parked: mobile data is not allowed on this network")
+    }
+
+    private fun journal(context: Context, line: String) {
+        AppLogger.i(TAG, line)
+        com.baba.callvault.system.storage.DriveCopyJournal.record(context, "transcription: $line")
+    }
+
+    /** A new request for [displayName] replaces its parked run: the same call must not be transcribed twice. */
+    private fun supersedeParked(context: Context, displayName: String?) {
+        val parked = TranscriptionParking.all(context).firstOrNull { it.displayName == displayName && displayName != null } ?: return
+        TranscriptionParking.clear(context, parked.key)
+        runCatching { WorkManager.getInstance(context).cancelUniqueWork(PARKED_WORK_PREFIX + parked.key) }
+        journal(context, "a parked run was replaced by a new request for the same recording")
     }
 
     private fun enqueueParked(context: Context, parked: TranscriptionParking.Parked) {
@@ -345,10 +361,17 @@ object TranscriptionScheduler {
      * Wi-Fi (audit #16); with it off they keep waiting. One that is running this moment is left alone. Blocking (reads
      * WorkManager); returns how many were re-queued.
      */
-    internal fun releaseParkedNow(context: Context): Int {
+    internal suspend fun releaseParkedNow(context: Context): Int {
         val workManager = WorkManager.getInstance(context)
         var requeued = 0
         TranscriptionParking.all(context).forEach { parked ->
+            // The recording may have been deleted or merged away while the run waited: starting it would only fail.
+            if (parked.displayName != null && RecordingCatalog.contains(context, parked.displayName) == false) {
+                TranscriptionParking.clear(context, parked.key)
+                runCatching { workManager.cancelUniqueWork(PARKED_WORK_PREFIX + parked.key) }
+                journal(context, "a parked cloud run was dropped: its recording is gone")
+                return@forEach
+            }
             val states = runCatching {
                 workManager.getWorkInfosForUniqueWork(PARKED_WORK_PREFIX + parked.key).get().map { it.state }
             }.getOrDefault(emptyList())
@@ -356,7 +379,7 @@ object TranscriptionScheduler {
             enqueueParked(context, parked)
             requeued++
         }
-        if (requeued > 0) AppLogger.i(TAG, "Re-queued $requeued parked cloud run(s) under the current network rule")
+        if (requeued > 0) journal(context, "re-queued $requeued parked cloud run(s) under the current network rule")
         return requeued
     }
 

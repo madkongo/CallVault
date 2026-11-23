@@ -20,6 +20,7 @@ import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.data.transcripts.TranscriptRekey
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.data.StorageTarget
+import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -143,10 +144,10 @@ object DeviceFolderRescan {
             val forgotten = gone - relinked - heldBack
             forgotten.forEach { RecordingCatalog.removeCopyByUri(context, it.toUri(), cascade = false) }
             plan.ambiguousUris.forEach {
-                AppLogger.w(TAG, "A missing copy matches more than one new file; kept listed, nothing forgotten: ${it.substringAfterLast('/')}")
+                journal(context, "A missing copy matches more than one new file; kept listed, nothing forgotten: ${it.substringAfterLast('/')}")
             }
-            AppLogger.i(
-                TAG,
+            journal(
+                context,
                 "Rescanned the device folder: ${plan.add.size - renamedTo.size - heldBackTo.size} added, ${relinked.size} re-linked after a rename, " +
                     "${heldBack.size} held back, ${forgotten.size} of ${plan.forgetCandidates.size} missing forgotten (row only, data kept)",
             )
@@ -155,6 +156,12 @@ object DeviceFolderRescan {
             AppLogger.w(TAG, "Rescan failed: ${it.message}")
             Result(0, 0)
         }
+    }
+
+    /** To the debug log and to the always-on journal: a re-link or a forget changes what the user sees of a call. */
+    private fun journal(context: Context, line: String) {
+        AppLogger.i(TAG, line)
+        DriveCopyJournal.record(context, "folder rescan: $line")
     }
 
     enum class RenameResult { RELINKED, NOT_LINKED, DEFERRED }
@@ -173,15 +180,15 @@ object DeviceFolderRescan {
         val to = rename.to.name
         val shownFrom = from.take(LOG_NAME_CHARS)
         if (TranscriptionInFlight.isAmong(listOf(from, to))) {
-            AppLogger.i(TAG, "A renamed recording is being transcribed; it is re-linked at a later rescan: '$shownFrom'")
+            journal(context, "A renamed recording is being transcribed; it is re-linked at a later rescan: '$shownFrom'")
             return RenameResult.DEFERRED
         }
         if (RecordingCatalog.contains(context, from) != true) {
-            AppLogger.w(TAG, "No catalog row for the old name of a renamed recording; nothing re-linked: '$shownFrom'")
+            journal(context, "No catalog row for the old name of a renamed recording; nothing re-linked: '$shownFrom'")
             return RenameResult.NOT_LINKED
         }
         if (!TranscriptRekey.rename(context, from, to)) {
-            AppLogger.w(TAG, "The data of a renamed recording could not be moved; nothing re-linked: '$shownFrom'")
+            journal(context, "The data of a renamed recording could not be moved; nothing re-linked: '$shownFrom'")
             return RenameResult.NOT_LINKED
         }
         val moved = runCatching {
@@ -189,7 +196,7 @@ object DeviceFolderRescan {
         }.getOrDefault(false)
         if (!moved) {
             val back = TranscriptRekey.rename(context, to, from)
-            AppLogger.w(TAG, "The catalog row of a renamed recording could not move; its data was put back under the old name (restored=$back): '$shownFrom'")
+            journal(context, "The catalog row of a renamed recording could not move; its data was put back under the old name (restored=$back): '$shownFrom'")
             return RenameResult.NOT_LINKED
         }
         // What else is keyed by the name. Each is best effort and logged; the call itself is already re-linked.
@@ -198,7 +205,7 @@ object DeviceFolderRescan {
         runCatching { TranscriptionScheduler.renameParked(context, from, to) }
             .onFailure { AppLogger.w(TAG, "Could not re-key a parked transcription run: ${it.message}") }
         val sidecars = runCatching { RecordingSidecars.renameFor(context, from, to) }.getOrDefault(0)
-        AppLogger.i(TAG, "Re-linked a renamed recording: '$shownFrom' is now '${to.take(LOG_NAME_CHARS)}' ($sidecars sidecar(s) renamed)")
+        journal(context, "Re-linked a renamed recording: '$shownFrom' is now '${to.take(LOG_NAME_CHARS)}' ($sidecars sidecar(s) renamed)")
         return RenameResult.RELINKED
     }
 

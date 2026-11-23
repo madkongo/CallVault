@@ -57,7 +57,12 @@ object FingerprintBackfill {
             dao.setFingerprint(row.displayName, uriText, print.encode())
             taken++
         }
-        if (taken > 0 || unreadable > 0) AppLogger.i(TAG, "Fingerprinted $taken recording(s); $unreadable could not be read")
+        if (taken > 0 || unreadable > 0) {
+            val line = "Fingerprinted $taken recording(s); $unreadable could not be read"
+            AppLogger.i(TAG, line)
+            // Unreadable ones are an unknown that decides whether a later rename can be recognised: always-on.
+            if (unreadable > 0) com.baba.callvault.system.storage.DriveCopyJournal.record(context, "fingerprint: $line")
+        }
         return taken
     }
 }

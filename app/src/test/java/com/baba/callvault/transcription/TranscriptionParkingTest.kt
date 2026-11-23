@@ -57,6 +57,9 @@ class TranscriptionParkingTest {
         prefs.setTranscriptionService(TranscriptionService.GROQ)
         prefs.setTranscriptionCloudMobileData(false)
         TranscriptionWorker.isNetworkMeteredOverride = { true }
+        runBlocking {
+            com.baba.callvault.data.recordings.RecordingCatalog.recordLocal(context, call, android.net.Uri.parse("content://dev/$call"), 900L, 5L)
+        }
     }
 
     @After
@@ -116,7 +119,7 @@ class TranscriptionParkingTest {
         val key = TranscriptionParking.all(context).single().key
 
         prefs.setTranscriptionCloudMobileData(true)
-        val released = TranscriptionScheduler.releaseParkedNow(context)
+        val released = runBlocking { TranscriptionScheduler.releaseParkedNow(context) }
 
         assertEquals(1, released)
         val info = parkedInfos(key).single { it.state == WorkInfo.State.ENQUEUED }
@@ -128,7 +131,7 @@ class TranscriptionParkingTest {
         runDeferredWorker(namedInput)
         val key = TranscriptionParking.all(context).single().key
 
-        TranscriptionScheduler.releaseParkedNow(context)
+        runBlocking { TranscriptionScheduler.releaseParkedNow(context) }
 
         assertEquals(NetworkType.UNMETERED, parkedInfos(key).single { it.state == WorkInfo.State.ENQUEUED }.constraints.requiredNetworkType)
     }
@@ -146,7 +149,7 @@ class TranscriptionParkingTest {
 
     @Test
     fun `releasing with nothing parked does nothing`() {
-        assertEquals(0, TranscriptionScheduler.releaseParkedNow(context))
+        assertEquals(0, runBlocking { TranscriptionScheduler.releaseParkedNow(context) })
     }
 
     @Test
@@ -156,9 +159,34 @@ class TranscriptionParkingTest {
 
         TranscriptionScheduler.stopNow(context)
         prefs.setTranscriptionCloudMobileData(true)
+        val released = runBlocking { TranscriptionScheduler.releaseParkedNow(context) }
+
+        assertEquals(0, released)
+        assertTrue(TranscriptionParking.all(context).isEmpty())
+        assertTrue(parkedInfos(key).none { it.state == WorkInfo.State.ENQUEUED })
+    }
+
+    @Test
+    fun `a parked run whose recording is gone is dropped, not started`() = runBlocking {
+        runDeferredWorker(namedInput)
+        val key = TranscriptionParking.all(context).single().key
+        com.baba.callvault.data.recordings.RecordingCatalog.removeName(context, call)
+
+        prefs.setTranscriptionCloudMobileData(true)
         val released = TranscriptionScheduler.releaseParkedNow(context)
 
         assertEquals(0, released)
+        assertTrue("forgotten", TranscriptionParking.all(context).isEmpty())
+        assertTrue(parkedInfos(key).none { it.state == WorkInfo.State.ENQUEUED })
+    }
+
+    @Test
+    fun `asking for the same call again supersedes its parked run, so it is not transcribed twice`() = runBlocking {
+        runDeferredWorker(namedInput)
+        val key = TranscriptionParking.all(context).single().key
+
+        TranscriptionScheduler.runNow(context, displayName = call, userRequested = true)
+
         assertTrue(TranscriptionParking.all(context).isEmpty())
         assertTrue(parkedInfos(key).none { it.state == WorkInfo.State.ENQUEUED })
     }

@@ -31,6 +31,11 @@ object TranscriptRekey {
         return runCatching { TranscriptDatabase.get(context).rekeyDao().rekey(from, to) }
             .onFailure { AppLogger.w(TAG, "Could not move the data of a renamed recording: ${it.message}") }
             .getOrDefault(false)
-            .also { moved -> if (!moved) AppLogger.w(TAG, "The data of a renamed recording was not moved; kept under its old name") }
+            .also { moved ->
+                if (!moved) {
+                    AppLogger.w(TAG, "The data of a renamed recording was not moved; kept under its old name")
+                    com.baba.callvault.system.storage.DriveCopyJournal.record(context, "rename re-link: the data of a renamed recording was not moved; kept under its old name")
+                }
+            }
     }
 }

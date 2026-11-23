@@ -632,8 +632,6 @@ object AudioDecoder {
         toUs: Long = Long.MAX_VALUE,
         windowing: Windowing? = null,
     ): DecodedPcm {
-        val codec = MediaCodec.createDecoderByType(mime)
-
         // Seeking lands on the previous sync point, which is at or before what was asked for. Rather
         // than trimming to the exact request — which would mean tracking a sample offset through every
         // later stage — the decoder REPORTS where its audio really starts, and the caller stitches
@@ -654,6 +652,9 @@ object AudioDecoder {
         val sinkSpanUs = windowing?.spanUs ?: PcmShortSink.spanUs(declaredUs, fromUs, toUs)
         val sink = PcmShortSink(PcmShortSink.capacityFor(sinkSpanUs, sampleRate, channels))
 
+        // Created last, right before the try that releases it: everything above can throw (a failed seek, a missing
+        // format key) and must not leave a native codec behind.
+        val codec = MediaCodec.createDecoderByType(mime)
         try {
             codec.configure(inputFormat, null, null, 0)
             codec.start()

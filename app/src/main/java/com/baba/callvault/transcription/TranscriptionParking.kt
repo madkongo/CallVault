@@ -51,7 +51,8 @@ internal object TranscriptionParking {
             .put("user", parked.userRequested)
             .put("service", parked.service ?: JSONObject.NULL)
             .put("afterCall", parked.afterCall)
-        prefs(context).edit().putString(parked.key, json.toString()).apply()
+        // Committed: a parked run that a process kill forgets is a run nobody ever starts. Callers are on a worker or IO thread.
+        prefs(context).edit().putString(parked.key, json.toString()).commit()
     }
 
     fun all(context: Context): List<Parked> = prefs(context).all.mapNotNull { (key, raw) ->
@@ -68,6 +69,6 @@ internal object TranscriptionParking {
     }
 
     fun clear(context: Context, key: String) {
-        prefs(context).edit().remove(key).apply()
+        prefs(context).edit().remove(key).commit()
     }
 }

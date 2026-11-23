@@ -138,7 +138,8 @@ internal fun ShareClipScreen(
     // whatever was chosen (C122): refused rather than sharing the wrong part. Null while it is being read.
     val canSeek by produceState<Boolean?>(null, item.uri) {
         value = withContext(Dispatchers.IO) {
-            runCatching { AudioDecoder.length(context, item.uri).declared }.getOrDefault(true)
+            // A length that cannot be read is no proof of a seekable file: refused, never cut from 0:00 by mistake.
+            runCatching { AudioDecoder.length(context, item.uri).declared }.getOrDefault(false)
         }
     }
 
