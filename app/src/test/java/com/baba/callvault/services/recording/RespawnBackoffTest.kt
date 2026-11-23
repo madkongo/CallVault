@@ -20,6 +20,15 @@ class RespawnBackoffTest {
         assertFalse(RespawnBackoff().isBlocked(0))
     }
 
+    /** Long.MIN_VALUE - now overflowed to a huge positive wait: the first respawn after a process start was always held off. */
+    @Test
+    fun no_wait_remains_before_any_attempt_at_any_clock_reading() {
+        for (now in listOf(0L, 1L, 100 * min, 5_000_000_000L)) {
+            assertEquals("remaining at $now", 0L, RespawnBackoff().remainingMs(now))
+            assertFalse(RespawnBackoff().isBlocked(now))
+        }
+    }
+
     @Test
     fun any_attempt_blocks_the_next_for_ten_minutes() {
         val b = RespawnBackoff()
