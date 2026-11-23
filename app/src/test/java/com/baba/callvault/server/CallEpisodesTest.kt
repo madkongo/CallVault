@@ -24,13 +24,4 @@ class CallEpisodesTest {
         e.reset()
         assertEquals("call_episodes=0 unreadable=0", e.fact())
     }
-
-    @Test
-    fun `the watch feeds the combined call signal into the episodes while the app is gone`() {
-        val ep = CallEpisodes()
-        val w = OrphanWatch(OrphanSelfStop(quietMs = 5_000), mayRestart = false, diedAt = 0, episodes = ep)
-        fun tick(t: Long, callUp: Boolean?) = w.step(t, true, true, false, false, callUp, false, packageStopped = { false })
-        tick(0, true); tick(1_000, false); tick(2_000, true)
-        assertEquals("call_episodes=2 unreadable=0", ep.fact())
-    }
 }

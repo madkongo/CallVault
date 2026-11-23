@@ -80,6 +80,8 @@ class OrphanRecorderSessionTest {
         var appCall = false
         var episodes: String? = null
         override fun daemonCallEpisodes(): String? = episodes
+        var detail: String? = null
+        override fun daemonCallEpisodeDetail(): String? = detail
         override fun orphanWasAppCall() = appCall
         var laterCallFn: ((Long) -> Boolean?)? = null
         override fun callLoggedAfter(sinceMillis: Long): Boolean? = laterCallFn?.invoke(sinceMillis) ?: laterCall
@@ -485,6 +487,26 @@ class OrphanRecorderSessionTest {
         OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
         assertEquals(listOf(File("/staging/wa1.ogg") to true), env.marks)
         assertTrue(env.lines.any { it.contains("saved in full") && it.contains("app call") })
+    }
+
+    @Test
+    fun `N16c - the verdict line carries the recorder's episode detail`() {
+        val full = appCallEnv("call_episodes=1 unreadable=0").apply { detail = "episodes at +0s; sampler=ok" }
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, full, "app call ended")
+        assertEquals(listOf(File("/staging/wa1.ogg") to true), full.marks)
+        assertTrue(full.lines.any { it.contains("saved in full") && it.contains("detail: episodes at +0s; sampler=ok") })
+        val cut = appCallEnv("call_episodes=2 unreadable=0").apply { detail = "episodes at +0s,+41s; sampler=ok" }
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, cut, "app call ended")
+        assertEquals(listOf(File("/staging/wa1.ogg") to false), cut.marks)
+        assertTrue(cut.lines.any { it.contains("cut off") && it.contains("detail: episodes at +0s,+41s; sampler=ok") })
+    }
+
+    @Test
+    fun `N16c - an older recorder without the detail key reads detail n-a and the verdict is unchanged`() {
+        val env = appCallEnv("call_episodes=1 unreadable=0")
+        OrphanRecorderSession.resolve(FakeRecorder().apply { start("wa1") }, env, "app call ended")
+        assertEquals(listOf(File("/staging/wa1.ogg") to true), env.marks)
+        assertTrue(env.lines.any { it.contains("saved in full") && it.contains("detail: n/a") })
     }
 
     @Test

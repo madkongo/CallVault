@@ -142,3 +142,115 @@ class CallEpisodes {
     /** The dump the app queries: "call_episodes=<n> unreadable=<0|1>". */
     @Synchronized fun fact(): String = "call_episodes=$episodes unreadable=${if (unreadable) 1 else 0}"
 }
+
+/**
+ * Samples the combined call signal while an APP-call recording runs into [CallEpisodes], independent of any app death, so
+ * the Shizuku host (which has no orphan watch) reports the same count as the standalone daemon. Pure: [tick] does one poll.
+ *
+ * Every down read counts as a gap (no debounce): a false "saved in full" is worse than a false "cut off", and a tap on
+ * Call again after a drop lands in a 1-4 s gap that a debounce would merge into one episode. Mid-call dips only read down
+ * when EVERY signal is false (voice playback runs through mode dips; held/muted calls show the foreign recorder).
+ * KNOWN, safe-side limitation: the measured Telegram ring dip (6-10 s) before the app died counts as a gap, so an
+ * outgoing Telegram orphan always reads cut off.
+ */
+class CallEpisodeSampler(
+    private val read: () -> Boolean?,
+    private val isRecording: () -> Boolean,
+    private val isCurrent: () -> Boolean,
+    private val episodes: CallEpisodes,
+    private val unreadableNames: () -> List<String> = { emptyList() },
+    private val now: () -> Long = { 0L },
+    private val log: (String) -> Unit = {},
+    private val detail: EpisodeDetail = EpisodeDetail(),
+) {
+    private val startedAt = now()
+    private val unreadableLogged = mutableSetOf<String>()
+    private var summaryLogged = false
+    private var readFailureLogged = false
+
+    /** One poll; false when the loop must end (recording over, or a newer session took over). */
+    fun tick(): Boolean {
+        if (!isCurrent() || !isRecording()) {
+            if (!summaryLogged) {
+                summaryLogged = true
+                log("Call episodes at session end: ${episodes.fact()}")
+            }
+            return false
+        }
+        val value = try { read() } catch (t: Exception) {
+            if (!readFailureLogged) { readFailureLogged = true; log("Call-episode sampler could not read the call signals: ${t.message}") }
+            null
+        }
+        val offsetSec = (now() - startedAt) / 1000
+        val before = episodes.episodes
+        episodes.onPoll(value)
+        if (value == null) {
+            unreadableNames().ifEmpty { listOf("call signals") }.forEach { detail.unreadable(it, offsetSec) }
+            unreadableNames().filter { unreadableLogged.add(it) }.forEach { log("Cannot read the call signal '$it'; an app call judged by this count reads cut off") }
+        }
+        if (episodes.episodes > before) {
+            detail.episode(offsetSec)
+            log("Call episode ${episodes.episodes} began at +${offsetSec}s into the recording")
+        }
+        return true
+    }
+
+    companion object {
+        /** The audio-mode read, the playback read and the extra signals as one "call is up" value. */
+        fun combine(mode: Boolean?, playback: Boolean?, extras: List<Boolean?>): Boolean? =
+            OrphanSelfStop.callUpAny(mode, playback, *extras.toTypedArray())
+    }
+}
+
+/** Starts the sampler thread without ever letting a failure to start leave the recording latch stuck. */
+object EpisodeSamplerLauncher {
+    fun launch(episodes: CallEpisodes, log: (String) -> Unit, detail: EpisodeDetail = EpisodeDetail(), starter: () -> Unit) {
+        try {
+            starter()
+            detail.sampler(EpisodeDetail.SamplerState.OK)
+        } catch (t: Throwable) {
+            detail.sampler(EpisodeDetail.SamplerState.FAILED)
+            episodes.onPoll(null) // unreadable: the verdict falls back to cut off
+            log("Could not start the call-episode sampler (${t.javaClass.simpleName}: ${t.message}); an app call reads cut off")
+        }
+    }
+}
+
+/**
+ * A short, bounded account of one session's episode count, asked over the dump call ("call_episodes_detail") at verdict time.
+ * The recorder process keeps no log file when debug logging is off, so this is what reaches the user's report. Thread-safe.
+ */
+class EpisodeDetail {
+    enum class SamplerState(val text: String) { NOT_STARTED("not started"), OK("ok"), FAILED("failed") }
+
+    private var state = SamplerState.NOT_STARTED
+    private var unsupportedNames = emptyList<String>()
+    private val episodeOffsets = mutableListOf<Long>()
+    private val unreadableFirst = linkedMapOf<String, Long>()
+
+    @Synchronized fun sampler(state: SamplerState) { this.state = state }
+    @Synchronized fun unsupported(names: List<String>) { unsupportedNames = names }
+    @Synchronized fun episode(offsetSec: Long) { if (episodeOffsets.size < MAX_KEPT) episodeOffsets += offsetSec }
+    @Synchronized fun episode(offsetSec: Int) = episode(offsetSec.toLong())
+    @Synchronized fun unreadable(name: String, offsetSec: Long) { if (unreadableFirst.size < MAX_KEPT) unreadableFirst.putIfAbsent(name, offsetSec) }
+    @Synchronized fun unreadable(name: String, offsetSec: Int) = unreadable(name, offsetSec.toLong())
+
+    /** A new session starts empty (the sampler state returns to "not started" until an app-call session starts one). */
+    @Synchronized fun reset() {
+        state = SamplerState.NOT_STARTED; unsupportedNames = emptyList(); episodeOffsets.clear(); unreadableFirst.clear()
+    }
+
+    @Synchronized fun format(): String {
+        val eps = episodeOffsets.take(SHOWN).joinToString(",") { "+${it}s" }.ifEmpty { "none" } +
+            if (episodeOffsets.size > SHOWN) ",+${episodeOffsets.size - SHOWN} more" else ""
+        val unreadable = unreadableFirst.entries.take(SHOWN).joinToString(",") { "${it.key}@+${it.value}s" }.ifEmpty { "none" }
+        val unsupported = unsupportedNames.joinToString(",").ifEmpty { "none" }
+        return "episodes at $eps; unreadable: $unreadable; unsupported: $unsupported; sampler=${state.text}".take(MAX_CHARS)
+    }
+
+    private companion object {
+        const val MAX_KEPT = 50
+        const val SHOWN = 6
+        const val MAX_CHARS = 200
+    }
+}

@@ -70,7 +70,6 @@ class OrphanWatch(
     private val selfStop: OrphanSelfStop = OrphanSelfStop(),
     mayRestart: Boolean,
     diedAt: Long,
-    private val episodes: CallEpisodes? = null,
 ) {
     enum class Action { SUPERSEDED, APP_RETURNED, RECORDING_ENDED, SELF_STOP, DELIVER, NONE }
 
@@ -103,7 +102,6 @@ class OrphanWatch(
     ): Step {
         if (!current) return Step(Action.SUPERSEDED)
         val combined = OrphanSelfStop.callUpAny(callUp, voiceCommActive, *otherCallSignals.toTypedArray())
-        if (recording && !clientOwns) episodes?.onPoll(combined)
         val decision = selfStop.onPoll(now, recording, clientOwns, combined)
         if (clientOwns) return Step(Action.APP_RETURNED)
         if (clientHolds && deliveryDue != null) { deliveryDue = null; redeliveryCancelledByHold = true } // the app has the binder: no more offers, but the self-stop still runs
