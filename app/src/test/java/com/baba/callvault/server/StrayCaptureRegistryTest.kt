@@ -93,4 +93,29 @@ class StrayCaptureRegistryTest {
         assertEquals(setOf(5000), reg.liveSessionIds())
         assertTrue(reg.sizeForTest() <= 1)
     }
+
+    @Test
+    fun a_capture_its_owner_released_leaves_the_registry_at_the_next_look() {
+        val reg = StrayCaptureRegistry()
+        val a = Fake("mic", 1, started = true)
+        reg.register(a)
+        a.released = true // the normal path: the owner stopped and released it
+        assertEquals(0, reg.sizeForTest())
+    }
+
+    @Test
+    fun a_started_capture_whose_owner_dropped_it_is_still_held_and_can_be_stopped() {
+        // Strong references on purpose: a weak one would let the finalizer release the record WITHOUT stop(), which is the
+        // shape of the microphone-op leak itself.
+        val reg = StrayCaptureRegistry()
+        var dropped: Fake? = Fake("leaked", 9, started = true)
+        val weak = java.lang.ref.WeakReference(dropped)
+        reg.register(dropped!!)
+        dropped = null
+        System.gc()
+        val still = weak.get()
+        assertTrue("the registry kept it", still != null)
+        reg.releaseAll()
+        assertEquals(listOf("stop", "release"), still!!.calls)
+    }
 }

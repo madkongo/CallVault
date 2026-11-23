@@ -26,6 +26,9 @@ internal data class ReleasedCapture(val label: String, val sessionId: Int, val w
  * stopped and released in place when the microphone indicator stays on after a call (GitHub #92).
  *
  * Captures that were released by their owners drop out on the next [register] or query, so nothing piles up.
+ *
+ * The references are strong ON PURPOSE: a started record whose owner dropped it must stay stoppable. A weak reference
+ * would let the finalizer release it without stop(), which is the shape of the microphone-op leak itself.
  */
 internal class StrayCaptureRegistry {
     private val handles = ArrayList<CaptureHandle>()
@@ -72,7 +75,10 @@ internal class StrayCaptureRegistry {
     }
 
     @Synchronized
-    fun sizeForTest(): Int = handles.size
+    fun sizeForTest(): Int {
+        handles.removeAll { it.isReleased() }
+        return handles.size
+    }
 
     companion object {
         /** The one registry of this recorder process. */
