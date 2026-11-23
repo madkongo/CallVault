@@ -1025,4 +1025,8 @@
     <string name="notif_wd_off_ask_no">No, volver a activarla</string>
     <string name="risk_short_mic_own">La captura de la llamada sigue activa</string>
     <string name="risk_line_mic_own">El indicador del micrófono está encendido porque la captura de llamada de CallVault sigue activa tras la llamada. La comprobación se repetirá, o toque Comprobar de nuevo.</string>
+    <string name="notif_wd_blocked_info_title">Android ahora controla la depuración inalámbrica</string>
+    <string name="notif_wd_blocked_info_text">Esta versión de Android ya no permite que las aplicaciones activen ni desactiven la depuración inalámbrica. CallVault la deja activada mientras la necesita. Si alguna vez se desactiva, tendrá que activarla usted mismo.</string>
+    <string name="notif_wd_needed_title">Active la depuración inalámbrica</string>
+    <string name="notif_wd_needed_text">La grabación está en pausa. Esta versión de Android ya no permite que CallVault active la depuración inalámbrica. Toque para abrir el ajuste y activarla.</string>
 </resources>

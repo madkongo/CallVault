@@ -1117,4 +1117,8 @@
     <string name="notif_wd_off_ask_no">نه، دوباره روشن شود</string>
     <string name="risk_short_mic_own">ضبط تماس هنوز در حال اجراست</string>
     <string name="risk_line_mic_own">نشانگر میکروفون روشن است چون ضبط تماس CallVault پس از تماس هنوز در حال اجراست. بررسی تکرار می‌شود یا روی بررسی دوباره بزنید.</string>
+    <string name="notif_wd_blocked_info_title">اندروید اکنون اشکال‌زدایی بی‌سیم را خودش کنترل می‌کند</string>
+    <string name="notif_wd_blocked_info_text">این نسخه از اندروید دیگر به برنامه‌ها اجازه نمی‌دهد اشکال‌زدایی بی‌سیم را روشن یا خاموش کنند. CallVault تا زمانی که به آن نیاز دارد آن را روشن نگه می‌دارد. اگر روزی خاموش شود، باید خودتان آن را روشن کنید.</string>
+    <string name="notif_wd_needed_title">اشکال‌زدایی بی‌سیم را روشن کنید</string>
+    <string name="notif_wd_needed_text">ضبط متوقف شده است. این نسخه از اندروید دیگر به CallVault اجازه نمی‌دهد اشکال‌زدایی بی‌سیم را روشن کند. برای باز کردن تنظیم و روشن کردن آن ضربه بزنید.</string>
 </resources>

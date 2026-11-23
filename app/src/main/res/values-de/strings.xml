@@ -1024,4 +1024,8 @@
     <string name="notif_wd_off_ask_no">Nein, wieder einschalten</string>
     <string name="risk_short_mic_own">Die Anrufaufnahme läuft noch</string>
     <string name="risk_line_mic_own">Die Mikrofonanzeige ist an, weil die CallVault-Anrufaufnahme nach dem Anruf noch läuft. Die Prüfung wird wiederholt, oder tippen Sie auf Erneut prüfen.</string>
+    <string name="notif_wd_blocked_info_title">Android steuert das drahtlose Debugging jetzt selbst</string>
+    <string name="notif_wd_blocked_info_text">Diese Android-Version erlaubt Apps nicht mehr, das drahtlose Debugging ein- oder auszuschalten. CallVault lässt es eingeschaltet, solange es gebraucht wird. Wird es doch einmal ausgeschaltet, müssen Sie es selbst wieder einschalten.</string>
+    <string name="notif_wd_needed_title">Drahtloses Debugging einschalten</string>
+    <string name="notif_wd_needed_text">Die Aufnahme ist pausiert. Diese Android-Version erlaubt CallVault nicht mehr, das drahtlose Debugging einzuschalten. Tippen Sie, um die Einstellung zu öffnen und es einzuschalten.</string>
 </resources>

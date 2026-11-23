@@ -1238,4 +1238,8 @@
     <string name="notif_wd_off_ask_text">Was that you? Calls may not be recorded while it is off.</string>
     <string name="notif_wd_off_ask_yes">Yes, keep it off</string>
     <string name="notif_wd_off_ask_no">No, turn it back on</string>
+    <string name="notif_wd_blocked_info_title">Android now controls Wireless debugging</string>
+    <string name="notif_wd_blocked_info_text">This version of Android no longer lets apps switch Wireless debugging on or off. CallVault leaves it on while it needs it. If it is ever turned off, you will need to turn it on yourself.</string>
+    <string name="notif_wd_needed_title">Turn on Wireless debugging</string>
+    <string name="notif_wd_needed_text">Recording is paused. This version of Android no longer lets CallVault switch Wireless debugging on. Tap to open the setting and turn it on.</string>
 </resources>

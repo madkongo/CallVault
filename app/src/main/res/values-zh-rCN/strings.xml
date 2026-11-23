@@ -1022,4 +1022,8 @@
     <string name="notif_wd_off_ask_no">不是，重新开启</string>
     <string name="risk_short_mic_own">通话采集仍在运行</string>
     <string name="risk_line_mic_own">麦克风指示灯亮着，是因为通话结束后 CallVault 自己的通话采集仍在运行。会再次检查，也可以点按“重新检查”。</string>
+    <string name="notif_wd_blocked_info_title">Android 现在自行控制无线调试</string>
+    <string name="notif_wd_blocked_info_text">此版本的 Android 不再允许应用开启或关闭无线调试。CallVault 会在需要时让它保持开启。如果它被关闭，您需要自己开启。</string>
+    <string name="notif_wd_needed_title">请开启无线调试</string>
+    <string name="notif_wd_needed_text">录音已暂停。此版本的 Android 不再允许 CallVault 开启无线调试。点按即可打开设置并开启。</string>
 </resources>

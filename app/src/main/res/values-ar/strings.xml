@@ -1066,4 +1066,8 @@
     <string name="notif_wd_off_ask_no">لا، أعد تشغيله</string>
     <string name="risk_short_mic_own">التقاط المكالمة ما زال يعمل</string>
     <string name="risk_line_mic_own">مؤشر الميكروفون قيد التشغيل لأن التقاط المكالمة في CallVault ما زال يعمل بعد المكالمة. سيُعاد الفحص أو اضغط تحقق مرة أخرى.</string>
+    <string name="notif_wd_blocked_info_title">أصبح أندرويد يتحكم في التصحيح اللاسلكي</string>
+    <string name="notif_wd_blocked_info_text">لم يعد هذا الإصدار من أندرويد يسمح للتطبيقات بتشغيل التصحيح اللاسلكي أو إيقافه. يتركه CallVault قيد التشغيل طالما يحتاج إليه. وإذا تم إيقافه يوماً ما، فعليك تشغيله بنفسك.</string>
+    <string name="notif_wd_needed_title">شغّل التصحيح اللاسلكي</string>
+    <string name="notif_wd_needed_text">التسجيل متوقف مؤقتاً. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بتشغيل التصحيح اللاسلكي. اضغط لفتح الإعداد ثم شغّله.</string>
 </resources>

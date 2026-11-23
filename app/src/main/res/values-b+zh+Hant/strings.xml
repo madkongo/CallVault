@@ -1011,4 +1011,8 @@
     <string name="notif_wd_off_ask_no">不是，重新開啟</string>
     <string name="risk_short_mic_own">通話擷取仍在執行</string>
     <string name="risk_line_mic_own">麥克風指示燈亮著，是因為通話結束後 CallVault 自己的通話擷取仍在執行。會再次檢查，也可以點按「重新檢查」。</string>
+    <string name="notif_wd_blocked_info_title">Android 現在自行控制無線偵錯</string>
+    <string name="notif_wd_blocked_info_text">此版本的 Android 不再允許應用程式開啟或關閉無線偵錯。CallVault 會在需要時讓它保持開啟。如果它被關閉，您需要自行開啟。</string>
+    <string name="notif_wd_needed_title">請開啟無線偵錯</string>
+    <string name="notif_wd_needed_text">錄音已暫停。此版本的 Android 不再允許 CallVault 開啟無線偵錯。點一下即可開啟設定並自行開啟。</string>
 </resources>

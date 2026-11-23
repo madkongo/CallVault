@@ -1043,4 +1043,8 @@
     <string name="notif_wd_off_ask_no">না, আবার চালু করুন</string>
     <string name="risk_short_mic_own">কল ক্যাপচার এখনও চলছে</string>
     <string name="risk_line_mic_own">মাইক্রোফোন সূচক জ্বলছে কারণ কলের পরেও CallVault-এর কল ক্যাপচার এখনও চলছে। পরীক্ষা আবার হবে, অথবা আবার পরীক্ষা করুন চাপুন।</string>
+    <string name="notif_wd_blocked_info_title">এখন Android ওয়্যারলেস ডিবাগিং নিয়ন্ত্রণ করে</string>
+    <string name="notif_wd_blocked_info_text">Android-এর এই সংস্করণ আর অ্যাপকে ওয়্যারলেস ডিবাগিং চালু বা বন্ধ করতে দেয় না। প্রয়োজন থাকা পর্যন্ত CallVault এটি চালু রাখে। কখনো বন্ধ হয়ে গেলে আপনাকে নিজেই চালু করতে হবে।</string>
+    <string name="notif_wd_needed_title">ওয়্যারলেস ডিবাগিং চালু করুন</string>
+    <string name="notif_wd_needed_text">রেকর্ডিং থেমে আছে। Android-এর এই সংস্করণ আর CallVault-কে ওয়্যারলেস ডিবাগিং চালু করতে দেয় না। সেটিং খুলতে ট্যাপ করুন এবং চালু করুন।</string>
 </resources>

@@ -1028,4 +1028,8 @@
     <string name="notif_wd_off_ask_no">Não, ativar de novo</string>
     <string name="risk_short_mic_own">A captura da chamada ainda está ativa</string>
     <string name="risk_line_mic_own">O indicador do microfone está ligado porque a captura de chamada do CallVault ainda está ativa depois da chamada. A verificação será repetida, ou toque em Verificar novamente.</string>
+    <string name="notif_wd_blocked_info_title">O Android agora controla a depuração sem fio</string>
+    <string name="notif_wd_blocked_info_text">Esta versão do Android não permite mais que aplicativos ativem ou desativem a depuração sem fio. O CallVault a mantém ativada enquanto precisa dela. Se ela for desativada algum dia, você precisará ativá-la por conta própria.</string>
+    <string name="notif_wd_needed_title">Ative a depuração sem fio</string>
+    <string name="notif_wd_needed_text">A gravação está pausada. Esta versão do Android não permite mais que o CallVault ative a depuração sem fio. Toque para abrir a configuração e ativá-la.</string>
 </resources>

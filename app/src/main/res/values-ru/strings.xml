@@ -1030,4 +1030,8 @@
     <string name="notif_wd_off_ask_no">Нет, включить снова</string>
     <string name="risk_short_mic_own">Захват звонка всё ещё работает</string>
     <string name="risk_line_mic_own">Индикатор микрофона горит, потому что захват звонка CallVault всё ещё работает после звонка. Проверка повторится, или нажмите «Проверить снова».</string>
+    <string name="notif_wd_blocked_info_title">Теперь беспроводной отладкой управляет только Android</string>
+    <string name="notif_wd_blocked_info_text">Эта версия Android больше не позволяет приложениям включать и выключать беспроводную отладку. CallVault оставляет её включённой, пока она нужна. Если её когда-нибудь выключат, включить её придётся вам самим.</string>
+    <string name="notif_wd_needed_title">Включите беспроводную отладку</string>
+    <string name="notif_wd_needed_text">Запись приостановлена. Эта версия Android больше не позволяет CallVault включать беспроводную отладку. Нажмите, чтобы открыть настройку и включить её.</string>
 </resources>

@@ -1025,4 +1025,8 @@
     <string name="notif_wd_off_ask_no">Non, le réactiver</string>
     <string name="risk_short_mic_own">La capture de l’appel tourne encore</string>
     <string name="risk_line_mic_own">Le témoin du micro est allumé parce que la capture d’appel de CallVault tourne encore après l’appel. La vérification sera répétée, ou touchez Vérifier à nouveau.</string>
+    <string name="notif_wd_blocked_info_title">Android contrôle désormais le débogage sans fil</string>
+    <string name="notif_wd_blocked_info_text">Cette version d\'Android ne permet plus aux applications d\'activer ou de désactiver le débogage sans fil. CallVault le laisse activé tant qu\'il en a besoin. S\'il est un jour désactivé, vous devrez l\'activer vous-même.</string>
+    <string name="notif_wd_needed_title">Activez le débogage sans fil</string>
+    <string name="notif_wd_needed_text">L\'enregistrement est en pause. Cette version d\'Android ne permet plus à CallVault d\'activer le débogage sans fil. Touchez pour ouvrir le réglage et l\'activer.</string>
 </resources>

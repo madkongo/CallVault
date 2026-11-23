@@ -155,6 +155,28 @@ fun Context.openDeviceInfoSettings() {
     }
 }
 
+/** Developer options scrolled to, and highlighting, the Wireless-debugging row (the key every AOSP-based Settings uses). */
+internal fun developerOptionsHighlightingWirelessDebugging(): Intent {
+    val highlightKey = "toggle_adb_wireless"
+    return Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
+        putExtra(":settings:fragment_args_key", highlightKey)
+        putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", highlightKey) })
+    }
+}
+
+/**
+ * A tap target for a notification that opens the Wireless-debugging row ([developerOptionsHighlightingWirelessDebugging]).
+ * Not the direct AOSP activity of [openWirelessDebugging]: whether that resolves cannot be asked from here on Android 11+
+ * (package visibility), and Developer options exists on every phone that has the switch.
+ */
+fun Context.wirelessDebuggingRowPendingIntent(requestCode: Int): android.app.PendingIntent =
+    android.app.PendingIntent.getActivity(
+        this,
+        requestCode,
+        developerOptionsHighlightingWirelessDebugging().addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+    )
+
 /**
  * Opens the system Wireless-debugging screen as directly as the device allows, with layered
  * fallbacks (devices differ — e.g. OxygenOS has no direct activity):
@@ -164,13 +186,9 @@ fun Context.openDeviceInfoSettings() {
  * Each candidate is tried until one launches.
  */
 fun Context.openWirelessDebugging() {
-    val highlightKey = "toggle_adb_wireless"
     val candidates = listOf(
         Intent().setClassName("com.android.settings", "com.android.settings.Settings\$AdbWirelessSettingsActivity"),
-        Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS).apply {
-            putExtra(":settings:fragment_args_key", highlightKey)
-            putExtra(":settings:show_fragment_args", Bundle().apply { putString(":settings:fragment_args_key", highlightKey) })
-        },
+        developerOptionsHighlightingWirelessDebugging(),
         Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
         Intent(Settings.ACTION_SETTINGS),
     )
