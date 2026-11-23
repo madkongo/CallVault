@@ -363,6 +363,7 @@
     <string name="playback_unstar">إزالة النجمة</string>
     <string name="recording_error_capture_never_started">لم يبدأ التسجيل؛ حاول تنسيق صوت مختلف في الإعدادات</string>
     <string name="recording_error_daemon_died">توقف ديمون التسجيل في الخلفية: لم يتم تسجيل هذه المكالمة. تحقق من استمرار تفعيل خيارات المطور وتصحيح الأخطاء اللاسلكي.</string>
+    <string name="recording_error_late_finish_failed">تعذّر إنهاء تسجيل هذه المكالمة. حُفظ الصوت الخام.</string>
     <string name="recording_error_handoff_ended">توقف تسجيل هذه المكالمة مبكرًا، ولا يتم تسجيل بقيتها. حُفظ الجزء الذي سُجّل حتى الآن.</string>
     <string name="recording_error_drive_copy_failed">تعذر نسخ تسجيل إلى مجلدك السحابي. لا يزال محفوظًا على هذا الجهاز. تحقق من المجلد في الإعدادات.</string>
     <string name="recording_error_empty_file">التسجيل فارغ: لم يتم التقاط الصوت لأن ديمون التسجيل الخلفي لم يكن قيد التشغيل. تحقق من تفعيل خيارات المطور وتصحيح الأخطاء اللاسلكي.</string>

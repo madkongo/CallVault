@@ -335,6 +335,7 @@
     <string name="recording_error_empty_file_shizuku">রেকর্ডিংটি খালি — কোনো অডিও ধরা পড়েনি। Shizuku খুলে দেখুন সেটি এখনও চলছে কি না; ফোন রিস্টার্ট হলেই এটি বন্ধ হয়ে যায়।</string>
     <string name="recording_error_empty_file">রেকর্ডিংটি খালি — রেকর্ডার ডেমন চালু না থাকায় কোনো অডিও ধরা পড়েনি। ডেভেলপার অপশন (Developer options) ও ওয়্যারলেস ডিবাগিং (Wireless debugging) চালু আছে কি না দেখুন।</string>
     <string name="recording_error_daemon_died">রেকর্ডার ডেমন বন্ধ হয়ে গেছে — এই কলটি রেকর্ড হচ্ছে না। ডেভেলপার অপশন (Developer options) ও ওয়্যারলেস ডিবাগিং (Wireless debugging) চালু আছে কি না দেখুন।</string>
+    <string name="recording_error_late_finish_failed">এই কলের রেকর্ডিং শেষ করা যায়নি। কাঁচা অডিও রাখা হয়েছে।</string>
     <string name="recording_error_handoff_ended">এই কলের রেকর্ডিং আগেই থেমে গেছে, বাকি অংশ রেকর্ড হচ্ছে না। এ পর্যন্ত যা রেকর্ড হয়েছে তা রাখা হয়েছে।</string>
     <string name="recording_error_capture_never_started">রেকর্ডিং শুরু হয়নি — সেটিংসে অন্য অডিও ফরম্যাট চেষ্টা করুন</string>
     <string name="recording_error_drive_copy_failed">একটি রেকর্ডিং আপনার ক্লাউড ফোল্ডারে কপি করা যায়নি। এটি এখনও এই ডিভাইসে সংরক্ষিত আছে — সেটিংসে ফোল্ডারটি দেখুন।</string>

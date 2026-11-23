@@ -259,6 +259,48 @@ class AudioRecordingEngine {
     @Volatile var lateOutcome: LateOutcome = LateOutcome.NONE
         private set
 
+    /** Whether the file the encoder left opens as audio; tests replace it. See [probeLateFile]. */
+    internal var lateFileProbe: (() -> Boolean)? = null
+
+    /** Where a file that could not be finished is kept for good, with its note: never deleted by any sweep. */
+    private fun rawKeepDir(context: Context): File = File(context.filesDir, "unfinished_recordings").apply { mkdirs() }
+
+    /** True when the staged file (or, with no staging, the file in the folder) opens and has an audio track. */
+    private fun probeLateFile(): Boolean = runCatching {
+        val extractor = android.media.MediaExtractor()
+        try {
+            val staged = stagingFile
+            val ctx = appContext
+            val uri = currentRecordingUri
+            when {
+                staged != null -> extractor.setDataSource(staged.path)
+                ctx != null && uri != null -> ctx.contentResolver.openFileDescriptor(uri, "r")?.use { extractor.setDataSource(it.fileDescriptor) }
+                    ?: return@runCatching false
+                else -> return@runCatching false
+            }
+            (0 until extractor.trackCount).any { extractor.getTrackFormat(it).getString(android.media.MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+        } finally {
+            runCatching { extractor.release() }
+        }
+    }.getOrDefault(false)
+
+    /** Moves the staged raw file (and its note) out of the staging folder so nothing publishes or deletes it as a normal call. */
+    private fun keepRawFile() {
+        val staged = stagingFile ?: return
+        val ctx = appContext
+        stagingFile = null
+        pendingFolderUri = null
+        pendingFileName = null
+        pendingMimeType = null
+        if (ctx == null) { AppLogger.e(TAG, "No context to keep the raw file; it stays at ${staged.path}"); return }
+        val target = File(rawKeepDir(ctx), staged.name)
+        val moved = runCatching { staged.renameTo(target) }.getOrDefault(false) ||
+            runCatching { staged.copyTo(target, overwrite = true); staged.delete(); true }.getOrDefault(false)
+        runCatching { StagingNote.fileFor(staged).takeIf { it.exists() }?.let { it.renameTo(StagingNote.fileFor(target)) } }
+        AppLogger.e(TAG, "Kept the raw audio of a recording that could not be finished: ${if (moved) target.path else "left at ${staged.path}"}")
+        CallEndLog.record(ctx, "handoff stop: the encoder never finished and its file does not open; the raw audio is kept (${CallEndLog.safeName(staged.name)}), the call is counted as failed")
+    }
+
     /** The encoder a release gave up waiting for, until [completeLateFinish] has seen it end. */
     @Volatile private var lateEncoder: Thread? = null
 
@@ -303,6 +345,13 @@ class AudioRecordingEngine {
         runCatching { outputPfd?.close() }
         lateStaging?.let { LiveStagingFiles.release(it) }
         lateStaging = null
+        // A finished encoder wrote its trailer. One that never did may have left a file that does not open: that must not be
+        // published as a recording (or counted as one), but it must never be deleted either.
+        if (!finished && !(lateFileProbe ?: ::probeLateFile)()) {
+            keepRawFile()
+            lateOutcome = LateOutcome.FAILED_RAW_KEPT
+            return false
+        }
         finalizeStagingIfNeeded()
         lateOutcome = LateOutcome.PUBLISHED
         return finished

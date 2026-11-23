@@ -325,6 +325,7 @@
     <string name="playback_unstar">Csillag eltávolítása</string>
     <string name="recording_error_capture_never_started">A felvétel nem indult el — próbálj másik hangformátumot a Beállításokban</string>
     <string name="recording_error_daemon_died">A rögzítő démon leállt — ez a hívás NINCS rögzítve. Ellenőrizze, hogy a fejlesztői beállítások és a vezeték nélküli hibakeresés engedélyezve vannak-e.</string>
+    <string name="recording_error_late_finish_failed">Ennek a hívásnak a felvételét nem sikerült befejezni. A nyers hang megmaradt.</string>
     <string name="recording_error_handoff_ended">Ennek a hívásnak a rögzítése idő előtt leállt, a hátralévő rész nem kerül rögzítésre. Az eddig rögzített rész megmarad.</string>
     <string name="recording_error_drive_copy_failed">Egy felvételt nem sikerült a felhőmappájába másolni. Továbbra is mentve van ezen az eszközön — ellenőrizze a mappát a Beállításokban.</string>
     <string name="recording_error_empty_file">A felvétel üres — nem történt hangrögzítés, mert a rögzítő démon nem futott. Ellenőrizze, hogy a fejlesztői beállítások és a vezeték nélküli hibakeresés engedélyezve vannak-e.</string>

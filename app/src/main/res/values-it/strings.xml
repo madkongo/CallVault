@@ -325,6 +325,7 @@
     <string name="playback_unstar">Rimuovi dai preferiti</string>
     <string name="recording_error_capture_never_started">Registrazione non avviata: prova un altro formato audio nelle Impostazioni</string>
     <string name="recording_error_daemon_died">Il daemon di registrazione si è arrestato — questa chiamata NON viene registrata. Verifica che le opzioni sviluppatore e il debug wireless siano attivi.</string>
+    <string name="recording_error_late_finish_failed">Non è stato possibile completare la registrazione di questa chiamata. L\'audio grezzo è stato conservato.</string>
     <string name="recording_error_handoff_ended">La registrazione di questa chiamata si è interrotta prima e il resto non viene registrato. La parte registrata finora viene conservata.</string>
     <string name="recording_error_drive_copy_failed">Non è stato possibile copiare una registrazione nella tua cartella cloud. È ancora salvata su questo dispositivo: controlla la cartella nelle Impostazioni.</string>
     <string name="recording_error_empty_file">La registrazione è vuota — nessun audio è stato acquisito perché il daemon di registrazione non era in esecuzione. Verifica che le opzioni sviluppatore e il debug wireless siano attivi.</string>

@@ -327,6 +327,7 @@
     <string name="playback_unstar">Usuń gwiazdkę</string>
     <string name="recording_error_capture_never_started">Nagrywanie nie ruszyło — wypróbuj inny format dźwięku w Ustawieniach</string>
     <string name="recording_error_daemon_died">Demon nagrywania zatrzymał się — to połączenie NIE jest nagrywane. Sprawdź, czy opcje programistyczne i debugowanie bezprzewodowe są włączone.</string>
+    <string name="recording_error_late_finish_failed">Nie udało się zakończyć nagrywania tej rozmowy. Surowe nagranie zostało zachowane.</string>
     <string name="recording_error_handoff_ended">Nagrywanie tej rozmowy zatrzymało się wcześniej, a jej dalsza część nie jest nagrywana. Nagrana dotąd część zostaje zachowana.</string>
     <string name="recording_error_drive_copy_failed">Nie udało się skopiować nagrania do twojego folderu w chmurze. Nadal jest zapisane na tym urządzeniu — sprawdź folder w Ustawieniach.</string>
     <string name="recording_error_empty_file">Nagranie jest puste — nie przechwycono dźwięku, ponieważ demon nagrywania nie był uruchomiony. Sprawdź, czy opcje programistyczne i debugowanie bezprzewodowe są włączone.</string>

@@ -28,7 +28,9 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.calls.PhoneCallMatch
 import com.baba.callvault.data.calls.PhoneCallReader
 import com.baba.callvault.data.calls.SimLabels
+import com.baba.callvault.data.health.CallOutcome
 import com.baba.callvault.data.health.CallOutcomes
+import com.baba.callvault.data.health.FailureReason
 import com.baba.callvault.data.health.CapturedCaptureLevels
 import com.baba.callvault.data.health.SetupFingerprint
 import com.baba.callvault.data.health.SetupHealthStore
@@ -929,7 +931,28 @@ class RecordingForegroundService : Service() {
         // The steps below read what release() produced. When the handoff encoder was still writing at the call's end
         // (review C110), release() returned without closing or publishing; the file is finished in the background and these
         // steps then run on it, exactly as for any other call (call-log rename, after-call decision, routing).
-        val afterRelease: () -> Unit = {
+        val afterRelease: () -> Unit = afterRelease@{
+            when (activeSession.lateOutcome) {
+                AudioRecordingEngine.LateOutcome.FAILED_RAW_KEPT -> {
+                    // The encoder never finished and its file does not open: not a recording, not Verified, and the raw audio is
+                    // kept (never deleted). Said at once and counted as a failed call.
+                    AppLogger.e(TAG, "The late handoff file does not open; the raw audio is kept and the call counts as failed")
+                    CallEndLog.record(applicationContext, "call counted as failed: the recording could not be finished, raw audio kept")
+                    notificationHelper.showErrorNotification(getString(R.string.recording_error_late_finish_failed))
+                    runCatching {
+                        SetupHealthStore(applicationContext).record(
+                            CallOutcome.Failed(FailureReason.NO_AUDIO), System.currentTimeMillis(), "the unfinished recording",
+                            SetupFingerprint.of(appPreferences), callAt = captureStartedWallMs.takeIf { it > 0L },
+                        )
+                    }.onFailure { AppLogger.w(TAG, "Could not record the failed late finish: ${it.message}") }
+                    return@afterRelease
+                }
+                AudioRecordingEngine.LateOutcome.INTERRUPTED -> {
+                    AppLogger.w(TAG, "The late handoff finish was interrupted; the file is left for the cut-off rescue")
+                    return@afterRelease
+                }
+                else -> Unit
+            }
             val farHeard = activeSession.farPartyHeard
             // What the carrier capture measured (review N28): published by the handoff encoder, or read from the
             // direct capture's diagnostics by release(). Null on the app-call capture, which has its own check, and

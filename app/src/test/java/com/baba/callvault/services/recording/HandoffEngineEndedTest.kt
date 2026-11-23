@@ -156,4 +156,42 @@ class HandoffEngineEndedTest {
         assertTrue("the interrupt is passed on", stillInterrupted)
         assertTrue("the encoder may still be writing: nothing was closed or published", engine.isFinishingLate)
     }
+
+    @Test
+    fun `an encoder that never finished and left a file that does not open is a failed recording whose raw file is kept`() {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = releaseWithEncoder(latch)
+        var probed = 0
+        engine.lateFileProbe = { probed++; false }
+
+        val finished = engine.completeLateFinish(waitMs = 50)
+        latch.countDown()
+
+        assertFalse(finished)
+        assertEquals(1, probed)
+        assertEquals(AudioRecordingEngine.LateOutcome.FAILED_RAW_KEPT, engine.lateOutcome)
+    }
+
+    @Test
+    fun `an encoder that never finished but left a file that opens is published as usual`() {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = releaseWithEncoder(latch)
+        engine.lateFileProbe = { true }
+
+        engine.completeLateFinish(waitMs = 50)
+        latch.countDown()
+
+        assertEquals(AudioRecordingEngine.LateOutcome.PUBLISHED, engine.lateOutcome)
+    }
+
+    @Test
+    fun `an encoder that finished is published without probing the file`() {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = releaseWithEncoder(latch)
+        engine.lateFileProbe = { throw AssertionError("must not probe a finished file") }
+
+        latch.countDown()
+        assertTrue(engine.completeLateFinish(waitMs = 5_000))
+        assertEquals(AudioRecordingEngine.LateOutcome.PUBLISHED, engine.lateOutcome)
+    }
 }
