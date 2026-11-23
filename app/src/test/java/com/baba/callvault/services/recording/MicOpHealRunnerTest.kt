@@ -37,6 +37,8 @@ class MicOpHealRunnerTest {
         override fun releaseInPlace(): StrayReleaseReport? { calls += "release"; if ("release" in clearedBy) cleared = true; return release }
         override fun respawn(): RespawnOutcome { calls += "respawn"; if ("respawn" in clearedBy && respawnOutcome.kind == RespawnOutcome.Kind.ARRIVED) cleared = true; return respawnOutcome }
         override fun shizukuReplace(): Boolean { calls += "shizuku"; if ("shizuku" in clearedBy) cleared = true; return shizukuOk }
+        var appSide: String? = "app held a handoff capture of session 3 for 95 s after it ended; released"
+        override fun releaseAppSide(): String? { calls += "appside"; return appSide }
         override fun log(line: String) { lines += line }
     }
 
@@ -47,7 +49,7 @@ class MicOpHealRunnerTest {
         )
     }
 
-    private fun steps(p: Ports) = p.calls.filter { it != "callActive" }
+    private fun steps(p: Ports) = p.calls.filter { it != "callActive" && it != "appside" }
 
     @Test
     fun a_leaked_capture_is_cleared_by_the_release_alone_and_nothing_is_ended() {
@@ -163,6 +165,23 @@ class MicOpHealRunnerTest {
         }
         val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED) }
         assertFalse(MicOpHealRunner(p).run(false, true).respawnAttempted)
+    }
+
+    @Test
+    fun the_apps_own_leftover_handoff_proxy_is_released_before_step_a_and_again_before_the_respawn() {
+        val p = Ports().apply { clearedBy += "respawn" }
+        val r = MicOpHealRunner(p).run(false, true)
+        assertEquals(listOf("appside", "release", "appside", "respawn"), p.calls.filter { it != "callActive" })
+        assertTrue(r.appSideReleased!!.contains("released"))
+        assertTrue(p.lines.any { it.contains("app side") && it.contains("session 3") })
+    }
+
+    @Test
+    fun an_app_side_release_that_finds_nothing_leaves_no_note() {
+        val p = Ports().apply { appSide = null; clearedBy += "release" }
+        val r = MicOpHealRunner(p).run(false, true)
+        assertNull(r.appSideReleased)
+        assertEquals(listOf("appside", "release"), p.calls.filter { it != "callActive" })
     }
 
     @Test

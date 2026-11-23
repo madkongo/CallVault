@@ -245,6 +245,29 @@ object HandoffReceiver {
         isLive = false
     }
 
+    /** When [held] was taken, for the log. */
+    @Volatile private var heldSinceMs: Long = 0L
+
+    /**
+     * Drops a handoff capture this process still holds from a finished session, and says what was dropped (age, session);
+     * null when nothing was held or nothing was released. Never touches a live session ([HandoffLeftover]). Called by the
+     * stuck-microphone heal before it releases the recorder's own record, since the app's reference keeps the native track
+     * alive however the recorder's side is released.
+     */
+    fun releaseLeftover(callActive: Boolean, nowMs: Long = android.os.SystemClock.elapsedRealtime()): String? {
+        val holds = held != null || cblk != null
+        val decision = HandoffLeftover.decide(holds, isLive, isStopping, pending != null, callActive)
+        if (decision != HandoffLeftover.Decision.RELEASE) {
+            return if (holds) "app holds a handoff capture of session $sessionId but it was left alone: $decision" else null
+        }
+        val age = if (heldSinceMs > 0) "${(nowMs - heldSinceMs) / 1000} s" else "an unknown time"
+        releaseRefs()
+        isLive = false
+        return "app held a handoff capture of session $sessionId for $age after it ended; released"
+    }
+
+    internal fun setHeldForTest(binder: IBinder?, sinceMs: Long, live: Boolean) { held = binder; heldSinceMs = sinceMs; isLive = live }
+
     /** Clears a pending/failed handoff without a live capture (used when establishment fails → fall back). */
     fun abort() {
         pending = null
@@ -336,6 +359,7 @@ object HandoffReceiver {
         // Validated — hold the refs (app keep-alive) and start the drain + encode into the target fd.
         held = binder
         cblk = cblkFd
+        heldSinceMs = android.os.SystemClock.elapsedRealtime()
         startCapture(target, cblkFdNum, geometry)
         snapshot("capture open")
     }

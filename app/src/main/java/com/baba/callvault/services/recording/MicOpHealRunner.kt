@@ -29,6 +29,12 @@ internal interface MicOpHealPorts {
     /** Shizuku: retires and restarts the recorder; true when a fresh one is up. */
     fun shizukuReplace(): Boolean
 
+    /**
+     * Drops a handoff capture the app itself still holds from a finished session; the description when it did, or when it left a
+     * live one alone, null when it held nothing. Never touches a live session.
+     */
+    fun releaseAppSide(): String? = null
+
     /** Writes one line to the always-on log. */
     fun log(line: String)
 }
@@ -46,6 +52,8 @@ data class HealResult(
     val message: String? = null,
     val replacedProcess: Boolean = false,
     val respawnAttempted: Boolean = false,
+    /** What the app's own side held (and released), for the report; null when it held nothing. */
+    val appSideReleased: String? = null,
 ) {
     enum class Outcome { CLEARED, CALL_STARTED, FAILED }
 }
@@ -54,6 +62,16 @@ data class HealResult(
 internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
     /** Whether this run really asked for a successor; read into every result. */
     private var attempted = false
+    private var appSide: String? = null
+
+    /** Before step A and before the respawn: the app's own reference keeps the native track alive however the recorder's side is released. */
+    private fun releaseAppSide() {
+        val said = runCatching { ports.releaseAppSide() }.getOrElse { "app side release failed: ${it.javaClass.simpleName}: ${it.message}" }
+        if (said != null) {
+            ports.log("app side: $said")
+            appSide = said
+        }
+    }
 
     fun run(shizuku: Boolean, canRelaunch: Boolean, respawnBlockedForMs: Long = 0L): HealResult {
         val tried = mutableSetOf<Step>()
@@ -63,17 +81,19 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
         var replaced = false
         var lastDetail = ""
         attempted = false
+        appSide = null
 
         while (true) {
             // Asked before every step: a call can begin at any moment, and ending the recorder then would end it.
             if (ports.callActive()) {
                 ports.log("a call is active; not touching the recorder")
-                return HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced, respawnAttempted = attempted)
+                return HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced, respawnAttempted = attempted, appSideReleased = appSide)
             }
             val step = MicOpHealPolicy.nextStep(shizuku, tried, cause, respawnAvailable, canRelaunch)
             ports.log("next step: $step")
             if (step == Step.GIVE_UP) return giveUp(shizuku, canRelaunch, tried, cause, report, respawnAvailable, replaced, lastDetail)
             tried += step
+            if (step == Step.RELEASE_IN_PLACE || step == Step.SELF_RESPAWN) releaseAppSide()
             if (step == Step.SELF_RESPAWN && respawnBlockedForMs > 0) {
                 ports.log("respawn held off by the backoff for another ${respawnBlockedForMs / 60_000} min")
                 return failed(FailureKind.RESPAWN_BACKING_OFF, "${respawnBlockedForMs / 60_000} min left", replaced)
@@ -89,7 +109,7 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
                         ports.log("release in place: ${report.describe()} → cause ${report.cause()}")
                         report.refusedBecause?.let { why ->
                             // A running recording is a call; anything else (a held handoff record, a VoIP session) is the recorder being busy.
-                            return if (why.contains("recording is running")) HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced, respawnAttempted = attempted)
+                            return if (why.contains("recording is running")) HealResult(HealResult.Outcome.CALL_STARTED, replacedProcess = replaced, respawnAttempted = attempted, appSideReleased = appSide)
                             else failed(FailureKind.RECORDER_BUSY, why, replaced)
                         }
                         cause = report.cause()
@@ -119,7 +139,7 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
             val held = ports.heldOps()
             ports.log("after $step: ${held?.let { if (it.isEmpty()) "the microphone op is clear" else "${it.size} microphone op(s) still running (since ${it.joinToString()})" } ?: "the microphone op could not be read"}")
             if (held == null) return failed(FailureKind.MIC_OP_UNREADABLE, "after $step", replaced)
-            if (held.isEmpty()) return HealResult(HealResult.Outcome.CLEARED, clearedBy = step, replacedProcess = replaced, respawnAttempted = attempted)
+            if (held.isEmpty()) return HealResult(HealResult.Outcome.CLEARED, clearedBy = step, replacedProcess = replaced, respawnAttempted = attempted, appSideReleased = appSide)
         }
     }
 
@@ -148,5 +168,5 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
     }
 
     private fun failed(kind: FailureKind, detail: String, replaced: Boolean): HealResult =
-        HealResult(HealResult.Outcome.FAILED, failure = kind, message = MicOpHealPolicy.userMessage(kind, detail), replacedProcess = replaced, respawnAttempted = attempted)
+        HealResult(HealResult.Outcome.FAILED, failure = kind, message = MicOpHealPolicy.userMessage(kind, detail), replacedProcess = replaced, respawnAttempted = attempted, appSideReleased = appSide)
 }

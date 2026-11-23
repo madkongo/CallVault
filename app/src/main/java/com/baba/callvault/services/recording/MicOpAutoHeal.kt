@@ -190,6 +190,9 @@ object MicOpAutoHeal {
             return true
         }
 
+        override fun releaseAppSide(): String? =
+            com.baba.callvault.services.recording.handoff.HandoffReceiver.releaseLeftover(callActive = callOrRecordingActive(context))
+
         override fun log(line: String) = record(context, line)
     }
 
