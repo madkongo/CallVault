@@ -152,4 +152,33 @@ class NearCaptureTest {
         assertFalse(rec.released.get())
         assertEquals(1, live.get())
     }
+
+    @Test
+    fun `a fresh record that fails to start is released and the old one kept`() {
+        val rec = start()
+        val failing = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { lines += it }, { lines += it }, { IllegalStateException("start refused") })
+        var fresh: Rec? = null
+        val results = (0 until 15).map {
+            failing.onChunk(rec, true, false, 100L + it * 20, { false }, { Rec(live).also { r -> fresh = r } }, { swaps++ })
+        }
+        assertEquals(1, results.count { it.kind == NearCapture.Kind.OPEN_FAILED })
+        assertTrue(fresh!!.released.get())
+        assertFalse(rec.released.get())
+        assertSame(rec, slot.current)
+        assertEquals(0, swaps)
+        assertEquals(1, live.get())
+        assertTrue(lines.any { it.contains("failed to start") && it.contains("start refused") })
+    }
+
+    @Test
+    fun `after a failed start the streak tries again later`() {
+        val rec = start()
+        var fail = true
+        val flaky = NearCapture(slot, quiet, muteWatch, modeWatch, { true }, { it.release() }, { }, { }, { if (fail) IllegalStateException("x") else null })
+        val first = (0 until 15).map { flaky.onChunk(rec, true, false, 100L + it * 20, { false }, { Rec(live) }, { swaps++ }) }
+        assertEquals(1, first.count { it.kind == NearCapture.Kind.OPEN_FAILED })
+        fail = false
+        val second = (0 until 15).map { flaky.onChunk(rec, true, false, 1_000L + it * 20, { false }, { Rec(live) }, { swaps++ }) }
+        assertEquals(1, second.count { it.kind == NearCapture.Kind.RETOOK })
+    }
 }

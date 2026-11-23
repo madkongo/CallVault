@@ -26,6 +26,8 @@ internal class NearCapture<T : Any>(
     private val release: (T) -> Unit,
     private val log: (String) -> Unit,
     private val warn: (String) -> Unit,
+    /** Starts a fresh record; returns the failure, or null when it started. */
+    private val start: (T) -> Throwable? = { null },
 ) {
     enum class Kind { IDLE, OPEN_FAILED, RETOOK, REJECTED }
 
@@ -52,7 +54,15 @@ internal class NearCapture<T : Any>(
         if (!quiet.onChunk(allZero, paused, muted, blocked) { silencedNow() == true }) return Result(Kind.IDLE)
         val platformSilenced = silencedNow()
         val fresh = openFresh(current) ?: return Result(Kind.OPEN_FAILED)
+        val startFailure = start(fresh)
+        if (startFailure != null) {
+            // An unstarted record swapped in would fail its first read and end the near side for the rest of the call.
+            runCatching { release(fresh) }
+            warn("VoIP re-take: the fresh mic record failed to start (${startFailure.message}); keeping the current record, will try again")
+            return Result(Kind.OPEN_FAILED)
+        }
         val swap = slot.swap(fresh, mayHold, swapAudit)
+        swap.hookError?.let { warn("VoIP re-take: audit bookkeeping failed (${it.message}); the swap itself went through") }
         if (!swap.accepted) return Result(Kind.REJECTED)
         swap.previous?.let(release)
         return Result(Kind.RETOOK, fresh, platformSilenced)

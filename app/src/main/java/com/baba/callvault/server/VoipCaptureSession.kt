@@ -161,6 +161,7 @@ internal class VoipCaptureSession(
     private val nearCapture = NearCapture(
         nearSlot, quietStreak, muteWatch, callModeWatch, ::mayHoldRecords,
         { releaseRecord(it) }, { AppLogger.i(TAG, it) }, { AppLogger.w(TAG, it) },
+        { runCatching { HostAudioRecord.start("VoIP mic re-take", it) }.exceptionOrNull() },
     )
 
     /** The feeder threads, kept so [stop] can wait for them to leave their read before the records are released. */
@@ -779,7 +780,7 @@ internal class VoipCaptureSession(
             runCatching { fresh?.release() }
             return null
         }
-        runCatching { HostAudioRecord.start("VoIP mic re-take", fresh) }
+        // Started by NearCapture (a failed start releases the fresh record and keeps the old one).
         // The record it replaces is released by NearCapture only after the swap was accepted: a stop that got in first
         // took it from the slot and releases it itself.
         return fresh

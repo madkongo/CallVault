@@ -41,7 +41,7 @@ internal class RecordSlot<T : Any>(private val dispose: (T) -> Unit) {
     }
 
     /** What [swap] did: whether [fresh] became current, and the record it replaced (not released; the caller does that). */
-    class Swap<T : Any>(val accepted: Boolean, val previous: T?)
+    class Swap<T : Any>(val accepted: Boolean, val previous: T?, val hookError: Throwable? = null)
 
     /**
      * Like [install], but hands back the replaced record instead of leaving it, so the caller releases it only AFTER the
@@ -51,17 +51,19 @@ internal class RecordSlot<T : Any>(private val dispose: (T) -> Unit) {
      */
     fun swap(fresh: T, allowed: () -> Boolean, whileLocked: () -> Unit = {}): Swap<T> {
         var previous: T? = null
+        var hookError: Throwable? = null
         val accepted = synchronized(lock) {
             if (allowed()) {
                 previous = current
                 current = fresh
-                whileLocked()
+                // A throwing hook (the audit) must neither lose [previous] nor kill the feeder: reported, not thrown.
+                hookError = runCatching(whileLocked).exceptionOrNull()
                 true
             } else {
                 false
             }
         }
         if (!accepted) runCatching { dispose(fresh) }
-        return Swap(accepted, previous)
+        return Swap(accepted, previous, hookError)
     }
 }

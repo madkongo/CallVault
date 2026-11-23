@@ -194,4 +194,18 @@ class RecordSlotTest {
             assertEquals("round $round", 0, live.get())
         }
     }
+
+    @Test
+    fun `a throwing whileLocked hook still returns the previous record and does not throw`() {
+        val slot = slot()
+        val old = Fake(live); slot.install(old) { true }
+        val fresh = Fake(live)
+        val outcome = runCatching { slot.swap(fresh, { true }, { error("audit failed") }) }
+        assertTrue("swap must not throw", outcome.isSuccess)
+        val r = outcome.getOrNull()!!
+        assertTrue(r.accepted)
+        assertSame(old, r.previous)
+        assertSame(fresh, slot.current)
+        assertEquals("audit failed", r.hookError?.message)
+    }
 }
