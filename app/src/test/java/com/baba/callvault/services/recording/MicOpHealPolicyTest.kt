@@ -10,8 +10,6 @@ package com.baba.callvault.services.recording
 
 import com.baba.callvault.services.recording.MicOpHealPolicy.Decision
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -66,24 +64,5 @@ class MicOpHealPolicyTest {
         val now = 100 * minute
         assertEquals(Decision.COOLING_DOWN, decide(lastHealAtMs = now - 2 * minute, nowMs = now))
         assertEquals(Decision.HEAL, decide(lastHealAtMs = now - MicOpHealPolicy.COOLDOWN_MS - 1, nowMs = now))
-    }
-
-    /** Mirrors [DaemonRecoveryPolicy]'s idea of an endpoint, plus the grant that lets the app switch WD back on. */
-    @Test
-    fun a_relaunch_needs_an_endpoint_and_a_network_the_launcher_will_use() {
-        fun can(wd: Boolean = false, usb: Boolean = false, loopback: Boolean = false, wss: Boolean = false, offline: Boolean = false, wifi: Boolean = true) =
-            MicOpHealPolicy.canRelaunch(
-                wdEnabled = wd, usbDebuggingEnabled = usb, loopbackArmed = loopback,
-                hasWriteSecureSettings = wss, offlineEnabled = offline, wifiConnected = wifi,
-            )
-
-        assertTrue("Wireless debugging is an endpoint", can(wd = true))
-        assertTrue("an armed loopback with adbd up is an endpoint", can(usb = true, loopback = true, offline = true, wifi = false))
-        assertTrue("the grant can switch Wireless debugging back on", can(wss = true, wifi = true))
-
-        assertFalse("an armed loopback with adbd down is not dialable", can(loopback = true, offline = true))
-        assertFalse("nothing to dial and no grant: the tester's phone unless loopback is armed", can(usb = true, offline = true))
-        assertFalse("the grant is no use without Wi-Fi for Wireless debugging", can(usb = true, wss = true, offline = true, wifi = false))
-        assertFalse("off Wi-Fi the keep-alive only relaunches with offline recording on", can(wd = true, usb = true, loopback = true, wss = true, offline = false, wifi = false))
     }
 }

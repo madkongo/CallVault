@@ -30,15 +30,13 @@ class MicOpHealRunnerTest {
         var release: StrayReleaseReport? = report(after = emptyList())
         var respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.ARRIVED, "after 1200 ms")
         var shizukuOk = true
-        var destroyOk = true
         var opsReadable = true
 
-        override fun callActive(): Boolean { calls += "callActive"; return callActiveAfterCalls?.let { n -> calls.count { it == "release" || it == "respawn" || it == "shizuku" || it == "destroy" } >= n } ?: false }
+        override fun callActive(): Boolean { calls += "callActive"; return callActiveAfterCalls?.let { n -> calls.count { it == "release" || it == "respawn" || it == "shizuku" } >= n } ?: false }
         override fun heldOps(): List<String>? = if (!opsReadable) null else if (cleared) emptyList() else listOf("since 10:00")
         override fun releaseInPlace(): StrayReleaseReport? { calls += "release"; if ("release" in clearedBy) cleared = true; return release }
         override fun respawn(): RespawnOutcome { calls += "respawn"; if ("respawn" in clearedBy && respawnOutcome.kind == RespawnOutcome.Kind.ARRIVED) cleared = true; return respawnOutcome }
         override fun shizukuReplace(): Boolean { calls += "shizuku"; if ("shizuku" in clearedBy) cleared = true; return shizukuOk }
-        override fun destroyAndKeepAlive(): Boolean { calls += "destroy"; if ("destroy" in clearedBy) cleared = true; return destroyOk }
         override fun log(line: String) { lines += line }
     }
 
@@ -69,7 +67,6 @@ class MicOpHealRunnerTest {
         assertEquals(Step.SELF_RESPAWN, r.clearedBy)
         assertTrue(r.replacedProcess)
         assertEquals(listOf("release", "respawn"), steps(p))
-        assertFalse("never ends the daemon itself", "destroy" in p.calls)
     }
 
     @Test
@@ -90,7 +87,6 @@ class MicOpHealRunnerTest {
         assertEquals(FailureKind.SUCCESSOR_DID_NOT_START, r.failure)
         assertTrue(r.message!!.contains("no successor within 10000 ms"))
         assertFalse(r.replacedProcess)
-        assertFalse("does not fall back to ending the daemon", "destroy" in p.calls)
     }
 
     @Test
@@ -102,17 +98,12 @@ class MicOpHealRunnerTest {
     }
 
     @Test
-    fun an_older_daemon_without_the_respawn_call_is_ended_only_when_the_keep_alive_can_bring_it_back() {
-        val ended = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED); clearedBy += "destroy" }
-        val r = MicOpHealRunner(ended).run(shizuku = false, canRelaunch = true)
-        assertEquals(HealResult.Outcome.CLEARED, r.outcome)
-        assertEquals(listOf("release", "respawn", "destroy"), steps(ended))
-        assertTrue(r.replacedProcess)
-
-        val stuck = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED) }
-        val f = MicOpHealRunner(stuck).run(shizuku = false, canRelaunch = false)
-        assertEquals(FailureKind.NO_WAY_TO_RESTART, f.failure)
-        assertFalse("destroy" in stuck.calls)
+    fun an_older_daemon_without_the_respawn_call_is_left_running_and_reported() {
+        val p = Ports().apply { respawnOutcome = RespawnOutcome(RespawnOutcome.Kind.UNSUPPORTED) }
+        val r = MicOpHealRunner(p).run(shizuku = false, canRelaunch = true)
+        assertEquals(FailureKind.OLD_RECORDER, r.failure)
+        assertFalse(r.replacedProcess)
+        assertEquals(listOf("release", "respawn"), steps(p))
     }
 
     @Test

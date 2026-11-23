@@ -45,19 +45,16 @@ class MicOpHealStepsTest {
     }
 
     @Test
-    fun without_the_respawn_call_the_daemon_is_ended_only_if_the_keep_alive_can_bring_it_back() {
+    fun a_recorder_without_the_respawn_call_is_never_ended_by_the_heal() {
+        // The old destroy-and-let-the-keep-alive-relaunch fallback is gone (it could switch Wireless debugging on).
         val tried = setOf(Step.RELEASE_IN_PLACE)
-        assertEquals(Step.DESTROY_AND_KEEP_ALIVE, next(tried = tried, cause = StuckCause.ORPHAN, respawnAvailable = false, canRelaunch = true))
+        assertEquals(Step.GIVE_UP, next(tried = tried, cause = StuckCause.ORPHAN, respawnAvailable = false, canRelaunch = true))
         assertEquals(Step.GIVE_UP, next(tried = tried, cause = StuckCause.ORPHAN, respawnAvailable = false, canRelaunch = false))
     }
 
     @Test
     fun each_step_is_tried_once() {
         assertEquals(Step.GIVE_UP, next(tried = setOf(Step.RELEASE_IN_PLACE, Step.SELF_RESPAWN), cause = StuckCause.ORPHAN, canRelaunch = true))
-        assertEquals(
-            Step.GIVE_UP,
-            next(tried = setOf(Step.RELEASE_IN_PLACE, Step.DESTROY_AND_KEEP_ALIVE), cause = StuckCause.ORPHAN, respawnAvailable = false, canRelaunch = true),
-        )
     }
 
     @Test
@@ -72,8 +69,8 @@ class MicOpHealStepsTest {
 
     @Test
     fun the_wireless_debugging_switch_is_never_a_step() {
-        // The only steps are the five; none switches Wireless debugging on. The keep-alive may, after a destroy, as before.
-        assertEquals(5, Step.values().size)
+        // The only steps are the four; none switches Wireless debugging on. The keep-alive may, after a destroy, as before.
+        assertEquals(4, Step.values().size)
     }
 
     @Test
@@ -91,7 +88,7 @@ class MicOpHealStepsTest {
         assertFalse(MicOpHealPolicy.staysPending(FailureKind.OTHER_SHELL_PROCESS))
         assertTrue(MicOpHealPolicy.staysPending(FailureKind.SUCCESSOR_DID_NOT_START))
         assertTrue(MicOpHealPolicy.staysPending(FailureKind.SHIZUKU_NOT_RUNNING))
-        assertTrue(MicOpHealPolicy.staysPending(FailureKind.NO_WAY_TO_RESTART))
+        assertFalse("an older recorder is replaced by the app, waiting changes nothing", MicOpHealPolicy.staysPending(FailureKind.OLD_RECORDER))
         assertTrue(MicOpHealPolicy.staysPending(FailureKind.MIC_OP_UNREADABLE))
         assertFalse(MicOpHealPolicy.staysPending(FailureKind.STILL_HELD_AFTER_REPLACE))
     }

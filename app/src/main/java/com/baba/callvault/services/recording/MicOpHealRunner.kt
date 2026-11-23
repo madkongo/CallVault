@@ -29,9 +29,6 @@ internal interface MicOpHealPorts {
     /** Shizuku: retires and restarts the recorder; true when a fresh one is up. */
     fun shizukuReplace(): Boolean
 
-    /** Standalone fallback: ends the daemon and waits for the keep-alive to bring one back; true when it is back. */
-    fun destroyAndKeepAlive(): Boolean
-
     /** Writes one line to the always-on log. */
     fun log(line: String)
 }
@@ -103,7 +100,7 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
                     if (out.kind != RespawnOutcome.Kind.UNSUPPORTED) attempted = true
                     ports.log("respawn: ${out.kind} ${out.detail}")
                     when (out.kind) {
-                        RespawnOutcome.Kind.UNSUPPORTED -> { respawnAvailable = false; continue }
+                        RespawnOutcome.Kind.UNSUPPORTED -> return failed(FailureKind.OLD_RECORDER, out.detail.ifEmpty { "no respawn call" }, replaced)
                         RespawnOutcome.Kind.REFUSED, RespawnOutcome.Kind.TIMED_OUT ->
                             return failed(FailureKind.SUCCESSOR_DID_NOT_START, "${out.kind.name.lowercase().replace('_', ' ')}: ${out.detail}", replaced)
                         RespawnOutcome.Kind.ARRIVED -> { replaced = true; lastDetail = out.detail }
@@ -112,12 +109,6 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
                 Step.SHIZUKU_REPLACE -> {
                     if (!ports.shizukuReplace()) {
                         return failed(FailureKind.SHIZUKU_NOT_RUNNING, "the Shizuku recorder could not be replaced (it is recording, or the new one did not come back)", replaced)
-                    }
-                    replaced = true
-                }
-                Step.DESTROY_AND_KEEP_ALIVE -> {
-                    if (!ports.destroyAndKeepAlive()) {
-                        return failed(FailureKind.NO_WAY_TO_RESTART, "the daemon was ended but did not come back in time", replaced)
                     }
                     replaced = true
                 }
@@ -144,11 +135,9 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
         shizuku && Step.SHIZUKU_REPLACE in tried -> failed(FailureKind.STILL_HELD_AFTER_REPLACE, "the Shizuku recorder was replaced", replaced)
         shizuku -> failed(FailureKind.SHIZUKU_NOT_RUNNING, "Shizuku is not running", replaced)
         cause == StuckCause.OTHER_SHELL -> failed(FailureKind.OTHER_SHELL_PROCESS, otherShellPids(report), replaced)
-        !respawnAvailable && !canRelaunch && Step.DESTROY_AND_KEEP_ALIVE !in tried ->
-            failed(FailureKind.NO_WAY_TO_RESTART, "this recorder has no restart call and the keep-alive has no way to relaunch it", replaced)
-        Step.SELF_RESPAWN in tried || Step.DESTROY_AND_KEEP_ALIVE in tried ->
+        Step.SELF_RESPAWN in tried ->
             failed(FailureKind.STILL_HELD_AFTER_REPLACE, "the recorder process was replaced${if (detail.isEmpty()) "" else " ($detail)"}", replaced)
-        else -> failed(FailureKind.NO_WAY_TO_RESTART, "no step left", replaced)
+        else -> failed(FailureKind.MIC_OP_UNREADABLE, "no step left", replaced)
     }
 
     private fun otherShellPids(report: StrayReleaseReport?): String {

@@ -53,9 +53,6 @@ object MicOpHealPolicy {
         /** Shizuku mode: retire the Shizuku-hosted recorder and start a fresh one. */
         SHIZUKU_REPLACE,
 
-        /** Standalone, only when [SELF_RESPAWN] is not available: end the daemon and let the keep-alive relaunch it. */
-        DESTROY_AND_KEEP_ALIVE,
-
         /** Nothing more can be tried: say why. */
         GIVE_UP,
     }
@@ -64,8 +61,9 @@ object MicOpHealPolicy {
      * What to try next. Releasing in place always goes first, since it ends nothing. If the op survives it:
      *  - another process of the recorder's uid holds it (standalone): ending ours cannot help, give up and say so;
      *  - Shizuku mode: the existing replace path, when Shizuku runs;
-     *  - standalone: the recorder respawns itself (no ADB), and only when it cannot (an older daemon without the call)
-     *    is it ended for the keep-alive to relaunch, and then only if the keep-alive could.
+     *  - standalone: the recorder respawns itself (no ADB). A recorder that cannot (an older build without the call) is
+     *    left running: the old end-it-and-let-the-keep-alive-relaunch fallback is gone, since a relaunch may switch
+     *    Wireless debugging on, and an old recorder is replaced by the update path anyway.
      * Each step is tried once.
      */
     fun nextStep(
@@ -79,12 +77,11 @@ object MicOpHealPolicy {
         shizuku -> if (Step.SHIZUKU_REPLACE !in tried && canRelaunch) Step.SHIZUKU_REPLACE else Step.GIVE_UP
         cause == com.baba.callvault.server.StuckCause.OTHER_SHELL -> Step.GIVE_UP
         respawnAvailable -> if (Step.SELF_RESPAWN !in tried) Step.SELF_RESPAWN else Step.GIVE_UP
-        canRelaunch && Step.DESTROY_AND_KEEP_ALIVE !in tried -> Step.DESTROY_AND_KEEP_ALIVE
         else -> Step.GIVE_UP
     }
 
     /** Why the heal stopped without clearing the indicator; each has its own message ([userMessage]). */
-    enum class FailureKind { OTHER_SHELL_PROCESS, SUCCESSOR_DID_NOT_START, SHIZUKU_NOT_RUNNING, NO_WAY_TO_RESTART, STILL_HELD_AFTER_REPLACE, MIC_OP_UNREADABLE, RECORDER_BUSY, RESPAWN_BACKING_OFF }
+    enum class FailureKind { OTHER_SHELL_PROCESS, SUCCESSOR_DID_NOT_START, SHIZUKU_NOT_RUNNING, STILL_HELD_AFTER_REPLACE, MIC_OP_UNREADABLE, RECORDER_BUSY, RESPAWN_BACKING_OFF, OLD_RECORDER }
 
     /** The sentence for the user (and the always-on log) naming the cause. [detail] is a pid list or a reason. */
     fun userMessage(kind: FailureKind, detail: String): String = when (kind) {
@@ -94,10 +91,10 @@ object MicOpHealPolicy {
             "The microphone indicator is still on: CallVault's recorder tried to restart itself to clear it, but the new recorder did not start ($detail). The current recorder keeps running and the check repeats."
         FailureKind.SHIZUKU_NOT_RUNNING ->
             "The microphone indicator is still on: CallVault would restart its Shizuku recorder to clear it, but Shizuku is not running ($detail). Start Shizuku and the check repeats."
-        FailureKind.NO_WAY_TO_RESTART ->
-            "The microphone indicator is still on: this recorder cannot restart itself and CallVault has no way to start it again right now ($detail). The check repeats when Wi-Fi joins or the screen comes on."
         FailureKind.STILL_HELD_AFTER_REPLACE ->
             "The microphone indicator is still on after CallVault's recorder was restarted ($detail), so something else is holding the microphone."
+        FailureKind.OLD_RECORDER ->
+            "The microphone indicator is still on and CallVault's recorder is from an older build that cannot restart itself ($detail). The app replaces it the next time it restarts the recorder."
         FailureKind.RESPAWN_BACKING_OFF ->
             "The microphone indicator is still on; CallVault's recorder already tried to restart itself recently and waits before trying again ($detail)."
         FailureKind.RECORDER_BUSY ->
@@ -112,7 +109,7 @@ object MicOpHealPolicy {
      */
     fun staysPending(kind: FailureKind): Boolean =
         kind != FailureKind.OTHER_SHELL_PROCESS && kind != FailureKind.STILL_HELD_AFTER_REPLACE &&
-            kind != FailureKind.RESPAWN_BACKING_OFF
+            kind != FailureKind.RESPAWN_BACKING_OFF && kind != FailureKind.OLD_RECORDER
 
     /** Which events re-run a pending check. */
     enum class Trigger { WIFI_JOINED, WIRELESS_DEBUGGING_ON, SCREEN_ON }
@@ -151,30 +148,4 @@ object MicOpHealPolicy {
      * clear the microphone after some calls.
      */
     fun canRelaunchShizuku(shizukuReady: Boolean): Boolean = shizukuReady
-
-    /**
-     * Whether the keep-alive could bring the daemon back if it were ended now.
-     *
-     * An endpoint is what [DaemonRecoveryPolicy] counts as one — Wireless debugging, or an armed loopback port while
-     * `adbd` is up — plus the WRITE_SECURE_SETTINGS grant, which lets the recovery switch Wireless debugging back on as
-     * long as there is Wi-Fi for it. The network rule is the keep-alive's own: off Wi-Fi it relaunches only when offline
-     * recording is on.
-     */
-    fun canRelaunch(
-        wdEnabled: Boolean,
-        usbDebuggingEnabled: Boolean,
-        loopbackArmed: Boolean,
-        hasWriteSecureSettings: Boolean,
-        offlineEnabled: Boolean,
-        wifiConnected: Boolean,
-        tcpPortOpen: Boolean = false,
-    ): Boolean {
-        val adbdRunning = wdEnabled || usbDebuggingEnabled
-        // tcpPortOpen: adbd already answers on a loopback tcp port (the ROM's own listener). The connect path takes it
-        // with no Wi-Fi and no Wireless debugging (seen on a Pixel 8: "Connected over adbd's already-open tcp port").
-        val endpoint = wdEnabled || (loopbackArmed && adbdRunning) || (hasWriteSecureSettings && wifiConnected) || tcpPortOpen
-        // An already-open loopback port needs no network at all, so it also satisfies the network rule.
-        val network = offlineEnabled || wifiConnected || tcpPortOpen
-        return endpoint && network
-    }
 }

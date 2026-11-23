@@ -11,8 +11,6 @@ package com.baba.callvault.services.recording
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
-import com.baba.callvault.integrations.adb.AdbShell
-import com.baba.callvault.integrations.adb.WifiState
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.ShizukuStatus
@@ -43,12 +41,6 @@ object MicOpAutoHeal {
 
     /** Long enough for the end-of-call teardown to finish and for Android to update the op. */
     private const val SETTLE_MS = 8_000L
-
-    /** How long the daemon gets to exit after being asked to. */
-    private const val EXIT_WAIT_MS = 5_000L
-
-    /** How long a relaunch gets before this stops waiting; the keep-alive goes on retrying regardless. */
-    private const val RELAUNCH_WAIT_MS = 45_000L
 
     private const val POLL_MS = 250L
 
@@ -124,18 +116,9 @@ object MicOpAutoHeal {
             return
         }
 
-        // What the keep-alive could do if a daemon were ended: only used when the recorder cannot respawn itself (Shizuku
-        // mode, or an older daemon).
-        var inputs = ""
-        val canRelaunch = if (shizuku) {
-            val ready = RecorderBackend.shizukuStatus(context) == ShizukuStatus.READY
-            inputs = "shizukuReady=$ready"
-            MicOpHealPolicy.canRelaunchShizuku(ready)
-        } else {
-            val i = relaunchInputs(context, prefs)
-            inputs = i.toString()
-            MicOpHealPolicy.canRelaunch(i.wd, i.usb, i.loopback, i.writeSecure, i.offline, i.wifi, i.tcpPortOpen)
-        }
+        // Only Shizuku mode needs a way back (its replace path); the standalone recorder respawns itself with no ADB.
+        val canRelaunch = shizuku && MicOpHealPolicy.canRelaunchShizuku(RecorderBackend.shizukuStatus(context) == ShizukuStatus.READY)
+        val inputs = if (shizuku) "shizukuReady=$canRelaunch" else "standalone: no way back needed"
         record(context, "microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])")
 
         val result = MicOpHealRunner(RealPorts(context, shizuku)).run(
@@ -197,22 +180,6 @@ object MicOpAutoHeal {
             }
             if (!RecorderBackend.ensureRunning(context)) {
                 record(context, "the Shizuku recorder did not come back; the next start will try again")
-                return false
-            }
-            return true
-        }
-
-        override fun destroyAndKeepAlive(): Boolean {
-            val service = RecorderConnection.service ?: return false
-            // destroy() exits the process, so the call may come back as a dead-object error; that is the expected outcome.
-            runCatching { service.destroy() }
-            if (!waitFor(EXIT_WAIT_MS) { !RecorderConnection.isConnected }) {
-                record(context, "the daemon did not exit within ${EXIT_WAIT_MS}ms; leaving it")
-                return false
-            }
-            // The keep-alive relaunches on the binder's death; this only waits to report the result.
-            if (!waitFor(RELAUNCH_WAIT_MS) { RecorderConnection.isConnected }) {
-                record(context, "the daemon is not back after ${RELAUNCH_WAIT_MS}ms — the keep-alive goes on retrying")
                 return false
             }
             return true
@@ -295,39 +262,4 @@ object MicOpAutoHeal {
 
     /** Any call in progress or ringing, app calls included (review C54); see [CallActivity]. */
     private fun callOrRecordingActive(context: Context): Boolean = CallActivity.isActive(context)
-
-    /** The six inputs of [MicOpHealPolicy.canRelaunch], kept together so they can be logged. */
-    private data class RelaunchInputs(
-        val wd: Boolean,
-        val usb: Boolean,
-        val loopback: Boolean,
-        val writeSecure: Boolean,
-        val offline: Boolean,
-        val wifi: Boolean,
-        val tcpPortOpen: Boolean,
-    ) {
-        override fun toString() =
-            "wd=$wd usb=$usb loopbackArmed=$loopback writeSecureSettings=$writeSecure offlineRecording=$offline wifi=$wifi tcpPortOpen=$tcpPortOpen"
-    }
-
-    private fun relaunchInputs(context: Context, prefs: AppPreferences) = RelaunchInputs(
-        wd = AdbShell.isWirelessDebuggingEnabled(context),
-        usb = AdbShell.isUsbDebuggingEnabled(context),
-        loopback = AdbShell.isLoopbackArmed(context),
-        writeSecure = AdbShell.hasWriteSecureSettings(context),
-        offline = prefs.isOfflineRecordingEnabled(),
-        // Every network, not the default one: a Wi-Fi without internet while mobile data is up is still Wi-Fi (review C34).
-        wifi = WifiState.of(context) != WifiState.NOT_CONNECTED,
-        // Read when the heal decides, on loopback: works with no network.
-        tcpPortOpen = runCatching { AdbShell.isAdbdTcpPortReachable(context) }.getOrDefault(false),
-    )
-
-    private fun waitFor(timeoutMs: Long, condition: () -> Boolean): Boolean {
-        val deadline = SystemClock.elapsedRealtime() + timeoutMs
-        while (SystemClock.elapsedRealtime() < deadline) {
-            if (condition()) return true
-            Thread.sleep(POLL_MS)
-        }
-        return condition()
-    }
 }
