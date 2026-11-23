@@ -85,6 +85,80 @@ class CallEpisodeSamplerTest {
         assertFalse(r.sampler.tick())
         assertEquals("call_episodes=0 unreadable=0", r.episodes.fact())
     }
+
+    // Audit #5 (N16c): episodes count from the first answered sign; the pre-answer ring dip is not a gap.
+
+    /** Each tick reads (callUp, answerSign): the answer sign is the call-voice playback, as in the daemon. */
+    private class AnswerRig {
+        val episodes = CallEpisodes()
+        val logs = mutableListOf<String>()
+        val detail = EpisodeDetail()
+        var clock = 0L
+        private var up: Boolean? = null
+        private var voice = false
+        val sampler = CallEpisodeSampler(
+            read = { up }, answerSign = { voice }, now = { clock }, log = { logs += it },
+            isRecording = { true }, isCurrent = { true }, episodes = episodes, detail = detail,
+        )
+        fun tick(callUp: Boolean?, voicePlaying: Boolean) { up = callUp; voice = voicePlaying; clock += 1_000; sampler.tick() }
+    }
+
+    @Test fun `an outgoing Telegram ring dip before the answer is not a gap`() {
+        val r = AnswerRig()
+        repeat(5) { r.tick(true, false) }      // mode held through the first seconds of the ring
+        repeat(8) { r.tick(false, false) }     // the 6-10 s ring dip
+        repeat(10) { r.tick(true, true) }      // answered: mode back, call-voice playing
+        assertEquals("call_episodes=1 unreadable=0", r.episodes.fact())
+        assertTrue(r.logs.any { it.contains("answer", ignoreCase = true) })
+    }
+
+    @Test fun `a real gap after the answer still ends the episode and a second call is two`() {
+        val r = AnswerRig()
+        repeat(3) { r.tick(true, false) }
+        r.tick(false, false)
+        repeat(3) { r.tick(true, true) }       // answered
+        repeat(2) { r.tick(false, false) }     // the call really drops
+        repeat(3) { r.tick(true, true) }       // a second call
+        assertEquals("call_episodes=2 unreadable=0", r.episodes.fact())
+    }
+
+    @Test fun `with no answered sign ever the legacy count stands`() {
+        val r = AnswerRig()
+        repeat(3) { r.tick(true, false) }
+        repeat(3) { r.tick(false, false) }
+        repeat(3) { r.tick(true, false) }
+        assertEquals("call_episodes=2 unreadable=0", r.episodes.fact())
+    }
+
+    @Test fun `an answered sign that arrives after the pre-answer window erases nothing`() {
+        val r = AnswerRig()
+        repeat(3) { r.tick(true, false) }
+        repeat(3) { r.tick(false, false) }
+        r.clock += CallEpisodeSampler.PRE_ANSWER_WINDOW_MS
+        r.tick(true, true)
+        assertEquals("call_episodes=2 unreadable=0", r.episodes.fact())
+    }
+
+    @Test fun `a call that is up with the voice from the start counts one episode as before`() {
+        val r = AnswerRig()
+        repeat(6) { r.tick(true, true) }
+        assertEquals("call_episodes=1 unreadable=0", r.episodes.fact())
+    }
+
+    @Test fun `unreadable polls before the answer are still remembered`() {
+        val r = AnswerRig()
+        r.tick(null, false)
+        repeat(3) { r.tick(true, true) }
+        assertEquals("call_episodes=1 unreadable=1", r.episodes.fact())
+    }
+
+    @Test fun `the answered offset and the erased pre-answer episodes ride on the detail line`() {
+        val r = AnswerRig()
+        repeat(3) { r.tick(true, false) }
+        repeat(3) { r.tick(false, false) }
+        repeat(2) { r.tick(true, true) }
+        assertTrue(r.detail.format(), r.detail.format().contains("answered at +"))
+    }
 }
 
 class CallEpisodeCombineTest {

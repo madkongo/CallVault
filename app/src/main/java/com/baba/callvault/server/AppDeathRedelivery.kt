@@ -136,8 +136,25 @@ class CallEpisodes {
         }
     }
 
+    /**
+     * The first answered sign of the call arrived: episodes counted before it were the ring (the measured outgoing
+     * Telegram dip, N16c / audit #5), not conversation. They are dropped and the count starts from the answer.
+     * Returns how many were dropped. Once only; later calls change nothing.
+     */
+    @Synchronized fun markAnswered(): Int {
+        if (answered) return 0
+        answered = true
+        val dropped = episodes
+        episodes = 0
+        up = false
+        return dropped
+    }
+
+    @Volatile var answered = false
+        private set
+
     /** A new recording session starts the count over. */
-    @Synchronized fun reset() { episodes = 0; unreadable = false; up = false }
+    @Synchronized fun reset() { episodes = 0; unreadable = false; up = false; answered = false }
 
     /** The dump the app queries: "call_episodes=<n> unreadable=<0|1>". */
     @Synchronized fun fact(): String = "call_episodes=$episodes unreadable=${if (unreadable) 1 else 0}"
@@ -150,8 +167,10 @@ class CallEpisodes {
  * Every down read counts as a gap (no debounce): a false "saved in full" is worse than a false "cut off", and a tap on
  * Call again after a drop lands in a 1-4 s gap that a debounce would merge into one episode. Mid-call dips only read down
  * when EVERY signal is false (voice playback runs through mode dips; held/muted calls show the foreign recorder).
- * KNOWN, safe-side limitation: the measured Telegram ring dip (6-10 s) before the app died counts as a gap, so an
- * outgoing Telegram orphan always reads cut off.
+ * Episodes count from the first answered sign ([answerSign], the call-voice playback in the daemon): the measured
+ * Telegram ring dip (6-10 s) before the answer is the ring, not a gap, so an outgoing Telegram orphan can read saved in
+ * full (audit #5). Only a sign inside [PRE_ANSWER_WINDOW_MS] drops earlier episodes, and an app that never shows one is
+ * counted exactly as before.
  */
 class CallEpisodeSampler(
     private val read: () -> Boolean?,
@@ -162,6 +181,7 @@ class CallEpisodeSampler(
     private val now: () -> Long = { 0L },
     private val log: (String) -> Unit = {},
     private val detail: EpisodeDetail = EpisodeDetail(),
+    private val answerSign: () -> Boolean = { false },
 ) {
     private val startedAt = now()
     private val unreadableLogged = mutableSetOf<String>()
@@ -182,6 +202,13 @@ class CallEpisodeSampler(
             null
         }
         val offsetSec = (now() - startedAt) / 1000
+        // The first answered sign inside the pre-answer window: what was counted before it was the ring. Past the
+        // window, or with no sign ever, the plain count stands (the safe side: an app with no such sign reads as before).
+        if (!episodes.answered && now() - startedAt <= PRE_ANSWER_WINDOW_MS && runCatching(answerSign).getOrDefault(false)) {
+            val dropped = episodes.markAnswered()
+            detail.answered(offsetSec, dropped)
+            log("Call answered sign at +${offsetSec}s into the recording; $dropped pre-answer episode(s) not counted")
+        }
         val before = episodes.episodes
         episodes.onPoll(value)
         if (value == null) {
@@ -196,6 +223,8 @@ class CallEpisodeSampler(
     }
 
     companion object {
+        const val PRE_ANSWER_WINDOW_MS = 45_000L
+
         /** The audio-mode read, the playback read and the extra signals as one "call is up" value. */
         fun combine(mode: Boolean?, playback: Boolean?, extras: List<Boolean?>): Boolean? =
             OrphanSelfStop.callUpAny(mode, playback, *extras.toTypedArray())
@@ -227,9 +256,12 @@ class EpisodeDetail {
     private var unsupportedNames = emptyList<String>()
     private val episodeOffsets = mutableListOf<Long>()
     private val unreadableFirst = linkedMapOf<String, Long>()
+    private var answeredAtSec: Long? = null
+    private var droppedPreAnswer = 0
 
     @Synchronized fun sampler(state: SamplerState) { this.state = state }
     @Synchronized fun unsupported(names: List<String>) { unsupportedNames = names }
+    @Synchronized fun answered(offsetSec: Long, dropped: Int) { answeredAtSec = offsetSec; droppedPreAnswer = dropped }
     @Synchronized fun episode(offsetSec: Long) { if (episodeOffsets.size < MAX_KEPT) episodeOffsets += offsetSec }
     @Synchronized fun episode(offsetSec: Int) = episode(offsetSec.toLong())
     @Synchronized fun unreadable(name: String, offsetSec: Long) { if (unreadableFirst.size < MAX_KEPT) unreadableFirst.putIfAbsent(name, offsetSec) }
@@ -238,6 +270,7 @@ class EpisodeDetail {
     /** A new session starts empty (the sampler state returns to "not started" until an app-call session starts one). */
     @Synchronized fun reset() {
         state = SamplerState.NOT_STARTED; unsupportedNames = emptyList(); episodeOffsets.clear(); unreadableFirst.clear()
+        answeredAtSec = null; droppedPreAnswer = 0
     }
 
     @Synchronized fun format(): String {
@@ -245,7 +278,8 @@ class EpisodeDetail {
             if (episodeOffsets.size > SHOWN) ",+${episodeOffsets.size - SHOWN} more" else ""
         val unreadable = unreadableFirst.entries.take(SHOWN).joinToString(",") { "${it.key}@+${it.value}s" }.ifEmpty { "none" }
         val unsupported = unsupportedNames.joinToString(",").ifEmpty { "none" }
-        return "episodes at $eps; unreadable: $unreadable; unsupported: $unsupported; sampler=${state.text}".take(MAX_CHARS)
+        val answer = answeredAtSec?.let { "; answered at +${it}s (dropped $droppedPreAnswer)" }.orEmpty()
+        return "episodes at $eps$answer; unreadable: $unreadable; unsupported: $unsupported; sampler=${state.text}".take(MAX_CHARS)
     }
 
     private companion object {
