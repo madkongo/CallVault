@@ -548,7 +548,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
     override fun releaseStrayCaptures(): String {
         val reader = SystemAudioReader()
-        val report = synchronized(captureGate) { StrayRelease.run(
+        val report = StrayRelease.run(
             hostUid = android.os.Process.myUid(),
             hostPid = android.os.Process.myPid(),
             busyReason = ::busyReason,
@@ -556,7 +556,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             killScrcpyChildren = ScrcpyChildren::killAll,
             readConfigs = reader::activeRecordings,
             releaseHandoff = HandoffSource::releaseHeldDescribed,
-        ) }
+            gate = { block -> synchronized(captureGate) { block() } },
+        )
         AppLogger.i(TAG, "releaseStrayCaptures: ${report.describe()}")
         return report.encode()
     }

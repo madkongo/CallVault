@@ -23,18 +23,36 @@ internal object StrayRelease {
         killScrcpyChildren: () -> Int,
         readConfigs: () -> List<RecordingConfigFact>?,
         releaseHandoff: () -> String? = { null },
+        gate: ((() -> Unit) -> Unit) = { it() },
     ): StrayReleaseReport {
-        busyReason()?.let { return StrayReleaseReport(hostUid, hostPid, it, emptySet(), emptyList(), 0, null, null) }
-        // What may be released is decided here, once: a capture opened while this runs (a call starting) is never in it.
-        val chosen = registry.snapshot()
+        // The gate (shared with the start paths) is held only for the two checks and the release itself, which are local and
+        // fast. The audio-service reads and the scrcpy kill (up to 2 s per child) run outside it, so a call's handoff start
+        // never waits behind them.
+        var refused: String? = null
+        var chosen: List<CaptureHandle> = emptyList()
+        gate {
+            refused = busyReason()
+            // What may be released is decided here, once: a capture opened later (a call starting) is never in it.
+            if (refused == null) chosen = registry.snapshot()
+        }
+        refused?.let { return StrayReleaseReport(hostUid, hostPid, it, emptySet(), emptyList(), 0, null, null) }
         val own = chosen.map { it.sessionId }.toSet()
         val before = runCatching(readConfigs).getOrNull()
-        // Asked again right before touching anything: the read above takes a binder round trip.
-        busyReason()?.let { return StrayReleaseReport(hostUid, hostPid, it, emptySet(), emptyList(), 0, before, null) }
-        val released = registry.release(chosen)
-        // The daemon's held handoff record: with no recording running it is a leak (or an arm-ahead probe), and registry.release
-        // does not reach it. Dropping it also drops the IAudioRecord proxy that keeps the native track and the op alive.
-        val handoff = runCatching(releaseHandoff).getOrElse { "handoff release failed: ${it.javaClass.simpleName}: ${it.message}" }
+
+        var released: List<ReleasedCapture> = emptyList()
+        var handoff: String? = null
+        gate {
+            // Asked again right before touching anything: the read above takes a binder round trip.
+            refused = busyReason()
+            if (refused == null) {
+                released = registry.release(chosen)
+                // The daemon's held handoff record: with no recording running it is a leak (or an arm-ahead probe), and
+                // registry.release does not reach it. Dropping it also drops the IAudioRecord proxy that keeps the native track
+                // and the op alive.
+                handoff = runCatching(releaseHandoff).getOrElse { "handoff release failed: ${it.javaClass.simpleName}: ${it.message}" }
+            }
+        }
+        refused?.let { return StrayReleaseReport(hostUid, hostPid, it, emptySet(), emptyList(), 0, before, null) }
         val killed = runCatching(killScrcpyChildren).getOrDefault(0)
         val after = runCatching(readConfigs).getOrNull()
         return StrayReleaseReport(hostUid, hostPid, null, own, released, killed, before, after, handoff)

@@ -115,4 +115,22 @@ class StrayReleaseTest {
         assertEquals("held handoff record_ held for 95 s", back.handoffReleased)
         assertEquals(true, back.describe().contains("handoff"))
     }
+
+    @Test
+    fun the_gate_is_held_only_for_the_checks_and_the_release_never_across_the_slow_reads_or_the_scrcpy_kill() {
+        var inGate = false
+        val whereWhat = mutableListOf<String>()
+        val log = mutableListOf<String>()
+        val reg = StrayCaptureRegistry().also { it.register(Cap(1, log)) }
+        StrayRelease.run(
+            2000, 10,
+            busyReason = { whereWhat += "busy@" + inGate; null },
+            registry = reg,
+            killScrcpyChildren = { whereWhat += "kill@" + inGate; 0 },
+            readConfigs = { whereWhat += "read@" + inGate; emptyList() },
+            releaseHandoff = { whereWhat += "handoff@" + inGate; null },
+            gate = { block -> inGate = true; try { block() } finally { inGate = false } },
+        )
+        assertEquals(listOf("busy@true", "read@false", "busy@true", "handoff@true", "kill@false", "read@false"), whereWhat)
+    }
 }
