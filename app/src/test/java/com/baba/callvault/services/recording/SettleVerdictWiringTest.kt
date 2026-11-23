@@ -22,7 +22,7 @@ class SettleVerdictWiringTest {
     private fun body(startMarker: String): String {
         val a = src.indexOf(startMarker)
         assertTrue("missing $startMarker", a >= 0)
-        return src.substring(a, minOf(src.length, a + 2500))
+        return src.substring(a, minOf(src.length, a + 5000))
     }
 
     @Test
