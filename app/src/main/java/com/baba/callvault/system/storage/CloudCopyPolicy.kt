@@ -186,4 +186,22 @@ object CloudCopyPolicy {
             "holds no audio ($sizeBytes bytes, under ${CutOffRescuePolicy.NO_AUDIO_BELOW_BYTES})"
         } else null
     }
+
+    /**
+     * The order of catalog writes around deleting the device copy (review C50): the Drive copy is stamped BEFORE the
+     * delete (so a death between the two never leaves a row that knows nothing of Drive for a file that is now only
+     * there), and the local link is cleared AFTER, only when the delete really happened. [stamp] receives
+     * `clearLocal`. A sidecar has no catalog row of its own, so it is never stamped. Returns whether the device copy was deleted.
+     */
+    suspend fun stampAndDelete(
+        isSidecar: Boolean,
+        mayDelete: Boolean,
+        stamp: suspend (clearLocal: Boolean) -> Unit,
+        delete: () -> Boolean,
+    ): Boolean {
+        if (!isSidecar && mayDelete) stamp(false)
+        val deleted = mayDelete && delete()
+        if (!isSidecar) stamp(deleted)
+        return deleted
+    }
 }
