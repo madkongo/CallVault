@@ -94,4 +94,72 @@ class SingleFlightTest {
             pool.shutdownNow()
         }
     }
+
+    // --- background pairing probe: it must never delay or restrict a call's bring-up ---
+
+    @Test
+    fun a_restricted_run_skips_when_a_bring_up_is_already_in_flight() {
+        val flight = SingleFlight<Boolean>()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val leader = pool.submit<Boolean> { flight.run { started.countDown(); release.await(5, TimeUnit.SECONDS); true } }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            var ran = false
+            val result = flight.runRestrictedIfIdle { ran = true; false }
+            assertEquals(null, result)
+            assertTrue("the probe's work did not run", !ran)
+            release.countDown()
+            assertTrue(leader.get(5, TimeUnit.SECONDS))
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun a_restricted_run_on_an_idle_flight_runs_and_returns() {
+        val flight = SingleFlight<Boolean>()
+        assertEquals(true, flight.runRestrictedIfIdle { true })
+        assertEquals("the flight is free again", 5, SingleFlight<Int>().run { 5 })
+    }
+
+    @Test
+    fun a_call_arriving_during_a_restricted_run_gets_its_own_unrestricted_run_after_it_ends() {
+        val flight = SingleFlight<String>(restrictedWaitMs = 5_000)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val probe = pool.submit<String?> { flight.runRestrictedIfIdle { started.countDown(); release.await(5, TimeUnit.SECONDS); "restricted" } }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val call = pool.submit<String> { flight.run { "unrestricted" } }
+            Thread.sleep(100)
+            release.countDown()
+            assertEquals("restricted", probe.get(5, TimeUnit.SECONDS))
+            assertEquals("the call did not inherit the probe's result", "unrestricted", call.get(5, TimeUnit.SECONDS))
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun a_call_does_not_wait_longer_than_the_bound_for_a_restricted_run() {
+        val flight = SingleFlight<String>(restrictedWaitMs = 200)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val probe = pool.submit<String?> { flight.runRestrictedIfIdle { started.countDown(); release.await(10, TimeUnit.SECONDS); "restricted" } }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val t0 = System.currentTimeMillis()
+            val call = flight.run { "unrestricted" }
+            assertEquals("unrestricted", call)
+            assertTrue("waited about the bound, not for the probe", System.currentTimeMillis() - t0 < 3_000)
+            release.countDown()
+            probe.get(5, TimeUnit.SECONDS)
+        } finally {
+            pool.shutdownNow()
+        }
+    }
 }
