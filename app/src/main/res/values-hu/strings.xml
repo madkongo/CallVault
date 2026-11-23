@@ -891,8 +891,8 @@
     <string name="wizard_day_thursday">Csütörtök</string>
     <string name="wizard_day_tuesday">Kedd</string>
     <string name="wizard_day_wednesday">Szerda</string>
-    <string name="wizard_experimental_line">Alapból ki van kapcsolva.</string>
-    <string name="wizard_experimental_subtitle">Alapból ki van kapcsolva — később a Beállításokban bekapcsolhatja.</string>
+    <string name="wizard_experimental_line">Alapértelmezetten be.</string>
+    <string name="wizard_experimental_subtitle">Alapértelmezetten be van kapcsolva — később a Beállításokban kikapcsolhatja.</string>
     <string name="wizard_experimental_title">Választható extrák</string>
     <string name="wizard_filename_line">Válaszd ki, hogyan legyenek elnevezve a fájlok.</string>
     <string name="wizard_filename_subtitle">Válassza ki, hogyan legyenek elnevezve a mentett felvételek.</string>

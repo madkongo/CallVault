@@ -895,8 +895,8 @@
     <string name="wizard_day_thursday">Четверг</string>
     <string name="wizard_day_tuesday">Вторник</string>
     <string name="wizard_day_wednesday">Среда</string>
-    <string name="wizard_experimental_line">По умолчанию выключено.</string>
-    <string name="wizard_experimental_subtitle">По умолчанию она выключена — включить её можно позже в настройках.</string>
+    <string name="wizard_experimental_line">Включено по умолчанию.</string>
+    <string name="wizard_experimental_subtitle">Включено по умолчанию — позже это можно отключить в настройках.</string>
     <string name="wizard_experimental_title">Дополнительно</string>
     <string name="wizard_filename_line">Выберите, как называть файлы.</string>
     <string name="wizard_filename_subtitle">Выберите, как именуются сохранённые записи.</string>

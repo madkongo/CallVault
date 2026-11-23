@@ -134,6 +134,7 @@
     <string name="whatsnew_252_title">Désormais aussi en turc</string>
     <string-array name="whatsnew_252_items">
         <item>Turc ajouté : CallVault est disponible en turc et les appels peuvent être transcrits en turc</item>
+        <item>\"Continuer si le service d\'arrière-plan s\'arrête\" est désormais activé par défaut : l\'appel continue d\'être enregistré même si Android arrête le service d\'arrière-plan. Vous pouvez le désactiver dans Réglages ▸ Connexion</item>
     </string-array>
     <string name="whatsnew_251_title">Conservation plus longue, enregistrement stéréo et appels Wi-Fi Samsung</string>
     <string-array name="whatsnew_251_items">

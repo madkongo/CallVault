@@ -319,7 +319,7 @@ class AppPreferences(context: Context) {
         // OFF by default: the recording path is byte-identical to the daemon-mode default. When true and
         // the source is handoff-compatible, the daemon hands its live AudioRecord to the app, which reads
         // the ring + encodes — so a recording SURVIVES the daemon being killed mid-call.
-        const val HANDOFF_PERSIST_ENABLED = false
+        const val HANDOFF_PERSIST_ENABLED = true // on for anyone who never chose (review C63, 2026-11-23); a stored false is kept
         const val VOIP_RECORDING_ENABLED = false
         // True = start an app call's recording by itself, which is what VoIP recording has always
         // done. False = detect the call and offer a Record button instead. Only consulted when
@@ -909,9 +909,11 @@ class AppPreferences(context: Context) {
     fun setVoipAutoStartEnabled(enabled: Boolean) = setBoolean(Key.VOIP_AUTO_START, enabled)
 
     /**
-     * Whether "Resilient recording" (the audio-capture handoff, Option B) is enabled. Default false =
-     * the recording path is byte-identical to daemon mode. When true and the source is handoff-compatible,
-     * the app holds the live capture and a recording survives the daemon dying mid-call.
+     * Whether "Resilient recording" (the audio-capture handoff, Option B) is enabled. Default true since 2.5.2 (owner
+     * decision 2026-11-23, review C63): anyone who never touched it has it on, and a stored false (a user who turned it
+     * off) is kept, because a missing key is the only thing the default answers. When true and the source is
+     * handoff-compatible, the app holds the live capture and a recording survives the daemon dying mid-call. Off, or on a
+     * phone that cannot ([HandoffPolicy]), the recording path is the daemon's own.
      */
     fun isHandoffPersistEnabled() = getBoolean(Key.HANDOFF_PERSIST_ENABLED, DefaultsValue.HANDOFF_PERSIST_ENABLED)
 

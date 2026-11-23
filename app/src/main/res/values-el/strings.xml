@@ -1045,8 +1045,8 @@
     <string name="wizard_day_thursday">Πέμπτη</string>
     <string name="wizard_day_tuesday">Τρίτη</string>
     <string name="wizard_day_wednesday">Τετάρτη</string>
-    <string name="wizard_experimental_line">Ανενεργό από προεπιλογή.</string>
-    <string name="wizard_experimental_subtitle">Είναι ανενεργή από προεπιλογή — μπορείτε να την ενεργοποιήσετε αργότερα στις Ρυθμίσεις.</string>
+    <string name="wizard_experimental_line">Ενεργή από προεπιλογή.</string>
+    <string name="wizard_experimental_subtitle">Είναι ενεργή από προεπιλογή — μπορείτε να την απενεργοποιήσετε αργότερα στις Ρυθμίσεις.</string>
     <string name="wizard_experimental_title">Προαιρετικά πρόσθετα</string>
     <string name="wizard_filename_line">Διάλεξε πώς ονομάζονται τα αρχεία.</string>
     <string name="wizard_filename_subtitle">Επιλέξτε πώς ονομάζονται οι αποθηκευμένες εγγραφές.</string>

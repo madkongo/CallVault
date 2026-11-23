@@ -889,8 +889,8 @@
     <string name="wizard_day_thursday">Thứ Năm</string>
     <string name="wizard_day_tuesday">Thứ Ba</string>
     <string name="wizard_day_wednesday">Thứ Tư</string>
-    <string name="wizard_experimental_line">Mặc định tắt.</string>
-    <string name="wizard_experimental_subtitle">Mặc định tính năng này tắt — bạn có thể bật sau trong Cài đặt.</string>
+    <string name="wizard_experimental_line">Bật theo mặc định.</string>
+    <string name="wizard_experimental_subtitle">Tính năng này bật theo mặc định — bạn có thể tắt sau trong Cài đặt.</string>
     <string name="wizard_experimental_title">Tùy chọn bổ sung</string>
     <string name="wizard_filename_line">Chọn cách đặt tên tệp.</string>
     <string name="wizard_filename_subtitle">Chọn cách đặt tên cho các bản ghi âm đã lưu.</string>

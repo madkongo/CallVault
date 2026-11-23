@@ -155,6 +155,7 @@
     <string name="whatsnew_252_title">Artık Türkçe de var</string>
     <string-array name="whatsnew_252_items">
         <item>Türkçe eklendi: CallVault artık Türkçe kullanılabiliyor ve aramalar Türkçe olarak yazıya dökülebiliyor</item>
+        <item>\"Yardımcı durursa kaydı sürdür\" artık varsayılan olarak açık: Android arka plandaki yardımcıyı durdursa bile arama kaydedilmeye devam eder. Ayarlar ▸ Bağlantı bölümünden kapatabilirsiniz</item>
     </string-array>
     <string name="whatsnew_251_title">Daha uzun saklama süreleri, stereo kayıt ve Samsung Wi-Fi Çağrısı</string>
     <string-array name="whatsnew_251_items">

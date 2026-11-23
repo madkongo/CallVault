@@ -155,6 +155,7 @@
     <string name="whatsnew_252_title">اکنون ترکی هم هست</string>
     <string-array name="whatsnew_252_items">
         <item>ترکی اضافه شد: CallVault به زبان ترکی در دسترس است و تماس‌ها را می‌توان به ترکی به متن تبدیل کرد</item>
+        <item>گزینهٔ «ادامه ضبط اگر دستیار متوقف شود» اکنون به‌صورت پیش‌فرض روشن است؛ اگر اندروید دستیار پس‌زمینه را متوقف کند، ضبط تماس ادامه می‌یابد. می‌توانید آن را در تنظیمات ▸ اتصال خاموش کنید</item>
     </string-array>
     <string name="whatsnew_251_title">نگهداری طولانی‌تر، ضبط استریو و تماس Wi-Fi سامسونگ</string>
     <string-array name="whatsnew_251_items">

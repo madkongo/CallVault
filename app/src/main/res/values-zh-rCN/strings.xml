@@ -889,8 +889,8 @@
     <string name="wizard_day_thursday">星期四</string>
     <string name="wizard_day_tuesday">星期二</string>
     <string name="wizard_day_wednesday">星期三</string>
-    <string name="wizard_experimental_line">默认关闭。</string>
-    <string name="wizard_experimental_subtitle">默认关闭，你可以稍后在「设置」中开启。</string>
+    <string name="wizard_experimental_line">默认开启。</string>
+    <string name="wizard_experimental_subtitle">默认开启，之后可在设置中关闭。</string>
     <string name="wizard_experimental_title">可选功能</string>
     <string name="wizard_filename_line">选择文件的命名方式。</string>
     <string name="wizard_filename_subtitle">选择已保存录音的命名方式。</string>

@@ -7,6 +7,15 @@ All notable changes to CallVault are documented here. The format is based on
 
 ### Added
 
+- **Resilient recording ("Keep recording if the helper stops") is now on by default.** Anyone who never touched the
+  switch has it on from this version; a user who turned it off keeps it off. Android 12 and older, a phone that has been
+  seen pausing CallVault, and sources the app cannot capture still record through the recorder as before. Every call
+  now writes one line to the call log saying whether the app held the capture and, if not, why. In Settings ▸ Connection
+  the switch turns it off; the setup wizard says it is on by default.
+  <!-- 🧪 VERIFYING (review C63, owner decision 2026-11-23): not run on any phone. Settled by real calls on the OnePlus 12,
+  the OP9 and a Samsung with the switch left at its default: each call log should say "resilient recording: used", the
+  files must be whole, and a Honor/Xiaomi-type phone that pauses the app must be watched for the first calls (a 43 s call
+  was cut to 4.4 s once there, before the pause was detected). -->
 - **Suggested tags on a call's summary.** When a call is summarised, the summary card now offers up to three tags as
   chips under the Tags box, in the summary language. Tap one to add it as a normal tag (searchable, and merged with a
   tag you already wrote the same way); tap its × to dismiss it, and it stays dismissed when the summary is written
@@ -37,6 +46,22 @@ All notable changes to CallVault are documented here. The format is based on
 
 ### Fixed
 
+- **Resilient recording: a mid-call rebuild that comes back with another channel count no longer garbles the rest of the
+  call.** The rebuilt capture is converted to the first capture's channel count (mono is doubled, stereo averaged), so the
+  call stays in one file at the right speed. Before, the rest of the call played at double or half speed.
+  <!-- 🧪 VERIFYING (review C117): unit-tested converter only; never run on a phone with a forced route change. -->
+- **Resilient recording: more than three route changes in a long call no longer end the recording.** The rebuild budget
+  now counts quick failures in a row, not rebuilds over the whole call (a capture that ran 30 s or more gives them back),
+  and the capture pipe is closed once, not twice, when the budget does run out.
+  <!-- 🧪 VERIFYING (review C116): pure decision unit-tested; the native drain was not changed and was not run on a phone. -->
+- **Resilient recording: a recording whose encoder is slow to finish is no longer published without its tail.** If the
+  encoder had not finished 8 s after the call ended, the file is left open for it and published by the cut-off rescue,
+  instead of being closed and copied while still being written.
+  <!-- 🧪 VERIFYING (review C110): unit-tested; the slow-encoder case was not reproduced on a phone. -->
+- **Resilient recording that ends early mid-call is no longer shown as recording or counted Verified.** The notification
+  area and the Home card now say it stopped early (new message in all 17 languages), and the call is counted as a failed
+  recording, not a verified one.
+  <!-- 🧪 VERIFYING (review C33 engine half): unit-tested hand-over; not seen on a phone (needs a forced early end). -->
 - **Summaries no longer show stray fragments such as "decisions]: [" as a bullet.** A small model could write a piece
   of the summary's own structure into a list (seen in Persian). Such items are now dropped when the summary is read;
   ordinary sentences that mention "decisions" stay.

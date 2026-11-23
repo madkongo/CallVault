@@ -133,6 +133,7 @@
     <string name="whatsnew_252_title">Ahora también en turco</string>
     <string-array name="whatsnew_252_items">
         <item>Turco añadido: CallVault está disponible en turco y las llamadas se pueden transcribir en turco</item>
+        <item>\"Seguir grabando si el proceso en segundo plano se detiene\" ahora está activada por defecto: la llamada sigue grabándose aunque Android detenga el proceso en segundo plano. Puedes desactivarla en Ajustes ▸ Conexión</item>
     </string-array>
     <string name="whatsnew_251_title">Más tiempo de conservación, grabación estéreo y llamadas Wi-Fi en Samsung</string>
     <string-array name="whatsnew_251_items">

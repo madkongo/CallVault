@@ -133,6 +133,7 @@
     <string name="whatsnew_252_title">Agora também em turco</string>
     <string-array name="whatsnew_252_items">
         <item>Turco adicionado: o CallVault está disponível em turco e as chamadas podem ser transcritas em turco</item>
+        <item>\"Continuar gravando se o serviço auxiliar parar\" agora vem ativada por padrão: a chamada continua sendo gravada mesmo que o Android pare o serviço auxiliar. Você pode desativá-la em Configurações ▸ Conexão</item>
     </string-array>
     <string name="whatsnew_251_title">Guarda por mais tempo, gravação estéreo e chamadas Wi-Fi da Samsung</string>
     <string-array name="whatsnew_251_items">

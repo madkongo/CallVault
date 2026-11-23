@@ -984,8 +984,8 @@
     <string name="wizard_day_thursday">پنجشنبه</string>
     <string name="wizard_day_tuesday">سه‌شنبه</string>
     <string name="wizard_day_wednesday">چهارشنبه</string>
-    <string name="wizard_experimental_line">به‌طور پیش‌فرض خاموش است.</string>
-    <string name="wizard_experimental_subtitle">به‌طور پیش‌فرض خاموش است — می‌توانید بعداً آن را در تنظیمات روشن کنید.</string>
+    <string name="wizard_experimental_line">پیش‌فرض: روشن.</string>
+    <string name="wizard_experimental_subtitle">به‌صورت پیش‌فرض روشن است — بعداً می‌توانید آن را در تنظیمات خاموش کنید.</string>
     <string name="wizard_experimental_title">افزودنی‌های اختیاری</string>
     <string name="wizard_filename_line">انتخاب کنید فایل‌ها چگونه نام بگیرند.</string>
     <string name="wizard_filename_subtitle">انتخاب کنید فایل‌های ضبط‌شده چگونه نام‌گذاری شوند.</string>

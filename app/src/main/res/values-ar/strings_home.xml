@@ -185,6 +185,7 @@
     <string name="whatsnew_252_title">أصبح التطبيق متاحًا بالتركية أيضًا</string>
     <string-array name="whatsnew_252_items">
         <item>أُضيفت التركية: CallVault متاح بالتركية، ويمكن تفريغ المكالمات نصيًا بالتركية</item>
+        <item>«مواصلة التسجيل إذا توقف المساعد» أصبح مفعّلًا افتراضيًا، فتستمر المكالمة في التسجيل إذا أوقف Android المساعد الخلفي. يمكنك إيقافه من الإعدادات ▸ الاتصال</item>
     </string-array>
     <string name="whatsnew_251_title">مدد حفظ أطول، وتسجيل ستيريو، ومكالمات Wi-Fi على سامسونج</string>
     <string-array name="whatsnew_251_items">

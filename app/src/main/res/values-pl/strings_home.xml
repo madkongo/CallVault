@@ -133,6 +133,7 @@
     <string name="whatsnew_252_title">Teraz także po turecku</string>
     <string-array name="whatsnew_252_items">
         <item>Dodano turecki: CallVault jest dostępny po turecku, a rozmowy można transkrybować po turecku</item>
+        <item>Opcja \"Nagrywaj dalej, gdy proces w tle się zatrzyma\" jest teraz domyślnie włączona: rozmowa nagrywa się dalej, nawet gdy Android zatrzyma proces w tle. Możesz ją wyłączyć w Ustawieniach ▸ Łączność</item>
     </string-array>
     <string name="whatsnew_251_title">Dłuższe przechowywanie, nagrywanie stereo i połączenia Wi-Fi na Samsungu</string>
     <string-array name="whatsnew_251_items">

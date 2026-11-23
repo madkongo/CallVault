@@ -895,8 +895,8 @@
     <string name="wizard_day_thursday">Czwartek</string>
     <string name="wizard_day_tuesday">Wtorek</string>
     <string name="wizard_day_wednesday">Środa</string>
-    <string name="wizard_experimental_line">Domyślnie wyłączone.</string>
-    <string name="wizard_experimental_subtitle">Jest domyślnie wyłączona — możesz ją włączyć później w Ustawieniach.</string>
+    <string name="wizard_experimental_line">Domyślnie włączone.</string>
+    <string name="wizard_experimental_subtitle">Jest domyślnie włączona — możesz ją później wyłączyć w Ustawieniach.</string>
     <string name="wizard_experimental_title">Dodatki opcjonalne</string>
     <string name="wizard_filename_line">Wybierz, jak nazywać pliki.</string>
     <string name="wizard_filename_subtitle">Wybierz, jak nazywane są zapisane nagrania.</string>

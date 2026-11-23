@@ -471,8 +471,8 @@
     <string name="wizard_auto_record_nothing_warning">With both phone calls and app calls off, CallVault will not record anything. Turn at least one on unless that is what you want.</string>
     <!-- Wizard: Audio step -->
     <string name="wizard_experimental_title">Optional extras</string>
-    <string name="wizard_experimental_subtitle">It is off by default — you can turn it on later in Settings.</string>
-    <string name="wizard_experimental_line">Off by default.</string>
+    <string name="wizard_experimental_subtitle">It is on by default — you can turn it off later in Settings.</string>
+    <string name="wizard_experimental_line">On by default.</string>
     <string name="wizard_updates_title">Staying up to date</string>
     <string name="wizard_updates_subtitle">CallVault is not on an app store, so it checks GitHub for new versions itself.</string>
     <string name="wizard_updates_line">How CallVault finds new versions.</string>

@@ -418,8 +418,8 @@
     <string name="wizard_auto_record_nothing_warning">Hem telefon aramaları hem uygulama aramaları kapalıyken CallVault hiçbir şey kaydetmez. İstediğiniz bu değilse en az birini açın.</string>
     <!-- Wizard: Audio step -->
     <string name="wizard_experimental_title">İsteğe bağlı ekstralar</string>
-    <string name="wizard_experimental_subtitle">Varsayılan olarak kapalıdır — daha sonra Ayarlar’dan açabilirsiniz.</string>
-    <string name="wizard_experimental_line">Varsayılan olarak kapalı.</string>
+    <string name="wizard_experimental_subtitle">Varsayılan olarak açık — daha sonra Ayarlar\'dan kapatabilirsiniz.</string>
+    <string name="wizard_experimental_line">Varsayılan olarak açık.</string>
     <string name="wizard_updates_title">Güncel kalmak</string>
     <string name="wizard_updates_subtitle">CallVault bir uygulama mağazasında değil, bu yüzden yeni sürümleri GitHub’dan kendisi denetler.</string>
     <string name="wizard_updates_line">CallVault yeni sürümleri nasıl bulur.</string>

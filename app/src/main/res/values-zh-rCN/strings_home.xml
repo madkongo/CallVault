@@ -133,6 +133,7 @@
     <string name="whatsnew_252_title">新增土耳其语</string>
     <string-array name="whatsnew_252_items">
         <item>新增土耳其语：CallVault 支持土耳其语界面，通话也可以用土耳其语转录成文字</item>
+        <item>“后台进程停止时继续录音”现已默认开启：即使 Android 停止后台进程，通话也会继续录音。可在“设置 ▸ 连接”中关闭</item>
     </string-array>
     <string name="whatsnew_251_title">保留更久、立体声录音，以及三星 Wi-Fi 通话</string>
     <string-array name="whatsnew_251_items">

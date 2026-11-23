@@ -142,6 +142,7 @@
     <string name="whatsnew_252_title">এখন তুর্কি ভাষাতেও</string>
     <string-array name="whatsnew_252_items">
         <item>তুর্কি যোগ হয়েছে: CallVault এখন তুর্কি ভাষায় পাওয়া যায়, আর কল তুর্কি ভাষায় ট্রান্সক্রাইব করা যায়</item>
+        <item>\"সহায়ক থামলেও রেকর্ডিং চালু রাখুন\" এখন ডিফল্টভাবে চালু, তাই Android ব্যাকগ্রাউন্ড সহায়ক থামিয়ে দিলেও কল রেকর্ড হতে থাকে। চাইলে সেটিংস ▸ সংযোগ-এ এটি বন্ধ করতে পারেন</item>
     </string-array>
     <string name="whatsnew_251_title">আরও দীর্ঘ সংরক্ষণ, স্টেরিও রেকর্ডিং আর Samsung Wi-Fi Calling</string>
     <string-array name="whatsnew_251_items">

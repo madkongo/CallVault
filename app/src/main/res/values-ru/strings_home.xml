@@ -133,6 +133,7 @@
     <string name="whatsnew_252_title">Теперь и турецкий</string>
     <string-array name="whatsnew_252_items">
         <item>Добавлен турецкий: CallVault доступен на турецком, а звонки можно расшифровывать на турецком</item>
+        <item>Функция \"Продолжать запись при остановке фонового процесса\" теперь включена по умолчанию: звонок продолжает записываться, даже если Android остановит фоновый процесс. Отключить её можно в Настройки ▸ Подключение</item>
     </string-array>
     <string name="whatsnew_251_title">Дольше хранить записи, стереозапись и звонки по Wi-Fi на Samsung</string>
     <string-array name="whatsnew_251_items">
