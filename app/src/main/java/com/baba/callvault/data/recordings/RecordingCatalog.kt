@@ -63,6 +63,8 @@ object RecordingCatalog {
                 lastModified = lastModified.takeIf { it > 0L } ?: existing?.lastModified ?: 0L
             )
             dao.upsert(merged)
+            // An app call: the two halves of one cut by a phone call are joined later, off this path (audit #7).
+            com.baba.callvault.data.merge.AppCallPartsMerge.scheduleIfAppCall(context, displayName)
         }.onFailure { AppLogger.w(TAG, "recordLocal('$displayName') failed: ${it.message}") }.exceptionOrNull()
     }
 
