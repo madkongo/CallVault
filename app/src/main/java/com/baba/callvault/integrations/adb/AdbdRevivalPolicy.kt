@@ -217,8 +217,15 @@ object AdbdCycleGuard {
  */
 object AdbdRevivalPolicy {
 
-    /** Stopped this long with USB debugging reading on: init is not going to restart it (GH89-1, ~48 h on an Honor). */
-    const val STUCK_AFTER_MS = 30_000L
+    /**
+     * Stopped this long with USB debugging reading on: init is not going to restart it (GH89-1, ~48 h on an Honor).
+     * Audit #4: was 30 s, which together with the minute tick put a recovery minutes behind the stop and let a call start
+     * meanwhile go unrecorded. 10 s is still two looks at least [AdbdStoppedTracker.MIN_GAP_MS] apart with the cycle's own
+     * guards (call, connected recorder, back-off) in front of it; init normally restarts adbd within about a second.
+     * 📐 Chosen, not measured. Every early check is logged with its looks, so field reports can show whether init ever
+     * restarted adbd between the first look and this one.
+     */
+    const val STUCK_AFTER_MS = 10_000L
 
     fun decide(
         adbd: AdbdState,

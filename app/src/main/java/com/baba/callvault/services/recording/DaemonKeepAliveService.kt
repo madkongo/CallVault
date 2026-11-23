@@ -37,6 +37,9 @@ import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.AdbdEarlyCheckPolicy
+import com.baba.callvault.integrations.adb.AdbdEarlyCheckTrigger
+import com.baba.callvault.integrations.adb.AdbdState
 import com.baba.callvault.integrations.adb.OfflineRecording
 import com.baba.callvault.integrations.adb.WifiLinkChangeTracker
 import com.baba.callvault.integrations.adb.UsbDebuggingRestorer
@@ -477,9 +480,15 @@ class DaemonKeepAliveService : Service() {
     private val screenReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
             if (!usesAdb()) return
+            if (intent.action == ACTION_USB_STATE) {
+                // Plugging or unplugging, or a USB mode change, is when adbd gets stopped (init.usb.configfs.rc); look at once (audit #4).
+                requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.USB_STATE_CHANGED)
+                return
+            }
             TransportTimeline.event(applicationContext, intent.action?.substringAfterLast('.') ?: "screen")
             timelineSnapshot(isDaemonAlive(), "screen")
             if (intent.action == android.content.Intent.ACTION_SCREEN_ON) {
+                requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.SCREEN_ON)
                 MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.SCREEN_ON)
                 pairingProbe.nudge() // brings a lost-pairing probe forward (review C130); the next tick may run it
             }
@@ -705,6 +714,7 @@ class DaemonKeepAliveService : Service() {
                 approveJoinedWifi,
                 WifiApprovalSpacing.delayMs(SystemClock.elapsedRealtime(), lastApprovalStartedAtMs, WIFI_JOIN_SETTLE_MS),
             )
+            requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.WIFI_JOINED)
             MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.WIFI_JOINED)
             // A recorder that is down (a boot that began before Wi-Fi associated) otherwise waits for the next tick
             // or two to notice (review C48). Asks the ordinary un-forced relaunch, so the throttle, the Wi-Fi and
@@ -827,6 +837,7 @@ class DaemonKeepAliveService : Service() {
                     addAction(android.content.Intent.ACTION_SCREEN_OFF)
                     addAction(android.content.Intent.ACTION_SCREEN_ON)
                     addAction(android.content.Intent.ACTION_USER_PRESENT)
+                    addAction(ACTION_USB_STATE)
                 },
             )
         }.onFailure { AppLogger.w(TAG, "Could not watch the screen: ${it.message}") }.isSuccess
@@ -965,6 +976,45 @@ class DaemonKeepAliveService : Service() {
      * "process gone" signal (linkToDeath only fires on real death). Relaunch immediately, skipping the
      * poll interval AND the debounce. Posted to the handler so we're off the binder thread.
      */
+    private val earlyAdbdGate = AdbdEarlyCheckPolicy.Gate()
+
+    /**
+     * Audit #4: looks at adbd now, off the main thread, instead of at the next minute tick, and asks the guarded revival to
+     * act on what it sees; a first stopped look is confirmed once, [AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS] later. Every look is
+     * logged (the debug log always, the timeline when adbd reads stopped). Never cycles during a call, behind a connected
+     * recorder, or ahead of the back-off: those vetoes live in the revival.
+     */
+    private fun requestEarlyAdbdCheck(trigger: AdbdEarlyCheckTrigger, confirming: Boolean = false) {
+        val prefs = AppPreferences(applicationContext)
+        if (!AdbdEarlyCheckPolicy.shouldRun(
+                usesAdb = usesAdb(),
+                recordingSwitchedOff = prefs.getRecordingState() == RecordingState.STOPPED,
+                recorderAlive = isDaemonAlive(),
+            )
+        ) return
+        // The confirming look is part of an admitted check; only a fresh event goes through the gate.
+        if (!confirming && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) return
+        Thread {
+            runCatching {
+                val state = AdbShell.adbdState()
+                val streak = AdbShell.observeAdbd()
+                val look = "early adbd check (${trigger.label}${if (confirming) ", confirming look" else ""}): adbd=$state, " +
+                    "stoppedChecks=${streak.checks}, stoppedFor=${streak.stoppedForMs}ms"
+                AppLogger.i(TAG, "keep-alive: $look")
+                if (state != AdbdState.STOPPED) return@runCatching
+                TransportTimeline.event(applicationContext, look)
+                val revival = AdbShell.reviveAdbdIfStopped(applicationContext, "early check (${trigger.label})", mayEnable = usesAdb())
+                TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}) revival decision: $revival")
+                if (!confirming && AdbdEarlyCheckPolicy.needsConfirmingLook(state, streak)) {
+                    watchdogHandler.postDelayed(
+                        { requestEarlyAdbdCheck(trigger, confirming = true) },
+                        AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS,
+                    )
+                }
+            }.onFailure { AppLogger.w(TAG, "keep-alive: early adbd check (${trigger.label}) failed: ${it.javaClass.simpleName}: ${it.message}") }
+        }.apply { isDaemon = true; name = "cv-early-adbd-check" }.start()
+    }
+
     private fun onDaemonDiedImmediate() {
         watchdogHandler.post {
             AppLogger.i(TAG, "keep-alive: binder-death signal — ${RecorderLogMarkers.RELAUNCH} immediately")
@@ -978,6 +1028,8 @@ class DaemonKeepAliveService : Service() {
             }
             lastReady = false
             updateNotification(false)
+            // A death with adbd stopped behind it: look now and again shortly, so the revival does not wait for ticks (audit #4).
+            requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.RECORDER_DIED)
             downStreak = DOWN_STREAK_THRESHOLD // death confirmed — no debounce needed
             // Confirmed death (linkToDeath) is authoritative — relaunch NOW, bypassing the throttle.
             // The throttle exists to avoid HAMMERING a failed relaunch, NOT to delay a genuine recovery:
@@ -1455,6 +1507,9 @@ class DaemonKeepAliveService : Service() {
         const val ACTION_VOIP_RECORD_NOW = "com.baba.callvault.VOIP_RECORD_NOW"
 
         /** Stops an app-call recording from its ongoing notification. */
+        /** The system's protected USB-state broadcast; a change of USB mode is what stops adbd on stock Android (audit #4). */
+        private const val ACTION_USB_STATE = "android.hardware.usb.action.USB_STATE"
+
         const val ACTION_VOIP_STOP = "com.baba.callvault.VOIP_STOP"
 
         /** Marks the current moment in an app-call recording, from its ongoing notification. */
