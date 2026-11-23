@@ -284,22 +284,30 @@ class AudioRecordingEngine {
         }
     }.getOrDefault(false)
 
-    /** Moves the staged raw file (and its note) out of the staging folder so nothing publishes or deletes it as a normal call. */
-    private fun keepRawFile() {
-        val staged = stagingFile ?: return
+    /**
+     * Moves the staged raw file (and its note) out of the staging folder so nothing publishes or deletes it as a normal call.
+     * Returns whether it was moved; when it was not (no context, or both the rename and the copy failed) the file is left where
+     * it is, so the caller keeps it registered as live and no sweep or rescue touches it.
+     */
+    private fun keepRawFile(): Boolean {
+        val staged = stagingFile ?: return true
         val ctx = appContext
         stagingFile = null
         pendingFolderUri = null
         pendingFileName = null
         pendingMimeType = null
-        if (ctx == null) { AppLogger.e(TAG, "No context to keep the raw file; it stays at ${staged.path}"); return }
+        if (ctx == null) { AppLogger.e(TAG, "No context to keep the raw file; it stays at ${staged.path}"); return false }
         val target = File(rawKeepDir(ctx), staged.name)
-        val moved = runCatching { staged.renameTo(target) }.getOrDefault(false) ||
-            runCatching { staged.copyTo(target, overwrite = true); staged.delete(); true }.getOrDefault(false)
-        runCatching { StagingNote.fileFor(staged).takeIf { it.exists() }?.let { it.renameTo(StagingNote.fileFor(target)) } }
+        val moved = (rawFileMover ?: ::moveRaw)(staged, target)
+        if (moved) runCatching { StagingNote.fileFor(staged).takeIf { it.exists() }?.let { it.renameTo(StagingNote.fileFor(target)) } }
         AppLogger.e(TAG, "Kept the raw audio of a recording that could not be finished: ${if (moved) target.path else "left at ${staged.path}"}")
-        CallEndLog.record(ctx, "handoff stop: the encoder never finished and its file does not open; the raw audio is kept (${CallEndLog.safeName(staged.name)}), the call is counted as failed")
+        CallEndLog.record(ctx, "handoff stop: the encoder never finished and its file does not open; the raw audio is kept (${CallEndLog.safeName(staged.name)}${if (moved) "" else ", could not be moved, left in place"}), the call is counted as failed")
+        return moved
     }
+
+    private fun moveRaw(from: File, to: File): Boolean =
+        runCatching { from.renameTo(to) }.getOrDefault(false) ||
+            runCatching { from.copyTo(to, overwrite = true); from.delete(); true }.getOrDefault(false)
 
     /** The encoder a release gave up waiting for, until [completeLateFinish] has seen it end. */
     @Volatile private var lateEncoder: Thread? = null
@@ -343,19 +351,30 @@ class AudioRecordingEngine {
         }
         lateEncoder = null
         runCatching { outputPfd?.close() }
-        lateStaging?.let { LiveStagingFiles.release(it) }
-        lateStaging = null
         // A finished encoder wrote its trailer. One that never did may have left a file that does not open: that must not be
         // published as a recording (or counted as one), but it must never be deleted either.
+        // The staged file stays registered as live through the check and the move or publish, so the cut-off rescue cannot
+        // publish a trailer-less file as "cut off" in the window; it is released afterwards, and not at all if the raw file
+        // could not be moved (then no sweep may touch it).
         if (!finished && !(lateFileProbe ?: ::probeLateFile)()) {
-            keepRawFile()
+            val moved = keepRawFile()
+            if (moved) lateStaging?.let { LiveStagingFiles.release(it) }
+            lateStaging = null
             lateOutcome = LateOutcome.FAILED_RAW_KEPT
             return false
         }
         finalizeStagingIfNeeded()
+        lateStaging?.let { LiveStagingFiles.release(it) }
+        lateStaging = null
         lateOutcome = LateOutcome.PUBLISHED
         return finished
     }
+
+    internal fun setStagingFileForTest(f: File?) { stagingFile = f }
+    internal fun setAppContextForTest(c: Context) { appContext = c.applicationContext }
+
+    /** Moves the raw file out of staging; tests replace it. */
+    internal var rawFileMover: ((File, File) -> Boolean)? = null
 
     /** Test hook: pretends the handoff established. */
     internal fun setHandoffRecordingForTest(value: Boolean) { handoffRecordingFlag.set(value) }

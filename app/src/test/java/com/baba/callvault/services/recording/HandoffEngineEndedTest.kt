@@ -194,4 +194,54 @@ class HandoffEngineEndedTest {
         assertTrue(engine.completeLateFinish(waitMs = 5_000))
         assertEquals(AudioRecordingEngine.LateOutcome.PUBLISHED, engine.lateOutcome)
     }
+
+    @Test
+    fun `the staged file stays registered as live until it has been checked and moved or published`() {
+        val staged = java.io.File.createTempFile("rec_stage_", ".tmp")
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = liveEngine()
+        engine.setStagingFileForTest(staged)
+        val encoder = Thread { latch.await() }.apply { isDaemon = true; start() }
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.begin(
+            com.baba.callvault.services.recording.handoff.HandoffReceiver.Target(java.io.FileDescriptor(), "audio/mp4a-latm", 0, 64_000, true),
+        )
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.setEncodeThreadForTest(encoder)
+        engine.handoffStopJoinMs = 20
+        engine.release()
+        var liveDuringProbe: Boolean? = null
+        engine.lateFileProbe = { liveDuringProbe = com.baba.callvault.system.storage.LiveStagingFiles.isLive(staged); true }
+
+        engine.completeLateFinish(waitMs = 50)
+        latch.countDown()
+
+        assertEquals("the rescue must not see it while it is checked", true, liveDuringProbe)
+        assertFalse("and it is released afterwards", com.baba.callvault.system.storage.LiveStagingFiles.isLive(staged))
+        staged.delete()
+    }
+
+    @Test
+    fun `when the raw file cannot be moved it stays registered as live so no sweep touches it`() {
+        val staged = java.io.File.createTempFile("rec_stage_", ".tmp")
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = liveEngine()
+        engine.setStagingFileForTest(staged)
+        engine.setAppContextForTest(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val encoder = Thread { latch.await() }.apply { isDaemon = true; start() }
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.begin(
+            com.baba.callvault.services.recording.handoff.HandoffReceiver.Target(java.io.FileDescriptor(), "audio/mp4a-latm", 0, 64_000, true),
+        )
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.setEncodeThreadForTest(encoder)
+        engine.handoffStopJoinMs = 20
+        engine.release()
+        engine.lateFileProbe = { false }
+        engine.rawFileMover = { _, _ -> false }
+
+        engine.completeLateFinish(waitMs = 50)
+        latch.countDown()
+
+        assertEquals(AudioRecordingEngine.LateOutcome.FAILED_RAW_KEPT, engine.lateOutcome)
+        assertTrue("never left for a sweep", com.baba.callvault.system.storage.LiveStagingFiles.isLive(staged))
+        com.baba.callvault.system.storage.LiveStagingFiles.release(staged)
+        staged.delete()
+    }
 }
