@@ -664,7 +664,7 @@ internal class VoipCaptureSession(
     /**
      * Review N30: after a re-take, asks Android (on its own thread, never the capture's) whether the CALLING app's
      * capture is now silenced, i.e. whether we just muted the user to the other side. The answer is always logged as
-     * evidence; it changes behaviour only on positive evidence ([MicYield.decideOnEvidence]). One check at a time; any failure
+     * evidence; it changes nothing (the yield is off: it would end the whole capture, see [MicYield.YIELD_ENABLED]). One check at a time; any failure
      * is logged and leaves the re-take behaviour as it was.
      */
     private fun checkCallAppAfterRetake(retakeNumber: Int) {
@@ -679,7 +679,8 @@ internal class VoipCaptureSession(
                 }
                 val uid = callAppUid
                 val dump = if (uid == VoipAppIdentity.UID_UNKNOWN) null else VoipAppIdentity.readAudioDump()
-                val state = dump?.let { MicYield.callAppState(it, uid, android.os.Process.myUid()) }
+                val ourSession = nearSlot.current?.audioSessionId ?: MicYield.NO_SESSION
+                val state = dump?.let { MicYield.callAppState(it, uid, ourSession) }
                 val checkMs = (System.nanoTime() - begun) / 1_000_000L
                 if (state == null) {
                     val key = "unknown uid=${uid != VoipAppIdentity.UID_UNKNOWN} dump=${dump != null}"
@@ -688,11 +689,17 @@ internal class VoipCaptureSession(
                 }
                 val key = "${state.pack} src=${state.source} silenced=${state.silenced}"
                 if (contentionBudget.stateChanged(key)) AppLogger.i(TAG, "VoIP mic contention check after re-take #$retakeNumber: $key, ${checkMs}ms")
-                // Yield only on positive evidence for THIS call (audit #2): its silenced event came after our own start.
-                val action = if (MicYield.decide(state.silenced) == MicYield.Action.YIELD) MicYield.Action.YIELD else MicYield.decideOnEvidence(state)
-                if (state.silenced && (contentionEvidence.isEmpty() || action == MicYield.Action.YIELD)) {
+                // The yield is off (see MicYield.YIELD_ENABLED): this only measures. The evidence is logged once per call.
+                val action = MicYield.decide(state.silenced)
+                if (state.silenced && contentionEvidence.isEmpty()) {
+                    // Ordered after our own start: ask again 1-2 s later, the same capture must still be silenced.
+                    val confirmed = if (MicYield.isPositiveEvidence(state)) {
+                        Thread.sleep(CONTENTION_CONFIRM_MS)
+                        val again = VoipAppIdentity.readAudioDump()?.let { MicYield.callAppState(it, uid, ourSession) }
+                        MicYield.confirmed(state, again)
+                    } else null
                     val at = (System.nanoTime() - startedNanos) / 1_000_000L
-                    contentionEvidence = MicYield.evidenceLine(state, at, retakeNumber, checkMs, action)
+                    contentionEvidence = MicYield.evidenceLine(state, at, retakeNumber, checkMs, action, confirmed)
                     AppLogger.w(TAG, contentionEvidence)
                     contentionBudget.evidenceRecorded()
                 }
@@ -874,6 +881,9 @@ internal class VoipCaptureSession(
 
         /** Time for Android to update the call app's silenced flag after our re-take, before it is read (N30). */
         private const val CONTENTION_SETTLE_MS = 400L
+
+        /** The second dump that must still show the same capture silenced (1-2 s later). */
+        private const val CONTENTION_CONFIRM_MS = 1_500L
 
         private const val TAG = "CV:VoipCapture"
         private const val SAMPLE_RATE = VoipAudioPolicy.SAMPLE_RATE
