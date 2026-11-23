@@ -215,13 +215,25 @@ class NearCaptureTest {
     }
 
     @Test
-    fun `a mute pressed during the call is the user's and the call app is never even asked`() {
+    fun `a mute pressed during the call is the user's, never re-taken, and the case that could be stale is logged`() {
         val rec = start(); muteState = false
         muteWatch.sample(0)                    // the capture's own start sample, as in the session
         chunk(rec, 100, allZero = false)
         muteState = true; callAppLive = true
         assertEquals(0, feedZero(rec, 2_000, 300).count { it.kind == NearCapture.Kind.RETOOK })
-        assertEquals(0, callAppLiveReads)
+        val diag = muteWatch.diagnostics(0)
+        assertTrue(diag, diag.contains("mute began during the call"))
+        assertTrue(diag, diag.contains("call app capturing"))
+    }
+
+    @Test
+    fun `the mid-call case is logged once however long the mute lasts`() {
+        val rec = start(); muteState = false
+        muteWatch.sample(0)
+        chunk(rec, 100, allZero = false)
+        muteState = true; callAppLive = true
+        feedZero(rec, 2_000, 600)
+        assertEquals(1, muteWatch.diagnostics(0).lines().count { it.contains("mute began during the call") })
     }
 
     @Test
