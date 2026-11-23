@@ -22,6 +22,7 @@ import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
@@ -118,8 +119,9 @@ object DeviceFolderRescan {
             // Rows that have no fingerprint yet get one in the background, for the next rename.
             FingerprintBackfill.schedule(context, delayMinutes = 0L)
             val fingerprintOf = { file: Listed -> FileFingerprint.of(context, file.uri.toUri(), file.sizeBytes, file.lastModified) }
+            val catalog = RecordingCatalog.all(context)
             val plan = plan(
-                prefs.getStorageTarget(), audio, listedNames(context, folder), RecordingCatalog.all(context),
+                prefs.getStorageTarget(), audio, listedNames(context, folder), catalog,
                 inFolder, System.currentTimeMillis(), fingerprintOf,
             )
             val gone = plan.forgetCandidates.filter { isGone(context, it.toUri()) }.toSet()
@@ -142,7 +144,11 @@ object DeviceFolderRescan {
             // Only the catalog row is forgotten: a rescan never deletes a transcript, note, summary or tag (data goes on a
             // user's delete only). A forgotten call's data stays, and a later rename or restore finds it again.
             val forgotten = gone - relinked - heldBack
-            forgotten.forEach { RecordingCatalog.removeCopyByUri(context, it.toUri(), cascade = false) }
+            forgetRows(context, catalog, forgotten)
+            // A new file that looks like a call forgotten earlier (this scan or before): offered, attached only on a tap.
+            val addedNow = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo }
+            val offers = ForgottenMatcher.match(ForgottenRecordings.all(context), addedNow.filter { System.currentTimeMillis() - it.lastModified > SETTLE_MS }, fingerprintOf)
+            if (offers.isNotEmpty()) ForgottenAttachNotifier.offer(context, offers)
             plan.ambiguousUris.forEach {
                 journal(context, "A missing copy matches more than one new file; kept listed, nothing forgotten: ${it.substringAfterLast('/')}")
             }
@@ -162,6 +168,19 @@ object DeviceFolderRescan {
     private fun journal(context: Context, line: String) {
         AppLogger.i(TAG, line)
         DriveCopyJournal.record(context, "folder rescan: $line")
+    }
+
+    /**
+     * Forgets the catalog rows of the device copies at [uris] (proven gone). Their transcript, summary, notes and tags are
+     * NOT deleted and NOT left under the old name: they are set aside under a key of their own ([ForgottenRecordings]), so a
+     * new file that reuses the name never shows or counts another call's data.
+     */
+    internal suspend fun forgetRows(context: Context, catalog: List<RecordingEntry>, uris: Set<String>) {
+        val byUri = catalog.filter { it.localUri != null }.associateBy { it.localUri!! }
+        uris.forEach { uri ->
+            byUri[uri]?.let { ForgottenRecordings.park(context, it) }
+            RecordingCatalog.removeCopyByUri(context, uri.toUri(), cascade = false)
+        }
     }
 
     enum class RenameResult { RELINKED, NOT_LINKED, DEFERRED }
@@ -191,7 +210,7 @@ object DeviceFolderRescan {
             journal(context, "The data of a renamed recording could not be moved; nothing re-linked: '$shownFrom'")
             return RenameResult.NOT_LINKED
         }
-        val moved = runCatching {
+        val moved = runCatchingSuspend {
             catalogRename(context, from, to, rename.to.uri.toUri(), rename.to.sizeBytes, rename.to.lastModified)
         }.getOrDefault(false)
         if (!moved) {
@@ -200,11 +219,11 @@ object DeviceFolderRescan {
             return RenameResult.NOT_LINKED
         }
         // What else is keyed by the name. Each is best effort and logged; the call itself is already re-linked.
-        runCatching { RecordingDatabase.get(context).mergePartDao().renamePart(from, to) }
+        runCatchingSuspend { RecordingDatabase.get(context).mergePartDao().renamePart(from, to) }
             .onFailure { AppLogger.w(TAG, "Could not re-key a renamed part in its merge manifest: ${it.message}") }
         runCatching { TranscriptionScheduler.renameParked(context, from, to) }
             .onFailure { AppLogger.w(TAG, "Could not re-key a parked transcription run: ${it.message}") }
-        val sidecars = runCatching { RecordingSidecars.renameFor(context, from, to) }.getOrDefault(0)
+        val sidecars = runCatchingSuspend { RecordingSidecars.renameFor(context, from, to) }.getOrDefault(0)
         journal(context, "Re-linked a renamed recording: '$shownFrom' is now '${to.take(LOG_NAME_CHARS)}' ($sidecars sidecar(s) renamed)")
         return RenameResult.RELINKED
     }

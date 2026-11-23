@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">Zmienione nazwy nagrań</string>
+    <string name="forgotten_attach_title">To wygląda na Twoje nagranie ze zmienioną nazwą</string>
+    <string name="forgotten_attach_text">Dołączyć jego transkrypcję i notatki do pliku?</string>
+    <string name="forgotten_attach_action">Dołącz</string>
+</resources>

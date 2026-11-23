@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">已重命名的录音</string>
+    <string name="forgotten_attach_title">这看起来是你重命名过的录音</string>
+    <string name="forgotten_attach_text">要把它的转写和笔记附加到改名后的文件吗？</string>
+    <string name="forgotten_attach_action">附加</string>
+</resources>

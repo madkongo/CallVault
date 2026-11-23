@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">Bản ghi đã đổi tên</string>
+    <string name="forgotten_attach_title">Có vẻ đây là bản ghi bạn đã đổi tên</string>
+    <string name="forgotten_attach_text">Đính kèm bản chép lời và ghi chú vào tệp đã đổi tên?</string>
+    <string name="forgotten_attach_action">Đính kèm</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">Registrazioni rinominate</string>
+    <string name="forgotten_attach_title">Sembra la tua registrazione rinominata</string>
+    <string name="forgotten_attach_text">Allegare la sua trascrizione e le note al file rinominato?</string>
+    <string name="forgotten_attach_action">Allega</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">Grabaciones renombradas</string>
+    <string name="forgotten_attach_title">Parece su grabación con otro nombre</string>
+    <string name="forgotten_attach_text">¿Adjuntar su transcripción y notas al archivo renombrado?</string>
+    <string name="forgotten_attach_action">Adjuntar</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">নাম বদলানো রেকর্ডিং</string>
+    <string name="forgotten_attach_title">এটি আপনার নাম বদলানো রেকর্ডিং বলে মনে হচ্ছে</string>
+    <string name="forgotten_attach_text">এর ট্রান্সক্রিপ্ট ও নোট নাম বদলানো ফাইলে যুক্ত করবেন?</string>
+    <string name="forgotten_attach_action">যুক্ত করুন</string>
+</resources>

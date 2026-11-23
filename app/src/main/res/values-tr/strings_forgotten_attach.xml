@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">Yeniden adlandırılan kayıtlar</string>
+    <string name="forgotten_attach_title">Bu, yeniden adlandırdığınız kayda benziyor</string>
+    <string name="forgotten_attach_text">Dökümü ve notları yeniden adlandırılan dosyaya eklensin mi?</string>
+    <string name="forgotten_attach_action">Ekle</string>
+</resources>
