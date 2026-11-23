@@ -32,6 +32,7 @@ object CrashTraceStore {
     private const val DIR = "crash_traces"
     private const val MAX_BYTES = 48 * 1024
     private const val KEEP = 4
+    private const val READ_LIMIT_CHARS = 256 * 1024
 
     /** Copies traces of crash exits not yet kept. Blocking file work: call off the main thread. */
     fun saveNew(context: Context) {
@@ -43,18 +44,24 @@ object CrashTraceStore {
                 .forEach { info ->
                     val file = File(dir, "native_${info.timestamp}.txt")
                     if (file.exists()) return@forEach
-                    val text = runCatching { info.traceInputStream?.use { it.bufferedReader().readText().take(MAX_BYTES) } }
-                        .getOrNull()
+                    // Header and backtrace only (no registers, memory, open files or log lines: those can hold names and
+                    // numbers), read with a bound, and written under a temporary name then renamed so a kill mid-write
+                    // leaves no half file that looks kept.
+                    val text = runCatching { info.traceInputStream?.use { CrashTraceFilter.readBounded(it, READ_LIMIT_CHARS) } }
+                        .getOrNull()?.let { CrashTraceFilter.headerAndBacktrace(it) }?.take(MAX_BYTES)
                     // Written even when empty, with the reason, so a missing trace is a fact in the report
                     // rather than a question, and the same exit is not re-read at every start.
                     val body = text?.takeIf { it.isNotBlank() }
                         ?: "(Android kept no trace for this exit; description=\"${info.description}\")"
-                    file.writeText(
+                    val tmp = File(dir, file.name + ".tmp")
+                    tmp.writeText(
                         "pid=${info.pid} process=${info.processName} importance=${info.importance} " +
                             "status=${info.status} description=\"${info.description}\"\n$body"
                     )
+                    if (!tmp.renameTo(file)) { runCatching { tmp.delete() }; return@forEach }
                     AppLogger.w(TAG, "Saved the native-crash trace of ${info.processName} (${body.length} chars) for the debug report")
                 }
+            dir.listFiles()?.filter { it.name.endsWith(".tmp") }?.forEach { runCatching { it.delete() } }
             dir.listFiles()?.sortedByDescending { it.name }?.drop(KEEP)?.forEach { runCatching { it.delete() } }
         }.onFailure { AppLogger.w(TAG, "Could not save crash traces: ${it.message}") }
     }

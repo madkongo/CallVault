@@ -278,4 +278,12 @@ class CutOffRescueTest {
         assertFalse(CutOffRescuePolicy.shouldBackOff(now - CutOffRescuePolicy.BUSY_BACKOFF_AFTER_MS + 1, now))
         assertTrue(CutOffRescuePolicy.shouldBackOff(now - CutOffRescuePolicy.BUSY_BACKOFF_AFTER_MS, now))
     }
+
+    @Test
+    fun `a staged file that is gone is forgotten by the gate so a new file under its name is described again`() {
+        val gate = CutOffRescuePolicy.StagedLineGate()
+        assertTrue(gate.shouldLog("a.ogg", 10L))
+        gate.retain(setOf("b.ogg"))
+        assertTrue(gate.shouldLog("a.ogg", 10L))
+    }
 }

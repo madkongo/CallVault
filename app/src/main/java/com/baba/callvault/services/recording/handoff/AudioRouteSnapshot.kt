@@ -41,10 +41,8 @@ object AudioRouteSnapshot {
     private fun devices(am: AudioManager, flag: Int): String =
         am.getDevices(flag).map(::deviceLabel).distinct().joinToString(",")
 
-    private fun deviceLabel(d: AudioDeviceInfo): String {
-        val name = d.productName?.toString()?.take(24)?.takeIf { it.isNotBlank() }
-        return typeName(d.type) + (name?.let { "($it)" } ?: "")
-    }
+    /** The device TYPE only: a Bluetooth product name is the owner's own device name (a person's name, often) and stays out of reports. */
+    private fun deviceLabel(d: AudioDeviceInfo): String = typeName(d.type)
 
     private fun field(read: () -> Any?): String = try {
         read().toString()

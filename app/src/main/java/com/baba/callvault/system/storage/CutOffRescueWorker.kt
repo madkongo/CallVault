@@ -86,6 +86,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         }
         val callActive = isCallActive()
         val sweepNow = System.currentTimeMillis()
+        stagedLines.retain(staged.map { it.name }.toSet())
         staged.forEach { file ->
             if (stagedLines.shouldLog(file.name, file.length())) {
                 CallEndLog.record(

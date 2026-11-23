@@ -123,7 +123,8 @@ class CallVaultApplication : Application() {
         // The same housekeeping thread keeps the tombstone of a native crash for the debug report (BabApps item 104): file
         // work too, and one thread fewer than a thread of its own (the threading ratchet allows none new here).
         Thread {
-            com.baba.callvault.system.updates.UpdateManager.pruneStaleDownloads(applicationContext)
+            runCatching { com.baba.callvault.system.updates.UpdateManager.pruneStaleDownloads(applicationContext) }
+                .onFailure { AppLogger.w(TAG, "Could not prune stale update downloads: ${it.message}") }
             runCatching { com.baba.callvault.system.health.CrashTraceStore.saveNew(applicationContext) }
                 .onFailure { AppLogger.w(TAG, "Could not keep the native crash trace: ${it.message}") }
         }.apply { isDaemon = true; name = "cv-update-cache-prune" }.start()

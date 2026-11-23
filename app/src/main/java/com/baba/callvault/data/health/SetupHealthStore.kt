@@ -146,7 +146,8 @@ class SetupHealthStore(context: Context) {
         savedMillis: Long = 0L,
     ) {
         if (callEndedAt != null) observeCall(callEndedAt)
-        prefs.edit {
+        // commit(), not apply(): the facts of a cut-off call must survive the process dying right after (the worker is off the main thread).
+        prefs.edit(commit = true) {
             if (callStartedAt != null && prefs.getLong(KEY_GAP_AT, 0L) == callStartedAt) {
                 remove(KEY_GAP_AT); remove(KEY_GAP_LABEL)
             }

@@ -740,7 +740,7 @@ object HandoffReceiver {
                 }
                 if (!relayDone) {
                     AppLogger.e(T, "the channel conversion did not finish; the recording ends here")
-                    endForGoodUnlessCallOver(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
+                    endCaptureAndRelease(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                     return
                 }
                 // A segment that ran healthily gives its rebuilds back (review C116); a drain that threw has no numbers.
@@ -765,10 +765,9 @@ object HandoffReceiver {
                     // part of the app carried on saying "recording" — the notification, the service, the
                     // engine — for the rest of the call. That is how a 710-second call came back as 1.06
                     // seconds with nothing amiss on screen.
-                    endForGoodUnlessCallOver(exit.label, outcome, rearms, session)
-                    // Stop, close and collect the last invalidated track now, before the pipe is closed and the encoder
+                    // Stop, close and collect the last invalidated track, before the pipe is closed and the encoder
                     // finishes; left to the end of the call it was torn down late and unsafely (BabApps item 104).
-                    releaseLastTrack(session)
+                    endCaptureAndRelease(exit.label, outcome, rearms, session)
                     return
                 }
                 // A stop that landed while we were between drains: not a failure, just the end.
@@ -777,11 +776,13 @@ object HandoffReceiver {
                     return
                 }
 
+                // Pause only inside a burst; the first rebuild after a healthy segment is immediate (review M4).
+                val pauseMs = HandoffEarlyEnd.backoffBeforeRebuildMs(rearms, s.elapsedMs)
                 rearms++
-                AppLogger.w(T, "rebuilding the capture, attempt $rearms/$MAX_REARMS after ${HandoffEarlyEnd.REARM_BACKOFF_MS}ms (call is still up)")
+                AppLogger.w(T, "rebuilding the capture, attempt $rearms/$MAX_REARMS after ${pauseMs}ms (call is still up)")
                 // Let the audio route that invalidated the capture settle before asking for the next one: four
                 // rebuilds in one second were all spent before it had (BabApps item 104).
-                if (!pauseBeforeRebuild(flag)) {
+                if (!pauseBeforeRebuild(flag, session, pauseMs)) {
                     AppLogger.i(T, "stop requested during back-off — ending normally")
                     return
                 }
@@ -803,8 +804,7 @@ object HandoffReceiver {
                 }
                 if (next == null) {
                     AppLogger.e(T, "capture rebuild failed — the recording ends here")
-                    endForGoodUnlessCallOver(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
-                    releaseLastTrack(session)
+                    endCaptureAndRelease(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                     return
                 }
                 // Let go of the dead track only once its replacement is in hand, so a failed rebuild does
@@ -842,8 +842,7 @@ object HandoffReceiver {
                 if (geometry.channels != targetChannels || geometry.sampleRate != firstGeometry.sampleRate) {
                     segment = ConvertedSegment.open(writeFd, geometry.channels, targetChannels, geometry.sampleRate, firstGeometry.sampleRate)
                     if (segment == null) {
-                        endForGoodUnlessCallOver(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
-                        releaseLastTrack(session)
+                        endCaptureAndRelease(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms, session)
                         return
                     }
                     AppLogger.w(T, "capture rebuilt as ${geometry.channels} ch / ${geometry.sampleRate} Hz, not $targetChannels ch / ${firstGeometry.sampleRate} Hz: converting it so the recording keeps its shape and speed")
@@ -893,7 +892,7 @@ object HandoffReceiver {
      * left for [releaseRefs] at the end of the call, which stops again harmlessly. Also writes the always-on line.
      */
     private fun endHeldTrackNow(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int): String {
-        val binder = held
+        val binder = held ?: endingTrack
         val accepted = binder?.let { HeldRecordControl.stop(it) }
         if (binder != null) {
             AppLogger.i(T, "recording ended early: held track stop() accepted=$accepted (finishes the mic app-op)")
@@ -906,33 +905,59 @@ object HandoffReceiver {
         return line
     }
 
+    /** The track and ring a drain is leaving behind when no replacement follows (BabApps item 104). */
+    internal class LeftoverTrack(val track: IBinder?, val map: AutoCloseable?)
+
+    /** The leftover being ended right now by the drain thread, so [endHeldTrackNow] can still stop it after the refs were taken. */
+    @Volatile private var endingTrack: IBinder? = null
+
     /**
-     * Stops and releases the track the drain is leaving behind when no replacement follows, the same three steps the
-     * successful rebuild does for the old one: stop (finishes the mic app-op), close the cblk, and collect the proxy.
-     * The references are taken under [stateLock] and only while [session] is still the current recording, so a call that
-     * began meanwhile keeps its own capture; taking them first makes the later [releaseRefs] of [stop] find nothing left.
-     * Logs the outcome (BabApps item 104: both field crashes came under a second after the give-up).
+     * Takes the references of the track the drain is leaving behind, under [stateLock] and only while [session] is still
+     * the current recording (a call that began meanwhile keeps its own capture; null then). Taken BEFORE the call-end
+     * settle wait, so a new call beginning during it cannot leave the old track uncollected (review L2); taking them
+     * first also makes the later [releaseRefs] of [stop] find nothing left.
      */
-    private fun releaseLastTrack(session: Long) {
-        val track: IBinder?
-        val map: AutoCloseable?
-        synchronized(stateLock) {
-            if (session != sessionId) return
-            track = held
-            map = cblk
-            held = null
-            cblk = null
-        }
+    internal fun takeLeftoverTrack(session: Long): LeftoverTrack? = synchronized(stateLock) {
+        if (session != sessionId) return@synchronized null
+        LeftoverTrack(held, cblk).also { held = null; cblk = null }
+    }
+
+    /**
+     * Stops, closes and collects what [takeLeftoverTrack] took: the same three steps the successful rebuild does for the
+     * old track (stop finishes the mic app-op, close the cblk, collect the proxy). The outcome goes to the always-on
+     * timeline (review L1): both field crashes (BabApps item 104) came under a second after the give-up.
+     */
+    internal fun releaseLeftoverTrack(left: LeftoverTrack?) {
+        if (left == null) return
         val outcome = LastTrackRelease.run(
-            track = track,
-            map = map,
+            track = left.track,
+            map = left.map,
             stop = { HeldRecordControl.stop(it) },
             closeMap = { it.close() },
             collect = { forceReleaseCaptureInput(java.lang.ref.WeakReference(it)) },
         )
         // The collection runs on its own thread and logs whether the proxy really went; this line only says what was done here.
-        AppLogger.i(T, "last invalidated track: $outcome (finishes the mic app-op)")
+        val line = "last invalidated track: $outcome (finishes the mic app-op)"
+        AppLogger.i(T, line)
+        runCatching { onEvent?.invoke(line) }
     }
+
+    /**
+     * The terminal end of a drain while the call may still be up: take the leftover refs first, report the early end
+     * (which may wait for the call-end verdict), and release the leftover whatever the verdict was.
+     */
+    private fun endCaptureAndRelease(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int, session: Long) {
+        val left = takeLeftoverTrack(session)
+        endingTrack = left?.track
+        try {
+            endForGoodUnlessCallOver(exitLabel, outcome, rearms, session)
+        } finally {
+            endingTrack = null
+            releaseLeftoverTrack(left)
+        }
+    }
+
+    internal fun setOnEventForTest(listener: ((String) -> Unit)?) { onEvent = listener }
 
     private fun reportInvalidationRoute(segmentMs: Long) {
         val route = routeDescriber?.let { runCatching(it).getOrElse { e -> "route unreadable: ${e.message}" } } ?: "route not available"
@@ -945,19 +970,20 @@ object HandoffReceiver {
      * The pause before a rebuild. Waits [HandoffEarlyEnd.REARM_BACKOFF_MS] in short steps and stops early on the stop flag;
      * false when a stop landed (nothing is rebuilt, the normal end follows).
      */
-    private fun pauseBeforeRebuild(flag: ByteBuffer): Boolean {
+    private fun pauseBeforeRebuild(flag: ByteBuffer, session: Long, pauseMs: Long): Boolean {
+        fun stopped() = flag.getInt(0) != 0 || isStoppingFor(session)
         var waited = 0L
-        while (waited < HandoffEarlyEnd.REARM_BACKOFF_MS) {
-            if (flag.getInt(0) != 0) return false
+        while (waited < pauseMs) {
+            if (stopped()) return false
             try {
                 Thread.sleep(REARM_BACKOFF_STEP_MS)
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
-                return flag.getInt(0) == 0
+                return !stopped()
             }
             waited += REARM_BACKOFF_STEP_MS
         }
-        return flag.getInt(0) == 0
+        return !stopped()
     }
 
     /** Asks the daemon for a replacement capture and waits for it to be pushed back. */

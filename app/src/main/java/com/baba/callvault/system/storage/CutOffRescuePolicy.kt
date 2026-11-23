@@ -145,6 +145,9 @@ object CutOffRescuePolicy {
     class StagedLineGate {
         private val lastSize = java.util.concurrent.ConcurrentHashMap<String, Long>()
         fun shouldLog(name: String, bytes: Long): Boolean = lastSize.put(name, bytes) != bytes
+
+        /** Forgets files that are no longer staged, so the gate stays as small as the staging folder. */
+        fun retain(present: Set<String>) { lastSize.keys.retainAll(present) }
     }
 
     /** "0:03", "12:07", "1:02:09": the length of the saved part, in digits so it needs no translation. */

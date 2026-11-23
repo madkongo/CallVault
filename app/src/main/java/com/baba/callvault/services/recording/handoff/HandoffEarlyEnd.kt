@@ -52,6 +52,15 @@ object HandoffEarlyEnd {
     /** The pause before each rebuild, so the audio route that invalidated the capture can settle. */
     const val REARM_BACKOFF_MS = 400L
 
+    /**
+     * The pause before a rebuild: only inside a burst (review M4). The first rebuild after a healthy segment (the
+     * rebuilds given back, a segment that ran at least [HEALTHY_SEGMENT_MS]) is immediate, so an ordinary route change
+     * costs no audio; a rebuild that follows another one, or a capture that died quickly, waits [REARM_BACKOFF_MS] so
+     * the route that invalidated it can settle. [rearmsSoFar] is the count after [rearmsAfterSegment].
+     */
+    fun backoffBeforeRebuildMs(rearmsSoFar: Int, segmentMs: Long): Long =
+        if (rearmsSoFar > 0 || segmentMs < HEALTHY_SEGMENT_MS) REARM_BACKOFF_MS else 0L
+
     /** A segment that ran at least this long before dying counts as healthy; see [rearmsAfterSegment]. */
     const val HEALTHY_SEGMENT_MS = 30_000L
 
