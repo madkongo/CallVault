@@ -71,7 +71,7 @@ class RefusalCaptureTest {
         assertTrue(!svc.contains("wirelessDebuggingRefusedSince"))
         assertTrue(svc.contains("RefusalCapture.around("))
         assertTrue(src("integrations/adb/AdbShell.kt").contains("RefusalCapture.note()"))
-        assertTrue(src("services/boot/BootAlertPolicy.kt").contains("AtomicReference"))
+        assertTrue(src("services/boot/BootAlertPolicy.kt").contains("AtomicLong"))
         assertTrue(src("services/boot/AdbConnectionService.kt").contains("shizukuMode ="))
     }
 }

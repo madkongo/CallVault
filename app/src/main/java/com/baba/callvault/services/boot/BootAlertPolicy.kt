@@ -45,23 +45,25 @@ object BootAlertPolicy {
  * the keep-alive's own recorder-down alert (RecorderDownAlertPolicy) is the backstop if the process is restarted.
  */
 class DeferredBootAlert {
-    private val bootAt = java.util.concurrent.atomic.AtomicReference<Long?>(null)
+    private val bootAt = java.util.concurrent.atomic.AtomicLong(NONE)
 
     fun defer(bootCompletedAtMs: Long) { bootAt.set(bootCompletedAtMs) }
 
-    val isDeferred: Boolean get() = bootAt.get() != null
+    val isDeferred: Boolean get() = bootAt.get() != NONE
 
-    fun cancel() { bootAt.set(null) }
+    fun cancel() { bootAt.set(NONE) }
 
     /** One keep-alive tick: true when the held-back alert is now due and should be posted (once, even if two ticks race). */
     fun dueOnTick(recorderAlive: Boolean, nowMs: Long): Boolean {
-        val at = bootAt.get() ?: return false
-        if (recorderAlive) { bootAt.compareAndSet(at, null); return false }
+        val at = bootAt.get()
+        if (at == NONE) return false
+        if (recorderAlive) { bootAt.compareAndSet(at, NONE); return false }
         if (nowMs - at < BootAlertPolicy.BOOT_GRACE_MS) return false
-        return bootAt.compareAndSet(at, null)
+        return bootAt.compareAndSet(at, NONE)
     }
 
     companion object {
+        private const val NONE = Long.MIN_VALUE
         val shared = DeferredBootAlert()
     }
 }
