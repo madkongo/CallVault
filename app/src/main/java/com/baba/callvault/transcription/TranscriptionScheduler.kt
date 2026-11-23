@@ -360,6 +360,14 @@ object TranscriptionScheduler {
         return requeued
     }
 
+    /** A recording renamed outside the app: its parked run (if any) now names the new file (C100). */
+    internal fun renameParked(context: Context, from: String, to: String) {
+        val old = TranscriptionParking.all(context).firstOrNull { it.displayName == from } ?: return
+        TranscriptionParking.clear(context, old.key)
+        runCatching { WorkManager.getInstance(context).cancelUniqueWork(PARKED_WORK_PREFIX + old.key) }
+        parkForMobileData(context, old.copy(displayName = to))
+    }
+
     /** [releaseParkedNow] on the IO dispatcher, for the settings switch. */
     suspend fun releaseParked(context: Context) {
         val app = context.applicationContext

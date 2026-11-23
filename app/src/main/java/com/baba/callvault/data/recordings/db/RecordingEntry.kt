@@ -47,5 +47,7 @@ data class RecordingEntry(
     val localSizeBytes: Long? = null,
     val driveSizeBytes: Long? = null,
     val lastModified: Long = 0L,
-    val durationSeconds: Long? = null
+    val durationSeconds: Long? = null,
+    /** [FileFingerprint.encode] of the device copy, or null until it has been read (C100). */
+    val fingerprint: String? = null,
 )

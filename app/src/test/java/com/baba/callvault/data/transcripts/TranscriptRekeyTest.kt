@@ -103,7 +103,7 @@ class TranscriptRekeyTest {
     }
 
     @Test
-    fun `a catalog row keeps its Drive copy and moves to the new name, without a cascade`() = runBlocking {
+    fun `a catalog row moves to the new name WITHOUT its Drive proof, and without a cascade`() = runBlocking {
         val from = "rekey-cat-old.ogg"
         val to = "rekey-cat-new.ogg"
         RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L)
@@ -116,7 +116,46 @@ class TranscriptRekeyTest {
         assertTrue(moved)
         assertNull("the old row is gone", rows[from])
         assertEquals("content://dev/$to", rows[to]?.localUri)
-        assertEquals("content://drive/1", rows[to]?.driveUri)
+        // The Drive copy is proof for the OLD file only: carried over, a wrong pair would let retention delete the new
+        // file's only copy on the old one's proof. The sweep proves the copy again under the new name.
+        assertNull(rows[to]?.driveUri)
+        assertNull(rows[to]?.driveSizeBytes)
         assertNotNull("and the transcript was not cascaded away", TranscriptDatabase.get(context).transcriptDao().observe(from).first())
+    }
+
+    @Test
+    fun `forgetting a copy in a rescan keeps the transcript, note and tags`() = runBlocking {
+        val name = "rekey-forget.ogg"
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
+        seed(name)
+
+        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri(), cascade = false)
+
+        assertNull("the row is gone", RecordingCatalog.all(context).firstOrNull { it.displayName == name })
+        val db = TranscriptDatabase.get(context)
+        assertNotNull(db.transcriptDao().observe(name).first())
+        assertEquals("ring back Friday", db.noteDao().note(name)?.text)
+        assertEquals(listOf("work"), db.tagDao().tagsFor(name))
+    }
+
+    @Test
+    fun `a user delete still removes everything`() = runBlocking {
+        val name = "rekey-userdelete.ogg"
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
+        seed(name)
+
+        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri())
+
+        assertNull(TranscriptDatabase.get(context).transcriptDao().observe(name).first())
+    }
+
+    @Test
+    fun `a renamed hidden merge part keeps its place in the manifest`() = runBlocking {
+        val db = com.baba.callvault.data.recordings.db.RecordingDatabase.get(context)
+        db.mergePartDao().insertAll(listOf(com.baba.callvault.data.recordings.db.MergePartEntry("m.ogg", 0, "part-old.ogg", 0, 1, 0L, 1L, 0L, 0L, 0L)))
+
+        db.mergePartDao().renamePart("part-old.ogg", "part-new.ogg")
+
+        assertEquals("part-new.ogg", db.mergePartDao().partsOf("m.ogg").single().partName)
     }
 }

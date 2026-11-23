@@ -76,4 +76,8 @@ interface MergePartDao {
     /** A merged recording renamed outside the app keeps its un-merge manifest under the new name (C100). */
     @Query("UPDATE merge_parts SET mergedName = :to WHERE mergedName = :from")
     suspend fun renameMerged(from: String, to: String)
+
+    /** A part renamed outside the app stays in its merged recording's manifest under the new name (C100). */
+    @Query("UPDATE merge_parts SET partName = :to WHERE partName = :from")
+    suspend fun renamePart(from: String, to: String)
 }

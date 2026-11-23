@@ -60,11 +60,16 @@ object RecordingCatalog {
             val merged = (existing ?: RecordingEntry(displayName)).copy(
                 localUri = localUri.toString(),
                 localSizeBytes = sizeBytes.takeIf { it > 0L },
-                lastModified = lastModified.takeIf { it > 0L } ?: existing?.lastModified ?: 0L
+                lastModified = lastModified.takeIf { it > 0L } ?: existing?.lastModified ?: 0L,
+                // The fingerprint describes one file: kept only while it is still that file.
+                fingerprint = existing?.fingerprint?.takeIf {
+                    existing.localUri == localUri.toString() && existing.localSizeBytes == sizeBytes.takeIf { s -> s > 0L }
+                },
             )
             dao.upsert(merged)
             // An app call: the two halves of one cut by a phone call are joined later, off this path (audit #7).
             com.baba.callvault.data.merge.AppCallPartsMerge.scheduleIfAppCall(context, displayName)
+            FingerprintBackfill.schedule(context)
         }.onFailure { AppLogger.w(TAG, "recordLocal('$displayName') failed: ${it.message}") }.exceptionOrNull()
     }
 
@@ -88,8 +93,11 @@ object RecordingCatalog {
                         displayName = to,
                         localUri = localUri.toString(),
                         localSizeBytes = sizeBytes.takeIf { it > 0L } ?: old.localSizeBytes,
-                        driveUri = old.driveUri ?: target?.driveUri,
-                        driveSizeBytes = if (old.driveUri != null) old.driveSizeBytes else target?.driveSizeBytes,
+                        // Not the old row's Drive copy: that proves the OLD file reached Drive, and carried onto the new
+                        // name a wrong pair would let retention delete the new file's only copy on it. The sweep proves
+                        // the copy again under the new name. Only what the new name already had of its own stays.
+                        driveUri = target?.driveUri,
+                        driveSizeBytes = target?.driveSizeBytes,
                         lastModified = lastModified.takeIf { it > 0L } ?: old.lastModified,
                     )
                 )
@@ -279,9 +287,10 @@ object RecordingCatalog {
      * Clears the single copy whose content URI is [uri] (device or Drive) from its row, then drops the
      * row if no copy remains. Mirrors a per-copy delete of a BOTH recording.
      *
+     * @param cascade false forgets the catalog row only and keeps the transcript, summary, notes and tags (the rescan).
      * @return the recording's name when this call took its LAST copy (so its sidecars can follow, C41), else null.
      */
-    suspend fun removeCopyByUri(context: Context, uri: Uri): String? {
+    suspend fun removeCopyByUri(context: Context, uri: Uri, cascade: Boolean = true): String? {
         // Names whose last copy this call removes. Captured before deleteEmpty(), which is a bulk
         // delete and so cannot report what it dropped — and the transcript cascade needs to know.
         // This is the path the retention sweep takes (it deletes per copy, not by name).
@@ -300,7 +309,8 @@ object RecordingCatalog {
             dao.deleteEmpty()
         }.onFailure { AppLogger.w(TAG, "removeCopyByUri($uri) failed: ${it.message}") }
 
-        TranscriptCascade.deleteFor(context, orphaned)
+        // A rescan forgets the row only (cascade = false): data is deleted on a user's delete, never on a guess.
+        if (cascade) TranscriptCascade.deleteFor(context, orphaned)
         return orphaned.firstOrNull()
     }
 

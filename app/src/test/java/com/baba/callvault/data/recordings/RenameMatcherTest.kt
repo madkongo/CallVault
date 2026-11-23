@@ -14,82 +14,98 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** C100: which missing device copy is really a file that was renamed in the folder. */
+/** C100: a missing device copy is a renamed file only when its stored fingerprint matches a new file. */
 class RenameMatcherTest {
 
-    private fun gone(name: String, size: Long?, mtime: Long = 5L) = Gone(name, "content://dev/$name", size, mtime)
-    private fun listed(name: String, size: Long, mtime: Long = 5L) = Listed(name, "content://dev/$name", size, mtime)
+    private fun fp(hash: String, size: Long = 900L, mtime: Long = 5_000L) = FileFingerprint(size, mtime, hash)
+    private fun gone(name: String, fingerprint: FileFingerprint?, size: Long? = 900L) = Gone(name, "content://dev/$name", size, 5_000L, fingerprint)
+    private fun listed(name: String, size: Long = 900L, mtime: Long = 5_000L) = Listed(name, "content://dev/$name", size, mtime)
+
+    private fun pair(gones: List<Gone>, added: List<Listed>, prints: Map<String, FileFingerprint>) =
+        RenameMatcher.pair(gones, added) { prints[it.name] }
 
     @Test
-    fun `a missing file and a new file of the same size are one renamed file`() {
-        val result = RenameMatcher.pair(
-            listOf(gone("20261106_101010_in_0501.ogg", 900L)),
-            listOf(listed("Dana call.ogg", 900L)),
-        )
+    fun `a matching fingerprint is a rename`() {
+        val result = pair(listOf(gone("a.ogg", fp("h1"))), listOf(listed("Dana.ogg")), mapOf("Dana.ogg" to fp("h1")))
 
-        assertEquals(listOf("20261106_101010_in_0501.ogg" to "Dana call.ogg"), result.renames.map { it.from.displayName to it.to.name })
+        assertEquals(listOf("a.ogg" to "Dana.ogg"), result.renames.map { it.from.displayName to it.to.name })
         assertTrue(result.ambiguous.isEmpty())
     }
 
     @Test
-    fun `a different size is not a rename`() {
-        val result = RenameMatcher.pair(listOf(gone("a.ogg", 900L)), listOf(listed("b.ogg", 901L)))
-
+    fun `the same size without a fingerprint on the old row is never a rename`() {
+        val result = pair(listOf(gone("a.ogg", null)), listOf(listed("b.ogg")), mapOf("b.ogg" to fp("h1")))
         assertTrue(result.renames.isEmpty())
-        assertTrue("a genuine delete stays a delete", result.ambiguous.isEmpty())
     }
 
     @Test
-    fun `an unknown size never pairs`() {
-        assertTrue(RenameMatcher.pair(listOf(gone("a.ogg", null)), listOf(listed("b.ogg", 0L))).renames.isEmpty())
-        assertTrue(RenameMatcher.pair(listOf(gone("a.ogg", 0L)), listOf(listed("b.ogg", 0L))).renames.isEmpty())
+    fun `the same size without a fingerprint on the new file is never a rename`() {
+        val result = pair(listOf(gone("a.ogg", fp("h1"))), listOf(listed("b.ogg")), emptyMap())
+        assertTrue(result.renames.isEmpty())
+    }
+
+    @Test
+    fun `a different fingerprint is another file, even of the same size and time`() {
+        val result = pair(listOf(gone("a.ogg", fp("h1"))), listOf(listed("b.ogg")), mapOf("b.ogg" to fp("h2")))
+        assertTrue(result.renames.isEmpty())
+        assertTrue(result.ambiguous.isEmpty())
+    }
+
+    @Test
+    fun `a modification time more than two seconds away is another file`() {
+        val result = pair(
+            listOf(gone("a.ogg", fp("h1", mtime = 5_000L))),
+            listOf(listed("b.ogg", mtime = 9_000L)),
+            mapOf("b.ogg" to fp("h1", mtime = 9_000L)),
+        )
+        assertTrue(result.renames.isEmpty())
     }
 
     @Test
     fun `another container is not a rename`() {
-        assertTrue(RenameMatcher.pair(listOf(gone("a.ogg", 900L)), listOf(listed("a.m4a", 900L))).renames.isEmpty())
+        val result = pair(listOf(gone("a.ogg", fp("h1"))), listOf(listed("a.m4a")), mapOf("a.m4a" to fp("h1")))
+        assertTrue(result.renames.isEmpty())
     }
 
     @Test
-    fun `two missing files of one size and one new file pair with neither`() {
-        val result = RenameMatcher.pair(
-            listOf(gone("a.ogg", 900L, mtime = 5L), gone("b.ogg", 900L, mtime = 5L)),
-            listOf(listed("c.ogg", 900L, mtime = 5L)),
+    fun `two identical new files make the match ambiguous, and neither is linked`() {
+        val result = pair(
+            listOf(gone("a.ogg", fp("h1"))),
+            listOf(listed("x.ogg"), listOf(listed("y.ogg")).single()),
+            mapOf("x.ogg" to fp("h1"), "y.ogg" to fp("h1")),
         )
-
-        assertTrue("it would put one call's notes on another", result.renames.isEmpty())
-        assertEquals("and neither is forgotten", setOf("a.ogg", "b.ogg"), result.ambiguous.map { it.displayName }.toSet())
+        assertTrue(result.renames.isEmpty())
+        assertEquals(listOf("a.ogg"), result.ambiguous.map { it.displayName })
     }
 
     @Test
-    fun `two same-size pairs are told apart by the modification time`() {
-        val result = RenameMatcher.pair(
-            listOf(gone("a.ogg", 900L, mtime = 1L), gone("b.ogg", 900L, mtime = 2L)),
-            listOf(listed("x.ogg", 900L, mtime = 2L), listed("y.ogg", 900L, mtime = 1L)),
+    fun `two missing identical files and one new file link to neither`() {
+        val result = pair(
+            listOf(gone("a.ogg", fp("h1")), gone("b.ogg", fp("h1"))),
+            listOf(listed("c.ogg")),
+            mapOf("c.ogg" to fp("h1")),
         )
+        assertTrue(result.renames.isEmpty())
+        assertEquals(setOf("a.ogg", "b.ogg"), result.ambiguous.map { it.displayName }.toSet())
+    }
 
+    @Test
+    fun `two renames at once are each matched by their own bytes`() {
+        val result = pair(
+            listOf(gone("a.ogg", fp("h1")), gone("b.ogg", fp("h2"))),
+            listOf(listed("x.ogg"), listed("y.ogg")),
+            mapOf("x.ogg" to fp("h2"), "y.ogg" to fp("h1")),
+        )
         assertEquals(setOf("a.ogg" to "y.ogg", "b.ogg" to "x.ogg"), result.renames.map { it.from.displayName to it.to.name }.toSet())
-        assertTrue(result.ambiguous.isEmpty())
     }
 
     @Test
-    fun `two same-size pairs are told apart by the name when the times agree`() {
-        val result = RenameMatcher.pair(
-            listOf(gone("20261106_101010_in_0501.ogg", 900L), gone("20261107_090000_out_0502.ogg", 900L)),
-            listOf(listed("20261107_090000_out_0502 Sam.ogg", 900L), listed("20261106_101010_in_0501 Dana.ogg", 900L)),
-        )
-
-        assertEquals(
-            setOf(
-                "20261106_101010_in_0501.ogg" to "20261106_101010_in_0501 Dana.ogg",
-                "20261107_090000_out_0502.ogg" to "20261107_090000_out_0502 Sam.ogg",
-            ),
-            result.renames.map { it.from.displayName to it.to.name }.toSet(),
-        )
-    }
-
-    @Test
-    fun `nothing missing means nothing to pair`() {
-        assertTrue(RenameMatcher.pair(emptyList(), listOf(listed("a.ogg", 1L))).renames.isEmpty())
+    fun `fingerprints are only computed for files of the right size`() {
+        val asked = mutableListOf<String>()
+        RenameMatcher.pair(listOf(gone("a.ogg", fp("h1"))), listOf(listed("same.ogg"), listed("other.ogg", size = 1L))) {
+            asked += it.name
+            null
+        }
+        assertEquals(listOf("same.ogg"), asked)
     }
 }

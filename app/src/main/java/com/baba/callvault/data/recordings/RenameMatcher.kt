@@ -13,63 +13,52 @@ import com.baba.callvault.data.recordings.DeviceFolderRescan.Listed
 /**
  * Which missing device copy is really a file that was renamed in the folder (C100).
  *
- * A file manager's rename looks, to a rescan, like a delete plus a new file, and forgetting the "deleted" row wipes
- * the call's transcript, note, star and tags. The old file is gone, so its bytes cannot be compared; what the catalog
- * remembered of it can: its size, its container and (loosely) its time and name. A pair is made only when it is the
- * ONLY plausible one, both ways. Anything doubtful is returned as [Result.ambiguous] and is neither renamed nor
- * forgotten: a call kept listed for one more refresh costs nothing, a note put on the wrong call or a transcript
- * thrown away cannot be undone.
+ * A file manager's rename looks, to a rescan, like a delete plus a new file. The old file is gone, so its bytes cannot
+ * be read; the catalog remembers its [FileFingerprint] (size, modification time, hash of the first and last 64 KB), taken
+ * while it was there. A pair is made only when that fingerprint matches a new file and no other new file matches it,
+ * both ways. No fingerprint on either side means no pair, never a guess from the size. Two identical candidates are
+ * returned as [Result.ambiguous] and are neither renamed nor forgotten.
  *
  * Pure, so every rule is tested.
  */
 object RenameMatcher {
 
     /** A device copy the catalog holds that the folder no longer lists, as the catalog last knew it. */
-    data class Gone(val displayName: String, val uri: String, val sizeBytes: Long?, val lastModified: Long)
+    data class Gone(
+        val displayName: String,
+        val uri: String,
+        val sizeBytes: Long?,
+        val lastModified: Long,
+        val fingerprint: FileFingerprint?,
+    )
 
     data class Rename(val from: Gone, val to: Listed)
 
     /** [renames] are safe to apply; [ambiguous] have a candidate but no unique one and must be left as they are. */
     data class Result(val renames: List<Rename>, val ambiguous: List<Gone>)
 
-    /** Shortest name stem that may count as "the same name" when one contains the other. */
-    private const val MIN_RELATED_STEM = 8
+    fun pair(gone: List<Gone>, added: List<Listed>, fingerprintOf: (Listed) -> FileFingerprint?): Result {
+        val prints = HashMap<String, FileFingerprint?>()
+        fun printOf(file: Listed): FileFingerprint? = prints.getOrPut(file.uri) { fingerprintOf(file) }
 
-    fun pair(gone: List<Gone>, added: List<Listed>): Result {
-        val picks = LinkedHashMap<Gone, List<Listed>>()
+        val hits = LinkedHashMap<Gone, List<Listed>>()
         for (g in gone) {
+            val old = g.fingerprint ?: continue
             val size = g.sizeBytes?.takeIf { it > 0L } ?: continue
-            val candidates = added.filter { it.sizeBytes == size && extensionOf(it.name) == extensionOf(g.displayName) }
-            if (candidates.isNotEmpty()) picks[g] = narrow(g, candidates)
+            val sameSize = added.filter { it.sizeBytes == size && extensionOf(it.name) == extensionOf(g.displayName) }
+            val same = sameSize.filter { file -> printOf(file)?.let { FileFingerprint.isSameFile(old, it) } == true }
+            if (same.isNotEmpty()) hits[g] = same
         }
-        // A new file wanted by two missing ones belongs to neither for certain.
-        val wantedBy = picks.values.filter { it.size == 1 }.groupingBy { it.single() }.eachCount()
+        // A new file that two missing ones both match belongs to neither for certain.
+        val wantedBy = hits.values.filter { it.size == 1 }.groupingBy { it.single() }.eachCount()
         val renames = mutableListOf<Rename>()
         val ambiguous = mutableListOf<Gone>()
-        for ((g, chosen) in picks) {
-            val only = chosen.singleOrNull()
+        for ((g, matched) in hits) {
+            val only = matched.singleOrNull()
             if (only != null && wantedBy[only] == 1) renames += Rename(g, only) else ambiguous += g
         }
         return Result(renames, ambiguous)
     }
 
-    /** Several same-size candidates: the modification time (a rename keeps it), then the name, may single one out. */
-    private fun narrow(g: Gone, candidates: List<Listed>): List<Listed> {
-        if (candidates.size == 1) return candidates
-        val sameTime = candidates.filter { g.lastModified > 0L && it.lastModified == g.lastModified }
-        if (sameTime.size == 1) return sameTime
-        val sameName = (sameTime.ifEmpty { candidates }).filter { stemsRelated(g.displayName, it.name) }
-        return if (sameName.size == 1) sameName else candidates
-    }
-
     private fun extensionOf(name: String): String = name.substringAfterLast('.', "").lowercase()
-
-    private fun stemOf(name: String): String = name.substringBeforeLast('.', name).lowercase()
-
-    private fun stemsRelated(a: String, b: String): Boolean {
-        val x = stemOf(a)
-        val y = stemOf(b)
-        val (short, long) = if (x.length <= y.length) x to y else y to x
-        return short.length >= MIN_RELATED_STEM && long.contains(short)
-    }
 }

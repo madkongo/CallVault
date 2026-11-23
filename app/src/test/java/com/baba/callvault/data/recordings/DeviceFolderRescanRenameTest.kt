@@ -21,18 +21,28 @@ class DeviceFolderRescanRenameTest {
     private val old = "20261106_101010.123+0200_in_0501234567.ogg"
     private val renamed = "Dana.ogg"
     private val now = 10_000_000L
+    private val print = FileFingerprint(900L, 1L, "h1")
 
-    private fun entry(name: String, size: Long?) = RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = size, lastModified = 1L)
-    private fun listed(name: String, size: Long) = Listed(name, "content://dev/$name", size, 1L)
+    private fun entry(name: String, size: Long?, fingerprint: FileFingerprint? = print) =
+        RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = size, lastModified = 1L, fingerprint = fingerprint?.encode())
+    private fun listed(name: String, size: Long, mtime: Long = 1L) = Listed(name, "content://dev/$name", size, mtime)
 
-    private fun plan(audio: List<Listed>, names: Set<String>?, catalog: List<RecordingEntry>) =
-        DeviceFolderRescan.plan(StorageTarget.LOCAL, audio, names, catalog, { true }, now)
+    private fun plan(audio: List<Listed>, names: Set<String>?, catalog: List<RecordingEntry>, prints: Map<String, FileFingerprint> = emptyMap()) =
+        DeviceFolderRescan.plan(StorageTarget.LOCAL, audio, names, catalog, { true }, now) { prints[it.name] }
 
     @Test
-    fun `a file renamed in the folder is planned as a rename, not an add plus a forget`() {
-        val plan = plan(listOf(listed(renamed, 900L)), setOf(renamed), listOf(entry(old, 900L)))
+    fun `a file renamed in the folder is planned as a rename when the bytes match`() {
+        val plan = plan(listOf(listed(renamed, 900L)), setOf(renamed), listOf(entry(old, 900L)), mapOf(renamed to print))
 
         assertEquals(listOf(old to renamed), plan.renames.map { it.from.displayName to it.to.name })
+    }
+
+    @Test
+    fun `without a fingerprint on the old row the missing copy is only a candidate to forget`() {
+        val plan = plan(listOf(listed(renamed, 900L)), setOf(renamed), listOf(entry(old, 900L, fingerprint = null)), mapOf(renamed to print))
+
+        assertTrue(plan.renames.isEmpty())
+        assertEquals(listOf("content://dev/$old"), plan.forgetCandidates)
     }
 
     @Test
@@ -46,12 +56,21 @@ class DeviceFolderRescanRenameTest {
     @Test
     fun `an ambiguous match is kept out of the forget list`() {
         val plan = plan(
-            listOf(listed("x.ogg", 900L)),
-            setOf("x.ogg"),
-            listOf(entry("a.ogg", 900L), entry("b.ogg", 900L)),
+            listOf(listed("x.ogg", 900L), listed("y.ogg", 900L)),
+            setOf("x.ogg", "y.ogg"),
+            listOf(entry(old, 900L)),
+            mapOf("x.ogg" to print, "y.ogg" to print),
         )
 
         assertTrue(plan.renames.isEmpty())
         assertTrue("never forgotten on a guess", plan.forgetCandidates.isEmpty())
+    }
+
+    @Test
+    fun `a new file that is still settling is not matched`() {
+        val fresh = listed(renamed, 900L, mtime = now - 30_000L)
+        val plan = plan(listOf(fresh), setOf(renamed), listOf(entry(old, 900L)), mapOf(renamed to print.copy(modifiedMs = fresh.lastModified)))
+
+        assertTrue(plan.renames.isEmpty())
     }
 }
