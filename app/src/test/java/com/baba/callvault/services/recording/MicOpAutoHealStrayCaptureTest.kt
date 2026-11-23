@@ -96,7 +96,8 @@ class MicOpAutoHealStrayCaptureTest {
         assertTrue(log, log.contains("mic heal:") && log.contains("0 recorder microphone op(s)"))
         assertTrue(log, log.contains("registered capture(s) in the recorder: 1"))
         assertTrue(log, log.contains("app handoff proxy held=false"))
-        assertTrue(log, log.contains("the microphone indicator is clear"))
+        assertTrue(log, log.contains("captures released (RELEASE_IN_PLACE)"))
+        assertFalse("no op was running, so the indicator is not what was cleared: $log", log.contains("the microphone indicator is clear"))
     }
 
     @Test
@@ -106,7 +107,7 @@ class MicOpAutoHealStrayCaptureTest {
         MicOpAutoHeal.checkAndHeal(context, "the test call")
 
         verify(exactly = 1) { service.releaseStrayCaptures() }
-        assertTrue(log(), log().contains("the microphone indicator is clear"))
+        assertTrue(log(), log().contains("captures released (RELEASE_IN_PLACE)"))
     }
 
     @Test
@@ -161,14 +162,39 @@ class MicOpAutoHealStrayCaptureTest {
     }
 
     @Test
-    fun a_release_that_fails_reuses_the_existing_failure_and_names_it() {
+    fun a_release_that_fails_never_replaces_the_recorder_and_says_so_without_the_indicator_text() {
+        registry = 1
+        releaseWorks = false
+
+        repeat(3) { MicOpAutoHeal.checkAndHeal(context, "call end ${it + 1}") }
+
+        verify(exactly = 3) { service.releaseStrayCaptures() }
+        verify(exactly = 0) { service.respawnSuccessor(any(), any()) }
+        val log = log()
+        assertTrue(log, log.contains("could not release a leftover microphone capture"))
+        assertTrue(log, log.contains("the captures could not be released"))
+        assertFalse(log, log.contains("The microphone indicator is still on"))
+        assertFalse(log, log.contains("respawn"))
+    }
+
+    @Test
+    fun a_failed_stray_release_keeps_the_check_pending_for_the_next_trigger() {
         registry = 1
         releaseWorks = false
 
         MicOpAutoHeal.checkAndHeal(context, "the test call")
 
-        verify(exactly = 1) { service.releaseStrayCaptures() }
-        assertTrue(log(), log().contains("the microphone indicator could not be cleared"))
-        assertTrue(log(), log().contains("did not start"))
+        assertTrue(log(), log().contains("keeping the check pending"))
+    }
+
+    @Test
+    fun a_failed_stray_release_does_not_touch_the_problem_the_user_is_shown() {
+        registry = 1
+        releaseWorks = false
+        com.baba.callvault.data.AppPreferences(context).setMicHealProblem("OTHER_SHELL_PROCESS:1")
+
+        MicOpAutoHeal.checkAndHeal(context, "the test call")
+
+        org.junit.Assert.assertEquals("OTHER_SHELL_PROCESS:1", com.baba.callvault.data.AppPreferences(context).getMicHealProblem())
     }
 }

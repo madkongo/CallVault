@@ -29,6 +29,29 @@ class RespawnBackoff {
         delayMs = if (cleared) BASE_MS else (delayMs * 2).coerceAtMost(CAP_MS)
     }
 
+    /**
+     * The wait as text that survives a process restart: the wall-clock time it ends and the next delay. The monotonic clock
+     * [noteAttempt] uses restarts with the process (and with the phone), so the wall clock carries it. Null before any attempt.
+     */
+    @Synchronized
+    fun export(nowMs: Long, wallNowMs: Long): String? =
+        blockedUntilMs?.let { "${wallNowMs + (it - nowMs)}:$delayMs" }
+
+    /**
+     * Takes back what [export] wrote. Garbage is ignored; a wait longer than [CAP_MS] (a clock set far back) is cut to it, so a
+     * stored value can never block the respawn for good.
+     */
+    @Synchronized
+    fun restoreFrom(text: String?, nowMs: Long, wallNowMs: Long) {
+        val parts = text?.split(":") ?: return
+        if (parts.size != 2) return
+        val untilWall = parts[0].toLongOrNull() ?: return
+        val delay = parts[1].toLongOrNull()?.coerceIn(BASE_MS, CAP_MS) ?: return
+        val remaining = (untilWall - wallNowMs).coerceIn(0L, CAP_MS)
+        blockedUntilMs = nowMs + remaining
+        delayMs = delay
+    }
+
     companion object {
         const val BASE_MS = 10 * 60_000L
         const val CAP_MS = 2 * 60 * 60_000L

@@ -73,6 +73,9 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
     private var attempted = false
     private var appSide: String? = null
 
+    /** A run for a leftover capture that no microphone op backs: it goes no further than the in-place release (BabApps #414). */
+    private var strayOnly = false
+
     /** Before step A and before the respawn: the app's own reference keeps the native track alive however the recorder's side is released. */
     private fun releaseAppSide(): Boolean {
         val out = runCatching { ports.releaseAppSide() }.getOrElse { AppSideOutcome("app side release failed: ${it.javaClass.simpleName}: ${it.message}", true) }
@@ -80,7 +83,13 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
         return out.captureStillRunning
     }
 
-    fun run(shizuku: Boolean, canRelaunch: Boolean, respawnBlockedForMs: Long = 0L): HealResult {
+    /**
+     * [strayOnly]: no microphone op is running, only a leftover capture is held. Then nothing past [Step.RELEASE_IN_PLACE] (and the
+     * app-side release before it) is ever tried: no respawn, no Shizuku replace, since no op backs the stray and replacing a
+     * process at every call end is the churn that has cost calls. What remains is reported as [FailureKind.STRAYS_REMAIN].
+     */
+    fun run(shizuku: Boolean, canRelaunch: Boolean, respawnBlockedForMs: Long = 0L, strayOnly: Boolean = false): HealResult {
+        this.strayOnly = strayOnly
         val tried = mutableSetOf<Step>()
         var cause: StuckCause? = null
         var report: StrayReleaseReport? = null
@@ -98,6 +107,10 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
             }
             val step = MicOpHealPolicy.nextStep(shizuku, tried, cause, respawnAvailable, canRelaunch)
             ports.log("next step: $step")
+            if (strayOnly && step != Step.RELEASE_IN_PLACE) {
+                ports.log("the leftover capture survived the in-place release; not replacing any process for it")
+                return failed(FailureKind.STRAYS_REMAIN, "${ports.strayHeld()} still held after the release", replaced)
+            }
             if (step == Step.GIVE_UP) return giveUp(shizuku, canRelaunch, tried, cause, report, respawnAvailable, replaced, lastDetail)
             tried += step
             if ((step == Step.RELEASE_IN_PLACE || step == Step.SELF_RESPAWN) && releaseAppSide()) {
@@ -178,6 +191,13 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
         return others.joinToString { "pid ${it.pid ?: "unknown"} (audio session ${it.sessionId})" }
     }
 
-    private fun failed(kind: FailureKind, detail: String, replaced: Boolean): HealResult =
+    private fun failed(requested: FailureKind, requestedDetail: String, replaced: Boolean): HealResult {
+        // A stray-only run never speaks of the microphone indicator: whatever stopped it is a leftover capture that could not be freed.
+        val kind = if (strayOnly) FailureKind.STRAYS_REMAIN else requested
+        val detail = if (strayOnly && requested != FailureKind.STRAYS_REMAIN) "${requested.name.lowercase()}: $requestedDetail" else requestedDetail
+        return build(kind, detail, replaced)
+    }
+
+    private fun build(kind: FailureKind, detail: String, replaced: Boolean): HealResult =
         HealResult(HealResult.Outcome.FAILED, failure = kind, message = MicOpHealPolicy.userMessage(kind, detail), replacedProcess = replaced, respawnAttempted = attempted, appSideReleased = appSide)
 }

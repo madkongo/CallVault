@@ -60,9 +60,34 @@ object MicOpAutoHeal {
     @Volatile
     private var respawnBackoff = RespawnBackoff()
 
+    /** Whether [respawnBackoff] was filled from the stored wait yet: the in-memory one starts empty at every process start. */
+    @Volatile
+    private var backoffRestored = false
+
+    private const val BACKOFF_PREFS = "mic_heal_backoff"
+    private const val BACKOFF_KEY = "respawn"
+
+    /**
+     * The respawn wait is kept across process restarts (commit, off the main thread: this runs on the heal's own thread): a phone
+     * that kills the app often must not start a respawn after every restart. Wall clock, since the monotonic one restarts.
+     */
+    private fun restoreBackoff(context: Context) {
+        if (backoffRestored) return
+        backoffRestored = true
+        val stored = runCatching { context.getSharedPreferences(BACKOFF_PREFS, Context.MODE_PRIVATE).getString(BACKOFF_KEY, null) }.getOrNull()
+        respawnBackoff.restoreFrom(stored, SystemClock.elapsedRealtime(), System.currentTimeMillis())
+    }
+
+    private fun persistBackoff(context: Context) {
+        val text = respawnBackoff.export(SystemClock.elapsedRealtime(), System.currentTimeMillis()) ?: return
+        runCatching { context.getSharedPreferences(BACKOFF_PREFS, Context.MODE_PRIVATE).edit().putString(BACKOFF_KEY, text).commit() }
+            .onFailure { record(context, "could not save the respawn wait: ${it.javaClass.simpleName}: ${it.message}") }
+    }
+
     /** This object is process-wide state; a test starts from a clean one. */
     internal fun resetForTest() {
         respawnBackoff = RespawnBackoff()
+        backoffRestored = false
         lastHealAtMs = null
         pending.clear()
     }
@@ -151,16 +176,22 @@ object MicOpAutoHeal {
             record(context, "microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])")
         }
 
+        restoreBackoff(context)
+        val strayOnly = decision == Decision.RELEASE_STRAY
         val result = MicOpHealRunner(RealPorts(context, shizuku)).run(
-            shizuku, canRelaunch, respawnBlockedForMs = respawnBackoff.remainingMs(SystemClock.elapsedRealtime()),
+            shizuku, canRelaunch, respawnBlockedForMs = respawnBackoff.remainingMs(SystemClock.elapsedRealtime()), strayOnly = strayOnly,
         )
-        if (result.respawnAttempted) respawnBackoff.noteAttempt(SystemClock.elapsedRealtime(), cleared = result.outcome == HealResult.Outcome.CLEARED)
+        if (result.respawnAttempted) {
+            respawnBackoff.noteAttempt(SystemClock.elapsedRealtime(), cleared = result.outcome == HealResult.Outcome.CLEARED)
+            persistBackoff(context)
+        }
         if (result.replacedProcess) lastHealAtMs = SystemClock.elapsedRealtime()
         when (result.outcome) {
             HealResult.Outcome.CLEARED -> {
                 pending.clear()
                 settle(context, null)
-                record(context, "the microphone indicator is clear (${result.clearedBy})")
+                // With no op running there was no indicator to clear: say what was done, not more.
+                record(context, if (strayOnly) "captures released (${result.clearedBy})" else "the microphone indicator is clear (${result.clearedBy})")
             }
             HealResult.Outcome.CALL_STARTED -> {
                 pending.clear()
@@ -168,7 +199,7 @@ object MicOpAutoHeal {
             }
             HealResult.Outcome.FAILED -> {
                 settle(context, result.failure)
-                record(context, "the microphone indicator could not be cleared: ${result.message}")
+                record(context, if (strayOnly) "the captures could not be released: ${result.message}" else "the microphone indicator could not be cleared: ${result.message}")
                 if (result.failure != null && MicOpHealPolicy.staysPending(result.failure)) {
                     pending.set(what)
                     record(context, "keeping the check pending: it runs again when Wi-Fi joins, Wireless debugging goes on, or the screen comes on")

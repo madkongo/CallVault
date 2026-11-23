@@ -28,6 +28,8 @@ object MicHealProblem {
         failure == null -> State.NONE
         // Nothing was learned: the attempt was held off, or the recorder was busy. Keep what is stored.
         failure == FailureKind.RESPAWN_BACKING_OFF || failure == FailureKind.RECORDER_BUSY -> prev
+        // A leftover capture no microphone op backs says nothing about the indicator: never replace what the user is shown.
+        failure == FailureKind.STRAYS_REMAIN -> prev
         failure == FailureKind.SUCCESSOR_DID_NOT_START && prev.kind == failure -> State(failure, prev.streak + 1)
         else -> State(failure, 1)
     }

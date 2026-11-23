@@ -281,4 +281,59 @@ class MicOpHealRunnerTest {
         assertEquals(HealResult.Outcome.CALL_STARTED, r.outcome)
         assertEquals(emptyList<String>(), steps(p))
     }
+
+    // Review of BabApps #414: a stray no op backs never ends a process.
+
+    private fun strayRun(p: Ports, shizuku: Boolean) = MicOpHealRunner(p).run(shizuku = shizuku, canRelaunch = shizuku, strayOnly = true)
+
+    @Test
+    fun a_stray_that_survives_the_release_does_not_respawn_the_standalone_recorder() {
+        val p = Ports().apply { cleared = true; strays = 1 }
+        val r = strayRun(p, shizuku = false)
+        assertEquals(HealResult.Outcome.FAILED, r.outcome)
+        assertEquals(FailureKind.STRAYS_REMAIN, r.failure)
+        assertFalse(r.replacedProcess)
+        assertFalse(r.respawnAttempted)
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
+    fun a_stray_that_survives_the_release_does_not_replace_the_shizuku_user_service() {
+        val p = Ports().apply { cleared = true; strays = 1 }
+        val r = strayRun(p, shizuku = true)
+        assertEquals(FailureKind.STRAYS_REMAIN, r.failure)
+        assertFalse(r.replacedProcess)
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
+    fun a_stray_that_persists_across_three_call_ends_is_never_replaced() {
+        val p = Ports().apply { cleared = true; strays = 1 }
+        repeat(3) { assertEquals(FailureKind.STRAYS_REMAIN, strayRun(p, shizuku = true).failure) }
+        assertEquals(listOf("release", "release", "release"), steps(p))
+    }
+
+    @Test
+    fun a_stray_run_whose_release_cannot_even_be_asked_still_ends_without_a_replace() {
+        val p = Ports().apply { cleared = true; strays = 1; release = null }
+        val r = strayRun(p, shizuku = false)
+        assertEquals(FailureKind.STRAYS_REMAIN, r.failure)
+        assertEquals(listOf("release"), steps(p))
+    }
+
+    @Test
+    fun an_app_capture_that_cannot_be_stopped_is_a_stray_failure_not_the_indicator_message() {
+        val p = Ports().apply { cleared = true; strays = 1; appCaptureStillRunning = true }
+        val r = strayRun(p, shizuku = false)
+        assertEquals(FailureKind.STRAYS_REMAIN, r.failure)
+        assertEquals(emptyList<String>(), steps(p))
+    }
+
+    @Test
+    fun a_stray_that_the_release_frees_is_cleared_in_one_step() {
+        val p = Ports().apply { cleared = true; strays = 1; clearedBy += "release" }
+        val r = strayRun(p, shizuku = true)
+        assertEquals(HealResult.Outcome.CLEARED, r.outcome)
+        assertEquals(listOf("release"), steps(p))
+    }
 }
