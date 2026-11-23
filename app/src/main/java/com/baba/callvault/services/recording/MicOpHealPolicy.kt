@@ -122,6 +122,9 @@ object MicOpHealPolicy {
         kind != FailureKind.OTHER_SHELL_PROCESS && kind != FailureKind.STILL_HELD_AFTER_REPLACE &&
             kind != FailureKind.RESPAWN_BACKING_OFF && kind != FailureKind.OLD_RECORDER
 
+    /** The least time between two trigger-driven re-runs of a check that failed on a leftover capture ([FailureKind.STRAYS_REMAIN]). */
+    const val STRAY_RERUN_FLOOR_MS: Long = 15 * 60_000L
+
     /** Which events re-run a pending check. */
     enum class Trigger { WIFI_JOINED, WIRELESS_DEBUGGING_ON, SCREEN_ON }
 
@@ -129,15 +132,25 @@ object MicOpHealPolicy {
     class Pending {
         @Volatile private var what: String? = null
 
-        fun set(what: String) { this.what = what }
+        /** When a leftover-capture check last failed; null for any other pending check. See [STRAY_RERUN_FLOOR_MS]. */
+        @Volatile private var strayAtMs: Long? = null
 
-        fun clear() { what = null }
+        fun set(what: String, strayAtMs: Long? = null) { this.what = what; this.strayAtMs = strayAtMs }
+
+        fun clear() { what = null; strayAtMs = null }
 
         val isPending: Boolean get() = what != null
 
         /** Takes the pending check for a re-run, or null when none is waiting. Taking it clears it; the re-run sets it again if still refused. */
         @Synchronized
-        fun take(): String? = what.also { what = null }
+        fun take(nowMs: Long = Long.MAX_VALUE): String? {
+            val waiting = what ?: return null
+            // A leftover capture that could not be released is looked at again from a trigger at most every 15 min (a call end
+            // always re-runs it, not through here), so a screen that keeps coming on does not retry it each time.
+            strayAtMs?.let { if (nowMs - it < STRAY_RERUN_FLOOR_MS) return null }
+            what = null; strayAtMs = null
+            return waiting
+        }
     }
 
     /**

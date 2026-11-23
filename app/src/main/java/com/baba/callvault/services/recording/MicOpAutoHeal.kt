@@ -108,7 +108,7 @@ object MicOpAutoHeal {
      */
     fun onWayBackMayHaveAppeared(context: Context, trigger: MicOpHealPolicy.Trigger) {
         if (!pending.isPending) return
-        val what = pending.take() ?: return
+        val what = pending.take(SystemClock.elapsedRealtime()) ?: return
         AppLogger.i(TAG, "re-checking the microphone after $what: $trigger")
         schedule(context.applicationContext, what, if (trigger == MicOpHealPolicy.Trigger.SCREEN_ON) 1_000L else RECHECK_SETTLE_MS)
     }
@@ -171,7 +171,7 @@ object MicOpAutoHeal {
         val canRelaunch = shizuku && MicOpHealPolicy.canRelaunchShizuku(RecorderBackend.shizukuStatus(context) == ShizukuStatus.READY)
         val inputs = if (shizuku) "shizukuReady=$canRelaunch" else "standalone: no way back needed"
         if (decision == Decision.RELEASE_STRAY) {
-            record(context, "no microphone op is running but a capture is still held with nothing recording: releasing it in place; the recorder is replaced only if that fails (canRelaunch=$canRelaunch [$inputs])")
+            record(context, "no microphone op is running but a capture is still held with nothing recording: releasing it in place; one that cannot be released is left and checked again, and the recorder is never restarted for it (canRelaunch=$canRelaunch [$inputs])")
         } else {
             record(context, "microphone indicator stuck with nothing recording: healing (canRelaunch=$canRelaunch [$inputs])")
         }
@@ -201,7 +201,7 @@ object MicOpAutoHeal {
                 settle(context, result.failure)
                 record(context, if (strayOnly) "the captures could not be released: ${result.message}" else "the microphone indicator could not be cleared: ${result.message}")
                 if (result.failure != null && MicOpHealPolicy.staysPending(result.failure)) {
-                    pending.set(what)
+                    pending.set(what, if (result.failure == MicOpHealPolicy.FailureKind.STRAYS_REMAIN) SystemClock.elapsedRealtime() else null)
                     record(context, "keeping the check pending: it runs again when Wi-Fi joins, Wireless debugging goes on, or the screen comes on")
                 } else {
                     pending.clear()

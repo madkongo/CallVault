@@ -197,4 +197,27 @@ class MicOpAutoHealStrayCaptureTest {
 
         org.junit.Assert.assertEquals("OTHER_SHELL_PROCESS:1", com.baba.callvault.data.AppPreferences(context).getMicHealProblem())
     }
+
+    @Test
+    fun the_start_line_says_the_recorder_is_never_restarted_for_a_leftover_capture() {
+        registry = 1
+
+        MicOpAutoHeal.checkAndHeal(context, "the test call")
+
+        val log = log()
+        assertTrue(log, log.contains("never restarted for it"))
+        assertFalse(log, log.contains("the recorder is replaced only if that fails"))
+    }
+
+    @Test
+    fun a_stray_that_stays_is_not_rechecked_by_a_trigger_within_fifteen_minutes() {
+        registry = 1
+        releaseWorks = false
+        MicOpAutoHeal.checkAndHeal(context, "the test call")
+
+        MicOpAutoHeal.onWayBackMayHaveAppeared(context, MicOpHealPolicy.Trigger.SCREEN_ON)
+        Thread.sleep(1_500)
+
+        verify(exactly = 1) { service.releaseStrayCaptures() }
+    }
 }

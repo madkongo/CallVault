@@ -102,4 +102,29 @@ class MicOpHealPolicyTest {
     fun a_stray_release_is_not_held_back_by_the_replacement_cooldown() {
         assertEquals(Decision.RELEASE_STRAY, decide(shellMicOpsHeld = 0, strayCapturesHeld = 1, lastHealAtMs = 99 * minute))
     }
+
+    // A leftover capture that cannot be released is re-checked from screen-on / Wi-Fi / WD at most every 15 min; a call end always re-runs it.
+
+    @Test
+    fun a_pending_stray_check_is_not_taken_again_within_fifteen_minutes() {
+        val p = MicOpHealPolicy.Pending()
+        p.set("call", strayAtMs = 100 * minute)
+        assertEquals(null, p.take(nowMs = 100 * minute + 14 * minute))
+        assertEquals(true, p.isPending)
+    }
+
+    @Test
+    fun a_pending_stray_check_is_taken_after_fifteen_minutes() {
+        val p = MicOpHealPolicy.Pending()
+        p.set("call", strayAtMs = 100 * minute)
+        assertEquals("call", p.take(nowMs = 100 * minute + 15 * minute))
+        assertEquals(false, p.isPending)
+    }
+
+    @Test
+    fun any_other_pending_check_is_taken_at_once() {
+        val p = MicOpHealPolicy.Pending()
+        p.set("call")
+        assertEquals("call", p.take(nowMs = 0))
+    }
 }
