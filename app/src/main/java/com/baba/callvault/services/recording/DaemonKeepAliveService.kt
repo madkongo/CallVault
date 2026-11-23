@@ -1150,7 +1150,7 @@ class DaemonKeepAliveService : Service() {
             ok.set(
                 runCatching {
                     // The flag is thread-scoped, so it is set on the thread that actually launches.
-                    fun launch() = RecorderBackend.ensureRunning(applicationContext, restricted = noWirelessDebuggingEnable)
+                    fun launch() = RecorderBackend.ensureRunning(applicationContext)
                     fun maybeNoPrompt() = if (noPromptingRoutes) AdbShell.withoutPromptingRoutes { launch() } else launch()
                     if (noWirelessDebuggingEnable) AdbShell.withoutEnablingWirelessDebugging { maybeNoPrompt() }
                     else maybeNoPrompt()

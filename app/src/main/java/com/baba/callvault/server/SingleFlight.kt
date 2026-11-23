@@ -24,12 +24,9 @@ import java.util.concurrent.TimeoutException
  * 0.27 s before the capture was invalidated). A caller that arrives after the run has finished starts a new run, which
  * is a cheap no-op when the recorder is already up.
  */
-class SingleFlight<T>(private val restrictedWaitMs: Long = RESTRICTED_WAIT_MS) {
+class SingleFlight<T> {
 
     private var current: CompletableFuture<T>? = null
-
-    /** True while [current] is a restricted run (a background probe, see [runRestrictedIfIdle]). */
-    private var currentRestricted = false
 
     /**
      * @param onJoin called on a caller that joined a run already in progress, before it waits.
@@ -39,46 +36,27 @@ class SingleFlight<T>(private val restrictedWaitMs: Long = RESTRICTED_WAIT_MS) {
      * @param block the work; runs on the first caller's own thread.
      */
     fun run(onJoin: () -> Unit = {}, joinTimeoutMs: Long? = null, block: () -> T): T {
-        var waitedForRestricted = false
-        while (true) {
-            val joined: CompletableFuture<T>?
-            val mine: CompletableFuture<T>?
-            val restricted: Boolean
-            synchronized(this) {
-                val running = current
-                if (running != null) {
-                    joined = running
-                    mine = null
-                    restricted = currentRestricted
-                } else {
-                    joined = null
-                    mine = CompletableFuture<T>().also { current = it; currentRestricted = false }
-                    restricted = false
-                }
+        val joined: CompletableFuture<T>?
+        val mine: CompletableFuture<T>?
+        synchronized(this) {
+            val running = current
+            if (running != null) {
+                joined = running
+                mine = null
+            } else {
+                joined = null
+                mine = CompletableFuture<T>().also { current = it }
             }
-            if (joined != null && restricted) {
-                // A background probe's run took restricted routes; a call must not take its result or inherit its limits.
-                // Give it a short bounded wait to get out of the way, then bring the recorder up unrestricted ourselves:
-                // the ADB locks serialise any overlap, and a call is never held for the probe's whole budget.
-                if (waitedForRestricted) return block()
-                waitedForRestricted = true
-                onJoin()
-                runCatching { joined.get(restrictedWaitMs, TimeUnit.MILLISECONDS) }
-                continue
-            }
-            if (joined != null) {
-                onJoin()
-                return try {
-                    if (joinTimeoutMs == null) joined.get() else joined.get(joinTimeoutMs, TimeUnit.MILLISECONDS)
-                } catch (e: ExecutionException) {
-                    throw e.cause ?: e
-                }
-            }
-            return lead(mine!!, block)
         }
-    }
-
-    private fun lead(future: CompletableFuture<T>, block: () -> T): T {
+        if (joined != null) {
+            onJoin()
+            return try {
+                if (joinTimeoutMs == null) joined.get() else joined.get(joinTimeoutMs, TimeUnit.MILLISECONDS)
+            } catch (e: ExecutionException) {
+                throw e.cause ?: e
+            }
+        }
+        val future = mine!!
         try {
             val result = block()
             future.complete(result)
@@ -87,25 +65,7 @@ class SingleFlight<T>(private val restrictedWaitMs: Long = RESTRICTED_WAIT_MS) {
             future.completeExceptionally(t)
             throw t
         } finally {
-            synchronized(this) { current = null; currentRestricted = false }
+            synchronized(this) { current = null }
         }
-    }
-
-    /**
-     * A restricted run (a background probe: no switch-on, no prompting routes) that never leads a run others can join:
-     * it starts only when nothing is in flight, and returns null (the caller logs the skip) when something is.
-     * An unrestricted [run] that arrives meanwhile does not take its result (see [run]).
-     */
-    fun runRestrictedIfIdle(block: () -> T): T? {
-        val mine = synchronized(this) {
-            if (current != null) return null
-            CompletableFuture<T>().also { current = it; currentRestricted = true }
-        }
-        return lead(mine, block)
-    }
-
-    companion object {
-        /** How long a call's bring-up waits for a restricted run before it brings the recorder up itself. */
-        const val RESTRICTED_WAIT_MS = 3_000L
     }
 }

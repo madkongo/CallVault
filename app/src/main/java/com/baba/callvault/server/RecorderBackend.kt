@@ -116,12 +116,7 @@ object RecorderBackend {
         RecorderServerLauncher.lastLaunchSparedDaemon &&
             runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
 
-    /**
-     * [restricted] marks a background probe's launch (no switch-on, no prompting routes). It never leads a run others can
-     * join: when a bring-up is already in flight it skips and returns false, and a call's bring-up that arrives during it
-     * waits briefly and then runs unrestricted itself (see [SingleFlight.run]).
-     */
-    fun ensureRunning(context: Context, timeoutMs: Long = 24_000, restricted: Boolean = false): Boolean {
+    fun ensureRunning(context: Context, timeoutMs: Long = 24_000): Boolean {
         val prefs = AppPreferences(context)
         // STOPPED is the user's master switch off: no proactive path — app start, boot, the startup
         // warmup — may bring the recorder up. Observed on the OP9 (2026-10-11): after a Stop, the next
@@ -139,7 +134,9 @@ object RecorderBackend {
                 // ONE bring-up at a time for every caller (BabApps #95): the launch and the clearing of leftovers that
                 // follows it. A caller that arrives meanwhile waits for that run and shares its result, instead of
                 // running its own "clear other recorder processes" against the host the first one just started.
-                val bringUp: () -> Boolean = {
+                adbBringUp.run(
+                    onJoin = { TransportTimeline.event(context, "recorder bring-up: $caller joined the one already running") },
+                ) {
                     RecorderServerLauncher.launchCaller = caller
                     RecorderServerLauncher.launchedThisRun = false
                     val launched = RecorderServerLauncher.ensureServerRunning(context, timeoutMs)
@@ -160,18 +157,6 @@ object RecorderBackend {
                         if (launched) clearStaleRecorders(context, caller, withProcessList = RecorderServerLauncher.launchedThisRun)
                         launched
                     }
-                }
-                if (restricted) {
-                    adbBringUp.runRestrictedIfIdle(bringUp) ?: run {
-                        AppLogger.i(TAG, "pairing probe skipped: a recorder bring-up is already in flight (a call or another path); it is not joined")
-                        TransportTimeline.event(context, "pairing probe skipped: a recorder bring-up is already running")
-                        false
-                    }
-                } else {
-                    adbBringUp.run(
-                        onJoin = { TransportTimeline.event(context, "recorder bring-up: $caller joined the one already running") },
-                        block = bringUp,
-                    )
                 }
             }
             BackendChoice.SHIZUKU -> {
