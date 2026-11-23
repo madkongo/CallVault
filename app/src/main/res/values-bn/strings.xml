@@ -1041,4 +1041,6 @@
     <string name="notif_wd_off_ask_text">এটা কি আপনি করেছেন? বন্ধ থাকলে কল রেকর্ড নাও হতে পারে।</string>
     <string name="notif_wd_off_ask_yes">হ্যাঁ, বন্ধ থাকুক</string>
     <string name="notif_wd_off_ask_no">না, আবার চালু করুন</string>
+    <string name="risk_short_mic_own">কল ক্যাপচার এখনও চলছে</string>
+    <string name="risk_line_mic_own">মাইক্রোফোন সূচক জ্বলছে কারণ কলের পরেও CallVault-এর কল ক্যাপচার এখনও চলছে। পরীক্ষা আবার হবে, অথবা আবার পরীক্ষা করুন চাপুন।</string>
 </resources>

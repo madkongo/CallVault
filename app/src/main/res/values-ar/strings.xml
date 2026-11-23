@@ -1064,4 +1064,6 @@
     <string name="notif_wd_off_ask_text">هل أوقفته أنت؟ قد لا تُسجَّل المكالمات ما دام متوقفًا.</string>
     <string name="notif_wd_off_ask_yes">نعم، أبقِه متوقفًا</string>
     <string name="notif_wd_off_ask_no">لا، أعد تشغيله</string>
+    <string name="risk_short_mic_own">التقاط المكالمة ما زال يعمل</string>
+    <string name="risk_line_mic_own">مؤشر الميكروفون قيد التشغيل لأن التقاط المكالمة في CallVault ما زال يعمل بعد المكالمة. سيُعاد الفحص أو اضغط تحقق مرة أخرى.</string>
 </resources>

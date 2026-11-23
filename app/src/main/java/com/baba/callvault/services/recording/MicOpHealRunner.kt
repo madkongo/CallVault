@@ -31,13 +31,16 @@ internal interface MicOpHealPorts {
 
     /**
      * Drops a handoff capture the app itself still holds from a finished session; the description when it did, or when it left a
-     * live one alone, null when it held nothing. Never touches a live session.
+     * live one alone, null when it held nothing. Never touches a session of a running call.
      */
-    fun releaseAppSide(): String? = null
+    fun releaseAppSide(): AppSideOutcome = AppSideOutcome(null)
 
     /** Writes one line to the always-on log. */
     fun log(line: String)
 }
+
+/** What the app's own side did with a handoff capture it held: [note] for the log, [captureStillRunning] when it could not be stopped. */
+data class AppSideOutcome(val note: String?, val captureStillRunning: Boolean = false)
 
 /** How a successor respawn went. */
 data class RespawnOutcome(val kind: Kind, val detail: String = "") {
@@ -65,12 +68,10 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
     private var appSide: String? = null
 
     /** Before step A and before the respawn: the app's own reference keeps the native track alive however the recorder's side is released. */
-    private fun releaseAppSide() {
-        val said = runCatching { ports.releaseAppSide() }.getOrElse { "app side release failed: ${it.javaClass.simpleName}: ${it.message}" }
-        if (said != null) {
-            ports.log("app side: $said")
-            appSide = said
-        }
+    private fun releaseAppSide(): Boolean {
+        val out = runCatching { ports.releaseAppSide() }.getOrElse { AppSideOutcome("app side release failed: ${it.javaClass.simpleName}: ${it.message}", true) }
+        out.note?.let { ports.log("app side: $it"); appSide = it }
+        return out.captureStillRunning
     }
 
     fun run(shizuku: Boolean, canRelaunch: Boolean, respawnBlockedForMs: Long = 0L): HealResult {
@@ -93,7 +94,10 @@ internal class MicOpHealRunner(private val ports: MicOpHealPorts) {
             ports.log("next step: $step")
             if (step == Step.GIVE_UP) return giveUp(shizuku, canRelaunch, tried, cause, report, respawnAvailable, replaced, lastDetail)
             tried += step
-            if (step == Step.RELEASE_IN_PLACE || step == Step.SELF_RESPAWN) releaseAppSide()
+            if ((step == Step.RELEASE_IN_PLACE || step == Step.SELF_RESPAWN) && releaseAppSide()) {
+                // The app's own capture keeps the native track alive however the recorder is treated: nothing below can help.
+                return failed(FailureKind.OWN_CAPTURE_RUNNING, appSide.orEmpty(), replaced)
+            }
             if (step == Step.SELF_RESPAWN && respawnBlockedForMs > 0) {
                 ports.log("respawn held off by the backoff for another ${respawnBlockedForMs / 60_000} min")
                 return failed(FailureKind.RESPAWN_BACKING_OFF, "${respawnBlockedForMs / 60_000} min left", replaced)

@@ -1023,4 +1023,6 @@
     <string name="notif_wd_off_ask_text">Est-ce vous ? Tant qu\'il est désactivé, les appels risquent de ne pas être enregistrés.</string>
     <string name="notif_wd_off_ask_yes">Oui, le laisser désactivé</string>
     <string name="notif_wd_off_ask_no">Non, le réactiver</string>
+    <string name="risk_short_mic_own">La capture de l’appel tourne encore</string>
+    <string name="risk_line_mic_own">Le témoin du micro est allumé parce que la capture d’appel de CallVault tourne encore après l’appel. La vérification sera répétée, ou touchez Vérifier à nouveau.</string>
 </resources>

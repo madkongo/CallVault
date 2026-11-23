@@ -1020,4 +1020,6 @@
     <string name="notif_wd_off_ask_text">是你关闭的吗？关闭期间，通话可能不会被录音。</string>
     <string name="notif_wd_off_ask_yes">是，保持关闭</string>
     <string name="notif_wd_off_ask_no">不是，重新开启</string>
+    <string name="risk_short_mic_own">通话采集仍在运行</string>
+    <string name="risk_line_mic_own">麦克风指示灯亮着，是因为通话结束后 CallVault 自己的通话采集仍在运行。会再次检查，也可以点按“重新检查”。</string>
 </resources>

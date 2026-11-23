@@ -21,7 +21,9 @@ class HandoffLeftoverTest {
 
     @Test fun a_session_that_was_told_to_stop_but_still_holds_is_released() = assertEquals(Decision.RELEASE, d(live = true, stopping = true))
 
-    @Test fun a_live_session_is_never_touched() = assertEquals(Decision.LIVE_SESSION, d(live = true))
+    @Test fun a_live_session_during_a_call_is_never_touched() = assertEquals(Decision.CALL_ACTIVE, d(live = true, call = true))
+
+    @Test fun a_live_session_with_no_call_signal_is_a_drain_nobody_owns_and_is_stopped() = assertEquals(Decision.STOP_STALE_LIVE, d(live = true))
 
     @Test fun a_session_waiting_for_its_delivery_is_live() = assertEquals(Decision.LIVE_SESSION, d(pending = true))
 

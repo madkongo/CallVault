@@ -81,7 +81,7 @@ object MicOpHealPolicy {
     }
 
     /** Why the heal stopped without clearing the indicator; each has its own message ([userMessage]). */
-    enum class FailureKind { OTHER_SHELL_PROCESS, SUCCESSOR_DID_NOT_START, SHIZUKU_NOT_RUNNING, STILL_HELD_AFTER_REPLACE, MIC_OP_UNREADABLE, RECORDER_BUSY, RESPAWN_BACKING_OFF, OLD_RECORDER }
+    enum class FailureKind { OTHER_SHELL_PROCESS, SUCCESSOR_DID_NOT_START, SHIZUKU_NOT_RUNNING, STILL_HELD_AFTER_REPLACE, MIC_OP_UNREADABLE, RECORDER_BUSY, RESPAWN_BACKING_OFF, OLD_RECORDER, OWN_CAPTURE_RUNNING }
 
     /** The sentence for the user (and the always-on log) naming the cause. [detail] is a pid list or a reason. */
     fun userMessage(kind: FailureKind, detail: String): String = when (kind) {
@@ -93,6 +93,8 @@ object MicOpHealPolicy {
             "The microphone indicator is still on: CallVault would restart its Shizuku recorder to clear it, but Shizuku is not running ($detail). Start Shizuku and the check repeats."
         FailureKind.STILL_HELD_AFTER_REPLACE ->
             "The microphone indicator is still on after CallVault's recorder was restarted ($detail), so something else is holding the microphone."
+        FailureKind.OWN_CAPTURE_RUNNING ->
+            "The microphone indicator is still on: the CallVault own call capture is still running after the call ($detail). The check repeats."
         FailureKind.OLD_RECORDER ->
             "The microphone indicator is still on and CallVault's recorder is from an older build that cannot restart itself ($detail). The app replaces it the next time it restarts the recorder."
         FailureKind.RESPAWN_BACKING_OFF ->

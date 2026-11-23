@@ -1115,4 +1115,6 @@
     <string name="notif_wd_off_ask_text">این کار را شما کردید؟ تا وقتی خاموش است، ممکن است تماس‌ها ضبط نشوند.</string>
     <string name="notif_wd_off_ask_yes">بله، خاموش بماند</string>
     <string name="notif_wd_off_ask_no">نه، دوباره روشن شود</string>
+    <string name="risk_short_mic_own">ضبط تماس هنوز در حال اجراست</string>
+    <string name="risk_line_mic_own">نشانگر میکروفون روشن است چون ضبط تماس CallVault پس از تماس هنوز در حال اجراست. بررسی تکرار می‌شود یا روی بررسی دوباره بزنید.</string>
 </resources>

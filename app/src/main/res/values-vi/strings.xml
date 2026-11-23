@@ -1020,4 +1020,6 @@
     <string name="notif_wd_off_ask_text">Có phải bạn đã tắt không? Khi tính năng này tắt, cuộc gọi có thể không được ghi âm.</string>
     <string name="notif_wd_off_ask_yes">Đúng, giữ nguyên tắt</string>
     <string name="notif_wd_off_ask_no">Không, bật lại</string>
+    <string name="risk_short_mic_own">Việc thu cuộc gọi vẫn đang chạy</string>
+    <string name="risk_line_mic_own">Chỉ báo micro đang bật vì việc thu cuộc gọi của CallVault vẫn chạy sau cuộc gọi. Việc kiểm tra sẽ được lặp lại, hoặc chạm Kiểm tra lại.</string>
 </resources>

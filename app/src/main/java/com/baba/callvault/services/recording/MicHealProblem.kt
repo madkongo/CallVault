@@ -21,7 +21,7 @@ object MicHealProblem {
         companion object { val NONE = State(null, 0) }
     }
 
-    enum class Shown { HELD_BY_OTHER, RESTART_FAILED }
+    enum class Shown { HELD_BY_OTHER, RESTART_FAILED, OWN_CAPTURE }
 
     /** The state after a heal: [failure] null = the indicator is clear (or was never held). */
     fun next(prev: State, failure: FailureKind?): State = when {
@@ -34,6 +34,7 @@ object MicHealProblem {
 
     fun shown(state: State): Shown? = when (state.kind) {
         FailureKind.OTHER_SHELL_PROCESS, FailureKind.STILL_HELD_AFTER_REPLACE -> Shown.HELD_BY_OTHER
+        FailureKind.OWN_CAPTURE_RUNNING -> Shown.OWN_CAPTURE
         FailureKind.SUCCESSOR_DID_NOT_START -> if (state.streak >= REQUIRED_STREAK) Shown.RESTART_FAILED else null
         else -> null
     }

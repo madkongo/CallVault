@@ -1036,4 +1036,6 @@
     <string name="notif_wd_off_ask_text">Це зробили ви? Поки воно вимкнене, дзвінки можуть не записуватися.</string>
     <string name="notif_wd_off_ask_yes">Так, залишити вимкненим</string>
     <string name="notif_wd_off_ask_no">Ні, увімкнути знову</string>
+    <string name="risk_short_mic_own">Захоплення дзвінка все ще працює</string>
+    <string name="risk_line_mic_own">Індикатор мікрофона світиться, бо захоплення дзвінка CallVault все ще працює після дзвінка. Перевірка повториться, або натисніть «Перевірити знову».</string>
 </resources>

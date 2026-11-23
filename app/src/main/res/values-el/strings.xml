@@ -1176,4 +1176,6 @@
     <string name="notif_wd_off_ask_text">Το κάνατε εσείς; Όσο είναι απενεργοποιημένη, οι κλήσεις ίσως δεν καταγράφονται.</string>
     <string name="notif_wd_off_ask_yes">Ναι, να μείνει απενεργοποιημένη</string>
     <string name="notif_wd_off_ask_no">Όχι, ενεργοποίησέ την ξανά</string>
+    <string name="risk_short_mic_own">Η καταγραφή της κλήσης εξακολουθεί να τρέχει</string>
+    <string name="risk_line_mic_own">Η ένδειξη μικροφώνου είναι αναμμένη επειδή η καταγραφή κλήσης του CallVault εξακολουθεί να τρέχει μετά την κλήση. Ο έλεγχος θα επαναληφθεί ή πατήστε Έλεγχος ξανά.</string>
 </resources>

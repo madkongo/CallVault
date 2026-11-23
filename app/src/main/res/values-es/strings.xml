@@ -1023,4 +1023,6 @@
     <string name="notif_wd_off_ask_text">¿Fuiste tú? Mientras esté desactivada, es posible que las llamadas no se graben.</string>
     <string name="notif_wd_off_ask_yes">Sí, dejarla desactivada</string>
     <string name="notif_wd_off_ask_no">No, volver a activarla</string>
+    <string name="risk_short_mic_own">La captura de la llamada sigue activa</string>
+    <string name="risk_line_mic_own">El indicador del micrófono está encendido porque la captura de llamada de CallVault sigue activa tras la llamada. La comprobación se repetirá, o toque Comprobar de nuevo.</string>
 </resources>

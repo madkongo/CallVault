@@ -11,6 +11,7 @@ import android.os.IBinder
 import io.mockk.mockk
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,23 +27,51 @@ class HandoffReceiverLeftoverTest {
     @Test
     fun a_leftover_proxy_of_a_finished_session_is_released_and_named() {
         HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = false)
-        val said = HandoffReceiver.releaseLeftover(callActive = false, nowMs = 96_000)
+        val said = HandoffReceiver.releaseLeftover(callActive = false, nowMs = 96_000).note
         assertTrue(said!!, said.contains("95 s") && said.contains("released"))
-        assertNull("nothing left to release the second time", HandoffReceiver.releaseLeftover(callActive = false))
+        assertNull("nothing left to release the second time", HandoffReceiver.releaseLeftover(callActive = false).note)
     }
 
     @Test
-    fun a_live_sessions_proxy_is_not_touched() {
-        val binder = mockk<IBinder>(relaxed = true)
-        HandoffReceiver.setHeldForTest(binder, sinceMs = 1_000, live = true)
-        val said = HandoffReceiver.releaseLeftover(callActive = false)
-        assertTrue(said!!, said.contains("left alone"))
-        assertEquals("still held", true, HandoffReceiver.releaseLeftover(callActive = false)!!.contains("left alone"))
+    fun a_live_session_with_no_call_signal_is_stopped_by_its_own_stop_and_reported_clean() {
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = true)
+        val out = HandoffReceiver.releaseLeftover(callActive = false, nowMs = 96_000)
+        assertTrue(out.note!!, out.note!!.contains("stopped") && out.note!!.contains("95 s"))
+        assertFalse(out.captureStillRunning)
+        assertFalse("it no longer holds anything", HandoffReceiver.isLive)
+    }
+
+    @Test
+    fun a_stop_that_cannot_finish_the_encoder_leaves_the_capture_reported_as_still_running() {
+        HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = true)
+        val stuck = Thread { try { Thread.sleep(60_000) } catch (_: InterruptedException) {} }.apply { isDaemon = true; start() }
+        HandoffReceiver.setEncodeThreadForTest(stuck)
+        try {
+            val out = HandoffReceiver.releaseLeftover(callActive = false, stopJoinMs = 50, stopGraceMs = 50)
+            assertTrue(out.captureStillRunning)
+            assertTrue(out.note!!, out.note!!.contains("did not finish"))
+        } finally {
+            stuck.interrupt()
+            HandoffReceiver.setEncodeThreadForTest(null)
+        }
+    }
+
+    @Test
+    fun a_session_that_changed_between_the_decision_and_the_release_is_left_alone() {
+        val first = mockk<IBinder>(relaxed = true)
+        HandoffReceiver.setHeldForTest(first, sinceMs = 1_000, live = false)
+        val out = HandoffReceiver.releaseLeftover(callActive = false, betweenDecisionAndAct = {
+            // A new call begins and its capture arrives in that moment.
+            HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 2_000, live = true)
+        })
+        assertTrue(out.note!!, out.note!!.contains("changed"))
+        assertFalse(out.captureStillRunning)
+        assertTrue("the new capture is untouched", HandoffReceiver.isLive)
     }
 
     @Test
     fun a_call_signal_keeps_even_a_finished_looking_leftover() {
         HandoffReceiver.setHeldForTest(mockk<IBinder>(relaxed = true), sinceMs = 1_000, live = false)
-        assertTrue(HandoffReceiver.releaseLeftover(callActive = true)!!.contains("left alone"))
+        assertTrue(HandoffReceiver.releaseLeftover(callActive = true).note!!.contains("left alone"))
     }
 }

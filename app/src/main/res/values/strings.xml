@@ -1219,6 +1219,8 @@
     <string name="risk_fix_mic_check">Check again</string>
     <string name="notif_mic_held_title">Another process is holding the microphone</string>
     <string name="notif_mic_held_text">The microphone indicator is on and CallVault is not the cause: another process on this phone holds the microphone. Stopping it clears the indicator.</string>
+    <string name="risk_short_mic_own">Call capture is still running</string>
+    <string name="risk_line_mic_own">The microphone indicator is on because the CallVault own call capture is still running after the call. The check repeats, or tap Check again.</string>
     <string name="risk_more_one">1 more: %1$s</string>
     <string name="risk_more_many">%1$d more: %2$s and others</string>
     <string name="risk_show">Show</string>

@@ -80,7 +80,7 @@ class RecordingRiskReasonsTest {
     @Test
     fun `every reason has its own names for the card and the notice`() {
         // The two microphone reasons share one button, "Check again"; every other reason has its own fix.
-        val own = RiskReason.values().filterNot { it == RiskReason.MIC_HELD_BY_OTHER || it == RiskReason.MIC_RESTART_FAILED }
+        val own = RiskReason.values().filterNot { it == RiskReason.MIC_HELD_BY_OTHER || it == RiskReason.MIC_RESTART_FAILED || it == RiskReason.MIC_OWN_CAPTURE }
         assertEquals(own.size, own.map { it.fixTextRes }.toSet().size)
         assertEquals(RiskReason.values().size, RiskReason.values().map { it.lineTextRes }.toSet().size)
     }
@@ -96,5 +96,11 @@ class RecordingRiskReasonsTest {
         assertEquals(RiskReason.MIC_RESTART_FAILED, both.last())
         assertTrue(RecordingRiskReasons.forNotice(both).none { it == RiskReason.MIC_RESTART_FAILED })
         assertEquals(emptyList<RiskReason>(), RecordingRiskReasons.fromReading(none.copy(micProblem = null)))
+    }
+
+    @Test
+    fun `the apps own capture still running has its own card reason, not the other-holder one`() {
+        val r = RecordingRiskReasons.fromReading(Reading(false, false, false, false, micProblem = com.baba.callvault.services.recording.MicHealProblem.Shown.OWN_CAPTURE))
+        assertEquals(listOf(RiskReason.MIC_OWN_CAPTURE), r)
     }
 }

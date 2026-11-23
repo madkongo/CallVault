@@ -1118,4 +1118,6 @@
     <string name="notif_wd_off_ask_text">Bunu siz mi yaptınız? Kapalıyken görüşmeler kaydedilmeyebilir.</string>
     <string name="notif_wd_off_ask_yes">Evet, kapalı kalsın</string>
     <string name="notif_wd_off_ask_no">Hayır, yeniden aç</string>
+    <string name="risk_short_mic_own">Çağrı yakalama hâlâ çalışıyor</string>
+    <string name="risk_line_mic_own">Mikrofon göstergesi açık, çünkü CallVault çağrı yakalaması çağrıdan sonra hâlâ çalışıyor. Kontrol tekrarlanacak veya Tekrar kontrol et düğmesine dokunun.</string>
 </resources>

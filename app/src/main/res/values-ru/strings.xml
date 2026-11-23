@@ -1028,4 +1028,6 @@
     <string name="notif_wd_off_ask_text">Это сделали вы? Пока она выключена, звонки могут не записываться.</string>
     <string name="notif_wd_off_ask_yes">Да, оставить выключенной</string>
     <string name="notif_wd_off_ask_no">Нет, включить снова</string>
+    <string name="risk_short_mic_own">Захват звонка всё ещё работает</string>
+    <string name="risk_line_mic_own">Индикатор микрофона горит, потому что захват звонка CallVault всё ещё работает после звонка. Проверка повторится, или нажмите «Проверить снова».</string>
 </resources>

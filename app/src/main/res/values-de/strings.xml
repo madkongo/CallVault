@@ -1022,4 +1022,6 @@
     <string name="notif_wd_off_ask_text">Waren Sie das? Solange es aus ist, werden Anrufe möglicherweise nicht aufgezeichnet.</string>
     <string name="notif_wd_off_ask_yes">Ja, ausgeschaltet lassen</string>
     <string name="notif_wd_off_ask_no">Nein, wieder einschalten</string>
+    <string name="risk_short_mic_own">Die Anrufaufnahme läuft noch</string>
+    <string name="risk_line_mic_own">Die Mikrofonanzeige ist an, weil die CallVault-Anrufaufnahme nach dem Anruf noch läuft. Die Prüfung wird wiederholt, oder tippen Sie auf Erneut prüfen.</string>
 </resources>

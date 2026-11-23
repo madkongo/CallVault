@@ -1022,4 +1022,6 @@
     <string name="notif_wd_off_ask_text">Ön volt az? Amíg ki van kapcsolva, előfordulhat, hogy a hívások nem kerülnek rögzítésre.</string>
     <string name="notif_wd_off_ask_yes">Igen, maradjon kikapcsolva</string>
     <string name="notif_wd_off_ask_no">Nem, kapcsolja vissza</string>
+    <string name="risk_short_mic_own">A hívásrögzítés még fut</string>
+    <string name="risk_line_mic_own">A mikrofonjelző azért világít, mert a CallVault hívásrögzítése a hívás után még fut. Az ellenőrzés megismétlődik, vagy koppintson az Ellenőrzés újra gombra.</string>
 </resources>

@@ -1009,4 +1009,6 @@
     <string name="notif_wd_off_ask_text">是你關閉的嗎？關閉期間，通話可能不會被錄音。</string>
     <string name="notif_wd_off_ask_yes">是，保持關閉</string>
     <string name="notif_wd_off_ask_no">不是，重新開啟</string>
+    <string name="risk_short_mic_own">通話擷取仍在執行</string>
+    <string name="risk_line_mic_own">麥克風指示燈亮著，是因為通話結束後 CallVault 自己的通話擷取仍在執行。會再次檢查，也可以點按「重新檢查」。</string>
 </resources>

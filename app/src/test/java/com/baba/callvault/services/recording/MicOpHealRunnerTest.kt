@@ -38,7 +38,8 @@ class MicOpHealRunnerTest {
         override fun respawn(): RespawnOutcome { calls += "respawn"; if ("respawn" in clearedBy && respawnOutcome.kind == RespawnOutcome.Kind.ARRIVED) cleared = true; return respawnOutcome }
         override fun shizukuReplace(): Boolean { calls += "shizuku"; if ("shizuku" in clearedBy) cleared = true; return shizukuOk }
         var appSide: String? = "app held a handoff capture of session 3 for 95 s after it ended; released"
-        override fun releaseAppSide(): String? { calls += "appside"; return appSide }
+        var appCaptureStillRunning = false
+        override fun releaseAppSide(): AppSideOutcome { calls += "appside"; return AppSideOutcome(appSide, appCaptureStillRunning) }
         override fun log(line: String) { lines += line }
     }
 
@@ -174,6 +175,18 @@ class MicOpHealRunnerTest {
         assertEquals(listOf("appside", "release", "appside", "respawn"), p.calls.filter { it != "callActive" })
         assertTrue(r.appSideReleased!!.contains("released"))
         assertTrue(p.lines.any { it.contains("app side") && it.contains("session 3") })
+    }
+
+    @Test
+    fun an_own_capture_that_will_not_stop_ends_the_heal_before_step_a_with_its_own_failure() {
+        val p = Ports().apply { appSide = "app handoff capture of session 3 is still running after its stop()"; appCaptureStillRunning = true }
+        val r = MicOpHealRunner(p).run(false, true)
+        assertEquals(HealResult.Outcome.FAILED, r.outcome)
+        assertEquals(FailureKind.OWN_CAPTURE_RUNNING, r.failure)
+        assertFalse(r.message!!.contains("another process"))
+        assertTrue(r.message!!, r.message!!.contains("own call capture is still running"))
+        assertEquals(listOf("appside"), p.calls.filter { it != "callActive" })
+        assertTrue(MicOpHealPolicy.staysPending(FailureKind.OWN_CAPTURE_RUNNING))
     }
 
     @Test

@@ -83,4 +83,11 @@ class MicHealProblemTest {
         assertEquals(State.NONE, MicHealProblem.decode(null))
         assertEquals(State.NONE, MicHealProblem.decode("NOT_A_KIND:x"))
     }
+
+    @Test
+    fun the_apps_own_capture_still_running_is_shown_at_once_never_as_another_holder_and_does_not_notify() {
+        val s = after(FailureKind.OWN_CAPTURE_RUNNING)
+        assertEquals(Shown.OWN_CAPTURE, MicHealProblem.shown(s))
+        assertFalse(MicHealProblem.notifies(s))
+    }
 }
