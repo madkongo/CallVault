@@ -12,18 +12,10 @@ import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
-import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.WorkerParameters
-import androidx.work.workDataOf
 import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.system.permissions.PermissionChecks
@@ -38,8 +30,6 @@ internal object ForgottenAttachNotifier {
 
     private const val TAG = "CV:Forgotten"
     const val CHANNEL_ID = "forgotten_attach"
-    const val ACTION_ATTACH = "com.baba.callvault.action.FORGOTTEN_ATTACH"
-    private const val SCHEME = "callvault-attach"
     private const val SUGGESTED_FILE = "cv_forgotten_suggested"
     private const val ID_BASE = 7500
     private const val ID_SPAN = 500
@@ -73,11 +63,12 @@ internal object ForgottenAttachNotifier {
             return false
         }
         ensureChannel(context)
-        val attach = PendingIntent.getBroadcast(
+        // Tapping opens the recording, whose own card shows what would be attached (with a No). The notification never
+        // attaches by itself: its text keeps names off the lock screen, so a tap there would be blind.
+        val open = PendingIntent.getActivity(
             context,
             idFor(m.forgotten.key),
-            Intent(context, ForgottenAttachReceiver::class.java).setAction(ACTION_ATTACH)
-                .setData(Uri.fromParts(SCHEME, m.forgotten.key, m.to.name)),
+            openIntent(context, m.to.name),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         // No name in the text: the lock screen may show it.
@@ -89,9 +80,16 @@ internal object ForgottenAttachNotifier {
             .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
-            .addAction(0, context.getString(R.string.forgotten_attach_action), attach)
+            .setContentIntent(open)
             .build()
         return notify(context, idFor(m.forgotten.key), notification)
+    }
+
+    /** Opens the app on the recording [to]; its own card offers Attach and No. */
+    fun openIntent(context: Context, to: String): Intent = Intent(context, com.baba.callvault.MainActivity::class.java).apply {
+        setPackage(context.packageName)
+        putExtra(com.baba.callvault.ui.navigation.OpenRecordingRequest.EXTRA, to)
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
     }
 
     fun cancel(context: Context, key: String) {
@@ -108,36 +106,5 @@ internal object ForgottenAttachNotifier {
         val channel = NotificationChannel(CHANNEL_ID, context.getString(R.string.forgotten_attach_channel), NotificationManager.IMPORTANCE_LOW)
             .apply { setShowBadge(false) }
         runCatching { context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel) }
-    }
-}
-
-/** Attach tapped on the offer. Not exported: only our own notification sends it. */
-class ForgottenAttachReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ForgottenAttachNotifier.ACTION_ATTACH) return
-        val data = intent.data ?: return
-        val key = data.schemeSpecificPart ?: return
-        val to = data.fragment ?: return
-        val app = context.applicationContext
-        // Off the broadcast thread.
-        val request = OneTimeWorkRequestBuilder<ForgottenAttachWorker>()
-            .setInputData(workDataOf(ForgottenAttachWorker.KEY_KEY to key, ForgottenAttachWorker.KEY_TO to to))
-            .build()
-        WorkManager.getInstance(app).enqueueUniqueWork("cv_forgotten_attach:$key", ExistingWorkPolicy.KEEP, request)
-        ForgottenAttachNotifier.cancel(app, key)
-    }
-}
-
-class ForgottenAttachWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
-    override suspend fun doWork(): Result {
-        val key = inputData.getString(KEY_KEY) ?: return Result.success()
-        val to = inputData.getString(KEY_TO) ?: return Result.success()
-        ForgottenRecordings.attach(applicationContext, key, to)
-        return Result.success()
-    }
-
-    companion object {
-        const val KEY_KEY = "key"
-        const val KEY_TO = "to"
     }
 }

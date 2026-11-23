@@ -44,6 +44,10 @@ object ForgottenRecordings {
 
     enum class AttachResult { ATTACHED, REFUSED }
 
+    /** The data move. A seam so a test can make it fail. */
+    @androidx.annotation.VisibleForTesting
+    internal var mover: suspend (Context, String, String) -> Boolean = TranscriptRekey::rename
+
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     private fun journal(context: Context, line: String) {
@@ -62,7 +66,7 @@ object ForgottenRecordings {
         val key = "$KEY_PREFIX${UUID.randomUUID()}:$name"
         val record = Forgotten(key, name, entry.localSizeBytes, entry.lastModified, entry.fingerprint, System.currentTimeMillis())
         write(context, record)
-        if (!TranscriptRekey.rename(context, name, key)) {
+        if (!mover(context, name, key)) {
             remove(context, key)
             journal(context, "the data of '${name.take(NAME_LOG_CHARS)}' could not be set aside; it stays under its name")
             return null

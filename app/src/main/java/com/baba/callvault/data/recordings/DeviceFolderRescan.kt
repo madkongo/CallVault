@@ -179,7 +179,13 @@ object DeviceFolderRescan {
     internal suspend fun forgetRows(context: Context, catalog: List<RecordingEntry>, uris: Set<String>) {
         val byUri = catalog.filter { it.localUri != null }.associateBy { it.localUri!! }
         uris.forEach { uri ->
-            byUri[uri]?.let { ForgottenRecordings.park(context, it) }
+            val entry = byUri[uri]
+            if (entry != null && ForgottenRecordings.park(context, entry) == null && TranscriptRekey.hasData(context, entry.displayName)) {
+                // The data is still under the name and could not be set aside: forgetting the row now would leave it where a new
+                // file of that name could pick it up. The row stays; the next rescan tries again.
+                journal(context, "a missing call's data could not be set aside; its row is kept for the next rescan: '${entry.displayName.take(LOG_NAME_CHARS)}'")
+                return@forEach
+            }
             RecordingCatalog.removeCopyByUri(context, uri.toUri(), cascade = false)
         }
     }

@@ -288,12 +288,6 @@
             android:enabled="true"
             android:exported="false" />
 
-        <!-- Attach on the "this looks like your renamed recording" notification. Internal only. -->
-        <receiver
-            android:name=".data.recordings.ForgottenAttachReceiver"
-            android:enabled="true"
-            android:exported="false" />
-
         <receiver
             android:name=".services.boot.RetentionTimezoneReceiver"
             android:enabled="true"

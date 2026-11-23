@@ -139,4 +139,39 @@ class ForgottenRecordingsTest {
         assertEquals(1, ForgottenRecordings.all(context).size)
         assertEquals("ring back Friday", notes().note(ForgottenRecordings.all(context).single().key)?.text)
     }
+
+    @After
+    fun restoreMover() {
+        ForgottenRecordings.mover = com.baba.callvault.data.transcripts.TranscriptRekey::rename
+    }
+
+    @Test
+    fun `a row whose data could not be set aside is kept, not forgotten, so the data never sits under a reusable name`() = runBlocking {
+        val row = seedRow()
+        ForgottenRecordings.mover = { _, _, _ -> false }
+
+        DeviceFolderRescan.forgetRows(context, listOf(row), setOf("content://dev/$name"))
+
+        assertEquals("the row stays for the next rescan", name, RecordingCatalog.all(context).single { it.displayName == name }.displayName)
+        assertEquals("ring back Friday", notes().note(name)?.text)
+        assertEquals(emptyList<Forgotten>(), ForgottenRecordings.all(context))
+    }
+
+    @Test
+    fun `a row with no data at all is simply forgotten`() = runBlocking {
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
+        val row = com.baba.callvault.data.recordings.db.RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = 900L)
+
+        DeviceFolderRescan.forgetRows(context, listOf(row), setOf("content://dev/$name"))
+
+        assertNull(RecordingCatalog.all(context).firstOrNull { it.displayName == name })
+    }
+
+    @Test
+    fun `the notification opens the recording's own card, it never attaches by itself`() {
+        val intent = ForgottenAttachNotifier.openIntent(context, "some call.ogg")
+
+        assertEquals("some call.ogg", intent.getStringExtra(com.baba.callvault.ui.navigation.OpenRecordingRequest.EXTRA))
+        assertEquals(com.baba.callvault.MainActivity::class.java.name, intent.component?.className)
+    }
 }
