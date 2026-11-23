@@ -224,23 +224,32 @@ object HandoffReceiver {
         snapshot("capture open")
     }
 
-    /** Ends the capture: flips the stop flag, waits for the encoder to finalise the container, releases refs. */
-    fun stop() {
+    /**
+     * Ends the capture: flips the stop flag, waits for the encoder to finalise the container, releases refs.
+     *
+     * @return whether the container was finalised: the encoder thread finished within [joinMs], so its trailer is written.
+     *   False means it is still writing; the caller must then neither close the output nor publish it (review C110).
+     */
+    fun stop(joinMs: Long = ENCODE_JOIN_MS): Boolean {
         AppLogger.i(T, "stop requested")
         stopFlag?.putInt(0, 1) // drain exits within one poll cycle → closes writeFd → encoder hits EOF
         val enc = encodeThread
-        runCatching { enc?.join(ENCODE_JOIN_MS) }
-        if (enc?.isAlive == true) {
-            // The encoder didn't finish flushing/finalising the container in time. The caller is about to
-            // close the output fd, so log it — a truncated recording is then diagnosable rather than
-            // silently mis-attributed. (Expected only under severe load; normal finalise is sub-second.)
-            AppLogger.e(T, "handoff encoder still running after ${ENCODE_JOIN_MS}ms — recording may be truncated")
+        runCatching { enc?.join(joinMs) }
+        val finalised = enc?.isAlive != true
+        if (!finalised) {
+            // The encoder didn't finish flushing/finalising the container in time (expected only under severe load;
+            // normal finalise is sub-second). The engine is told, and leaves the file for the rescue worker.
+            AppLogger.e(T, "handoff encoder still running after ${joinMs}ms — the file is left open for it to finish, not published now")
         }
         reportCompleteness()
         releaseRefs()
         isLive = false
         pending = null
+        return finalised
     }
+
+    /** Test hook: stands in for the encoder thread that [stop] waits for. */
+    internal fun setEncodeThreadForTest(thread: Thread?) { encodeThread = thread }
 
     private fun releaseRefs() {
         val binder = held

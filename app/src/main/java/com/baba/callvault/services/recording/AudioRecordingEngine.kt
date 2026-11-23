@@ -35,6 +35,7 @@ import com.baba.callvault.data.health.CapturedCaptureLevels
 import com.baba.callvault.server.CaptureLevels
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import com.baba.callvault.services.recording.handoff.HandoffSource
+import com.baba.callvault.services.recording.handoff.HandoffStopPlan
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StagingNote
@@ -909,9 +910,9 @@ class AudioRecordingEngine {
             // encoder finalises the container trailer into outputPfd; only then close our fd handle. Then
             // best-effort ask the daemon to release its held track (ignored if the daemon already died —
             // which is exactly the case this path exists to survive).
-            val appStopped = runCatching { HandoffReceiver.stop() }
+            val finalised = runCatching { HandoffReceiver.stop() }
                 .onFailure { AppLogger.w(TAG, "Handoff stop error during release: ${it.message}") }
-                .isSuccess && !HandoffReceiver.isLive
+                .getOrDefault(false) && !HandoffReceiver.isLive
             var daemonStopped = true
             // Say which of the two happened. `service?.stopHandoff()` on a null binder is a silent
             // no-op that runCatching then reports as success, so "the daemon released its microphone"
@@ -928,9 +929,19 @@ class AudioRecordingEngine {
                     .onFailure { AppLogger.w(TAG, "Daemon stopHandoff failed during release: ${it.message}") }
                     .isSuccess
             }
-            if (discard && !(appStopped && daemonStopped)) return keepForCallEnd()
-            runCatching { outputPfd?.close() }
+            val plan = HandoffStopPlan.of(finalised, discard, daemonStopped)
+            if (plan == HandoffStopPlan.Action.KEEP_FOR_CALL_END) return keepForCallEnd()
             handoffRecording = false
+            if (plan == HandoffStopPlan.Action.LEAVE_FOR_RESCUE) {
+                // Review C110: the encoder is still writing into this descriptor. Closing it, or publishing a copy now,
+                // would publish a file without its tail and trailer. It keeps the descriptor and finishes; the staged
+                // file (if any) is left for the cut-off rescue worker, which publishes it once it has been quiet.
+                AppLogger.e(TAG, "Handoff encoder had not finished at release; not publishing now, the file is left for the rescue worker")
+                appContext?.let { CallEndLog.record(it, "handoff stop: the encoder had not finished its file at the end of the call; left open, not published now (the cut-off rescue publishes it)") }
+                releaseSession()
+                return true
+            }
+            runCatching { outputPfd?.close() }
             return finishRelease(discard)
         }
 
