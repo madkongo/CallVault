@@ -197,6 +197,12 @@ class VoipCallDetector(private val context: Context) {
         }
     }
 
+    /**
+     * The first sign the call is ending, before the debounce (C32): the recorder dying at the screen change that
+     * comes with a hang-up is not a death DURING the call. Cleared whenever the call goes on.
+     */
+    private val endSeen = VoipDaemonContinuity.EndSeenStamp { android.os.SystemClock.elapsedRealtime() }
+
     /** A call's mode can wobble briefly on route changes, so ending is debounced. */
     private val endCallRunnable = Runnable {
         if (callActive) {
@@ -215,7 +221,8 @@ class VoipCallDetector(private val context: Context) {
             VoipRecordPrompt.cancel(context)
             val neverConnected = VoipRingDipPolicy.neverConnected(endDeferredAsRingDip, voicePlayerSeen)
             endDeferredAsRingDip = false
-            runCatching { VoipRecordingCoordinator.onCallEnded(context, neverConnected) }
+            val endSeenAtMs = endSeen.take()
+            runCatching { VoipRecordingCoordinator.onCallEnded(context, neverConnected, endSeenAtMs) }
                 .onFailure { AppLogger.w(TAG, "VoIP stop failed: ${it.message}") }
             CutOffRescueWorker.schedule(context)
             // The app call is over: a recording no process owns (left by a CallVault that was killed during this
@@ -237,6 +244,7 @@ class VoipCallDetector(private val context: Context) {
         val mode = audioManager?.mode ?: AudioManager.MODE_NORMAL
         if (!VoipSwitchPolicy.stillEnded(mode, callActive, suspendedForCarrier)) {
             AppLogger.i(TAG, "The audio mode came back (mode=$mode) — the app call is still up, recording continues")
+            endSeen.clear()
             return@Runnable
         }
         if (handBackToPairWatchIfLive()) return@Runnable
@@ -252,6 +260,7 @@ class VoipCallDetector(private val context: Context) {
         val snap = audioManager?.let { am -> runCatching { VoipEndProbe.capture(am) }.getOrNull() } ?: return false
         if (!VoipNormalModePolicy.handBackToPairWatch(startedNormal, snap.mode, snap.voiceCallPlayers, snap.voiceCommRecorders)) return false
         handler.removeCallbacks(debouncedEndRunnable)
+        endSeen.clear()
         endDeferredAsRingDip = false
         normalModeCall = true
         CallEndLog.record(context, "normal-mode app call left call mode with its call-voice audio still live; the call goes on (ended when that audio stops)")
@@ -332,7 +341,8 @@ class VoipCallDetector(private val context: Context) {
         suspendedForCarrier = false
         VoipRecordPrompt.cancel(context)
         // Off the main thread (the stop can take seconds); the phone call's start waits for it, bounded (C1).
-        VoipRecordingCoordinator.endInBackground(context)
+        // The carrier answer is this call's real end: its stamp is the earlier END mark if one is up, else now.
+        VoipRecordingCoordinator.endInBackground(context, endSeen.take() ?: android.os.SystemClock.elapsedRealtime())
         isRecording = false
         onRecordingStateChanged?.invoke()
     }
@@ -357,6 +367,7 @@ class VoipCallDetector(private val context: Context) {
                 // The app moved into call mode after all: from here the mode-driven rules own this call.
                 normalModeCall = false
                 handler.removeCallbacks(normalEndRunnable)
+                endSeen.clear()
                 AppLogger.i(TAG, "The normal-mode app call entered call mode — the mode now drives it")
             } else if (callActive) {
                 return   // watchNormalMode() drives the end of this call
@@ -371,6 +382,7 @@ class VoipCallDetector(private val context: Context) {
             VoipSwitchPolicy.Action.RESUME -> {
                 handler.removeCallbacks(suspendTimeout)
                 handler.removeCallbacks(debouncedEndRunnable)
+                endSeen.clear()
                 suspendedForCarrier = false
                 runCatching { VoipRecordingCoordinator.setSuspendedForCarrierCall(context, false) }
                     .onFailure { AppLogger.w(TAG, "VoIP resume failed: ${it.message}") }
@@ -392,6 +404,7 @@ class VoipCallDetector(private val context: Context) {
                     AppLogger.i(TAG, "Audio mode left call mode ${age}ms into the call with no call-voice player seen — " +
                         "keeping the session up to ${delayMs / 1000}s in case it is the ring and the call mode returns")
                 }
+                endSeen.mark()
                 handler.postDelayed(debouncedEndRunnable, delayMs)
                 return
             }
@@ -399,6 +412,7 @@ class VoipCallDetector(private val context: Context) {
             // The mode dipped and came back inside the debounce: the call never ended.
             VoipSwitchPolicy.Action.STAY -> {
                 endDeferredAsRingDip = false
+                endSeen.clear()
                 if (handler.hasCallbacks(debouncedEndRunnable)) {
                     handler.removeCallbacks(debouncedEndRunnable)
                     AppLogger.i(TAG, "Audio mode dipped and came back — the app call continues")
@@ -446,6 +460,7 @@ class VoipCallDetector(private val context: Context) {
             }
             handler.removeCallbacks(debouncedEndRunnable)
             callActive = true
+            endSeen.clear()   // the stamp belongs to one call: nothing a previous call left over
             callDetectedAt = android.os.SystemClock.elapsedRealtime()
             // Its beginning, if this detector saw it begin (a non-call mode before it). A call already up when the
             // detector registered is one CallVault was restarted into (Q25): the killed process's value stays (C2).
@@ -713,11 +728,13 @@ class VoipCallDetector(private val context: Context) {
         if (!ended) {
             if (handler.hasCallbacks(normalEndRunnable)) {
                 handler.removeCallbacks(normalEndRunnable)
+                endSeen.clear()
                 AppLogger.i(TAG, "Call-voice audio came back inside the debounce — the normal-mode call continues")
             }
             return
         }
         if (!handler.hasCallbacks(normalEndRunnable)) {
+            endSeen.mark()
             handler.postDelayed(normalEndRunnable, VoipNormalModePolicy.END_DEBOUNCE_MS)
         }
     }
@@ -728,6 +745,8 @@ class VoipCallDetector(private val context: Context) {
         if (normalModeCall && VoipNormalModePolicy.shouldEnd(snap.mode, snap.voiceCallPlayers, snap.voiceCommRecorders)) {
             AppLogger.i(TAG, "Call-voice player and recording are both gone — ending the normal-mode call")
             endCallRunnable.run()
+        } else {
+            endSeen.clear()   // voice audio is back: the end was not one
         }
     }
 
