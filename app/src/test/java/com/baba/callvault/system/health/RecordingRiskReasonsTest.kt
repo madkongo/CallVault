@@ -79,7 +79,22 @@ class RecordingRiskReasonsTest {
 
     @Test
     fun `every reason has its own names for the card and the notice`() {
-        assertEquals(RiskReason.values().size, RiskReason.values().map { it.fixTextRes }.toSet().size)
+        // The two microphone reasons share one button, "Check again"; every other reason has its own fix.
+        val own = RiskReason.values().filterNot { it == RiskReason.MIC_HELD_BY_OTHER || it == RiskReason.MIC_RESTART_FAILED }
+        assertEquals(own.size, own.map { it.fixTextRes }.toSet().size)
         assertEquals(RiskReason.values().size, RiskReason.values().map { it.lineTextRes }.toSet().size)
+    }
+
+    @Test
+    fun `a stuck microphone problem adds its own card reason and never joins the background notice`() {
+        val none = Reading(false, false, false, false)
+        assertEquals(
+            listOf(RiskReason.MIC_HELD_BY_OTHER),
+            RecordingRiskReasons.fromReading(none.copy(micProblem = com.baba.callvault.services.recording.MicHealProblem.Shown.HELD_BY_OTHER)),
+        )
+        val both = RecordingRiskReasons.fromReading(allHold.copy(micProblem = com.baba.callvault.services.recording.MicHealProblem.Shown.RESTART_FAILED))
+        assertEquals(RiskReason.MIC_RESTART_FAILED, both.last())
+        assertTrue(RecordingRiskReasons.forNotice(both).none { it == RiskReason.MIC_RESTART_FAILED })
+        assertEquals(emptyList<RiskReason>(), RecordingRiskReasons.fromReading(none.copy(micProblem = null)))
     }
 }

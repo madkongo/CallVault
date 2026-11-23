@@ -21,6 +21,7 @@ import com.baba.callvault.server.SuccessorSpawn
 import com.baba.callvault.server.SuccessorWait
 import com.baba.callvault.server.TimedOutCleanup
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.diagnostics.MicOpReport
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.atomic.AtomicBoolean
@@ -85,7 +86,8 @@ object MicOpAutoHeal {
                 Thread.sleep(delayMs)
                 checkAndHeal(app, what)
             } catch (t: Throwable) {
-                AppLogger.w(TAG, "check after $what failed: ${t.message}")
+                // The always-on log, not logcat only: a check that threw is exactly what a report must show.
+                record(app, "check after $what failed: ${t.javaClass.simpleName}: ${t.message}")
             } finally {
                 scheduled.set(false)
             }
@@ -112,6 +114,7 @@ object MicOpAutoHeal {
             "after $what${if (shizuku) " (Shizuku)" else ""}: ${held.size} recorder microphone op(s) running" +
                 (if (held.isEmpty()) "" else " (since ${held.joinToString { it.startedAt }})") + " → $decision",
         )
+        if (decision == Decision.NOTHING_HELD) settle(context, null)
         if (decision != Decision.HEAL) {
             pending.clear()
             return
@@ -130,7 +133,7 @@ object MicOpAutoHeal {
         when (result.outcome) {
             HealResult.Outcome.CLEARED -> {
                 pending.clear()
-                lastProblem.value = null
+                settle(context, null)
                 record(context, "the microphone indicator is clear (${result.clearedBy})")
             }
             HealResult.Outcome.CALL_STARTED -> {
@@ -138,7 +141,7 @@ object MicOpAutoHeal {
                 record(context, "a call started during the heal; stopped. The check runs again after that call")
             }
             HealResult.Outcome.FAILED -> {
-                lastProblem.value = result.message
+                settle(context, result.failure)
                 record(context, "the microphone indicator could not be cleared: ${result.message}")
                 if (result.failure != null && MicOpHealPolicy.staysPending(result.failure)) {
                     pending.set(what)
@@ -250,8 +253,23 @@ object MicOpAutoHeal {
         return bytes.joinToString("") { "%02x".format(it) }
     }
 
-    /** The latest reason a heal could not clear the indicator, null after a clean heal. For a screen to show. */
-    val lastProblem = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /**
+     * Records how the heal ended ([failure] null = clear), keeps it across restarts, and tells the user only what they can act
+     * on ([MicHealProblem]): Home shows it with "Check again"; a notification only when another process holds the microphone.
+     */
+    private fun settle(context: Context, failure: MicOpHealPolicy.FailureKind?) {
+        runCatching {
+            val prefs = AppPreferences(context)
+            val state = MicHealProblem.next(MicHealProblem.decode(prefs.getMicHealProblem()), failure)
+            prefs.setMicHealProblem(MicHealProblem.encode(state).ifEmpty { null })
+            if (MicHealProblem.notifies(state)) SilentFailureNotifier.warnMicHeldByOther(context)
+            else SilentFailureNotifier.clearMicHeldByOther(context)
+            record(context, "problem state: ${MicHealProblem.encode(state).ifEmpty { "none" }} shown=${MicHealProblem.shown(state)}")
+        }.onFailure { record(context, "could not save the problem state: ${it.javaClass.simpleName}: ${it.message}") }
+    }
+
+    /** "Check again" on Home: runs the check now, in the background. */
+    fun checkAgain(context: Context) = schedule(context.applicationContext, "a manual check", 0L)
 
     /**
      * The running microphone ops of the uid the recorder runs as, read through it, or null when they could not be

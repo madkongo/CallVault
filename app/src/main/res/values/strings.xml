@@ -1209,6 +1209,14 @@
     <string name="risk_fix_restricted">Open app settings</string>
     <string name="risk_fix_hibernation">Stop pausing CallVault</string>
     <string name="risk_fix_notifications">Turn on notifications</string>
+    <!-- stuck-mic heal (GitHub #92) -->
+    <string name="risk_short_mic_held">The microphone is held by another process</string>
+    <string name="risk_line_mic_held">The microphone indicator is on because another process on this phone is holding the microphone, not CallVault. Stopping that process clears it.</string>
+    <string name="risk_short_mic_restart">The microphone indicator could not be cleared</string>
+    <string name="risk_line_mic_restart">The microphone indicator is still on. The CallVault recorder tried to restart itself to clear it and could not. It keeps running and the check repeats.</string>
+    <string name="risk_fix_mic_check">Check again</string>
+    <string name="notif_mic_held_title">Another process is holding the microphone</string>
+    <string name="notif_mic_held_text">The microphone indicator is on and CallVault is not the cause: another process on this phone holds the microphone. Stopping it clears the indicator.</string>
     <string name="risk_more_one">1 more: %1$s</string>
     <string name="risk_more_many">%1$d more: %2$s and others</string>
     <string name="risk_show">Show</string>

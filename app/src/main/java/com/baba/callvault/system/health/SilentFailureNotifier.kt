@@ -74,11 +74,14 @@ object SilentFailureNotifier {
     /** R5: the one combined "Calls may not be recorded" notice. 4720 is the keep-alive's and is never touched. */
     private const val ID_RECORDING_AT_RISK = 4734
 
+    /** Another process holds the microphone, which the user can stop (stuck-mic heal, GitHub #92). */
+    private const val ID_MIC_HELD_BY_OTHER = 4736
+
     /** Every id this object posts, for the uniqueness guard test (review C36). */
     internal val ALL_IDS = listOf(
         ID_RECORDER_UNAVAILABLE, ID_SYNC_STALLED, ID_SHIZUKU_STOPPED, ID_PAIRING_LOST, ID_CUT_OFF_SAVED,
         ID_TURNED_OFF_FOR_ANDROID, ID_STOPPED_BY_USER, ID_RETENTION_WAITING_FOR_DRIVE, ID_DRIVE_BACKUP_BROKEN,
-        ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART,
+        ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART, ID_MIC_HELD_BY_OTHER,
     )
 
     /**
@@ -223,6 +226,18 @@ object SilentFailureNotifier {
         text = text,
         actionLabel = actionLabel,
     )
+
+    /** Another process holds the microphone and CallVault cannot clear it; the one stuck-mic case the user must act on. */
+    fun warnMicHeldByOther(context: Context): Boolean = post(
+        context,
+        id = ID_MIC_HELD_BY_OTHER,
+        quietRepeat = true,
+        title = LocalizedContext.of(context).getString(R.string.notif_mic_held_title),
+        text = LocalizedContext.of(context).getString(R.string.notif_mic_held_text),
+    )
+
+    /** The microphone is free again, or the check found another cause. */
+    fun clearMicHeldByOther(context: Context) = clear(context, ID_MIC_HELD_BY_OTHER)
 
     /** No reason holds any more. */
     fun clearRecordingAtRisk(context: Context) = clear(context, ID_RECORDING_AT_RISK)

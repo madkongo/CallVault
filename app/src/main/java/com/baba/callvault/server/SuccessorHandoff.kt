@@ -93,7 +93,8 @@ internal object SuccessorArrival {
     /**
      * True while the old recorder is being ended and the successor armed. The old one's death arrives in the app at the
      * same time; it must not be taken for "the recorder died" (that fires the keep-alive's ADB relaunch, which could end
-     * the successor). See [RecorderConnection.onBinderDied].
+     * the successor). See [RecorderConnection.onBinderDied]. The "current binder is alive" guard there is NOT enough on its
+     * own: the old death can land before the successor is stored, while the held binder is still the dead old one.
      */
     @Volatile
     var swapping: Boolean = false
