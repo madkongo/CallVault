@@ -173,6 +173,13 @@ class DaemonKeepAliveService : Service() {
                 if (afterBoot) AppLogger.i(TAG, "keep-alive: first tick after a boot start finds the recorder down — relaunching without waiting a second tick")
                 if (downStreak >= DOWN_STREAK_THRESHOLD) maybeRewarm()
             }
+            // A boot alert held back for Wi-Fi (audit #13): due once the grace is over and the recorder is still down.
+            runCatching {
+                if (com.baba.callvault.services.boot.DeferredBootAlert.shared.dueOnTick(alive, SystemClock.elapsedRealtime())) {
+                    AppLogger.i(TAG, "keep-alive: the recorder is still down after the boot grace; posting the held-back alert")
+                    SilentFailureNotifier.warnRecorderUnavailable(applicationContext)
+                }
+            }.onFailure { AppLogger.w(TAG, "Held-back boot alert check failed: ${it.message}") }
             runCatching { downAlert.onTick(alive) }
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
             if (alive && usesAdb()) syncShellUsbRead()

@@ -1,0 +1,66 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.boot
+
+import com.baba.callvault.integrations.adb.WifiState
+
+/** Why the recorder was not up when the boot bring-up gave up (audit #13, review C48c). */
+enum class BootDownReason {
+    /** No Wi-Fi association yet: Wireless debugging cannot run, and after a reboot Wi-Fi is often still joining. */
+    NO_WIFI,
+
+    /** Anything else; never given a grace period. */
+    OTHER;
+
+    companion object {
+        fun of(wifi: WifiState): BootDownReason = if (wifi == WifiState.NOT_CONNECTED) NO_WIFI else OTHER
+    }
+}
+
+/**
+ * When the boot path may say "CallVault cannot record right now". Wi-Fi is usually still associating in the first
+ * minute or two after BOOT_COMPLETED, and the Wi-Fi join relaunches the recorder by itself (C48), so an alert then is
+ * a false alarm. Only [BootDownReason.NO_WIFI] waits; after [BOOT_GRACE_MS] the alert is posted as before.
+ */
+object BootAlertPolicy {
+    /** 📐 chosen, not measured: Wi-Fi normally associates well inside this after a boot. */
+    const val BOOT_GRACE_MS = 90_000L
+
+    enum class Action { POST, DEFER }
+
+    fun decide(reason: BootDownReason, sinceBootCompletedMs: Long): Action =
+        if (reason == BootDownReason.NO_WIFI && sinceBootCompletedMs < BOOT_GRACE_MS) Action.DEFER else Action.POST
+}
+
+/**
+ * A boot alert that was held back and is still owed if the recorder is down once the grace has passed. In memory only:
+ * the keep-alive's own recorder-down alert (RecorderDownAlertPolicy) is the backstop if the process is restarted.
+ */
+class DeferredBootAlert {
+    @Volatile private var bootAtMs: Long? = null
+
+    fun defer(bootCompletedAtMs: Long) { bootAtMs = bootCompletedAtMs }
+
+    val isDeferred: Boolean get() = bootAtMs != null
+
+    fun cancel() { bootAtMs = null }
+
+    /** One keep-alive tick: true when the held-back alert is now due and should be posted (once). */
+    fun dueOnTick(recorderAlive: Boolean, nowMs: Long): Boolean {
+        val at = bootAtMs ?: return false
+        if (recorderAlive) { bootAtMs = null; return false }
+        if (nowMs - at < BootAlertPolicy.BOOT_GRACE_MS) return false
+        bootAtMs = null
+        return true
+    }
+
+    companion object {
+        val shared = DeferredBootAlert()
+    }
+}

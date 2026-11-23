@@ -62,6 +62,8 @@ class AdbConnectionService : Service() {
                 .notify(NOTIF_ID, buildNotification(getString(R.string.notif_startup_preparing)))
         }
 
+        // BOOT_COMPLETED starts this service, so its start is the clock of the boot grace (audit #13).
+        val bootCompletedAtMs = android.os.SystemClock.elapsedRealtime()
         CoroutineScope(Dispatchers.IO).launch {
             // Always bring up the persistent recorder daemon on boot so calls record hands-free.
             // ensureServerRunning (transiently) enables Wireless debugging, launches the daemon, waits
@@ -77,9 +79,26 @@ class AdbConnectionService : Service() {
             // recorded. Warned here and nowhere else: with the app open the status card already says
             // it, and two mouths saying the same thing is how a warning becomes noise.
             if (started) {
+                DeferredBootAlert.shared.cancel()
                 SilentFailureNotifier.clearRecorderUnavailable(applicationContext)
             } else {
-                SilentFailureNotifier.warnRecorderUnavailable(applicationContext)
+                // Wi-Fi is often still associating this soon after boot, and its join relaunches the recorder by itself
+                // (C48): no alert for NO_WIFI inside the grace. The keep-alive tick posts it if the recorder is still down
+                // when the grace is over (audit #13, C48c). Any other reason alerts at once, as before.
+                val reason = BootDownReason.of(com.baba.callvault.integrations.adb.WifiState.of(applicationContext))
+                val sinceBoot = android.os.SystemClock.elapsedRealtime() - bootCompletedAtMs
+                when (BootAlertPolicy.decide(reason, sinceBoot)) {
+                    BootAlertPolicy.Action.POST -> {
+                        DeferredBootAlert.shared.cancel()
+                        SilentFailureNotifier.warnRecorderUnavailable(applicationContext)
+                    }
+                    BootAlertPolicy.Action.DEFER -> {
+                        DeferredBootAlert.shared.defer(bootCompletedAtMs)
+                        val line = "boot alert held back: recorder not up, reason=$reason, ${sinceBoot / 1000}s after boot (grace ${BootAlertPolicy.BOOT_GRACE_MS / 1000}s); posted later if still down"
+                        AppLogger.i(TAG, line)
+                        runCatching { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(applicationContext, line) }
+                    }
+                }
             }
             // Boot is the reliable moment for this. A phone that has not been opened in months is
             // exactly the case worth catching, and it still reboots.
