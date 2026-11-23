@@ -1006,7 +1006,9 @@ class DaemonKeepAliveService : Service() {
         // retest, OP9: stood down 4+ min with :5555 open). The probe is a network call, so it runs in the thread below.
         // Checked AFTER the Wi-Fi guard so a relaunch we never attempt does not consume the throttle.
         if (!rewarmGate.tryEnter(SystemClock.elapsedRealtime(), force)) return
-        Thread { rewarmGate.leavingAfter {
+        Thread {
+            var probeResult: PairingProbe.Result? = null
+            rewarmGate.leavingAfter {
             AppLogger.i(TAG, "keep-alive: daemon down — ${RecorderLogMarkers.RELAUNCH} (force=$force offline=$offline)")
             // Restore a usable endpoint FIRST, explicitly. The connect path only rediscovers a missing
             // one after ~12 s of failing loopback probes, so doing it here is the difference between
@@ -1032,7 +1034,7 @@ class DaemonKeepAliveService : Service() {
             if (plan == RewarmDecisions.RelaunchPlan.PROBE_PAIRING) {
                 // Not a recorder launch (review C130 fix round): one short, cancellable Wireless-debugging connect, so it
                 // never joins or leads a bring-up and a call that starts meanwhile cancels it and goes its own way.
-                runPairingProbe()
+                probeResult = runPairingProbe()
                 return@leavingAfter
             }
             val switchFree = viaOpenPort
@@ -1102,7 +1104,15 @@ class DaemonKeepAliveService : Service() {
             // 60s watchdog tick. Without this the daemon reconnects in seconds but the user would still see
             // "starting up" for up to a minute (a perceived-but-false slow recovery).
             if (ok) watchdogHandler.post { lastReady = true; updateNotification(true) }
-        } }.apply { isDaemon = true; name = "cv-keepalive-rewarm" }.start()
+            }
+            // After the slot is released: the throttle that slot just started would refuse an unforced request, and the
+            // recorder would then wait for a later tick. Forced, it still goes through the readiness, call-in-progress and
+            // single-flight guards of maybeRewarm itself (review C130 fix round).
+            if (probeResult?.let { RewarmDecisions.forceRelaunchAfterProbe(it) } == true) {
+                AppLogger.i(TAG, "keep-alive: the pairing probe connected — asking for the recorder relaunch now (not waiting for a tick)")
+                watchdogHandler.post { maybeRewarm(force = true) }
+            }
+        }.apply { isDaemon = true; name = "cv-keepalive-rewarm" }.start()
     }
 
     /** Asks adbd's already-open tcp port; never throws, and says why when it is not usable (not paired / closed / threw). */
@@ -1123,18 +1133,18 @@ class DaemonKeepAliveService : Service() {
      * show "Allow USB debugging?". Bounded by [PairingProbe.MAX_RUN_MS]; a call's bring-up cancels it through
      * [PairingProbeGate]. A success clears the loss, and the next relaunch (asked for at once) brings the recorder up.
      */
-    private fun runPairingProbe() {
+    private fun runPairingProbe(): PairingProbe.Result? {
         val gate = PairingProbeGate.shared
         if (!gate.tryStart()) {
             AppLogger.i(TAG, "keep-alive: pairing probe skipped: another probe is still running")
-            return
+            return null
         }
         pairingProbe.markTried(SystemClock.elapsedRealtime())
         AppLogger.i(TAG, "keep-alive: pairing is believed lost — one probe connect that does not touch Wireless debugging (at most ${PairingProbe.MAX_RUN_MS} ms; next one no sooner than ${PairingProbeSchedule.MIN_SPACING_MS / 60_000} min, at most every ${PairingProbeSchedule.INTERVAL_MS / 60_000} min)")
         val result = try {
             PairingProbe.run(
                 isCancelled = gate::isCancelled,
-                connect = { AdbShell.probePairing(applicationContext, PairingProbe.CONNECT_BUDGET_MS) },
+                connect = { AdbShell.probePairing(applicationContext, PairingProbe.CONNECT_BUDGET_MS, gate::isCancelled) },
                 onConnected = { },
             )
         } finally {
@@ -1148,7 +1158,7 @@ class DaemonKeepAliveService : Service() {
         }
         AppLogger.i(TAG, line)
         TransportTimeline.event(applicationContext, line)
-        if (result == PairingProbe.Result.CONNECTED) watchdogHandler.post { maybeRewarm() }
+        return result
     }
 
     /**

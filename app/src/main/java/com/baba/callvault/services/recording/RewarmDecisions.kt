@@ -94,6 +94,13 @@ object RewarmDecisions {
      */
     fun shouldRelaunchOnWifiJoin(usesAdb: Boolean, daemonAlive: Boolean): Boolean = usesAdb && !daemonAlive
 
+    /**
+     * Whether a finished pairing probe asks for an immediate, unthrottled relaunch (review C130 fix round): only a probe that
+     * connected. The request is made after the probe's own rewarm slot is released, so the gate's throttle (which that
+     * slot just started) does not swallow it; the readiness, call-in-progress and single-flight guards still apply.
+     */
+    fun forceRelaunchAfterProbe(result: PairingProbe.Result): Boolean = result == PairingProbe.Result.CONNECTED
+
     /** Failed launches through the open port, in a row, before the keep-alive stands down as it did before this path existed. */
     const val MAX_OPEN_PORT_FAILURES = 3
 }
