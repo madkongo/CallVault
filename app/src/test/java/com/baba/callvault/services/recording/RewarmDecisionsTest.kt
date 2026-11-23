@@ -179,4 +179,37 @@ class RewarmDecisionsTest {
         lease.enter()
         assertTrue(lease.active)
     }
+
+    // --- C48: recorder up quickly after a reboot ---
+
+    @Test
+    fun `a live daemon clears the down streak`() {
+        assertEquals(0, RewarmDecisions.downStreakAfterTick(previous = 1, alive = true, firstTickAfterBoot = true))
+    }
+
+    @Test
+    fun `an ordinary first down reading is debounced`() {
+        assertEquals(1, RewarmDecisions.downStreakAfterTick(previous = 0, alive = false, firstTickAfterBoot = false))
+    }
+
+    @Test
+    fun `the first down reading after a boot start is already debounced`() {
+        assertTrue(RewarmDecisions.downStreakAfterTick(previous = 0, alive = false, firstTickAfterBoot = true) >= RewarmDecisions.DOWN_STREAK_THRESHOLD)
+    }
+
+    @Test
+    fun `a boot-start streak that is already past the threshold is not lowered`() {
+        assertEquals(5, RewarmDecisions.downStreakAfterTick(previous = 4, alive = false, firstTickAfterBoot = true))
+    }
+
+    @Test
+    fun `a wifi join with the recorder down asks for a relaunch`() {
+        assertTrue(RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb = true, daemonAlive = false))
+    }
+
+    @Test
+    fun `a wifi join with a live recorder or outside adb mode asks for nothing`() {
+        assertFalse(RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb = true, daemonAlive = true))
+        assertFalse(RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb = false, daemonAlive = false))
+    }
 }

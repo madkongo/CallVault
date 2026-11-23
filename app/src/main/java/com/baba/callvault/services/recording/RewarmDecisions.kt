@@ -63,6 +63,28 @@ object RewarmDecisions {
         else -> RelaunchPlan.NORMAL
     }
 
+    /** Consecutive "daemon down" readings before the keep-alive relaunches — debounces a transient binder blip into no action. */
+    const val DOWN_STREAK_THRESHOLD = 2
+
+    /**
+     * The down streak after one watchdog tick (review C48). A live daemon clears it. The first tick of a keep-alive
+     * that BOOT started counts as already debounced: nothing was recorded before it, so there is no blip to wait out,
+     * and waiting a whole tick (60 s) for a second reading is what left the recorder down for 1-2 minutes after a
+     * reboot. Any other first tick is debounced like every other.
+     */
+    fun downStreakAfterTick(previous: Int, alive: Boolean, firstTickAfterBoot: Boolean): Int = when {
+        alive -> 0
+        firstTickAfterBoot -> maxOf(previous + 1, DOWN_STREAK_THRESHOLD)
+        else -> previous + 1
+    }
+
+    /**
+     * Whether a Wi-Fi network becoming available should trigger a relaunch (review C48): the recorder is down and the ADB
+     * transport is in use. Everything else (throttle, Wi-Fi/readiness stand-down, user-off rules, call guards) is
+     * `maybeRewarm`'s own, so this only decides whether to ask.
+     */
+    fun shouldRelaunchOnWifiJoin(usesAdb: Boolean, daemonAlive: Boolean): Boolean = usesAdb && !daemonAlive
+
     /** Failed launches through the open port, in a row, before the keep-alive stands down as it did before this path existed. */
     const val MAX_OPEN_PORT_FAILURES = 3
 }

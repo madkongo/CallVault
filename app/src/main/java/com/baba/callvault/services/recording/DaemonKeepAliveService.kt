@@ -116,6 +116,10 @@ class DaemonKeepAliveService : Service() {
     /** Consecutive "daemon down" readings — we only relaunch after a couple, to not churn on a blip. */
     private var downStreak = 0
 
+    /** Set when BootReceiver started this service; the first watchdog tick uses and clears it (review C48). */
+    @Volatile
+    private var bootStartTickPending = false
+
     /** Writes the transport-properties line once per period the recorder is down, whichever path sees it first. */
     private val downPeriodLogged = OncePerDownPeriod()
 
@@ -158,9 +162,13 @@ class DaemonKeepAliveService : Service() {
                 // it recorded fine (OP9, 2026-09-29).
                 recoveryPolicy.onAttemptSucceeded()
             } else {
-                downStreak++
                 // Debounce: act only after DOWN_STREAK_THRESHOLD consecutive down reads, so a transient
                 // binder blip doesn't trigger a relaunch (which would kill+respawn a daemon that was fine).
+                // The first tick of a boot-started keep-alive is already debounced (review C48): nothing ran before it.
+                val afterBoot = bootStartTickPending
+                bootStartTickPending = false
+                downStreak = RewarmDecisions.downStreakAfterTick(downStreak, alive = false, firstTickAfterBoot = afterBoot)
+                if (afterBoot) AppLogger.i(TAG, "keep-alive: first tick after a boot start finds the recorder down — relaunching without waiting a second tick")
                 if (downStreak >= DOWN_STREAK_THRESHOLD) maybeRewarm()
             }
             runCatching { downAlert.onTick(alive) }
@@ -663,7 +671,19 @@ class DaemonKeepAliveService : Service() {
                 WifiApprovalSpacing.delayMs(SystemClock.elapsedRealtime(), lastApprovalStartedAtMs, WIFI_JOIN_SETTLE_MS),
             )
             MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.WIFI_JOINED)
+            // A recorder that is down (a boot that began before Wi-Fi associated) otherwise waits for the next tick
+            // or two to notice (review C48). Asks the ordinary un-forced relaunch, so the throttle, the Wi-Fi and
+            // readiness stand-downs, the user-off rules and the call guards all still apply.
+            watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
+            watchdogHandler.postDelayed(relaunchAfterWifiJoin, WIFI_JOIN_SETTLE_MS)
         }
+    }
+
+    private val relaunchAfterWifiJoin = Runnable {
+        val alive = isDaemonAlive()
+        if (!RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb(), alive)) return@Runnable
+        AppLogger.i(TAG, "keep-alive: Wi-Fi joined while the recorder is down — asking for a relaunch")
+        maybeRewarm()
     }
 
     /** The last Wireless-debugging value the observer saw (null before the first), and when it last saw "on". */
@@ -787,6 +807,7 @@ class DaemonKeepAliveService : Service() {
         runCatching { contentResolver.unregisterContentObserver(developerOptionsObserver) }
         runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(wifiJoinCallback) }
         watchdogHandler.removeCallbacks(approveJoinedWifi)
+        watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
         // A verdict still settling is dropped with the watchers (onDestroy, or a switch to Shizuku mode).
         watchdogHandler.removeCallbacks(settleWirelessDebuggingOffCause)
         AdbShell.userOffPending.clear()
@@ -798,6 +819,7 @@ class DaemonKeepAliveService : Service() {
         // left over from standalone cannot relaunch our daemon in Shizuku mode (the OP9 bug).
         logDecisionIfChanged(applicationContext)
         reconcileAdbWatchers("start command")
+        if (intent?.getBooleanExtra(EXTRA_AFTER_BOOT, false) == true) bootStartTickPending = true
 
         val startedForeground = runCatching {
             // While a call is recorded the shared notification shows the recording, with its controls;
@@ -1402,7 +1424,7 @@ class DaemonKeepAliveService : Service() {
         private const val REWARM_STUCK_MS = 90_000L
 
         /** Consecutive down reads before relaunching — debounces a transient binder blip into no action. */
-        private const val DOWN_STREAK_THRESHOLD = 2
+        private const val DOWN_STREAK_THRESHOLD = RewarmDecisions.DOWN_STREAK_THRESHOLD
 
         private val decisionLog = KeepAliveDecisionLog()
 
@@ -1421,10 +1443,18 @@ class DaemonKeepAliveService : Service() {
         /** Which retry started this run (review R3); absent on a normal start. */
         internal const val EXTRA_RETRY_ATTEMPT = "keep_alive_retry_attempt"
 
+        /** Set by the boot receiver: the first watchdog tick need not wait for a second down reading (review C48). */
+        internal const val EXTRA_AFTER_BOOT = "keep_alive_after_boot"
+
         /** Start (or no-op if already running) the persistent keep-alive anchor. Safe to call repeatedly. */
         fun start(context: Context) {
             // A refused start used to leave the keep-alive down with nothing to try again (review R3).
             if (!startOnce(context, retryAttempt = 0)) KeepAliveRetry.schedule(context, 1, "start refused")
+        }
+
+        /** [start] for the boot receiver: the first tick relaunches a down recorder at once (review C48). */
+        fun startAfterBoot(context: Context) {
+            if (!startOnce(context, retryAttempt = 0, afterBoot = true)) KeepAliveRetry.schedule(context, 1, "start refused")
         }
 
         /**
@@ -1436,7 +1466,7 @@ class DaemonKeepAliveService : Service() {
         }
 
         /** One start attempt. False only when Android refused the foreground start; a switched-off recorder counts as done. */
-        internal fun startOnce(context: Context, retryAttempt: Int): Boolean {
+        internal fun startOnce(context: Context, retryAttempt: Int, afterBoot: Boolean = false): Boolean {
             // The user turned recording off — honour it here so EVERY caller (boot, app launch,
             // post-update, Settings) respects it without each having to check. STOPPED survives a reboot:
             // the recorder stays down until the user turns it back on.
@@ -1453,6 +1483,7 @@ class DaemonKeepAliveService : Service() {
                     context,
                     Intent(context, DaemonKeepAliveService::class.java).apply {
                         if (retryAttempt > 0) putExtra(EXTRA_RETRY_ATTEMPT, retryAttempt)
+                        if (afterBoot) putExtra(EXTRA_AFTER_BOOT, true)
                     },
                 )
             }
