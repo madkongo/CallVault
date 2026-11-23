@@ -47,6 +47,7 @@ import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.recordings.RecordingMetadata
+import com.baba.callvault.services.recording.handoff.LateFinishSteps
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.utils.AppLogger
@@ -1088,26 +1089,39 @@ class RecordingForegroundService : Service() {
                 )
             }
         }
-        if (activeSession.isFinishingLate) {
-            AppLogger.i(TAG, "The handoff encoder is still finishing this call's file; the after-call steps run when it is done")
-            CoroutineScope(Dispatchers.IO).launch {
-                runCatching { activeSession.completeLateFinish() }
-                    .onFailure { AppLogger.e(TAG, "Finishing the late handoff file failed", it) }
-                afterRelease()
-            }
-        } else {
-            afterRelease()
-        }
-
         // A capture AudioFlinger invalidated mid-call can leave the microphone indicator on with nothing recording;
         // a few seconds from now this looks, and replaces the daemon if it is safe to. See [MicOpAutoHeal].
         MicOpAutoHeal.scheduleAfterCall(applicationContext, "the carrier recording")
         currentState = RecordingServiceState.Standby(null)
-        AppLogger.i(TAG, "The recording session has been stopped and resources have been released. Stopping foreground service. Goodbye >3")
-        stopForeground(STOP_FOREGROUND_REMOVE)
-            // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
-            SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
-        stopSelf() // Stop the service since the session is over
+        AppLogger.i(TAG, "The recording session has been stopped and resources have been released.")
+        val endService = {
+            // A new call may have started while a late finish was running: its recording owns the service now.
+            if (currentState is RecordingServiceState.Standby) {
+                AppLogger.i(TAG, "Stopping foreground service. Goodbye >3")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                // Hands the shared notification back, so "Ready to record calls" replaces the finished call.
+                SharedStatusNotice.release(SharedStatusNotice.Owner.CARRIER)
+                stopSelf() // Stop the service since the session is over
+            }
+        }
+        if (activeSession.isFinishingLate) {
+            // Review C110: the handoff encoder was still writing at the call's end. The service stays in the foreground,
+            // quietly, until the file is finished and the after-call steps have run, then stops itself. The coroutine belongs
+            // to the service scope; it does not suspend, so a destroyed service lets it finish rather than cut it short.
+            AppLogger.i(TAG, "The handoff encoder is still finishing this call's file; the service stays up until it is done")
+            runCatching { startForegroundWithType(notificationHelper.getSavingNotification()) }
+                .onFailure { AppLogger.w(TAG, "Could not post the saving notice: ${it.message}") }
+            serviceScope.launch(Dispatchers.IO) {
+                LateFinishSteps.run(
+                    complete = { activeSession.completeLateFinish() },
+                    afterRelease = afterRelease,
+                    endService = { android.os.Handler(android.os.Looper.getMainLooper()).post { endService() } },
+                )
+            }
+        } else {
+            afterRelease()
+            endService()
+        }
     }
 
     /**

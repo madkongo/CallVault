@@ -77,7 +77,7 @@ Main-thread work (known defects, tracked in the review):
 - `services/recording/RecordingForegroundService.kt`: `serviceScope` is Main; four more IO scopes beside it.
 
 Hand-made scopes (candidate owner in brackets):
-- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x6 (service scope, cancelled in onDestroy; the sixth, review C110, is the one-shot IO job that waits at most 60 s for a handoff encoder still writing at the call's end and then runs the after-call steps, so it must outlive the service)
+- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x5 (service scope, cancelled in onDestroy)
 - `CallVaultApplication`, `AppLogger`, `CloudKeySaver`, `BatteryUseCollector`, `SetupReportLink` (process scope)
 - `AdbConnectionService`, `AdbPairingService`, `AudioRecordingEngine`, `CallSessionManager`, `VoipToggleEffects` (service scope)
 - `SettingsReconcile` (ViewModel scope), `AfterCallOverlay` (Main immediate, overlay lifetime)
