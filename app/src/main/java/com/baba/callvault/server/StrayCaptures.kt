@@ -1,0 +1,66 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+/** One capture the recorder created, as the registry sees it. Wraps an AudioRecord in production. */
+internal interface CaptureHandle {
+    val label: String
+    val sessionId: Int
+    fun isReleased(): Boolean
+    fun isStarted(): Boolean
+    fun stop()
+    fun release()
+}
+
+/** What [StrayCaptureRegistry.releaseAll] did to one capture. */
+internal data class ReleasedCapture(val label: String, val sessionId: Int, val wasStarted: Boolean, val error: String?)
+
+/**
+ * Strong references to every capture the recorder creates, so a capture that leaked (started, never released) can be
+ * stopped and released in place when the microphone indicator stays on after a call (GitHub #92).
+ *
+ * Captures that were released by their owners drop out on the next [register] or query, so nothing piles up.
+ */
+internal class StrayCaptureRegistry {
+    private val handles = ArrayList<CaptureHandle>()
+
+    @Synchronized
+    fun register(handle: CaptureHandle) {
+        handles.removeAll { it.isReleased() }
+        handles.add(handle)
+    }
+
+    /** Session ids of the captures that have not been released. */
+    @Synchronized
+    fun liveSessionIds(): Set<Int> {
+        handles.removeAll { it.isReleased() }
+        return handles.map { it.sessionId }.toSet()
+    }
+
+    /**
+     * Stops, then releases, every capture not yet released; one that fails does not stop the others, and its failure
+     * is reported. Returns what it did, in registration order.
+     */
+    @Synchronized
+    fun releaseAll(): List<ReleasedCapture> {
+        handles.removeAll { it.isReleased() }
+        val out = handles.map { h ->
+            val wasStarted = runCatching { h.isStarted() }.getOrDefault(false)
+            val stopError = runCatching { h.stop() }.exceptionOrNull()
+            val releaseError = runCatching { h.release() }.exceptionOrNull()
+            val error = (stopError ?: releaseError)?.let { it.javaClass.simpleName + ": " + it.message }
+            ReleasedCapture(h.label, h.sessionId, wasStarted, error)
+        }
+        handles.removeAll { it.isReleased() }
+        return out
+    }
+
+    @Synchronized
+    fun sizeForTest(): Int = handles.size
+}
