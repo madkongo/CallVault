@@ -434,6 +434,14 @@ object AppLogger {
                     writer.println()
                 }
 
+                // Always on as well: how many forgotten calls' transcripts and notes are being kept (never deleted).
+                com.baba.callvault.data.recordings.ForgottenRecordings.reportLine(context)?.let { line ->
+                    writer.println("--- Forgotten calls kept ---")
+                    writer.println(line)
+                    writer.println("===========================================")
+                    writer.println()
+                }
+
                 // Always on as well: every Drive copy with its timings, and the sweep's pace.
                 com.baba.callvault.system.storage.DriveCopyJournal.readForReport(context)?.let { copies ->
                     writer.println("--- Drive copies (always on) ---")

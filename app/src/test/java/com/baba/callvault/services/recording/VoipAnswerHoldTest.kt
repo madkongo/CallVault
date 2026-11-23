@@ -117,4 +117,52 @@ class VoipAnswerHoldTest {
         assertEquals(Decision.RELEASE, VoipAnswerHold.decide(VOIP_NO_NOTIFICATION, elapsedMs = 0, seenRinging = false, ringAnswered = true))
         assertEquals(Decision.HOLD, VoipAnswerHold.decide(VOIP_RINGING, elapsedMs = 5_000, seenRinging = true, ringAnswered = false))
     }
+
+    // Audit #8 (C31 rework): an unanswered normal-mode (LINE) call's ringback is discarded at the end, on evidence.
+
+    private fun neverAnswered(
+        settingOn: Boolean = true, viaNormalMode: Boolean = true, answerSeen: Boolean = false, farHeard: Boolean = false,
+        daemonDied: Boolean = false, captureNormal: Boolean = true, recordedMs: Long? = 40_000L, nearSpeechMs: Long? = 0L, farProven: Boolean = true,
+    ) = VoipAnswerHold.neverAnsweredNormalMode(settingOn, viaNormalMode, answerSeen, farHeard, daemonDied, captureNormal, recordedMs, nearSpeechMs, farProven)
+
+    @Test
+    fun `a normal-mode call with no answer sign and a far side never heard is discarded as unanswered`() {
+        assertEquals(true, neverAnswered())
+    }
+
+    @Test
+    fun `any one missing piece of evidence keeps the call`() {
+        assertEquals("setting off: nothing is waited for", false, neverAnswered(settingOn = false))
+        assertEquals("mode-path calls have their own hold", false, neverAnswered(viaNormalMode = false))
+        assertEquals("an answer sign was seen", false, neverAnswered(answerSeen = true))
+        assertEquals("the far side had audio", false, neverAnswered(farHeard = true))
+        assertEquals("the recorder died: the far side is not judged", false, neverAnswered(daemonDied = true))
+        assertEquals("a capture that needed recovery is not trusted to have heard the far side", false, neverAnswered(captureNormal = false))
+        assertEquals("a long call is never an unanswered ring", false, neverAnswered(recordedMs = VoipAnswerHold.MAX_HOLD_MS + 1))
+        assertEquals("an unknown length is kept", false, neverAnswered(recordedMs = null))
+    }
+
+    @Test
+    fun `you spoke during the call means it was answered and it is kept`() {
+        assertEquals(false, neverAnswered(nearSpeechMs = VoipAnswerHold.NEAR_SPEECH_KEEP_MS))
+        assertEquals(false, neverAnswered(nearSpeechMs = 30_000L))
+        assertEquals(true, neverAnswered(nearSpeechMs = VoipAnswerHold.NEAR_SPEECH_KEEP_MS - 1))
+    }
+
+    @Test
+    fun `an unmeasured near side is never read as silence`() {
+        assertEquals(false, neverAnswered(nearSpeechMs = null))
+    }
+
+    @Test
+    fun `the near speech figure is read from the capture health text`() {
+        assertEquals(2_500L, VoipAnswerHold.nearSpeechMsIn("sync ok firstSecondPeak near=1 far=2 nearSpeechMs=2500"))
+        assertEquals(null, VoipAnswerHold.nearSpeechMsIn("sync ok from an older recorder"))
+        assertEquals(null, VoipAnswerHold.nearSpeechMsIn(null))
+    }
+
+    @Test
+    fun `a package whose far capture was never proven on this phone is never discarded as unanswered`() {
+        assertEquals(false, neverAnswered(farProven = false))
+    }
 }

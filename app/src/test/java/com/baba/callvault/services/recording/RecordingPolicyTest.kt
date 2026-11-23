@@ -244,4 +244,41 @@ class RecordingPolicyTest {
     fun `the stand-down rule itself is unchanged with app calls off`() {
         assertFalse(RecordingPolicy.standsDownForAppCall(voipEnabled = false, voipRecording = false, carrierCallUp = false, modeIsInCommunication = true))
     }
+
+    // Audit #9 (N29): the recording is still started (no real carrier call is ever lost), but at the end a silent
+    // recording of a call Telecom called self-managed is discarded quietly.
+
+    private fun discards(
+        selfManaged: Boolean = true,
+        verdict: com.baba.callvault.server.CaptureSilence.Verdict = com.baba.callvault.server.CaptureSilence.Verdict.NOTHING_HEARD,
+        daemonLost: Boolean = false,
+        row: SelfManagedCallLogCheck.Row = SelfManagedCallLogCheck.Row.ABSENT,
+    ) = RecordingPolicy.discardsSilentSelfManagedCall(selfManaged, verdict, daemonLost, row)
+
+    @Test
+    fun `a self-managed start with nothing heard is discarded at the end`() {
+        assertTrue(discards())
+    }
+
+    @Test
+    fun `anything heard, an unmeasured call or a call not named self-managed is kept`() {
+        assertFalse(discards(verdict = com.baba.callvault.server.CaptureSilence.Verdict.SOUND))
+        assertFalse(discards(verdict = com.baba.callvault.server.CaptureSilence.Verdict.UNKNOWN))
+        assertFalse("a real carrier call that records silent keeps its notice", discards(selfManaged = false))
+    }
+
+    @Test
+    fun `a matching carrier row in the call log keeps it and keeps the silent notice`() {
+        assertFalse(discards(row = SelfManagedCallLogCheck.Row.PRESENT))
+    }
+
+    @Test
+    fun `an unreadable call log keeps it`() {
+        assertFalse(discards(row = SelfManagedCallLogCheck.Row.UNKNOWN))
+    }
+
+    @Test
+    fun `a lost recorder is its own failure and is never discarded here`() {
+        assertFalse(discards(daemonLost = true))
+    }
 }

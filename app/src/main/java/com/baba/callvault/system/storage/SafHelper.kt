@@ -338,17 +338,53 @@ object SafHelper {
         } else {
             timings.time("findFile") { runCatching { dir.findFile(displayName) }.getOrNull() }
         }
+        // An empty leftover to swap for the new copy once that is whole (C50); never deleted before then.
+        var replacingEmpty: DocumentFile? = null
+        var emptyRemoved = false
         if (existing != null) {
             val existingSize = if (known != null) known.existingSize
             else runCatching { existing.length() }.getOrDefault(-1L)
             when (CloudCopyPolicy.verdict(existingSize, sourceSize)) {
-                ExistingCopyVerdict.COMPLETE -> return CopyResult.AlreadyPresent(existing.uri)
+                ExistingCopyVerdict.COMPLETE -> {
+                    if (existingSize != 0L || sourceSize <= 0L) return CopyResult.AlreadyPresent(existing.uri)
+                    // Reports 0 bytes: unsettled at first (Q47), an empty leftover once it is old enough (C50).
+                    val modifiedMs = runCatching { existing.lastModified() }.getOrDefault(0L)
+                    if (!EmptyDriveCopyPolicy.isStaleEmpty(existingSize, sourceSize, modifiedMs, System.currentTimeMillis())) {
+                        DriveCopyJournal.record(
+                            context,
+                            "copy of '$displayName': an existing document reports 0 bytes " +
+                                (if (modifiedMs > 0L) "(${(System.currentTimeMillis() - modifiedMs) / 60_000L} min old)" else "(age unknown)") +
+                                "; left alone, not settled for certain",
+                        )
+                        return CopyResult.AlreadyPresent(existing.uri)
+                    }
+                    DriveCopyJournal.record(
+                        context,
+                        "copy of '$displayName': the existing document has reported 0 bytes for over a day; uploading a new copy beside it, swapped in only once whole",
+                    )
+                    replacingEmpty = existing
+                }
                 ExistingCopyVerdict.PARTIAL -> {
                     AppLogger.w(TAG, "Replacing a truncated '$displayName' ($existingSize of $sourceSize bytes)")
                     if (runCatching { existing.delete() }.getOrDefault(false).not()) {
                         return CopyResult.Failed("the truncated '$displayName' could not be removed")
                     }
                 }
+            }
+        }
+
+        // A whole staged copy left by a failed publish (after an empty document was replaced) is published as it is.
+        if (existing == null) {
+            val leftover = if (known != null) known.stagingUri?.let { DocumentFile.fromSingleUri(context, it) }
+            else runCatching { dir.findFile(CloudCopyPolicy.stagingNameFor(displayName)) }.getOrNull()
+            val leftoverSize = leftover?.let { runCatching { it.length() }.getOrDefault(-1L) } ?: -1L
+            if (leftover != null && EmptyDriveCopyPolicy.canPublishLeftover(leftoverSize, sourceSize, finalNameExists = false)) {
+                val renamed = runCatching { DocumentsContract.renameDocument(context.contentResolver, leftover.uri, displayName) }
+                if (renamed.isSuccess) {
+                    DriveCopyJournal.record(context, "copy of '$displayName': a whole staged copy from an earlier attempt was published")
+                    return CopyResult.Copied(renamed.getOrNull() ?: leftover.uri, leftoverSize)
+                }
+                DriveCopyJournal.record(context, "copy of '$displayName': publishing the staged copy from an earlier attempt failed again: ${renamed.exceptionOrNull()?.message}")
             }
         }
 
@@ -370,6 +406,11 @@ object SafHelper {
         // Asked once per provider: the answer is the same for every document it serves.
         if (!timings.time("renameCheck") { supportsRenameCached(context, staged.uri) }) {
             runCatching { staged.delete() }
+            if (replacingEmpty != null) {
+                // Without rename the swap cannot be made safely; the empty document stays as it was.
+                DriveCopyJournal.record(context, "copy of '$displayName': the provider cannot rename, so the empty document is not replaced")
+                return CopyResult.AlreadyPresent(replacingEmpty.uri)
+            }
             AppLogger.i(TAG, "Destination provider cannot rename; writing '$displayName' directly")
             return streamInto(context, srcUri, dir, displayName, mimeType, timings)
         }
@@ -378,11 +419,41 @@ object SafHelper {
             ?: return CopyResult.Failed("streaming '$displayName' into the staging document failed")
                 .also { runCatching { staged.delete() } }
 
+        if (replacingEmpty != null) {
+            val oldSizeNow = runCatching { replacingEmpty.length() }.getOrDefault(-1L)
+            when (EmptyDriveCopyPolicy.swapDecision(oldSizeNow, bytes, sourceSize)) {
+                EmptyDriveCopyPolicy.Swap.KEEP_EXISTING -> {
+                    runCatching { staged.delete() }
+                    DriveCopyJournal.record(context, "copy of '$displayName': the old document filled in meanwhile ($oldSizeNow bytes); kept, the new copy dropped")
+                    return CopyResult.AlreadyPresent(replacingEmpty.uri)
+                }
+                EmptyDriveCopyPolicy.Swap.DISCARD_STAGED -> {
+                    runCatching { staged.delete() }
+                    return CopyResult.Failed("the new copy of '$displayName' was $bytes of $sourceSize bytes; the empty document was left in place")
+                }
+                EmptyDriveCopyPolicy.Swap.PUBLISH -> {
+                    // The new copy is whole, so what goes is an empty document.
+                    if (!runCatching { replacingEmpty.delete() }.getOrDefault(false)) {
+                        runCatching { staged.delete() }
+                        return CopyResult.Failed("the empty '$displayName' could not be removed to publish the new copy")
+                    }
+                    emptyRemoved = true
+                    DriveCopyJournal.record(context, "copy of '$displayName': the empty document was removed; publishing the whole copy ($bytes bytes)")
+                }
+            }
+        }
+
         val published = timings.time("rename") {
             runCatching {
                 DocumentsContract.renameDocument(context.contentResolver, staged.uri, displayName)
             }
         }.getOrElse { e ->
+            if (emptyRemoved) {
+                // The empty document is gone and this staged one is the only whole copy in Drive: it stays, and the next
+                // attempt publishes it (EmptyDriveCopyPolicy.canPublishLeftover) instead of uploading again.
+                DriveCopyJournal.record(context, "copy of '$displayName': publishing failed (${e.message}); the whole staged copy is kept for the next attempt")
+                return CopyResult.Failed("publishing '$displayName' failed, the staged copy was kept: ${e.message}")
+            }
             runCatching { staged.delete() }
             return CopyResult.Failed("publishing '$displayName' failed: ${e.message}")
         }

@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">Chưa thiết lập chép lời. Hãy tải một mô hình hoặc thêm dịch vụ của bạn trong Cài đặt.</string>
     <string name="share_clip_transcribe_failed">Lần này chép lời không thành công. Chia sẻ không kèm văn bản?</string>
     <string name="share_clip_unsupported">Chỉ có thể chia sẻ một đoạn từ bản ghi của chính CallVault, không phải từ tệp đã nhập này.</string>
+    <string name="share_clip_unseekable">Không thể cắt một đoạn từ bản ghi này vì tệp không cho biết độ dài.</string>
     <string name="share_clip_chooser">Chia sẻ một phần bản ghi</string>
 </resources>

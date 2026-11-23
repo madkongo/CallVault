@@ -282,6 +282,12 @@
             android:enabled="true"
             android:exported="false" />
 
+        <!-- Join on the "these two parts look like one call" notification. Internal only. -->
+        <receiver
+            android:name=".data.merge.AppCallJoinReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <receiver
             android:name=".services.boot.RetentionTimezoneReceiver"
             android:enabled="true"

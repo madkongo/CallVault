@@ -134,8 +134,27 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val localDocument = if (deleteLocal && verified && !isSameFile) {
             DocumentFile.fromSingleUri(applicationContext, src)
         } else null
-        val deletedLocally = deleteLocal && localDocument != null &&
-            SafHelper.deleteDocument(localDocument, "the device copy of '$name'")
+        // Drive's own length, or none: the device size here would let retention treat an unconfirmed upload
+        // as proof the call is in Drive (review C7).
+        val recorded = CloudCopyPolicy.driveSizeToRecord(driveSize)
+        if (!isSidecar && recorded == null) {
+            AppLogger.w(TAG, "'$name': Drive reported no size for its copy; recorded without one, so the device copy is not yet treated as backed up")
+        }
+        if (driveSize == 0L) {
+            // A 0-byte Drive document is what an upload still settling, or an interrupted one, looks like (quirk Q47). It is
+            // not replaced here (deleting it lost recordings); SafHelper replaces one only after a day and a whole new copy (EmptyDriveCopyPolicy). Say so always-on instead of letting it pass as a copy.
+            val line = "'$name': Drive copy reads 0 bytes; not treated as a verified copy, the device copy is kept (after the call)"
+            AppLogger.w(TAG, line)
+            DriveCopyJournal.record(applicationContext, line)
+        }
+        // The catalog is stamped before the device copy goes and the local link cleared after (review C50); a sidecar has
+        // no catalog row of its own (it belongs to its recording, stamped when the audio uploaded).
+        val deletedLocally = CloudCopyPolicy.stampAndDelete(
+            isSidecar = isSidecar,
+            mayDelete = localDocument != null,
+            stamp = { clearLocal -> RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal) },
+            delete = { SafHelper.deleteDocument(localDocument!!, "the device copy of '$name'") },
+        )
         if (deleteLocal) {
             DriveCopyJournal.record(
                 applicationContext,
@@ -146,19 +165,6 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                     else -> "KEPT: the provider refused the delete (after the call)"
                 },
             )
-        }
-        // A sidecar (.json/.md) has no catalog row of its own — it belongs to its recording, which was
-        // stamped when the audio uploaded — so there is nothing to mark. Only the audio copy updates the
-        // catalog, so the Home list reflects where the file now lives without re-scanning the Drive folder.
-        if (!isSidecar) {
-            // Drive's own length, or none: the device size here would let retention treat an unconfirmed upload
-            // as proof the call is in Drive (review C7).
-            val recorded = CloudCopyPolicy.driveSizeToRecord(driveSize)
-            if (recorded == null) {
-                AppLogger.w(TAG, "'$name': Drive reported no size for its copy; recorded without one, so the device copy is not yet treated as backed up")
-            }
-            RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded,
-                deleteLocalAfter = CloudCopyPolicy.shouldClearLocalReference(deleteLocal, deletedLocally))
         }
         return Result.success()
     }

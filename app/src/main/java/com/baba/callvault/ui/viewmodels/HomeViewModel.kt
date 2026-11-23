@@ -744,8 +744,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             // SD card or an offline Drive copy, and forgetting the row deletes its transcript, notes and star (C5).
             val missing = DeviceFolderRescan.isProvenMissingDeviceCopy(appContext, uri)
             if (missing) {
-                AppLogger.i("CV:HomeViewModel", "Recording gone (deleted outside the app); pruning stale entry: $uri")
-                withContext(Dispatchers.IO) { RecordingCatalog.removeCopyByUri(appContext, uri) }
+                // Through the rescan, not a plain forget: the file may only have been renamed in a file manager, and the
+                // rescan re-links a renamed call with its transcript and notes before it forgets anything (C100).
+                AppLogger.i("CV:HomeViewModel", "Recording gone (deleted or renamed outside the app); reconciling the folder: $uri")
+                DeviceFolderRescan.run(appContext)
                 refresh()
             }
         }

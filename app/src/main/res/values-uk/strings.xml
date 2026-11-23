@@ -335,6 +335,8 @@
     <string name="playback_unstar">Прибрати з обраного</string>
     <string name="recording_error_capture_never_started">Не вдалося почати захоплення аудіо — виберіть інший формат у налаштуваннях.</string>
     <string name="recording_error_daemon_died">Служба запису зупинилася — цей дзвінок НЕ записується. Перевірте, чи ввімкнені параметри розробника та бездротове налагодження.</string>
+    <string name="recording_error_late_finish_failed">Не вдалося завершити запис цього дзвінка. Необроблений звук збережено.</string>
+    <string name="recording_error_handoff_ended">Запис цього дзвінка зупинився передчасно, решта не записується. Записану частину збережено.</string>
     <string name="recording_error_drive_copy_failed">Не вдалося скопіювати запис у хмару. Він залишився на телефоні — перевірте папку в налаштуваннях.</string>
     <string name="recording_error_empty_file">Файл запису порожній — служба рекордера не працювала. Перевірте параметри розробника та бездротове налагодження.</string>
     <string name="recording_error_empty_file_shizuku">Запис порожній — звук не було записано. Відкрийте Shizuku і перевірте, чи він досі працює: він зупиняється щоразу, коли телефон перезавантажується.</string>
@@ -869,7 +871,7 @@
     <string name="voip_missed_capture_failed">Дзвінок у застосунку не записано — рекордер не зміг відкрити звук дзвінка на цьому телефоні. Якщо це повториться, надішліть звіт налагодження з налаштувань.</string>
     <string name="voip_one_sided_warning">Записано лише ваш голос: застосунок не дозволив захопити звук співрозмовника.</string>
     <string name="voip_recorder_died_warning">Рекордер закрився під час цього дзвінка в застосунку, тому запис зупинився раніше. Уже записану частину збережено.</string>
-    <string name="voip_mic_yielded_warning">This app call couldn\'t be recorded without muting you, so recording stopped. The audio saved so far is kept.</string>
+    <string name="voip_mic_yielded_warning">Цей дзвінок у застосунку неможливо було записати, не вимкнувши ваш мікрофон, тому запис зупинено. Вже збережене аудіо залишено.</string>
     <string name="voip_one_sided_warning_vivo">Записано лише ваш голос. На vivo відкрийте «Диктофон» → запис дзвінків із застосунків та увімкніть відповідну опцію.</string>
     <string name="voip_one_sided_warning_vivo_overseas">Записано лише ваш голос. Цей телефон vivo не дозволяє застосункам записувати співрозмовника в дзвінках через застосунки, а в його «Диктофоні» немає налаштування, щоб це дозволити. Звичайні телефонні дзвінки й надалі записуються з обох сторін.</string>
     <string name="voip_prompt_text">Натисніть «Запис», щоб записати розмову.</string>
@@ -977,7 +979,7 @@
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Зараз записується дзвінок. Увімкнення цієї функції перезапускає службу налагодження Android і перервало б дзвінок. Спробуйте ще раз після дзвінка.</string>
-    <string name="offline_left_open_recording">Зараз записується дзвінок, тому з\'єднання без Wi-Fi лишається відкритим, доки дзвінок не завершиться і ви не ввімкнете цю функцію, а потім знову не вимкнете її, або не перезавантажите телефон. Усе інше вимкнено.</string>
+    <string name="offline_left_open_recording">Зараз записується дзвінок, тому з\'єднання без Wi-Fi лишається відкритим до завершення дзвінка. Після цього CallVault закриє його сам. Усе інше вимкнено.</string>
     <!-- batch B22: English fallback, pending translation -->
     <string name="permission_battery_hint_xiaomi">Battery exemption set. On this App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
     <string name="permission_battery_hint_samsung">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
@@ -1030,4 +1032,8 @@
     <string name="risk_fix_mic_check">Перевірити знову</string>
     <string name="notif_mic_held_title">Мікрофон зайнятий іншим процесом</string>
     <string name="notif_mic_held_text">Індикатор мікрофона світиться, але причина не в CallVault: мікрофон використовує інший процес на цьому телефоні. Якщо його зупинити, індикатор згасне.</string>
+    <string name="notif_wd_off_ask_title">Бездротове налагодження вимкнено</string>
+    <string name="notif_wd_off_ask_text">Це зробили ви? Поки воно вимкнене, дзвінки можуть не записуватися.</string>
+    <string name="notif_wd_off_ask_yes">Так, залишити вимкненим</string>
+    <string name="notif_wd_off_ask_no">Ні, увімкнути знову</string>
 </resources>

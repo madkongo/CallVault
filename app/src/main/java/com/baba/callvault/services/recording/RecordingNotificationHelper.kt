@@ -282,6 +282,23 @@ class RecordingNotificationHelper(base: Context) {
             .build()
 
     /**
+     * The quiet foreground notice while a finished call's file is still being written (review C110): the service stays in the
+     * foreground so the phone does not freeze or kill the process before the encoder has written its end. Silent, no actions.
+     */
+    fun getSavingNotification(): Notification =
+        NotificationCompat.Builder(context, CHANNEL_ID_SERVICE)
+            .setSmallIcon(R.drawable.ic_mic)
+            .setContentTitle(context.getString(R.string.app_name))
+            .setContentText(context.getString(R.string.note_saving))
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .build()
+
+    /**
      * Confirms that a mark landed, with the running total.
      *
      * A toast rather than a change to the notification: the marks cannot be listed until the call

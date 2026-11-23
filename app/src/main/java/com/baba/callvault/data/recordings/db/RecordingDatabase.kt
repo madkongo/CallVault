@@ -44,7 +44,7 @@ abstract class RecordingDatabase : RoomDatabase() {
          * [ALL_MIGRATIONS]; RecordingDatabaseMigrationChainTest fails otherwise, because the
          * destructive fallback below would drop the merge manifests (C136).
          */
-        const val SCHEMA_VERSION = 3
+        const val SCHEMA_VERSION = 4
 
         /**
          * Adds the remembered length. Additive and nullable, so every existing row keeps its URIs,
@@ -86,8 +86,19 @@ abstract class RecordingDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * Adds the device copy's fingerprint (C100): size, modification time and a hash of its first and last 64 KB,
+         * which is what tells a file renamed in a file manager from any other file. Additive and nullable: every row keeps
+         * everything and simply has none until the background backfill has read its file.
+         */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE recordings ADD COLUMN fingerprint TEXT")
+            }
+        }
+
         /** Every migration the builder registers, in one place so the chain test can read it. */
-        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3)
+        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
 
         @Volatile
         private var INSTANCE: RecordingDatabase? = null

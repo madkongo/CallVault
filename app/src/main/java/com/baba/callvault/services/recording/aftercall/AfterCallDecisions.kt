@@ -44,6 +44,7 @@ object AfterCallDecisions {
     private const val FIELD_NOTIFICATION_ID = "notificationId"
     private const val FIELD_DELETE_REQUESTED = "deleteRequested"
     private const val FIELD_DISMISSED = "dismissed"
+    private const val FIELD_SHOWN_AT = "shownAt"
 
     /** Serialises read-modify-write between the receiver thread, workers and the finalize coroutine. */
     private val lock = Any()
@@ -61,6 +62,11 @@ object AfterCallDecisions {
         val deleteRequested: Boolean = false,
         /** The question was swiped away; startup does not post it again. */
         val dismissed: Boolean = false,
+        /**
+         * When the question first reached the user (a notification posted, or the pop-up on screen); 0 when it never did,
+         * and for an entry written before this field existed. The 24-hour delete counts from here, never from [askedAt].
+         */
+        val shownAt: Long = 0L,
     )
 
     /**
@@ -111,6 +117,13 @@ object AfterCallDecisions {
     /** Sets or clears "Delete was tapped". Returns the updated entry, or null when it is not waiting. */
     fun setDeleteRequested(context: Context, displayName: String, requested: Boolean): Held? =
         update(context, displayName) { it.copy(deleteRequested = requested) }
+
+    /**
+     * Records that the question for [displayName] reached the user. Only the FIRST showing counts: a re-post does not
+     * move the clock. Returns the entry, or null when it is not waiting.
+     */
+    fun markShown(context: Context, displayName: String, now: Long = System.currentTimeMillis()): Held? =
+        update(context, displayName) { if (it.shownAt > 0L) it else it.copy(shownAt = now) }
 
     /** Records that the question was swiped away. Returns the updated entry, or null when it is not waiting. */
     fun setDismissed(context: Context, displayName: String): Held? =
@@ -185,6 +198,7 @@ object AfterCallDecisions {
             .put(FIELD_NOTIFICATION_ID, held.notificationId)
             .put(FIELD_DELETE_REQUESTED, held.deleteRequested)
             .put(FIELD_DISMISSED, held.dismissed)
+            .put(FIELD_SHOWN_AT, held.shownAt)
             .toString()
         return commit(prefs(context)) { putString(held.displayName, value) }
     }
@@ -200,6 +214,7 @@ object AfterCallDecisions {
             notificationId = json.optInt(FIELD_NOTIFICATION_ID, AfterCallPolicy.NOTIFICATION_ID_BASE),
             deleteRequested = json.optBoolean(FIELD_DELETE_REQUESTED, false),
             dismissed = json.optBoolean(FIELD_DISMISSED, false),
+            shownAt = json.optLong(FIELD_SHOWN_AT, 0L),
         )
     }.getOrNull()
 

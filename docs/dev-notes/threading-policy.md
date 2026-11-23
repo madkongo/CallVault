@@ -38,12 +38,13 @@ Rules:
 Raw `Thread`, `HandlerThread` and `Executors` are allowed for exactly these, each named `cv-...` and daemon unless it
 must outlive the process:
 1. The audio thread(s): the AudioRecord read loop and the encoder/mux loop (`DirectAudioRecorderSession`,
-   `VoipCaptureSession`, `HandoffReceiver`). These are urgent-audio threads like BCR's; they must never wait on
+   `VoipCaptureSession`, `HandoffReceiver`, and `PcmChannelRelay`, the per-segment channel converter of a rebuilt
+   handoff capture). These are urgent-audio threads like BCR's; they must never wait on
    Main or on a coroutine dispatcher, which is why they are not coroutines.
 2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `ScrcpyLauncher`): a blocking read cannot be
    cancelled by a coroutine, so a thread with a timeout and a join owns it.
 3. Single-purpose serial workers and watchdogs with a name (`cv-transcribe`, `cv-binder-sender`,
-   `cv-adb-open-watchdog`, `recorder-worker`): one executor, one job kind.
+   `cv-adb-open-watchdog`, `recorder-worker`, `cv-callapp-live`): one executor, one job kind.
 
 Everything else that is currently `Thread { ... }.start()` is a short fire-and-forget job that should move to the
 process or service scope (see the burn-down list).
@@ -76,7 +77,7 @@ Main-thread work (known defects, tracked in the review):
 - `services/recording/RecordingForegroundService.kt`: `serviceScope` is Main; four more IO scopes beside it.
 
 Hand-made scopes (candidate owner in brackets):
-- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x5 (service scope, cancelled in onDestroy)
+- `VoipRecordingCoordinator` x7 and `RecordingForegroundService` x7 (service scope, cancelled in onDestroy; one is the silent-self-managed discard route's detached call-log poll (audit #9); the other, `lateFinishScope` (review C110), is owned by the service, is NOT cancelled in onDestroy because its jobs own a recording file, and each job is bounded at about 60 s and counted so the service stays in the foreground until the last one ends)
 - `CallVaultApplication`, `AppLogger`, `CloudKeySaver`, `BatteryUseCollector`, `SetupReportLink` (process scope)
 - `AdbConnectionService`, `AdbPairingService`, `AudioRecordingEngine`, `CallSessionManager`, `VoipToggleEffects` (service scope)
 - `SettingsReconcile` (ViewModel scope), `AfterCallOverlay` (Main immediate, overlay lifetime)
@@ -84,8 +85,8 @@ Hand-made scopes (candidate owner in brackets):
 `runBlocking`: `CallVaultApplication` (stale-work release at start, on a thread), `AudioRecordingEngine`,
 `AfterCallDecision`, `VoipRecordingCoordinator`.
 
-Fire-and-forget threads: `CallVaultApplication` (11), `DaemonKeepAliveService` (11), `AdbShell` (6, reader threads: allowed), and
-`AppStartBinderSender` (2, owned by the recorder daemon: its delivery executor, and one short-lived watch thread per app death
+Fire-and-forget threads: `CallVaultApplication` (11), `DaemonKeepAliveService` (12; the twelfth is `cv-early-adbd-check`, one blocking adbd look and revival per admitted event, audit #4), `AdbShell` (6, reader threads: allowed), and
+`OfflineRecording` (1, `cv-pending-disarm`: the close of the off-Wi-Fi listener after a call, blocking ADB I/O, audit #15), `AppStartBinderSender` (2, owned by the recorder daemon: its delivery executor, and one short-lived watch thread per app death
 while recording, which re-delivers the binder and finalises the recording itself; restarts of the app are capped at 3 per
 recording session), and
 about 40 single ones across receivers and helpers; the receiver ones should hand off to the process scope.

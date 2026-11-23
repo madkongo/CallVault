@@ -58,6 +58,33 @@ object VoipAnswerHold {
     fun discardAsUnanswered(heldForAnswer: Boolean, viaNormalMode: Boolean): Boolean = heldForAnswer && !viaNormalMode
 
     /**
+     * Whether a normal-mode call (LINE) that was never held is discarded at its end as unanswered (audit #8). The hold
+     * cannot run for it (its notice is no proven answer signal, see [applies]), so the end decides, and only on all of:
+     * "start when they answer" is on, no answer sign was seen, the far side had no real audio over the whole call, the
+     * recorder did not die, the capture was built the normal way (a capture that needed recovery cannot be trusted to
+     * have heard the far side), and the call is no longer than a hold may last ([MAX_HOLD_MS]). Any one missing keeps it.
+     */
+    /**
+     * Near-side speech that makes a call an answered one: a user waiting through an unanswered ring does not talk, a
+     * user in an answered call does. At or above this the call is kept whatever the far side's capture said.
+     */
+    const val NEAR_SPEECH_KEEP_MS = 1_500L
+
+    private val NEAR_SPEECH = Regex("nearSpeechMs=(\\d+)")
+
+    /** The recorder's near-speech figure from the capture health, or null (an older recorder: unmeasured). */
+    fun nearSpeechMsIn(health: String?): Long? = health?.let { NEAR_SPEECH.find(it)?.groupValues?.get(1)?.toLongOrNull() }
+
+    // Only when this package's far side was heard on an earlier normal-mode call ([farProven], FarCaptureProof): without
+    // it, a silent far side can be a far capture that failed or that the app opted out of, and the call is kept.
+    fun neverAnsweredNormalMode(
+        settingOn: Boolean, viaNormalMode: Boolean, answerSeen: Boolean, farHeard: Boolean,
+        daemonDied: Boolean, captureNormal: Boolean, recordedMs: Long?, nearSpeechMs: Long?, farProven: Boolean,
+    ): Boolean = settingOn && viaNormalMode && !answerSeen && !farHeard && !daemonDied && captureNormal &&
+        recordedMs != null && recordedMs <= MAX_HOLD_MS &&
+        nearSpeechMs != null && nearSpeechMs < NEAR_SPEECH_KEEP_MS && farProven
+
+    /**
      * Why a started app call is discarded at its end, or null to keep it. Unanswered is asked FIRST (review N17): a
      * held call's clock stops at the hold, so a 22 s unanswered ring has well under 3 s of audio and no far side,
      * which also reads as [VoipStubPolicy.endedBeforeCapture]. Said that way, the log blamed the capture for

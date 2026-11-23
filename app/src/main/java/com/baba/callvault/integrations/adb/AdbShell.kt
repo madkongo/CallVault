@@ -481,7 +481,12 @@ object AdbShell {
             lastInputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(rawAdbd)} (init.svc.adbd=$rawAdbd), usbOn=$usbOn (${usbDebuggingSource(context)}), wd=$wdOn, " +
                 "wifi=$wifi, grant=$grant, mayEnable=${mayEnable && !userOff} (callerMayEnable=$mayEnable, userOff=$userOff), " +
                 "shizukuRunning=$shizuku, stoppedChecks=${streak.checks}, stoppedFor=${streak.stoppedForMs}ms"
-            return decision.revival
+            // A switch-free launch (pairing probe, open-port path) never writes the switch, in either direction (only undo switches we set).
+            val effective = AdbdRevivalPolicy.forSwitchFreeLaunch(decision.revival, wirelessDebuggingEnableAllowed())
+            if (effective != decision.revival) {
+                trace(context, "switch-free-skip:${decision.revival}", "revival decision ${decision.revival} after $reason skipped: not cycling or enabling Wireless debugging: switch-free launch ($lastInputs)", always = true)
+            }
+            return effective
         }
         // One revival at a time. The switch observer and the keep-alive both reach here within milliseconds of
         // USB debugging going off; seen on the emulator, both switched Wireless debugging on at once. The second
@@ -672,6 +677,21 @@ object AdbShell {
         CONNECT_LOCK_BUSY,
     }
 
+    /**
+     * One short Wireless-debugging connect for the lost-pairing probe (review C130 fix round): never writes the switch, never
+     * dials classic adbd tcp (so it cannot cause "Allow USB debugging?"), never waits for the connect lock. True when a
+     * connection exists; false when refused or nothing answered; null when the lock was busy. A success records the pairing as
+     * working (inside the connect) and leaves the connection for the ordinary relaunch to use.
+     */
+    fun probePairing(context: Context, connectBudgetMs: Long, isCancelled: () -> Boolean = { false }): Boolean? =
+        connectLock.withLockIfFree(onBusy = { null }) {
+            val mgr = AdbConnectionManager.getInstance(context)
+            mgr.isConnected || connectWithoutEnabling(context, mgr, connectBudgetMs, isCancelled)
+        }
+
+    /** The typed refusal ([BaseConnect.WIRELESS_DEBUGGING_REFUSED]) is reported to whoever asked for the capture on this thread ([RefusalCapture]). */
+    private fun noteWirelessDebuggingRefused() { RefusalCapture.note() }
+
     private fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
         connectLock.withLockOrElse(onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY }) {
             connectViaWirelessDebuggingLocked(context)
@@ -699,10 +719,14 @@ object AdbShell {
             // shows its own "Allow on this network?" prompt instead. Waiting 12 s for an mDNS service that
             // cannot exist is how #39 spent three minutes before giving up. We cannot read
             // service.adb.tls.port instead: SELinux gives it only to adbd and system_server.
-            if (!isWirelessDebuggingEnabled(context)) {
+            val readBack = runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull()
+            if (WirelessDebuggingRefusal.isRefusal(readBack)) {
                 AppLogger.w(TAG, "Android switched Wireless debugging back off after we turned it on (untrusted network or no Wi-Fi)")
+                noteWirelessDebuggingRefused()
                 return BaseConnect.WIRELESS_DEBUGGING_REFUSED
             }
+            // Unreadable (Android 17 hides it, Q04) is not a refusal: carry on to look for the port, as for a switch that reads on.
+            if (readBack == null) trace(context, "wd-readback-hidden", "Wireless debugging reads back unreadable after our write (hidden on Android 17?); not treating it as a refusal")
         }
         // Last good port → mDNS → loopback search (#65: some ROMs never advertise the connect service).
         // The search runs under whatever locks the caller holds — heavyOperationLock on the launcher and
@@ -750,47 +774,69 @@ object AdbShell {
      * the switch and never records ownership**, so the release path cannot later turn off something it did not
      * turn on, and a user-off switch stays off (nothing answers). Every try is logged with host:port.
      */
-    private fun connectWithoutEnabling(context: Context, mgr: AdbConnectionManager): Boolean = runCatching {
+    private fun connectWithoutEnabling(
+        context: Context,
+        mgr: AdbConnectionManager,
+        connectBudgetMs: Long = ConnectBeforeEnable.CONNECT_BUDGET_MS,
+        isCancelled: () -> Boolean = { false },
+    ): Boolean = runCatching {
         val adbd = adbdState()
         val wifi = WifiState.of(context)
         if (!ConnectBeforeEnable.shouldLook(adbd, wifi)) {
             trace(context, "look-skipped:$adbd:$wifi", "adb_wifi_enabled reads off; adbd=$adbd wifi=$wifi: no connect port to look for")
             return@runCatching false
         }
-        val excluded = setOfNotNull(AppPreferences(context).getLoopbackAdbPort(), adbdTcpPort())
-        // The cheap last-good-port probe always runs; the mDNS window only if it did not just come up empty (M2).
-        val found = ConnectPortFinder.lookForConnectPort(context, ConnectBeforeEnable.LOOK_MDNS_MS, excluded, adbd)
-        if (found == null) {
-            trace(
-                context, "look-miss:${ConnectPortFinder.lastOutcome}",
-                "adb_wifi_enabled reads off; no connect port answered (search: ${ConnectPortFinder.lastOutcome}; " +
-                    "last good port: ${AppPreferences(context).getLastAdbConnectPort() ?: "none"}) — going on to the enable rules",
-            )
-            return@runCatching false
+        var host: String? = null
+        val step = ConnectBeforeEnable.runCancellable(
+            isCancelled = isCancelled,
+            look = {
+                val excluded = setOfNotNull(AppPreferences(context).getLoopbackAdbPort(), adbdTcpPort())
+                // The cheap last-good-port probe always runs; the mDNS window only if it did not just come up empty (M2).
+                val found = ConnectPortFinder.lookForConnectPort(context, ConnectBeforeEnable.LOOK_MDNS_MS, excluded, adbd)
+                if (found == null) {
+                    trace(
+                        context, "look-miss:${ConnectPortFinder.lastOutcome}",
+                        "adb_wifi_enabled reads off; no connect port answered (search: ${ConnectPortFinder.lastOutcome}; " +
+                            "last good port: ${AppPreferences(context).getLastAdbConnectPort() ?: "none"}) — going on to the enable rules",
+                    )
+                } else {
+                    trace(context, "look-found:${found.port}", "adb_wifi_enabled reads off but a connect port answers (:${found.port} from ${found.source.label}); trying it without writing the switch")
+                }
+                found
+            },
+            connect = { found ->
+                host = ConnectBeforeEnable.tryHosts(
+                    mdnsHost = found.host,
+                    port = found.port,
+                    totalBudgetMs = connectBudgetMs,
+                    now = { SystemClock.elapsedRealtime() },
+                    connect = { h, budget ->
+                        AppLogger.i(TAG, "Trying $h:${found.port} (budget ${budget}ms)")
+                        connectBounded(context, "Wireless debugging $h:${found.port} (switch read off)", budgetMs = budget) { mgr.connect(h, found.port) }
+                    },
+                    log = { line ->
+                        // The cause is the one connectBounded just recorded for the attempt this line is about.
+                        val text = if (line.endsWith("did not complete")) "$line: $lastConnectFailure" else line
+                        trace(context, "look-connect:$text", text, gate = connectTraceGate)
+                    },
+                )
+                if (host != null) {
+                    trace(context, "look-connected:${found.port}", "Connected to $host:${found.port} although adb_wifi_enabled reads off — the read is not trusted; nothing was written", always = true)
+                    ConnectPortFinder.recordSuccess(context, found.port)
+                }
+                host != null
+            },
+            settle = { Thread.sleep(CONNECT_SETTLE_MS) },
+            finish = {
+                PairingLoss.recordConnected(context)
+                AppPreferences(context).setAdbPaired(true)
+                grantSecureSettingsIfNeeded(context)
+            },
+        )
+        if (step == ConnectBeforeEnable.Step.CANCELLED_BEFORE_CONNECT || step == ConnectBeforeEnable.Step.CONNECTED_CANCELLED) {
+            trace(context, "look-cancelled:$step", "Wireless-debugging look cancelled ($step): a recorder bring-up started; the connect lock is released at once", always = true)
         }
-        trace(context, "look-found:${found.port}", "adb_wifi_enabled reads off but a connect port answers (:${found.port} from ${found.source.label}); trying it without writing the switch")
-        val host = ConnectBeforeEnable.tryHosts(
-            mdnsHost = found.host,
-            port = found.port,
-            totalBudgetMs = ConnectBeforeEnable.CONNECT_BUDGET_MS,
-            now = { SystemClock.elapsedRealtime() },
-            connect = { h, budget ->
-                AppLogger.i(TAG, "Trying $h:${found.port} (budget ${budget}ms)")
-                connectBounded(context, "Wireless debugging $h:${found.port} (switch read off)", budgetMs = budget) { mgr.connect(h, found.port) }
-            },
-            log = { line ->
-                // The cause is the one connectBounded just recorded for the attempt this line is about.
-                val text = if (line.endsWith("did not complete")) "$line: $lastConnectFailure" else line
-                trace(context, "look-connect:$text", text, gate = connectTraceGate)
-            },
-        ) ?: return@runCatching false
-        trace(context, "look-connected:${found.port}", "Connected to $host:${found.port} although adb_wifi_enabled reads off — the read is not trusted; nothing was written", always = true)
-        ConnectPortFinder.recordSuccess(context, found.port)
-        Thread.sleep(CONNECT_SETTLE_MS)
-        PairingLoss.recordConnected(context)
-        AppPreferences(context).setAdbPaired(true)
-        grantSecureSettingsIfNeeded(context)
-        true
+        step == ConnectBeforeEnable.Step.CONNECTED || step == ConnectBeforeEnable.Step.CONNECTED_CANCELLED
     }.onFailure {
         // Any failure here falls through to the enable rules, exactly as if nothing had answered.
         trace(context, "look-threw:${TraceText.failureCause(it)}", "Looking for a connect port before enabling failed (${TraceText.failureCause(it)}); going on to the enable rules")
@@ -1138,23 +1184,30 @@ object AdbShell {
      * recording. Best-effort + bounded (adbd restarts on the request, so it can stall); if it can't run
      * now, the port simply closes on the next reboot. Call OFF the main thread.
      */
-    fun disarmLoopback(context: Context) = synchronized(heavyOperationLock) {
+    fun disarmLoopback(context: Context, mayProceed: () -> String? = { null }): Boolean = synchronized(heavyOperationLock) {
         // A listener another app armed (a Shizuku fork's TCP mode) is not ours to close: closing it restarts
         // adbd, stops that app, and takes away what it set up.
         // Read the port itself: offline mode is already off by now, so isLoopbackArmed would not see it.
         if (LoopbackPorts.isListening(adbdTcpPort()) && !isOwnLoopbackArmed(context)) {
             AppLogger.i(TAG, "disarmLoopback: adbd's tcp listener was armed by another app; leaving it")
-            return@synchronized
+            return@synchronized true
         }
         // Nothing is listening: `usb:` would restart adbd for no reason, and that stops a running Shizuku (C35).
         if (!LoopbackPorts.isListening(adbdTcpPort())) {
             AppLogger.i(TAG, "disarmLoopback: adbd has no tcp listener; nothing to close, adbd left alone")
-            return@synchronized
+            return@synchronized true
         }
         val mgr = AdbConnectionManager.getInstance(context)
         if (!mgr.isConnected && !ensureConnected(context)) {
             AppLogger.i(TAG, "disarmLoopback: no connection to send usb: (port closes on next reboot)")
-            return@synchronized
+            return@synchronized false
+        }
+        // Asked last, inside the heavy-operation lock and the caller's lease, right before `usb:` restarts adbd: a call that began
+        // while this waited for the connection must not lose its recorder (audit #15).
+        mayProceed()?.let { why ->
+            AppLogger.i(TAG, "disarmLoopback: not closing the listener: $why")
+            runCatching { TransportTimeline.event(context, "off-Wi-Fi listener not closed just now: $why") }
+            return@synchronized false
         }
         AppLogger.i(TAG, "Disarming loopback tcpip (reverting adbd to usb mode)…")
         // Closing the listener restarts adbd exactly as opening it did, so it stops a running Shizuku the
@@ -1170,6 +1223,7 @@ object AdbShell {
             Thread.sleep(TCPIP_RESTART_WAIT_MS)
             runCatching { mgr.disconnect() }.onFailure { AppLogger.d(TAG, "post-disarm disconnect ignored: ${it.message}") }
         }
+        true
     }
 
     // ---- Wireless-debugging helpers ----
@@ -1232,6 +1286,7 @@ object AdbShell {
         val enabled = approveNetworkViaRecorder(context, prefs, WirelessDebuggingEnable.WRITE) || runCatching {
             android.provider.Settings.Global.putInt(context.contentResolver, "adb_wifi_enabled", 1)
         }.onFailure { AppLogger.e(TAG, "Failed to enable Wireless debugging", it) }.isSuccess
+        if (enabled && userRequest.get() == true) WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
         if (enabled) recordOurEnable(prefs, borrowing) else lastEnableGate = "WRITE (the write or the recorder's approval failed)"
         return enabled
     }
@@ -1276,6 +1331,7 @@ object AdbShell {
         markOwnWirelessDebuggingWrite(1)
         if (!approveNetworkViaRecorder(context, prefs, gate)) return false
         recordOurEnable(prefs, borrowing)
+        WirelessDebuggingRefusalLatch.shared.clear() // "Always allow on this network": the refusal that was remembered is answered
         return true
     }
 

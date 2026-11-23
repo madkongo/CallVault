@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="forgotten_attach_channel">التسجيلات المعاد تسميتها</string>
+    <string name="forgotten_attach_title">يبدو هذا تسجيلك بعد تغيير اسمه</string>
+    <string name="forgotten_attach_text">هل تريد إرفاق النص والملاحظات بالملف الذي تغيّر اسمه؟</string>
+    <string name="forgotten_attach_action">إرفاق</string>
+    <string name="forgotten_attach_card">قد ينتمي نص من تسجيل أُعيدت تسميته إلى هنا.</string>
+    <string name="forgotten_attach_decline">لا</string>
+</resources>

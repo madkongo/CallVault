@@ -69,4 +69,29 @@ internal object ConnectBeforeEnable {
         }
         return null
     }
+
+    /** How a cancellable look-connect-settle sequence ended (review C130 fix round). */
+    enum class Step { LOOK_MISS, CANCELLED_BEFORE_CONNECT, CONNECT_FAILED, CONNECTED_CANCELLED, CONNECTED }
+
+    /**
+     * The look, the connect, the settle sleep and the grant/recording step, asking [isCancelled] before the connect,
+     * before the settle sleep and before the finishing step. A cancel after the connect succeeded keeps the connection
+     * (the call's bring-up reuses it) and skips the rest, so the connect lock is released at once.
+     */
+    fun <F : Any> runCancellable(
+        isCancelled: () -> Boolean,
+        look: () -> F?,
+        connect: (F) -> Boolean,
+        settle: () -> Unit,
+        finish: () -> Unit,
+    ): Step {
+        val found = look() ?: return Step.LOOK_MISS
+        if (isCancelled()) return Step.CANCELLED_BEFORE_CONNECT
+        if (!connect(found)) return Step.CONNECT_FAILED
+        if (isCancelled()) return Step.CONNECTED_CANCELLED
+        settle()
+        if (isCancelled()) return Step.CONNECTED_CANCELLED
+        finish()
+        return Step.CONNECTED
+    }
 }

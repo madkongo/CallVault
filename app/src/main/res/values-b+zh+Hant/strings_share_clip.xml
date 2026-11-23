@@ -41,5 +41,6 @@
     <string name="share_clip_not_set_up">尚未設定轉錄。請下載模型，或在設定中新增你的服務。</string>
     <string name="share_clip_transcribe_failed">這次轉錄沒有成功。不帶文字分享嗎？</string>
     <string name="share_clip_unsupported">只能從 CallVault 自己的錄音中分享片段，不能從這個匯入的檔案中分享。</string>
+    <string name="share_clip_unseekable">無法從這則錄音剪出片段，因為檔案沒有標示長度。</string>
     <string name="share_clip_chooser">分享錄音的片段</string>
 </resources>

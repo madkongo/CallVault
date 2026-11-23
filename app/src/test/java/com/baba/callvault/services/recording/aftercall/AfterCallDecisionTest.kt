@@ -270,6 +270,19 @@ class AfterCallDecisionTest {
     }
 
     @Test
+    fun `a posted question counts as shown, one that could not be posted does not (C104)`() {
+        val held = AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)!!
+        shadowOf(context as Application).denyPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        AfterCallDecision.ask(context, name)
+        assertEquals("no permission: nothing was displayed", 0L, AfterCallDecisions.peek(context, name)?.shownAt)
+
+        shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        AfterCallDecision.ask(context, held.displayName)
+
+        assertTrue("the question went up", (AfterCallDecisions.peek(context, name)?.shownAt ?: 0L) > 0L)
+    }
+
+    @Test
     fun `the call-end question opens the pop-up when chosen and allowed`() {
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
         prefs.setAfterCallAskStyle(AfterCallAskStyle.POPUP)

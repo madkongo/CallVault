@@ -100,6 +100,10 @@ interface RecordingDao {
     @Query("UPDATE recordings SET driveSizeBytes = NULL WHERE driveSizeBytes IS NOT NULL AND localUri IS NOT NULL")
     suspend fun clearDeviceRowDriveSizes(): Int
 
+    /** Remembers the fingerprint of the device copy at [uri]; only while that is still the row's copy. */
+    @Query("UPDATE recordings SET fingerprint = :fingerprint WHERE displayName = :displayName AND localUri = :uri")
+    suspend fun setFingerprint(displayName: String, uri: String, fingerprint: String): Int
+
     /** Remembers the length read off the file, so it is never read twice. */
     @Query("UPDATE recordings SET durationSeconds = :durationSeconds WHERE displayName = :displayName")
     suspend fun setDuration(displayName: String, durationSeconds: Long): Int

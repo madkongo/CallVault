@@ -29,6 +29,11 @@ internal class NearCapture<T : Any>(
     /** Starts a fresh record; returns the failure, or null when it started. */
     private val start: (T) -> Throwable? = { null },
 ) {
+    companion object {
+        /** Stale-mute re-takes allowed per call: a mute that really is applied would only churn the mic. */
+        const val MAX_STALE_RESCUES = 3
+    }
+
     enum class Kind { IDLE, OPEN_FAILED, RETOOK, REJECTED }
 
     class Result<T>(val kind: Kind, val fresh: T? = null, val platformSilenced: Boolean? = null)
@@ -39,6 +44,7 @@ internal class NearCapture<T : Any>(
     fun onChunk(
         current: T, allZero: Boolean, paused: Boolean, nowMs: Long,
         isSilenced: (T) -> Boolean?, openFresh: (T) -> T?, swapAudit: () -> Unit,
+        callAppLive: () -> Boolean? = { null },
     ): Result<T> {
         val muted = if (allZero || mute.muted) sampleMute(nowMs) else false
         if (allZero) mode.sample(nowMs)
@@ -51,7 +57,7 @@ internal class NearCapture<T : Any>(
             if (!silencedRead) { silenced = runCatching { isSilenced(current) }.getOrNull(); silencedRead = true }
             return silenced
         }
-        if (!quiet.onChunk(allZero, paused, muted, blocked) { silencedNow() == true }) return Result(Kind.IDLE)
+        if (!quiet.onChunk(allZero, paused, muted, blocked) { silencedNow() == true || staleMuteRescue(callAppLive) }) return Result(Kind.IDLE)
         val platformSilenced = silencedNow()
         val fresh = openFresh(current) ?: return Result(Kind.OPEN_FAILED)
         val startFailure = start(fresh)
@@ -66,6 +72,71 @@ internal class NearCapture<T : Any>(
         if (!swap.accepted) return Result(Kind.REJECTED)
         swap.previous?.let(release)
         return Result(Kind.RETOOK, fresh, platformSilenced)
+    }
+
+    private var staleRescues = 0
+
+    /**
+     * A full streak of zeros under a mute (audit #3). A mute that was already on when the capture began and never
+     * changed in this call is not one the user pressed; if the CALL APP's own capture is live (not silenced) while we
+     * read zeros, it is we who are dead, so re-take. A mute flipped during the call is the user's and is never asked
+     * about (no change for a normal mute). The call app not capturing, or unknown, leaves it alone. Every verdict is
+     * written to the always-on diagnostics; bounded to [MAX_STALE_RESCUES] re-takes per call.
+     */
+    private fun staleMuteRescue(callAppLive: () -> Boolean?): Boolean {
+        if (!mute.spellAtCaptureStart) {
+            noteMidCallMute(callAppLive)
+            return false
+        }
+        if (staleRescues >= MAX_STALE_RESCUES) {
+            mute.noteStaleVerdict("VoIP stale mute: $MAX_STALE_RESCUES re-takes already made and the mic is still zero; no more re-takes under this mute")
+            return false
+        }
+        val live = liveForSpell(callAppLive)
+        return when (live) {
+            true -> {
+                staleRescues++
+                mute.noteStaleVerdict("VoIP stale mute verdict: the mute was already on at capture start and the call app's own capture is live and not silenced while ours reads zeros; the mute is not the user's, re-taking")
+                true
+            }
+            false -> {
+                mute.noteStaleVerdict("VoIP stale mute verdict: the call app is not capturing either; treated as the user's mute, no re-take")
+                false
+            }
+            null -> {
+                mute.noteStaleVerdict("VoIP stale mute verdict: the call app's capture state is not known yet or cannot be read; no re-take this time")
+                false
+            }
+        }
+    }
+
+    private var midCallNotedSpell = -1
+    private var cachedSpell = -1
+    private var cachedLive: Boolean? = null
+
+    /** The call app's state, asked once per mute spell once there is a definite answer (every read forks dumpsys). */
+    private fun liveForSpell(callAppLive: () -> Boolean?): Boolean? {
+        val spell = mute.spells
+        if (cachedSpell == spell) cachedLive?.let { return it }
+        val asked = runCatching(callAppLive).getOrNull()
+        if (asked != null) { cachedSpell = spell; cachedLive = asked }
+        return asked
+    }
+
+    /**
+     * A mute that began during the call cannot be told from the user's own (dumpsys does not say who set it), so it is
+     * never re-taken. The case that could be a stale one, our zeros while the call app's capture is live, is written
+     * to the always-on diagnostics once per call so a field report shows it.
+     */
+    private fun noteMidCallMute(callAppLive: () -> Boolean?) {
+        if (midCallNotedSpell == mute.spells) return
+        val live = liveForSpell(callAppLive) ?: return
+        midCallNotedSpell = mute.spells
+        mute.noteStaleVerdict(
+            if (live) "VoIP mute began during the call and our mic reads zeros while the call app capturing is live and not silenced: " +
+                "could be a stale mute from another app, treated as the user's mute, no re-take"
+            else "VoIP mute began during the call and the call app is not capturing either: the user's mute, no re-take",
+        )
     }
 
     private fun noteEnded() {

@@ -72,4 +72,31 @@ class HandoffCaptureEndedTest {
         HandoffReceiver.begin(target)
         assertTrue(HandoffReceiver.hasPendingTarget)
     }
+
+    @Test
+    fun an_end_that_lands_while_stop_is_waiting_is_a_normal_hang_up_and_tells_nobody() {
+        val told = mutableListOf<String>()
+        HandoffReceiver.begin(target, onCaptureEnded = { told += it })
+        val release = java.util.concurrent.CountDownLatch(1)
+        val encoder = Thread { release.await() }.apply { isDaemon = true; start() }
+        HandoffReceiver.setEncodeThreadForTest(encoder)
+        val stopper = Thread { HandoffReceiver.stop(joinMs = 2_000) }.apply { start() }
+        // wait until stop() has begun
+        val deadline = System.currentTimeMillis() + 2_000
+        while (!HandoffReceiver.isStopping && System.currentTimeMillis() < deadline) Thread.sleep(5)
+
+        HandoffReceiver.captureEndedForGood("invalidated at hang-up", HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms = 1)
+
+        release.countDown()
+        stopper.join()
+        assertTrue("a hang-up is not an early end: $told", told.isEmpty())
+    }
+
+    @Test
+    fun a_new_recording_is_not_stopping() {
+        HandoffReceiver.begin(target)
+        HandoffReceiver.stop(joinMs = 10)
+        HandoffReceiver.begin(target)
+        assertFalse(HandoffReceiver.isStopping)
+    }
 }

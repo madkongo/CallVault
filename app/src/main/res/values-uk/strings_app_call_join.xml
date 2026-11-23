@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Об’єднання розділених дзвінків</string>
+    <string name="app_call_join_title">Ці дві частини схожі на один дзвінок у %1$s</string>
+    <string name="app_call_join_text">Телефонний дзвінок розділив його надвоє. Об’єднати в один запис?</string>
+    <string name="app_call_join_action">Об’єднати</string>
+    <string name="app_call_join_failed">Не вдалося об’єднати дві частини. Нічого не змінено.</string>
+</resources>

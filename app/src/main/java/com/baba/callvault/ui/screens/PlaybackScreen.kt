@@ -292,6 +292,8 @@ fun PlaybackScreen(
                 // so the stamp was ignored (review C155).
                 onSeek = { millis -> onPlayFromFlag(millis) }
             )
+            // A forgotten call's transcript that looks like this file's: offered here too, so it works without notifications.
+            ForgottenAttachCard(item.displayName)
             // Between the summary and the note: a tag is the shortest thing on the screen and the
             // one most often applied right after listening, so it sits where the thumb already is
             // rather than below a text field that opens the keyboard.

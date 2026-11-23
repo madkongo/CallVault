@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_call_join_channel">Bölünen aramaları birleştir</string>
+    <string name="app_call_join_title">Bu iki parça tek bir %1$s araması gibi görünüyor</string>
+    <string name="app_call_join_text">Bir telefon araması onu ikiye böldü. Tek kayıtta birleştirilsin mi?</string>
+    <string name="app_call_join_action">Birleştir</string>
+    <string name="app_call_join_failed">İki parça birleştirilemedi. Hiçbir şey değişmedi.</string>
+</resources>
