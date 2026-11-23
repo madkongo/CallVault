@@ -533,6 +533,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             AppLogger.i(TAG, "respawnSuccessor refused: $why")
             return "refused: $why"
         }
+        // killStaleRecorders does not match a scrcpy child, so a stray one is ended here, before the old process goes.
+        val strays = runCatching { ScrcpyChildren.killAll() }.getOrDefault(0)
+        if (strays > 0) AppLogger.w(TAG, "respawnSuccessor: killed $strays stray scrcpy child(ren)")
         return runCatching {
             ProcessBuilder(SuccessorSpawn.command(apkPath, deliveryAuthority, nonce!!)).redirectErrorStream(true).start()
             AppLogger.i(TAG, "respawnSuccessor: started a successor from pid=${android.os.Process.myPid()}")

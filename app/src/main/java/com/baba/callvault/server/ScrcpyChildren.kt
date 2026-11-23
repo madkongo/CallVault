@@ -22,6 +22,11 @@ internal object ScrcpyChildren {
 
     fun remove(process: Process) { children.remove(process) }
 
+    /** Forgets [process] only once it has ended: one that outlived its grace wait stays known so it can be killed. */
+    fun removeIfDead(process: Process) { if (!process.isAlive) children.remove(process) }
+
+    fun knownForTest(): Int = children.size
+
     /** Kills every remembered child that is still alive, by force; returns how many were. */
     fun killAll(): Int {
         val alive = synchronized(children) { children.filter { it.isAlive } }

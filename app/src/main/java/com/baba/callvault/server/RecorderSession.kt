@@ -180,7 +180,7 @@ internal class RecorderSession(
         // Destroy the scrcpy child and give it a moment to flush its final audio frame.
         runCatching { scrcpyProcess?.destroy() }
         runCatching { scrcpyProcess?.waitFor(PROCESS_STOP_GRACE_MS, TimeUnit.MILLISECONDS) }
-        scrcpyProcess?.let { ScrcpyChildren.remove(it) }
+        scrcpyProcess?.let { ScrcpyChildren.removeIfDead(it) }
 
         // Wait briefly for the read thread to drain any late bytes before we finalise the muxer.
         runCatching { readThread?.join(READ_DRAIN_WAIT_MS) }
