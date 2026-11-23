@@ -564,6 +564,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             readConfigs = reader::activeRecordings,
             releaseHandoff = HandoffSource::releaseHeldDescribed,
             gate = { block -> synchronized(captureGate) { block() } },
+            handoffGeneration = HandoffSource::generation,
         )
         AppLogger.i(TAG, "releaseStrayCaptures: ${report.describe()}")
         return report.encode()

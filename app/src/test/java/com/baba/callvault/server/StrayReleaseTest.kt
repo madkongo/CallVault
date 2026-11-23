@@ -133,4 +133,31 @@ class StrayReleaseTest {
         )
         assertEquals(listOf("busy@true", "read@false", "busy@true", "handoff@true", "kill@false", "read@false"), whereWhat)
     }
+
+    // Review of BabApps #414: startHandoff never sets recordingActive, so a handoff can arrive between the two checks.
+
+    @Test
+    fun a_handoff_delivered_between_the_snapshot_and_the_release_is_left_alone() {
+        val log = mutableListOf<String>()
+        val reg = StrayCaptureRegistry().also { it.register(Cap(1, log)) }
+        var generation = 5L
+        val r = StrayRelease.run(
+            2000, 10, { null }, reg, { log += "kill"; 0 },
+            readConfigs = { generation++; emptyList() }, // a startHandoff lands during the slow audio-service read
+            releaseHandoff = { log += "handoff"; "held" },
+            handoffGeneration = { generation },
+        )
+        assertTrue(r.refusedBecause!!, r.refusedBecause!!.contains("recording is running"))
+        assertEquals("nothing released, nothing killed", emptyList<String>(), log)
+        assertNull(r.handoffReleased)
+        assertEquals(setOf(1), reg.liveSessionIds())
+    }
+
+    @Test
+    fun an_unchanged_handoff_generation_still_releases_the_held_record() {
+        val log = mutableListOf<String>()
+        val r = StrayRelease.run(2000, 10, { null }, StrayCaptureRegistry(), { 0 }, { emptyList() }, releaseHandoff = { log += "handoff"; "held" }, handoffGeneration = { 5L })
+        assertEquals(listOf("handoff"), log)
+        assertEquals("held", r.handoffReleased)
+    }
 }
