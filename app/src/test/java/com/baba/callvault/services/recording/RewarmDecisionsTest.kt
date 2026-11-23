@@ -44,6 +44,14 @@ class RewarmDecisionsTest {
     }
 
     @Test
+    fun `pairing lost stands down without probing the port (review C130)`() {
+        var probed = false
+        val plan = RewarmDecisions.relaunchPlan(ReadinessNotice.PAIRING_LOST, 0) { probed = true; true }
+        assertEquals(RewarmDecisions.RelaunchPlan.STAND_DOWN, plan)
+        assertFalse(probed)
+    }
+
+    @Test
     fun `other notices take the normal path without probing the port`() {
         var probed = false
         val plan = RewarmDecisions.relaunchPlan(ReadinessNotice.STARTING, 0) { probed = true; true }
@@ -170,5 +178,105 @@ class RewarmDecisionsTest {
         assertFalse(lease.expireIfStale())
         lease.enter()
         assertTrue(lease.active)
+    }
+
+    // --- C48: recorder up quickly after a reboot ---
+
+    @Test
+    fun `a live daemon clears the down streak`() {
+        assertEquals(0, RewarmDecisions.downStreakAfterTick(previous = 1, alive = true, firstTickAfterBoot = true))
+    }
+
+    @Test
+    fun `an ordinary first down reading is debounced`() {
+        assertEquals(1, RewarmDecisions.downStreakAfterTick(previous = 0, alive = false, firstTickAfterBoot = false))
+    }
+
+    @Test
+    fun `the first down reading after a boot start is already debounced`() {
+        assertTrue(RewarmDecisions.downStreakAfterTick(previous = 0, alive = false, firstTickAfterBoot = true) >= RewarmDecisions.DOWN_STREAK_THRESHOLD)
+    }
+
+    @Test
+    fun `a boot-start streak that is already past the threshold is not lowered`() {
+        assertEquals(5, RewarmDecisions.downStreakAfterTick(previous = 4, alive = false, firstTickAfterBoot = true))
+    }
+
+    @Test
+    fun `a wifi join with the recorder down asks for a relaunch`() {
+        assertTrue(RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb = true, daemonAlive = false))
+    }
+
+    @Test
+    fun `a wifi join with a live recorder or outside adb mode asks for nothing`() {
+        assertFalse(RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb = true, daemonAlive = true))
+        assertFalse(RewarmDecisions.shouldRelaunchOnWifiJoin(usesAdb = false, daemonAlive = false))
+    }
+
+    @Test
+    fun `the boot flag is consumed by an up first tick so a later blip is debounced`() {
+        val boot = BootStartTick()
+        boot.arm()
+        // first tick: recorder up. The tick consumes the flag whatever it finds.
+        val first = boot.consume()
+        assertEquals(0, RewarmDecisions.downStreakAfterTick(3, alive = true, firstTickAfterBoot = first))
+        // hours later a single down read: debounced, not relaunched at once.
+        val later = boot.consume()
+        assertFalse(later)
+        assertTrue(RewarmDecisions.downStreakAfterTick(0, alive = false, firstTickAfterBoot = later) < RewarmDecisions.DOWN_STREAK_THRESHOLD)
+    }
+
+    @Test
+    fun `the boot flag fires once after arming and not before`() {
+        val boot = BootStartTick()
+        assertFalse(boot.consume())
+        boot.arm()
+        assertTrue(boot.consume())
+        assertFalse(boot.consume())
+    }
+
+    // --- C130 fix round: a lost pairing is probed now and then, never stood down for good ---
+
+    @Test
+    fun `pairing lost with a probe due plans a probe, without asking the open port`() {
+        var probed = false
+        val plan = RewarmDecisions.relaunchPlan(ReadinessNotice.PAIRING_LOST, 0, pairingProbeDue = true) { probed = true; true }
+        assertEquals(RewarmDecisions.RelaunchPlan.PROBE_PAIRING, plan)
+        assertFalse(probed)
+    }
+
+    @Test
+    fun `pairing lost with no probe due stands down`() {
+        assertEquals(RewarmDecisions.RelaunchPlan.STAND_DOWN,
+            RewarmDecisions.relaunchPlan(ReadinessNotice.PAIRING_LOST, 0, pairingProbeDue = false) { true })
+    }
+
+    @Test
+    fun `a due probe never overrides the other notices`() {
+        assertEquals(RewarmDecisions.RelaunchPlan.STAND_DOWN,
+            RewarmDecisions.relaunchPlan(ReadinessNotice.NEEDS_WIFI, 0, pairingProbeDue = true) { true })
+        assertEquals(RewarmDecisions.RelaunchPlan.NORMAL,
+            RewarmDecisions.relaunchPlan(ReadinessNotice.STARTING, 0, pairingProbeDue = true) { true })
+    }
+
+    @Test
+    fun `the first probe is due at once and then every interval`() {
+        val s = PairingProbeSchedule()
+        assertTrue(s.due(1_000L))
+        s.markTried(1_000L)
+        assertFalse(s.due(1_000L + 60_000L))
+        assertFalse(s.due(1_000L + PairingProbeSchedule.INTERVAL_MS - 1))
+        assertTrue(s.due(1_000L + PairingProbeSchedule.INTERVAL_MS))
+    }
+
+    @Test
+    fun `a wifi join or screen on brings the probe forward but not inside the minimum spacing`() {
+        val s = PairingProbeSchedule()
+        s.markTried(0L)
+        s.nudge()
+        assertFalse(s.due(PairingProbeSchedule.MIN_SPACING_MS - 1))
+        assertTrue(s.due(PairingProbeSchedule.MIN_SPACING_MS))
+        s.markTried(PairingProbeSchedule.MIN_SPACING_MS)
+        assertFalse("a probe consumes the nudge", s.due(PairingProbeSchedule.MIN_SPACING_MS * 2))
     }
 }

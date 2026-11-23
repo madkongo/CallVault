@@ -278,4 +278,15 @@ object AdbdRevivalPolicy {
             else -> d(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, AdbdRevivalReason.BOTH_OFF_ENABLE)
         }
     }
+
+    /**
+     * A switch-free launch (a pairing probe or the open-port path, see [AdbShell.withoutEnablingWirelessDebugging]) must not
+     * write Wireless debugging in EITHER direction: a cycle writes it off first, and the guard then blocks the write back on,
+     * which would leave off a switch the user had on (only undo switches we set). Any revival that would write the switch
+     * becomes [AdbdRevival.NOTHING]; the caller logs the skip.
+     */
+    fun forSwitchFreeLaunch(revival: AdbdRevival, enableAllowed: Boolean): AdbdRevival =
+        if (!enableAllowed && (revival == AdbdRevival.CYCLE_WIRELESS_DEBUGGING || revival == AdbdRevival.ENABLE_WIRELESS_DEBUGGING)) {
+            AdbdRevival.NOTHING
+        } else revival
 }

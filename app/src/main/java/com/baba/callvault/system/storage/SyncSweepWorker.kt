@@ -404,6 +404,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 } else {
                     // A failed SAF delete leaves the local recording intact, so keep the
                     // catalog pointer to it. Only clear that pointer on confirmed deletion.
+                    // Stamp the Drive copy before the device copy goes (review C50); the final stamp below clears the local link.
+                    RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize), deleteLocalAfter = false)
                     deletedLocally = SafHelper.deleteDocument(file, "the device copy of '$name'")
                     if (deletedLocally) deleted++ else kept++
                     journal("device copy of '$name' ${if (deletedLocally) "DELETED after Drive reported $driveSize bytes" else "KEPT: the provider refused the delete"}")

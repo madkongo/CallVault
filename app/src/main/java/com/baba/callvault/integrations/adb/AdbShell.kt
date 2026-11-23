@@ -481,7 +481,12 @@ object AdbShell {
             lastInputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(rawAdbd)} (init.svc.adbd=$rawAdbd), usbOn=$usbOn (${usbDebuggingSource(context)}), wd=$wdOn, " +
                 "wifi=$wifi, grant=$grant, mayEnable=${mayEnable && !userOff} (callerMayEnable=$mayEnable, userOff=$userOff), " +
                 "shizukuRunning=$shizuku, stoppedChecks=${streak.checks}, stoppedFor=${streak.stoppedForMs}ms"
-            return decision.revival
+            // A switch-free launch (pairing probe, open-port path) never writes the switch, in either direction (only undo switches we set).
+            val effective = AdbdRevivalPolicy.forSwitchFreeLaunch(decision.revival, wirelessDebuggingEnableAllowed())
+            if (effective != decision.revival) {
+                trace(context, "switch-free-skip:${decision.revival}", "revival decision ${decision.revival} after $reason skipped: not cycling or enabling Wireless debugging: switch-free launch ($lastInputs)", always = true)
+            }
+            return effective
         }
         // One revival at a time. The switch observer and the keep-alive both reach here within milliseconds of
         // USB debugging going off; seen on the emulator, both switched Wireless debugging on at once. The second
@@ -672,6 +677,18 @@ object AdbShell {
         CONNECT_LOCK_BUSY,
     }
 
+    /**
+     * One short Wireless-debugging connect for the lost-pairing probe (review C130 fix round): never writes the switch, never
+     * dials classic adbd tcp (so it cannot cause "Allow USB debugging?"), never waits for the connect lock. True when a
+     * connection exists; false when refused or nothing answered; null when the lock was busy. A success records the pairing as
+     * working (inside the connect) and leaves the connection for the ordinary relaunch to use.
+     */
+    fun probePairing(context: Context, connectBudgetMs: Long, isCancelled: () -> Boolean = { false }): Boolean? =
+        connectLock.withLockIfFree(onBusy = { null }) {
+            val mgr = AdbConnectionManager.getInstance(context)
+            mgr.isConnected || connectWithoutEnabling(context, mgr, connectBudgetMs, isCancelled)
+        }
+
     private fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
         connectLock.withLockOrElse(onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY }) {
             connectViaWirelessDebuggingLocked(context)
@@ -750,47 +767,69 @@ object AdbShell {
      * the switch and never records ownership**, so the release path cannot later turn off something it did not
      * turn on, and a user-off switch stays off (nothing answers). Every try is logged with host:port.
      */
-    private fun connectWithoutEnabling(context: Context, mgr: AdbConnectionManager): Boolean = runCatching {
+    private fun connectWithoutEnabling(
+        context: Context,
+        mgr: AdbConnectionManager,
+        connectBudgetMs: Long = ConnectBeforeEnable.CONNECT_BUDGET_MS,
+        isCancelled: () -> Boolean = { false },
+    ): Boolean = runCatching {
         val adbd = adbdState()
         val wifi = WifiState.of(context)
         if (!ConnectBeforeEnable.shouldLook(adbd, wifi)) {
             trace(context, "look-skipped:$adbd:$wifi", "adb_wifi_enabled reads off; adbd=$adbd wifi=$wifi: no connect port to look for")
             return@runCatching false
         }
-        val excluded = setOfNotNull(AppPreferences(context).getLoopbackAdbPort(), adbdTcpPort())
-        // The cheap last-good-port probe always runs; the mDNS window only if it did not just come up empty (M2).
-        val found = ConnectPortFinder.lookForConnectPort(context, ConnectBeforeEnable.LOOK_MDNS_MS, excluded, adbd)
-        if (found == null) {
-            trace(
-                context, "look-miss:${ConnectPortFinder.lastOutcome}",
-                "adb_wifi_enabled reads off; no connect port answered (search: ${ConnectPortFinder.lastOutcome}; " +
-                    "last good port: ${AppPreferences(context).getLastAdbConnectPort() ?: "none"}) — going on to the enable rules",
-            )
-            return@runCatching false
+        var host: String? = null
+        val step = ConnectBeforeEnable.runCancellable(
+            isCancelled = isCancelled,
+            look = {
+                val excluded = setOfNotNull(AppPreferences(context).getLoopbackAdbPort(), adbdTcpPort())
+                // The cheap last-good-port probe always runs; the mDNS window only if it did not just come up empty (M2).
+                val found = ConnectPortFinder.lookForConnectPort(context, ConnectBeforeEnable.LOOK_MDNS_MS, excluded, adbd)
+                if (found == null) {
+                    trace(
+                        context, "look-miss:${ConnectPortFinder.lastOutcome}",
+                        "adb_wifi_enabled reads off; no connect port answered (search: ${ConnectPortFinder.lastOutcome}; " +
+                            "last good port: ${AppPreferences(context).getLastAdbConnectPort() ?: "none"}) — going on to the enable rules",
+                    )
+                } else {
+                    trace(context, "look-found:${found.port}", "adb_wifi_enabled reads off but a connect port answers (:${found.port} from ${found.source.label}); trying it without writing the switch")
+                }
+                found
+            },
+            connect = { found ->
+                host = ConnectBeforeEnable.tryHosts(
+                    mdnsHost = found.host,
+                    port = found.port,
+                    totalBudgetMs = connectBudgetMs,
+                    now = { SystemClock.elapsedRealtime() },
+                    connect = { h, budget ->
+                        AppLogger.i(TAG, "Trying $h:${found.port} (budget ${budget}ms)")
+                        connectBounded(context, "Wireless debugging $h:${found.port} (switch read off)", budgetMs = budget) { mgr.connect(h, found.port) }
+                    },
+                    log = { line ->
+                        // The cause is the one connectBounded just recorded for the attempt this line is about.
+                        val text = if (line.endsWith("did not complete")) "$line: $lastConnectFailure" else line
+                        trace(context, "look-connect:$text", text, gate = connectTraceGate)
+                    },
+                )
+                if (host != null) {
+                    trace(context, "look-connected:${found.port}", "Connected to $host:${found.port} although adb_wifi_enabled reads off — the read is not trusted; nothing was written", always = true)
+                    ConnectPortFinder.recordSuccess(context, found.port)
+                }
+                host != null
+            },
+            settle = { Thread.sleep(CONNECT_SETTLE_MS) },
+            finish = {
+                PairingLoss.recordConnected(context)
+                AppPreferences(context).setAdbPaired(true)
+                grantSecureSettingsIfNeeded(context)
+            },
+        )
+        if (step == ConnectBeforeEnable.Step.CANCELLED_BEFORE_CONNECT || step == ConnectBeforeEnable.Step.CONNECTED_CANCELLED) {
+            trace(context, "look-cancelled:$step", "Wireless-debugging look cancelled ($step): a recorder bring-up started; the connect lock is released at once", always = true)
         }
-        trace(context, "look-found:${found.port}", "adb_wifi_enabled reads off but a connect port answers (:${found.port} from ${found.source.label}); trying it without writing the switch")
-        val host = ConnectBeforeEnable.tryHosts(
-            mdnsHost = found.host,
-            port = found.port,
-            totalBudgetMs = ConnectBeforeEnable.CONNECT_BUDGET_MS,
-            now = { SystemClock.elapsedRealtime() },
-            connect = { h, budget ->
-                AppLogger.i(TAG, "Trying $h:${found.port} (budget ${budget}ms)")
-                connectBounded(context, "Wireless debugging $h:${found.port} (switch read off)", budgetMs = budget) { mgr.connect(h, found.port) }
-            },
-            log = { line ->
-                // The cause is the one connectBounded just recorded for the attempt this line is about.
-                val text = if (line.endsWith("did not complete")) "$line: $lastConnectFailure" else line
-                trace(context, "look-connect:$text", text, gate = connectTraceGate)
-            },
-        ) ?: return@runCatching false
-        trace(context, "look-connected:${found.port}", "Connected to $host:${found.port} although adb_wifi_enabled reads off — the read is not trusted; nothing was written", always = true)
-        ConnectPortFinder.recordSuccess(context, found.port)
-        Thread.sleep(CONNECT_SETTLE_MS)
-        PairingLoss.recordConnected(context)
-        AppPreferences(context).setAdbPaired(true)
-        grantSecureSettingsIfNeeded(context)
-        true
+        step == ConnectBeforeEnable.Step.CONNECTED || step == ConnectBeforeEnable.Step.CONNECTED_CANCELLED
     }.onFailure {
         // Any failure here falls through to the enable rules, exactly as if nothing had answered.
         trace(context, "look-threw:${TraceText.failureCause(it)}", "Looking for a connect port before enabling failed (${TraceText.failureCause(it)}); going on to the enable rules")
