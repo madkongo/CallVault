@@ -609,11 +609,11 @@ class DaemonKeepAliveService : Service() {
                     // C99 (OP9): Android can write the switch off a few ms before Wi-Fi is reported gone, which reads
                     // exactly like a tap. So no verdict now: look again once the network has settled, and only then
                     // attribute it to the user (Wi-Fi never dropped, same network). One decision, so it cannot flip.
-                    pendingOffAtMs = SystemClock.elapsedRealtime()
+                    val offAtMs = SystemClock.elapsedRealtime()
                     // A fresh read, not a remembered one, which can be older than the flap that caused this off.
                     pendingOffWifiIdentity = WifiIdentity.of(applicationContext)
                     pendingOffMoment = OffMoment(
-                        atMs = pendingOffAtMs,
+                        atMs = offAtMs,
                         screenOffOrLocked = isScreenOffOrLocked(),
                     )
                     AdbShell.userOffPending.start()
@@ -648,8 +648,6 @@ class DaemonKeepAliveService : Service() {
         AppLogger.i(TAG, "Restored 'Wireless debugging turned off by the user' = $after: the on just before was reverted")
     }
 
-    @Volatile private var pendingOffAtMs = 0L
-
     @Volatile private var pendingOffWifiIdentity: String? = null
 
     /** The screen state read in the observer at the instant of the off (not later), as one immutable value (audit #10). */
@@ -662,19 +660,21 @@ class DaemonKeepAliveService : Service() {
             val prefs = AppPreferences(applicationContext)
             // Switched back on during the window: the on branch already handled it.
             if (AdbShell.isWirelessDebuggingEnabled(applicationContext)) return@Runnable
-            val lostInWindow = lastWifiLostAtMs != 0L && lastWifiLostAtMs >= pendingOffAtMs
+            // One immutable value: when the off was seen and what the screen was then.
+            val moment = pendingOffMoment ?: return@Runnable
+            val offAtMs = moment.atMs
+            val lostInWindow = lastWifiLostAtMs != 0L && lastWifiLostAtMs >= offAtMs
             // Who could have tapped? Only a real Wi-Fi network change a second before the off AND a screen that was off or a
             // device that was locked at that moment make it Android's. Screen on with a real change nearby is asked about.
             // Everything else is the user's. The foreground app proves nothing (a Quick Settings tile, adb or Tasker look the same).
-            val moment = pendingOffMoment
-            val realChange = linkChanges.evidenceFor(pendingOffAtMs)
+            val realChange = linkChanges.evidenceFor(offAtMs)
             val attribution = LinkChangeAttribution.decide(
-                screenOffOrLockedAtOff = moment?.screenOffOrLocked ?: false,
+                screenOffOrLockedAtOff = moment.screenOffOrLocked,
                 realNetworkChangeBeforeOff = realChange != null,
             )
             val linkChange = realChange.takeIf { attribution == OffAttribution.ANDROID }
             if (realChange != null) {
-                val line = "Wireless debugging switch-off near a real Wi-Fi change ($realChange): screenOffOrLocked=${moment?.screenOffOrLocked} → $attribution"
+                val line = "Wireless debugging switch-off near a real Wi-Fi change ($realChange): screenOffOrLocked=${moment.screenOffOrLocked} → $attribution"
                 AppLogger.i(TAG, line)
                 runCatching { TransportTimeline.event(applicationContext, line) }
             }
@@ -959,8 +959,7 @@ class DaemonKeepAliveService : Service() {
             watchdogHandler.removeCallbacks(healSharedNoticeRunnable)
             watchdogHandler.postDelayed(healSharedNoticeRunnable, SHARED_NOTICE_HEAL_DELAY_MS)
             // The call is over: close an off-Wi-Fi listener that was left open when the setting went off during it (audit #15).
-            OfflineRecording.noteCallEnded()
-            OfflineRecording.runPendingDisarmAsync(applicationContext, "call ended")
+            OfflineRecording.runPendingDisarmAsync(applicationContext, "call ended", callJustEnded = true)
         }
         // The Record button on the "Ask me" prompt. Handled after startForeground above, so the
         // service is always in a legal foreground state before any work begins.
@@ -1053,7 +1052,14 @@ class DaemonKeepAliveService : Service() {
                 AppLogger.i(TAG, "keep-alive: $look")
                 if (state != AdbdState.STOPPED) return@runCatching
                 TransportTimeline.event(applicationContext, look)
-                val revival = AdbShell.reviveAdbdIfStopped(applicationContext, "early check (${trigger.label})", mayEnable = usesAdb())
+                // While Android's refusal of Wireless debugging stands on this network, an early check must not write it on either.
+                if (!usesAdb()) return@runCatching
+                val refusalStands = refusalLatch.blocks(WifiIdentity.of(applicationContext), linkChanges.generation)
+                if (refusalStands) TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}): a Wireless debugging refusal stands on this network; not switching it on")
+                val revival = AdbShell.reviveAdbdIfStopped(
+                    applicationContext, "early check (${trigger.label})",
+                    mayEnable = AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb(), refusalStands),
+                )
                 TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}) revival decision: $revival")
                 if (!confirming && AdbdEarlyCheckPolicy.needsConfirmingLook(state, streak)) {
                     pendingConfirmTrigger = trigger

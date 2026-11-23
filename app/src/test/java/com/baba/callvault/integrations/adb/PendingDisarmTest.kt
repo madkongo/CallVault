@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,7 +98,8 @@ class PendingDisarmTest {
         assertEquals(PendingDisarmPolicy.Action.NONE, decide2(screenOff = false, since = 30_000L))
         assertEquals(PendingDisarmPolicy.Action.DISARM, decide2(screenOff = false, since = PendingDisarmPolicy.QUIET_AFTER_CALL_MS))
         assertEquals(PendingDisarmPolicy.Action.DISARM, decide2(screenOff = true, since = 1_000L))
-        assertEquals("a call end that is not known (process restarted) is long ago", PendingDisarmPolicy.Action.DISARM, decide2(screenOff = false, since = null))
+        assertEquals("a call end that is not known counts as just now", PendingDisarmPolicy.Action.NONE, decide2(screenOff = false, since = null))
+        assertEquals(PendingDisarmPolicy.Action.DISARM, decide2(screenOff = true, since = null))
     }
 
     private fun decide2(screenOff: Boolean, since: Long?) = PendingDisarmPolicy.decide(true, false, false, true, screenOff, since)
@@ -186,6 +188,27 @@ class PendingDisarmTest {
         assertTrue(due.contains("transitionLock"))
         assertTrue(offline.contains("LocalFallbackLease.shared.active"))
         assertTrue(due.contains("callBlockReason("))
-        assertTrue(keepAlive.contains("OfflineRecording.noteCallEnded()"))
+        assertTrue(keepAlive.contains("callJustEnded = true"))
+    }
+
+    @Test
+    fun `the call end time is persisted with commit and survives a restart`() {
+        val store = PendingDisarmStore(app)
+        assertNull(store.callEndedAtWallMs)
+        store.recordCallEnded(123_456L)
+        assertEquals(123_456L, PendingDisarmStore(app).callEndedAtWallMs)
+        val src = listOf("src/main/java/com/baba/callvault/integrations/adb/PendingDisarm.kt", "app/src/main/java/com/baba/callvault/integrations/adb/PendingDisarm.kt")
+            .map(::File).first { it.exists() }.readText()
+        assertTrue(src.contains("putLong(CALL_ENDED_KEY, wallMs).commit()"))
+        app.getSharedPreferences("cv_pending_disarm", 0).edit().clear().commit()
+    }
+
+    @Test
+    fun `disable takes the shared lock, and an unknown call end is recorded as now on the worker thread`() {
+        val disable = offline.substring(offline.indexOf("fun disable(context: Context)"), offline.indexOf("internal fun isLeftOpen"))
+        assertTrue(disable.contains("transitionLock"))
+        val due = offline.substring(offline.indexOf("fun runPendingDisarmIfDue"))
+        assertTrue(due.contains("recordCallEnded("))
+        assertTrue(!offline.contains("lastCallEndedAtMs"))
     }
 }

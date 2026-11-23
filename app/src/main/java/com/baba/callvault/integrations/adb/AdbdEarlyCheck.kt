@@ -37,6 +37,9 @@ object AdbdEarlyCheckPolicy {
     fun needsConfirmingLook(state: AdbdState, streak: AdbdStoppedStreak): Boolean =
         state == AdbdState.STOPPED && streak.checks < 2
 
+    /** Item 1: switching Wireless debugging ON is never part of an early check while a refusal stands on this network. */
+    fun mayEnableWirelessDebugging(usesAdb: Boolean, refusalStands: Boolean): Boolean = usesAdb && !refusalStands
+
     /** Spaces early checks by [MIN_GAP_MS]. Thread-safe. */
     class Gate(private val minGapMs: Long = MIN_GAP_MS) {
         private var lastAdmittedMs = -1L

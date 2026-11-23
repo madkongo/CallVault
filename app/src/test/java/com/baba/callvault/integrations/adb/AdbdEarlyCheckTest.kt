@@ -90,4 +90,19 @@ class AdbdEarlyCheckTest {
         assertTrue(body.contains("AdbdEarlyCheckPolicy.needsConfirmingLook("))
         assertTrue(body.contains("AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS"))
     }
+
+    @Test
+    fun `an early check never writes Wireless debugging on while a refusal stands`() {
+        assertFalse(AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb = true, refusalStands = true))
+        assertTrue(AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb = true, refusalStands = false))
+        assertFalse(AdbdEarlyCheckPolicy.mayEnableWirelessDebugging(usesAdb = false, refusalStands = false))
+        val body = svc.substring(svc.indexOf("private fun requestEarlyAdbdCheck(")).take(4500)
+        assertTrue(body.contains("refusalLatch.blocks("))
+        assertTrue(body.contains("mayEnable = AdbdEarlyCheckPolicy.mayEnableWirelessDebugging("))
+    }
+
+    @Test
+    fun `the settle step uses the one immutable off moment`() {
+        assertFalse(svc.contains("pendingOffAtMs"))
+    }
 }

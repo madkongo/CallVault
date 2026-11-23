@@ -91,7 +91,9 @@ object OfflineRecording {
      * open: closing it restarts adbd and would end the call (C35). The close is remembered ([PendingDisarmStore]) and done when
      * the call ends and no call is up ([runPendingDisarmIfDue]), across an app restart (audit #15, UI-2). The screen says so.
      */
-    fun disable(context: Context): Boolean {
+    fun disable(context: Context): Boolean = transitionLock.withLock { disableLocked(context) }
+
+    private fun disableLocked(context: Context): Boolean {
         val mayDisarm = OfflineToggleGuard.mayRestartAdbd(isRecordingLive())
         val listenerOpen = !mayDisarm && AdbShell.isOwnLoopbackListenerOpen(context)
         disableInOrder(
@@ -158,11 +160,6 @@ object OfflineRecording {
     /** Held by [enable] and by the pending close, so arming and closing the listener never overlap. */
     private val transitionLock = java.util.concurrent.locks.ReentrantLock()
 
-    /** When the last call ended (elapsed realtime), or -1 when unknown (a restarted process): the close waits [PendingDisarmPolicy.QUIET_AFTER_CALL_MS] after it. */
-    @Volatile private var lastCallEndedAtMs = -1L
-
-    fun noteCallEnded() { lastCallEndedAtMs = android.os.SystemClock.elapsedRealtime() }
-
     /** Why the listener must not be closed right now: a recorded call, a call or ring, or a recording on the local fallback. */
     private fun callBlockReason(context: Context): String? = when {
         isRecordingLive() -> "a call is being recorded"
@@ -187,7 +184,11 @@ object OfflineRecording {
                     runCatching { TransportTimeline.event(context, "$line ($trigger)") }
                 }
             }
-            val sinceEnd = lastCallEndedAtMs.takeIf { it >= 0 }?.let { android.os.SystemClock.elapsedRealtime() - it }
+            // The call end is persisted (wall clock, it must survive a restart). Unknown counts as "just now": record it now and wait
+            // the quiet period from here, never skip the wait because the process was restarted.
+            val nowWall = System.currentTimeMillis()
+            val endedAt = store.callEndedAtWallMs ?: nowWall.also { store.recordCallEnded(it) }
+            val sinceEnd = (nowWall - endedAt).coerceAtLeast(0L)
             runPendingDisarm(
                 store,
                 callUp = callBlockReason(context) != null,
@@ -215,9 +216,13 @@ object OfflineRecording {
     }
 
     /** [runPendingDisarmIfDue] on a thread of its own, for the keep-alive's tick and the end of a call. */
-    fun runPendingDisarmAsync(context: Context, trigger: String) {
+    fun runPendingDisarmAsync(context: Context, trigger: String, callJustEnded: Boolean = false) {
         if (!PendingDisarmStore(context).isPending) return
-        Thread { runCatching { runPendingDisarmIfDue(context, trigger) } }
+        Thread {
+            // Stamped here, on the worker thread: commit() must not run on the caller's (possibly main) thread.
+            if (callJustEnded) PendingDisarmStore(context).recordCallEnded(System.currentTimeMillis())
+            runCatching { runPendingDisarmIfDue(context, trigger) }
+        }
             .apply { isDaemon = true; name = "cv-pending-disarm" }.start()
     }
 

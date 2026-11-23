@@ -33,7 +33,7 @@ object PendingDisarmPolicy {
 
     fun decide(
         pending: Boolean, callUp: Boolean, optInOn: Boolean, listenerOpen: Boolean,
-        screenOff: Boolean = true, msSinceCallEnded: Long? = null,
+        screenOff: Boolean = true, msSinceCallEnded: Long? = null, // null = unknown, counted as "just now"
     ): Action = when {
         !pending -> Action.NONE
         // Switched on again meanwhile: the listener is wanted, and enabling cleared the request anyway.
@@ -42,7 +42,7 @@ object PendingDisarmPolicy {
         !listenerOpen -> Action.DROP
         callUp -> Action.NONE
         // Closing restarts adbd and drops the recorder: not in the seconds after a call with the screen on, when the next one may be starting.
-        !screenOff && (msSinceCallEnded ?: Long.MAX_VALUE) < QUIET_AFTER_CALL_MS -> Action.NONE
+        !screenOff && (msSinceCallEnded ?: 0L) < QUIET_AFTER_CALL_MS -> Action.NONE
         else -> Action.DISARM
     }
 }
@@ -53,6 +53,11 @@ class PendingDisarmStore(context: Context) {
 
     val isPending: Boolean get() = prefs.getBoolean(KEY, false)
 
+    /** Wall-clock time (not elapsed realtime: it must survive a restart) the last call ended; null when never recorded. */
+    val callEndedAtWallMs: Long? get() = if (prefs.contains(CALL_ENDED_KEY)) prefs.getLong(CALL_ENDED_KEY, 0L) else null
+
+    fun recordCallEnded(wallMs: Long) { prefs.edit().putLong(CALL_ENDED_KEY, wallMs).commit() }
+
     fun set() { prefs.edit().putBoolean(KEY, true).commit() }
 
     fun clear() { prefs.edit().remove(KEY).commit() }
@@ -60,5 +65,6 @@ class PendingDisarmStore(context: Context) {
     private companion object {
         const val FILE = "cv_pending_disarm"
         const val KEY = "pending"
+        const val CALL_ENDED_KEY = "call_ended_at_wall_ms"
     }
 }
