@@ -64,7 +64,11 @@ internal class RespawnHandshake(private val nowMs: () -> Long = System::currentT
     fun expect(nonce: String) { expected = nonce; expiresAt = nowMs() + EXPIRES_MS }
 
     @Synchronized
-    fun cancel() { expected = null }
+    fun cancel(): Boolean {
+        val had = expected != null
+        expected = null
+        return had
+    }
 
     /** True once, for the nonce that was expected and has not expired. A wrong nonce does not use the expectation up. */
     @Synchronized
@@ -119,15 +123,16 @@ internal object SuccessorArrival {
             refuse("the nonce is not the one asked for")
             return Verdict.REFUSED_NONCE
         }
-        // Asked immediately before the kill, never earlier: a ring, an audio mode change or a handoff can begin at any moment,
-        // and the old recorder may hold a capture that [isRecording] does not show (handoff, a VoIP-only start).
-        val busy = runCatching(busyReason).getOrNull()
-        if (busy != null) {
-            refuse(busy)
-            return Verdict.REFUSED_BUSY
-        }
+        // Flagged from the moment the nonce is consumed: a caller that times out meanwhile must see a swap in progress.
         swapping = true
         try {
+            // Asked immediately before the kill, never earlier: a ring, an audio mode change or a handoff can begin at any
+            // moment. Only a running recording makes the old recorder busy ([RecorderBusy]); the call signals do the rest.
+            val busy = runCatching(busyReason).getOrNull()
+            if (busy != null) {
+                refuse(busy)
+                return Verdict.REFUSED_BUSY
+            }
             // Production kills first, so two recorders never both hold the VoIP capture policy. The other order exists only
             // for a debug-build measurement of whether a call's far side survives an overlap (see [ArmFirst]).
             if (armFirst) { arm(); runCatching(killOthers) } else { runCatching(killOthers); arm() }
@@ -157,9 +162,19 @@ internal object SuccessorExit {
 
 /** After a respawn timed out: the nonce is withdrawn, then every other recorder (a late successor) is cleared. */
 internal object TimedOutCleanup {
-    fun run(cancel: () -> Unit, killLateSuccessor: () -> Unit) {
-        runCatching(cancel)
-        runCatching(killLateSuccessor)
+    fun run(cancel: () -> Boolean, killLateSuccessor: () -> Unit, awaitSwap: () -> Unit, log: (String) -> Unit) {
+        val withdrew = runCatching(cancel).getOrDefault(false)
+        if (withdrew) {
+            // Nobody consumed the nonce, so a successor that turns up later is refused by the provider and exits; one already up
+            // is cleared here.
+            runCatching(killLateSuccessor)
+            log("the nonce was withdrawn; any late successor was cleared")
+        } else {
+            // The provider already consumed the nonce and is between killing the old recorder and arming the successor:
+            // killing now would leave no recorder at all. Wait for the swap (bounded by the caller) instead.
+            runCatching(awaitSwap)
+            log("the nonce was already consumed; waited for the swap to finish instead of clearing recorders")
+        }
     }
 }
 

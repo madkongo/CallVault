@@ -147,12 +147,44 @@ class SuccessorHandoffTest {
     }
 
     @Test
-    fun after_a_timeout_the_nonce_is_withdrawn_before_the_late_successor_is_cleared() {
+    fun cancel_says_whether_it_withdrew_a_nonce_nobody_had_consumed() {
+        val h = RespawnHandshake { 1_000L }
+        assertFalse("nothing expected", h.cancel())
+        h.expect(nonce)
+        assertTrue(h.cancel())
+        h.expect(nonce); h.consume(nonce)
+        assertFalse("already consumed: the provider is mid-swap", h.cancel())
+    }
+
+    @Test
+    fun after_a_timeout_a_late_successor_is_cleared_only_when_its_nonce_was_withdrawn() {
         val order = mutableListOf<String>()
-        TimedOutCleanup.run({ order += "cancel" }, { order += "kill" })
-        assertEquals(listOf("cancel", "kill"), order)
-        TimedOutCleanup.run({ error("x") }, { order += "kill2" })
-        assertEquals("a failing cancel still clears", "kill2", order.last())
+        TimedOutCleanup.run({ order += "cancel"; true }, { order += "kill" }, { order += "await" }) { order += "log" }
+        assertEquals(listOf("cancel", "kill", "log"), order)
+    }
+
+    @Test
+    fun a_nonce_already_consumed_means_a_swap_is_running_so_nothing_is_killed_and_the_swap_is_waited_for() {
+        val order = mutableListOf<String>()
+        TimedOutCleanup.run({ order += "cancel"; false }, { order += "kill" }, { order += "await" }) { order += "log" }
+        assertEquals(listOf("cancel", "await", "log"), order)
+    }
+
+    @Test
+    fun a_failing_cancel_is_treated_as_not_withdrawn() {
+        val order = mutableListOf<String>()
+        TimedOutCleanup.run({ error("x") }, { order += "kill" }, { order += "await" }) { }
+        assertEquals(listOf("await"), order)
+    }
+
+    @Test
+    fun the_swap_is_flagged_from_the_moment_the_nonce_is_consumed_through_the_busy_check() {
+        var during: Boolean? = null
+        SuccessorArrival.handle(nonce, { true }, { during = SuccessorArrival.swapping; null }, {}, {}, {})
+        assertEquals(true, during)
+        assertFalse(SuccessorArrival.swapping)
+        SuccessorArrival.handle(nonce, { true }, { "busy" }, {}, {}, {})
+        assertFalse("also cleared on a refusal", SuccessorArrival.swapping)
     }
 
     @Test

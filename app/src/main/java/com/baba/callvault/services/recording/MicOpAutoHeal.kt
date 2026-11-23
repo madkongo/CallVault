@@ -17,6 +17,7 @@ import com.baba.callvault.server.ShizukuStatus
 import com.baba.callvault.services.recording.MicOpHealPolicy.Decision
 import com.baba.callvault.server.RespawnHandshake
 import com.baba.callvault.server.StrayReleaseReport
+import com.baba.callvault.server.SuccessorArrival
 import com.baba.callvault.server.SuccessorSpawn
 import com.baba.callvault.server.SuccessorWait
 import com.baba.callvault.server.TimedOutCleanup
@@ -198,6 +199,9 @@ object MicOpAutoHeal {
     /** Let Android update the microphone op after the old process ended. */
     private const val SUCCESSOR_SETTLE_MS = 500L
 
+    /** How long a swap already in progress at the timeout is waited for. */
+    private const val SWAP_WAIT_MS = 5_000L
+
     /**
      * Asks the recorder to start its successor (no ADB) and waits for it to take over. The provider ends the old recorder
      * when the successor's binder arrives with this call's nonce ([SuccessorArrival]); if it does not arrive in
@@ -237,9 +241,20 @@ object MicOpAutoHeal {
             now != null && now !== oldBinder && runCatching { now.isBinderAlive }.getOrDefault(false)
         }
         if (arrivedMs == null) {
-            // A successor that arrives late has no nonce to be taken with (it exits), and any that is already up is cleared.
-            TimedOutCleanup.run({ RespawnHandshake.shared.cancel() }, { old.killStaleRecorders() })
-            return RespawnOutcome(RespawnOutcome.Kind.TIMED_OUT, "no successor within ${SUCCESSOR_WAIT_MS} ms; the old recorder ($answer) keeps running")
+            // A successor that arrives late has no nonce to be taken with (it is refused and exits). Only when the nonce was
+            // really withdrawn is a recorder cleared; if the provider already consumed it, it is mid-swap: wait for it.
+            TimedOutCleanup.run(
+                cancel = { RespawnHandshake.shared.cancel() },
+                killLateSuccessor = { old.killStaleRecorders() },
+                awaitSwap = { SuccessorWait.await(SWAP_WAIT_MS, POLL_MS, SystemClock::elapsedRealtime, { Thread.sleep(it) }) { !SuccessorArrival.swapping } },
+                log = { record(context, "respawn timeout: $it") },
+            )
+            val now = RecorderConnection.service?.asBinder()
+            if (now == null || now === oldBinder || !runCatching { now.isBinderAlive }.getOrDefault(false)) {
+                return RespawnOutcome(RespawnOutcome.Kind.TIMED_OUT, "no successor within ${SUCCESSOR_WAIT_MS} ms; the old recorder ($answer) keeps running")
+            }
+            // The swap finished while we were giving up: the successor is the recorder now.
+            record(context, "respawn: the successor armed just after the wait ended; taking it")
         }
         Thread.sleep(SUCCESSOR_SETTLE_MS)
         return RespawnOutcome(
