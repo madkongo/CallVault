@@ -115,8 +115,10 @@ object OrphanRecorderSession {
          * another call the file may span. Null when the log cannot be read. Used only to downgrade a "saved in full".
          */
         fun callLoggedAfter(sinceMillis: Long): Boolean? = null
-        /** The session was an app call (WhatsApp etc.): those never appear in the call log, so no log check can vouch for it. */
+        /** The session was an app call (WhatsApp etc.): those never appear in the call log, so only the daemon's own call count can vouch that it was one call. */
         fun orphanWasAppCall(): Boolean = false
+        /** The daemon's word on the call episodes it saw since the recording began ("call_episodes=1 unreadable=0"); null = none (an older daemon, or unreachable). */
+        fun daemonCallEpisodes(): String? = null
         fun record(line: String)
     }
 
@@ -192,30 +194,29 @@ object OrphanRecorderSession {
                         var callEnded = !inCall && ended
                         // Downgrade only (it can never cut a live call): a call logged after the orphan began means the file
                         // may span two calls (call B's start went unseen); then it is not "the whole call". Unreadable log: same.
-                        // An app call (N16c): the recorder was still recording when WE stopped it, and the restarted app saw a
-                        // call-free moment after the orphan began, so it recorded through to the call's end: saved in full (a
-                        // recorder that had died or stopped never gets here, it is the daemon-finalised path, still a cut-off).
-                        // The call log cannot show a second app call, so the one thing checked is that no call was seen to begin
-                        // after this one (a later call span would be a cut-off, as before).
-                        if (env.orphanWasAppCall()) {
-                            val laterCallBegan = began != null && startedAt != null &&
-                                began > startedAt + OrphanSessionPolicy.SAME_CALL_LOG_SLACK_MS
-                            when {
-                                !callEnded -> env.record("orphan session [$trigger]: app call judged cut off: its end is not shown " +
+                        // An app call (N16c) has no call-log row, so the log cannot show a second call. The daemon polled the call
+                        // signals from the app's death: "full" only when it saw exactly one call episode and read every poll
+                        // cleanly (the daemon's own counter, asked over the dump call). Missing (an older daemon), unreadable or more than one episode: a cut-off, as before.
+                        val appCall = env.orphanWasAppCall()
+                        if (appCall) {
+                            val episodes = env.daemonCallEpisodes()
+                            if (!callEnded) {
+                                env.record("orphan session [$trigger]: app call judged cut off: its end is not shown " +
                                     "(call in progress=$inCall, orphanCallEnded=$ended)")
-                                laterCallBegan -> {
-                                    callEnded = false
-                                    env.record("orphan session [$trigger]: app call judged cut off: another call began after it " +
-                                        "(the file may span two calls)")
-                                }
-                                else -> env.record("orphan session [$trigger]: app call judged saved in full: the recorder was still " +
-                                    "recording when it was stopped after the call ended")
+                            } else if (!OrphanSessionPolicy.singleCleanEpisode(episodes)) {
+                                callEnded = false
+                                env.record("orphan session [$trigger]: app call judged cut off: the recorder's call count is " +
+                                    "\"${episodes ?: "missing"}\", not one clean call (the file may span two calls)")
+                            } else {
+                                env.record("orphan session [$trigger]: app call judged saved in full: the recorder was still recording " +
+                                    "when it was stopped after the call ended, and saw exactly one call")
                             }
                         }
                         if (callEnded && startedAt != null) {
                             val other = env.callLoggedAfter(startedAt + OrphanSessionPolicy.SAME_CALL_LOG_SLACK_MS)
-                            // An app call has no call-log row of its own, so an unreadable log (no permission) says nothing about it.
-                            if (other == true || (other == null && !env.orphanWasAppCall())) {
+                            // An app call that got here has the daemon's one-call proof; an unreadable phone call log cannot add a
+                            // second call to it (only a later call actually logged does). A carrier call needs a readable log.
+                            if (other == true || (other == null && !appCall)) {
                                 callEnded = false
                                 env.record("orphan session [$trigger]: not marked saved-in-full, " +
                                     if (other == true) "a later call is in the call log (the file may span two calls)" else "the call log could not be read")
@@ -466,6 +467,10 @@ object OrphanRecorderSession {
             if (note.orphanStop != OrphanStop.NONE || com.baba.callvault.system.storage.LiveStagingFiles.isLive(file)) return null
             return DaemonFinalised(file, file.lastModified(), note.startedAtMillis)
         }
+
+        override fun daemonCallEpisodes(): String? = runCatching {
+            RecorderConnection.service?.diagnosticDump(com.baba.callvault.server.RecorderServiceImpl.CALL_EPISODES_DUMP_KEY, null)?.trim()
+        }.getOrNull()
 
         override fun daemonSelfStopAt(): Long? = runCatching {
             RecorderConnection.service?.diagnosticDump(com.baba.callvault.server.RecorderServiceImpl.SELF_STOP_DUMP_KEY, null)

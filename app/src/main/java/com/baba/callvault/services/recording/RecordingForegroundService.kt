@@ -239,7 +239,7 @@ class RecordingForegroundService : Service() {
     private var captureStartedAt = 0L
 
     /** Wall-clock start of the capture in progress (epoch ms; 0 = unknown), so the status card can name a failed call by its time. */
-    private var captureStartedWallMs = 0L
+    @Volatile private var captureStartedWallMs = 0L
 
     /** Guards [switchInProgress] and [stopDuringSwitch]; held only for a moment, never across I/O. */
     private val switchLock = Any()
@@ -602,6 +602,7 @@ class RecordingForegroundService : Service() {
         val activeSession = newEngine()
         daemonLossNotified = false
         captureNeverStartedNotified = false
+        captureStartedWallMs = 0L // a failed attempt must not name the previous call's time
         // A fresh timeline and a fresh mark buffer for this call. beginCall() also drops anything a
         // previous call left behind after ending badly, so marks can never spill onto the next one.
         recordingClock.start()
