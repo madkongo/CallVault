@@ -132,3 +132,38 @@ class EpisodeSamplerLauncherTest {
         assertEquals("call_episodes=0 unreadable=0", ep.fact())
     }
 }
+
+class EpisodeDetailTest {
+    @Test fun `the detail names episodes, first unreadable signals with offsets, unsupported signals and the sampler state`() {
+        val d = EpisodeDetail()
+        d.sampler(EpisodeDetail.SamplerState.OK)
+        d.unsupported(listOf("foreignRecorder"))
+        d.episode(0); d.unreadable("telecom", 12); d.unreadable("telecom", 13); d.episode(41)
+        assertEquals("episodes at +0s,+41s; unreadable: telecom@+12s; unsupported: foreignRecorder; sampler=ok", d.format())
+    }
+
+    @Test fun `nothing seen reads none and a carrier session says not started`() =
+        assertEquals("episodes at none; unreadable: none; unsupported: none; sampler=not started", EpisodeDetail().format())
+
+    @Test fun `a failed start is named and reset clears everything`() {
+        val d = EpisodeDetail(); d.sampler(EpisodeDetail.SamplerState.FAILED); d.episode(3)
+        assertTrue(d.format().endsWith("sampler=failed"))
+        d.reset()
+        assertEquals("episodes at none; unreadable: none; unsupported: none; sampler=not started", d.format())
+    }
+
+    @Test fun `the detail is bounded`() {
+        val d = EpisodeDetail()
+        repeat(200) { d.episode(it); d.unreadable("signal$it", it) }
+        assertTrue(d.format().length <= 200)
+    }
+
+    @Test fun `the sampler feeds the detail and a failing read is logged once per session`() {
+        val d = EpisodeDetail(); val logs = mutableListOf<String>(); var clock = 0L
+        val s = CallEpisodeSampler(read = { throw IllegalStateException("boom") }, unreadableNames = { listOf("telecom") }, isRecording = { true },
+            isCurrent = { true }, episodes = CallEpisodes(), now = { clock }, log = { logs += it }, detail = d)
+        repeat(3) { clock += 1_000; s.tick() }
+        assertEquals(1, logs.count { it.contains("could not read") })
+        assertTrue(d.format().contains("telecom@+1s"))
+    }
+}

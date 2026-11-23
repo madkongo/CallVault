@@ -99,6 +99,11 @@ internal object AppStartBinderSender {
     /** The dump the app queries ("call_episodes"): "call_episodes=<n> unreadable=<0|1>". */
     fun callEpisodesFact(): String = callEpisodes.fact()
 
+    private val episodeDetail = EpisodeDetail()
+
+    /** The dump the app queries ("call_episodes_detail"): a bounded summary for the verdict line (no log file exists here with debug logging off). */
+    fun callEpisodeDetailFact(): String = episodeDetail.format()
+
     /** Wall-clock time this daemon last finished a recording itself (self-stop), or 0. Read through [selfStopFact]. */
     @Volatile private var selfStopAtMillis = 0L
 
@@ -117,6 +122,7 @@ internal object AppStartBinderSender {
     fun noteSessionStarted() {
         restartCycles.onSessionStarted()
         callEpisodes.reset()
+        episodeDetail.reset()
         episodeGen++ // ends a previous session's sampler; a carrier session counts no episodes (it reads 0)
     }
 
@@ -145,11 +151,12 @@ internal object AppStartBinderSender {
      */
     private fun startEpisodeSampler(isRecording: () -> Boolean) {
         val gen = ++episodeGen
-        EpisodeSamplerLauncher.launch(callEpisodes, { AppLogger.w(TAG, it) }) {
+        EpisodeSamplerLauncher.launch(callEpisodes, { AppLogger.w(TAG, it) }, episodeDetail) {
             val thread = Thread({
                 val audio = AudioProbe()
                 val telecom = TelecomProbe()
                 val extras = callSignals(audio, telecom)
+                episodeDetail.unsupported(extras.filter { it.absent() }.map { it.name })
                 extras.filter { it.absent() }.forEach { AppLogger.i(TAG, "Call signal '${it.name}' is not available on this ROM; the episode count does not use it") }
                 var unreadable = emptyList<String>()
                 val s = CallEpisodeSampler(
@@ -166,6 +173,7 @@ internal object AppStartBinderSender {
                     episodes = callEpisodes,
                     now = android.os.SystemClock::elapsedRealtime,
                     log = { AppLogger.i(TAG, it) },
+                    detail = episodeDetail,
                 )
                 while (s.tick()) runCatching { Thread.sleep(EPISODE_TICK_MS) }
             }, "cv-call-episodes")

@@ -119,6 +119,8 @@ object OrphanRecorderSession {
         fun orphanWasAppCall(): Boolean = false
         /** The daemon's word on the call episodes it saw since the recording began ("call_episodes=1 unreadable=0"); null = none (an older daemon, or unreachable). */
         fun daemonCallEpisodes(): String? = null
+        /** The recorder's bounded episode summary for the verdict line (offsets, unreadable and unsupported signals); null = an older recorder. */
+        fun daemonCallEpisodeDetail(): String? = null
         fun record(line: String)
     }
 
@@ -200,16 +202,17 @@ object OrphanRecorderSession {
                         val appCall = env.orphanWasAppCall()
                         if (appCall) {
                             val episodes = env.daemonCallEpisodes()
+                            val detail = " [detail: ${env.daemonCallEpisodeDetail()?.take(200) ?: "n/a"}]"
                             if (!callEnded) {
                                 env.record("orphan session [$trigger]: app call judged cut off: its end is not shown " +
-                                    "(call in progress=$inCall, orphanCallEnded=$ended)")
+                                    "(call in progress=$inCall, orphanCallEnded=$ended)$detail")
                             } else if (!OrphanSessionPolicy.singleCleanEpisode(episodes)) {
                                 callEnded = false
                                 env.record("orphan session [$trigger]: app call judged cut off: the recorder's call count is " +
-                                    "\"${episodes ?: "missing"}\", not one clean call (the file may span two calls)")
+                                    "\"${episodes ?: "missing"}\", not one clean call (the file may span two calls)$detail")
                             } else {
                                 env.record("orphan session [$trigger]: app call judged saved in full: the recorder was still recording " +
-                                    "when it was stopped after the call ended, and saw exactly one call")
+                                    "when it was stopped after the call ended, and saw exactly one call$detail")
                             }
                         }
                         if (callEnded && startedAt != null) {
@@ -470,6 +473,10 @@ object OrphanRecorderSession {
 
         override fun daemonCallEpisodes(): String? = runCatching {
             RecorderConnection.service?.diagnosticDump(com.baba.callvault.server.RecorderServiceImpl.CALL_EPISODES_DUMP_KEY, null)?.trim()
+        }.getOrNull()
+
+        override fun daemonCallEpisodeDetail(): String? = runCatching {
+            RecorderConnection.service?.diagnosticDump(com.baba.callvault.server.RecorderServiceImpl.CALL_EPISODES_DETAIL_DUMP_KEY, null)?.trim()
         }.getOrNull()
 
         override fun daemonSelfStopAt(): Long? = runCatching {

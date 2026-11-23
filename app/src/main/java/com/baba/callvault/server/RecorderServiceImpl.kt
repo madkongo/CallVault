@@ -489,6 +489,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (key == null) return null
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
         if (key == CALL_EPISODES_DUMP_KEY) return AppStartBinderSender.callEpisodesFact()
+        if (key == CALL_EPISODES_DETAIL_DUMP_KEY) return AppStartBinderSender.callEpisodeDetailFact()
         return DiagnosticDumps.run(key, arg)
     }
 
@@ -640,6 +641,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         /** The dump key of the daemon's last self-stop; answered here, not by [DiagnosticDumps]. */
         const val SELF_STOP_DUMP_KEY = "self_stop"
         const val CALL_EPISODES_DUMP_KEY = "call_episodes"
+        const val CALL_EPISODES_DETAIL_DUMP_KEY = "call_episodes_detail"
         const val SHIZUKU_DESTROY_TRANSACTION = 16777114
 
         /** [voipCallAnswered] answers; the binder carries an int, so the enum stops here. */
