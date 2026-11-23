@@ -46,7 +46,10 @@ internal object ForgottenAttachNotifier {
 
     private fun idFor(key: String) = ID_BASE + (key.hashCode() and Int.MAX_VALUE) % ID_SPAN
 
-    /** Offers each match once; returns how many were posted. */
+    /**
+     * Offers each (forgotten call, file) pair once, ever: the pair is remembered before it is shown, so one the user
+     * dismissed or ignored is never offered again. Returns how many NEW pairs there were.
+     */
     fun offer(context: Context, matches: List<ForgottenMatcher.Match>): Int {
         val store = context.getSharedPreferences(SUGGESTED_FILE, Context.MODE_PRIVATE)
         var posted = 0
@@ -56,7 +59,8 @@ internal object ForgottenAttachNotifier {
             // Committed before posting: the same offer must not come back after a process kill.
             store.edit().putLong(pair, System.currentTimeMillis()).commit()
             DriveCopyJournal.record(context, "forgotten call: offering to attach a forgotten call's data to a new file that looks like it")
-            if (post(context, m)) posted++
+            post(context, m)
+            posted++
         }
         return posted
     }

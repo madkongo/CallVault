@@ -145,10 +145,11 @@ object DeviceFolderRescan {
             // user's delete only). A forgotten call's data stays, and a later rename or restore finds it again.
             val forgotten = gone - relinked - heldBack
             forgetRows(context, catalog, forgotten)
-            // A new file that looks like a call forgotten earlier (this scan or before): offered, attached only on a tap.
-            val addedNow = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo }
-            val offers = ForgottenMatcher.match(ForgottenRecordings.all(context), addedNow.filter { System.currentTimeMillis() - it.lastModified > SETTLE_MS }, fingerprintOf)
+            // A catalogued file that looks like a call forgotten earlier, whenever it arrived: offered once, attached only on
+            // a tap. From the catalog, so it does not depend on the file being new in this scan.
+            val offers = ForgottenRecordings.offerCandidates(context, RecordingCatalog.all(context))
             if (offers.isNotEmpty()) ForgottenAttachNotifier.offer(context, offers)
+            ForgottenRecordings.reportLine(context)?.let { DriveCopyJournal.record(context, "forgotten calls: $it") }
             plan.ambiguousUris.forEach {
                 journal(context, "A missing copy matches more than one new file; kept listed, nothing forgotten: ${it.substringAfterLast('/')}")
             }

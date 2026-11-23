@@ -85,6 +85,43 @@ object ForgottenRecordings {
         }.onFailure { AppLogger.w(TAG, "Dropped an unreadable forgotten-call record ($key): ${it.message}") }.getOrNull()
     }
 
+    /** Most forgotten calls matched against the catalog in one scan: enough, and bounded. */
+    const val MAX_RECORDS_PER_SCAN = 50
+
+    /**
+     * Catalogued files that may be a forgotten call's file: same size, no data of their own, and the fingerprint (or size,
+     * container and time) of the record. Cheap metadata only, from the catalog, so it works on every rescan and not only
+     * for a file that is new in this one. The newest [limit] records are looked at.
+     */
+    suspend fun offerCandidates(
+        context: Context,
+        catalog: List<RecordingEntry>,
+        limit: Int = MAX_RECORDS_PER_SCAN,
+    ): List<ForgottenMatcher.Match> {
+        val records = all(context).sortedByDescending { it.forgottenAt }.take(limit)
+        if (records.isEmpty()) return emptyList()
+        val sizes = records.mapNotNull { FileFingerprint.parse(it.fingerprint)?.size ?: it.size }.toSet()
+        val candidates = catalog.filter {
+            it.localUri != null && it.localSizeBytes in sizes && !RecordingCatalog.isSidecarFile(it.displayName) &&
+                !TranscriptRekey.hasData(context, it.displayName)
+        }
+        val byUri = candidates.associateBy { it.localUri!! }
+        val files = candidates.map {
+            Listed(it.displayName, it.localUri!!, it.localSizeBytes ?: 0L, FileFingerprint.parse(it.fingerprint)?.modifiedMs ?: it.lastModified)
+        }
+        return ForgottenMatcher.match(records, files) { FileFingerprint.parse(byUri[it.uri]?.fingerprint) }
+    }
+
+    /** One line for the debug report: how many forgotten calls' data is being kept (the user's data, never deleted). */
+    fun reportLine(context: Context): String? {
+        val records = all(context)
+        if (records.isEmpty()) return null
+        val oldestDays = (System.currentTimeMillis() - records.minOf { it.forgottenAt }) / DAY_MS
+        return "${records.size} forgotten call(s) kept with their transcript and notes set aside; the oldest ${oldestDays.coerceAtLeast(0)} day(s). Nothing is deleted."
+    }
+
+    private const val DAY_MS = 24L * 60 * 60 * 1000
+
     fun remove(context: Context, key: String) {
         prefs(context).edit().remove(key).commit()
     }
