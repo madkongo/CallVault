@@ -481,7 +481,12 @@ object AdbShell {
             lastInputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(rawAdbd)} (init.svc.adbd=$rawAdbd), usbOn=$usbOn (${usbDebuggingSource(context)}), wd=$wdOn, " +
                 "wifi=$wifi, grant=$grant, mayEnable=${mayEnable && !userOff} (callerMayEnable=$mayEnable, userOff=$userOff), " +
                 "shizukuRunning=$shizuku, stoppedChecks=${streak.checks}, stoppedFor=${streak.stoppedForMs}ms"
-            return decision.revival
+            // A switch-free launch (pairing probe, open-port path) never writes the switch, in either direction (only undo switches we set).
+            val effective = AdbdRevivalPolicy.forSwitchFreeLaunch(decision.revival, wirelessDebuggingEnableAllowed())
+            if (effective != decision.revival) {
+                trace(context, "switch-free-skip:${decision.revival}", "revival decision ${decision.revival} after $reason skipped: not cycling or enabling Wireless debugging: switch-free launch ($lastInputs)", always = true)
+            }
+            return effective
         }
         // One revival at a time. The switch observer and the keep-alive both reach here within milliseconds of
         // USB debugging going off; seen on the emulator, both switched Wireless debugging on at once. The second
