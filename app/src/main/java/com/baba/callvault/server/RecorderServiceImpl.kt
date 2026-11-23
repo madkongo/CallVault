@@ -423,6 +423,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun approveWirelessDebuggingNetwork(alwaysAllow: Boolean): String =
         approvalCalls.approveNetwork { WirelessDebuggingApproval.approveCurrentNetwork(alwaysAllow) }
 
+    override fun setDebuggingSetting(key: String?, value: String?): String =
+        DebuggingSettingWrite.run(key, value, busyReason = ::busyReason, put = WirelessDebuggingApproval::putGlobalSetting)
+
     override fun approveWifiNetworkKeepingSwitch(knownKeys: Array<String>?, salt: String?): String =
         approvalCalls.approveKeepingSwitch {
             WirelessDebuggingApproval.approveKeepingSwitch(knownKeys.orEmpty().toSet(), salt.orEmpty())

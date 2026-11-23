@@ -125,6 +125,8 @@ object DiagnosticDumps {
         // Read-only, fixed key, no argument: the name selects the setting, the caller never supplies it.
         // See docs/dev-notes/2026-09-19-android-17-adb-detection-issue-40.md.
         "setting_adb_enabled" -> arrayOf(SETTINGS, "get", "global", "adb_enabled")
+        // Wireless debugging as the shell reads it: Android 17 QPR3 hides it from the app (BabApps #407, #408).
+        "setting_adb_wifi_enabled" -> arrayOf(SETTINGS, "get", "global", "adb_wifi_enabled")
         "setting_dev_options" -> arrayOf(SETTINGS, "get", "global", "development_settings_enabled")
         // The precise state of the foreground call — DIALING, ALERTING, ACTIVE — which "start when
         // they answer" polls for. `READ_PRECISE_PHONE_STATE` is a signature permission the app can

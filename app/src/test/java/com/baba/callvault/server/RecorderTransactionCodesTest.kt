@@ -75,6 +75,8 @@ class RecorderTransactionCodesTest {
         // Appended for clearing a stuck microphone in place (GitHub #92).
         assertEquals(first + 35, IRecorderService.Stub.TRANSACTION_releaseStrayCaptures)
         assertEquals(first + 36, IRecorderService.Stub.TRANSACTION_respawnSuccessor)
+        // Appended for BabApps #407 (the shell writes the adb_* settings Android 17 QPR3 closes to apps).
+        assertEquals(first + 37, IRecorderService.Stub.TRANSACTION_setDebuggingSetting)
     }
 
     @Test

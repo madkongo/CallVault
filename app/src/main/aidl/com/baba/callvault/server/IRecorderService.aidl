@@ -399,4 +399,14 @@ interface IRecorderService {
      * lacks it; the call then answers null.
      */
     String respawnSuccessor(String expectedApk, String nonce);
+
+    /**
+     * Writes one allow-listed `adb_*` global setting as the shell (uid 2000), the way `settings put global` does, and
+     * answers `ok`, `refused: ...` (key or value not on the list, or a recording is running) or `failed: ...`.
+     * Android 17 QPR3 Beta 3 and later no longer lets an app write these keys (MANAGE_DEBUGGING), but the shell can; the
+     * app asks its live recorder first (BabApps #407). Present in both recorder hosts, as RecorderServiceImpl is shared.
+     * Appended last: transaction codes are positional. A daemon from an older APK lacks it; the app then goes on to
+     * its next way of writing.
+     */
+    String setDebuggingSetting(String key, String value);
 }
