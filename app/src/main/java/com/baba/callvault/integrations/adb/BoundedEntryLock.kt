@@ -60,6 +60,16 @@ internal class BoundedEntryLock(private val entryWaitMs: Long) {
         }
     }
 
+    /** Runs [block] only if the lock is free right now; never waits. [onBusy] gets the holder's name. */
+    fun <T> withLockIfFree(onBusy: (holder: String?) -> T, block: () -> T): T {
+        if (!lock.tryLock()) return onBusy(lock.ownerName())
+        try {
+            return block()
+        } finally {
+            lock.unlock()
+        }
+    }
+
     private fun acquire(): Boolean {
         if (lock.tryLock()) return true
         return try {

@@ -1029,14 +1029,13 @@ class DaemonKeepAliveService : Service() {
             }
             // Via the open port the switch is never touched: no adbd revive, no Wireless debugging enable, just connect.
             val viaOpenPort = plan == RewarmDecisions.RelaunchPlan.VIA_OPEN_PORT
-            // A pairing probe is one connect that never writes the Wireless-debugging switch (review C130 fix round), so
-            // it respects the user-off rules like the open-port path and skips every switch-touching step below.
-            val probingPairing = plan == RewarmDecisions.RelaunchPlan.PROBE_PAIRING
-            if (probingPairing) {
-                pairingProbe.markTried(SystemClock.elapsedRealtime())
-                AppLogger.i(TAG, "keep-alive: pairing is believed lost — one probe connect that does not touch Wireless debugging (next one no sooner than ${PairingProbeSchedule.MIN_SPACING_MS / 60_000} min, at most every ${PairingProbeSchedule.INTERVAL_MS / 60_000} min)")
+            if (plan == RewarmDecisions.RelaunchPlan.PROBE_PAIRING) {
+                // Not a recorder launch (review C130 fix round): one short, cancellable Wireless-debugging connect, so it
+                // never joins or leads a bring-up and a call that starts meanwhile cancels it and goes its own way.
+                runPairingProbe()
+                return@leavingAfter
             }
-            val switchFree = viaOpenPort || probingPairing
+            val switchFree = viaOpenPort
             if (viaOpenPort) AppLogger.i(TAG, "keep-alive: Wireless debugging is off by the user's choice but adbd answers on an open tcp port — relaunching through it (earlier failures in a row: ${openPortFailures.count})")
             if (!adbStillAllowed("revive adbd")) return@leavingAfter
             if (!switchFree) runCatching { AdbShell.reviveAdbdIfStopped(applicationContext, "keep-alive relaunch", mayEnable = usesAdb()) }
@@ -1093,13 +1092,6 @@ class DaemonKeepAliveService : Service() {
             // BEFORE the rescue below on purpose: on 2026-09-14 the rescue itself blocked, this line was never
             // reached, and six hours of relaunches never once escalated or told the user.
             if (ok) recoveryPolicy.onAttemptSucceeded() else recoveryPolicy.onAttemptFailed()
-            if (probingPairing) {
-                // One bounded line per probe (at most one every MIN_SPACING_MS), always on.
-                val line = "keep-alive: pairing probe → $outcome" + if (ok) "; the connect worked, so the pairing is clear again" else "; still refused, standing down until the next probe"
-                AppLogger.i(TAG, line)
-                TransportTimeline.event(applicationContext, line)
-                if (ok) runCatching { com.baba.callvault.integrations.adb.PairingLoss.recordConnected(applicationContext) }
-            }
             if (ok) openPortFailures.reset()
             else if (viaOpenPort) {
                 val n = openPortFailures.recordFailure()
@@ -1124,6 +1116,39 @@ class DaemonKeepAliveService : Service() {
             .getOrDefault(false)
         if (!reachable) AppLogger.w(TAG, "keep-alive: no open-port relaunch: no adb tcp port answers on loopback")
         return reachable
+    }
+
+    /**
+     * The lost-pairing probe (review C130): one connect that never writes Wireless debugging and never uses a route that can
+     * show "Allow USB debugging?". Bounded by [PairingProbe.MAX_RUN_MS]; a call's bring-up cancels it through
+     * [PairingProbeGate]. A success clears the loss, and the next relaunch (asked for at once) brings the recorder up.
+     */
+    private fun runPairingProbe() {
+        val gate = PairingProbeGate.shared
+        if (!gate.tryStart()) {
+            AppLogger.i(TAG, "keep-alive: pairing probe skipped: another probe is still running")
+            return
+        }
+        pairingProbe.markTried(SystemClock.elapsedRealtime())
+        AppLogger.i(TAG, "keep-alive: pairing is believed lost — one probe connect that does not touch Wireless debugging (at most ${PairingProbe.MAX_RUN_MS} ms; next one no sooner than ${PairingProbeSchedule.MIN_SPACING_MS / 60_000} min, at most every ${PairingProbeSchedule.INTERVAL_MS / 60_000} min)")
+        val result = try {
+            PairingProbe.run(
+                isCancelled = gate::isCancelled,
+                connect = { AdbShell.probePairing(applicationContext, PairingProbe.CONNECT_BUDGET_MS) },
+                onConnected = { },
+            )
+        } finally {
+            gate.finish()
+        }
+        val line = "keep-alive: pairing probe → $result" + when (result) {
+            PairingProbe.Result.CONNECTED -> "; the connect worked, so the pairing is clear again"
+            PairingProbe.Result.REFUSED -> "; still refused, standing down until the next probe"
+            PairingProbe.Result.BUSY -> "; the ADB connect lock was busy, not waited for"
+            PairingProbe.Result.CANCELLED_BEFORE_CONNECT, PairingProbe.Result.CANCELLED_AFTER_CONNECT -> "; a recorder bring-up started and cancelled it"
+        }
+        AppLogger.i(TAG, line)
+        TransportTimeline.event(applicationContext, line)
+        if (result == PairingProbe.Result.CONNECTED) watchdogHandler.post { maybeRewarm() }
     }
 
     /**

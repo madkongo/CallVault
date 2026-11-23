@@ -200,3 +200,65 @@ class PairingProbeSchedule {
         const val MIN_SPACING_MS = 2 * 60_000L
     }
 }
+
+/**
+ * One short, cancellable look at whether a lost pairing works again (review C130 fix round). It is NOT a recorder launch:
+ * it makes one Wireless-debugging connect that never writes the switch and never uses a route that can show
+ * "Allow USB debugging?", and stops. It never joins or leads a recorder bring-up, so a call can never inherit its limits;
+ * a success only clears the loss, and the ordinary relaunch then brings the recorder up. Each step first asks [isCancelled].
+ */
+object PairingProbe {
+    /** The connect's own budget (the mDNS look adds [com.baba.callvault.integrations.adb.ConnectBeforeEnable.LOOK_MDNS_MS]). */
+    const val CONNECT_BUDGET_MS = 3_000L
+
+    /** The most one probe can take: the mDNS look plus the connect. */
+    const val MAX_RUN_MS = com.baba.callvault.integrations.adb.ConnectBeforeEnable.LOOK_MDNS_MS + CONNECT_BUDGET_MS
+
+    enum class Result { CONNECTED, REFUSED, BUSY, CANCELLED_BEFORE_CONNECT, CANCELLED_AFTER_CONNECT }
+
+    /** [connect] returns null when the ADB connect lock is busy (the probe never queues for it). */
+    fun run(isCancelled: () -> Boolean, connect: () -> Boolean?, onConnected: () -> Unit): Result {
+        if (isCancelled()) return Result.CANCELLED_BEFORE_CONNECT
+        val connected = connect() ?: return Result.BUSY
+        if (isCancelled()) return Result.CANCELLED_AFTER_CONNECT
+        if (!connected) return Result.REFUSED
+        onConnected()
+        return Result.CONNECTED
+    }
+}
+
+/** Lets a call's bring-up cancel a running [PairingProbe] and wait (bounded) for it to be gone. */
+class PairingProbeGate {
+    private val monitor = Object()
+    private var running = false
+    private var cancelled = false
+
+    fun tryStart(): Boolean = synchronized(monitor) {
+        if (running) return false
+        running = true
+        cancelled = false
+        true
+    }
+
+    fun isCancelled(): Boolean = synchronized(monitor) { cancelled }
+
+    fun finish() = synchronized(monitor) {
+        running = false
+        monitor.notifyAll()
+    }
+
+    /** Cancels a running probe and waits up to [maxWaitMs] for it to finish; true when none is running on return. */
+    fun cancelAndAwait(maxWaitMs: Long): Boolean = synchronized(monitor) {
+        if (!running) return true
+        cancelled = true
+        val deadline = System.currentTimeMillis() + maxWaitMs
+        while (running) {
+            val left = deadline - System.currentTimeMillis()
+            if (left <= 0) return false
+            monitor.wait(left)
+        }
+        true
+    }
+
+    companion object { val shared = PairingProbeGate() }
+}

@@ -131,6 +131,10 @@ object RecorderBackend {
         return when (BackendChoice.of(mode)) {
             BackendChoice.ADB -> {
                 val caller = RecorderCaller.of(Throwable().stackTrace)
+                // A background pairing probe (review C130) must not delay a call: cancel it and wait, bounded by its own short budget.
+                if (!com.baba.callvault.services.recording.PairingProbeGate.shared.cancelAndAwait(com.baba.callvault.services.recording.PairingProbe.MAX_RUN_MS + 1_000L)) {
+                    AppLogger.w(TAG, "a pairing probe did not finish within its bound; bringing the recorder up anyway")
+                }
                 // ONE bring-up at a time for every caller (BabApps #95): the launch and the clearing of leftovers that
                 // follows it. A caller that arrives meanwhile waits for that run and shares its result, instead of
                 // running its own "clear other recorder processes" against the host the first one just started.

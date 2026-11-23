@@ -677,6 +677,18 @@ object AdbShell {
         CONNECT_LOCK_BUSY,
     }
 
+    /**
+     * One short Wireless-debugging connect for the lost-pairing probe (review C130 fix round): never writes the switch, never
+     * dials classic adbd tcp (so it cannot cause "Allow USB debugging?"), never waits for the connect lock. True when a
+     * connection exists; false when refused or nothing answered; null when the lock was busy. A success records the pairing as
+     * working (inside the connect) and leaves the connection for the ordinary relaunch to use.
+     */
+    fun probePairing(context: Context, connectBudgetMs: Long): Boolean? =
+        connectLock.withLockIfFree(onBusy = { null }) {
+            val mgr = AdbConnectionManager.getInstance(context)
+            mgr.isConnected || connectWithoutEnabling(context, mgr, connectBudgetMs)
+        }
+
     private fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
         connectLock.withLockOrElse(onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY }) {
             connectViaWirelessDebuggingLocked(context)
@@ -755,7 +767,7 @@ object AdbShell {
      * the switch and never records ownership**, so the release path cannot later turn off something it did not
      * turn on, and a user-off switch stays off (nothing answers). Every try is logged with host:port.
      */
-    private fun connectWithoutEnabling(context: Context, mgr: AdbConnectionManager): Boolean = runCatching {
+    private fun connectWithoutEnabling(context: Context, mgr: AdbConnectionManager, connectBudgetMs: Long = ConnectBeforeEnable.CONNECT_BUDGET_MS): Boolean = runCatching {
         val adbd = adbdState()
         val wifi = WifiState.of(context)
         if (!ConnectBeforeEnable.shouldLook(adbd, wifi)) {
@@ -777,7 +789,7 @@ object AdbShell {
         val host = ConnectBeforeEnable.tryHosts(
             mdnsHost = found.host,
             port = found.port,
-            totalBudgetMs = ConnectBeforeEnable.CONNECT_BUDGET_MS,
+            totalBudgetMs = connectBudgetMs,
             now = { SystemClock.elapsedRealtime() },
             connect = { h, budget ->
                 AppLogger.i(TAG, "Trying $h:${found.port} (budget ${budget}ms)")
