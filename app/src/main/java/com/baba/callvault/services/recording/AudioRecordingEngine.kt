@@ -21,6 +21,7 @@ import com.baba.callvault.server.DaemonSessionOwnership
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingMetadata
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.CallStartAdbPolicy
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioMuxer
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioSource
@@ -528,7 +529,13 @@ class AudioRecordingEngine {
             return WifiCallRoute.Route.CALL_SOURCE
         }
         AppLogger.w(TAG, "Persistent daemon unavailable; falling back to local ADB recording path")
-        if (!AdbShell.ensureConnected(context)) {
+        // Shizuku mode: this fallback may connect to what is already reachable but never writes the Wireless debugging
+        // switch (audit #11, C72). The no-Wi-Fi rescue (look for a port without writing; adbd's open tcp port) is unaffected.
+        val mayWriteSwitch = CallStartAdbPolicy.mayWriteWirelessDebugging(preferences.getPrivilegedMode())
+        if (!mayWriteSwitch) AppLogger.i(TAG, "Local ADB fallback in Shizuku mode: connecting without writing Wireless debugging")
+        val adbConnected = if (mayWriteSwitch) AdbShell.ensureConnected(context)
+        else AdbShell.withoutEnablingWirelessDebugging { AdbShell.ensureConnected(context) }
+        if (!adbConnected) {
             throw PipelineInitializationException(
                 userFriendlyMessage = context.getString(R.string.recording_error_start_failed),
                 technicalLogMessage = "Neither the recorder daemon nor a direct ADB connection is available"
