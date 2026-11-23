@@ -1246,10 +1246,16 @@ object VoipRecordingCoordinator {
                     .showErrorNotification(LocalizedContext.of(context).getString(R.string.voip_recorder_died_warning))
             }.onFailure { AppLogger.w(TAG, "Could not tell the user the recorder closed during the app call: ${it.message}") }
         }
-        if (!daemonDied && startWatch?.diedAtMs() != null) {
+        if (verdict.lengthUnknown) {
             CallEndLog.record(
                 context,
-                "app call: a recorder death was noted, but the file is not short of the call (encoded=${verdict.encodedMs?.let { "$it ms" } ?: "unmeasured"}, " +
+                "app call: a recorder death was noted but the file length could not be measured; whether it stopped early is unknown " +
+                    "(no claim either way, no warning), recorded(wall)=${wallRecordedMs} ms",
+            )
+        } else if (!daemonDied && startWatch?.diedAtMs() != null) {
+            CallEndLog.record(
+                context,
+                "app call: a recorder death was noted, but the file is not short of the call (encoded=${verdict.encodedMs} ms, " +
                     "recorded(wall)=${wallRecordedMs} ms); not labelled stopped early",
             )
         }
@@ -1259,16 +1265,22 @@ object VoipRecordingCoordinator {
         val wroteAnything = saf?.stagingFile?.let { it.exists() && it.length() > 0L } ?: true
         // Audit #8: a normal-mode call cannot be held for the answer, so its ringback was recorded. At the end it is
         // thrown away as unanswered only on the full evidence in [VoipAnswerHold.neverAnsweredNormalMode].
+        val nearSpeechMs = VoipAnswerHold.nearSpeechMsIn(captureHealth)
         val neverAnsweredNormal = wroteAnything && VoipAnswerHold.neverAnsweredNormalMode(
             settingOn = answerWaitedOnNormalMode, viaNormalMode = wasNormalMode, answerSeen = answeredByRing.get(), farHeard = farHeard,
             daemonDied = daemonDied, captureNormal = CaptureRecoveryLog.callEndLine(diagnostics) == null, recordedMs = recordedMs,
+            nearSpeechMs = nearSpeechMs,
         )
         if (answerWaitedOnNormalMode && wasNormalMode) {
             CallEndLog.record(
                 context,
                 "normal-mode app call answer check: answerSeen=${answeredByRing.get()} farHeard=$farHeard daemonDied=$daemonDied " +
-                    "captureRecovered=${CaptureRecoveryLog.callEndLine(diagnostics) != null} recorded=${recordedMs ?: "?"} ms -> " +
-                    if (neverAnsweredNormal) "never answered, discarded like an unanswered call" else "kept",
+                    "captureRecovered=${CaptureRecoveryLog.callEndLine(diagnostics) != null} recorded=${recordedMs ?: "?"} ms nearSpeech=${nearSpeechMs ?: "?"} ms -> " +
+                    when {
+                    neverAnsweredNormal -> "never answered, discarded like an unanswered call"
+                    !farHeard && !answeredByRing.get() && (nearSpeechMs ?: 0L) >= VoipAnswerHold.NEAR_SPEECH_KEEP_MS -> "answer not seen but you spoke, kept"
+                    else -> "kept"
+                },
             )
         }
         when (VoipAnswerHold.endDiscardReason(unanswered || neverAnsweredNormal, wroteAnything, recordedMs, farHeard)) {

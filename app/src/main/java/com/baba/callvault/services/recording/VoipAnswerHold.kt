@@ -64,11 +64,23 @@ object VoipAnswerHold {
      * recorder did not die, the capture was built the normal way (a capture that needed recovery cannot be trusted to
      * have heard the far side), and the call is no longer than a hold may last ([MAX_HOLD_MS]). Any one missing keeps it.
      */
+    /**
+     * Near-side speech that makes a call an answered one: a user waiting through an unanswered ring does not talk, a
+     * user in an answered call does. At or above this the call is kept whatever the far side's capture said.
+     */
+    const val NEAR_SPEECH_KEEP_MS = 1_500L
+
+    private val NEAR_SPEECH = Regex("nearSpeechMs=(\\d+)")
+
+    /** The recorder's near-speech figure from the capture health, or null (an older recorder: unmeasured). */
+    fun nearSpeechMsIn(health: String?): Long? = health?.let { NEAR_SPEECH.find(it)?.groupValues?.get(1)?.toLongOrNull() }
+
     fun neverAnsweredNormalMode(
         settingOn: Boolean, viaNormalMode: Boolean, answerSeen: Boolean, farHeard: Boolean,
-        daemonDied: Boolean, captureNormal: Boolean, recordedMs: Long?,
+        daemonDied: Boolean, captureNormal: Boolean, recordedMs: Long?, nearSpeechMs: Long?,
     ): Boolean = settingOn && viaNormalMode && !answerSeen && !farHeard && !daemonDied && captureNormal &&
-        recordedMs != null && recordedMs <= MAX_HOLD_MS
+        recordedMs != null && recordedMs <= MAX_HOLD_MS &&
+        nearSpeechMs != null && nearSpeechMs < NEAR_SPEECH_KEEP_MS
 
     /**
      * Why a started app call is discarded at its end, or null to keep it. Unanswered is asked FIRST (review N17): a

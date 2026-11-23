@@ -520,7 +520,7 @@ internal class VoipCaptureSession(
             drainEncoder(enc, mux, info, muxerStarted, drainToEos = true)
             AppLogger.i(TAG, "VoIP capture finished: ${totalFrames / SAMPLE_RATE}s, $substituted silence-filled chunks, farPartyHeard=$farPartyHeard")
             syncSummary = ledger.summary(totalFrames, System.nanoTime() - startedNanos) +
-                " firstSecondPeak near=${peaks.firstSecondNear} far=${peaks.firstSecondFar}"
+                " firstSecondPeak near=${peaks.firstSecondNear} far=${peaks.firstSecondFar} nearSpeechMs=${peaks.nearSpeechMs}"
             AppLogger.i(TAG, syncSummary)
             FarAudibilityLine.atEnd(farPartyHeard, totalFrames, pauseSeen, framesAfterResume)?.let {
                 if (it.warn) AppLogger.w(TAG, it.text) else AppLogger.i(TAG, it.text)
