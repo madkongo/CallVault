@@ -159,6 +159,7 @@ object HandoffReceiver {
         onCaptureEnded: ((String) -> Unit)? = null,
     ) {
         pending = target
+        isStopping = false
         this.requestRearm = requestRearm
         this.onEvent = onEvent
         this.onSnapshot = onSnapshot
@@ -269,6 +270,7 @@ object HandoffReceiver {
      */
     fun stop(joinMs: Long = ENCODE_JOIN_MS): Boolean {
         AppLogger.i(T, "stop requested")
+        isStopping = true
         stopFlag?.putInt(0, 1) // drain exits within one poll cycle → closes writeFd → encoder hits EOF
         val enc = encodeThread
         runCatching { enc?.join(joinMs) }
@@ -284,6 +286,13 @@ object HandoffReceiver {
         pending = null
         return finalised
     }
+
+    /**
+     * True from the moment [stop] is called until the next [begin]: a capture that ends now is the call ending, not an early
+     * end (a normal hang-up can invalidate the track before the stop flag is seen; review C33).
+     */
+    @Volatile var isStopping: Boolean = false
+        private set
 
     /** Test hook: stands in for the encoder thread that [stop] waits for. */
     internal fun setEncodeThreadForTest(thread: Thread?) { encodeThread = thread }
@@ -514,6 +523,11 @@ object HandoffReceiver {
                 rearms++
                 AppLogger.w(T, "rebuilding the capture, attempt $rearms/$MAX_REARMS (call is still up)")
                 val next = rebuild()
+                if (next == null && (isStopping || flag.getInt(0) != 0)) {
+                    // The rebuild failed because the call is over (no call to capture): the hang-up, not a failure.
+                    AppLogger.i(T, "rebuild failed after a stop was requested — ending normally")
+                    return
+                }
                 if (next == null) {
                     AppLogger.e(T, "capture rebuild failed — the recording ends here")
                     captureEndedForGood(exit.label, HandoffEarlyEnd.Outcome.REBUILD_FAILED, rearms)
@@ -581,6 +595,11 @@ object HandoffReceiver {
      * caller, which owns its fd.
      */
     internal fun captureEndedForGood(exitLabel: String, outcome: HandoffEarlyEnd.Outcome, rearms: Int) {
+        if (isStopping) {
+            // The call is being ended by the user or the hang-up; the track going away with it is the normal end.
+            AppLogger.i(T, "capture ended while stopping ($exitLabel): a normal end, not reported as an early end")
+            return
+        }
         isLive = false
         pending = null
         val line = endHeldTrackNow(exitLabel, outcome, rearms)

@@ -36,8 +36,9 @@ object HandoffEarlyEnd {
 
     /** What to do with a drain that ended abnormally. [drainThrew] is true when the native call produced no exit code. */
     fun decide(drainThrew: Boolean, rearms: Int, maxRearms: Int, stopRequested: Boolean): Outcome = when {
-        drainThrew || rearms >= maxRearms -> Outcome.BUDGET_SPENT
+        // A stop that is already pending wins over everything: the call is over, so this is not an early end (review C33).
         stopRequested -> Outcome.STOP_REQUESTED
+        drainThrew || rearms >= maxRearms -> Outcome.BUDGET_SPENT
         else -> Outcome.REBUILD
     }
 

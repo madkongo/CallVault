@@ -62,4 +62,28 @@ class HandoffEngineEndedTest {
 
         assertFalse(engine.handoffRecording)
     }
+
+    @Test
+    fun `an end reported while the release is still waiting for the encoder is a hang-up, not an early end`() {
+        val engine = liveEngine()
+        val told = mutableListOf<String>()
+        engine.onHandoffCaptureEnded = { told += it }
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val encoder = Thread { latch.await() }.apply { isDaemon = true; start() }
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.begin(
+            com.baba.callvault.services.recording.handoff.HandoffReceiver.Target(java.io.FileDescriptor(), "audio/mp4a-latm", 0, 64_000, true),
+        )
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.setEncodeThreadForTest(encoder)
+        val releaser = Thread { engine.release() }.apply { start() }
+        val deadline = System.currentTimeMillis() + 3_000
+        while (com.baba.callvault.services.recording.handoff.HandoffReceiver.isStopping.not() && System.currentTimeMillis() < deadline) Thread.sleep(5)
+
+        engine.handoffCaptureEnded("invalidated at hang-up")
+
+        latch.countDown()
+        releaser.join()
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.setEncodeThreadForTest(null)
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.abort()
+        assertTrue(told.toString(), told.isEmpty())
+    }
 }

@@ -238,9 +238,8 @@ class AudioRecordingEngine {
      * true once the handoff establishes; like [daemonRecording] there is no local pipe-read job, so
      * `isCurrentlyRecording` must consult this. Mutually exclusive with [daemonMode].
      */
-    @Volatile
-    var handoffRecording: Boolean = false
-        private set
+    val handoffRecording: Boolean get() = handoffRecordingFlag.get()
+    private val handoffRecordingFlag = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
      * Told once, at once, when the resilient capture ends for good while the call may still be up (review C33). Set by the
@@ -249,7 +248,7 @@ class AudioRecordingEngine {
     var onHandoffCaptureEnded: ((String) -> Unit)? = null
 
     /** Test hook: pretends the handoff established. */
-    internal fun setHandoffRecordingForTest(value: Boolean) { handoffRecording = value }
+    internal fun setHandoffRecordingForTest(value: Boolean) { handoffRecordingFlag.set(value) }
 
     /**
      * The receiver's word that the capture is over for good (rebuild budget spent or rebuild failed) while the call may
@@ -257,8 +256,8 @@ class AudioRecordingEngine {
      * must not cost the rest. Nothing is closed here: the file keeps what was recorded and the call-end release finalises it.
      */
     internal fun handoffCaptureEnded(line: String) {
-        if (!handoffRecording) return // not live (never established, already told, or released): nothing to correct
-        handoffRecording = false
+        // compareAndSet: told once, and never once a release has begun (a hang-up can invalidate the track first).
+        if (!handoffRecordingFlag.compareAndSet(true, false)) return
         appContext?.let { CallEndLog.record(it, "resilient recording ended early, the rest of the call is not in the file: $line") }
         runCatching { onHandoffCaptureEnded?.invoke(line) }
             .onFailure { AppLogger.w(TAG, "The service's capture-ended listener failed: ${it.message}") }
@@ -886,7 +885,7 @@ class AudioRecordingEngine {
         // is live regardless of whether the binder reply made it back. Never abort or fall back in that
         // case — doing so would orphan the running capture AND hand the same fd to a second (daemon) writer.
         if (HandoffReceiver.isLive) {
-            handoffRecording = true
+            handoffRecordingFlag.set(true)
             AppLogger.i(TAG, "Handoff established (delivered=$delivered); app now owns capture (survives daemon death)")
             return true
         }
@@ -933,6 +932,8 @@ class AudioRecordingEngine {
             // encoder finalises the container trailer into outputPfd; only then close our fd handle. Then
             // best-effort ask the daemon to release its held track (ignored if the daemon already died —
             // which is exactly the case this path exists to survive).
+            // Before the wait: an end the receiver reports while stop() is waiting is the hang-up, not an early end.
+            handoffRecordingFlag.set(false)
             val finalised = runCatching { HandoffReceiver.stop() }
                 .onFailure { AppLogger.w(TAG, "Handoff stop error during release: ${it.message}") }
                 .getOrDefault(false) && !HandoffReceiver.isLive
@@ -954,7 +955,6 @@ class AudioRecordingEngine {
             }
             val plan = HandoffStopPlan.of(finalised, discard, daemonStopped)
             if (plan == HandoffStopPlan.Action.KEEP_FOR_CALL_END) return keepForCallEnd()
-            handoffRecording = false
             if (plan == HandoffStopPlan.Action.LEAVE_FOR_RESCUE) {
                 // Review C110: the encoder is still writing into this descriptor. Closing it, or publishing a copy now,
                 // would publish a file without its tail and trailer. It keeps the descriptor and finishes; the staged

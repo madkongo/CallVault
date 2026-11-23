@@ -18,10 +18,15 @@ class HandoffEarlyEndTest {
     }
 
     @Test
-    fun `a spent budget ends the recording even if a stop is also pending`() {
+    fun `a pending stop wins over a spent budget, because the call is simply over`() {
         val o = HandoffEarlyEnd.decide(false, rearms = max, maxRearms = max, stopRequested = true)
-        assertEquals(Outcome.BUDGET_SPENT, o)
-        assertTrue(o.endsRecording)
+        assertEquals(Outcome.STOP_REQUESTED, o)
+        assertFalse(o.endsRecording)
+    }
+
+    @Test
+    fun `a pending stop wins over a drain that threw`() {
+        assertEquals(Outcome.STOP_REQUESTED, HandoffEarlyEnd.decide(true, rearms = 0, maxRearms = max, stopRequested = true))
     }
 
     @Test
