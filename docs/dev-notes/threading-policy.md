@@ -43,7 +43,7 @@ must outlive the process:
 2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `ScrcpyLauncher`): a blocking read cannot be
    cancelled by a coroutine, so a thread with a timeout and a join owns it.
 3. Single-purpose serial workers and watchdogs with a name (`cv-transcribe`, `cv-binder-sender`,
-   `cv-adb-open-watchdog`, `recorder-worker`): one executor, one job kind.
+   `cv-adb-open-watchdog`, `recorder-worker`, `cv-callapp-live`): one executor, one job kind.
 
 Everything else that is currently `Thread { ... }.start()` is a short fire-and-forget job that should move to the
 process or service scope (see the burn-down list).

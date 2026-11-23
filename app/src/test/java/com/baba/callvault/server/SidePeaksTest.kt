@@ -94,4 +94,25 @@ class SidePeaksTest {
         assertEquals(40, p.takeWindow().farActivePercent)
         assertEquals(0, p.takeWindow().farActivePercent)
     }
+
+    @Test
+    fun nearSpeechIsCountedInMillisecondsOfChunksOverTheSpeechPeak() {
+        val p = SidePeaks(48_000)
+        repeat(2_400) { p.accept(pcm(SidePeaks.NEAR_SPEECH_PEAK + 1), quiet, quiet, it * 20L) }   // 1 s of speech
+        repeat(2_400) { p.accept(pcm(SidePeaks.NEAR_SPEECH_PEAK - 1), quiet, quiet, it * 20L) }   // 1 s under the peak
+        repeat(2_400) { p.accept(quiet, quiet, quiet, it * 20L) }
+        assertEquals(1_000L, p.nearSpeechMs)
+    }
+
+    @Test
+    fun farSpeechIsNeverNearSpeech() {
+        val p = SidePeaks(48_000)
+        repeat(100) { p.accept(quiet, pcm(20_000), pcm(20_000), it * 20L) }
+        assertEquals(0L, p.nearSpeechMs)
+    }
+
+    @Test
+    fun theNearSpeechPeakIsLowEnoughForQuietSpeakers() {
+        assertEquals(600, SidePeaks.NEAR_SPEECH_PEAK)
+    }
 }
