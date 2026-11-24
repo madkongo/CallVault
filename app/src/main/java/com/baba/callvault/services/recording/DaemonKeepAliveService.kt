@@ -580,6 +580,9 @@ class DaemonKeepAliveService : Service() {
                 WirelessDebuggingReading.onChangeWithoutReading(applicationContext, wdState)
                 // The change still moves everything that did not need the reading: a new port, the USB read, the recorder.
                 com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()
+                // A real switch change can make a connect service appear, read or not: a backed-off relaunch must not ignore it (#143).
+                // No releaseHold here: with no value there is nobody to ask whether the change was ours.
+                endBackoff("the Wireless debugging switch changed")
                 UsbDebuggingShellRead.forget()
                 syncShellUsbRead()
                 postToMain {
