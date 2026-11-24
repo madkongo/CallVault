@@ -399,6 +399,14 @@
     <string name="home_health_failed_empty_at">Your call (%1$s) produced an empty recording (0 bytes).</string>
     <string name="home_health_failed_no_audio_at">Your call (%1$s) was saved but contains no audio.</string>
     <string name="home_health_failed_no_sound_at">No sound was captured on your call (%1$s). The file is kept.</string>
+    <string name="home_health_failed_no_sound_other_app">No sound was captured on your last call. Another app may have been using the microphone during it (call screening, a call assistant or a voice assistant). The file is kept.</string>
+    <string name="home_health_failed_no_sound_other_app_at">No sound was captured on your call (%1$s). Another app may have been using the microphone during it (call screening, a call assistant or a voice assistant). The file is kept.</string>
+    <string name="home_health_failed_no_sound_mic_off">No sound was captured on your last call. Microphone access is off in quick settings, so the microphone is switched off for apps. The file is kept.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">No sound was captured on your call (%1$s). Microphone access is off in quick settings, so the microphone is switched off for apps. The file is kept.</string>
+    <string name="home_health_failed_no_sound_bluetooth">No sound was captured on your last call. Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">No sound was captured on your call (%1$s). Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
+    <string name="home_health_failed_part_silent">Your last call went silent and never came back: the end of it has no sound. The file is kept.</string>
+    <string name="home_health_failed_part_silent_at">Your call (%1$s) went silent and never came back: the end of it has no sound. The file is kept.</string>
     <string name="home_health_failed_daemon_at">The recorder stopped during your call (%1$s).</string>
     <string name="home_health_failed_one_sided_at">Only your side was recorded on your app call (%1$s).</string>
     <string name="home_health_failed_one_sided_vivo_at">Only your side was recorded on your app call (%1$s). On vivo: open the Recorder app → In-app call recording and turn it on (with Auto-start recording).</string>

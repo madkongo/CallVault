@@ -128,6 +128,8 @@
     <string name="home_health_missed_shizuku">%1$s не записан — Shizuku не был запущен</string>
     <string name="home_health_missed_shizuku_unnamed">Звонок не записан — Shizuku не был запущен</string>
     <string name="home_hero_pill_recovery_stuck">Не записывает</string>
+    <string name="home_hero_pill_mic_off">Не записывает</string>
+    <string name="carrier_call_silent_mic_off">Во время этого звонка звук не записался. Доступ к микрофону отключён в быстрых настройках, поэтому микрофон выключен для приложений, и CallVault не может записать ваш голос. Файл сохранён на случай, если вы захотите его проверить.</string>
     <string name="home_hero_pill_shizuku">Shizuku остановлен</string>
     <string name="home_hero_pill_starting">Запуск…</string>
     <string name="home_hero_pill_stopped">Остановлено</string>
@@ -969,6 +971,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">Во время этого звонка звук не записался. Возможно, во время этого звонка микрофон использовало другое приложение, например фильтр звонков, помощник по звонкам или голосовой помощник. Отключите их для звонков и попробуйте снова. Файл сохранён на случай, если вы захотите его проверить.</string>
+    <string name="carrier_call_silent_bluetooth">Во время этого звонка звук не записался. Звук мог уйти на устройство Bluetooth, которое телефоны часто не могут записывать. Попробуйте разговорный динамик или громкую связь. Файл сохранён на случай, если вы захотите его проверить.</string>
+    <string name="carrier_call_part_silent">Этот звонок стал беззвучным и звук не вернулся: в конце записи нет звука. Файл сохранён на случай, если вы захотите его проверить.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Сейчас записывается звонок. Включение этой функции перезапускает службу отладки Android и прервало бы звонок. Попробуйте ещё раз после звонка.</string>
     <string name="offline_left_open_recording">Сейчас записывается звонок, поэтому соединение без Wi-Fi остаётся открытым до конца звонка. После этого CallVault закроет его сам. Всё остальное выключено.</string>

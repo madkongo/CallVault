@@ -133,6 +133,12 @@ object DiagnosticDumps {
         "setting_rampart_blocked_adb_cmd" -> arrayOf(SETTINGS, "get", "secure", "rampart_blocked_adb_cmd")
         "setting_rampart_main_switch" -> arrayOf(SETTINGS, "get", "secure", "rampart_main_switch_enabled")
         "setting_rampart_auto_enabled" -> arrayOf(SETTINGS, "get", "secure", "rampart_auto_enabled_switch_enabled")
+        // The quick-settings Microphone access toggle (BabApps #409): the app cannot read Android's sensor privacy, the shell can.
+        // Fixed command, read-only, any argument ignored; capped here because the app only needs the sensor lines.
+        // Who is recording (BabApps #410): exactly the RecordActivityMonitor event lines, newest 300. NOT the broad `audio_record_state`
+        // grep cut at 200 lines, whose head can be filled by other sections before these lines are reached. Fixed command.
+        "audio_recording_clients" -> arrayOf(SH, "-c", "$DUMPSYS audio | grep -E 'rec (start|update|stop) riid:' | tail -n 300")
+        "sensor_privacy" -> arrayOf(SH, "-c", "$DUMPSYS sensor_privacy | head -n 150")
         "setting_dev_options" -> arrayOf(SETTINGS, "get", "global", "development_settings_enabled")
         // The precise state of the foreground call — DIALING, ALERTING, ACTIVE — which "start when
         // they answer" polls for. `READ_PRECISE_PHONE_STATE` is a signature permission the app can

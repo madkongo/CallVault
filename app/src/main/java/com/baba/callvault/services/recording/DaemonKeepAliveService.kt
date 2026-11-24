@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import android.app.Notification
+import com.baba.callvault.system.health.MicPrivacy
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.diagnostics.RecorderLogMarkers
 import android.app.NotificationChannel
@@ -206,6 +207,7 @@ class DaemonKeepAliveService : Service() {
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
             runCatching { autoBlockerTick(alive) }
                 .onFailure { AppLogger.w(TAG, "Auto Blocker check failed: ${it.message}") }
+            if (alive) requestMicPrivacyCheck()
             if (alive && usesAdb()) syncShellUsbRead()
             if (usesAdb()) timelineSnapshot(alive, "tick")
             // Another mode writes nothing: a pending marker only resolves (stale: ownership restored, switch left alone), on the timeline thread, never committing on main.
@@ -237,6 +239,33 @@ class DaemonKeepAliveService : Service() {
     private fun autoBlockerTick(alive: Boolean) {
         autoBlockerAliveAtTick = alive
         requestAutoBlockerCheck()
+    }
+
+    /**
+     * The quick-settings Microphone access toggle (BabApps #409), read through the recorder's shell while idle. Its own owned
+     * worker thread (stopped in onDestroy), coalesced like the Auto Blocker check; the main looper only asks. A change
+     * rebuilds the notification so "Microphone access is off" appears (or goes) without waiting for something else to.
+     */
+    private val micPrivacyThread = WdWatchThread("cv-mic-privacy")
+    private val micPrivacyRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private fun requestMicPrivacyCheck() {
+        if (!micPrivacyRequested.compareAndSet(false, true)) return
+        if (!micPrivacyThread.post(micPrivacyWork)) micPrivacyRequested.set(false)
+    }
+
+    private val micPrivacyWork = Runnable {
+        micPrivacyRequested.set(false)
+        try {
+            // Idle only: a fresh enough reading is reused, and nothing is forked while a call runs (the call reads it itself).
+            if (!MicPrivacy.isStale(MIC_IDLE_MAX_AGE_MS)) return@Runnable
+            if (com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(applicationContext)) return@Runnable
+            val before = MicPrivacy.isBlocked()
+            MicPrivacy.refresh(applicationContext, "keep-alive tick")
+            if (before != MicPrivacy.isBlocked()) watchdogHandler.post { if (!serviceDestroyed) updateNotification(isDaemonAlive()) }
+        } catch (t: Throwable) {
+            AppLogger.w(TAG, "Microphone toggle check failed: ${t.message}")
+        }
     }
 
     @Volatile private var autoBlockerAliveAtTick = false
@@ -1937,6 +1966,7 @@ class DaemonKeepAliveService : Service() {
         unregisterAdbWatchers()
         serviceDestroyed = true
         autoBlockerThread.stop()
+        micPrivacyThread.stop()
         wdWatch.stop() // quits after the stop record above has been written; nothing restarts it
         runCatching { voipDetector?.stop() }
         watchdogHandler.removeCallbacks(watchdog)
@@ -2029,6 +2059,9 @@ class DaemonKeepAliveService : Service() {
 
         /** How often the watchdog checks the daemon is alive. Cheap (a binder ping). */
         private const val WATCHDOG_INTERVAL_MS = 60_000L
+
+        /** The idle Microphone-toggle reading is refreshed at most this often (BabApps #409). */
+        private const val MIC_IDLE_MAX_AGE_MS = 5 * 60 * 1000L
 
         /** How long after a release the posted notification is checked again. Covers a late system_server post. */
         private const val SHARED_NOTICE_HEAL_DELAY_MS = 1_500L

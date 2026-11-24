@@ -36,12 +36,13 @@ class ReadinessNoticeTest {
         pairingLost: Boolean = false,
         noService: Boolean = false,
         autoBlocked: Boolean = false,
+        micOff: Boolean = false,
     ) = ReadinessNotice.of(
         ready, stuck,
         // The tests were written when this was a boolean. `true` is a proven ON and `false` a proven OFF,
         // which is exactly what those cases meant; the unreadable third state gets its own tests below.
         if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF,
-        wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, enforced, offlineOn, pairingLost, noService, autoBlocked,
+        wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, enforced, offlineOn, pairingLost, noService, autoBlocked, micOff,
     )
 
     private fun ofUnknownUsb(
@@ -276,5 +277,17 @@ class ReadinessNoticeTest {
     @Test
     fun `a ready recorder is never called blocked`() {
         assertEquals(ReadinessNotice.READY, of(ready = true, autoBlocked = true))
+    }
+
+    @Test
+    fun `a ready recorder with Microphone access off says so (BabApps 409)`() {
+        assertEquals(ReadinessNotice.MIC_OFF, of(ready = true, micOff = true))
+        assertEquals(ReadinessNotice.MIC_OFF, of(ready = true, micOff = true, offlineOn = true, usbOn = false))
+    }
+
+    @Test
+    fun `a recorder that is down keeps its own more actionable notice over the microphone one`() {
+        assertEquals(ReadinessNotice.NEEDS_WIFI, of(ready = false, micOff = true, usbOn = false, wifi = WifiState.NOT_CONNECTED))
+        assertEquals(ReadinessNotice.READY, of(ready = true, micOff = false))
     }
 }

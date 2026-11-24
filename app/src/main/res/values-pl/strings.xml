@@ -128,6 +128,8 @@
     <string name="home_health_missed_shizuku">%1$s nie zostało nagrane — Shizuku nie działało</string>
     <string name="home_health_missed_shizuku_unnamed">Połączenie nie zostało nagrane — Shizuku nie działało</string>
     <string name="home_hero_pill_recovery_stuck">Nie nagrywa</string>
+    <string name="home_hero_pill_mic_off">Nie nagrywa</string>
+    <string name="carrier_call_silent_mic_off">Podczas tej rozmowy nie nagrano dźwięku. Dostęp do mikrofonu jest wyłączony w szybkich ustawieniach, więc mikrofon jest wyłączony dla aplikacji, a CallVault nie może nagrać Twojego głosu. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
     <string name="home_hero_pill_shizuku">Shizuku zatrzymane</string>
     <string name="home_hero_pill_starting">Uruchamianie…</string>
     <string name="home_hero_pill_stopped">Zatrzymane</string>
@@ -969,6 +971,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">Podczas tej rozmowy nie nagrano dźwięku. Mikrofonu mogła podczas tej rozmowy używać inna aplikacja, np. filtrowanie połączeń, asystent połączeń lub asystent głosowy. Wyłącz je dla rozmów i spróbuj ponownie. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
+    <string name="carrier_call_silent_bluetooth">Podczas tej rozmowy nie nagrano dźwięku. Dźwięk mógł trafić do urządzenia Bluetooth, którego telefony często nie potrafią nagrywać. Spróbuj zamiast tego użyć słuchawki lub głośnika. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
+    <string name="carrier_call_part_silent">Ta rozmowa ucichła i dźwięk nie wrócił: końcówka nie ma dźwięku. Plik został zachowany, gdybyś chciał go sprawdzić.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Trwa właśnie nagrywanie rozmowy. Włączenie tej opcji uruchomi ponownie usługę debugowania Androida i przerwałoby rozmowę. Spróbuj ponownie po zakończeniu rozmowy.</string>
     <string name="offline_left_open_recording">Trwa nagrywanie rozmowy, więc połączenie bez Wi-Fi pozostaje otwarte do końca rozmowy. Potem CallVault zamknie je samodzielnie. Wszystko inne jest wyłączone.</string>

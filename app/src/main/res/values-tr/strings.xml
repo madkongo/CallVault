@@ -788,6 +788,8 @@
     <string name="home_status_recovery_stuck_title">Kayıt çalışmıyor</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault kaydediciyi yeniden başlatmakta başarısız oluyor, bu yüzden aramalar kaydedilmiyor. Uygulamayı yeniden açmak genellikle düzeltir.</string>
     <string name="home_hero_pill_recovery_stuck">Kaydetmiyor</string>
+    <string name="home_hero_pill_mic_off">Kaydetmiyor</string>
+    <string name="carrier_call_silent_mic_off">Bu görüşmede ses kaydedilmedi. Mikrofon erişimi hızlı ayarlarda kapalı; bu yüzden mikrofon uygulamalar için kapatılmış ve CallVault sesinizi kaydedemez. Dosya, kontrol etmek isterseniz diye saklandı.</string>
     <string name="app_lock_prompt_title">CallVault kilidini aç</string>
     <string name="app_lock_locked">Kilitli</string>
     <string name="app_lock_unlock">Kilidi aç</string>
@@ -1059,6 +1061,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">Bu görüşmede ses kaydedilmedi. Bu görüşme sırasında mikrofonu başka bir uygulama kullanıyor olabilir; örneğin arama filtreleme, arama asistanı veya sesli asistan. Bunları görüşmeler için kapatıp yeniden deneyin. Dosya, kontrol etmek isterseniz diye saklandı.</string>
+    <string name="carrier_call_silent_bluetooth">Bu görüşmede ses kaydedilmedi. Ses, telefonların çoğu zaman kaydedemediği bir Bluetooth cihazına gitmiş olabilir. Bunun yerine ahizeyi veya hoparlörü deneyin. Dosya, kontrol etmek isterseniz diye saklandı.</string>
+    <string name="carrier_call_part_silent">Bu görüşme sessizleşti ve geri gelmedi: sonunda ses yok. Dosya, kontrol etmek isterseniz diye saklandı.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Şu anda bir görüşme kaydediliyor. Bunu açmak Android hata ayıklama hizmetini yeniden başlatır ve görüşmeyi keserdi. Görüşmeden sonra tekrar deneyin.</string>
     <string name="offline_left_open_recording">Şu anda bir görüşme kaydediliyor, bu yüzden Wi-Fi dışı bağlantı görüşme bitene kadar açık kalır. Ardından CallVault bağlantıyı kendiliğinden kapatır. Diğer her şey kapatıldı.</string>

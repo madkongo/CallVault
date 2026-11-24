@@ -24,6 +24,14 @@ enum class FailureReason {
 
     /** A full-length carrier recording whose every channel stayed silent (review N28); the file is kept. */
     NO_SOUND,
+    NO_SOUND_BLUETOOTH,
+
+    /** The quick-settings Microphone access toggle was off (BabApps #409). */
+    NO_SOUND_MIC_OFF,
+
+    /** Another app (call screening, a call assistant, a voice assistant) was recording during the call (BabApps #410). */
+    NO_SOUND_OTHER_APP,
+    PART_SILENT,
 
     /** The phone closed CallVault mid-call; the part recorded before that was saved (backlog #4). */
     CUT_OFF,

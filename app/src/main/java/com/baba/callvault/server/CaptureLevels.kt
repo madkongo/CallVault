@@ -18,11 +18,25 @@ package com.baba.callvault.server
  *
  * Not thread-safe: the one loop that feeds it owns it.
  */
-class CaptureLevelMeter(private val channels: Int, private val sampleRate: Int) {
+class CaptureLevelMeter(
+    private val channels: Int,
+    private val sampleRate: Int,
+    /** Told the current exact-zero run after every window (see [LiveCaptureZeroRun]); null in tests that do not need it. */
+    private val liveZeroRun: ((Long) -> Unit)? = null,
+) {
 
     private var frames = 0L
     private var peak0 = 0
     private var peak1 = 0
+
+    // Stretches of EXACT digital zeros (peak 0 on every channel; a mono capture is its own mix) after the first sound, judged
+    // on whole windows. Only exact zeros: a held, muted or queued call is quiet but a lost capture is zeros (BabApps #416).
+    private val windowFrames = maxOf(1, sampleRate * WINDOW_MILLIS / 1000)
+    private var windowFilled = 0
+    private var windowPeak = 0
+    private var soundSeen = false
+    private var zeroWindowsNow = 0L
+    private var longestRecoveredZeroWindows = 0L
 
     /** Adds [length] bytes of interleaved little-endian PCM-16 from [pcm]. A trailing partial frame is ignored. */
     fun accept(pcm: ByteArray, length: Int) {
@@ -32,10 +46,14 @@ class CaptureLevelMeter(private val channels: Int, private val sampleRate: Int) 
         while (i < whole) {
             val a = abs(pcm, i)
             if (a > peak0) peak0 = a
+            var framePeak = a
             if (channels > 1) {
                 val b = abs(pcm, i + 2)
                 if (b > peak1) peak1 = b
+                if (b > framePeak) framePeak = b
             }
+            if (framePeak > windowPeak) windowPeak = framePeak
+            if (++windowFilled >= windowFrames) closeWindow()
             i += frameBytes
         }
         frames += whole / frameBytes
@@ -46,7 +64,28 @@ class CaptureLevelMeter(private val channels: Int, private val sampleRate: Int) 
         millis = if (sampleRate > 0) frames * 1000L / sampleRate else 0L,
         peak0 = peak0,
         peak1 = if (channels > 1) peak1 else NO_CHANNEL,
+        trailingZeroMs = zeroWindowsNow * WINDOW_MILLIS,
+        recoveredZeroMs = longestRecoveredZeroWindows * WINDOW_MILLIS,
     )
+
+    private fun closeWindow() {
+        if (windowPeak > CaptureSilence.SILENCE_PEAK) {
+            soundSeen = true
+            // A stretch that ended with sound coming back is a recovered one: logged, never a verdict.
+            if (zeroWindowsNow > longestRecoveredZeroWindows) longestRecoveredZeroWindows = zeroWindowsNow
+            zeroWindowsNow = 0
+        } else if (soundSeen) {
+            if (windowPeak == 0) zeroWindowsNow++
+            else {
+                // Dither or a faint signal: not a lost capture.
+                if (zeroWindowsNow > longestRecoveredZeroWindows) longestRecoveredZeroWindows = zeroWindowsNow
+                zeroWindowsNow = 0
+            }
+        }
+        windowFilled = 0
+        windowPeak = 0
+        liveZeroRun?.invoke(zeroWindowsNow * WINDOW_MILLIS)
+    }
 
     private fun abs(pcm: ByteArray, at: Int): Int {
         val sample = ((pcm[at].toInt() and 0xFF) or (pcm[at + 1].toInt() shl 8)).toShort().toInt()
@@ -55,27 +94,44 @@ class CaptureLevelMeter(private val channels: Int, private val sampleRate: Int) 
 
     companion object {
         const val NO_CHANNEL = -1
+
+        /** The length of one silence-judging window. */
+        const val WINDOW_MILLIS = 100
     }
 }
 
-/** What a capture measured: its length and the loudest sample on each channel ([CaptureLevelMeter.NO_CHANNEL] for a mono one). */
-data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, val peak1: Int) {
+/**
+ * What a capture measured: its length and the loudest sample on each channel ([CaptureLevelMeter.NO_CHANNEL] for a mono one),
+ * and two facts about exact digital zeros after the first sound: [trailingZeroMs], the stretch of zeros that runs to the END
+ * of the capture (the audio was lost and never came back), and [recoveredZeroMs], the longest stretch that ended with sound
+ * (logged only). Both are [NOT_MEASURED] from a recorder that does not measure them.
+ */
+data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, val peak1: Int,
+    val trailingZeroMs: Long = NOT_MEASURED, val recoveredZeroMs: Long = NOT_MEASURED) {
 
     /** The loudest sample on any channel. */
     val loudest: Int get() = maxOf(peak0, peak1)
 
     /** One line that survives the recorder-to-app hop and the always-on log; [parse] reads it back. */
-    fun line(): String = "$PREFIX ch=$channels ms=$millis p0=$peak0 p1=$peak1"
+    fun line(): String =
+        "$PREFIX ch=$channels ms=$millis p0=$peak0 p1=$peak1" +
+            (if (trailingZeroMs >= 0) " tail0=$trailingZeroMs" else "") + (if (recoveredZeroMs >= 0) " gap0=$recoveredZeroMs" else "")
 
     companion object {
+        const val NOT_MEASURED = -1L
         const val PREFIX = "capture levels:"
-        private val PATTERN = Regex("""capture levels: ch=(\d+) ms=(\d+) p0=(\d+) p1=(-?\d+)""")
+        private val PATTERN = Regex("""capture levels: ch=(\d+) ms=(\d+) p0=(\d+) p1=(-?\d+)(?: tail0=(\d+))?(?: gap0=(\d+))?""")
 
         /** The levels line inside [text] (the recorder's diagnostics), or null when there is none or it is garbled. */
         fun parse(text: String?): CaptureLevels? {
             val m = text?.let { PATTERN.find(it) } ?: return null
-            val (ch, ms, p0, p1) = m.destructured
-            return runCatching { CaptureLevels(ch.toInt(), ms.toLong(), p0.toInt(), p1.toInt()) }.getOrNull()
+            val (ch, ms, p0, p1, tail, gap) = m.destructured
+            return runCatching {
+                CaptureLevels(
+                    ch.toInt(), ms.toLong(), p0.toInt(), p1.toInt(),
+                    if (tail.isEmpty()) NOT_MEASURED else tail.toLong(), if (gap.isEmpty()) NOT_MEASURED else gap.toLong(),
+                )
+            }.getOrNull()
         }
 
         /** [text] without its levels line, so the rest can still be logged as the capture's health. */
@@ -106,7 +162,23 @@ object CaptureSilence {
 
         /** Not measured (older recorder, scrcpy path) or too short to judge. Never read as silence. */
         UNKNOWN,
+
+        /** Sound was heard, then exact zeros ran to the end of the call for [PART_SILENT_MILLIS] or 20% of it, and no mute or hold explains it. */
+        PART_SILENT,
     }
+
+    /**
+     * The shortest stretch of exact zeros at the END of a call that can be called "part silent": 30 s, six times
+     * [MIN_JUDGED_MILLIS], and never less than [PART_SILENT_SHARE_PERCENT] of the call. A call that went silent and never came
+     * back stays zero for the rest of the call; pauses, holds, mutes and queues are excluded separately (see [judge]).
+     */
+    const val PART_SILENT_MILLIS = 6 * MIN_JUDGED_MILLIS
+
+    /** The zero tail must also be at least this share of the whole call. */
+    const val PART_SILENT_SHARE_PERCENT = 20
+
+    /** Slack when comparing a mute or hold sample with the start of the zero tail (samples are seconds apart). */
+    const val EXCLUDED_SAMPLE_SLACK_MS = 6_000L
 
     /**
      * Whether the call had connected by the time its recording began. A carrier recording starts at off-hook, so an
@@ -119,11 +191,55 @@ object CaptureSilence {
         true -> recordedFromAnswer
     }
 
+    /** What the mute and hold samples say about a zero tail. */
+    enum class TailCheck {
+        /** A mute or a hold fell inside the tail: it is the user's or the other side's. */
+        EXPLAINED,
+
+        /** The hold state could not be read inside the tail (or at all): never called part silent. */
+        HOLD_UNKNOWN,
+
+        /** Every hold read in the tail said "not held" and no mute was seen: a lost capture. */
+        CLEAR,
+    }
+
+    /**
+     * Whether a mute or a hold explains the zero tail. Times are elapsed-realtime ms (-1 = never); [callStartElapsedMs] < 0 is
+     * unknown. The tail counts only if it was positively checked: a successful "not held" read inside it, no unknown read
+     * inside it, and a recorder that reports the zero run at all ([zeroRunSupported]).
+     */
+    fun tailCheck(
+        levels: CaptureLevels,
+        callStartElapsedMs: Long,
+        mutedOrHeldAtMs: Long,
+        holdUnknownAtMs: Long,
+        holdKnownNotHeldAtMs: Long,
+        zeroRunSupported: Boolean = true,
+    ): TailCheck {
+        if (!zeroRunSupported || callStartElapsedMs < 0) return TailCheck.HOLD_UNKNOWN
+        val tailStart = callStartElapsedMs + levels.millis - levels.trailingZeroMs - EXCLUDED_SAMPLE_SLACK_MS
+        return when {
+            mutedOrHeldAtMs >= 0 && mutedOrHeldAtMs >= tailStart -> TailCheck.EXPLAINED
+            holdUnknownAtMs >= 0 && holdUnknownAtMs >= tailStart -> TailCheck.HOLD_UNKNOWN
+            holdKnownNotHeldAtMs < 0 || holdKnownNotHeldAtMs < tailStart -> TailCheck.HOLD_UNKNOWN
+            else -> TailCheck.CLEAR
+        }
+    }
+
+    /** The zero tail is long enough to be called part silent, before any mute or hold is considered. */
+    fun isLongZeroTail(levels: CaptureLevels): Boolean =
+        levels.trailingZeroMs >= maxOf(PART_SILENT_MILLIS, levels.millis * PART_SILENT_SHARE_PERCENT / 100)
+
     /** Silence is only [Verdict.NOTHING_HEARD] on a call that [callConnected]; sound is sound either way. */
-    fun judge(levels: CaptureLevels?, callConnected: Boolean = true): Verdict = when {
+    fun judge(levels: CaptureLevels?, callConnected: Boolean = true, tailExplained: Boolean = false): Verdict = when {
         levels == null -> Verdict.UNKNOWN
         levels.millis < MIN_JUDGED_MILLIS -> Verdict.UNKNOWN
-        levels.loudest > SILENCE_PEAK -> Verdict.SOUND
+        levels.loudest > SILENCE_PEAK ->
+            if (callConnected && !tailExplained && isLongZeroTail(levels)) {
+                Verdict.PART_SILENT
+            } else {
+                Verdict.SOUND
+            }
         !callConnected -> Verdict.UNKNOWN
         else -> Verdict.NOTHING_HEARD
     }
