@@ -42,6 +42,9 @@
     <string name="notif_readiness_no_debugging_text">USB 偵錯和無線偵錯都已關閉。請在開發人員選項中重新開啟其中一項。</string>
     <string name="notif_readiness_needs_wifi_text">USB 偵錯已關閉，且沒有連線 Wi-Fi。請連線 Wi-Fi 或開啟 USB 偵錯。</string>
     <string name="notif_readiness_stuck_text">錄音器一直無法啟動。開啟 CallVault 檢視原因。</string>
+    <string name="notif_readiness_mic_off_text">Microphone access is off in quick settings — calls can\'t be recorded.</string>
+    <string name="home_status_mic_off_title">Microphone access is off</string>
+    <string name="home_status_mic_off_suggestion">Microphone access is off in quick settings — calls can\'t be recorded. Turn it back on.</string>
     <string name="notif_readiness_needs_wifi_restart_text">錄音器已停止，需要 Wi-Fi 才能重新啟動。在連線 Wi-Fi 時開啟「無 Wi-Fi 時繼續錄音」即可避免這種情況。</string>
     <string name="notif_readiness_wd_off_by_user_text">你關閉了無線偵錯，CallVault 沒有其他方式重新啟動錄音器。請重新開啟它，或開啟 USB 偵錯。</string>
     <string name="notif_readiness_offline_paused_text">無 Wi-Fi 錄音已暫停：它需要 USB 偵錯。連線 Wi-Fi 時的通話仍會錄音。</string>

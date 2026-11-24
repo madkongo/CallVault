@@ -38,6 +38,7 @@ import com.baba.callvault.data.health.record
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.server.CaptureLevels
 import com.baba.callvault.server.CaptureSilence
+import com.baba.callvault.system.health.MicPrivacy
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
@@ -260,6 +261,9 @@ class RecordingForegroundService : Service() {
 
     /** The strongest audio route seen during this call (BabApps #416); folded from start, route events and the end. */
     @Volatile private var callRoute = CallAudioRoute.UNKNOWN
+
+    /** The quick-settings Microphone access toggle read off when this call started (BabApps #409); read again at its end. */
+    @Volatile private var micBlockedAtStart = false
 
     /** Wall-clock start of the capture in progress (epoch ms; 0 = unknown), so the status card can name a failed call by its time. */
     @Volatile private var captureStartedWallMs = 0L
@@ -632,6 +636,7 @@ class RecordingForegroundService : Service() {
         captureNeverStartedNotified = false
         captureStartedWallMs = 0L // a failed attempt must not name the previous call's time
         callRoute = CallAudioRoute.UNKNOWN
+        micBlockedAtStart = false
         // A fresh timeline and a fresh mark buffer for this call. beginCall() also drops anything a
         // previous call left behind after ending badly, so marks can never spill onto the next one.
         recordingClock.start()
@@ -660,6 +665,10 @@ class RecordingForegroundService : Service() {
             captureStartedAt = android.os.SystemClock.elapsedRealtime()
             captureStartedWallMs = System.currentTimeMillis()
             noteCallRoute()
+            // The cached idle reading now; a fresh one is asked for off this thread so the start is never held up. Either
+            // can name the cause at the call's end (a toggle read that lands after the start still counts there).
+            micBlockedAtStart = MicPrivacy.isBlocked()
+            serviceScope.launch(Dispatchers.IO) { MicPrivacy.refresh(applicationContext, "call start") }
             currentState = RecordingServiceState.Active(activeSession, false, metadata)
             AppLogger.i(TAG, "Recording pipeline started successfully")
             FreeSpaceMonitor.checkAsync(applicationContext, logLine = true)
@@ -977,7 +986,7 @@ class RecordingForegroundService : Service() {
         // The one per-call snapshot, built at release time, before anything late runs: a call that starts during "Saving..." resets
         // these fields (selfManagedStart is reset right below), so nothing after this reads the live ones for this call.
         noteCallRoute() // the end of the call, before anything late can change it; the snapshot below is what judges the call
-        val mix = MixResult(appCallMix, farHeard, levels, connected, route = callRoute, selfManagedStart = selfManagedStart, startedAtMs = startedAt?.time,
+        val mix = MixResult(appCallMix, farHeard, levels, connected, route = callRoute, micBlocked = micBlockedAtStart || MicPrivacy.isBlocked(), selfManagedStart = selfManagedStart, startedAtMs = startedAt?.time,
             daemonLoss = daemonLossNotified, callAtMs = captureStartedWallMs.takeIf { it > 0L },
             neverStarted = captureNeverStartedNotified,
             capturedMs = android.os.SystemClock.elapsedRealtime() - captureStartedAt)
@@ -1530,7 +1539,7 @@ class RecordingForegroundService : Service() {
             "carrier capture levels for ${CallEndLog.safeName(name)}: ${levels.line().removePrefix(CaptureLevels.PREFIX).trim()} " +
                 "silence_peak=${CaptureSilence.SILENCE_PEAK} judged_from_ms=${CaptureSilence.MIN_JUDGED_MILLIS} " +
                 "part_silent_from_ms=${CaptureSilence.PART_SILENT_MILLIS} connected=${mix.callConnected} " +
-                "route=${mix.route} verdict=$verdict" +
+                "route=${mix.route} mic_access=${if (mix.micBlocked) "OFF in quick settings" else "not off"} verdict=$verdict" +
                 (if (verdict == CaptureSilence.Verdict.NOTHING_HEARD) " cause=${mix.noSoundCause}" else "") +
                 (if (verdict == CaptureSilence.Verdict.PART_SILENT) " (part of the call was silent: ${levels.silentAfterSoundMs} ms with nothing above the silence peak after sound)" else ""),
         )
@@ -1732,6 +1741,8 @@ private data class MixResult(
     val callConnected: Boolean = true,
     /** The strongest audio route seen during the call, snapshotted at its end (BabApps #416). */
     val route: CallAudioRoute = CallAudioRoute.UNKNOWN,
+    /** The Microphone access toggle was off at the start or the end of the call (BabApps #409), snapshotted at its end. */
+    val micBlocked: Boolean = false,
     /** Started for a call named self-managed (Meet, Slack) with app-call recording off (audit #9). */
     val selfManagedStart: Boolean = false,
     /** When the recording started (epoch ms), to match the call log; null when unknown. */
@@ -1756,7 +1767,7 @@ private data class MixResult(
     val healthPartSilent: Boolean get() = silence == CaptureSilence.Verdict.PART_SILENT
 
     /** The specific cause of a fully silent call, or the plain one. */
-    val noSoundCause: NoSoundCause get() = NoSoundCause.of(route)
+    val noSoundCause: NoSoundCause get() = NoSoundCause.of(route, micBlocked)
 
     /** False only when the check ran and every channel stayed silent; null when nothing was measured or judged. */
     val healthHeardAnything: Boolean?

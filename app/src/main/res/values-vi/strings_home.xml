@@ -375,6 +375,8 @@
     <string name="home_health_failed_empty_at">Cuộc gọi của bạn (%1$s) tạo ra một bản ghi rỗng (0 byte).</string>
     <string name="home_health_failed_no_audio_at">Cuộc gọi của bạn (%1$s) đã được lưu nhưng không có âm thanh.</string>
     <string name="home_health_failed_no_sound_at">Không ghi được âm thanh nào trong cuộc gọi của bạn (%1$s). Tệp được giữ lại.</string>
+    <string name="home_health_failed_no_sound_mic_off">No sound was captured on your last call: Microphone access is off in quick settings. The file is kept.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">No sound was captured on your call (%1$s): Microphone access is off in quick settings. The file is kept.</string>
     <string name="home_health_failed_no_sound_bluetooth">No sound was captured on your last call. Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
     <string name="home_health_failed_no_sound_bluetooth_at">No sound was captured on your call (%1$s). Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
     <string name="home_health_failed_part_silent">Part of your last call was silent: no sound was captured for a stretch partway through. The file is kept.</string>

@@ -67,4 +67,13 @@ class CallAudioRouteTest {
         assertEquals(com.baba.callvault.R.string.carrier_call_silent_bluetooth, cause.noticeRes)
         assertEquals(com.baba.callvault.R.string.carrier_call_silent, NoSoundCause.GENERIC.noticeRes)
     }
+
+    @Test
+    fun `Microphone access off is named before any other cause (BabApps 409)`() {
+        assertEquals(NoSoundCause.MIC_OFF, NoSoundCause.of(route = CallAudioRoute.BLUETOOTH, micBlocked = true))
+        assertEquals(NoSoundCause.MIC_OFF, NoSoundCause.of(route = CallAudioRoute.UNKNOWN, micBlocked = true))
+        assertEquals(NoSoundCause.BLUETOOTH, NoSoundCause.of(route = CallAudioRoute.BLUETOOTH, micBlocked = false))
+        assertEquals(com.baba.callvault.R.string.carrier_call_silent_mic_off, NoSoundCause.MIC_OFF.noticeRes)
+        assertEquals(com.baba.callvault.data.health.FailureReason.NO_SOUND_MIC_OFF, NoSoundCause.MIC_OFF.reason)
+    }
 }

@@ -20,6 +20,7 @@ import com.baba.callvault.integrations.adb.LoopbackBorrowPolicy
 import com.baba.callvault.integrations.adb.PairingLoss
 import com.baba.callvault.integrations.adb.UsbDebuggingState
 import com.baba.callvault.integrations.adb.WifiState
+import com.baba.callvault.system.health.MicPrivacy
 
 /**
  * Which readiness notice the permanent notification shows.
@@ -70,6 +71,12 @@ enum class ReadinessNotice {
      */
     AUTO_BLOCKER,
 
+    /**
+     * The recorder is up but the quick-settings Microphone access toggle is off, which silences both sides of every call
+     * (BabApps #409). Only while the recorder is ready: a recorder that is down has a more actionable notice.
+     */
+    MIC_OFF,
+
     /** Recovery keeps failing for a reason these switches do not explain. */
     STUCK;
 
@@ -88,10 +95,13 @@ enum class ReadinessNotice {
             pairingLost: Boolean = false,
             noConnectService: Boolean = false,
             autoBlocked: Boolean = false,
+            micOff: Boolean = false,
         ): ReadinessNotice = when {
             // Only a PROVEN "off" pauses off-Wi-Fi recording in the text. On a build that redacts the
             // setting (Android 17), an unreadable state used to read as off and told every off-Wi-Fi
             // user their recording was paused when it was not.
+            // The recorder is fine but the phone's own switch silences every call; said first because it is the one thing to fix.
+            ready && micOff -> MIC_OFF
             ready && offlineRecordingOn && usbDebugging.isOff -> READY_OFFLINE_PAUSED
             ready -> READY
             // The deepest cause, and proven: nothing written to the switches holds, so no other notice's advice can work.
@@ -131,8 +141,11 @@ object ReadinessNoticeText {
         val prefs = AppPreferences(context)
         val standalone = runCatching { !prefs.getPrivilegedMode().needsShizuku }.getOrDefault(true)
         val stuck = DaemonKeepAliveService.isRecoveryStuck
+        // The cached reading (no I/O: this runs on the main thread); refreshed by the keep-alive tick, Home and each call start.
+        val micOff = MicPrivacy.isBlocked()
         if (!standalone) {
             return when {
+                ready && micOff -> ReadinessNotice.MIC_OFF
                 ready -> ReadinessNotice.READY
                 // Auto Blocker ends Shizuku too (its server is an adbd child): the same named cause in every mode.
                 AutoBlocker.cachedVerdict().blocking -> ReadinessNotice.AUTO_BLOCKER
@@ -154,6 +167,7 @@ object ReadinessNoticeText {
             pairingLost = PairingLoss.isLost(context),
             noConnectService = ConnectServiceBackoff.shared.noServiceRepeated(),
             autoBlocked = AutoBlocker.cachedVerdict().blocking,
+            micOff = micOff,
         )
     }
 
@@ -180,6 +194,7 @@ object ReadinessNoticeText {
         ReadinessNotice.PAIRING_LOST,
         ReadinessNotice.WIFI_UP_ALLOW_PROMPT,
         ReadinessNotice.AUTO_BLOCKER,
+        ReadinessNotice.MIC_OFF,
         ReadinessNotice.STUCK -> R.string.notif_readiness_down_title
     }
 
@@ -198,6 +213,7 @@ object ReadinessNoticeText {
         ReadinessNotice.PAIRING_LOST -> R.string.notif_readiness_pairing_lost_text
         ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> R.string.notif_readiness_wifi_allow_text
         ReadinessNotice.AUTO_BLOCKER -> R.string.notif_autoblocker_text
+        ReadinessNotice.MIC_OFF -> R.string.notif_readiness_mic_off_text
         ReadinessNotice.STUCK -> R.string.notif_readiness_stuck_text
     }
 }

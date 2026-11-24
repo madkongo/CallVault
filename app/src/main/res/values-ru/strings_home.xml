@@ -375,6 +375,8 @@
     <string name="home_health_failed_empty_at">Ваш звонок (%1$s) дал пустую запись (0 байт).</string>
     <string name="home_health_failed_no_audio_at">Звонок (%1$s) сохранён, но не содержит звука.</string>
     <string name="home_health_failed_no_sound_at">В вашем звонке (%1$s) не записан звук. Файл сохранён.</string>
+    <string name="home_health_failed_no_sound_mic_off">No sound was captured on your last call: Microphone access is off in quick settings. The file is kept.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">No sound was captured on your call (%1$s): Microphone access is off in quick settings. The file is kept.</string>
     <string name="home_health_failed_no_sound_bluetooth">No sound was captured on your last call. Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
     <string name="home_health_failed_no_sound_bluetooth_at">No sound was captured on your call (%1$s). Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
     <string name="home_health_failed_part_silent">Part of your last call was silent: no sound was captured for a stretch partway through. The file is kept.</string>

@@ -911,6 +911,8 @@
     <string name="home_status_recovery_stuck_title">Recording is down</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault keeps failing to restart its recorder, so calls are not being recorded. Reopening the app usually clears it.</string>
     <string name="home_hero_pill_recovery_stuck">Not recording</string>
+    <string name="home_hero_pill_mic_off">Not recording</string>
+    <string name="carrier_call_silent_mic_off">No sound was captured on this call: Microphone access is off in quick settings — calls can\'t be recorded while it is off. The file is kept in case you want to check it.</string>
     <string name="app_lock_prompt_title">Unlock CallVault</string>
     <string name="app_lock_locked">Locked</string>
     <string name="app_lock_unlock">Unlock</string>

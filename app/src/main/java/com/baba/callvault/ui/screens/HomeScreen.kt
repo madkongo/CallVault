@@ -1224,6 +1224,10 @@ fun HomeScreen(
                                     }
                                 }
                             }
+                            // The toggle lives in the system's privacy settings (and quick settings), not in CallVault (BabApps #409).
+                            HomeViewModel.HomeStatus.MIC_OFF -> {
+                                { com.baba.callvault.system.health.MicPrivacy.openPrivacySettings(context) }
+                            }
                             // The recording folder is chosen in Settings (review C98).
                             HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> onOpenSettings
                             else -> null
@@ -2889,6 +2893,8 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> CvTone.Error
         // Error: the next call will not be recorded until the exemption is granted.
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> CvTone.Error
+        // Error: while the toggle is off both sides of every call are silenced.
+        HomeViewModel.HomeStatus.MIC_OFF -> CvTone.Error
         // Warning: nothing has failed yet; the next call may not be recorded.
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> CvTone.Warning
         // Error for the same reason: with Shizuku stopped nothing can record, and it stops on every
@@ -2914,6 +2920,7 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> stringResource(R.string.home_hero_pill_recovery_stuck)
+        HomeViewModel.HomeStatus.MIC_OFF -> stringResource(R.string.home_hero_pill_mic_off)
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> stringResource(R.string.home_hero_pill_battery_setting)
         HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> stringResource(R.string.home_hero_pill_shizuku)
         HomeViewModel.HomeStatus.STOPPED -> stringResource(R.string.home_hero_pill_stopped)

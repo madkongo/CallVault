@@ -381,6 +381,8 @@
     <string name="home_health_failed_empty_at">你的通話（%1$s）產生了空錄音（0 位元組）。</string>
     <string name="home_health_failed_no_audio_at">你的通話（%1$s）錄音已儲存，但沒有聲音。</string>
     <string name="home_health_failed_no_sound_at">你的通話（%1$s）沒有錄到任何聲音。檔案已保留。</string>
+    <string name="home_health_failed_no_sound_mic_off">No sound was captured on your last call: Microphone access is off in quick settings. The file is kept.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">No sound was captured on your call (%1$s): Microphone access is off in quick settings. The file is kept.</string>
     <string name="home_health_failed_no_sound_bluetooth">No sound was captured on your last call. Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
     <string name="home_health_failed_no_sound_bluetooth_at">No sound was captured on your call (%1$s). Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
     <string name="home_health_failed_part_silent">Part of your last call was silent: no sound was captured for a stretch partway through. The file is kept.</string>

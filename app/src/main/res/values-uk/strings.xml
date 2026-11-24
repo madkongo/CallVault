@@ -136,6 +136,8 @@
     <string name="home_health_missed_shizuku">Дзвінок %1$s не записано — Shizuku не працював</string>
     <string name="home_health_missed_shizuku_unnamed">Дзвінок не записано — Shizuku не працював</string>
     <string name="home_hero_pill_recovery_stuck">Не записує</string>
+    <string name="home_hero_pill_mic_off">Not recording</string>
+    <string name="carrier_call_silent_mic_off">No sound was captured on this call: Microphone access is off in quick settings — calls can\'t be recorded while it is off. The file is kept in case you want to check it.</string>
     <string name="home_hero_pill_shizuku">Shizuku зупинено</string>
     <string name="home_hero_pill_starting">Запуск…</string>
     <string name="home_hero_pill_stopped">Зупинено</string>

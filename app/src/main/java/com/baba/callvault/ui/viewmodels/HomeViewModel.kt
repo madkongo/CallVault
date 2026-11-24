@@ -46,6 +46,7 @@ import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.services.recording.ReadinessNotice
+import com.baba.callvault.system.health.MicPrivacy
 import com.baba.callvault.services.recording.ReadinessNoticeText
 import com.baba.callvault.services.recording.RecordingSwitch
 import com.baba.callvault.services.recording.RecordingPolicy
@@ -163,6 +164,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          * Android refused to start the recording service for a call (review N26): the phone is not exempt from battery
          * optimisation and nothing else lets the app start it from the background. Tapping asks for the exemption.
          */
+        /** The quick-settings Microphone access toggle is off: both sides of every call are silenced (BabApps #409). */
+        MIC_OFF(R.string.home_status_mic_off_title, R.string.home_status_mic_off_suggestion),
         BATTERY_EXEMPTION_NEEDED(R.string.home_status_battery_title, R.string.home_status_battery_suggestion),
         /** Before any call has failed: nothing keeps the app allowed to start the recorder from the background (Q53). A warning, not an error. */
         BATTERY_EXEMPTION_ADVISED(R.string.home_status_battery_title, R.string.home_status_battery_advised_suggestion),
@@ -967,6 +970,23 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * The quick-settings Microphone access toggle (BabApps #409), asked through the recorder's shell off the main thread when
+     * Home is shown; the card re-derives only when the answer changed. Cached for [MIC_TOGGLE_MAX_AGE_MS] so a resume
+     * storm does not spawn a shell read each time.
+     */
+    private fun refreshMicToggle() {
+        viewModelScope.launch {
+            val changed = withContext(Dispatchers.IO) {
+                val before = MicPrivacy.isBlocked()
+                runCatching { MicPrivacy.refreshIfStale(appContext, "Home shown", MIC_TOGGLE_MAX_AGE_MS) }
+                    .onFailure { AppLogger.w(TAG, "Microphone toggle read failed: ${it.message}") }
+                before != MicPrivacy.isBlocked()
+            }
+            if (changed) _uiState.update { it.copy(status = computeStatus()) }
+        }
+    }
+
     /** Told by the screen when the app comes to the front or leaves it; see [QuietReloadGate]. */
     fun setUiVisible(visible: Boolean) = quietReloadGate.setUiVisible(visible)
 
@@ -989,6 +1009,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
         val updatedTo = preferences.getUpdateSuccessBannerVersion()
         val status = computeStatus()
+        refreshMicToggle()
         val riskReasons = com.baba.callvault.system.health.RecordingRiskReasons.read(appContext)
         _uiState.update {
             it.copy(
@@ -1363,6 +1384,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             recorderDown = ::recorderDownStatus,
             battery = ::batteryExemptionStatus,
             recoveryStuck = { DaemonKeepAliveService.isRecoveryStuck },
+            micOff = { if (MicPrivacy.isBlocked()) HomeStatus.MIC_OFF else null },
         )
     }
 
@@ -1720,8 +1742,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             recorderDown: () -> HomeStatus?,
             battery: () -> HomeStatus?,
             recoveryStuck: () -> Boolean,
+            micOff: () -> HomeStatus? = { null },
         ): HomeStatus =
-            recorderDown() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
+            recorderDown() ?: micOff() ?: battery() ?: if (recoveryStuck()) HomeStatus.RECOVERY_STUCK else HomeStatus.READY
 
         /**
          * The card for a live recording (UI-1), or null when none is running and the normal checks decide. Only while the
@@ -1766,6 +1789,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         private const val PULL_DRIVE_CHECK_MAX_MS = 15_000L
 
         private const val TAG = "CV:HomeViewModel"
+
+        /** A microphone-toggle reading younger than this is reused when Home is shown. */
+        private const val MIC_TOGGLE_MAX_AGE_MS = 20_000L
 
         /** Typing is bursty: one content search per pause, the figure the other pages use. */
         private const val CONTENT_SEARCH_DEBOUNCE_MS = 250L
