@@ -400,7 +400,7 @@ object AdbShell {
      * An enable / release / disable decision of Wireless debugging with its reason, always in the transport timeline (BabApps #419),
      * written when the decision at this [site] changes. Never put a network name, serial or address in [text].
      */
-    private fun decision(context: Context, site: String, value: String, text: String) {
+    internal fun decision(context: Context, site: String, value: String, text: String) {
         AppLogger.i(TAG, text)
         if (decisionLog.shouldLog(site, value)) runCatching { TransportTimeline.event(context, text) }
     }
@@ -615,7 +615,8 @@ object AdbShell {
                 always = true,
             )
         } else {
-            AppLogger.i(TAG, "adbd after revival ($decision): $after")
+            // Said in the timeline too (BabApps #419): what a revival ended with, once per change.
+            decision(context, "revival-after", "$decision|$after", "adbd after revival ($decision) following $reason: $after")
         }
         return decision
     }

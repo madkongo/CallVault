@@ -720,8 +720,9 @@ class DaemonKeepAliveService : Service() {
                     // Samsung forces it off together with USB debugging; the user's own tap is not that (BabApps #418). On this watch thread.
                     autoBlockerOff = AutoBlocker.explainsOff(applicationContext),
                 ).also {
-                    AppLogger.i(
-                        TAG,
+                    // Always on (BabApps #419): this verdict is what later makes the enable gate respect the user or not.
+                    AdbShell.decision(
+                        applicationContext, "wd-off-verdict", it.name,
                         "Wireless debugging off, verdict=$it (ms since last on=$msSinceLastOn, previous value on=$previouslySeenOn, " +
                             "wifi=${WifiState.of(applicationContext)}, wifi lost recently=${wifiLostRecently()})",
                     )
@@ -853,8 +854,8 @@ class DaemonKeepAliveService : Service() {
                 WirelessDebuggingSettledVerdict.USER -> {
                     prefs.setWirelessDebuggingEnabledByUs(false)
                     prefs.setWirelessDebuggingTurnedOffByUser(true)
-                    AppLogger.i(
-                        TAG,
+                    AdbShell.decision(
+                        applicationContext, "wd-off-settled", "USER|${prefs.isWirelessDebuggingEnforced()}",
                         "Wireless debugging switched off by hand (no Wi-Fi link change within ${LinkChangeAttribution.REAL_CHANGE_WINDOW_MS} ms of it, or the screen was on); " +
                             if (prefs.isWirelessDebuggingEnforced()) "the override setting is on, so CallVault may switch it back on"
                             else "CallVault will leave it off",
@@ -862,8 +863,7 @@ class DaemonKeepAliveService : Service() {
                 }
                 else -> {
                     val line = "Wireless debugging went off and Wi-Fi changed around it ($settled; link change: ${linkChange ?: "none"}); Android's doing, not the user's, so the restore rules may switch it back on"
-                    AppLogger.i(TAG, line)
-                    if (settled == WirelessDebuggingSettledVerdict.ANDROID_LINK_CHANGED) runCatching { TransportTimeline.event(applicationContext, line) }
+                    AdbShell.decision(applicationContext, "wd-off-settled", settled.name, line)
                 }
             }
             postToMain { updateNotification(isDaemonAlive()) }
