@@ -72,7 +72,9 @@ class BatteryAllowListRealPathTest {
         assertEquals(listOf("cmd deviceidle whitelist +com.baba.callvault"), commands.map { it.replace(context.packageName, "com.baba.callvault") }.distinct())
         assertEquals("written once", 1, commands.size)
         assertTrue(BatteryAllowList.load(context).appliedOnce)
-        assertTrue(UsbDebuggingEvents.readForReport(context).orEmpty().contains("applied by the recorder"))
+        val log = UsbDebuggingEvents.readForReport(context).orEmpty()
+        assertTrue(log, log.contains("applied by the recorder"))
+        assertTrue("the shell's own words are in the line: $log", log.contains("recorder said: ok: Added: com.baba.callvault"))
     }
 
     @Test

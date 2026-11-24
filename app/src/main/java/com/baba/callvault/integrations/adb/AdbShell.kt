@@ -1486,10 +1486,15 @@ object AdbShell {
         val gate = enableGate(context, prefs, borrowing)
         if (gate != WirelessDebuggingEnable.WRITE) {
             AppLogger.d(TAG, "New Wi-Fi: not approving it ($gate)")
+            decision(context, "wifi-approve", "skip:$gate", "Wi-Fi approval: Wireless debugging not switched on ($gate)")
             return false
         }
+        decision(context, "wifi-approve", "enable", "Wi-Fi approval: switching Wireless debugging on (a joined Wi-Fi, auto-approve is on, gate=$gate, borrowing=$borrowing)")
         markOwnWirelessDebuggingWrite(1)
-        if (!approveNetworkViaRecorder(context, prefs, gate)) return false
+        if (!approveNetworkViaRecorder(context, prefs, gate)) {
+            decision(context, "wifi-approve", "failed", "Wi-Fi approval: the approve-and-switch-on write did not go through")
+            return false
+        }
         recordOurEnable(context, prefs, borrowing)
         WirelessDebuggingRefusalLatch.shared.clear() // "Always allow on this network": the refusal that was remembered is answered
         return true

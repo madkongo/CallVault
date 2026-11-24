@@ -20,7 +20,7 @@ class BatteryAllowListWriteTest {
 
     @Test
     fun `added is ok`() {
-        assertEquals("ok", BatteryAllowListWrite.run(pkg, { null }, { 0 to "Added: $it\n" }))
+        assertEquals("ok: Added: $pkg", BatteryAllowListWrite.run(pkg, { null }, { 0 to "Added: $it\n" }))
     }
 
     @Test

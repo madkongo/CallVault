@@ -17,7 +17,7 @@ internal object BatteryAllowListWrite {
 
     private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
 
-    /** Checks, then runs [exec] (exit code and output, or null when it did not run or finish); answers like [DebuggingSettingWrite]. */
+    /** Checks, then runs [exec] (exit code and output, or null when it did not run or finish); answers like [DebuggingSettingWrite]; an accepted write is `ok: <the shell's own line>` so the app can log what the shell said. */
     fun run(packageName: String, busyReason: () -> String?, exec: (String) -> Pair<Int, String>?): String {
         if (!PACKAGE_NAME.matches(packageName)) return "${DebuggingSettingWrite.REFUSED}: not a package name"
         busyReason()?.let { return "${DebuggingSettingWrite.REFUSED_CALL_PREFIX} ($it)" }
@@ -28,7 +28,7 @@ internal object BatteryAllowListWrite {
         } ?: return "${DebuggingSettingWrite.FAILED}: the command did not run or did not finish"
         val (code, output) = result
         val text = output.trim()
-        return if (code == 0 && text.startsWith("Added:")) DebuggingSettingWrite.OK
+        return if (code == 0 && text.startsWith("Added:")) "${DebuggingSettingWrite.OK}: ${text.lineSequence().first().take(120)}"
         else "${DebuggingSettingWrite.FAILED}: exit $code: $text"
     }
 }

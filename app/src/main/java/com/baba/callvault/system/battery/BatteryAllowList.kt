@@ -59,7 +59,10 @@ object BatteryAllowList {
     data class Decision(val action: Action, val reason: String)
 
     /** The recorder's answer, and whether it counts as an attempt (a held-back or busy one does not). */
-    data class ApplyResult(val answer: RecorderWriteAnswer, val detail: String, val counts: Boolean = true)
+    data class ApplyResult(val answer: RecorderWriteAnswer, val detail: String, val counts: Boolean = true) {
+        /** The shell's own words for the report: one line, no control characters, at most 120 characters. */
+        fun said(): String = detail.removePrefix("recorder said: ").replace(Regex("[\\p{Cntrl}]+"), " ").trim().take(120)
+    }
 
     /** The phone, the recorder and the clock, replaceable so the real [runOnce] can be driven in a test. */
     interface Probes {
@@ -124,6 +127,7 @@ object BatteryAllowList {
         val decision = decide(exempt, seen, probes.setupDone(), probes.callUp(), probes.recorderUp(), probes.now())
         if (decision.action == Action.NONE) {
             say(context, "battery allow-list: not applied (${decision.reason}) exempt=${exempt ?: "?"}")
+            if (!probes.recorderUp()) lastPassRequestAt.set(0L) // nothing was learnt: the next trigger may run at once
             return
         }
         // The last look, right before the write: a call, and the user's answer that may have landed since the load.
@@ -148,7 +152,7 @@ object BatteryAllowList {
             }
         }
         if (result.answer == RecorderWriteAnswer.OK) {
-            say(context, "battery allow-list: applied by the recorder (${decision.reason}); reads exempt=${after ?: "?"}")
+            say(context, "battery allow-list: applied by the recorder (${decision.reason}); recorder said: ${result.said()}; reads exempt=${after ?: "?"}")
         } else {
             say(context, "battery allow-list: apply attempted, NOT applied: ${result.detail} (${decision.reason})")
         }
@@ -158,14 +162,18 @@ object BatteryAllowList {
 
     /**
      * Asks for one pass on a WorkManager thread (never the binder thread that delivers the recorder, never Main). Called on
-     * every fresh recorder binder and on app resume; KEEP, and at most one request per 30 s, so a burst is one pass.
+     * every fresh recorder binder (never throttled: it is the one moment a recorder is there) and on app resume (at most one
+     * request per 30 s, and a pass that found no recorder gives its window back, see [runOnce]); KEEP, so a burst is one pass.
      */
-    fun requestPass(context: Context, now: Long = System.currentTimeMillis()) {
-        val last = lastPassRequestAt.get()
-        if (now - last < PASS_QUIET_MS || !lastPassRequestAt.compareAndSet(last, now)) return
+    fun requestPass(context: Context, now: Long = System.currentTimeMillis(), throttled: Boolean = true): Boolean {
+        if (throttled) {
+            val last = lastPassRequestAt.get()
+            if (now - last < PASS_QUIET_MS || !lastPassRequestAt.compareAndSet(last, now)) return false
+        }
         runCatching {
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<PassWorker>().build())
         }.onFailure { AppLogger.w(TAG, "Could not queue the battery allow-list pass: ${it.message}") }
+        return true
     }
 
     /**

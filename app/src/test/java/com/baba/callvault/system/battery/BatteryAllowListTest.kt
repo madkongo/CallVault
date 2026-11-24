@@ -268,4 +268,38 @@ class BatteryAllowListTest {
         com.baba.callvault.onDaemonReady(context)
         assertEquals("one pass for a burst of reconnects", 1, queued())
     }
+
+    @Test
+    fun `order one - resume first finds no recorder, the next resume is not throttled away`() {
+        assertTrue(BatteryAllowList.requestPass(context, now = 100_000L))
+        BatteryAllowList.runOnce(context, Fake(recorderUp = false)) // that pass found no recorder: the window is given back
+        assertTrue(BatteryAllowList.requestPass(context, now = 101_000L))
+    }
+
+    @Test
+    fun `order two - the recorder-connect pass is never throttled, onResume inside the window is`() {
+        // A recorder is there, so a queued pass that runs does not give the window back.
+        val binder = io.mockk.mockk<android.os.IBinder>(relaxed = true)
+        io.mockk.every { binder.isBinderAlive } returns true
+        val recorder = io.mockk.mockk<com.baba.callvault.server.IRecorderService>(relaxed = true)
+        io.mockk.every { recorder.asBinder() } returns binder
+        com.baba.callvault.server.RecorderConnection.onBinderReceived(recorder)
+        try {
+            assertTrue(BatteryAllowList.requestPass(context, now = 100_000L)) // onResume ran first and DID find a recorder
+            assertFalse("resume inside the window", BatteryAllowList.requestPass(context, now = 101_000L))
+            assertTrue("recorder connect, same second", BatteryAllowList.requestPass(context, now = 101_000L, throttled = false))
+        } finally {
+            com.baba.callvault.server.RecorderConnection.forceClear("test")
+        }
+    }
+
+    @Test
+    fun `the real onDaemonReady hook asks unthrottled`() {
+        BatteryAllowList.requestPass(context, now = System.currentTimeMillis()) // a resume just took the window
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
+            context, androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build(),
+        )
+        com.baba.callvault.onDaemonReady(context)
+        assertEquals(1, androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size)
+    }
 }
