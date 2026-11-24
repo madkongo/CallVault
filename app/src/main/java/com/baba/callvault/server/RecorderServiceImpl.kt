@@ -424,7 +424,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         approvalCalls.approveNetwork { WirelessDebuggingApproval.approveCurrentNetwork(alwaysAllow) }
 
     override fun setDebuggingSetting(key: String?, value: String?): String =
-        DebuggingSettingWrite.run(key, value, busyReason = ::busyReason, put = WirelessDebuggingApproval::putGlobalSetting)
+        DebuggingSettingWrite.run(key, value, busyReason = ::busyReason, put = WirelessDebuggingApproval::putGlobalSetting, current = WirelessDebuggingApproval::getGlobalSetting)
 
     override fun allowBatteryUse(): String =
         BatteryAllowListWrite.run(

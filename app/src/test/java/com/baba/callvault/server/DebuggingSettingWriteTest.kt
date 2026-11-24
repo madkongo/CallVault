@@ -91,4 +91,30 @@ class DebuggingSettingWriteTest {
         val answer = RecorderServiceImpl("/nonexistent.apk").setDebuggingSetting("install_non_market_apps", "1")
         assertTrue(answer, answer.startsWith("refused"))
     }
+
+    // BabApps #411: no rewrite of the value a switch already holds.
+
+    @Test
+    fun `a switch that already holds the value is not written and the answer says so`() {
+        val answer = DebuggingSettingWrite.run("adb_enabled", "1", busyReason = { null }, put = put, current = { "1\n" })
+        assertTrue(answer, answer.startsWith("already"))
+        assertTrue(written.isEmpty())
+    }
+
+    @Test
+    fun `a different, unset or unreadable current value writes as asked`() {
+        for (now in listOf("0", "null", "", null)) {
+            written.clear()
+            assertEquals("ok", DebuggingSettingWrite.run("adb_wifi_enabled", "1", busyReason = { null }, put = put, current = { now }))
+            assertEquals(listOf("adb_wifi_enabled" to "1"), written)
+        }
+        written.clear()
+        assertEquals("ok", DebuggingSettingWrite.run("adb_wifi_enabled", "1", busyReason = { null }, put = put, current = { throw IllegalStateException("x") }))
+    }
+
+    @Test
+    fun `a call still wins over the already answer`() {
+        val answer = DebuggingSettingWrite.run("adb_enabled", "1", busyReason = { "call" }, put = put, current = { "1" })
+        assertTrue(answer, answer.startsWith(DebuggingSettingWrite.REFUSED_CALL_PREFIX))
+    }
 }

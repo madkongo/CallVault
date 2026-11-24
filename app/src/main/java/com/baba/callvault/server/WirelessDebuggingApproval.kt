@@ -210,8 +210,12 @@ object WirelessDebuggingApproval {
         else -> null
     }
 
-    /** Writes Wireless debugging off, as shell. True when the command ran cleanly. */
+    /** `settings get global [key]` as the shell, trimmed, or null when it could not run. For read-before-write only. */
+    fun getGlobalSetting(key: String): String? = runCommand(SETTINGS, "get", "global", key)?.trim()
+
+    /** Writes Wireless debugging off, as shell. True when the command ran cleanly. Not written when it already reads 0 (BabApps #411). */
     fun writeWirelessDebuggingOff(): Boolean {
+        if (getGlobalSetting(WD_SETTING) == "0") return true
         val run = execute(arrayOf(SETTINGS, "put", "global", WD_SETTING, "0"), TIMEOUT_MS)
         val ok = run != null && run.first == 0 && run.second.isBlank()
         if (!ok) AppLogger.w(TAG, "'settings put global $WD_SETTING 0' did not succeed: ${run?.second?.trim() ?: "did not finish"}")

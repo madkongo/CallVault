@@ -333,7 +333,7 @@ internal fun UsbDebuggingToggle() {
                 }
                 // An unclear answer: look at what USB debugging really is (the app's own read corroborated by adbd) before saying anything.
                 val seen = if (!result.written && result.ambiguous) withContext(Dispatchers.IO) { AdbShell.usbDebuggingState(context) } else null
-                val confirmed = result.written || (seen != null && ((turnOn && seen.isOn) || (!turnOn && seen.isOff)))
+                val confirmed = result.written || result.alreadySet || (seen != null && ((turnOn && seen.isOn) || (!turnOn && seen.isOff)))
                 unconfirmed = !confirmed && result.ambiguous && seen == UsbDebuggingState.UNKNOWN
                 failed = !confirmed && !unconfirmed
                 refusedForCall = result.outcome == WriteOutcome.REFUSED_CALL
