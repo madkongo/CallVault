@@ -41,6 +41,7 @@ import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.WdOffVerdictLines
 import com.baba.callvault.integrations.adb.AutoBlocker
 import com.baba.callvault.integrations.adb.AutoBlockerNotice
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckPolicy
@@ -720,11 +721,9 @@ class DaemonKeepAliveService : Service() {
                     // Samsung forces it off together with USB debugging; the user's own tap is not that (BabApps #418). On this watch thread.
                     autoBlockerOff = AutoBlocker.explainsOff(applicationContext),
                 ).also {
-                    AppLogger.i(
-                        TAG,
-                        "Wireless debugging off, verdict=$it (ms since last on=$msSinceLastOn, previous value on=$previouslySeenOn, " +
-                            "wifi=${WifiState.of(applicationContext)}, wifi lost recently=${wifiLostRecently()})",
-                    )
+                    // Always on (BabApps #419): this verdict is what later makes the enable gate respect the user or not.
+                    WdOffVerdictLines.offVerdict(it, msSinceLastOn, previouslySeenOn, WifiState.of(applicationContext), wifiLostRecently())
+                        .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
                 }
             // Only an off that Android or CallVault explains may be switched on again by the restore rules and the shutdown hook.
             WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(offCause))
@@ -853,17 +852,12 @@ class DaemonKeepAliveService : Service() {
                 WirelessDebuggingSettledVerdict.USER -> {
                     prefs.setWirelessDebuggingEnabledByUs(false)
                     prefs.setWirelessDebuggingTurnedOffByUser(true)
-                    AppLogger.i(
-                        TAG,
-                        "Wireless debugging switched off by hand (no Wi-Fi link change within ${LinkChangeAttribution.REAL_CHANGE_WINDOW_MS} ms of it, or the screen was on); " +
-                            if (prefs.isWirelessDebuggingEnforced()) "the override setting is on, so CallVault may switch it back on"
-                            else "CallVault will leave it off",
-                    )
+                    WdOffVerdictLines.settledUser(prefs.isWirelessDebuggingEnforced(), LinkChangeAttribution.REAL_CHANGE_WINDOW_MS)
+                        .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
                 }
                 else -> {
-                    val line = "Wireless debugging went off and Wi-Fi changed around it ($settled; link change: ${linkChange ?: "none"}); Android's doing, not the user's, so the restore rules may switch it back on"
-                    AppLogger.i(TAG, line)
-                    if (settled == WirelessDebuggingSettledVerdict.ANDROID_LINK_CHANGED) runCatching { TransportTimeline.event(applicationContext, line) }
+                    WdOffVerdictLines.settledAndroid(settled, linkChange?.toString())
+                        .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
                 }
             }
             postToMain { updateNotification(isDaemonAlive()) }
