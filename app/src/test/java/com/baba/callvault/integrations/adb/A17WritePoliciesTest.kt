@@ -106,4 +106,17 @@ class A17WritePoliciesTest {
         assertTrue(line, line.contains("before=0") && line.contains("SWITCH_ON") && line.contains("after our write=1") && line.contains("now=0"))
         assertTrue(ShutdownWdRecord.afterBootLine(record, bootCountNow = 8, wdNow = null)!!.contains("now=unreadable"))
     }
+
+    @Test
+    fun `the line after a reboot says no write when nothing was written, and says when CallVault wrote before the report`() {
+        val none = ShutdownWdRecord(bootCount = 7, atMs = 1_000L, before = 1, decision = "LEAVE_ALREADY_ON", after = null)
+        val line = ShutdownWdRecord.afterBootLine(none, bootCountNow = 8, wdNow = 1)!!
+        assertTrue(line, line.contains("no write") && !line.contains("after our write=unreadable"))
+        val refused = ShutdownWdRecord(bootCount = 7, atMs = 1_000L, before = 0, decision = ShutdownWdRecord.DECISION_NOT_WRITTEN, after = null)
+        assertTrue(ShutdownWdRecord.afterBootLine(refused, bootCountNow = 8, wdNow = 0)!!.contains("no write"))
+        val wrote = ShutdownWdRecord(bootCount = 7, atMs = 1_000L, before = 0, decision = "SWITCH_ON", after = null)
+        assertTrue(ShutdownWdRecord.afterBootLine(wrote, bootCountNow = 8, wdNow = 1)!!.contains("after our write=unreadable"))
+        val later = ShutdownWdRecord.afterBootLine(none, bootCountNow = 8, wdNow = 1, ownOnWriteAtMs = 5_000L)!!
+        assertTrue(later, later.contains("now=1 (CallVault switched it on at") && later.contains("not known"))
+    }
 }

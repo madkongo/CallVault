@@ -45,13 +45,23 @@ data class ShutdownWdRecord(
         private const val KEY_DECISION = "sd_decision"
         private const val KEY_AFTER = "sd_after"
         private const val ABSENT = -2
+
+        /** The saved decision of a shutdown at which CallVault really wrote the switch on. */
+        const val DECISION_SWITCHED_ON = "SWITCH_ON"
+        const val DECISION_NOT_WRITTEN = "SWITCH_ON_NOT_WRITTEN"
         private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
 
         /** One line for the always-on file, or null while no reboot has happened since the record. */
-        fun afterBootLine(record: ShutdownWdRecord, bootCountNow: Int, wdNow: Int?): String? {
+        fun afterBootLine(record: ShutdownWdRecord, bootCountNow: Int, wdNow: Int?, ownOnWriteAtMs: Long? = null): String? {
             if (bootCountNow <= record.bootCount) return null
-            return "after the reboot: Wireless debugging now=${read(wdNow)}; at shutdown (${stamp.format(Date(record.atMs))}) it read " +
-                "before=${read(record.before)}, CallVault decided ${record.decision}, after our write=${read(record.after)}"
+            // What the phone kept through the reboot is only what is read before CallVault's own first switch-on after boot.
+            val now = if (ownOnWriteAtMs != null) {
+                "${read(wdNow)} (CallVault switched it on at ${stamp.format(Date(ownOnWriteAtMs))}, before this report; what the phone kept through the reboot is not known)"
+            } else read(wdNow)
+            // "unreadable" only for a write that was made; nothing written says so.
+            val after = if (record.decision == DECISION_SWITCHED_ON) "after our write=${read(record.after)}" else "no write"
+            return "after the reboot: Wireless debugging now=$now; at shutdown (${stamp.format(Date(record.atMs))}) it read " +
+                "before=${read(record.before)}, CallVault decided ${record.decision}, $after"
         }
 
         private fun read(value: Int?) = value?.toString() ?: "unreadable"
@@ -141,7 +151,9 @@ object ShutdownWdHook {
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(app, line) }
         if (before != null) {
-            ShutdownWdRecord.save(app, ShutdownWdRecord(bootCount(app), System.currentTimeMillis(), before, decision.name, after))
+            // A switch-on that was refused wrote nothing: saved as such, so the line after the reboot says "no write".
+            val saved = if (decision == ShutdownWdDecision.SWITCH_ON && !wrote.startsWith("write WRITTEN")) ShutdownWdRecord.DECISION_NOT_WRITTEN else decision.name
+            ShutdownWdRecord.save(app, ShutdownWdRecord(bootCount(app), System.currentTimeMillis(), before, saved, after))
         }
         return decision
     }
@@ -158,7 +170,9 @@ object ShutdownWdHook {
         val rebooted = if (record.bootCount >= 0 && count >= 0) count > record.bootCount
         else SystemClock.elapsedRealtime() < System.currentTimeMillis() - record.atMs
         if (!rebooted) return null
-        val line = ShutdownWdRecord.afterBootLine(record, bootCountNow = record.bootCount + 1, wdNow = readWd()) ?: return null
+        val wdNow = readWd()
+        // Asked after the read: a write that began during the read is reported too (the safe side).
+        val line = ShutdownWdRecord.afterBootLine(record, bootCountNow = record.bootCount + 1, wdNow = wdNow, ownOnWriteAtMs = AdbShell.firstOwnOnWriteAtMs()) ?: return null
         runCatching { TransportTimeline.event(app, line) }
         ShutdownWdRecord.clear(app)
         return line
