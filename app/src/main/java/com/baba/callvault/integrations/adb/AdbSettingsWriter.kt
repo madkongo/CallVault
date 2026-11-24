@@ -54,6 +54,8 @@ object AdbWriteBlockStoreForDebug {
         if (!BuildConfig.DEBUG) return
         AdbWriteBlockStore.prefs(context).edit().remove("fingerprint").remove("state").remove("cause").remove("told_fingerprint").commit()
         WirelessDebuggingReading.forgetLearntForDebug(context)
+        ShutdownWindow.close(context)
+        WirelessDebuggingReading.forgetShutdownProofForDebug(context)
         ShutdownWdRecord.clear(context) // a fake shutdown record would make the next real boot log about a shutdown that never was
     }
 }

@@ -47,6 +47,12 @@ enum class WirelessDebuggingOffCause {
      */
     ANDROID_AUTO_BLOCKER,
 
+    /**
+     * The phone is shutting down (ACTION_SHUTDOWN seen, [ShutdownWindow]): some phones write the switch off then (BabApps #408).
+     * Android's doing; held as the user's it would stop the recorder from coming back after the reboot.
+     */
+    ANDROID_SHUTDOWN,
+
     /** An "off" arrived while the last value seen was already off: the "on" between them was never delivered. */
     OFF_WHILE_ALREADY_OFF,
     USER;
@@ -67,9 +73,11 @@ enum class WirelessDebuggingOffCause {
             msSinceLastOn: Long? = null,
             lastSeenOn: Boolean? = null,
             autoBlockerOff: Boolean = false,
+            duringShutdown: Boolean = false,
         ): WirelessDebuggingOffCause = when {
             weJustTurnedItOff -> OURS
             weJustTurnedItOn -> ANDROID_REFUSED
+            duringShutdown -> ANDROID_SHUTDOWN
             autoBlockerOff -> ANDROID_AUTO_BLOCKER
             wifi == WifiState.NOT_CONNECTED -> ANDROID_NO_WIFI
             wifiJustLost -> ANDROID_NETWORK_CHANGED

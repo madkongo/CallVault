@@ -720,6 +720,8 @@ class DaemonKeepAliveService : Service() {
                     lastSeenOn = previouslySeenOn,
                     // Samsung forces it off together with USB debugging; the user's own tap is not that (BabApps #418). On this watch thread.
                     autoBlockerOff = AutoBlocker.explainsOff(applicationContext),
+                    // Some phones write it off while shutting down (BabApps #408): Android's, not the user's.
+                    duringShutdown = com.baba.callvault.integrations.adb.ShutdownWindow.isOpen(applicationContext),
                 ).also {
                     // Always on (BabApps #419): this verdict is what later makes the enable gate respect the user or not.
                     WdOffVerdictLines.offVerdict(it, msSinceLastOn, previouslySeenOn, WifiState.of(applicationContext), wifiLostRecently())
@@ -745,6 +747,8 @@ class DaemonKeepAliveService : Service() {
                     AppLogger.i(TAG, "Android switched Wireless debugging off right after we turned it on (network not trusted)")
                 WirelessDebuggingOffCause.ANDROID_NO_WIFI ->
                     AppLogger.i(TAG, "Wireless debugging went off with Wi-Fi; Android's doing, not the user's")
+                WirelessDebuggingOffCause.ANDROID_SHUTDOWN ->
+                    TransportTimeline.event(applicationContext, "Wireless debugging went off while the phone was shutting down; Android's doing, not the user's, so it is not held off after the reboot")
                 WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER ->
                     TransportTimeline.event(applicationContext, "Wireless debugging went off and Samsung Auto Blocker explains it; not the user's, so it is not held off when Auto Blocker clears")
                 WirelessDebuggingOffCause.USER -> {

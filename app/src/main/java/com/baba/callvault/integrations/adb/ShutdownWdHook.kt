@@ -161,6 +161,30 @@ object ShutdownWdHook {
     }
 
     /**
+     * The first look after the boot (BabApps #408). Wireless debugging on at shutdown and off now, with no user event in
+     * between (the user's flag is not set and no user off is waiting), is the phone switching it off while shutting down: that
+     * is Android's, so it is not held off as the user's, and the restore rules may switch it on again where they already may.
+     * An off that was already there at shutdown, or any sign of the user, proves nothing. Logged always-on, with the reason.
+     */
+    internal fun noteOffAtShutdown(app: Context, record: ShutdownWdRecord, wdNow: Int?) {
+        val wasOn = record.before == 1 || (record.decision == ShutdownWdRecord.DECISION_SWITCHED_ON && record.after == 1)
+        val userEvent = AppPreferences(app).wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending()
+        val proven = wdNow == 0 && wasOn && !userEvent
+        if (proven) WirelessDebuggingReading.recordShutdownProof(app)
+        if (wdNow == 0 || userEvent) {
+            val why = when {
+                proven -> "on at shutdown, off at the first look after boot, no user event in between: the phone switched it off while shutting down; Android's, not the user's"
+                userEvent -> "off at the first look after boot, but a user off is on record: left as the user's"
+                !wasOn -> "off at the first look after boot, and it was not on at shutdown (read ${record.before ?: "unreadable"}): nothing proves it was Android's"
+                else -> "no decision"
+            }
+            val line = "after the reboot: Wireless debugging off decision ${if (proven) "ANDROID_SHUTDOWN" else "NOT_PROVEN"}: $why"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(app, line) }
+        }
+    }
+
+    /**
      * After a reboot, once a recorder is up: logs what the phone made of the switch, against what was saved at shutdown.
      * Returns the line, or null when there is nothing to say (no record, or no reboot since).
      */
@@ -173,6 +197,7 @@ object ShutdownWdHook {
         else SystemClock.elapsedRealtime() < System.currentTimeMillis() - record.atMs
         if (!rebooted) return null
         val wdNow = readWd()
+        noteOffAtShutdown(app, record, wdNow)
         // Asked after the read: a write that began during the read is reported too (the safe side).
         val line = ShutdownWdRecord.afterBootLine(record, bootCountNow = record.bootCount + 1, wdNow = wdNow, ownOnWriteAtMs = AdbShell.firstOwnOnWriteAtMs()) ?: return null
         runCatching { TransportTimeline.event(app, line) }
@@ -191,6 +216,9 @@ class ShutdownWdReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_SHUTDOWN) return
         val app = context.applicationContext
+        // First, before anything that can take time: from here an off of Wireless debugging is the phone shutting down, not the
+        // user (BabApps #408). Durable, because the process is killed soon after and the observer's settle step may not get to run.
+        ShutdownWindow.open(app)
         // Bounded: ShutdownThread waits for receivers, but not for long.
         val decision = (BoundedCall.run(
             "cv-shutdown-wd", BUDGET_MS,

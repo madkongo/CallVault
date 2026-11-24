@@ -48,6 +48,8 @@ object WirelessDebuggingReading {
     private const val KEY_NON_USER_OFF = "wd_off_non_user"
     private const val KEY_PROOF_BOOT = "wd_off_non_user_boot"
     private const val KEY_REDACTED_FP = "redacted_fingerprint"
+    private const val KEY_SHUTDOWN_PROOF_BOOT = "wd_off_shutdown_proof_boot"
+    private const val KEY_SHUTDOWN_PROOF_AT = "wd_off_shutdown_proof_at"
     private const val KEY_WATCHING = "wd_watching"
 
     /** Pure: the state from the app's raw read (null = absent), whether it can be redacted, and the shell's read. */
@@ -134,12 +136,30 @@ object WirelessDebuggingReading {
     fun userStateProven(context: Context): Boolean {
         if (!mayBeRedacted(context)) return true
         val p = prefs(context)
-        return p.getBoolean(KEY_NON_USER_OFF, false) && p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) == bootCount(context)
+        val boot = bootCount(context)
+        return (p.getBoolean(KEY_NON_USER_OFF, false) && p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) == boot) ||
+            (p.getInt(KEY_SHUTDOWN_PROOF_BOOT, Int.MIN_VALUE) == boot &&
+                android.os.SystemClock.elapsedRealtime() >= p.getLong(KEY_SHUTDOWN_PROOF_AT, Long.MAX_VALUE)) // the clock restarts at boot
+    }
+
+    /**
+     * The first look after a boot found the switch off while it was on at shutdown, with no user event in between (BabApps #408):
+     * the phone switched it off while shutting down. Stamped with this boot, and separate from [recordOff] so the watch that
+     * starts a moment later does not wipe it; any later change the observer sees ([recordOff]) or a stop of the watch replaces it.
+     */
+    fun recordShutdownProof(context: Context) {
+        prefs(context).edit().putInt(KEY_SHUTDOWN_PROOF_BOOT, bootCount(context))
+            .putLong(KEY_SHUTDOWN_PROOF_AT, android.os.SystemClock.elapsedRealtime()).commit()
+    }
+
+    internal fun forgetShutdownProofForDebug(context: Context) {
+        prefs(context).edit().remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
     }
 
     /** Written with commit() (it decides whether a switch may be turned on after a process kill): off the main thread. */
     fun recordOff(context: Context, nonUser: Boolean) {
-        prefs(context).edit().putBoolean(KEY_NON_USER_OFF, nonUser).putInt(KEY_PROOF_BOOT, bootCount(context)).commit()
+        // Anything the observer saw supersedes the proof taken from the first look after boot.
+        prefs(context).edit().putBoolean(KEY_NON_USER_OFF, nonUser).putInt(KEY_PROOF_BOOT, bootCount(context)).remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
     }
 
     /**
@@ -161,7 +181,7 @@ object WirelessDebuggingReading {
 
     fun onWatchersUnregistered(context: Context) {
         JoinToggleMarker(context).noteWatchGap() // from here nothing is watched
-        prefs(context).edit().putBoolean(KEY_WATCHING, false).putBoolean(KEY_NON_USER_OFF, false).commit()
+        prefs(context).edit().putBoolean(KEY_WATCHING, false).putBoolean(KEY_NON_USER_OFF, false).remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
     }
 
     /**
@@ -193,6 +213,7 @@ object WirelessDebuggingReading {
         WirelessDebuggingOffCause.ANDROID_NO_WIFI,
         WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED,
         WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER,
+        WirelessDebuggingOffCause.ANDROID_SHUTDOWN,
         WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART -> true
         else -> false
     }
