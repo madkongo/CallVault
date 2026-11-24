@@ -42,13 +42,6 @@ enum class WdState {
  */
 object WirelessDebuggingReading {
 
-    /**
-     * How long the proof taken from the first look after boot (BabApps #408) stands. A boot to the first successful switch-on
-     * normally takes seconds to a minute; Wi-Fi may come up later. Every change the observer sees replaces the proof and a
-     * watch gap drops it, so this limit only covers what nothing watched: 30 minutes is long enough for a slow Wi-Fi, short
-     * enough that an unseen change an hour later is not read as the shutdown's.
-     */
-    const val SHUTDOWN_PROOF_MAX_MS = 30 * 60 * 1000L
 
     private const val TAG = "CV:WdReading"
     private const val SETTING = "adb_wifi_enabled"
@@ -60,7 +53,6 @@ object WirelessDebuggingReading {
     private const val KEY_WATCH_BOOT = "wd_watch_boot"
     private const val KEY_GAP_BOOT = "wd_watch_gap_boot"
     private const val KEY_LOOK_BOOT = "wd_first_look_boot"
-    private const val KEY_SHUTDOWN_PROOF_AT = "wd_off_shutdown_proof_at"
     private const val KEY_WATCHING = "wd_watching"
 
     /** Pure: the state from the app's raw read (null = absent), whether it can be redacted, and the shell's read. */
@@ -149,9 +141,9 @@ object WirelessDebuggingReading {
         val p = prefs(context)
         val boot = bootCount(context)
         return (p.getBoolean(KEY_NON_USER_OFF, false) && p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) == boot) ||
-            (p.getInt(KEY_SHUTDOWN_PROOF_BOOT, Int.MIN_VALUE) == boot &&
-                // the clock restarts at boot, so an older record cannot be in the future; and it is not older than the limit
-                android.os.SystemClock.elapsedRealtime() - p.getLong(KEY_SHUTDOWN_PROOF_AT, Long.MIN_VALUE / 2) in 0..SHUTDOWN_PROOF_MAX_MS)
+            // No timer: the proof dies on any change seen or unreadable, a watch gap or a watch stop. A phone with no boot_count
+            // (-1) gets no shutdown proof at all: a boot cannot be told apart, so it fails safe.
+            (boot >= 0 && p.getInt(KEY_SHUTDOWN_PROOF_BOOT, Int.MIN_VALUE) == boot)
     }
 
     /**
@@ -161,7 +153,7 @@ object WirelessDebuggingReading {
      */
     fun recordShutdownProof(context: Context) {
         prefs(context).edit().putInt(KEY_SHUTDOWN_PROOF_BOOT, bootCount(context))
-            .putLong(KEY_SHUTDOWN_PROOF_AT, android.os.SystemClock.elapsedRealtime()).commit()
+            .commit()
     }
 
     /**
@@ -172,7 +164,7 @@ object WirelessDebuggingReading {
     fun shutdownProofAllowed(context: Context): Boolean {
         val p = prefs(context)
         val boot = bootCount(context)
-        return p.getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == boot && p.getInt(KEY_GAP_BOOT, Int.MIN_VALUE) != boot &&
+        return boot >= 0 && p.getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == boot && p.getInt(KEY_GAP_BOOT, Int.MIN_VALUE) != boot &&
             p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) != boot
     }
 

@@ -170,6 +170,13 @@ object ShutdownWdHook {
      * of the user, proves nothing. Decided once per boot. Logged always-on, with the reason.
      */
     internal fun noteOffAtShutdown(app: Context, record: ShutdownWdRecord, wdNow: Int?) {
+        synchronized(firstLookLock) { noteOffLocked(app, record, wdNow) }
+    }
+
+    /** The two entry points (the watch thread and the recorder-up path) meet here: check, decide and mark are one step under this lock. */
+    private val firstLookLock = Any()
+
+    private fun noteOffLocked(app: Context, record: ShutdownWdRecord, wdNow: Int?) {
         if (wdNow == null || WirelessDebuggingReading.firstLookDone(app)) return
         // The watch's own first look is the one that can vouch for "nothing happened"; before it starts there is nothing to vouch with.
         if (!WirelessDebuggingReading.watchStartedThisBoot(app)) return
@@ -204,7 +211,7 @@ object ShutdownWdHook {
         val record = ShutdownWdRecord.load(app) ?: return
         if (!rebootedSince(app, record) || WirelessDebuggingReading.firstLookDone(app)) return
         when (state) {
-            WdState.ON -> { WirelessDebuggingReading.markFirstLookDone(app) } // nothing to prove, and a later off is not the shutdown's
+            WdState.ON -> synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) } // nothing to prove, and a later off is not the shutdown's
             WdState.OFF -> noteOffAtShutdown(app, record, 0)
             WdState.UNKNOWN, WdState.NO_INFO -> {
                 val line = "after the reboot: Wireless debugging off decision NOT_PROVEN: the state could not be read at the first look ($state); no proof, it stays unaccounted for until a recorder can read it"

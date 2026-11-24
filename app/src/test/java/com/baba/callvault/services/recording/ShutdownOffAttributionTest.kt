@@ -190,13 +190,37 @@ class ShutdownOffAttributionTest {
     }
 
     @Test
-    fun `a proof does not outlast its limit`() {
+    fun `a proof has no timer, it holds 31 minutes later while the watch runs, and a gap still drops it`() {
         savedShutdown(before = 1)
         bootedAndWatching()
         ShutdownWdHook.reportAfterBoot(app, readWd = { 0 })
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(31))
         assertTrue(WirelessDebuggingReading.userStateProven(app))
-        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(WirelessDebuggingReading.SHUTDOWN_PROOF_MAX_MS + 1_000L))
+        assertTrue(WirelessDebuggingReading.onWatchersRegistered(app)) // a gap
         assertFalse(WirelessDebuggingReading.userStateProven(app))
+    }
+
+    @Test
+    fun `a phone without boot_count gets no shutdown proof`() {
+        Settings.Global.putInt(cr, "boot_count", -1)
+        ShutdownWdRecord.save(app, ShutdownWdRecord(bootCount = -1, atMs = 1L, before = 1, decision = "LEAVE_ALREADY_ON", after = null))
+        WirelessDebuggingReading.onWatchersRegistered(app)
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
+        assertFalse(WirelessDebuggingReading.userStateProven(app))
+    }
+
+    @Test
+    fun `the two entry points deciding at once take one decision`() {
+        savedShutdown(before = 1)
+        bootedAndWatching()
+        val go = java.util.concurrent.CountDownLatch(1)
+        val threads = listOf(
+            Thread { go.await(); ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF) },
+            Thread { go.await(); ShutdownWdHook.reportAfterBoot(app, readWd = { 0 }) },
+        ).onEach { it.start() }
+        go.countDown(); threads.forEach { it.join(10_000) }
+        assertEquals(1, Regex("decision ANDROID_SHUTDOWN").findAll(events()).count())
+        assertTrue(WirelessDebuggingReading.userStateProven(app))
     }
 
     @Test
