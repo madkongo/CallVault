@@ -192,4 +192,20 @@ class WdDecisionTimelineTest {
         assertFalse(AdbShell.disableWirelessDebugging(context))
         assertTrue(timeline(), timeline().contains("disable decision NO_GRANT"))
     }
+
+    @Test
+    fun `a Wi-Fi approval that is not allowed to switch on says why in the timeline`() {
+        AppPreferences(context).setWifiNetworkAutoApproveEnabled(true)
+        AppPreferences(context).setWirelessDebuggingTurnedOffByUser(true)
+        assertFalse(AdbShell.approveCurrentNetworkIfWanted(context))
+        assertTrue(timeline(), timeline().contains("Wi-Fi approval: Wireless debugging not switched on (RESPECT_USER)"))
+    }
+
+    @Test
+    fun `a Wi-Fi approval that switches it on writes its decision line before the write`() {
+        AppPreferences(context).setWifiNetworkAutoApproveEnabled(true)
+        AdbShell.approveCurrentNetworkIfWanted(context) // the recorder route is absent here: the write itself fails, the decision is still on record
+        assertTrue(timeline(), timeline().contains("Wi-Fi approval: switching Wireless debugging on"))
+        assertTrue(timeline(), timeline().contains("gate=WRITE"))
+    }
 }

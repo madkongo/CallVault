@@ -409,4 +409,13 @@ interface IRecorderService {
      * its next way of writing.
      */
     String setDebuggingSetting(String key, String value);
+
+    /**
+     * Puts CallVault itself on the battery allow-list as the shell (uid 2000), the way `cmd deviceidle whitelist
+     * +<package>` does, so Android lets the app start its foreground service from the background (BabApps #421). Only the
+     * recorder's own package, never one the caller names. Answers `ok`, `refused: call in progress (...)` while a
+     * recording runs, or `failed: ...`. Present in both recorder hosts, as RecorderServiceImpl is shared. Appended last:
+     * transaction codes are positional. A daemon from an older APK lacks it; the app then leaves the setting alone.
+     */
+    String allowBatteryUse();
 }

@@ -64,12 +64,30 @@ object KeepAliveRetry {
                 .setInputData(Data.Builder().putInt(KEY_ATTEMPT, attempt).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, workPolicy(fromAppStart), request)
+            markPending(context, true)
             log(context, "keep-alive: start retry $attempt of $MAX_ATTEMPTS queued in ${delay / 60_000} min ($why)")
         }.onFailure { log(context, "keep-alive: could not queue the start retry ($why): ${it.javaClass.simpleName}: ${it.message}") }
     }
 
+    private const val PENDING_PREFS = "cv_keep_alive_retry"
+    private const val KEY_PENDING = "pending"
+
+    /** A hint, not a record: a lost "true" costs one wake of the retry, a lost "false" one harmless cancel. */
+    private fun markPending(context: Context, pending: Boolean) {
+        runCatching { context.getSharedPreferences(PENDING_PREFS, Context.MODE_PRIVATE).edit().putBoolean(KEY_PENDING, pending).apply() }
+    }
+
+    private fun isPending(context: Context): Boolean =
+        runCatching { context.getSharedPreferences(PENDING_PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PENDING, false) }.getOrDefault(true)
+
+    /** The service is up: drops the queued retry only when one was queued, so a normal start costs no WorkManager write. */
+    fun cancelIfPending(context: Context) {
+        if (isPending(context)) cancel(context)
+    }
+
     /** Drops a queued retry (the keep-alive was stopped on purpose). */
     fun cancel(context: Context) {
+        markPending(context, false)
         runCatching { WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME) }
             .onFailure { AppLogger.w(TAG, "Could not cancel the start retry: ${it.message}") }
     }
@@ -83,6 +101,8 @@ object KeepAliveRetry {
     class KeepAliveRetryWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
         override fun doWork(): Result {
             val app = applicationContext
+            KeepAliveStartLog.flushPending(app)
+            markPending(app, false) // this run is the queued retry; a refusal below queues the next one
             val attempt = inputData.getInt(KEY_ATTEMPT, 1)
             val stopped = runCatching { AppPreferences(app).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)
             if (!needsRetry(running = DaemonKeepAliveService.isRunning, userStopped = stopped)) {
@@ -91,7 +111,12 @@ object KeepAliveRetry {
             }
             log(app, "keep-alive: start retry $attempt of $MAX_ATTEMPTS")
             val accepted = DaemonKeepAliveService.startOnce(app, attempt)
-            if (!accepted) schedule(app, attempt + 1, "start refused again")
+            if (!accepted) {
+                // A WorkManager job holds no foreground-start exemption (no exact-alarm permission is declared either), so
+                // without the battery allow-list this refusal is the platform's rule, not a fault (BabApps #421).
+                log(app, "keep-alive: start retry $attempt refused: a background job has no foreground-start exemption without the battery exemption (known limit)")
+                schedule(app, attempt + 1, "start refused again")
+            }
             return Result.success()
         }
     }

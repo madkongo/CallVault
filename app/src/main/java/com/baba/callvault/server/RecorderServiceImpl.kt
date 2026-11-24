@@ -426,6 +426,13 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun setDebuggingSetting(key: String?, value: String?): String =
         DebuggingSettingWrite.run(key, value, busyReason = ::busyReason, put = WirelessDebuggingApproval::putGlobalSetting)
 
+    override fun allowBatteryUse(): String =
+        BatteryAllowListWrite.run(
+            com.baba.callvault.BuildConfig.APPLICATION_ID,
+            busyReason = ::busyReason,
+            exec = WirelessDebuggingApproval::addToBatteryAllowList,
+        )
+
     override fun approveWifiNetworkKeepingSwitch(knownKeys: Array<String>?, salt: String?): String =
         approvalCalls.approveKeepingSwitch {
             WirelessDebuggingApproval.approveKeepingSwitch(knownKeys.orEmpty().toSet(), salt.orEmpty())

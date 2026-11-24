@@ -39,7 +39,7 @@ enum class RecorderWriteAnswer {
     companion object {
         fun parse(answer: String?): RecorderWriteAnswer = when {
             answer == null -> UNAVAILABLE
-            answer == DebuggingSettingWrite.OK -> OK
+            answer == DebuggingSettingWrite.OK || answer.startsWith("${DebuggingSettingWrite.OK}:") -> OK
             answer.startsWith(DebuggingSettingWrite.REFUSED_CALL_PREFIX) -> REFUSED_CALL
             answer.startsWith(DebuggingSettingWrite.REFUSED) -> REFUSED
             answer.startsWith(DebuggingSettingWrite.FAILED) -> FAILED

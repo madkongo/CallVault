@@ -77,6 +77,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 36, IRecorderService.Stub.TRANSACTION_respawnSuccessor)
         // Appended for BabApps #407 (the shell writes the adb_* settings Android 17 QPR3 closes to apps).
         assertEquals(first + 37, IRecorderService.Stub.TRANSACTION_setDebuggingSetting)
+        // Appended for BabApps #421 (the shell puts CallVault on the battery allow-list).
+        assertEquals(first + 38, IRecorderService.Stub.TRANSACTION_allowBatteryUse)
     }
 
     @Test
