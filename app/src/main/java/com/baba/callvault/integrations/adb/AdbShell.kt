@@ -589,6 +589,8 @@ object AdbShell {
         // proves it is not blocking. The verdict itself is the policy's: a symptom alone never claims it.
         if (AutoBlockerPolicy.isSymptom(ourEnableWrote || cycleEnabledOk, after)) {
             AutoBlocker.noteSymptom(context, "after $reason our switch-on was written ok but adbd still reads stopped (init.svc.adbd=${TraceText.raw(rawAfter)})")
+            runCatching { AutoBlockerNotice.evaluate(context) } // the user hears at once, not at the next tick
+                .onFailure { logReadFailureOnce(context, "AutoBlockerNotice.evaluate", it) }
         } else if (after == AdbdState.RUNNING) {
             AutoBlocker.noteRecorderAlive(context)
         }

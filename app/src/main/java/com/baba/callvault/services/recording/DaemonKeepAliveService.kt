@@ -42,6 +42,7 @@ import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.AutoBlocker
+import com.baba.callvault.integrations.adb.AutoBlockerNotice
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckPolicy
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckTrigger
 import com.baba.callvault.integrations.adb.AdbdState
@@ -235,20 +236,26 @@ class DaemonKeepAliveService : Service() {
      * that asks for it ([AutoBlocker.verdict]), and the relaunch stands down while it holds ([RewarmDecisions]).
      */
     private fun autoBlockerTick(alive: Boolean) {
-        if (alive) {
-            AutoBlocker.noteRecorderAlive(applicationContext)
-            if (usesAdb() && autoBlockerReading.compareAndSet(false, true)) {
-                Thread {
-                    try { AutoBlocker.recordShellRead(applicationContext) } finally { autoBlockerReading.set(false) }
-                }.apply { isDaemon = true; name = "cv-auto-blocker-read" }.start()
+        if (alive) AutoBlocker.noteRecorderAlive(applicationContext)
+        // The notice commits and the shell read blocks: a thread of its own, one at a time.
+        if (!autoBlockerReading.compareAndSet(false, true)) return
+        Thread {
+            try {
+                AutoBlockerNotice.evaluate(applicationContext)
+                if (alive && usesAdb()) AutoBlocker.recordShellRead(applicationContext)
+            } catch (e: Exception) {
+                AppLogger.w(TAG, "Auto Blocker check failed: ${e.message}")
+            } finally {
+                autoBlockerReading.set(false)
             }
-        }
+        }.apply { isDaemon = true; name = "cv-auto-blocker" }.start()
     }
 
     /** The Auto Blocker key changed: whatever was inferred is stale; a down recorder may be tried again at once. */
     private val autoBlockerObserver = object : ContentObserver(watchdogHandler) {
         override fun onChange(selfChange: Boolean) {
             AutoBlocker.noteKeyChanged(applicationContext)
+            Thread { runCatching { AutoBlockerNotice.evaluate(applicationContext) } }.apply { isDaemon = true; name = "cv-auto-blocker-key" }.start()
             if (!serviceDestroyed && !isDaemonAlive()) maybeRewarm(force = true)
         }
     }

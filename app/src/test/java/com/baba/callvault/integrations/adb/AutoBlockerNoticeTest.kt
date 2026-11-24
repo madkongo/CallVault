@@ -1,0 +1,183 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.integrations.adb
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageInfo
+import android.provider.Settings
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.system.AutoBlockerSettings
+import com.baba.callvault.system.health.SilentFailureNotifier
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+/** The Auto Blocker notification through the real notifier, store and settings intent (BabApps #418). */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AutoBlockerNoticeTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val rampart = ComponentName(AutoBlocker.PACKAGE, "com.samsung.android.rampart.ui.MainSettingActivity")
+
+    @Before
+    fun setUp() {
+        context.getSharedPreferences(AutoBlockerStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("cv_health_alerts", Context.MODE_PRIVATE).edit().clear().commit()
+        AutoBlocker.forgetLogStateForTest()
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        context.getSystemService(NotificationManager::class.java).cancelAll()
+    }
+
+    @After
+    fun tearDown() {
+        AutoBlockerFault.set(context, null)
+    }
+
+    private fun installRampartActivity() {
+        val pm = shadowOf(context.packageManager)
+        pm.installPackage(PackageInfo().apply { packageName = AutoBlocker.PACKAGE })
+        pm.addOrUpdateActivity(ActivityInfo().apply { packageName = rampart.packageName; name = rampart.className; exported = true })
+    }
+
+    private fun posted(): Notification? = shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(NOTIF_ID)
+
+    private fun text(n: Notification) = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+
+    @Test fun `nothing is said on a phone with no sign of Auto Blocker`() {
+        assertEquals(AutoBlockerTold.NONE, AutoBlockerNotice.evaluate(context))
+        assertNull(posted())
+    }
+
+    @Test fun `a confirmed block posts one notification that names it, says how to turn it off and the 30 minutes`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.ON)
+        assertEquals(AutoBlockerTold.CONFIRMED, AutoBlockerNotice.evaluate(context))
+        val n = posted()
+        assertNotNull(n)
+        val body = text(n!!)
+        assertTrue(body, body.contains("Samsung Auto Blocker is on") && body.contains("USB and Wireless debugging"))
+        assertTrue(body, body.contains("Security and privacy") && body.contains("30 minutes"))
+        assertEquals("one button that opens Auto Blocker", 1, n.actions.size)
+        assertEquals("Open Auto Blocker", n.actions[0].title.toString())
+    }
+
+    @Test fun `the tap and the button open Samsung's Auto Blocker screen`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.ON)
+        AutoBlockerNotice.evaluate(context)
+        val n = posted()!!
+        val tap = shadowOf(n.contentIntent).savedIntent
+        val button = shadowOf(n.actions[0].actionIntent).savedIntent
+        assertEquals(rampart, tap.component)
+        assertEquals(rampart, button.component)
+    }
+
+    @Test fun `without Samsung's screen the tap opens the Security settings instead`() {
+        AutoBlockerFault.set(context, AutoBlockerFault.ON) // the fake says the package is there; the screen is not
+        AutoBlockerNotice.evaluate(context)
+        assertEquals(Settings.ACTION_SECURITY_SETTINGS, AutoBlockerSettings.intent(context).action)
+        assertEquals(Settings.ACTION_SECURITY_SETTINGS, shadowOf(posted()!!.contentIntent).savedIntent.action)
+    }
+
+    @Test fun `an inferred block is worded as what CallVault sees, not as a fact`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlocker.noteSymptom(context, "test")
+        assertEquals(AutoBlockerTold.INFERRED, AutoBlockerNotice.evaluate(context))
+        assertTrue(text(posted()!!).startsWith("CallVault cannot keep USB and Wireless debugging on."))
+    }
+
+    @Test fun `the same state is told once, and is not re-posted at every tick`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.ON)
+        AutoBlockerNotice.evaluate(context)
+        context.getSystemService(NotificationManager::class.java).cancelAll() // the user swiped it
+        AutoBlockerNotice.evaluate(context)
+        assertNull("still the same state: not nagged again", posted())
+    }
+
+    @Test fun `a change from inferred to confirmed is a new state and is told`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlocker.noteSymptom(context, "test")
+        AutoBlockerNotice.evaluate(context)
+        AutoBlockerFault.set(context, AutoBlockerFault.ON)
+        assertEquals(AutoBlockerTold.CONFIRMED, AutoBlockerNotice.evaluate(context))
+        assertTrue(text(posted()!!).startsWith("Samsung Auto Blocker is on."))
+    }
+
+    @Test fun `when it clears the notification goes, and a later block is told again`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.ON)
+        AutoBlockerNotice.evaluate(context)
+        AutoBlockerFault.set(context, AutoBlockerFault.OFF)
+        assertEquals(AutoBlockerTold.NONE, AutoBlockerNotice.evaluate(context))
+        assertNull(posted())
+        AutoBlockerFault.set(context, AutoBlockerFault.ON)
+        assertEquals(AutoBlockerTold.CONFIRMED, AutoBlockerNotice.evaluate(context))
+        assertNotNull(posted())
+    }
+
+    @Test fun `an inferred hold that runs out keeps the notice while the recorder is down, and clears when a recorder answers`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlocker.noteSymptom(context, "test")
+        AutoBlockerNotice.evaluate(context)
+        AutoBlocker.noteKeyChanged(context) // the symptom is dropped: nothing says either way now
+        assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlocker.verdict(context))
+        assertEquals(AutoBlockerTold.INFERRED, AutoBlockerNotice.evaluate(context))
+        assertNotNull("still up: the recorder is still down", posted())
+        RecorderConnection.onBinderReceived(io.mockk.mockk<com.baba.callvault.server.IRecorderService>(relaxed = true).also {
+            io.mockk.every { it.asBinder().isBinderAlive } returns true
+        })
+        assertEquals(AutoBlockerTold.NONE, AutoBlockerNotice.evaluate(context))
+        assertNull(posted())
+        RecorderConnection.forceClear("test")
+    }
+
+    @Test fun `a post that could not be shown is not marked as told`() {
+        installRampartActivity()
+        shadowOf(context as android.app.Application).denyPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        AutoBlockerFault.set(context, AutoBlockerFault.ON)
+        AutoBlockerNotice.evaluate(context)
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        AutoBlockerNotice.evaluate(context)
+        assertNotNull("told once it could be shown", posted())
+    }
+
+    @Test fun `the notification id is its own and listed with the others`() {
+        assertTrue(SilentFailureNotifier.ALL_IDS.contains(NOTIF_ID))
+        assertEquals(SilentFailureNotifier.ALL_IDS.size, SilentFailureNotifier.ALL_IDS.toSet().size)
+        assertFalse(listOf(4738, 4739, 4720).contains(NOTIF_ID))
+    }
+
+    @Test fun `what the notice says is kept in the always-on log`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.ON)
+        AutoBlockerNotice.evaluate(context)
+        assertTrue(UsbDebuggingEvents.readForReport(context).orEmpty().contains("Auto Blocker notice shown"))
+    }
+
+    private companion object { const val NOTIF_ID = 4740 }
+}
