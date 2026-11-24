@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.diagnostics
 
+import com.baba.callvault.server.RecorderProcessFilter
+
 /**
  * How many privileged recorder processes are alive, from `ps`.
  *
@@ -25,16 +27,6 @@ package com.baba.callvault.system.diagnostics
  */
 object RecorderProcessReport {
 
-    /**
-     * Command lines that belong to a **privileged** recorder.
-     *
-     * `app_process` is the marker because that is how every privileged host is launched — our daemon,
-     * a scrcpy server, a Shizuku user service — and the app's own process does not use it. Matching
-     * "callvault" instead was tried first and counted the app itself, which reported two recorders on
-     * a perfectly healthy phone: the exact false alarm this section exists to avoid raising.
-     */
-    private val RECORDER_MARKERS = listOf("app_process")
-
     /** One live process, as `ps` reported it. */
     data class Proc(val user: String, val pid: String, val args: String)
 
@@ -47,13 +39,24 @@ object RecorderProcessReport {
     fun parse(psOutput: String): List<Proc> =
         psOutput.lineSequence()
             .map { it.trim() }
-            .filter { line -> RECORDER_MARKERS.any { it in line.lowercase() } }
             .mapNotNull { line ->
                 val parts = line.split(Regex("\\s+"), limit = 3)
                 if (parts.size < 3) null else Proc(parts[0], parts[1], parts[2])
             }
-            .filterNot { it.args.contains("grep", ignoreCase = true) }
+            .filter { isRecorderArgs(it.args) }
             .toList()
+
+    /**
+     * A recorder host is judged by its argv[0] (what `ps` prints first in ARGS), through the same
+     * [RecorderProcessFilter] the daemon's own clearing step uses: `app_process` (our daemon, a scrcpy
+     * server) or `<package>:recorder` (the Shizuku-hosted one, BabApps #417: the old `app_process`
+     * substring match never saw it, so every Shizuku user read "None running"). The app's own process
+     * (`com.baba.callvault`), a launcher shell and a grep that merely mention these are not hosts.
+     */
+    private fun isRecorderArgs(args: String): Boolean {
+        val argv0 = args.trim().substringBefore(' ')
+        return argv0.isNotEmpty() && RecorderProcessFilter.isRecorderHost(argv0)
+    }
 
     /** The section as it appears in the report: the count is the finding, the list is the evidence. */
     fun render(psOutput: String?): String {
