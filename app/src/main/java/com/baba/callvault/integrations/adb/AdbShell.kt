@@ -393,6 +393,17 @@ object AdbShell {
     private val traceGate = TraceGate(now = { SystemClock.elapsedRealtime() })
     private val connectTraceGate = TraceGate(now = { SystemClock.elapsedRealtime() }, maxPerWindow = 10)
     private val readFailures = OnceLog()
+    private val decisionLog = OnChangeLog(now = { SystemClock.elapsedRealtime() })
+    internal fun forgetDecisionLogForTest() = decisionLog.forget()
+
+    /**
+     * An enable / release / disable decision of Wireless debugging with its reason, always in the transport timeline (BabApps #419),
+     * written when the decision at this [site] changes. Never put a network name, serial or address in [text].
+     */
+    internal fun decision(context: Context, site: String, value: String, text: String) {
+        AppLogger.i(TAG, text)
+        if (decisionLog.shouldLog(site, value)) runCatching { TransportTimeline.event(context, text) }
+    }
 
     /** Debug-log [text] and, if the gate admits it, also write it to the always-on timeline. [key] is what makes two lines "the same". */
     private fun trace(context: Context, key: String, text: String, always: Boolean = false, gate: TraceGate = traceGate) {
@@ -604,7 +615,8 @@ object AdbShell {
                 always = true,
             )
         } else {
-            AppLogger.i(TAG, "adbd after revival ($decision): $after")
+            // Said in the timeline too (BabApps #419): what a revival ended with, once per change.
+            decision(context, "revival-after", "$decision|$after", "adbd after revival ($decision) following $reason: $after")
         }
         return decision
     }
@@ -1339,7 +1351,7 @@ object AdbShell {
         // must not enable it even when the "override my Wireless-debugging-off" setting is on.
         if (!wirelessDebuggingEnableAllowed()) {
             lastEnableGate = "NOT_ALLOWED (this path runs because the user turned it off)"
-            AppLogger.i(TAG, "Not switching Wireless debugging on: this path runs because the user turned it off")
+            decision(context, "enable", "NOT_ALLOWED", "Wireless debugging enable decision NOT_ALLOWED: this path runs because the user turned it off, so it never switches it on")
             return false
         }
         // Samsung Auto Blocker turns the switch off again at once (BabApps #418): writing only restarts the fight and wakes adbd's
@@ -1354,23 +1366,32 @@ object AdbShell {
         // user's preference below is deliberately left standing, so the next boot borrows again rather
         // than deciding the switch is now ours. See [LoopbackBorrowPolicy].
         val borrowing = mayBorrowWirelessDebugging(context)
-        val verdict = enableGate(context, prefs, borrowing)
+        val gate = enableGateRead(context, prefs, borrowing)
+        val verdict = gate.verdict
         lastEnableGate = verdict.name
+        // Always on, once per change of decision+inputs (BabApps #419): why the switch was or was not written, with debug logging off.
+        val decisionText = "Wireless debugging enable decision $verdict (${gate.inputs})"
         when (verdict) {
             // Already on means it is the user's, not ours — recorded so nothing later mistakes it for a
             // switch we are entitled to undo (#30).
-            WirelessDebuggingEnable.ALREADY_ON -> return true
-            WirelessDebuggingEnable.NO_GRANT -> return false
+            WirelessDebuggingEnable.ALREADY_ON -> {
+                decision(context, "enable", "$verdict|${gate.inputs}", decisionText)
+                return true
+            }
+            WirelessDebuggingEnable.NO_GRANT -> {
+                decision(context, "enable", "$verdict|${gate.inputs}", decisionText)
+                return false
+            }
             // The framework would put it straight back to 0, and on OxygenOS/One UI the attempt also
             // turned the user's USB debugging on and restarted adbd (#24, #39). See the gate.
             // The user switched it off and has not opted into CallVault overriding that. The notification
             // says recording is paused and offers to turn it back on.
             WirelessDebuggingEnable.RESPECT_USER -> {
-                AppLogger.i(TAG, "Not switching Wireless debugging on: the user turned it off (override setting is off)")
+                decision(context, "enable", "$verdict|${gate.inputs}", "$decisionText: the user turned it off and the override setting is off")
                 return false
             }
             WirelessDebuggingEnable.NO_WIFI -> {
-                AppLogger.i(TAG, "Not switching Wireless debugging on: no Wi-Fi, so Android would refuse it")
+                decision(context, "enable", "$verdict|${gate.inputs}", "$decisionText: no Wi-Fi, so Android would refuse it")
                 return false
             }
             WirelessDebuggingEnable.WRITE -> Unit
@@ -1382,6 +1403,7 @@ object AdbShell {
         // Approved through the recorder, Android switches it on without asking about the network. Otherwise
         // the plain write, which on an untrusted network shows Android's prompt.
         val enabled = approveNetworkViaRecorder(context, prefs, WirelessDebuggingEnable.WRITE) || writeWirelessDebuggingOn(context)
+        decision(context, "enable", "$verdict|${gate.inputs}|$enabled", "$decisionText; write ok=$enabled${if (borrowing) " (borrowed for the loopback listener)" else ""}")
         if (enabled && userRequest.get() == true) WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
         if (enabled) recordOurEnable(context, prefs, borrowing) else lastEnableGate = "WRITE (the write or the recorder's approval failed)"
         return enabled
@@ -1410,19 +1432,34 @@ object AdbShell {
         }
     }
 
+    /** The gate's verdict and the inputs it was given, as words for the always-on line (booleans and enum names only, no network name). */
+    private class GateRead(val verdict: WirelessDebuggingEnable, val inputs: String)
+
     private fun enableGate(context: Context, prefs: AppPreferences, borrowing: Boolean): WirelessDebuggingEnable =
-        WirelessDebuggingEnableGate.decide(
-            // The shell's read where the app's is redacted (BabApps #407): an "off" that is only a hidden read is not an off.
-            alreadyOn = WirelessDebuggingReading.state(context) == WdState.ON,
-            hasGrant = hasWriteSecureSettings(context),
-            wifi = WifiState.of(context),
-            // Where the read can be redacted, an off nothing proves was Android's or ours is treated as the user's.
-            userTurnedOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() ||
-                (!WirelessDebuggingReading.userStateProven(context) && ownCycle.get() != true),
-            enforced = prefs.isWirelessDebuggingEnforced(),
-            userRequested = userRequest.get() == true,
+        enableGateRead(context, prefs, borrowing).verdict
+
+    private fun enableGateRead(context: Context, prefs: AppPreferences, borrowing: Boolean): GateRead {
+        // The shell's read where the app's is redacted (BabApps #407): an "off" that is only a hidden read is not an off.
+        val alreadyOn = WirelessDebuggingReading.state(context) == WdState.ON
+        val hasGrant = hasWriteSecureSettings(context)
+        val wifi = WifiState.of(context)
+        // Where the read can be redacted, an off nothing proves was Android's or ours is treated as the user's.
+        val userTurnedOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() ||
+            (!WirelessDebuggingReading.userStateProven(context) && ownCycle.get() != true)
+        val enforced = prefs.isWirelessDebuggingEnforced()
+        val userRequested = userRequest.get() == true
+        val verdict = WirelessDebuggingEnableGate.decide(
+            alreadyOn = alreadyOn,
+            hasGrant = hasGrant,
+            wifi = wifi,
+            userTurnedOff = userTurnedOff,
+            enforced = enforced,
+            userRequested = userRequested,
             borrowingForLoopback = borrowing,
         )
+        val inputs = "alreadyOn=$alreadyOn grant=$hasGrant wifi=$wifi userTurnedOff=$userTurnedOff enforced=$enforced userRequested=$userRequested borrowing=$borrowing"
+        return GateRead(verdict, inputs)
+    }
 
     internal fun recordOurEnable(context: Context, prefs: AppPreferences, borrowing: Boolean) {
         // A join toggle that was cut short with the switch not ours before it: the switch stays the user's (#30).
@@ -1982,7 +2019,10 @@ object AdbShell {
     fun disableWirelessDebugging(context: Context): Boolean {
         // Only a proven off is "already off": a hidden read goes on to the write, where the learning order protects it.
         if (WirelessDebuggingReading.state(context) == WdState.OFF) return true
-        if (!hasWriteSecureSettings(context)) return false
+        if (!hasWriteSecureSettings(context)) {
+            decision(context, "disable", "NO_GRANT", "Wireless debugging disable decision NO_GRANT: WRITE_SECURE_SETTINGS is not granted, so it stays as it is")
+            return false
+        }
         markOwnWirelessDebuggingWrite(0)
         // On an Android 17 build not yet known, the app's own write goes FIRST: a refusal then changes nothing, where a
         // shell write first would switch it off and only then show that nothing could switch it back on (BabApps #407).
@@ -2002,6 +2042,7 @@ object AdbShell {
         if (!result.written) {
             if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite()
             AppLogger.w(TAG, "Failed to disable Wireless debugging: ${result.outcome} (${result.trail})")
+            decision(context, "disable", "FAILED|${result.outcome}", "Wireless debugging disable decision FAILED: ${result.outcome} (${result.trail})")
             return false
         }
         AppPreferences(context).setWirelessDebuggingEnabledByUs(false)
@@ -2077,22 +2118,25 @@ object AdbShell {
      */
     fun releaseWirelessDebugging(context: Context, reason: String) {
         if (WirelessDebuggingReading.state(context) == WdState.OFF) {
-            AppLogger.d(TAG, "Nothing to release after $reason; Wireless debugging is already off")
+            decision(context, "release", "ALREADY_OFF", "Wireless debugging release decision ALREADY_OFF after $reason: nothing to release")
             return
         }
 
         val plan = wirelessDebuggingPlan(context)
-        when (releaseDecision(context, plan)) {
+        val release = releaseDecision(context, plan)
+        // Always on, once per change of decision (BabApps #419); the reason of the caller rides on the line but is not part of the key.
+        fun said(why: String) = decision(context, "release", "$release|$plan", "Wireless debugging release decision $release after $reason (plan $plan): $why")
+        when (release) {
             WirelessDebuggingRelease.LEAVE_SETTING_ON -> {
-                AppLogger.i(TAG, "Leaving Wireless debugging on after $reason: \"Never turn it off\" is on")
+                said("\"Never turn it off\" is on")
                 return
             }
             WirelessDebuggingRelease.LEAVE_USERS_SWITCH -> {
-                AppLogger.i(TAG, "Leaving Wireless debugging on after $reason: the user switched it on, not us")
+                said("the user switched it on, not us")
                 return
             }
             WirelessDebuggingRelease.KEEP_ONLY_TRANSPORT -> {
-                AppLogger.i(TAG, "Keeping Wireless debugging on after $reason: it is adbd's only transport")
+                said("it is adbd's only transport")
                 return
             }
             WirelessDebuggingRelease.KEEP_CANNOT_RESTORE -> {
@@ -2102,9 +2146,9 @@ object AdbShell {
             WirelessDebuggingRelease.SWITCH_OFF -> Unit
         }
         if (disableWirelessDebugging(context)) {
-            AppLogger.i(TAG, "Wireless debugging disabled after $reason ($plan)")
+            decision(context, "release", "$release|$plan|off", "Wireless debugging release decision $release after $reason (plan $plan): switched off")
         } else {
-            AppLogger.w(TAG, "Could not disable Wireless debugging after $reason (no grant, a call in progress, or no way to write it; see the setting write line)")
+            decision(context, "release", "$release|$plan|failed", "Wireless debugging release decision $release after $reason (plan $plan): could not switch it off (no grant, a call in progress, or no way to write it; see the setting write line)")
         }
     }
 
