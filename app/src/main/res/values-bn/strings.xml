@@ -1054,8 +1054,9 @@
     <string name="notif_wd_cycle_title">ওয়্যারলেস ডিবাগিং বন্ধ করে আবার চালু করুন</string>
     <string name="notif_wd_cycle_text">রেকর্ডিং আটকে আছে। Android-এর এই সংস্করণ আর CallVault-কে এটি পুনরায় চালু করতে দেয় না। সেটিং খুলতে ট্যাপ করুন, বন্ধ করুন, তারপর আবার চালু করুন।</string>
     <string name="notif_autoblocker_title">Samsung Auto Blocker চালু আছে</string>
-    <string name="notif_autoblocker_text">Samsung Auto Blocker চালু আছে। এটি USB ডিবাগিং ও ওয়্যারলেস ডিবাগিং বন্ধ করে দেয়, যা কল রেকর্ড করতে CallVault-এর দরকার। সেটিংস › নিরাপত্তা ও গোপনীয়তা › Auto Blocker থেকে এটি বন্ধ করুন। নতুন Samsung ফোনে ৩০ মিনিট পর এটি নিজে থেকেই আবার চালু হয়ে যায়।</string>
-    <string name="notif_autoblocker_maybe_text">CallVault USB ডিবাগিং ও ওয়্যারলেস ডিবাগিং চালু রাখতে পারছে না। এই Samsung ফোনে Auto Blocker আছে, যা সেগুলো বন্ধ করে দেয়। সেটিংস › নিরাপত্তা ও গোপনীয়তা › Auto Blocker থেকে এটি বন্ধ করুন। নতুন Samsung ফোনে ৩০ মিনিট পর এটি নিজে থেকেই আবার চালু হয়ে যায়।</string>
+    <string name="notif_autoblocker_maybe_title">Samsung Auto Blocker হয়তো CallVault আটকে দিচ্ছে</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker চালু আছে। এটি USB ডিবাগিং ও ওয়্যারলেস ডিবাগিং বন্ধ করে দেয়, যা কল রেকর্ড করতে CallVault-এর দরকার। সেটিংস › নিরাপত্তা ও গোপনীয়তা › Auto Blocker থেকে এটি বন্ধ করুন। নতুন Samsung ফোনে \"স্বয়ংক্রিয়ভাবে চালু করুন\"-ও বন্ধ না করলে ৩০ মিনিট পর এটি নিজে থেকেই আবার চালু হয়ে যায়। এরপরও ওয়্যারলেস ডিবাগিং বন্ধ থাকলে ডেভেলপার অপশন থেকে সেটি চালু করুন।</string>
+    <string name="notif_autoblocker_maybe_text">CallVault USB ডিবাগিং ও ওয়্যারলেস ডিবাগিং চালু রাখতে পারছে না। এই Samsung ফোনে Auto Blocker আছে, যা হয়তো সেগুলো বন্ধ করে দিচ্ছে। সেটিংস › নিরাপত্তা ও গোপনীয়তা › Auto Blocker দেখে এটি বন্ধ করুন। \"স্বয়ংক্রিয়ভাবে চালু করুন\" চালু থাকলে সেটিও বন্ধ করুন, নইলে ৩০ মিনিট পর এটি নিজে থেকেই আবার চালু হয়ে যাবে। এরপরও ওয়্যারলেস ডিবাগিং বন্ধ থাকলে ডেভেলপার অপশন থেকে সেটি চালু করুন।</string>
     <string name="notif_autoblocker_action">Auto Blocker খুলুন</string>
     <string name="settings_usb_debugging_call">পরিবর্তন হয়নি: একটি কল চলছে। কল শেষ হলে আবার চেষ্টা করুন।</string>
     <string name="settings_usb_debugging_unknown">পরিবর্তন নিশ্চিত করা যায়নি। ডেভেলপার অপশনে USB ডিবাগিং দেখে নিন।</string>

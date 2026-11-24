@@ -1077,8 +1077,9 @@
     <string name="notif_wd_cycle_title">أوقف التصحيح اللاسلكي ثم شغّله مجدداً</string>
     <string name="notif_wd_cycle_text">التسجيل عالق. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بإعادة تشغيله. اضغط لفتح الإعداد وأوقفه ثم شغّله مجدداً.</string>
     <string name="notif_autoblocker_title">ميزة Samsung Auto Blocker قيد التشغيل</string>
-    <string name="notif_autoblocker_text">ميزة Samsung Auto Blocker قيد التشغيل. وهي توقف تصحيح USB والتصحيح اللاسلكي اللذين يحتاج إليهما CallVault لتسجيل المكالمات. أوقفها من الإعدادات › الأمان والخصوصية › Auto Blocker. في هواتف Samsung الأحدث تعمل من تلقاء نفسها مجدداً بعد 30 دقيقة.</string>
-    <string name="notif_autoblocker_maybe_text">لا يستطيع CallVault إبقاء تصحيح USB والتصحيح اللاسلكي قيد التشغيل. يحتوي هاتف Samsung هذا على Auto Blocker الذي يوقفهما. أوقفه من الإعدادات › الأمان والخصوصية › Auto Blocker. في هواتف Samsung الأحدث تعمل من تلقاء نفسها مجدداً بعد 30 دقيقة.</string>
+    <string name="notif_autoblocker_maybe_title">ربما تحظر ميزة Samsung Auto Blocker تطبيق CallVault</string>
+    <string name="notif_autoblocker_text">ميزة Samsung Auto Blocker قيد التشغيل. وهي توقف تصحيح USB والتصحيح اللاسلكي اللذين يحتاج إليهما CallVault لتسجيل المكالمات. أوقفها من الإعدادات › الأمان والخصوصية › Auto Blocker. في هواتف Samsung الأحدث تعمل من تلقاء نفسها مجدداً بعد 30 دقيقة ما لم يكن «التشغيل التلقائي» متوقفاً أيضاً. وبعد ذلك، إذا بقي التصحيح اللاسلكي متوقفاً، فشغّله من خيارات المطور.</string>
+    <string name="notif_autoblocker_maybe_text">لا يستطيع CallVault إبقاء تصحيح USB والتصحيح اللاسلكي قيد التشغيل. يحتوي هاتف Samsung هذا على Auto Blocker وربما يوقفهما. تحقق من الإعدادات › الأمان والخصوصية › Auto Blocker وأوقفه. إذا كان «التشغيل التلقائي» قيد التشغيل فأوقفه أيضاً وإلا فسيعمل من تلقاء نفسه بعد 30 دقيقة. وبعد ذلك، إذا بقي التصحيح اللاسلكي متوقفاً، فشغّله من خيارات المطور.</string>
     <string name="notif_autoblocker_action">فتح Auto Blocker</string>
     <string name="settings_usb_debugging_call">لم يتم التغيير: توجد مكالمة جارية. حاول مرة أخرى بعد انتهائها.</string>
     <string name="settings_usb_debugging_unknown">تعذّر تأكيد التغيير. تحقّق من تصحيح USB في خيارات المطور.</string>

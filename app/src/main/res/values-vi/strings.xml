@@ -1033,8 +1033,9 @@
     <string name="notif_wd_cycle_title">Hãy tắt rồi bật lại Gỡ lỗi không dây</string>
     <string name="notif_wd_cycle_text">Việc ghi âm bị kẹt. Phiên bản Android này không còn cho phép CallVault khởi động lại nó. Hãy chạm để mở cài đặt, tắt rồi bật lại.</string>
     <string name="notif_autoblocker_title">Samsung Auto Blocker đang bật</string>
-    <string name="notif_autoblocker_text">Samsung Auto Blocker đang bật. Nó tắt Gỡ lỗi USB và Gỡ lỗi không dây, là những thứ CallVault cần để ghi âm cuộc gọi. Hãy tắt nó trong Cài đặt › Bảo mật và quyền riêng tư › Auto Blocker. Trên điện thoại Samsung đời mới, nó tự bật lại sau 30 phút.</string>
-    <string name="notif_autoblocker_maybe_text">CallVault không thể giữ Gỡ lỗi USB và Gỡ lỗi không dây ở trạng thái bật. Điện thoại Samsung này có Auto Blocker, tính năng sẽ tắt chúng. Hãy tắt nó trong Cài đặt › Bảo mật và quyền riêng tư › Auto Blocker. Trên điện thoại Samsung đời mới, nó tự bật lại sau 30 phút.</string>
+    <string name="notif_autoblocker_maybe_title">Samsung Auto Blocker có thể đang chặn CallVault</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker đang bật. Nó tắt Gỡ lỗi USB và Gỡ lỗi không dây, là những thứ CallVault cần để ghi âm cuộc gọi. Hãy tắt nó trong Cài đặt › Bảo mật và quyền riêng tư › Auto Blocker. Trên điện thoại Samsung đời mới, nó tự bật lại sau 30 phút trừ khi \"Tự động bật\" cũng được tắt. Sau đó, nếu Gỡ lỗi không dây vẫn tắt, hãy bật nó trong Tùy chọn nhà phát triển.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault không thể giữ Gỡ lỗi USB và Gỡ lỗi không dây ở trạng thái bật. Điện thoại Samsung này có Auto Blocker, có thể đang tắt chúng. Hãy kiểm tra Cài đặt › Bảo mật và quyền riêng tư › Auto Blocker và tắt nó. Nếu \"Tự động bật\" đang bật, hãy tắt luôn, nếu không nó tự bật lại sau 30 phút. Sau đó, nếu Gỡ lỗi không dây vẫn tắt, hãy bật nó trong Tùy chọn nhà phát triển.</string>
     <string name="notif_autoblocker_action">Mở Auto Blocker</string>
     <string name="settings_usb_debugging_call">Chưa thay đổi: đang có cuộc gọi. Hãy thử lại sau cuộc gọi.</string>
     <string name="settings_usb_debugging_unknown">Không xác nhận được thay đổi. Hãy kiểm tra Gỡ lỗi USB trong Tùy chọn nhà phát triển.</string>
