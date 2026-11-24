@@ -59,6 +59,8 @@ class A17WriteBlockWiringTest {
         AdbSettingsFault.set(context, true)
         AdbSettingsWriter.forgetLogThinningForTest()
         BoundedCall.forgetForTest()
+        AdbShell.forgetKeepSaidForTest()
+        AdbShell.forgetFirstOwnOnWriteForTest()
         AdbShell.unmarkOwnWirelessDebuggingWrite() // marks are process-wide: an earlier test's write must not look recent
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
         shadowOf(context as android.app.Application).grantPermissions(
@@ -741,5 +743,53 @@ class A17WriteBlockWiringTest {
         PrefsAppWriteLatch(context).markBlocked("test")
         AdbShell.disableWirelessDebugging(context)
         assertFalse(AdbShell.didWeJustSetWirelessDebugging(enabled = false))
+    }
+
+    @Test
+    fun `A17_FORGET also forgets the learnt hidden-switch mark and its proof`() {
+        WirelessDebuggingReading.markRedacted(context)
+        WirelessDebuggingReading.recordOff(context, nonUser = true)
+        AdbWriteBlockStoreForDebug.forget(context)
+        assertFalse(WirelessDebuggingReading.isRedactedBuild(context))
+        AdbSettingsFault.set(context, false)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        assertTrue("the read is trusted again, so no proof is needed", WirelessDebuggingReading.userStateProven(context))
+    }
+
+    @Test
+    fun `learning that the build hides the switch is said once even when two threads learn at the same moment`() {
+        AdbSettingsFault.set(context, false)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        recorderUp()
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } returns "1"
+        assertTrue(WirelessDebuggingReading.markRedacted(context, "fp-x"))
+        assertFalse("the second learner says nothing", WirelessDebuggingReading.markRedacted(context, "fp-x"))
+        AdbWriteBlockStoreForDebug.forget(context)
+        val go = java.util.concurrent.CountDownLatch(1)
+        val threads = (0 until 4).map { Thread { go.await(); WirelessDebuggingReading.learnRedaction(context) } }
+        threads.forEach { it.start() }; go.countDown(); threads.forEach { it.join() }
+        assertEquals(1, Regex("hides Wireless debugging from the app").findAll(events()).count())
+    }
+
+    @Test
+    fun `a keep decision reached twice within moments is logged once`() {
+        weTurnedItOn()
+        PrefsAppWriteLatch(context).markBlocked("test")
+        AdbShell.disableWirelessDebugging(context)
+        AdbShell.disableWirelessDebugging(context)
+        assertEquals(1, Regex("kept ON").findAll(events()).count())
+    }
+
+    @Test
+    fun `the report after a reboot carries a note when CallVault switched it on before the report`() {
+        AdbShell.forgetFirstOwnOnWriteForTest()
+        ShutdownWdRecord.save(context, ShutdownWdRecord(bootCount = 1, atMs = 1_000L, before = 1, decision = "LEAVE_ALREADY_ON", after = null))
+        val untouched = ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })!!
+        assertTrue(untouched, !untouched.contains("CallVault switched it on at") && untouched.contains("no write"))
+        ShutdownWdRecord.save(context, ShutdownWdRecord(bootCount = 1, atMs = 1_000L, before = 1, decision = "LEAVE_ALREADY_ON", after = null))
+        AdbShell.markOwnWirelessDebuggingWrite(1) // the keep-alive's first enable after boot
+        val touched = ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })!!
+        assertTrue(touched, touched.contains("CallVault switched it on at"))
+        AdbShell.forgetFirstOwnOnWriteForTest()
     }
 }

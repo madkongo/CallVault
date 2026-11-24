@@ -1891,7 +1891,19 @@ object AdbShell {
     /** Our own recent writes of the switch, one per value; see [OwnWriteMarks] for why there are two. */
     private val ownWdWrites = OwnWriteMarks(clock = { android.os.SystemClock.elapsedRealtime() })
 
+    private val firstOwnOnWriteAtMs = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** When CallVault first marked a switch-on write in this process (a process lives from the boot at most), wall clock; null if none. */
+    internal fun firstOwnOnWriteAtMs(): Long? = firstOwnOnWriteAtMs.get().takeIf { it != 0L }
+
+    internal fun forgetFirstOwnOnWriteForTest() = firstOwnOnWriteAtMs.set(0L)
+
+    private fun noteOwnOnWrite(value: Int) {
+        if (value == 1) firstOwnOnWriteAtMs.compareAndSet(0L, System.currentTimeMillis())
+    }
+
     internal fun markOwnWirelessDebuggingWrite(value: Int) {
+        noteOwnOnWrite(value)
         ownWdWrites.mark(value)
         // A new Wireless-debugging session means a new adbd port: a failed port search no longer holds.
         ConnectPortFinder.onWirelessDebuggingChanged()
@@ -1899,6 +1911,7 @@ object AdbShell {
 
     /** Marked before a write that may fail or take long; [confirmOwnWirelessDebuggingWrite] once it returned WRITTEN, [unmarkOwnWirelessDebuggingWrite] if not. */
     internal fun markOwnWirelessDebuggingWritePending(value: Int) {
+        noteOwnOnWrite(value)
         ownWdWrites.markPending(value)
         ConnectPortFinder.onWirelessDebuggingChanged()
     }
@@ -1984,7 +1997,19 @@ object AdbShell {
      * recorder is gone. A switch the user turned off stays off; this is only about our own switch-off. Logged in the
      * always-on timeline, and the user is told once per build.
      */
+    private val lastKeepSaidAtMs = java.util.concurrent.atomic.AtomicLong(0L)
+    private const val KEEP_SAID_QUIET_MS = 10_000L
+
+    internal fun forgetKeepSaidForTest() = lastKeepSaidAtMs.set(0L)
+
     private fun keepBecauseNothingCouldSwitchItOn(context: Context, why: String) {
+        // The same keep decision reached twice within moments (a refused switch-off and the release that asked for it) is said once.
+        val now = android.os.SystemClock.elapsedRealtime()
+        val previous = lastKeepSaidAtMs.getAndSet(now)
+        if (previous != 0L && now - previous < KEEP_SAID_QUIET_MS) {
+            AdbWriteBlockNotice.tellOnce(context)
+            return
+        }
         val line = "Wireless debugging kept ON (decision ${WirelessDebuggingRelease.KEEP_CANNOT_RESTORE}): $why; this build of Android " +
             "refuses the app's own write and no second way back is armed, so once it is off nothing could switch it on again"
         AppLogger.i(TAG, line)

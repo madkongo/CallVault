@@ -76,8 +76,18 @@ object WirelessDebuggingReading {
     fun isRedactedBuild(context: Context, fingerprint: String = Build.FINGERPRINT): Boolean =
         prefs(context).getString(KEY_REDACTED_FP, null) == fingerprint
 
-    fun markRedacted(context: Context, fingerprint: String = Build.FINGERPRINT) {
+    private val learnLock = Any()
+
+    /** Remembers the build as hiding the switch. True only for the call that learnt it: two threads learning at once say it once. */
+    fun markRedacted(context: Context, fingerprint: String = Build.FINGERPRINT): Boolean = synchronized(learnLock) {
+        if (isRedactedBuild(context, fingerprint)) return false
         prefs(context).edit().putString(KEY_REDACTED_FP, fingerprint).commit()
+        true
+    }
+
+    /** Debug receiver only (A17_FORGET): forgets the learnt "this build hides the switch" and the proof that rests on it, so a run starts from unknown. */
+    internal fun forgetLearntForDebug(context: Context) {
+        prefs(context).edit().remove(KEY_REDACTED_FP).remove(KEY_NON_USER_OFF).remove(KEY_PROOF_BOOT).commit()
     }
 
     /** True when the app's read cannot be trusted as an "off": a debug fault, an absent key, or a build learnt as redacting. */
@@ -89,7 +99,7 @@ object WirelessDebuggingReading {
         if (isRedactedBuild(context)) return
         val shell = (AdbSettingsWriter.readShell(WD_DUMP) as? ShellRead.Value)?.value ?: return
         if (disagreesAsRedacted(appRaw(context), shell)) {
-            markRedacted(context)
+            if (!markRedacted(context)) return // another thread learnt it a moment ago and said so
             val line = "this build of Android hides Wireless debugging from the app (the shell reads $shell, the app reads ${appRaw(context)}); " +
                 "remembered for build ${Build.FINGERPRINT}; automatic switch-ons now need proof that the last off was not the user's"
             AppLogger.i(TAG, line)
