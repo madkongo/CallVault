@@ -145,10 +145,10 @@ object AdbSettingsWriter {
     private const val REPEAT_QUIET_MS = 10 * 60 * 1000L
 
     /** The app's own ADB shell connection as a way to write; replaced in unit tests, where no connection can exist. */
-    @Volatile internal var appShellRoute: (Context, String, String) -> Boolean = ::viaOwnAdbShell
+    @Volatile internal var appShellRoute: ((Context, String, String) -> Boolean)? = null
 
-    /** Set by [viaOwnAdbShell]: the shell found the setting already at the value and wrote nothing. Calls are one in flight (BoundedCall). */
-    @Volatile private var shellFoundSame = false
+    /** What the app's shell route answered: nothing written, written, or found the value already there and wrote nothing. */
+    private enum class ShellWriteAnswer { FAILED, DONE, SAME }
 
     private val lastSaid = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
@@ -159,9 +159,15 @@ object AdbSettingsWriter {
     /**
      * Writes [key] = [value] as the plan says and logs the outcome in the always-on timeline. Blocking (a binder call and
      * possibly a shell round trip): never on the main thread.
+     *
+     * Worst case of one call (BabApps #411): the trusted read before the write (the recorder's dump, 3 s, plus up to 2 s waiting
+     * for a read already in flight), then the recorder's own read before its put (2 s), then the put (up to 12 s). About 19 s
+     * with a hung recorder; a healthy one answers each step in milliseconds. A read that gets no answer never skips the write.
      */
     fun write(context: Context, key: String, value: String, plan: WritePlan = WritePlan.SHELL_FIRST): SettingWriteResult {
         val app = context.applicationContext
+        // Never on the main thread (BabApps #411 review): the read before the write waits on the recorder. Said, not thrown.
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) say(app, "setting write $key=$value was called on the main thread; it may block")
         val latch = PrefsAppWriteLatch(app)
         var firstRefusal = false
         val seen = object : AppWriteLatch by latch {
@@ -302,10 +308,12 @@ object AdbSettingsWriter {
         @Volatile var shellSame = false
 
         override fun viaAppShell(key: String, value: String): Boolean {
-            shellFoundSame = false
-            val ok = appShellRoute(context, key, value)
-            shellSame = ok && shellFoundSame
-            return ok
+            // The answer travels as the value of the bounded call itself: nothing shared that a late, timed-out call could tag.
+            val seam = appShellRoute
+            val answer = if (seam != null) (if (seam(context, key, value)) ShellWriteAnswer.DONE else ShellWriteAnswer.FAILED)
+            else viaOwnAdbShell(context, key, value)
+            shellSame = answer == ShellWriteAnswer.SAME
+            return answer != ShellWriteAnswer.FAILED
         }
 
         override fun trustedCurrentValue(key: String): Int? = trustedRead(context, key)
@@ -322,9 +330,9 @@ object AdbSettingsWriter {
      * The app's own ADB connection, if one is open right now: `settings put global`, as the shell. Never opens a connection
      * (that is what switches Wireless debugging on). Bounded and one in flight; the stream is closed whichever way it ends.
      */
-    private fun viaOwnAdbShell(context: Context, key: String, value: String): Boolean {
-        if (DebuggingSettingWrite.refusal(key, value) != null) return false
-        val done = BoundedCall.runWithResource<AdbStream, Boolean>(
+    private fun viaOwnAdbShell(context: Context, key: String, value: String): ShellWriteAnswer {
+        if (DebuggingSettingWrite.refusal(key, value) != null) return ShellWriteAnswer.FAILED
+        val done = BoundedCall.runWithResource<AdbStream, ShellWriteAnswer>(
             name = "cv-adb-setting-write",
             capMs = SHELL_CAP_MS,
             // "No connection open" is the ordinary answer, not news: only real failures reach the always-on file.
@@ -340,11 +348,15 @@ object AdbSettingsWriter {
             },
             use = { stream ->
                 val sink = StringBuffer()
-                ShellOutputRead.readInto(stream.openInputStream(), sink) { text -> text.contains(SHELL_DONE) || text.contains(SHELL_SAME) }
-                    .also { shellFoundSame = sink.contains(SHELL_SAME) }
+                val finished = ShellOutputRead.readInto(stream.openInputStream(), sink) { text -> text.contains(SHELL_DONE) || text.contains(SHELL_SAME) }
+                when {
+                    !finished -> ShellWriteAnswer.FAILED
+                    sink.contains(SHELL_SAME) -> ShellWriteAnswer.SAME
+                    else -> ShellWriteAnswer.DONE
+                }
             },
         )
-        return (done as? BoundedResult.Done)?.value == true
+        return (done as? BoundedResult.Done)?.value ?: ShellWriteAnswer.FAILED
     }
 
     private class NoAdbConnection : RuntimeException("no ADB connection is open")

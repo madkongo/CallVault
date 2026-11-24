@@ -144,4 +144,42 @@ class AdbWriteReadBeforeWriteTest {
         assertEquals(ShutdownWdDecision.LEAVE_ALREADY_ON, ShutdownWdHook.run(context))
         assertTrue(recorderWrites.isEmpty())
     }
+
+    private fun onWifi() {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = org.robolectric.shadow.api.Shadow.newInstanceOf(android.net.NetworkCapabilities::class.java)
+        shadowOf(caps).addTransportType(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+        shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, caps)
+    }
+
+    @Test
+    fun `enableWirelessDebugging over a switch that is already on is a success, drops its mark and claims nothing`() {
+        onWifi()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        AppPreferences(context).setWirelessDebuggingEnabledByUs(false)
+        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        recorderUp()
+        shellReads = mapOf("adb_wifi_enabled" to "0")
+        // The switch came on between the gate's look and the write: the recorder finds it already on.
+        every { recorder.setDebuggingSetting(any(), any()) } returns "already: adb_wifi_enabled is already 1; nothing written"
+        assertTrue("already on is a success for the caller", AdbShell.enableWirelessDebugging(context))
+        assertFalse("no mark left behind: a user off arriving next must not look like ours", AdbShell.didWeJustSetWirelessDebugging(enabled = true))
+        assertFalse(AppPreferences(context).wasWirelessDebuggingEnabledByUs())
+    }
+
+    @Test
+    fun `the revival cycle's on half over a switch that is already on succeeds without claiming it`() {
+        onWifi()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        AppPreferences(context).setWirelessDebuggingEnabledByUs(false)
+        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        recorderUp()
+        shellReads = mapOf("adb_wifi_enabled" to "0")
+        every { recorder.setDebuggingSetting(any(), any()) } returns "already: adb_wifi_enabled is already 1; nothing written"
+        val cycle = AdbShell.runWdCycle(context, offWaitMs = 0)
+        assertTrue(cycle.proceed)
+        assertTrue("the on half did not fail", cycle.enabledOk)
+        assertFalse(AppPreferences(context).wasWirelessDebuggingEnabledByUs())
+        assertFalse(AdbShell.didWeJustSetWirelessDebugging(enabled = true))
+    }
 }

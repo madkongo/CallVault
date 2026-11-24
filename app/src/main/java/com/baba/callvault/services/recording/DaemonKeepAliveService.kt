@@ -1159,7 +1159,11 @@ class DaemonKeepAliveService : Service() {
         if (!usesAdb() || wdWatch.stopped) return
         WirelessDebuggingReading.onWatchersRegistered(applicationContext)
         WirelessDebuggingReading.learnRedaction(applicationContext)
-        when (WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)) {
+        val first = WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)
+        // The first look after a boot (BabApps #408): needs no recorder where the app's own read can be trusted.
+        runCatching { ShutdownWdHook.firstLookAfterBoot(applicationContext, first) }
+            .onFailure { AppLogger.w(TAG, "Could not take the first look after the boot: ${it.message}") }
+        when (first) {
             // On: the next off will be seen as one. Off: seen, but nothing says whose it was, so no proof.
             WdState.ON -> { lastSeenWirelessDebuggingOn = true; lastWirelessDebuggingOnAtMs = SystemClock.elapsedRealtime() }
             WdState.OFF -> lastSeenWirelessDebuggingOn = false

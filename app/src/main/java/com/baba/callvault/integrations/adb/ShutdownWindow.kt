@@ -30,7 +30,11 @@ object ShutdownWindow {
     @Volatile private var openedAtMs = NOT_OPEN
     private const val NOT_OPEN = Long.MIN_VALUE
 
-    /** Marks the window open now. Durable (commit): ShutdownThread kills the process soon after the broadcast. */
+    /**
+     * Marks the window open now. Durable (commit), and deliberately on the main thread (the receiver's): the file is tiny and
+     * ShutdownThread kills the process soon after the broadcast, so a write handed to another thread could be lost, and the
+     * window would then be missing exactly when it is needed. The in-memory copy is set first, so the observer sees it at once.
+     */
     fun open(context: Context, nowMs: Long = SystemClock.elapsedRealtime()) {
         openedAtMs = nowMs
         AdbWriteBlockStore.prefs(context).edit().putInt(KEY_BOOT, bootCount(context)).putLong(KEY_AT, nowMs).commit()

@@ -42,6 +42,14 @@ enum class WdState {
  */
 object WirelessDebuggingReading {
 
+    /**
+     * How long the proof taken from the first look after boot (BabApps #408) stands. A boot to the first successful switch-on
+     * normally takes seconds to a minute; Wi-Fi may come up later. Every change the observer sees replaces the proof and a
+     * watch gap drops it, so this limit only covers what nothing watched: 30 minutes is long enough for a slow Wi-Fi, short
+     * enough that an unseen change an hour later is not read as the shutdown's.
+     */
+    const val SHUTDOWN_PROOF_MAX_MS = 30 * 60 * 1000L
+
     private const val TAG = "CV:WdReading"
     private const val SETTING = "adb_wifi_enabled"
     private const val WD_DUMP = "setting_adb_wifi_enabled"
@@ -49,6 +57,9 @@ object WirelessDebuggingReading {
     private const val KEY_PROOF_BOOT = "wd_off_non_user_boot"
     private const val KEY_REDACTED_FP = "redacted_fingerprint"
     private const val KEY_SHUTDOWN_PROOF_BOOT = "wd_off_shutdown_proof_boot"
+    private const val KEY_WATCH_BOOT = "wd_watch_boot"
+    private const val KEY_GAP_BOOT = "wd_watch_gap_boot"
+    private const val KEY_LOOK_BOOT = "wd_first_look_boot"
     private const val KEY_SHUTDOWN_PROOF_AT = "wd_off_shutdown_proof_at"
     private const val KEY_WATCHING = "wd_watching"
 
@@ -139,7 +150,8 @@ object WirelessDebuggingReading {
         val boot = bootCount(context)
         return (p.getBoolean(KEY_NON_USER_OFF, false) && p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) == boot) ||
             (p.getInt(KEY_SHUTDOWN_PROOF_BOOT, Int.MIN_VALUE) == boot &&
-                android.os.SystemClock.elapsedRealtime() >= p.getLong(KEY_SHUTDOWN_PROOF_AT, Long.MAX_VALUE)) // the clock restarts at boot
+                // the clock restarts at boot, so an older record cannot be in the future; and it is not older than the limit
+                android.os.SystemClock.elapsedRealtime() - p.getLong(KEY_SHUTDOWN_PROOF_AT, Long.MIN_VALUE / 2) in 0..SHUTDOWN_PROOF_MAX_MS)
     }
 
     /**
@@ -152,8 +164,29 @@ object WirelessDebuggingReading {
             .putLong(KEY_SHUTDOWN_PROOF_AT, android.os.SystemClock.elapsedRealtime()).commit()
     }
 
+    /**
+     * The first look after a boot may take a proof only if nothing was seen to happen to the switch since boot: the watch has
+     * run in this boot, did not lose time (a gap), and no off or change has been recorded. Otherwise the user may have acted
+     * unseen (BabApps #408 review).
+     */
+    fun shutdownProofAllowed(context: Context): Boolean {
+        val p = prefs(context)
+        val boot = bootCount(context)
+        return p.getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == boot && p.getInt(KEY_GAP_BOOT, Int.MIN_VALUE) != boot &&
+            p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) != boot
+    }
+
+    fun watchStartedThisBoot(context: Context): Boolean = prefs(context).getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == bootCount(context)
+
+    /** True when the first look after this boot has already decided. Written with commit(): a second look must not undo it. */
+    fun firstLookDone(context: Context): Boolean = prefs(context).getInt(KEY_LOOK_BOOT, Int.MIN_VALUE) == bootCount(context)
+
+    fun markFirstLookDone(context: Context) {
+        prefs(context).edit().putInt(KEY_LOOK_BOOT, bootCount(context)).commit()
+    }
+
     internal fun forgetShutdownProofForDebug(context: Context) {
-        prefs(context).edit().remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
+        prefs(context).edit().remove(KEY_SHUTDOWN_PROOF_BOOT).remove(KEY_LOOK_BOOT).remove(KEY_GAP_BOOT).remove(KEY_WATCH_BOOT).commit()
     }
 
     /** Written with commit() (it decides whether a switch may be turned on after a process kill): off the main thread. */
@@ -169,7 +202,13 @@ object WirelessDebuggingReading {
     fun onWatchersRegistered(context: Context): Boolean {
         val p = prefs(context)
         val gap = p.getBoolean(KEY_WATCHING, false)
-        p.edit().putBoolean(KEY_WATCHING, true).putBoolean(KEY_NON_USER_OFF, false).commit()
+        val boot = bootCount(context)
+        // A "watching" flag left over from before a reboot is no gap in this boot; one from this boot is: time went unwatched.
+        val gapThisBoot = gap && p.getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == boot
+        val edit = p.edit().putBoolean(KEY_WATCHING, true).putBoolean(KEY_NON_USER_OFF, false).putInt(KEY_WATCH_BOOT, boot)
+        // A proof taken before an unwatched stretch cannot vouch for it.
+        if (gapThisBoot) edit.putInt(KEY_GAP_BOOT, boot).remove(KEY_SHUTDOWN_PROOF_BOOT)
+        edit.commit()
         if (gap) JoinToggleMarker(context).noteWatchGap() // changes in the gap were not seen
         if (gap) {
             val line = "Wireless debugging watch: the earlier watch ended without a stop (the process died); changes in the gap were not seen, so no off is proven to be Android's"

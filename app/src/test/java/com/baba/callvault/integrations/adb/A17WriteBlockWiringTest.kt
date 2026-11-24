@@ -392,6 +392,7 @@ class A17WriteBlockWiringTest {
         ShutdownWdHook.run(context)
         assertNull(ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })) // same boot: nothing to say yet
         Settings.Global.putInt(cr, "boot_count", 6)
+        WirelessDebuggingReading.onWatchersRegistered(context) // the record is kept until the watch has started (BabApps #408)
         val line = ShutdownWdHook.reportAfterBoot(context, readWd = { 0 })
         assertNotNull(line)
         assertTrue(events(), events().contains("after the reboot") && events().contains("now=0"))

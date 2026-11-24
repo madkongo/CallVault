@@ -24,6 +24,13 @@ enum class NetworkApproval {
     UNSUPPORTED,
 
     FAILED,
+
+    /**
+     * Wireless debugging already reads on, so the call was not made: `allowWirelessDebugging` writes `adb_wifi_enabled=1`, and a
+     * rewrite of the value it holds restarts adbd on Samsung (BabApps #411). Not an approval: the caller goes on to its own
+     * guarded write, which reports "already on" without claiming the switch.
+     */
+    ALREADY_ON,
 }
 
 /** The network Android's "Allow wireless debugging on this network?" prompt asks about. */
@@ -69,6 +76,9 @@ object WirelessDebuggingApproval {
     private const val BSSID_LENGTH = 17
     private const val WD_SETTING = "adb_wifi_enabled"
     private const val TIMEOUT_MS = 10_000L
+
+    /** `settings get global`: a read of one value, far shorter than the 10 s a `settings put` may take. */
+    private const val READ_TIMEOUT_MS = 2_000L
     private const val READER_GRACE_MS = 1_000L
 
     /**
@@ -89,6 +99,11 @@ object WirelessDebuggingApproval {
      *   False approves this visit only.
      */
     fun approveCurrentNetwork(alwaysAllow: Boolean): NetworkApproval {
+        // Read before write (BabApps #411): the call below switches Wireless debugging on as a side effect.
+        if (getGlobalSetting(WD_SETTING, READ_TIMEOUT_MS) == "1") {
+            AppLogger.i(TAG, "Wireless debugging already reads on; not calling allowWirelessDebugging (it would rewrite the switch)")
+            return NetworkApproval.ALREADY_ON
+        }
         val identity = currentIdentity()
         if (identity == null) {
             AppLogger.i(TAG, "No Wi-Fi network to approve")
@@ -211,11 +226,21 @@ object WirelessDebuggingApproval {
     }
 
     /** `settings get global [key]` as the shell, trimmed, or null when it could not run. For read-before-write only. */
-    fun getGlobalSetting(key: String): String? = runCommand(SETTINGS, "get", "global", key)?.trim()
+    fun getGlobalSetting(key: String): String? = getGlobalSetting(key, READ_TIMEOUT_MS)
 
-    /** Writes Wireless debugging off, as shell. True when the command ran cleanly. Not written when it already reads 0 (BabApps #411). */
+    /** A short bound: this read sits in front of a write the caller already waits for (worst case per app write: see AdbSettingsWriter). */
+    fun getGlobalSetting(key: String, timeoutMs: Long): String? = runCommandWithTimeout(arrayOf(SETTINGS, "get", "global", key), timeoutMs)?.trim()
+
+    /**
+     * Writes Wireless debugging off, as shell. True when Wireless debugging is off afterwards: the command ran cleanly, OR it
+     * already read 0 and nothing was written (BabApps #411). The callers' "..._RESTORED_OFF" outcomes therefore also cover the
+     * second case; it is told apart in the log line below.
+     */
     fun writeWirelessDebuggingOff(): Boolean {
-        if (getGlobalSetting(WD_SETTING) == "0") return true
+        if (getGlobalSetting(WD_SETTING) == "0") {
+            AppLogger.i(TAG, "'$WD_SETTING' already reads 0: nothing written; counted as restored off")
+            return true
+        }
         val run = execute(arrayOf(SETTINGS, "put", "global", WD_SETTING, "0"), TIMEOUT_MS)
         val ok = run != null && run.first == 0 && run.second.isBlank()
         if (!ok) AppLogger.w(TAG, "'settings put global $WD_SETTING 0' did not succeed: ${run?.second?.trim() ?: "did not finish"}")

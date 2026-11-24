@@ -24,12 +24,14 @@ import com.baba.callvault.integrations.adb.ShutdownWdReceiver
 import com.baba.callvault.integrations.adb.ShutdownWdRecord
 import com.baba.callvault.integrations.adb.ShutdownWindow
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.integrations.adb.WdState
 import com.baba.callvault.integrations.adb.WirelessDebuggingReading
 import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.RecorderConnection
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -138,24 +140,107 @@ class ShutdownOffAttributionTest {
     private fun savedShutdown(before: Int?, decision: String = "LEAVE_ALREADY_ON") =
         ShutdownWdRecord.save(app, ShutdownWdRecord(bootCount = 5, atMs = System.currentTimeMillis() - 60_000L, before = before, decision = decision, after = null))
 
-    @Test
-    fun `found off at the first look after boot, on at shutdown and no user event, counts as Android's and survives the watch starting`() {
-        savedShutdown(before = 1)
+    /** The phone has rebooted and the keep-alive's watch has just started: the state the first look after boot runs in. */
+    private fun bootedAndWatching() {
         Settings.Global.putInt(cr, "boot_count", 6)
+        WirelessDebuggingReading.onWatchersRegistered(app)
+    }
+
+    @Test
+    fun `found off at the first look after boot, on at shutdown and nothing seen, counts as Android's`() {
+        savedShutdown(before = 1)
+        bootedAndWatching()
         assertFalse(WirelessDebuggingReading.userStateProven(app))
         assertNotNull(ShutdownWdHook.reportAfterBoot(app, readWd = { 0 }))
         assertTrue(WirelessDebuggingReading.userStateProven(app))
-        WirelessDebuggingReading.onWatchersRegistered(app) // the watch starts a moment later and resets its own proof
-        assertTrue("not wiped by the watch", WirelessDebuggingReading.userStateProven(app))
         assertTrue(events(), events().contains("decision ANDROID_SHUTDOWN"))
         assertFalse(AppPreferences(app).wasWirelessDebuggingTurnedOffByUser())
+    }
+
+    @Test
+    fun `a user off the observer could not read, before the recorder came up, is not overwritten by the shutdown proof`() {
+        savedShutdown(before = 1)
+        bootedAndWatching()
+        WirelessDebuggingReading.onUnreadableChange(app) // the user switched it off; nothing could read it (recordOff(nonUser=false))
+        ShutdownWdHook.reportAfterBoot(app, readWd = { 0 })
+        assertFalse(WirelessDebuggingReading.userStateProven(app))
+        assertTrue(events(), events().contains("NOT_PROVEN"))
+    }
+
+    @Test
+    fun `before the watch has started there is no first look to vouch, and the record waits for it`() {
+        savedShutdown(before = 1)
+        Settings.Global.putInt(cr, "boot_count", 6)
+        assertNotNull(ShutdownWdHook.reportAfterBoot(app, readWd = { 0 }))
+        assertFalse(WirelessDebuggingReading.userStateProven(app))
+        assertNotNull("kept for the watch's own first look", ShutdownWdRecord.load(app))
+        WirelessDebuggingReading.onWatchersRegistered(app)
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
+        assertTrue(WirelessDebuggingReading.userStateProven(app))
+    }
+
+    @Test
+    fun `a gap in the watch drops a proof taken before it`() {
+        savedShutdown(before = 1)
+        bootedAndWatching()
+        ShutdownWdHook.reportAfterBoot(app, readWd = { 0 })
+        assertTrue(WirelessDebuggingReading.userStateProven(app))
+        assertTrue("the earlier watch never stopped: a gap in this boot", WirelessDebuggingReading.onWatchersRegistered(app))
+        assertFalse(WirelessDebuggingReading.userStateProven(app))
+    }
+
+    @Test
+    fun `a proof does not outlast its limit`() {
+        savedShutdown(before = 1)
+        bootedAndWatching()
+        ShutdownWdHook.reportAfterBoot(app, readWd = { 0 })
+        assertTrue(WirelessDebuggingReading.userStateProven(app))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(WirelessDebuggingReading.SHUTDOWN_PROOF_MAX_MS + 1_000L))
+        assertFalse(WirelessDebuggingReading.userStateProven(app))
+    }
+
+    @Test
+    fun `with no recorder the first look uses the app's own read and records the proof`() {
+        RecorderConnection.forceClear("no recorder after the boot")
+        AdbSettingsFault.set(app, false) // a build whose app read is truthful
+        savedShutdown(before = 1)
+        bootedAndWatching()
+        val state = WirelessDebuggingReading.stateWithRetry(app, attempts = 1, pauseMs = 0)
+        assertEquals(WdState.OFF, state)
+        ShutdownWdHook.firstLookAfterBoot(app, state)
+        assertTrue(events(), events().contains("decision ANDROID_SHUTDOWN"))
+        assertFalse(AppPreferences(app).wasWirelessDebuggingTurnedOffByUser())
+    }
+
+    @Test
+    fun `on a redacting build with no recorder the first look is unknown, logged, and gives no proof`() {
+        RecorderConnection.forceClear("no recorder after the boot")
+        savedShutdown(before = 1) // the debug fault is on: the app's read is redacted
+        bootedAndWatching()
+        val state = WirelessDebuggingReading.stateWithRetry(app, attempts = 1, pauseMs = 0)
+        assertEquals(WdState.UNKNOWN, state)
+        ShutdownWdHook.firstLookAfterBoot(app, state)
+        assertFalse(WirelessDebuggingReading.userStateProven(app))
+        assertTrue(events(), events().contains("NOT_PROVEN") && events().contains("could not be read"))
+    }
+
+    @Test
+    fun `the real baseline of the keep-alive takes the first look`() {
+        RecorderConnection.forceClear("no recorder after the boot")
+        AdbSettingsFault.set(app, false)
+        savedShutdown(before = 1)
+        Settings.Global.putInt(cr, "boot_count", 6) // the baseline itself registers the watch
+        val service = Robolectric.buildService(DaemonKeepAliveService::class.java).get()
+        DaemonKeepAliveService::class.java.getDeclaredMethod("baselineWirelessDebugging").apply { isAccessible = true }.invoke(service)
+        assertTrue(events(), WirelessDebuggingReading.firstLookDone(app))
+        assertTrue(events(), events().contains("decision ANDROID_SHUTDOWN"))
     }
 
     @Test
     fun `off after boot but the user's flag is set means no proof`() {
         savedShutdown(before = 1)
         AppPreferences(app).setWirelessDebuggingTurnedOffByUser(true)
-        Settings.Global.putInt(cr, "boot_count", 6)
+        bootedAndWatching()
         ShutdownWdHook.reportAfterBoot(app, readWd = { 0 })
         assertFalse(WirelessDebuggingReading.userStateProven(app))
     }
@@ -163,7 +248,7 @@ class ShutdownOffAttributionTest {
     @Test
     fun `off after boot but it was already off at shutdown means no proof`() {
         savedShutdown(before = 0)
-        Settings.Global.putInt(cr, "boot_count", 6)
+        bootedAndWatching()
         ShutdownWdHook.reportAfterBoot(app, readWd = { 0 })
         assertFalse(WirelessDebuggingReading.userStateProven(app))
     }
@@ -171,7 +256,7 @@ class ShutdownOffAttributionTest {
     @Test
     fun `on after boot needs no proof and no proof is recorded`() {
         savedShutdown(before = 1)
-        Settings.Global.putInt(cr, "boot_count", 6)
+        bootedAndWatching()
         ShutdownWdHook.reportAfterBoot(app, readWd = { 1 })
         assertFalse(WirelessDebuggingReading.userStateProven(app))
     }
@@ -179,7 +264,7 @@ class ShutdownOffAttributionTest {
     @Test
     fun `a user change the observer sees after the first look replaces the boot proof`() {
         savedShutdown(before = 1)
-        Settings.Global.putInt(cr, "boot_count", 6)
+        bootedAndWatching()
         ShutdownWdHook.reportAfterBoot(app, readWd = { 0 })
         assertTrue(WirelessDebuggingReading.userStateProven(app))
         WirelessDebuggingReading.recordOff(app, nonUser = false) // the observer saw an off nobody explains
@@ -189,7 +274,7 @@ class ShutdownOffAttributionTest {
     @Test
     fun `an off recorded for another boot is no proof`() {
         savedShutdown(before = 1)
-        Settings.Global.putInt(cr, "boot_count", 6)
+        bootedAndWatching()
         ShutdownWdHook.reportAfterBoot(app, readWd = { 0 })
         Settings.Global.putInt(cr, "boot_count", 7)
         assertFalse(WirelessDebuggingReading.userStateProven(app))
