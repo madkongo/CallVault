@@ -159,8 +159,8 @@ class AutoBlockerStandDownTest {
         shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = AutoBlocker.PACKAGE })
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         RecorderConnection.onBinderReceived(recorder)
-        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true)
-        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true)
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true)
+        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true)
 
         assertEquals(AdbdRevival.NOTHING, AdbShell.reviveAdbdIfStopped(context, "paired"))
         assertFalse(AdbShell.enableWirelessDebugging(context))
@@ -178,8 +178,8 @@ class AutoBlockerStandDownTest {
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         RecorderConnection.onBinderReceived(recorder)
         val old = System.currentTimeMillis() - AutoBlockerPolicy.INFER_HOLD_MS - 5_000
-        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, nowMs = old)
-        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, nowMs = old + 10)
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true, nowMs = old)
+        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true, nowMs = old + 10)
         assertEquals(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, AdbShell.reviveAdbdIfStopped(context, "expired"))
         assertEquals(listOf("adb_wifi_enabled" to "1"), recorderWrites)
     }

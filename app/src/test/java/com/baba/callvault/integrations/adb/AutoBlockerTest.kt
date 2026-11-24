@@ -113,8 +113,8 @@ class AutoBlockerTest {
     @Test fun `the paired off needs both switches within the window right after our switch-on, and the package`() {
         installRampart()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
-        assertFalse(AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, nowMs = 1_000))
-        assertTrue(AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, nowMs = 1_030))
+        assertFalse(AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true, nowMs = 1_000))
+        assertTrue(AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true, nowMs = 1_030))
         assertEquals(AutoBlockerVerdict.PAIRED_OFF, AutoBlocker.verdict(context, nowMs = 2_000))
         assertTrue(AutoBlockerVerdict.PAIRED_OFF.blocking)
     }
@@ -122,11 +122,11 @@ class AutoBlockerTest {
     @Test fun `two offs far apart, or with no switch-on of ours before them, are not the pair`() {
         installRampart()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
-        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, nowMs = 1_000)
-        assertFalse(AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, nowMs = 5_000))
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true, nowMs = 1_000)
+        assertFalse(AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true, nowMs = 5_000))
         AutoBlocker.forgetLogStateForTest()
-        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = false, nowMs = 9_000)
-        assertFalse("the user turning both off by hand", AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = false, nowMs = 9_020))
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = false, thisReadsOff = true, otherReadsOff = true, nowMs = 9_000)
+        assertFalse("the user turning both off by hand", AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = false, thisReadsOff = true, otherReadsOff = true, nowMs = 9_020))
         assertFalse(AutoBlocker.isBlocking(context))
     }
 
@@ -134,8 +134,8 @@ class AutoBlockerTest {
         installRampart()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         val now = System.currentTimeMillis()
-        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, nowMs = now - AutoBlockerPolicy.INFER_HOLD_MS - 1_000)
-        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, nowMs = now - AutoBlockerPolicy.INFER_HOLD_MS - 990)
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true, nowMs = now - AutoBlockerPolicy.INFER_HOLD_MS - 1_000)
+        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true, nowMs = now - AutoBlockerPolicy.INFER_HOLD_MS - 990)
         assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlocker.verdict(context, nowMs = now))
     }
 
@@ -143,13 +143,17 @@ class AutoBlockerTest {
         installRampart()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         val now = System.currentTimeMillis()
-        assertFalse(AutoBlocker.explainsOff(context, now))
+        assertFalse(AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
         AutoBlocker.noteKeyEvent(now - 2_000)
-        assertTrue(AutoBlocker.explainsOff(context, now))
+        assertTrue(AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
+        assertFalse("Auto Blocker always turns off both: USB still on means a user's tap", AutoBlocker.explainsOff(context, usbReadsOff = false, nowMs = now))
         AutoBlocker.forgetLogStateForTest()
-        assertFalse(AutoBlocker.explainsOff(context, now))
+        assertFalse(AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
         AutoBlocker.noteSymptom(context, "x", now)
-        assertTrue("possibly Auto Blocker is enough to not call it the user's", AutoBlocker.explainsOff(context, now))
+        assertFalse("a guess never explains an off: the user's own off stays theirs (checklist 8)", AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
+        AutoBlockerFault.set(context, AutoBlockerFault.ON)
+        assertTrue(AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
+        assertFalse(AutoBlocker.explainsOff(context, usbReadsOff = false, nowMs = now))
     }
 
     @Test fun `the Shizuku signal needs the package, an unreadable key, a gone server and both switches off`() {
@@ -211,5 +215,33 @@ class AutoBlockerTest {
         installRampart()
         AutoBlocker.recordShellRead(context, force = true)
         assertFalse(AutoBlocker.reportLine(context).contains("last shell read"))
+    }
+
+    @Test fun `a user's own Wireless debugging off during an inferred hold is the user's, and stays off`() {
+        installRampart()
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlocker.noteSymptom(context, "adbd stayed stopped (a prompt does that too)")
+        assertEquals(AutoBlockerVerdict.INFERRED, AutoBlocker.verdict(context))
+        val explained = AutoBlocker.explainsOff(context, usbReadsOff = true)
+        val cause = WirelessDebuggingOffCause.of(false, false, WifiState.CONNECTED, autoBlockerOff = explained)
+        assertEquals(WirelessDebuggingOffCause.USER, cause)
+        assertFalse(WirelessDebuggingReading.isProofOfNonUserOff(cause))
+    }
+
+    @Test fun `our own switch-on write is a change event that reads on, and never makes a pair`() {
+        installRampart()
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = false, nowMs = 1_000)
+        assertFalse("WD reads on: that is our own write", AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, thisReadsOff = false, otherReadsOff = true, nowMs = 1_010))
+        assertFalse(AutoBlocker.verdict(context, nowMs = 1_100).blocking)
+    }
+
+    @Test fun `a pair needs both switches reading off at that moment`() {
+        installRampart()
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true, nowMs = 1_000)
+        assertFalse("USB still reads on", AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = false, otherReadsOff = true, nowMs = 1_020))
+        assertFalse("the other reads on", AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = false, nowMs = 1_020))
+        assertFalse(AutoBlocker.verdict(context, nowMs = 1_100).blocking)
     }
 }

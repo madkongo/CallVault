@@ -128,8 +128,8 @@ class AutoBlockerNoticeTest {
     @Test fun `the paired off stands the readiness notice down onto Auto Blocker, worded as a guess`() {
         installRampartActivity()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
-        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true)
-        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true)
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true)
+        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true)
         assertEquals(AutoBlockerTold.INFERRED, AutoBlockerNotice.evaluate(context))
         assertEquals(com.baba.callvault.services.recording.ReadinessNotice.AUTO_BLOCKER, com.baba.callvault.services.recording.ReadinessNoticeText.current(context, ready = false))
         assertEquals(com.baba.callvault.R.string.notif_autoblocker_maybe_text, com.baba.callvault.services.recording.ReadinessNoticeText.textNow(context, com.baba.callvault.services.recording.ReadinessNotice.AUTO_BLOCKER))

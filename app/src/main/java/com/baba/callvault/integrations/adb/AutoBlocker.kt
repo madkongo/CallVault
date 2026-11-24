@@ -174,11 +174,14 @@ object AutoBlocker {
     fun noteKeyEvent(nowMs: Long = System.currentTimeMillis()) { keyEventAtMs = nowMs }
 
     /**
-     * A debugging switch changed ([isUsb]); [ownOnWriteRecent] says whether a switch-on of ours was written moments ago. In memory
-     * only: safe on the main thread. Returns true when this completes the paired off.
+     * A debugging switch changed ([isUsb]); [ownOnWriteRecent] says whether a switch-on of ours was written moments ago, and the
+     * two reads say whether each switch reads off right now (our own write's event reads on and is ignored). The reads are the
+     * caller's; this call does no I/O. Returns true when this completes the paired off.
      */
-    fun noteSwitchEvent(isUsb: Boolean, ownOnWriteRecent: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
-        val paired = pairs.onSwitchChanged(isUsb, nowMs, ownOnWriteRecent)
+    fun noteSwitchEvent(
+        isUsb: Boolean, ownOnWriteRecent: Boolean, thisReadsOff: Boolean, otherReadsOff: Boolean, nowMs: Long = System.currentTimeMillis(),
+    ): Boolean {
+        val paired = pairs.onSwitchChanged(isUsb, nowMs, ownOnWriteRecent, thisReadsOff, otherReadsOff)
         if (paired) pairedAtMs = nowMs
         return paired
     }
@@ -195,13 +198,17 @@ object AutoBlocker {
     }
 
     /**
-     * Whether a Wireless-debugging off that just arrived is Auto Blocker's rather than the user's: a verdict that names it (any
-     * level), or the key / the paired off moments ago. A watch thread, not the main thread.
+     * Whether a Wireless-debugging off that just arrived is Auto Blocker's rather than the user's. Only firm evidence counts:
+     * the key reads on, or its observer fired, or a real paired off was seen, within [OFF_EXPLAINED_MS]; AND USB debugging reads
+     * off too right now ([usbReadsOff]), because Auto Blocker always turns off both. A guess (INFERRED) never counts: a user's
+     * own off during one must stay theirs, and CallVault must not switch it on against them. A watch thread, not main.
      */
-    fun explainsOff(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean =
-        verdict(context, nowMs).named ||
+    fun explainsOff(context: Context, usbReadsOff: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
+        if (!usbReadsOff) return false
+        return verdict(context, nowMs) == AutoBlockerVerdict.CONFIRMED ||
             nowMs - keyEventAtMs in 0 until OFF_EXPLAINED_MS ||
             nowMs - pairedAtMs in 0 until OFF_EXPLAINED_MS
+    }
 
     /**
      * Shizuku mode has no adbd switch of ours to watch, so the signal is "the Shizuku server is gone, both debugging switches

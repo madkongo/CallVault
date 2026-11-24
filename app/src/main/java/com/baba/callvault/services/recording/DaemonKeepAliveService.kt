@@ -239,7 +239,7 @@ class DaemonKeepAliveService : Service() {
     }
 
     @Volatile private var autoBlockerAliveAtTick = false
-    @Volatile private var autoBlockerKeyChanged = false
+    private val autoBlockerKeyChanged = java.util.concurrent.atomic.AtomicBoolean(false)
     private val autoBlockerRequested = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** The worker's own owned HandlerThread (started on first use, stopped in onDestroy), never the main looper. */
@@ -255,7 +255,7 @@ class DaemonKeepAliveService : Service() {
         autoBlockerRequested.set(false)
         try {
             val alive = autoBlockerAliveAtTick
-            if (autoBlockerKeyChanged) { autoBlockerKeyChanged = false; AutoBlocker.applyKeyChange(applicationContext) }
+            if (autoBlockerKeyChanged.getAndSet(false)) AutoBlocker.applyKeyChange(applicationContext)
             if (alive) AutoBlocker.noteRecorderAlive(applicationContext)
             if (!alive) observeShizukuAutoBlockerSignal()
             AutoBlockerNotice.evaluate(applicationContext)
@@ -281,7 +281,7 @@ class DaemonKeepAliveService : Service() {
     private val autoBlockerObserver = object : ContentObserver(watchdogHandler) {
         override fun onChange(selfChange: Boolean) {
             AutoBlocker.noteKeyEvent()
-            autoBlockerKeyChanged = true
+            autoBlockerKeyChanged.set(true)
             requestAutoBlockerCheck()
             if (!serviceDestroyed && !isDaemonAlive()) maybeRewarm(force = true)
         }
@@ -407,8 +407,6 @@ class DaemonKeepAliveService : Service() {
     private val usbDebuggingObserver = object : ContentObserver(watchdogHandler) {
         override fun onChange(selfChange: Boolean) {
             if (!usesAdb()) return // Shizuku mode: the switches are not ours to act on
-            // Both debugging switches forced off together right after our switch-on is Samsung Auto Blocker's signature (BabApps #418).
-            if (AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = AdbShell.didWeJustSetWirelessDebugging(enabled = true))) requestAutoBlockerCheck()
             // Tri-state on purpose: a build that redacts the setting reports every change as "off", and
             // treating that as the user's doing wipes the observation window and manufactures an
             // unrecordable window that never existed. Only a proven off counts as off.
@@ -420,6 +418,9 @@ class DaemonKeepAliveService : Service() {
             TransportTimeline.event(applicationContext, "USB debugging switch changed")
             val usb = AdbShell.usbDebuggingState(applicationContext)
             val wdOn = AdbShell.isWirelessDebuggingEnabled(applicationContext)
+            // Both debugging switches forced off together right after our switch-on is Samsung Auto Blocker's signature (BabApps #418).
+            // Counted only if both READ off now: our own write's event reads on, and is ignored.
+            if (AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = AdbShell.didWeJustSetWirelessDebugging(enabled = true), thisReadsOff = usb.isOff, otherReadsOff = !wdOn)) requestAutoBlockerCheck()
             // The notice names these switches, so it has to follow them immediately.
             updateNotification(isDaemonAlive())
 
@@ -613,7 +614,6 @@ class DaemonKeepAliveService : Service() {
     private val wirelessDebuggingObserver = object : ContentObserver(watchdogHandler) {
         override fun onChange(selfChange: Boolean) {
             if (!usesAdb()) return // Shizuku mode: the switches are not ours to act on
-            if (AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = AdbShell.didWeJustSetWirelessDebugging(enabled = true))) requestAutoBlockerCheck()
             // The shell read and the commits below must not run on the main looper: handled on the watch thread (BabApps #407).
             wdWatch.post(wdChangeWork)
         }
@@ -641,6 +641,11 @@ class DaemonKeepAliveService : Service() {
             // hung) is asked again, and changes nothing while it lasts.
             val wdState = WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)
             if (wdWatch.stopped) return
+            if (AutoBlocker.noteSwitchEvent(
+                    isUsb = false, ownOnWriteRecent = AdbShell.didWeJustSetWirelessDebugging(enabled = true),
+                    thisReadsOff = wdState == WdState.OFF, otherReadsOff = AdbShell.usbDebuggingState(applicationContext).isOff,
+                )
+            ) requestAutoBlockerCheck()
             if (wdState == WdState.UNKNOWN || wdState == WdState.NO_INFO) {
                 // Nothing can say which way it went: no verdict, no flag changes. After every retry a "no answer" is the same as
                 // a settled "unknown": the proof is dropped, unless the change is our own off.
@@ -713,7 +718,7 @@ class DaemonKeepAliveService : Service() {
                     msSinceLastOn = msSinceLastOn,
                     lastSeenOn = previouslySeenOn,
                     // Samsung forces it off together with USB debugging; the user's own tap is not that (BabApps #418). On this watch thread.
-                    autoBlockerOff = AutoBlocker.explainsOff(applicationContext),
+                    autoBlockerOff = AutoBlocker.explainsOff(applicationContext, usbReadsOff = AdbShell.usbDebuggingState(applicationContext).isOff),
                 ).also {
                     AppLogger.i(
                         TAG,

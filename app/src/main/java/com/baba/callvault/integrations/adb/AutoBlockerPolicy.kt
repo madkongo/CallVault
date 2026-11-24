@@ -98,12 +98,17 @@ class PairedOffDetector(private val pairWindowMs: Long = PAIR_WINDOW_MS) {
     private var usbAtMs = -1L
     private var wdAtMs = -1L
 
-    /** True when this event completes a pair that follows a switch-on of ours ([ownOnWriteRecent]). */
+    /**
+     * True when this event completes a pair that follows a switch-on of ours ([ownOnWriteRecent]). An event counts only if the
+     * switch it is about READS off at that moment ([thisReadsOff]): our own switch-on write is itself a change event, and it
+     * reads on. The pair is completed only while the other switch reads off too ([otherReadsOff]).
+     */
     @Synchronized
-    fun onSwitchChanged(isUsb: Boolean, atMs: Long, ownOnWriteRecent: Boolean): Boolean {
+    fun onSwitchChanged(isUsb: Boolean, atMs: Long, ownOnWriteRecent: Boolean, thisReadsOff: Boolean, otherReadsOff: Boolean): Boolean {
+        if (!thisReadsOff) return false
         if (isUsb) usbAtMs = atMs else wdAtMs = atMs
         val paired = usbAtMs >= 0 && wdAtMs >= 0 && kotlin.math.abs(usbAtMs - wdAtMs) <= pairWindowMs
-        return paired && ownOnWriteRecent
+        return paired && otherReadsOff && ownOnWriteRecent
     }
 
     @Synchronized

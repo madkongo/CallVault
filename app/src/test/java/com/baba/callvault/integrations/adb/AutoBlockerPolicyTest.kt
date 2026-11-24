@@ -114,14 +114,18 @@ class AutoBlockerPolicyTest {
 
     @Test fun `the pair detector wants both switches inside the window and a switch-on of ours before them`() {
         val d = PairedOffDetector()
-        assertFalse(d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = true))
-        assertTrue(d.onSwitchChanged(isUsb = false, atMs = 130, ownOnWriteRecent = true))
+        assertFalse(d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true))
+        assertTrue(d.onSwitchChanged(isUsb = false, atMs = 130, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true))
         d.reset()
-        d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = true)
-        assertFalse("outside the window", d.onSwitchChanged(isUsb = false, atMs = 100 + PairedOffDetector.PAIR_WINDOW_MS + 1, ownOnWriteRecent = true))
+        d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true)
+        assertFalse("outside the window", d.onSwitchChanged(isUsb = false, atMs = 100 + PairedOffDetector.PAIR_WINDOW_MS + 1, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true))
         d.reset()
-        d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = false)
-        assertFalse("no switch-on of ours", d.onSwitchChanged(isUsb = false, atMs = 120, ownOnWriteRecent = false))
+        d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = true)
+        assertFalse("the second reads on (our own write)", d.onSwitchChanged(isUsb = false, atMs = 110, ownOnWriteRecent = true, thisReadsOff = false, otherReadsOff = true))
+        assertFalse("the first still reads on", d.onSwitchChanged(isUsb = false, atMs = 120, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = false))
+        d.reset()
+        d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = false, thisReadsOff = true, otherReadsOff = true)
+        assertFalse("no switch-on of ours", d.onSwitchChanged(isUsb = false, atMs = 120, ownOnWriteRecent = false, thisReadsOff = true, otherReadsOff = true))
     }
 
     @Test fun `an off that Auto Blocker explains is not the user's, and is proof the off was not theirs`() {
