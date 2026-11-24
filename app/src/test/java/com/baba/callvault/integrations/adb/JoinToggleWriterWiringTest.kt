@@ -10,6 +10,8 @@ package com.baba.callvault.integrations.adb
 
 import android.app.NotificationManager
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.provider.Settings
 import android.telephony.TelephonyManager
 import androidx.test.core.app.ApplicationProvider
@@ -31,6 +33,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
 
 /**
  * Review of the #143 + #407 merge: the Wi-Fi-join toggle's writes and its crash recovery go through [AdbSettingsWriter] like
@@ -413,5 +416,90 @@ class JoinToggleWriterWiringTest {
         context.getSystemService(NotificationManager::class.java).cancel(4739)
         AdbShell.recoverInterruptedJoinToggle(context)
         assertNull("not asked again for the same state", notification(4739))
+    }
+
+    // ---- round 5 ----
+
+    private fun setTransport(transport: Int) {
+        val cm = context.getSystemService(ConnectivityManager::class.java)
+        val sh = shadowOf(cm)
+        @Suppress("DEPRECATION") cm.allNetworks.forEach { sh.removeNetwork(it) }
+        val net = org.robolectric.shadows.ShadowNetwork.newInstance(100 + transport)
+        val type = if (transport == NetworkCapabilities.TRANSPORT_WIFI) ConnectivityManager.TYPE_WIFI else ConnectivityManager.TYPE_MOBILE
+        val info = org.robolectric.shadows.ShadowNetworkInfo.newInstance(
+            android.net.NetworkInfo.DetailedState.CONNECTED, type, 0, true, android.net.NetworkInfo.State.CONNECTED,
+        )
+        sh.addNetwork(net, info)
+        val caps = Shadow.newInstanceOf(NetworkCapabilities::class.java)
+        shadowOf(caps).addTransportType(transport)
+        sh.setNetworkCapabilities(net, caps)
+    }
+    private fun noWifi() = setTransport(NetworkCapabilities.TRANSPORT_CELLULAR)
+    private fun onWifi() = setTransport(NetworkCapabilities.TRANSPORT_WIFI)
+
+    @Test
+    fun `recovery without Wi-Fi writes nothing and keeps the marker fresh, then restores when Wi-Fi is back`() {
+        AdbSettingsFault.set(context, false)
+        assertTrue(marker().begin(priorEnabledByUs = true, nowMs = System.currentTimeMillis() - 4 * 60_000L))
+        recorderUp()
+        noWifi()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals("nothing written without Wi-Fi", 0, wd())
+        assertTrue(recorderWrites.isEmpty())
+        assertTrue(marker().isPending())
+        assertTrue("renewed like a call wait", marker().ageMs(System.currentTimeMillis())!! < 60_000L)
+        onWifi()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(1, wd())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `Wi-Fi lost during the toggle's own wait is not written through either`() {
+        AdbSettingsFault.set(context, false)
+        recorderUp()
+        onWifi()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        val result = AdbShell.toggleWirelessDebuggingForJoin(context, mayWriteNow = { true }, callUp = { noWifi(); false })
+        assertEquals(AdbShell.JoinToggle.WRITE_FAILED, result)
+        assertEquals(0, wd())
+        assertTrue(recorderWrites.isEmpty())
+        assertTrue(marker().isPending())
+        onWifi()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(1, wd())
+    }
+
+    @Test
+    fun `a restore that holds says so from the read-back`() {
+        assertTrue(marker().begin(priorEnabledByUs = true, nowMs = System.currentTimeMillis() - 60_000L))
+        recorderUp()
+        val line = AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(1, wd())
+        assertTrue(line!!, line.contains("reads on"))
+    }
+
+    @Test
+    fun `a restore that Android reverted is reported as reverted, once, and never written again`() {
+        assertTrue(marker().begin(priorEnabledByUs = true, nowMs = System.currentTimeMillis() - 60_000L))
+        recorderUp()
+        // The recorder says ok, and the setting stays 0: Android put it straight back.
+        every { recorder.setDebuggingSetting(any(), any()) } answers { recorderWrites += firstArg<String>() to secondArg<String>(); "ok" }
+        val line = AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(1, recorderWrites.size)
+        assertTrue(line!!, line.contains("reads OFF again"))
+        assertFalse(marker().isPending())
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals("no loop of writes", 1, recorderWrites.size)
+    }
+
+    @Test
+    fun `a recovery that writes nothing is not called repaired`() {
+        AdbSettingsFault.set(context, false)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1) // somebody switched it on: only ownership is put back
+        freshMarker(priorOurs = true)
+        val line = AdbShell.recoverInterruptedJoinToggle(context)
+        assertTrue(recorderWrites.isEmpty())
+        assertTrue(line!!, !line.contains("was repaired") && line.contains("nothing written"))
     }
 }

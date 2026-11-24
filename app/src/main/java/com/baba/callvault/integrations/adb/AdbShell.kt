@@ -1502,6 +1502,11 @@ object AdbShell {
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
             }
+            if (waitingForWifi(context)) { // Wi-Fi can drop during the wait
+                renewMarker(context, marker)
+                timeline(context, "Join toggle: no Wi-Fi now; the switch is put back on when Wi-Fi is back (the marker stays)")
+                return@withLockIfFree JoinToggle.WRITE_FAILED
+            }
             val first = restoreOnAppFirst(context, marker)
             if (first == null) { // the user switched it off meanwhile: not ours to undo
                 finishRestored(context, prefs, marker)
@@ -1554,14 +1559,36 @@ object AdbShell {
         return false
     }
 
+    /**
+     * True while there is positively no Wi-Fi: the normal enable's own rule ([WirelessDebuggingEnableGate], NO_WIFI) is reused, so
+     * a restore never writes where the enable would not (on OxygenOS 16 and One UI 7 such a write restarted adbd and killed Shizuku).
+     * A restore waiting for Wi-Fi renews its marker like a call wait and goes on at the next tick or Wi-Fi join.
+     */
+    private fun waitingForWifi(context: Context): Boolean = WirelessDebuggingEnableGate.decide(
+        alreadyOn = false, hasGrant = true, wifi = WifiState.of(context),
+    ) == WirelessDebuggingEnable.NO_WIFI
+
     /** True when the user has switched it off (a flag, or a verdict still settling): not ours to switch on again. */
     private fun userSwitchedItOff(context: Context): Boolean =
         AppPreferences(context).wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()
 
-    /** How a restore ended: on again, left off because the user switched it off, or not done (the marker stays). */
+    /**
+     * What the switch reads a moment after a restore write: the success line comes from this, not from the write's answer
+     * (Android can put it straight back). Off the lock: it waits and may ask the shell. No new write follows an OFF.
+     */
+    private fun restoreReadBackNote(context: Context): String {
+        try { Thread.sleep(RESTORE_READBACK_MS) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
+        return when (WirelessDebuggingReading.state(context)) {
+            WdState.ON -> "reads on after the write"
+            WdState.OFF -> "reads OFF again after the write: Android put it back off; nothing is written again (the marker is cleared)"
+            WdState.UNKNOWN, WdState.NO_INFO -> "could not be read back"
+        }
+    }
+
     /** The revival lock, for tests that need another thread to hold it. */
     internal fun reviveLockForTest(): BoundedEntryLock = reviveLock
 
+    /** How a restore ended: on again, left off because the user switched it off, or not done (the marker stays). */
     internal enum class RestoreEnd { ON, USER_OFF, GAVE_UP }
 
     /**
@@ -1570,6 +1597,7 @@ object AdbShell {
      */
     private fun restoreOnAppFirst(context: Context, marker: JoinToggleMarker): SettingWriteResult? {
         if (userSwitchedItOff(context)) return null
+        if (waitingForWifi(context)) return SettingWriteResult(WriteOutcome.FAILED, null, "no Wi-Fi")
         // A recovery outside the flight waits for a call: nothing will be written, so nothing is marked.
         if (!marker.inFlight(System.currentTimeMillis()) && isCallInProgress(context)) {
             return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, "a call is in progress")
@@ -1602,7 +1630,7 @@ object AdbShell {
                 finishRestoredIfStillPending(context, marker)
                 return RestoreEnd.USER_OFF
             }
-            if (isCallInProgress(context)) {
+            if (isCallInProgress(context) || waitingForWifi(context)) {
                 renewMarker(context, marker)
                 return RestoreEnd.GAVE_UP
             }
@@ -1656,7 +1684,7 @@ object AdbShell {
     }
 
     /** What recovery should do next; [needsFallback] means the app's own 1 was refused and the recorder/shell must try outside the lock. */
-    internal class RecoverStep(val line: String?, val needsFallback: Boolean = false)
+    internal class RecoverStep(val line: String?, val needsFallback: Boolean = false, val wroteOn: Boolean = false)
 
     /**
      * Repairs a join toggle that was cut short (the process died between the 0 and the 1, or the 1 was refused): the marker
@@ -1671,9 +1699,9 @@ object AdbShell {
         var step: RecoverStep? = null
         reviveLock.withLockIfFree(onBusy = { null }) { step = recoverStep(context, adbMode); null }
         val taken = step ?: return@runCatching null
-        if (!taken.needsFallback) return@runCatching taken.line
+        if (!taken.needsFallback) return@runCatching if (taken.wroteOn) "${taken.line}; ${restoreReadBackNote(context)}" else taken.line
         when (restoreOnFallback(context, marker)) {
-            RestoreEnd.ON -> "an interrupted Wireless debugging toggle was repaired (switched back on through the recorder or the shell)"
+            RestoreEnd.ON -> "an interrupted Wireless debugging toggle: switched back on through the recorder or the shell; ${restoreReadBackNote(context)}"
             RestoreEnd.USER_OFF -> "an interrupted Wireless debugging toggle: the user switched it off meanwhile; left as the user has it"
             RestoreEnd.GAVE_UP -> "an interrupted Wireless debugging toggle could not be switched back on; will try again at the next tick" // marker stays
         }
@@ -1718,12 +1746,21 @@ object AdbShell {
             renewMarker(context, marker)
             return RecoverStep(if (stateChanged) "an interrupted Wireless debugging toggle: the switch reads $wdState; kept until it can be read${if (wdState == WdState.UNKNOWN) ", the user is asked to check" else ""}" else null)
         }
+        var wrote = false
         val action = JoinToggleRecovery.decide(markerPending = true, wdRaw = raw, userTurnedOff = userOff, ageMs = age, adbMode = adbMode)
         if (action == JoinToggleRecovery.Action.WAIT) return RecoverStep(null)
         if (action == JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE) {
+            if (waitingForWifi(context)) {
+                // Like a call wait: nothing written, the marker kept fresh, the next tick or Wi-Fi join goes on.
+                renewMarker(context, marker)
+                val first = marker.lastUnreadableState() != "NO_WIFI"
+                marker.noteUnreadableState("NO_WIFI")
+                return RecoverStep(if (first) "an interrupted Wireless debugging toggle: no Wi-Fi, so nothing is written; the marker is kept until Wi-Fi is back" else null)
+            }
             // A call is no reason to leave it off: the app's own write is allowed through one (it undoes our own off).
             val result = restoreOnAppFirst(context, marker) // null: the user switched it off just now, so it is only restored below
             if (result != null && !result.written) return RecoverStep(null, needsFallback = true)
+            wrote = result != null
         }
         val prior = marker.priorEnabledByUs()
         // A stale marker whose prior was not ours: who owns the switch now is unknown, so it stays the user's until the
@@ -1733,7 +1770,9 @@ object AdbShell {
         marker.clear()
         return RecoverStep(
             if (stale) "an interrupted Wireless debugging toggle: marker stale, switch left as the user has it (read=$raw, age=${age}ms, ownership put back to $prior${if (!prior) ", kept as the user's until the switch next changes" else ""})"
-            else "an interrupted Wireless debugging toggle was repaired ($action; read=$raw, userOff=$userOff, ownership put back to $prior)",
+            else if (wrote) "an interrupted Wireless debugging toggle: switched back on ($action; read=$raw, ownership put back to $prior)"
+            else "an interrupted Wireless debugging toggle: nothing written, left as the user has it ($action; read=$raw, userOff=$userOff, ownership put back to $prior)",
+            wroteOn = wrote,
         )
     }
 
@@ -1745,6 +1784,7 @@ object AdbShell {
     private const val JOIN_TOGGLE_READBACK_MS = 3_000L
     private const val JOIN_TOGGLE_ON_TRIES = 3
     private const val JOIN_TOGGLE_STEP_MS = 100L
+    private const val RESTORE_READBACK_MS = 1_000L
 
     /** One deadline over all the recorder/shell tries of a join toggle's 1. */
     private const val JOIN_TOGGLE_FALLBACK_MS = 20_000L
