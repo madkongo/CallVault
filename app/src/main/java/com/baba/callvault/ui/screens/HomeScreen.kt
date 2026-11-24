@@ -1211,6 +1211,8 @@ fun HomeScreen(
                             // The exemption is asked for on the system's own screen (the same intent setup uses).
                             HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED, HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> {
                                 {
+                                    // The answer is judged at the next look, so a decline here is never overridden (BabApps #421).
+                                    com.baba.callvault.system.battery.BatteryAllowList.noteUserAsked(context)
                                     runCatching { context.startActivity(ForegroundStartGuard.bestBatteryIntent(context)) }
                                         .onFailure {
                                             runCatching { context.startActivity(ForegroundStartGuard.appSettingsIntent(context)) }

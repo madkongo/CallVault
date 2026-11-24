@@ -28,142 +28,185 @@ import com.baba.callvault.utils.AppLogger
  * CallVault on the battery allow-list, put there by the recorder (shell) when that is not against the user (BabApps #421).
  * With the exemption on, Android lets the app start its foreground service from a cached process.
  *
- * WHO TURNED IT OFF is the whole question, and Android does not say: `ACTION_POWER_SAVE_WHITELIST_CHANGED` is a protected
- * system broadcast that carries no caller, and the deviceidle list keeps no history. So CallVault infers, and any doubt
- * means "the user":
- *  - it is applied when it was never on and the user did not decline it in setup (a fresh install);
- *  - it is applied again only with positive evidence it was not the user: the app's own update time moved since it was
- *    last seen on (an update or reinstall resets the list);
- *  - an off seen with no update since it was on is the user's, remembered, and left off for good (Home keeps showing the
- *    existing battery card). An OEM battery manager's reset cannot be told apart from the user's, so it counts as the user's.
- * Never during a call (checked here and again by the recorder). Every apply and every skip is written to the always-on
- * transport timeline with its reason.
+ * WHO TURNED IT OFF is the question, and Android does not say: `ACTION_POWER_SAVE_WHITELIST_CHANGED` is a protected system
+ * broadcast without a caller, and the deviceidle list keeps no history. An app update does NOT reset the list (the platform
+ * removes the entry only when the package is uninstalled). So the rule is the simplest one that never acts against the user:
+ *  - the recorder applies it ONCE, when it was never on, the user did not decline it in setup, and this is a fresh install;
+ *  - after that, any off is the user's (or an OEM manager's, which cannot be told apart): never applied again, and Home keeps
+ *    showing its battery card;
+ *  - an install that existed before this version (the store is new but the app was updated since it was installed) is
+ *    unknown, so it is the user's: recorded, never applied.
+ * Never during a call (checked here, again right before the write, and by the recorder). Every apply and every skip is
+ * written to the always-on transport timeline with its reason.
  */
 object BatteryAllowList {
 
     enum class Action { NONE, APPLY }
 
-    /** What was seen. [onUpdateTime] is the app's lastUpdateTime when it last read ON. */
+    /** What was seen and done. Each writer changes only its own fields (see [Store.update]). */
     data class State(
         val everOn: Boolean = false,
-        val onUpdateTime: Long = 0L,
         val userOff: Boolean = false,
         val setupDeclined: Boolean = false,
-        val lastApplyAt: Long = 0L,
+        /** The recorder's write was accepted once. Never applied again after that. */
+        val appliedOnce: Boolean = false,
+        /** The user opened the system prompt (setup or Home card) and the answer has not been judged yet. */
+        val pendingAsk: Boolean = false,
+        val lastTryAt: Long = 0L,
+        val tries: Int = 0,
     )
 
     data class Decision(val action: Action, val reason: String)
 
+    /** The recorder's answer, and whether it counts as an attempt (a held-back or busy one does not). */
+    data class ApplyResult(val answer: RecorderWriteAnswer, val detail: String, val counts: Boolean = true)
+
     /** The phone, the recorder and the clock, replaceable so the real [runOnce] can be driven in a test. */
     interface Probes {
         fun exempt(): Boolean?
-        fun updateTime(): Long
+        /** True when the app was updated after it was installed: an install that predates this feature. */
+        fun updatedSinceInstall(): Boolean
         fun setupDone(): Boolean
         fun callUp(): Boolean
         fun recorderUp(): Boolean
-        fun apply(): RecorderWriteAnswer
+        fun apply(): ApplyResult
         fun now(): Long
     }
 
-    /** A write the phone accepted but did not keep (an OEM that ignores the list) is not tried again for this long. */
-    const val RETRY_AFTER_APPLY_MS = 24 * 60 * 60 * 1000L
+    /** A write that failed or went unanswered is not tried again for this long, and at most [MAX_TRIES] times in all. */
+    const val RETRY_AFTER_TRY_MS = 24 * 60 * 60 * 1000L
+    const val MAX_TRIES = 3
 
     private const val TAG = "CV:BatteryAllowList"
     private const val PREFS = "cv_battery_allowlist"
     private const val BINDER_CAP_MS = 15_000L
+    private const val PASS_QUIET_MS = 30_000L
     private val lastLine = java.util.concurrent.atomic.AtomicReference<String?>(null)
+    private val lastPassRequestAt = java.util.concurrent.atomic.AtomicLong(0L)
 
     fun decide(
-        exempt: Boolean?, state: State, updateTime: Long, setupDone: Boolean, callUp: Boolean, recorderUp: Boolean, now: Long,
+        exempt: Boolean?, state: State, setupDone: Boolean, callUp: Boolean, recorderUp: Boolean, now: Long,
     ): Decision = when {
         exempt == null -> Decision(Action.NONE, "the setting cannot be read")
         exempt -> Decision(Action.NONE, "already on")
-        state.userOff -> Decision(Action.NONE, "the user turned it off; left off")
+        state.userOff -> Decision(Action.NONE, "off, and not ours to undo: left off")
+        state.everOn -> Decision(Action.NONE, "it was on and is off now: the user's, left off")
         state.setupDeclined -> Decision(Action.NONE, "the user declined it in setup; left off")
+        state.pendingAsk -> Decision(Action.NONE, "the user is answering the system prompt; left alone")
+        state.appliedOnce -> Decision(Action.NONE, "applied once already; any later off is the user's, left off")
         !setupDone -> Decision(Action.NONE, "setup is not finished")
         callUp -> Decision(Action.NONE, "a call is in progress")
         !recorderUp -> Decision(Action.NONE, "no recorder is connected")
-        state.lastApplyAt != 0L && now - state.lastApplyAt < RETRY_AFTER_APPLY_MS ->
-            Decision(Action.NONE, "applied earlier and the phone does not keep it; not repeated within a day")
-        !state.everOn -> Decision(Action.APPLY, "setup: it was never on and the user did not decline it")
-        updateTime != state.onUpdateTime -> Decision(Action.APPLY, "reset since the app was updated or reinstalled")
-        else -> Decision(Action.NONE, "off with no sign it was not the user: treated as the user's; left off")
+        state.tries >= MAX_TRIES -> Decision(Action.NONE, "gave up after $MAX_TRIES failed writes")
+        state.lastTryAt != 0L && now - state.lastTryAt < RETRY_AFTER_TRY_MS ->
+            Decision(Action.NONE, "the last write failed; waiting before another try")
+        else -> Decision(Action.APPLY, "setup: it was never on and the user did not decline it")
     }
 
-    /** One pass on a worker thread: look at the setting, remember what it says, apply when [decide] allows, log why. */
-    fun runOnce(context: Context, probes: Probes = RealProbes(context)) {
+    /**
+     * One pass on a worker thread: remember what the setting says, apply when [decide] allows, log why. [asked] is the user
+     * opening the system prompt: it only notes that an answer is coming; the next pass judges it.
+     */
+    fun runOnce(context: Context, probes: Probes = RealProbes(context), asked: Boolean = false) {
         val store = Store(context)
         val exempt = probes.exempt()
-        val update = probes.updateTime()
-        val now = probes.now()
-        var state = store.load()
-        // What the setting says now, remembered.
-        if (exempt == true && !(state.everOn && state.onUpdateTime == update && !state.userOff && !state.setupDeclined)) {
-            state = state.copy(everOn = true, onUpdateTime = update, userOff = false, setupDeclined = false)
-            store.save(state)
-        } else if (exempt == false && state.everOn && !state.userOff && state.onUpdateTime == update) {
-            // On when last seen, and the app has not been updated since: nothing but the user (or an OEM we cannot tell apart) turned it off.
-            state = state.copy(userOff = true)
-            store.save(state)
+        if (asked) {
+            store.update { if (exempt == true) it else it.copy(pendingAsk = true) }
+            say(context, "battery allow-list: the user opened the system prompt; the answer is judged at the next look")
+            return
         }
-        val decision = decide(exempt, state, update, probes.setupDone(), probes.callUp(), probes.recorderUp(), now)
+        // First look on an install that predates this feature: unknown, so the user's.
+        val legacy = !store.initialized() && probes.updatedSinceInstall()
+        val seen = store.update { s ->
+            when {
+                exempt == true -> s.copy(everOn = true, userOff = false, pendingAsk = false)
+                legacy -> s.copy(userOff = true)
+                exempt == false && s.pendingAsk -> s.copy(setupDeclined = true, pendingAsk = false)
+                exempt == false && (s.everOn || s.appliedOnce) -> s.copy(userOff = true)
+                else -> s
+            }
+        }
+        if (legacy) say(context, "battery allow-list: existing install (updated since it was installed): unknown, treated as the user's; exempt=${exempt ?: "?"}")
+        val decision = decide(exempt, seen, probes.setupDone(), probes.callUp(), probes.recorderUp(), probes.now())
         if (decision.action == Action.NONE) {
             say(context, "battery allow-list: not applied (${decision.reason}) exempt=${exempt ?: "?"}")
             return
         }
-        // The last look, right before the write.
-        if (probes.callUp()) {
-            say(context, "battery allow-list: not applied (a call started just before the write) exempt=false")
+        // The last look, right before the write: a call, and the user's answer that may have landed since the load.
+        val exemptNow = probes.exempt()
+        val setupDoneNow = probes.setupDone()
+        val callNow = probes.callUp()
+        val recorderNow = probes.recorderUp()
+        val recheck = decide(exemptNow, store.load(), setupDoneNow, callNow, recorderNow, probes.now()) // the state is read LAST
+        if (recheck.action != Action.APPLY) {
+            say(context, "battery allow-list: not applied (${recheck.reason}, seen just before the write)")
             return
         }
-        val answer = probes.apply()
+        val result = probes.apply()
         val after = probes.exempt()
-        // Only an answered write counts (a refused or failed one may be tried at the next connect); one that stuck clears the
-        // back-off, one the phone did not keep starts it.
-        if (answer == RecorderWriteAnswer.OK) {
-            state = state.copy(lastApplyAt = if (after == true) 0L else now, everOn = if (after == true) true else state.everOn, onUpdateTime = if (after == true) update else state.onUpdateTime)
-            store.save(state)
+        val now = probes.now()
+        store.update { s ->
+            when {
+                result.answer == RecorderWriteAnswer.OK ->
+                    s.copy(appliedOnce = true, everOn = s.everOn || after == true, tries = 0, lastTryAt = 0L)
+                result.counts -> s.copy(tries = s.tries + 1, lastTryAt = now)
+                else -> s
+            }
         }
-        say(context, "battery allow-list: applied by the recorder (${decision.reason}); recorder answered $answer; reads exempt=${after ?: "?"}")
+        if (result.answer == RecorderWriteAnswer.OK) {
+            say(context, "battery allow-list: applied by the recorder (${decision.reason}); reads exempt=${after ?: "?"}")
+        } else {
+            say(context, "battery allow-list: apply attempted, NOT applied: ${result.detail} (${decision.reason})")
+        }
     }
 
     private const val WORK_NAME = "battery-allow-list"
+    private const val ASKED_WORK_NAME = "battery-allow-list-asked"
+    private const val KEY_ASKED = "asked"
 
     /**
      * Asks for one pass on a WorkManager thread (never the binder thread that delivers the recorder, never Main). Called on
-     * every fresh recorder binder; KEEP, so a burst of reconnects is one pass.
+     * every fresh recorder binder and on app resume; KEEP, and at most one request per 30 s, so a burst is one pass.
      */
-    fun requestPass(context: Context) {
+    fun requestPass(context: Context, now: Long = System.currentTimeMillis()) {
+        val last = lastPassRequestAt.get()
+        if (now - last < PASS_QUIET_MS || !lastPassRequestAt.compareAndSet(last, now)) return
+        enqueue(context, WORK_NAME, ExistingWorkPolicy.KEEP, asked = false)
+    }
+
+    /** The user is about to answer the system prompt (a Home card tap): note it, from any thread. */
+    fun noteUserAsked(context: Context) = enqueue(context, ASKED_WORK_NAME, ExistingWorkPolicy.REPLACE, asked = true)
+
+    private fun enqueue(context: Context, name: String, policy: ExistingWorkPolicy, asked: Boolean) {
         runCatching {
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                WORK_NAME, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<PassWorker>().build(),
-            )
+            val request = OneTimeWorkRequestBuilder<PassWorker>().setInputData(androidx.work.Data.Builder().putBoolean(KEY_ASKED, asked).build()).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request)
         }.onFailure { AppLogger.w(TAG, "Could not queue the battery allow-list pass: ${it.message}") }
     }
 
     class PassWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
         override fun doWork(): Result {
-            runCatching { runOnce(applicationContext) }
+            runCatching { runOnce(applicationContext, asked = inputData.getBoolean(KEY_ASKED, false)) }
                 .onFailure { say(applicationContext, "battery allow-list: pass failed: ${it.javaClass.simpleName}: ${it.message}") }
             return Result.success()
         }
     }
 
     /** The user's own answer in setup (the system prompt came back): on is remembered, off is a decline that is never overridden. */
-    fun noteSetupResult(context: Context, exempt: Boolean? = RealProbes(context).exempt(), updateTime: Long = RealProbes(context).updateTime()) {
-        val store = Store(context)
-        val state = store.load()
-        when (exempt) {
-            true -> store.save(state.copy(everOn = true, onUpdateTime = updateTime, userOff = false, setupDeclined = false))
-            false -> store.save(state.copy(setupDeclined = true))
-            null -> Unit
+    fun noteSetupResult(context: Context, exempt: Boolean? = RealProbes(context).exempt()) {
+        Store(context).update { s ->
+            when (exempt) {
+                true -> s.copy(everOn = true, userOff = false, setupDeclined = false, pendingAsk = false)
+                false -> s.copy(setupDeclined = true, pendingAsk = false)
+                null -> s
+            }
         }
         say(context, "battery allow-list: the user's answer in setup: exempt=${exempt ?: "?"}")
     }
 
     fun load(context: Context): State = Store(context).load()
 
-    internal fun forgetForTest() = lastLine.set(null)
+    internal fun forgetForTest() { lastLine.set(null); lastPassRequestAt.set(0L) }
 
     /** One line per distinct text, so a phone that reconnects often does not fill the timeline. */
     private fun say(context: Context, line: String) {
@@ -171,33 +214,46 @@ object BatteryAllowList {
         if (lastLine.getAndSet(line) != line) runCatching { TransportTimeline.event(context, line) }
     }
 
-    /** Written with commit(): the caller is a worker thread, and a kill must not lose "the user said no". */
+    /** Every load-modify-save is one step under [LOCK]; written with commit(): callers are worker or IO threads. */
     private class Store(context: Context) {
         private val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+        fun initialized(): Boolean = prefs.getBoolean("initialized", false)
+
         fun load() = State(
             everOn = prefs.getBoolean("ever_on", false),
-            onUpdateTime = prefs.getLong("on_update_time", 0L),
             userOff = prefs.getBoolean("user_off", false),
             setupDeclined = prefs.getBoolean("setup_declined", false),
-            lastApplyAt = prefs.getLong("last_apply_at", 0L),
+            appliedOnce = prefs.getBoolean("applied_once", false),
+            pendingAsk = prefs.getBoolean("pending_ask", false),
+            lastTryAt = prefs.getLong("last_try_at", 0L),
+            tries = prefs.getInt("tries", 0),
         )
 
-        fun save(s: State) {
+        fun update(change: (State) -> State): State = synchronized(LOCK) {
+            val next = change(load())
             prefs.edit()
-                .putBoolean("ever_on", s.everOn).putLong("on_update_time", s.onUpdateTime)
-                .putBoolean("user_off", s.userOff).putBoolean("setup_declined", s.setupDeclined)
-                .putLong("last_apply_at", s.lastApplyAt)
+                .putBoolean("initialized", true)
+                .putBoolean("ever_on", next.everOn).putBoolean("user_off", next.userOff)
+                .putBoolean("setup_declined", next.setupDeclined).putBoolean("applied_once", next.appliedOnce)
+                .putBoolean("pending_ask", next.pendingAsk)
+                .putLong("last_try_at", next.lastTryAt).putInt("tries", next.tries)
                 .commit()
+            next
         }
     }
+
+    private val LOCK = Any()
 
     private class RealProbes(private val context: Context) : Probes {
         override fun exempt(): Boolean? = runCatching {
             (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
         }.getOrNull()
 
-        override fun updateTime(): Long = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+        override fun updatedSinceInstall(): Boolean = runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            info.lastUpdateTime != info.firstInstallTime
+        }.getOrDefault(true) // unreadable: unknown, so the user's
 
         override fun setupDone(): Boolean = runCatching { AppPreferences(context).isPrivilegedTransportSetUp() }.getOrDefault(false)
 
@@ -208,10 +264,17 @@ object BatteryAllowList {
 
         override fun now(): Long = System.currentTimeMillis()
 
-        override fun apply(): RecorderWriteAnswer {
-            val recorder = RecorderConnection.service?.takeIf { it.asBinder().isBinderAlive } ?: return RecorderWriteAnswer.UNAVAILABLE
+        override fun apply(): ApplyResult {
+            val recorder = RecorderConnection.service?.takeIf { it.asBinder().isBinderAlive }
+                ?: return ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "no live recorder", counts = false)
             val outcome = BoundedCall.run("cv-battery-allowlist", BINDER_CAP_MS, { AppLogger.w(TAG, it) }) { recorder.allowBatteryUse() }
-            return RecorderWriteAnswer.parse((outcome as? BoundedResult.Done)?.value)
+            return when (outcome) {
+                is BoundedResult.Done -> RecorderWriteAnswer.parse(outcome.value).let { ApplyResult(it, "recorder said: ${outcome.value}", counts = it != RecorderWriteAnswer.REFUSED_CALL) }
+                is BoundedResult.Busy -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "the previous call is still running", counts = false)
+                is BoundedResult.Threw -> ApplyResult(RecorderWriteAnswer.FAILED, "threw ${outcome.error.javaClass.simpleName}: ${outcome.error.message}")
+                is BoundedResult.NoValue -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "no value (an older recorder that lacks the call, or it returned nothing)")
+                else -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "timed out after $BINDER_CAP_MS ms (${outcome.javaClass.simpleName})")
+            }
         }
     }
 }

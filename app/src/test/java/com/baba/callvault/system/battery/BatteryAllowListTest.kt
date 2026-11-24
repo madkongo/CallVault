@@ -12,6 +12,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.integrations.adb.RecorderWriteAnswer
 import com.baba.callvault.system.battery.BatteryAllowList.Action
+import com.baba.callvault.system.battery.BatteryAllowList.ApplyResult
 import com.baba.callvault.system.battery.BatteryAllowList.State
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,7 +25,7 @@ import org.robolectric.annotation.Config
 import java.io.File
 
 /**
- * BabApps #421 part 3: the recorder (shell) may put CallVault on the battery allow-list, but never against the user.
+ * BabApps #421 part 3: the recorder (shell) may put CallVault on the battery allow-list ONCE, never against the user.
  * The persisted decision runs through the real [BatteryAllowList.runOnce] and the real store.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -35,25 +36,27 @@ class BatteryAllowListTest {
 
     private class Fake(
         var exempt: Boolean? = false,
-        var updateTime: Long = 100L,
+        var updatedSinceInstall: Boolean = false,
         var setupDone: Boolean = true,
         var callUp: Boolean = false,
         var recorderUp: Boolean = true,
         var answer: RecorderWriteAnswer = RecorderWriteAnswer.OK,
         var nowMs: Long = 1_000_000L,
         var exemptAfterApply: Boolean = true,
+        var duringApply: () -> Unit = {},
     ) : BatteryAllowList.Probes {
         var applies = 0
         override fun exempt() = exempt
-        override fun updateTime() = updateTime
+        override fun updatedSinceInstall() = updatedSinceInstall
         override fun setupDone() = setupDone
         override fun callUp() = callUp
         override fun recorderUp() = recorderUp
         override fun now() = nowMs
-        override fun apply(): RecorderWriteAnswer {
+        override fun apply(): ApplyResult {
             applies++
+            duringApply()
             if (answer == RecorderWriteAnswer.OK) exempt = exemptAfterApply
-            return answer
+            return ApplyResult(answer, answer.name)
         }
     }
 
@@ -66,12 +69,12 @@ class BatteryAllowListTest {
 
     private fun log() = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
 
-    // ---- pure decision ----
-
     private fun decide(
-        exempt: Boolean? = false, state: State = State(), update: Long = 100L, setupDone: Boolean = true,
+        exempt: Boolean? = false, state: State = State(), setupDone: Boolean = true,
         callUp: Boolean = false, recorderUp: Boolean = true, now: Long = 1_000_000L,
-    ) = BatteryAllowList.decide(exempt, state, update, setupDone, callUp, recorderUp, now)
+    ) = BatteryAllowList.decide(exempt, state, setupDone, callUp, recorderUp, now)
+
+    // ---- pure decision ----
 
     @Test
     fun `a fresh setup that never had it on applies`() {
@@ -85,19 +88,10 @@ class BatteryAllowListTest {
     }
 
     @Test
-    fun `the user's off is left off`() {
-        assertEquals(Action.NONE, decide(state = State(everOn = true, onUpdateTime = 100L, userOff = true)).action)
-        assertEquals(Action.NONE, decide(state = State(setupDeclined = true)).action)
-    }
-
-    @Test
-    fun `off after it was on with no app update is the user's`() {
-        assertEquals(Action.NONE, decide(state = State(everOn = true, onUpdateTime = 100L), update = 100L).action)
-    }
-
-    @Test
-    fun `off after an app update that came since it was on is reapplied`() {
-        assertEquals(Action.APPLY, decide(state = State(everOn = true, onUpdateTime = 100L), update = 200L).action)
+    fun `once on, once applied, declined, or left by the user it is never applied`() {
+        for (s in listOf(
+            State(everOn = true), State(appliedOnce = true), State(userOff = true), State(setupDeclined = true), State(pendingAsk = true),
+        )) assertEquals(s.toString(), Action.NONE, decide(state = s).action)
     }
 
     @Test
@@ -108,10 +102,11 @@ class BatteryAllowListTest {
     }
 
     @Test
-    fun `an apply that did not stick is not repeated within a day`() {
-        val s = State(lastApplyAt = 1_000_000L)
+    fun `failed writes back off for a day and stop after three`() {
+        val s = State(tries = 1, lastTryAt = 1_000_000L)
         assertEquals(Action.NONE, decide(state = s, now = 1_000_000L + 1000).action)
-        assertEquals(Action.APPLY, decide(state = s, now = 1_000_000L + BatteryAllowList.RETRY_AFTER_APPLY_MS + 1).action)
+        assertEquals(Action.APPLY, decide(state = s, now = 1_000_000L + BatteryAllowList.RETRY_AFTER_TRY_MS + 1).action)
+        assertEquals(Action.NONE, decide(state = State(tries = BatteryAllowList.MAX_TRIES), now = Long.MAX_VALUE / 2).action)
     }
 
     // ---- through the real run and store ----
@@ -122,35 +117,50 @@ class BatteryAllowListTest {
         BatteryAllowList.runOnce(context, p)
         assertEquals(1, p.applies)
         val s = BatteryAllowList.load(context)
+        assertTrue(s.appliedOnce)
         assertTrue(s.everOn)
-        assertEquals(100L, s.onUpdateTime)
-        assertTrue(log(), log().contains("battery allow-list: applied"))
+        assertTrue(log(), log().contains("battery allow-list: applied by the recorder"))
     }
 
     @Test
-    fun `the user switching it off afterwards is never undone`() {
+    fun `any off after the first apply is the user's, even after an app update`() {
         val p = Fake()
-        BatteryAllowList.runOnce(context, p) // setup applies
-        p.exempt = false // the user turns it off, no app update
         BatteryAllowList.runOnce(context, p)
-        BatteryAllowList.runOnce(context, p)
+        p.exempt = false
+        p.updatedSinceInstall = true // an update does not reset the list, so it is no evidence
+        repeat(3) { p.nowMs += 60_000; BatteryAllowList.runOnce(context, p) }
         assertEquals(1, p.applies)
         assertTrue(BatteryAllowList.load(context).userOff)
         assertTrue(log(), log().contains("left off"))
     }
 
     @Test
-    fun `an update that reset it is reapplied once, and a later user off still holds`() {
-        val p = Fake()
+    fun `an accepted write the phone did not keep is not repeated`() {
+        val p = Fake(exemptAfterApply = false)
         BatteryAllowList.runOnce(context, p)
-        p.exempt = false; p.updateTime = 200L // the app was updated and the phone dropped it
-        p.nowMs += 10_000
+        p.nowMs += 3 * BatteryAllowList.RETRY_AFTER_TRY_MS
         BatteryAllowList.runOnce(context, p)
-        assertEquals(2, p.applies)
-        p.exempt = false // now the user turns it off, same build
-        p.nowMs += 10_000
+        assertEquals(1, p.applies)
+    }
+
+    @Test
+    fun `an install that predates the feature is the user's and is never applied`() {
+        val p = Fake(updatedSinceInstall = true, exempt = false)
         BatteryAllowList.runOnce(context, p)
-        assertEquals(2, p.applies)
+        BatteryAllowList.runOnce(context, p)
+        assertEquals(0, p.applies)
+        assertTrue(BatteryAllowList.load(context).userOff)
+        assertTrue(log(), log().contains("existing install"))
+    }
+
+    @Test
+    fun `an install that predates the feature and already reads on is just recorded`() {
+        val p = Fake(updatedSinceInstall = true, exempt = true)
+        BatteryAllowList.runOnce(context, p)
+        val s = BatteryAllowList.load(context)
+        assertEquals(0, p.applies)
+        assertTrue(s.everOn)
+        assertFalse(s.userOff)
     }
 
     @Test
@@ -164,11 +174,52 @@ class BatteryAllowListTest {
 
     @Test
     fun `a setup grant by the user is remembered as on`() {
-        BatteryAllowList.noteSetupResult(context, exempt = true, updateTime = 100L)
+        BatteryAllowList.noteSetupResult(context, exempt = true)
         val p = Fake()
         BatteryAllowList.runOnce(context, p)
         assertEquals(0, p.applies)
         assertTrue(BatteryAllowList.load(context).everOn)
+    }
+
+    @Test
+    fun `a Home card tap is judged at the next look, not at the tap`() {
+        val p = Fake()
+        BatteryAllowList.runOnce(context, p, asked = true) // the tap: still off, the user is in the system prompt
+        assertEquals(0, p.applies)
+        BatteryAllowList.runOnce(context, p) // back in the app, still off: that was a decline
+        assertEquals(0, p.applies)
+        assertTrue(BatteryAllowList.load(context).setupDeclined)
+    }
+
+    @Test
+    fun `a Home card tap that ends in on is recorded as on`() {
+        val p = Fake()
+        BatteryAllowList.runOnce(context, p, asked = true)
+        p.exempt = true
+        BatteryAllowList.runOnce(context, p)
+        assertTrue(BatteryAllowList.load(context).everOn)
+        assertEquals(0, p.applies)
+    }
+
+    @Test
+    fun `the user's decline landing during the write is not lost, and the write is not repeated`() {
+        // noteSetupResult runs on an IO thread while the pass is inside the binder call: both writers' fields survive.
+        val p = Fake(duringApply = { BatteryAllowList.noteSetupResult(context, exempt = false) })
+        BatteryAllowList.runOnce(context, p)
+        val s = BatteryAllowList.load(context)
+        assertTrue("the decline", s.setupDeclined)
+        assertTrue("the apply", s.appliedOnce)
+    }
+
+    @Test
+    fun `a decline that lands between the first look and the write stops the write`() {
+        var looks = 0
+        val p = object : BatteryAllowList.Probes by Fake() {
+            override fun setupDone(): Boolean { if (++looks == 2) BatteryAllowList.noteSetupResult(context, exempt = false); return true }
+        }
+        BatteryAllowList.runOnce(context, p)
+        assertFalse(BatteryAllowList.load(context).appliedOnce)
+        assertTrue(log(), log().contains("seen just before the write"))
     }
 
     @Test
@@ -178,25 +229,32 @@ class BatteryAllowListTest {
             override fun callUp(): Boolean { asked++; return asked >= 2 }
         }
         BatteryAllowList.runOnce(context, p)
-        assertFalse(BatteryAllowList.load(context).everOn)
+        assertFalse(BatteryAllowList.load(context).appliedOnce)
         assertTrue(log(), log().contains("call"))
     }
 
     @Test
-    fun `a refused or failed write changes nothing and says why`() {
+    fun `a failed write says not applied, backs off, and is capped at three`() {
         val p = Fake(answer = RecorderWriteAnswer.FAILED)
         BatteryAllowList.runOnce(context, p)
-        assertFalse(BatteryAllowList.load(context).everOn)
-        assertTrue(log(), log().contains("FAILED"))
+        assertFalse(BatteryAllowList.load(context).appliedOnce)
+        assertTrue(log(), log().contains("apply attempted, NOT applied"))
+        p.nowMs += 60_000
+        BatteryAllowList.runOnce(context, p)
+        assertEquals("backed off", 1, p.applies)
+        repeat(4) { p.nowMs += BatteryAllowList.RETRY_AFTER_TRY_MS + 1; BatteryAllowList.runOnce(context, p) }
+        assertEquals(BatteryAllowList.MAX_TRIES, p.applies)
+        assertTrue(log(), log().contains("gave up after"))
     }
 
     @Test
-    fun `a write the phone ignored is not repeated for a day`() {
-        val p = Fake(exemptAfterApply = false)
-        BatteryAllowList.runOnce(context, p)
-        p.nowMs += 60_000
-        BatteryAllowList.runOnce(context, p)
-        assertEquals(1, p.applies)
+    fun `a write held back by a call is not counted as a try`() {
+        val p = Fake(answer = RecorderWriteAnswer.REFUSED_CALL)
+        val counted = object : BatteryAllowList.Probes by p {
+            override fun apply() = ApplyResult(RecorderWriteAnswer.REFUSED_CALL, "refused: call in progress", counts = false)
+        }
+        repeat(5) { BatteryAllowList.runOnce(context, counted) }
+        assertEquals(0, BatteryAllowList.load(context).tries)
     }
 
     @Test

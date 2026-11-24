@@ -183,6 +183,8 @@ class MainActivity : AppCompatActivity() {
         if (AppPreferences(applicationContext).isPrivilegedTransportSetUp()) {
             DaemonKeepAliveService.start(applicationContext)
         }
+        // Look at the battery exemption's state (throttled, off Main) so a user's on or off between recorder connects is seen (BabApps #421).
+        com.baba.callvault.system.battery.BatteryAllowList.requestPass(applicationContext)
         requestOutgoingCallsPermissionOnce()
     }
 
