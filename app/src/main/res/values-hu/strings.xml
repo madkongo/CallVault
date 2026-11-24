@@ -1024,4 +1024,16 @@
     <string name="notif_wd_off_ask_no">Nem, kapcsolja vissza</string>
     <string name="risk_short_mic_own">A hívásrögzítés még fut</string>
     <string name="risk_line_mic_own">A mikrofonjelző azért világít, mert a CallVault hívásrögzítése a hívás után még fut. Az ellenőrzés megismétlődik, vagy koppintson az Ellenőrzés újra gombra.</string>
+    <string name="home_health_failed_crashed">A CallVault leállt az utolsó hívásod közben. Az addig rögzített részt (%1$s) mentettük.</string>
+    <string name="notif_cut_off_crashed_text">A CallVault leállt egy hívás közben. Az addig rögzített részt (%1$s) %2$s néven mentettük.</string>
+    <string name="notif_wd_blocked_info_title">Az Android most már maga felügyeli a vezeték nélküli hibakeresést</string>
+    <string name="notif_wd_blocked_info_text">Az Android ezen verziója már nem engedi, hogy az alkalmazások be- vagy kikapcsolják a vezeték nélküli hibakeresést. A CallVault bekapcsolva hagyja, amíg szüksége van rá. Ha valamikor kikapcsolják, magának kell újra bekapcsolnia.</string>
+    <string name="notif_wd_needed_title">Kapcsolja be a vezeték nélküli hibakeresést</string>
+    <string name="notif_wd_needed_text">A felvétel szünetel. Az Android ezen verziója már nem engedi, hogy a CallVault bekapcsolja a vezeték nélküli hibakeresést. Koppintson a beállítás megnyitásához, és kapcsolja be.</string>
+    <string name="notif_wd_check_title">Ellenőrizze a vezeték nélküli hibakeresést</string>
+    <string name="notif_wd_check_text">A felvétel szünetel. Az Android ezen verziója már nem engedi, hogy a CallVault ellenőrizze vagy bekapcsolja a vezeték nélküli hibakeresést. Koppintson a beállítás megnyitásához, és győződjön meg róla, hogy be van kapcsolva.</string>
+    <string name="notif_wd_cycle_title">Kapcsolja ki, majd be a vezeték nélküli hibakeresést</string>
+    <string name="notif_wd_cycle_text">A felvétel elakadt. Az Android ezen verziója már nem engedi, hogy a CallVault újraindítsa. Koppintson a beállítás megnyitásához, kapcsolja ki, majd be újra.</string>
+    <string name="settings_usb_debugging_call">Nem változott: hívás van folyamatban. Próbálja újra a hívás után.</string>
+    <string name="settings_usb_debugging_unknown">A változtatást nem sikerült megerősíteni. Ellenőrizze az USB-hibakeresést a fejlesztői beállításokban.</string>
 </resources>

@@ -1038,4 +1038,16 @@
     <string name="notif_wd_off_ask_no">Ні, увімкнути знову</string>
     <string name="risk_short_mic_own">Захоплення дзвінка все ще працює</string>
     <string name="risk_line_mic_own">Індикатор мікрофона світиться, бо захоплення дзвінка CallVault все ще працює після дзвінка. Перевірка повториться, або натисніть «Перевірити знову».</string>
+    <string name="home_health_failed_crashed">CallVault зупинився під час вашого останнього дзвінка. Записану до цього частину (%1$s) збережено.</string>
+    <string name="notif_cut_off_crashed_text">CallVault зупинився під час дзвінка. Записану до цього частину (%1$s) збережено як %2$s.</string>
+    <string name="notif_wd_blocked_info_title">Тепер бездротовим налагодженням керує лише Android</string>
+    <string name="notif_wd_blocked_info_text">Ця версія Android більше не дозволяє застосункам вмикати й вимикати бездротове налагодження. CallVault залишає його ввімкненим, поки воно потрібне. Якщо його колись вимкнуть, вам доведеться ввімкнути його самостійно.</string>
+    <string name="notif_wd_needed_title">Увімкніть бездротове налагодження</string>
+    <string name="notif_wd_needed_text">Запис призупинено. Ця версія Android більше не дозволяє CallVault вмикати бездротове налагодження. Торкніться, щоб відкрити налаштування й увімкнути його.</string>
+    <string name="notif_wd_check_title">Перевірте бездротове налагодження</string>
+    <string name="notif_wd_check_text">Запис призупинено. Ця версія Android більше не дозволяє CallVault перевіряти або вмикати бездротове налагодження. Торкніться, щоб відкрити налаштування й переконатися, що воно ввімкнене.</string>
+    <string name="notif_wd_cycle_title">Вимкніть і знову ввімкніть бездротове налагодження</string>
+    <string name="notif_wd_cycle_text">Запис завис. Ця версія Android більше не дозволяє CallVault перезапустити його. Торкніться, щоб відкрити налаштування, вимкнути його й увімкнути знову.</string>
+    <string name="settings_usb_debugging_call">Не змінено: триває дзвінок. Спробуйте ще раз після дзвінка.</string>
+    <string name="settings_usb_debugging_unknown">Не вдалося підтвердити зміну. Перевірте налагодження через USB у параметрах розробника.</string>
 </resources>

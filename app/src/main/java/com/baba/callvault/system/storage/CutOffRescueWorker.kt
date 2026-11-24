@@ -26,6 +26,7 @@ import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.health.AppStopHistory
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.data.health.CallLogEntry
 import com.baba.callvault.services.recording.OrphanRecorderSession
@@ -84,6 +85,16 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             return Result.success()
         }
         val callActive = isCallActive()
+        val sweepNow = System.currentTimeMillis()
+        stagedLines.retain(staged.map { it.name }.toSet())
+        staged.forEach { file ->
+            if (stagedLines.shouldLog(file.name, file.length())) {
+                CallEndLog.record(
+                    applicationContext,
+                    CutOffRescuePolicy.stagedFileLine(CallEndLog.safeName(file.name), file.length(), sweepNow - file.lastModified(), StagingNote.fileFor(file).exists()),
+                )
+            }
+        }
         var waiting = false
         var markedWaiting = false
         var waitingForCall = false
@@ -94,7 +105,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                 if (callActive) waitingForCall = true
             }
             // Outside the lock: the library entry, Drive copy and transcription may be slow and need no exclusion.
-            result.published?.let { p -> afterPublished(applicationContext, p.fileName, p.uri, p.mimeType, p.bytes, p.startedAt, p.cutAt, p.savedInFull, p.ranOnSeconds, p.appCall) }
+            result.published?.let { p -> afterPublished(applicationContext, p.fileName, p.uri, p.mimeType, p.bytes, p.startedAt, p.cutAt, p.savedInFull, p.ranOnSeconds, p.appCall, p.crashed, p.savedMillis) }
         }
         // A "call up" that never ends (a stuck audio mode) must not wake the phone every two minutes for ever: after an
         // hour the ordinary request backs off to 30 minutes, until the next call end (schedule()) resets it.
@@ -136,7 +147,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
 
     private class Published(
         val fileName: String, val uri: Uri, val mimeType: String, val bytes: Long, val startedAt: Long?, val cutAt: Long, val savedInFull: Boolean,
-        val ranOnSeconds: Int = 0, val appCall: Boolean = false,
+        val ranOnSeconds: Int = 0, val appCall: Boolean = false, val crashed: Boolean = false, val savedMillis: Long = 0L,
     )
 
     private class RescueResult(val decision: RescueDecision, val marked: Boolean, val published: Published? = null)
@@ -215,6 +226,11 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
     private suspend fun publish(file: File, noteFile: File, note: StagingNote, savedInFull: Boolean): Published? {
         val bytes = file.length()
         val fileName = note.fileName
+        // Read before publishing: publishing moves the file. Both are for the notice's wording (BabApps item 104). A call
+        // saved in full lost nothing, so it is never a crash.
+        val savedMillis = if (savedInFull) 0L else savedLengthMillis(file)
+        val crashed = !savedInFull &&
+            CutOffRescuePolicy.causeFor(AppStopHistory.exitRecords(applicationContext), file.lastModified()) == CutOffRescuePolicy.CutOffCause.CRASH
         val uri = publishStaged(applicationContext, note.folderUri.toUri(), fileName, note.mimeType, file)
         if (uri == null) {
             // Review 2026-11-20: retrying the folder its note names for ever is what kept a call from a lost folder out
@@ -228,11 +244,22 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             AppLogger.e(TAG, "Could not save the cut-off recording ${file.name} as '$fileName'; keeping it for the next try")
             return null
         }
-        AppLogger.w(TAG, "Saved a recording cut off when CallVault was closed: '$fileName' ($bytes bytes) -> $uri")
+        AppLogger.w(TAG, "Saved a recording cut off when CallVault ${if (crashed) "crashed" else "was closed"}: '$fileName' ($bytes bytes, ${savedMillis}ms) -> $uri")
         val cutAt = file.lastModified()
         runCatching { file.delete(); noteFile.delete() }
-        return Published(fileName, uri, note.mimeType, bytes, note.startedAtMillis, cutAt, savedInFull, note.ranOnSeconds, note.appCall)
+        return Published(fileName, uri, note.mimeType, bytes, note.startedAtMillis, cutAt, savedInFull, note.ranOnSeconds, note.appCall, crashed, savedMillis)
     }
+
+    /** How much audio the staged file holds, or 0 when it cannot be read (shown as unknown). */
+    private fun savedLengthMillis(file: File): Long = runCatching {
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(file.path)
+            r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } finally {
+            runCatching { r.release() }
+        }
+    }.getOrDefault(0L)
 
     private fun isCallActive(): Boolean = runCatching {
         val mode = applicationContext.getSystemService(AudioManager::class.java)?.mode
@@ -245,6 +272,9 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
     companion object {
         private const val TAG = "CV:CutOffRescue"
         private const val STRAY_NOTE_TEMP_MS = 60_000L
+
+        /** Which staged files this process has already described in the always-on log. */
+        private val stagedLines = CutOffRescuePolicy.StagedLineGate()
 
         /** The Drive copy, details-file copy and transcription a normal call gets after it is saved. A seam for tests. */
         internal val defaultHandOffs: (Context, String, Uri, String) -> Unit = AfterCallDecision::runHeldHandOffs
@@ -260,10 +290,11 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         internal suspend fun afterPublished(
             context: Context, fileName: String, uri: Uri, mimeType: String, bytes: Long, startedAt: Long?, cutAt: Long,
             completeCall: Boolean = false, ranOnSeconds: Int = 0, appCall: Boolean = false,
+            crashed: Boolean = false, savedMillis: Long = 0L,
         ) {
             RecordingCatalog.recordLocal(context, fileName, uri, bytes, startedAt ?: cutAt)
             RescuedDuration.store(context, fileName, uri)
-            recordSaved(context, fileName, startedAt, cutAt, completeCall, ranOnSeconds, appCall)
+            recordSaved(context, fileName, startedAt, cutAt, completeCall, ranOnSeconds, appCall, crashed, savedMillis)
             runCatching { handOffs(context, fileName, uri, mimeType) }
                 .onSuccess { CallEndLog.record(context, "cut-off rescue: '$fileName' handed to Drive copy and transcription") }
                 .onFailure {
@@ -336,7 +367,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
          */
         fun recordSaved(
             context: Context, fileName: String, startedAt: Long?, cutAt: Long, completeCall: Boolean = false,
-            ranOnSeconds: Int = 0, appCall: Boolean = false,
+            ranOnSeconds: Int = 0, appCall: Boolean = false, crashed: Boolean = false, savedMillis: Long = 0L,
         ) {
             val call = matchCall(context, startedAt, cutAt, completeCall)
             AppLogger.i(TAG, "The cut-off recording belongs to ${call?.let { "the call at ${it.startedAt}" } ?: "no call in the call log"}")
@@ -354,10 +385,13 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             runCatching {
                 val store = SetupHealthStore(context)
                 if (completeCall) store.recordSavedInFull(call?.startedAt, callEndedAt)
-                else store.recordCutOff(System.currentTimeMillis(), call?.startedAt, callEndedAt, call?.label, callAt = call?.startedAt ?: startedAt ?: cutAt)
+                else store.recordCutOff(
+                    System.currentTimeMillis(), call?.startedAt, callEndedAt, call?.label,
+                    callAt = call?.startedAt ?: startedAt ?: cutAt, crashed = crashed, savedMillis = savedMillis,
+                )
             }.onFailure { AppLogger.w(TAG, "Could not update the status card: ${it.message}") }
             if (!completeCall) {
-                SilentFailureNotifier.noteCutOffRecordingSaved(context, fileName)
+                SilentFailureNotifier.noteCutOffRecordingSaved(context, fileName, crashed, savedMillis)
                 return
             }
             // The recorder kept going through the app's death and the phone call's end is inside the file: say so.

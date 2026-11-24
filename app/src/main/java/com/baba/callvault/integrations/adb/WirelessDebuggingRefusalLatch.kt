@@ -77,3 +77,20 @@ object RefusalCapture {
     /** Called where the refusal is detected. */
     fun note() { current.get()?.set(true) }
 }
+
+/** Same idea as [RefusalCapture]: "no connect service" seen on THIS launch thread, not another caller on the shared back-off (review R2). */
+object NoServiceCapture {
+    private val current = ThreadLocal<java.util.concurrent.atomic.AtomicBoolean?>()
+
+    fun <T> around(flag: java.util.concurrent.atomic.AtomicBoolean, block: () -> T): T {
+        val previous = current.get()
+        current.set(flag)
+        try {
+            return block()
+        } finally {
+            current.set(previous)
+        }
+    }
+
+    fun note() { current.get()?.set(true) }
+}

@@ -1022,4 +1022,16 @@
     <string name="notif_wd_off_ask_no">Không, bật lại</string>
     <string name="risk_short_mic_own">Việc thu cuộc gọi vẫn đang chạy</string>
     <string name="risk_line_mic_own">Chỉ báo micro đang bật vì việc thu cuộc gọi của CallVault vẫn chạy sau cuộc gọi. Việc kiểm tra sẽ được lặp lại, hoặc chạm Kiểm tra lại.</string>
+    <string name="home_health_failed_crashed">CallVault đã dừng trong cuộc gọi gần nhất của bạn. Phần đã ghi trước đó (%1$s) đã được lưu.</string>
+    <string name="notif_cut_off_crashed_text">CallVault đã dừng trong một cuộc gọi. Phần đã ghi trước đó (%1$s) được lưu thành %2$s.</string>
+    <string name="notif_wd_blocked_info_title">Android hiện tự kiểm soát tính năng Gỡ lỗi không dây</string>
+    <string name="notif_wd_blocked_info_text">Phiên bản Android này không còn cho phép ứng dụng bật hoặc tắt Gỡ lỗi không dây. CallVault để nó bật khi còn cần dùng. Nếu nó bị tắt, bạn sẽ cần tự bật lại.</string>
+    <string name="notif_wd_needed_title">Hãy bật Gỡ lỗi không dây</string>
+    <string name="notif_wd_needed_text">Việc ghi âm đang tạm dừng. Phiên bản Android này không còn cho phép CallVault bật Gỡ lỗi không dây. Hãy chạm để mở cài đặt và bật nó.</string>
+    <string name="notif_wd_check_title">Hãy kiểm tra Gỡ lỗi không dây</string>
+    <string name="notif_wd_check_text">Việc ghi âm đang tạm dừng. Phiên bản Android này không còn cho phép CallVault kiểm tra hoặc bật Gỡ lỗi không dây. Hãy chạm để mở cài đặt và chắc chắn rằng nó đang bật.</string>
+    <string name="notif_wd_cycle_title">Hãy tắt rồi bật lại Gỡ lỗi không dây</string>
+    <string name="notif_wd_cycle_text">Việc ghi âm bị kẹt. Phiên bản Android này không còn cho phép CallVault khởi động lại nó. Hãy chạm để mở cài đặt, tắt rồi bật lại.</string>
+    <string name="settings_usb_debugging_call">Chưa thay đổi: đang có cuộc gọi. Hãy thử lại sau cuộc gọi.</string>
+    <string name="settings_usb_debugging_unknown">Không xác nhận được thay đổi. Hãy kiểm tra Gỡ lỗi USB trong Tùy chọn nhà phát triển.</string>
 </resources>

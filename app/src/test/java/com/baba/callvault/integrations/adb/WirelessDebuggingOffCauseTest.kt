@@ -144,7 +144,12 @@ class WirelessDebuggingOffCauseTest {
         val a = src.indexOf("AdbdRevival.CYCLE_WIRELESS_DEBUGGING -> {")
         val end = src.indexOf("val deadline = android.os.SystemClock.elapsedRealtime() + ADBD_REVIVE_WAIT_MS", a)
         val cycle = src.substring(a, end)
-        assertTrue(cycle.indexOf("markOwnWirelessDebuggingWrite(0)") in 0 until cycle.indexOf("putInt(context.contentResolver, \"adb_wifi_enabled\", 0)"))
+        // The off write moved into cycleOffWrite (BabApps #407): the cycle calls it, and it marks before it writes.
+        assertTrue(cycle.contains("runWdCycle(context"))
+        val helperStart = src.indexOf("internal fun cycleOffWrite(context: Context): CycleOff {")
+        val helper = src.substring(helperStart, src.indexOf("\n    }\n", helperStart))
+        assertTrue(helper.indexOf("markOwnWirelessDebuggingWrite(0)") in 0 until helper.indexOf("AdbSettingsWriter.write("))
         assertTrue(!cycle.contains("setWirelessDebuggingTurnedOffByUser(true)"))
+        assertTrue(!helper.contains("setWirelessDebuggingTurnedOffByUser(true)"))
     }
 }

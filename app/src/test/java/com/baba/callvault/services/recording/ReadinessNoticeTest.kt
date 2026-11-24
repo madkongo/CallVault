@@ -34,12 +34,13 @@ class ReadinessNoticeTest {
         enforced: Boolean = false,
         offlineOn: Boolean = false,
         pairingLost: Boolean = false,
+        noService: Boolean = false,
     ) = ReadinessNotice.of(
         ready, stuck,
         // The tests were written when this was a boolean. `true` is a proven ON and `false` a proven OFF,
         // which is exactly what those cases meant; the unreadable third state gets its own tests below.
         if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF,
-        wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, enforced, offlineOn, pairingLost,
+        wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, enforced, offlineOn, pairingLost, noService,
     )
 
     private fun ofUnknownUsb(
@@ -219,5 +220,48 @@ class ReadinessNoticeTest {
             ReadinessNoticeText.text(ReadinessNotice.STUCK),
             ReadinessNoticeText.text(ReadinessNotice.STUCK, usbDebuggingOn = true),
         )
+    }
+
+    // BabApps item 143: a Pixel 8 sat on Wi-Fi for three hours with the recorder down and Wireless debugging
+    // publishing no connect service, and the notice said "starting up". Name the one thing a person can do.
+
+    @Test
+    fun `Wi-Fi up, Wireless debugging on, recorder down and no connect service asks for the Allow tap`() {
+        assertEquals(ReadinessNotice.WIFI_UP_ALLOW_PROMPT, of(wdOn = true, wifi = WifiState.CONNECTED, noService = true))
+    }
+
+    @Test
+    fun `the Allow notice outranks the generic stuck notice`() {
+        assertEquals(ReadinessNotice.WIFI_UP_ALLOW_PROMPT, of(wdOn = true, stuck = true, noService = true))
+    }
+
+    @Test
+    fun `without a run of no-service failures the ordinary notice stays`() {
+        assertEquals(ReadinessNotice.STARTING, of(wdOn = true, wifi = WifiState.CONNECTED, noService = false))
+    }
+
+    @Test
+    fun `no Wi-Fi is still said as no Wi-Fi, not as an Allow tap`() {
+        assertEquals(ReadinessNotice.NEEDS_WIFI_TO_RESTART, of(wdOn = true, wifi = WifiState.NOT_CONNECTED, noService = true))
+    }
+
+    @Test
+    fun `an unreadable Wi-Fi state is not evidence for the Allow notice`() {
+        assertEquals(ReadinessNotice.STARTING, of(wdOn = true, wifi = WifiState.UNKNOWN, noService = true))
+    }
+
+    @Test
+    fun `the user's own Wireless debugging off is named before the Allow notice`() {
+        assertEquals(ReadinessNotice.WD_OFF_BY_USER, of(wdOn = false, wdOffByUser = true, noService = true))
+    }
+
+    @Test
+    fun `a working recorder is ready whatever the no-service run says`() {
+        assertEquals(ReadinessNotice.READY, of(ready = true, wdOn = true, noService = true))
+    }
+
+    @Test
+    fun `with the off-Wi-Fi listener armed the Allow notice does not apply`() {
+        assertEquals(ReadinessNotice.STARTING, of(wdOn = true, loopbackArmed = true, noService = true))
     }
 }

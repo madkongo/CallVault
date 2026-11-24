@@ -37,6 +37,18 @@ All notable changes to CallVault are documented here. The format is based on
 
 ### Fixed
 
+- **After a restart away from Wi-Fi, the recorder now tries to come back by itself once Wi-Fi joins.** On a Pixel 8
+  (Android 17) the recorder stayed down for hours after a restart even though Wi-Fi came back and a call was lost.
+  When Wi-Fi joins and the recorder is still down, CallVault now switches Wireless debugging off and on once (never if
+  you turned it off yourself, never during a call, and not again on a network where Android already refused it),
+  keeps looking for the connect port where a cut-short search stopped instead of giving up, waits longer between
+  tries while Wireless debugging offers nothing, and, if it is still stuck, the status notification says: "Wi-Fi is
+  connected but the recorder is down. Tap Allow if Android asks about wireless debugging on this network." The debug report now records each Wi-Fi join with the
+  recorder down, the toggle, the port search and the waiting, with logging off too.
+  <!-- 🧪 VERIFYING (BabApps item 143): a test build for the Pixel 8 reporter. Settle it by restarting the phone away
+  from Wi-Fi, joining Wi-Fi, and checking the recorder comes back (or the notice appears) and the debug report shows the
+  "Wi-Fi joined while the recorder is down" lines. Why Wireless debugging publishes no service on that Wi-Fi is not proven;
+  the new lines are meant to show it. Not tried on a Pixel or Android 17. -->
 - **Calls keep their transcript and notes when the file is renamed or forgotten; split app calls and renamed files are
   offered, never changed by themselves.** A recording renamed in a file manager is recognised by a fingerprint of its
   bytes and keeps its transcript, notes, star and tags. When a refresh forgets a call, its transcript, summary, notes and
@@ -324,7 +336,10 @@ All notable changes to CallVault are documented here. The format is based on
 - **"Having trouble? Send a report" on every setup screen.** The welcome notice, the permissions step and each wizard
   step now carry a link at the bottom, always in view, that sends the same debug and system report as Settings ▸ Debug.
   Until now a setup that never finished could not be reported at all (#40). Pairing now writes each step, with timings
-  and what the phone says about Wireless debugging, to the setup journal that is kept from the first launch. It also
+  and what the phone says about Wireless debugging, to the setup journal that is kept from the first launch (and that
+  starts writing again whenever the welcome notice, the permissions step or the wizard shows with no recorder
+  connected, even if an earlier setup had ended it; it also notes the mode, the Wireless debugging reading, Wi-Fi,
+  the ROM build and Shizuku's state on each of those screens, and every mode change and what triggered it). It also
   keeps listening for the pairing service while waiting, so a phone that hides the Wireless debugging switch from apps
   (Android 17 betas) can carry on instead of waiting for nothing.
   <!-- 🧪 VERIFYING: on a fresh install, open the app and check the link under the welcome notice, the permissions
@@ -396,6 +411,15 @@ All notable changes to CallVault are documented here. The format is based on
   its name. The short files before a real call are a separate matter and not changed here.
   <!-- 🧪 VERIFYING: needs a call in AyuGram (a tester's S25 Ultra, Android 17): the file should carry the contact's name
   instead of "Telegram call". Unit-tested only; the Nekogram package name is not checked on a device. (BabApps item 107) -->
+- **A call is no longer cut short when the phone takes the recording away several times in a row, and the notice says
+  who stopped.** On a OnePlus with Android 16 the phone cancelled the capture four times in one second right after
+  answering; CallVault gave up after three tries and then crashed, losing the rest of the call. It now waits a moment
+  between tries, allows five, starts counting again after 10 seconds of good recording, and lets go of the last dead
+  capture properly before it stops. When CallVault itself crashed, the notice and the status card now say "CallVault
+  stopped during a call" (not "your phone closed CallVault") and show how long the saved part is. The debug report
+  also keeps the crash trace and logs where the call audio was routed at each cancellation.
+  <!-- 🧪 VERIFYING: test build 2.5.1-cutoff1, needs a real call on the OnePlus CPH2653 (Android 16) that used to lose
+  the call: it should record to the end, or at least not crash. Emulator and unit tests only so far. (BabApps item 104) -->
 - **An app-call recording is no longer named after the battery ("Charging (59 m until full)").** On some phones the
   system's own screen (System UI) was taken for the app on the call, and its charging notification became the
   contact's name. CallVault now ignores system components that are not calling apps and looks for the real one.

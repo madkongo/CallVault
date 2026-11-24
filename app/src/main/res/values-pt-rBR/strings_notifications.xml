@@ -14,6 +14,7 @@
     <string name="notif_pairing_success_text">Depuração sem fio pareada. Toque para terminar de configurar o CallVault.</string>
     <string name="notif_pairing_success_title">Pareado ✓</string>
     <string name="notif_pairing_waiting_wd_text">Ative a Depuração sem fio para iniciar o pareamento.</string>
+    <string name="notif_pairing_waiting_wd_text_path">Abra Depuração sem fio → Parear dispositivo com código de pareamento</string>
     <string name="notif_pairing_waiting_wd_title">Aguardando a Depuração sem fio…</string>
     <string name="notif_pairing_working_text">Configurando o CallVault. Isso leva alguns segundos.</string>
     <string name="notif_pairing_working_title">Pareando…</string>
@@ -72,4 +73,5 @@
     <string name="recording_error_start_refused_action">Allow unrestricted battery use</string>
     <string name="home_status_battery_advised_suggestion">Without unrestricted battery use, Android may stop CallVault from starting the recorder when a call comes in. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
     <string name="home_hero_pill_battery_setting">Battery setting needed</string>
+    <string name="notif_readiness_wifi_allow_text">O Wi-Fi está conectado, mas o gravador está parado. Toque em Permitir se o Android perguntar sobre a depuração sem fio nesta rede.</string>
 </resources>

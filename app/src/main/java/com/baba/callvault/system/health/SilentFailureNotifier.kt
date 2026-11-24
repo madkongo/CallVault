@@ -19,11 +19,13 @@ import androidx.core.app.NotificationManagerCompat
 import com.baba.callvault.MainActivity
 import com.baba.callvault.ui.navigation.NotificationDestination
 import com.baba.callvault.R
+import com.baba.callvault.system.wirelessDebuggingRowPendingIntent
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.system.storage.CutOffRescuePolicy
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -80,11 +82,18 @@ object SilentFailureNotifier {
     /** Another process holds the microphone, which the user can stop (stuck-mic heal, GitHub #92). */
     private const val ID_MIC_HELD_BY_OTHER = 4737
 
+    /** BabApps #407: Android 17 QPR3 no longer lets the app write Wireless debugging; said once per build. */
+    private const val ID_WD_WRITE_BLOCKED_INFO = 4738
+
+    /** BabApps #407: Wireless debugging is off, nothing can switch it on, one tap opens its row. */
+    private const val ID_WD_NEEDS_USER = 4739
+
     /** Every id this object posts, for the uniqueness guard test (review C36). */
     internal val ALL_IDS = listOf(
         ID_RECORDER_UNAVAILABLE, ID_SYNC_STALLED, ID_SHIZUKU_STOPPED, ID_PAIRING_LOST, ID_CUT_OFF_SAVED,
         ID_TURNED_OFF_FOR_ANDROID, ID_STOPPED_BY_USER, ID_RETENTION_WAITING_FOR_DRIVE, ID_DRIVE_BACKUP_BROKEN,
         ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART, ID_WD_TURNED_OFF_ASK, ID_MIC_HELD_BY_OTHER,
+        ID_WD_WRITE_BLOCKED_INFO, ID_WD_NEEDS_USER,
     )
 
     /**
@@ -155,12 +164,26 @@ object SilentFailureNotifier {
      * Before this, such a call simply had no recording and nothing said why — a tester found out only by
      * looking for it. Says what happened, that the part up to the cut was kept, and which file it is.
      */
-    fun noteCutOffRecordingSaved(context: Context, fileName: String) = post(
+    fun noteCutOffRecordingSaved(
+        context: Context,
+        fileName: String,
+        crashed: Boolean = false,
+        savedMillis: Long = 0L,
+    ) = post(
         context,
         id = ID_CUT_OFF_SAVED,
         info = true,
         title = LocalizedContext.of(context).getString(R.string.notif_cut_off_saved_title),
-        text = LocalizedContext.of(context).getString(R.string.notif_cut_off_saved_text, fileName),
+        // A crash is CallVault's own fault and says so, with how much was kept (BabApps item 104).
+        text = if (crashed) {
+            LocalizedContext.of(context).getString(
+                R.string.notif_cut_off_crashed_text,
+                if (savedMillis > 0L) CutOffRescuePolicy.savedLengthLabel(savedMillis) else "?",
+                fileName,
+            )
+        } else {
+            LocalizedContext.of(context).getString(R.string.notif_cut_off_saved_text, fileName)
+        },
         // The file is named after the contact; the lock screen gets the title only (R32).
         publicText = LocalizedContext.of(context).getString(R.string.notif_cut_off_saved_text_public),
     )
@@ -219,6 +242,43 @@ object SilentFailureNotifier {
             ),
         )
     }
+
+    /**
+     * This build of Android refuses the app's own writes to the debugging switches (BabApps #407). Informational and quiet;
+     * the caller says it once per build ([AdbWriteBlockNotice]).
+     */
+    fun noteWirelessDebuggingWriteBlocked(context: Context): Boolean {
+        val l = LocalizedContext.of(context)
+        return post(
+            context,
+            id = ID_WD_WRITE_BLOCKED_INFO,
+            info = true,
+            title = l.getString(R.string.notif_wd_blocked_info_title),
+            text = l.getString(R.string.notif_wd_blocked_info_text),
+            contentIntent = context.wirelessDebuggingRowPendingIntent(ID_WD_WRITE_BLOCKED_INFO),
+        )
+    }
+
+    /** Wireless debugging is off and nothing of ours can switch it on: the tap opens the row the user has to flip. */
+    fun askToSwitchWirelessDebuggingOn(context: Context, kind: com.baba.callvault.integrations.adb.WdAsk): Boolean {
+        val l = LocalizedContext.of(context)
+        val (title, text) = when (kind) {
+            com.baba.callvault.integrations.adb.WdAsk.SWITCH_ON -> R.string.notif_wd_needed_title to R.string.notif_wd_needed_text
+            com.baba.callvault.integrations.adb.WdAsk.CHECK -> R.string.notif_wd_check_title to R.string.notif_wd_check_text
+            com.baba.callvault.integrations.adb.WdAsk.CYCLE -> R.string.notif_wd_cycle_title to R.string.notif_wd_cycle_text
+        }
+        return post(
+            context,
+            id = ID_WD_NEEDS_USER,
+            title = l.getString(title),
+            text = l.getString(text),
+            quietRepeat = true,
+            contentIntent = context.wirelessDebuggingRowPendingIntent(ID_WD_NEEDS_USER),
+        )
+    }
+
+    /** The request is answered: Wireless debugging is on again, or the recorder is back. */
+    fun clearWirelessDebuggingSwitchOnRequest(context: Context) = clear(context, ID_WD_NEEDS_USER)
 
     /** Takes the question down (the user switched it on by hand, or answered). */
     fun clearWirelessDebuggingQuestion(context: Context) = clear(context, ID_WD_TURNED_OFF_ASK)
@@ -429,9 +489,10 @@ object SilentFailureNotifier {
         publicText: String? = null,
         actionLabel: String? = null,
         extraActions: List<Pair<String, PendingIntent>> = emptyList(),
+        contentIntent: PendingIntent? = null,
     ): Boolean {
         createChannel(context)
-        val open = PendingIntent.getActivity(
+        val open = contentIntent ?: PendingIntent.getActivity(
             context,
             // The destination's own request code, not the notification id. Both warnings here open
             // the same place, and the id would collide with another notification's PendingIntent —

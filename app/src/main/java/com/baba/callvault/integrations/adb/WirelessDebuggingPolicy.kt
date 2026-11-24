@@ -49,6 +49,12 @@ enum class WirelessDebuggingRelease(
 
     /** It is adbd's only transport; the notification already says so. */
     KEEP_ONLY_TRANSPORT(false),
+
+    /**
+     * This build of Android refuses the app's own write (Android 17 QPR3 Beta 3+), so once the switch is off nothing
+     * could put it back when the recorder is gone. Not shown as a Settings hint: the info notice says so, once (BabApps #407).
+     */
+    KEEP_CANNOT_RESTORE(false),
 }
 
 object WirelessDebuggingPolicy {
@@ -100,15 +106,21 @@ object WirelessDebuggingPolicy {
      *
      * [neverTurnOff] is the user's "Never turn Wireless debugging off" setting (#30 follow-up): with it on,
      * nothing is switched off, whoever turned it on. With it off, this is [mayRelease] as before.
+     *
+     * [cannotRestore] (BabApps #407): this build refuses the app's own write and no second way back is armed, so a switch
+     * we would turn off could not be turned on again once the recorder is gone. It is the last reason to keep it on, after
+     * the ones above: a switch that is not ours is left alone first, whatever the build.
      */
     fun releaseDecision(
         plan: WirelessDebuggingPlan,
         weEnabledIt: Boolean,
         neverTurnOff: Boolean,
+        cannotRestore: Boolean = false,
     ): WirelessDebuggingRelease = when {
         neverTurnOff -> WirelessDebuggingRelease.LEAVE_SETTING_ON
         !weEnabledIt -> WirelessDebuggingRelease.LEAVE_USERS_SWITCH
         mustKeepWirelessDebugging(plan) -> WirelessDebuggingRelease.KEEP_ONLY_TRANSPORT
+        cannotRestore -> WirelessDebuggingRelease.KEEP_CANNOT_RESTORE
         else -> WirelessDebuggingRelease.SWITCH_OFF
     }
 }

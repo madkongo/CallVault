@@ -34,6 +34,18 @@
                 <action android:name="com.baba.callvault.debug.FORCE_RESPAWN_ARM_FIRST" />
             </intent-filter>
         </receiver>
+        <!-- Debug builds only: BabApps #407, makes the app's own adb_* writes throw like Android 17 QPR3 Beta 3+. -->
+        <receiver
+            android:name="com.baba.callvault.debug.A17WriteBlockDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.baba.callvault.debug.A17_BLOCK_ON" />
+                <action android:name="com.baba.callvault.debug.A17_BLOCK_OFF" />
+                <action android:name="com.baba.callvault.debug.A17_FORGET" />
+                <action android:name="com.baba.callvault.debug.A17_SHUTDOWN" />
+                <action android:name="com.baba.callvault.debug.A17_STATE" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

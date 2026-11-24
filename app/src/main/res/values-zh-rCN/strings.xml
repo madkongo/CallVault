@@ -1022,4 +1022,16 @@
     <string name="notif_wd_off_ask_no">不是，重新开启</string>
     <string name="risk_short_mic_own">通话采集仍在运行</string>
     <string name="risk_line_mic_own">麦克风指示灯亮着，是因为通话结束后 CallVault 自己的通话采集仍在运行。会再次检查，也可以点按“重新检查”。</string>
+    <string name="home_health_failed_crashed">CallVault 在你上一次通话期间停止运行。此前录下的部分（%1$s）已保存。</string>
+    <string name="notif_cut_off_crashed_text">CallVault 在通话期间停止运行。此前录下的部分（%1$s）已保存为 %2$s。</string>
+    <string name="notif_wd_blocked_info_title">Android 现在自行控制无线调试</string>
+    <string name="notif_wd_blocked_info_text">此版本的 Android 不再允许应用开启或关闭无线调试。CallVault 会在需要时让它保持开启。如果它被关闭，您需要自己开启。</string>
+    <string name="notif_wd_needed_title">请开启无线调试</string>
+    <string name="notif_wd_needed_text">录音已暂停。此版本的 Android 不再允许 CallVault 开启无线调试。点按即可打开设置并开启。</string>
+    <string name="notif_wd_check_title">请检查无线调试</string>
+    <string name="notif_wd_check_text">录音已暂停。此版本的 Android 不再允许 CallVault 检查或开启无线调试。点按即可打开设置并确认它已开启。</string>
+    <string name="notif_wd_cycle_title">请将无线调试关闭后再开启</string>
+    <string name="notif_wd_cycle_text">录音卡住了。此版本的 Android 不再允许 CallVault 重新启动它。点按打开设置，先关闭再重新开启。</string>
+    <string name="settings_usb_debugging_call">未更改：通话进行中。请在通话结束后再试。</string>
+    <string name="settings_usb_debugging_unknown">无法确认更改。请在开发者选项中检查 USB 调试。</string>
 </resources>

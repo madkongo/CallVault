@@ -1025,4 +1025,16 @@
     <string name="notif_wd_off_ask_no">No, riattivalo</string>
     <string name="risk_short_mic_own">L’acquisizione della chiamata è ancora attiva</string>
     <string name="risk_line_mic_own">L’indicatore del microfono è acceso perché l’acquisizione della chiamata di CallVault è ancora attiva dopo la chiamata. Il controllo verrà ripetuto, oppure tocca Controlla di nuovo.</string>
+    <string name="home_health_failed_crashed">CallVault si è fermato durante la tua ultima chiamata. La parte registrata fino ad allora (%1$s) è stata salvata.</string>
+    <string name="notif_cut_off_crashed_text">CallVault si è fermato durante una chiamata. La parte registrata fino ad allora (%1$s) è stata salvata come %2$s.</string>
+    <string name="notif_wd_blocked_info_title">Android ora controlla il debug wireless</string>
+    <string name="notif_wd_blocked_info_text">Questa versione di Android non consente più alle app di attivare o disattivare il debug wireless. CallVault lo lascia attivo finché ne ha bisogno. Se un giorno viene disattivato, dovrai riattivarlo tu.</string>
+    <string name="notif_wd_needed_title">Attiva il debug wireless</string>
+    <string name="notif_wd_needed_text">La registrazione è in pausa. Questa versione di Android non consente più a CallVault di attivare il debug wireless. Tocca per aprire l\'impostazione e attivarlo.</string>
+    <string name="notif_wd_check_title">Controlla il debug wireless</string>
+    <string name="notif_wd_check_text">La registrazione è in pausa. Questa versione di Android non consente più a CallVault di controllare o attivare il debug wireless. Tocca per aprire l\'impostazione e assicurarti che sia attivo.</string>
+    <string name="notif_wd_cycle_title">Disattiva e riattiva il debug wireless</string>
+    <string name="notif_wd_cycle_text">La registrazione è bloccata. Questa versione di Android non consente più a CallVault di riavviarla. Tocca per aprire l\'impostazione, disattivala e riattivala.</string>
+    <string name="settings_usb_debugging_call">Non modificato: è in corso una chiamata. Riprova dopo la chiamata.</string>
+    <string name="settings_usb_debugging_unknown">Non è stato possibile confermare la modifica. Controlla il debug USB nelle opzioni sviluppatore.</string>
 </resources>

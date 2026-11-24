@@ -1117,4 +1117,16 @@
     <string name="notif_wd_off_ask_no">نه، دوباره روشن شود</string>
     <string name="risk_short_mic_own">ضبط تماس هنوز در حال اجراست</string>
     <string name="risk_line_mic_own">نشانگر میکروفون روشن است چون ضبط تماس CallVault پس از تماس هنوز در حال اجراست. بررسی تکرار می‌شود یا روی بررسی دوباره بزنید.</string>
+    <string name="home_health_failed_crashed">CallVault در حین آخرین تماس شما متوقف شد. بخشی که پیش از آن ضبط شده بود (%1$s) ذخیره شد.</string>
+    <string name="notif_cut_off_crashed_text">CallVault در حین یک تماس متوقف شد. بخشی که پیش از آن ضبط شده بود (%1$s) به‌صورت %2$s ذخیره شد.</string>
+    <string name="notif_wd_blocked_info_title">اندروید اکنون اشکال‌زدایی بی‌سیم را خودش کنترل می‌کند</string>
+    <string name="notif_wd_blocked_info_text">این نسخه از اندروید دیگر به برنامه‌ها اجازه نمی‌دهد اشکال‌زدایی بی‌سیم را روشن یا خاموش کنند. CallVault تا زمانی که به آن نیاز دارد آن را روشن نگه می‌دارد. اگر روزی خاموش شود، باید خودتان آن را روشن کنید.</string>
+    <string name="notif_wd_needed_title">اشکال‌زدایی بی‌سیم را روشن کنید</string>
+    <string name="notif_wd_needed_text">ضبط متوقف شده است. این نسخه از اندروید دیگر به CallVault اجازه نمی‌دهد اشکال‌زدایی بی‌سیم را روشن کند. برای باز کردن تنظیم و روشن کردن آن ضربه بزنید.</string>
+    <string name="notif_wd_check_title">اشکال‌زدایی بی‌سیم را بررسی کنید</string>
+    <string name="notif_wd_check_text">ضبط متوقف شده است. این نسخه از اندروید دیگر به CallVault اجازه نمی‌دهد اشکال‌زدایی بی‌سیم را بررسی یا روشن کند. برای باز کردن تنظیم و اطمینان از روشن بودن آن ضربه بزنید.</string>
+    <string name="notif_wd_cycle_title">اشکال‌زدایی بی‌سیم را خاموش و دوباره روشن کنید</string>
+    <string name="notif_wd_cycle_text">ضبط گیر کرده است. این نسخه از اندروید دیگر به CallVault اجازه نمی‌دهد آن را دوباره راه‌اندازی کند. برای باز کردن تنظیم ضربه بزنید، آن را خاموش و دوباره روشن کنید.</string>
+    <string name="settings_usb_debugging_call">تغییر نکرد: تماسی در جریان است. پس از پایان تماس دوباره تلاش کنید.</string>
+    <string name="settings_usb_debugging_unknown">تغییر تأیید نشد. اشکال‌زدایی USB را در گزینه‌های توسعه‌دهنده بررسی کنید.</string>
 </resources>

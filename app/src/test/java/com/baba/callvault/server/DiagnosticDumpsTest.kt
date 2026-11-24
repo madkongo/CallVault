@@ -31,7 +31,7 @@ class DiagnosticDumpsTest {
         listOf(
             "logcat_size", "logcat_grow", "logcat_dump", "dumpsys_audio", "appops_mic", "appops_all", "processes",
             "processes_times", "logcat_grow_host",
-            "setting_adb_enabled", "setting_dev_options", "call_state", "audio_latency",
+            "setting_adb_enabled", "setting_adb_wifi_enabled", "setting_dev_options", "call_state", "audio_latency",
             "voip_policy", "voip_players", "voip_tracks", "voip_audio_log", "vivo_audio_props",
             "audio_record_state", "voip_owners", "logcat_lifecycle", "logcat_ours", "battery_stats",
         )
@@ -135,7 +135,7 @@ class DiagnosticDumpsTest {
         // These exist because Android 17 lies to the app process about these two settings and the daemon
         // is uid 2000, which the platform exempts. The value of the seam is entirely in it being a
         // *fixed* read: the key names the setting, so nothing crossing the binder can choose one.
-        listOf("setting_adb_enabled" to "adb_enabled", "setting_dev_options" to "development_settings_enabled")
+        listOf("setting_adb_enabled" to "adb_enabled", "setting_adb_wifi_enabled" to "adb_wifi_enabled", "setting_dev_options" to "development_settings_enabled")
             .forEach { (key, name) ->
                 val command = DiagnosticDumps.commandFor(key, null)!!
                 assertTrue("$key must read, never write", command.contains("get") && !command.contains("put"))

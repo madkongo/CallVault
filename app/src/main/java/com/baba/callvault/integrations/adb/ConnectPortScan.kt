@@ -73,6 +73,8 @@ object ConnectPortScan {
         val tookMs: Long,
         /** True when the budget ran out (or the scan was cancelled) before every port was asked. */
         val incomplete: Boolean,
+        /** Index in the scanned array of the next port a worker would have taken (clamped to its size). */
+        val nextIndex: Int = 0,
     )
 
     /**
@@ -132,10 +134,85 @@ object ConnectPortScan {
             plainAdbPorts = plain.sorted(),
             tookMs = now() - startedAt,
             incomplete = port == null && next.get() < ports.size,
+            nextIndex = next.get().coerceAtMost(ports.size),
         )
     }
 
     private const val MAX_PORT = 65_535
+}
+
+/**
+ * Carries a scan that ran out of its time budget over to the next attempt (BabApps item 143).
+ *
+ * A Pixel 8 searched 23,454 of 28,231 ports at 14:19, then 716, then 62 — a starved phone gets through few
+ * ports in 5 s — and every cut-short search was recorded as "found nothing", so the unasked ports were never
+ * asked. Now a cut-short search keeps the ports it has not asked and the next attempt starts there. A search
+ * that really asked every port is a real miss. At most [maxPasses] passes are spent on one Wi-Fi session, so a
+ * phone too starved to ever finish still ends in a miss (and the gate) instead of scanning for ever.
+ * Thread-safe; free of Android types.
+ */
+class ConnectPortScanResume(private val maxPasses: Int = DEFAULT_MAX_PASSES) {
+
+    /** What the next pass should ask: [ports] in order, and which pass this is (1 = a fresh search). */
+    data class Plan(val ports: IntArray, val pass: Int, val resumed: Boolean)
+
+    /** How a pass ended, for the caller to log and to decide whether the failure gate closes. */
+    sealed class Outcome {
+        /** A port answered (or the scan was never needed): nothing is carried over. */
+        object Found : Outcome()
+
+        /** Every port was asked and none answered: a real miss. */
+        object Missed : Outcome()
+
+        /** Budget ran out with [left] ports unasked; the next pass resumes there. */
+        data class Cut(val asked: Int, val total: Int, val left: Int, val pass: Int) : Outcome()
+
+        /** Budget ran out again and [maxPasses] passes are spent: treated as a miss. */
+        data class GaveUp(val pass: Int, val left: Int) : Outcome()
+    }
+
+    private var session: String? = null
+    private var remaining: IntArray = IntArray(0)
+    private var pass = 0
+
+    /** [fresh] is the full ordered list; it is used unless a cut-short search in [sessionKey] is waiting. */
+    @Synchronized
+    fun plan(sessionKey: String, fresh: IntArray): Plan {
+        if (session == sessionKey && remaining.isNotEmpty()) return Plan(remaining, pass + 1, resumed = true)
+        return Plan(fresh, 1, resumed = false)
+    }
+
+    /** Records how [plan]'s pass ended. */
+    @Synchronized
+    fun record(sessionKey: String, plan: Plan, result: ConnectPortScan.Result): Outcome {
+        if (result.port != null) { clear(); return Outcome.Found }
+        if (!result.incomplete) { clear(); return Outcome.Missed }
+        // Workers had already taken up to [threads] ports that may not have finished: ask those again.
+        val from = (result.nextIndex - REASK_WINDOW).coerceIn(0, plan.ports.size)
+        val left = plan.ports.copyOfRange(from, plan.ports.size)
+        if (plan.pass >= maxPasses) { clear(); return Outcome.GaveUp(plan.pass, left.size) }
+        session = sessionKey
+        remaining = left
+        pass = plan.pass
+        return Outcome.Cut(asked = result.probed, total = plan.ports.size, left = left.size, pass = plan.pass)
+    }
+
+    /** Wireless debugging or the Wi-Fi changed: whatever was left belongs to a port that no longer exists. */
+    @Synchronized
+    fun reset() = clear()
+
+    private fun clear() {
+        session = null
+        remaining = IntArray(0)
+        pass = 0
+    }
+
+    companion object {
+        const val DEFAULT_MAX_PASSES = 6
+
+        /** Ports a worker may have taken but not finished when the budget stopped it. */
+        const val REASK_WINDOW = 48
+    }
 }
 
 /**

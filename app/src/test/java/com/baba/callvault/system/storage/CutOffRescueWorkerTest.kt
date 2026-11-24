@@ -132,3 +132,54 @@ class CutOffRescueWorkerTest {
         assertEquals("unknown(99)", CutOffRescueWorker.standbyBucketName(99))
     }
 }
+
+/** BabApps item 104: a cut-off caused by CallVault's own crash is worded as one, with the saved length, through the real rescue path. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class CutOffRescueCrashNoticeTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext<Application>()
+
+    @After fun restoreSeam() {
+        CutOffRescueWorker.handOffs = CutOffRescueWorker.defaultHandOffs
+    }
+
+    @Test
+    fun a_crash_cut_off_reaches_the_status_card_as_a_crash_with_its_saved_length() {
+        CutOffRescueWorker.handOffs = { _, _, _, _ -> }
+        val uri = Uri.parse("content://x/tree/doc/crash.ogg")
+
+        runBlocking {
+            CutOffRescueWorker.afterPublished(context, "crash.ogg", uri, "audio/ogg", 10L, 1_000L, 5_000L, crashed = true, savedMillis = 3_367L)
+        }
+
+        val facts = com.baba.callvault.data.health.SetupHealthStore(context).read()
+        assertEquals(com.baba.callvault.data.health.FailureReason.CUT_OFF_CRASH, facts.lastFailureReason)
+        assertEquals(3_367L, facts.lastFailureSavedMillis)
+    }
+
+    @Test
+    fun a_cut_off_with_no_crash_evidence_keeps_the_phone_closed_wording() {
+        CutOffRescueWorker.handOffs = { _, _, _, _ -> }
+        val uri = Uri.parse("content://x/tree/doc/closed.ogg")
+
+        runBlocking { CutOffRescueWorker.afterPublished(context, "closed.ogg", uri, "audio/ogg", 10L, 1_000L, 5_000L) }
+
+        assertEquals(com.baba.callvault.data.health.FailureReason.CUT_OFF, com.baba.callvault.data.health.SetupHealthStore(context).read().lastFailureReason)
+    }
+
+    @Test
+    fun the_crash_notice_names_the_saved_length_and_still_hides_the_file_name_on_the_lock_screen() {
+        org.robolectric.Shadows.shadowOf(context as Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+
+        com.baba.callvault.system.health.SilentFailureNotifier.noteCutOffRecordingSaved(
+            context, "Alice Cohen 052.m4a", crashed = true, savedMillis = 107_000L,
+        )
+
+        val n = org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.NotificationManager::class.java)).allNotifications.single()
+        val text = n.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
+        assertTrue(text, text.contains("1:47"))
+        assertTrue(text, text.contains("Alice Cohen 052.m4a"))
+        val locked = n.publicVersion.extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
+        assertFalse(locked, locked.contains("Alice"))
+    }
+}

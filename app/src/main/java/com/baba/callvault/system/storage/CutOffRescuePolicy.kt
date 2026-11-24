@@ -103,6 +103,63 @@ object CutOffRescuePolicy {
      */
     const val NO_AUDIO_BELOW_BYTES = 256L
 
+    /** Why the process ended, as far as the system's exit record says. */
+    enum class CutOffCause {
+        /** CallVault itself crashed (Java or native): the notice must not blame the phone. */
+        CRASH,
+
+        /** Anything else, including no matching record: the long-standing "the phone closed CallVault" wording. */
+        PHONE_CLOSED,
+    }
+
+    /** One entry of Android's process-exit history, reduced to what [causeFor] needs. */
+    data class ExitRecord(val timestampMillis: Long, val crashed: Boolean)
+
+    /** An exit counts for a cut-off file when it falls this far before or after the file's last write. */
+    private const val EXIT_BEFORE_SLACK_MS = 10_000L
+    private const val EXIT_AFTER_SLACK_MS = 120_000L
+
+    /**
+     * CRASH when a crash exit sits at the moment the file stopped growing ([cutAt]): both field cases
+     * had the exit within the same second as the last write. Any other exit, or none, is PHONE_CLOSED
+     * so the wording only changes on evidence.
+     */
+    fun causeFor(exits: List<ExitRecord>, cutAt: Long): CutOffCause =
+        if (exits.any { it.crashed && it.timestampMillis in (cutAt - EXIT_BEFORE_SLACK_MS)..(cutAt + EXIT_AFTER_SLACK_MS) }) {
+            CutOffCause.CRASH
+        } else {
+            CutOffCause.PHONE_CLOSED
+        }
+
+    /**
+     * What one staged recording holds, for the always-on log (BabApps item 104: ten rec_stage_* files sat unexplained for
+     * days, so each sweep now says what each holds: size, age and whether a recovery note sits beside it).
+     */
+    fun stagedFileLine(name: String, bytes: Long, ageMs: Long, hasNote: Boolean): String =
+        "staging file $name: $bytes bytes, ${ageMs.coerceAtLeast(0L) / 1000}s old, note=$hasNote"
+
+    /**
+     * Lets that line through once per file and size: a sweep repeats every couple of minutes while a file waits, and
+     * repeating it would push a live call's lines out of the bounded log. A file that grew or shrank is said again.
+     */
+    class StagedLineGate {
+        private val lastSize = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        fun shouldLog(name: String, bytes: Long): Boolean = lastSize.put(name, bytes) != bytes
+
+        /** Forgets files that are no longer staged, so the gate stays as small as the staging folder. */
+        fun retain(present: Set<String>) { lastSize.keys.retainAll(present) }
+    }
+
+    /** "0:03", "12:07", "1:02:09": the length of the saved part, in digits so it needs no translation. */
+    fun savedLengthLabel(millis: Long): String {
+        val total = (millis.coerceAtLeast(0L) + 500L) / 1000L
+        val h = total / 3600
+        val m = (total % 3600) / 60
+        val s = total % 60
+        return if (h > 0) "%d:%02d:%02d".format(java.util.Locale.ROOT, h, m, s)
+        else "%d:%02d".format(java.util.Locale.ROOT, m, s)
+    }
+
     /** Slack around a call's logged start/end: the log's clock, ringing and hang-up are all a little off. */
     private const val CALL_MATCH_SLACK_MS = 60_000L
 

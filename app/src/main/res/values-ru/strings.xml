@@ -1030,4 +1030,16 @@
     <string name="notif_wd_off_ask_no">Нет, включить снова</string>
     <string name="risk_short_mic_own">Захват звонка всё ещё работает</string>
     <string name="risk_line_mic_own">Индикатор микрофона горит, потому что захват звонка CallVault всё ещё работает после звонка. Проверка повторится, или нажмите «Проверить снова».</string>
+    <string name="home_health_failed_crashed">CallVault остановился во время вашего последнего звонка. Записанная до этого часть (%1$s) сохранена.</string>
+    <string name="notif_cut_off_crashed_text">CallVault остановился во время звонка. Записанная до этого часть (%1$s) сохранена как %2$s.</string>
+    <string name="notif_wd_blocked_info_title">Теперь беспроводной отладкой управляет только Android</string>
+    <string name="notif_wd_blocked_info_text">Эта версия Android больше не позволяет приложениям включать и выключать беспроводную отладку. CallVault оставляет её включённой, пока она нужна. Если её когда-нибудь выключат, включить её придётся вам самим.</string>
+    <string name="notif_wd_needed_title">Включите беспроводную отладку</string>
+    <string name="notif_wd_needed_text">Запись приостановлена. Эта версия Android больше не позволяет CallVault включать беспроводную отладку. Нажмите, чтобы открыть настройку и включить её.</string>
+    <string name="notif_wd_check_title">Проверьте беспроводную отладку</string>
+    <string name="notif_wd_check_text">Запись приостановлена. Эта версия Android больше не позволяет CallVault проверять или включать беспроводную отладку. Нажмите, чтобы открыть настройку и убедиться, что она включена.</string>
+    <string name="notif_wd_cycle_title">Выключите и снова включите беспроводную отладку</string>
+    <string name="notif_wd_cycle_text">Запись зависла. Эта версия Android больше не позволяет CallVault перезапустить её. Нажмите, чтобы открыть настройку, выключить её и включить снова.</string>
+    <string name="settings_usb_debugging_call">Не изменено: идёт звонок. Повторите после звонка.</string>
+    <string name="settings_usb_debugging_unknown">Не удалось подтвердить изменение. Проверьте отладку по USB в параметрах разработчика.</string>
 </resources>

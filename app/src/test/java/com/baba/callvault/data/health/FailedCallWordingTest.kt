@@ -21,6 +21,7 @@ class FailedCallWordingTest {
         FailureReason.DAEMON_DIED to R.string.home_health_failed_daemon_at,
         FailureReason.ONE_SIDED to R.string.home_health_failed_one_sided_at,
         FailureReason.CUT_OFF to R.string.home_health_failed_cut_off_at,
+        FailureReason.CUT_OFF_CRASH to R.string.home_health_failed_cut_off_at,
     )
     private val withoutTime = mapOf(
         FailureReason.EMPTY_FILE to R.string.home_health_failed_empty,
@@ -29,6 +30,8 @@ class FailedCallWordingTest {
         FailureReason.DAEMON_DIED to R.string.home_health_failed_daemon,
         FailureReason.ONE_SIDED to R.string.home_health_failed_one_sided,
         FailureReason.CUT_OFF to R.string.home_health_failed_cut_off,
+        // The crash line is drawn by Home before this table is asked (it carries the saved length); fallback only.
+        FailureReason.CUT_OFF_CRASH to R.string.home_health_failed_cut_off,
     )
 
     @Test
