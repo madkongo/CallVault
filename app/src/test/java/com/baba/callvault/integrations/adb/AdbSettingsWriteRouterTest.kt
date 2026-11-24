@@ -227,8 +227,8 @@ class AdbSettingsWriteRouterTest {
 
     // ---- RESTORE_OWN_OFF: putting back our own off is not vetoed by a call, and is nothing else ----
 
-    private fun restore(routes: FakeRoutes, latch: FakeLatch = FakeLatch(AppWriteState.WORKS), pending: Boolean = true, call: Boolean = true, key: String = "adb_wifi_enabled", value: String = "1") =
-        AdbSettingsWriteRouter.write(key, value, WritePlan.RESTORE_OWN_OFF, routes, latch, { call }, ownOffPending = pending)
+    private fun restore(routes: FakeRoutes, latch: FakeLatch = FakeLatch(AppWriteState.WORKS), pending: Boolean = true, call: Boolean = true, inFlight: Boolean = true, key: String = "adb_wifi_enabled", value: String = "1") =
+        AdbSettingsWriteRouter.write(key, value, WritePlan.RESTORE_OWN_OFF, routes, latch, { call }, ownOffPending = pending, ownOffInFlight = inFlight)
 
     @Test
     fun `the restore plan writes the switch on through the app's own write during a call`() {
@@ -253,6 +253,15 @@ class AdbSettingsWriteRouterTest {
             restore(FakeRoutes(), value = "0"),
             restore(FakeRoutes(), key = "adb_enabled"),
         ).forEach { assertEquals(WriteOutcome.FAILED, it.outcome) }
+    }
+
+    @Test
+    fun `the restore plan outside the flight waits for a call to end and writes after it`() {
+        val during = FakeRoutes()
+        assertEquals(WriteOutcome.REFUSED_CALL, restore(during, inFlight = false, call = true).outcome)
+        assertTrue(during.calls.isEmpty())
+        val after = FakeRoutes()
+        assertTrue(restore(after, inFlight = false, call = false).written)
     }
 
     @Test

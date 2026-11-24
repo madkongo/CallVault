@@ -72,8 +72,9 @@ enum class WriteOutcome {
  *  - [APP_ONLY]: the revival cycle's off half. Its shell connections die with adbd, so only a write that does not need one
  *    can be followed by the matching switch-on.
  *  - [RESTORE_OWN_OFF]: puts back a Wireless-debugging switch that CallVault itself turned off (the Wi-Fi-join toggle's
- *    pending marker proves it). Undoing our own change is not a new action, so a call in progress does not veto it: a call
- *    must not keep the user's switch off. App write only, and only for `adb_wifi_enabled` = 1 while [ownOffPending]; anything
+ *    pending marker proves it). Undoing our own change is not a new action, so while the toggle is still finishing it
+ *    ([ownOffInFlight]) a call in progress does not veto it: a call must not keep the user's switch off. Later, a recovery
+ *    waits for the call to end. App write only, and only for `adb_wifi_enabled` = 1 while [ownOffPending]; anything
  *    else with this plan is refused.
  */
 enum class WritePlan { SHELL_FIRST, APP_FIRST_TO_LEARN, APP_ONLY, RESTORE_OWN_OFF }
@@ -120,11 +121,14 @@ object AdbSettingsWriteRouter {
         latch: AppWriteLatch,
         callInProgress: () -> Boolean,
         ownOffPending: Boolean = false,
+        ownOffInFlight: Boolean = false,
     ): SettingWriteResult {
         if (plan == WritePlan.RESTORE_OWN_OFF) {
             if (!(ownOffPending && key == "adb_wifi_enabled" && value == "1")) {
                 return SettingWriteResult(WriteOutcome.FAILED, null, "the restore plan is only for putting back our own pending switch-off")
             }
+            // The call bypass is for the toggle finishing its own action; a later recovery waits for the call to end.
+            if (!ownOffInFlight && callInProgress()) return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, "a call is in progress")
             return appOnly(key, value, latch.state(), routes, latch, StringBuilder())
         }
         // Re-asked right before acting, never trusted from earlier.
