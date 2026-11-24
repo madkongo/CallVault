@@ -341,6 +341,8 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     com.baba.callvault.services.recording.WifiJoinWatch.sync(applicationContext)
     // A ring listener sync that could not reach the host is retried now (review C19). Non-blocking.
     com.baba.callvault.services.recording.VoipRingListenerAccess.onHostConnected()
+    // The recorder may put CallVault on the battery allow-list when the user did not turn it off (BabApps #421). Queued: this runs on a binder thread.
+    com.baba.callvault.system.battery.BatteryAllowList.requestPass(applicationContext)
     if (AppPreferences(applicationContext).isVoipRecordingEnabled()) {
         Thread {
             runCatching { VoipCaptureController.sync(applicationContext) }

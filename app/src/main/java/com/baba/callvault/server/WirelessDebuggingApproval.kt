@@ -225,6 +225,10 @@ object WirelessDebuggingApproval {
     fun putGlobalSetting(key: String, value: String): Pair<Int, String>? =
         execute(arrayOf(SETTINGS, "put", "global", key, value), TIMEOUT_MS)
 
+    /** `cmd deviceidle whitelist +[packageName]` as the shell: exit code and output, or null when it could not run or finish. Only [BatteryAllowListWrite] calls this. */
+    fun addToBatteryAllowList(packageName: String): Pair<Int, String>? =
+        execute(arrayOf("cmd", "deviceidle", "whitelist", "+$packageName"), TIMEOUT_MS)
+
     /** The network `cmd wifi status` reports as connected, or null when there is none it will name. */
     fun parseWifiStatus(output: String): WifiIdentity? {
         val match = WIFI_INFO.find(output) ?: return null

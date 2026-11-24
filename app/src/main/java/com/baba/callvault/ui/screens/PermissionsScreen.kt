@@ -157,6 +157,7 @@ fun PermissionsScreen(
     }
     // Battery-optimization exemption opens a system screen; using StartActivityForResult brings the
     // user back to CallVault when they're done so the UI refreshes (vs. a fire-and-forget startActivity).
+    val batteryScope = androidx.compose.runtime.rememberCoroutineScope()
     val batteryExemptionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         // The Doze modal grants the standard battery-optimization exemption (what `batteryExempted`
         // detects). On OEMs like OxygenOS that is NOT enough — the per-app battery mode stays
@@ -172,6 +173,10 @@ fun PermissionsScreen(
             val maker = com.baba.callvault.system.phone.BatteryAdvice.makerOf(Build.MANUFACTURER, Build.BRAND)
             Toast.makeText(activityContext, com.baba.callvault.system.phone.BatteryAdvice.hintRes(maker), Toast.LENGTH_LONG).show()
             activityContext.openAppSettings()
+        }
+        // The user's own answer, remembered so the recorder never overrides a decline (BabApps #421). Off Main: it commits.
+        batteryScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.system.battery.BatteryAllowList.noteSetupResult(activityContext)
         }
         onPermissionGranted()
     }
