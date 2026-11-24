@@ -57,8 +57,17 @@ class JoinToggleMarker(context: Context) {
 
     fun markUnreadable(): Boolean = prefs.edit().putBoolean(KEY_UNREADABLE, true).commit()
 
-    /** Something changed the switch (or the watch lapsed) while it could not be read: the user may have acted. Only meaningful while [isUnreadable]. */
-    fun noteChangeSeen(): Boolean = isPending() && isUnreadable() && prefs.edit().putBoolean(KEY_CHANGE_SEEN, true).commit()
+    /**
+     * A change of the switch nobody could attribute (an unreadable observer change, a lapse of the watch) while a marker is
+     * pending and the toggle's own flight is over: the user may have acted. Set whether or not the switch has been found
+     * unreadable yet (a change may fall between the end of the flight and the first recovery tick); it is acted on only for
+     * a marker that went unreadable, so a toggle cut short by a process death is still put back by the first readable look.
+     */
+    fun noteChangeSeen(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isPending() && !inFlight(nowMs) && prefs.edit().putBoolean(KEY_CHANGE_SEEN, true).commit()
+
+    /** The restoring write is confirmed: the toggle's own action is over, so an off after this is the user's, whatever the lock is doing. */
+    fun endFlight(): Boolean = prefs.edit().remove(KEY_STARTED_AT).commit()
 
     fun changeSeen(): Boolean = prefs.getBoolean(KEY_CHANGE_SEEN, false)
 

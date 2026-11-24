@@ -48,16 +48,30 @@ class JoinToggleMarkerTest {
     }
 
     @Test
-    fun `a change is only noted while unreadable, and a new toggle forgets both`() {
+    fun `a change is noted only after the flight, whether or not it was found unreadable yet, and a new toggle forgets it`() {
         val m = JoinToggleMarker(app)
         assertTrue(m.begin(priorEnabledByUs = true))
-        assertFalse(m.noteChangeSeen())
-        assertTrue(m.markUnreadable())
+        assertFalse("our own toggle's flight", m.noteChangeSeen())
+        assertTrue(m.begin(priorEnabledByUs = true, nowMs = System.currentTimeMillis() - 60_000L))
         assertTrue(m.noteChangeSeen())
         assertTrue(m.changeSeen())
+        assertFalse(m.isUnreadable())
+        assertTrue(m.markUnreadable())
         assertTrue(m.begin(priorEnabledByUs = true))
         assertFalse(m.isUnreadable())
         assertFalse(m.changeSeen())
+        m.clear()
+        assertFalse("nothing pending", m.noteChangeSeen())
+    }
+
+    @Test
+    fun `ending the flight makes an off afterwards the user's even though the marker is still pending`() {
+        val m = JoinToggleMarker(app)
+        assertTrue(m.begin(priorEnabledByUs = false))
+        assertTrue(m.inFlight(System.currentTimeMillis()))
+        assertTrue(m.endFlight())
+        assertFalse(m.inFlight(System.currentTimeMillis()))
+        assertTrue(m.isPending())
         m.clear()
     }
 }
