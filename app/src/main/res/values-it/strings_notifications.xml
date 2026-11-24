@@ -43,9 +43,9 @@
     <string name="notif_readiness_no_debugging_text">Il debug USB e il debug wireless sono entrambi disattivati. Riattivane uno nelle Opzioni sviluppatore.</string>
     <string name="notif_readiness_needs_wifi_text">Il debug USB è disattivato e non c\'è Wi-Fi. Connettiti a una rete Wi-Fi o attiva il debug USB.</string>
     <string name="notif_readiness_stuck_text">Il registratore non riesce ad avviarsi. Apri CallVault per vedere il motivo.</string>
-    <string name="notif_readiness_mic_off_text">Microphone access is off in quick settings — calls can\'t be recorded.</string>
-    <string name="home_status_mic_off_title">Microphone access is off</string>
-    <string name="home_status_mic_off_suggestion">Microphone access is off in quick settings — calls can\'t be recorded. Turn it back on.</string>
+    <string name="notif_readiness_mic_off_text">L’accesso al microfono è disattivato nelle impostazioni rapide, quindi il microfono è spento per le app e CallVault non può registrare la tua voce.</string>
+    <string name="home_status_mic_off_title">L’accesso al microfono è disattivato</string>
+    <string name="home_status_mic_off_suggestion">L’accesso al microfono è disattivato nelle impostazioni rapide, quindi il microfono è spento per le app e CallVault non può registrare la tua voce. Riattivalo.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Il registratore si è fermato e ha bisogno del Wi-Fi per ripartire. Attiva «Continua a registrare senza Wi-Fi» mentre sei in Wi-Fi per evitarlo.</string>
     <string name="notif_readiness_wd_off_by_user_text">Hai disattivato il debug wireless e CallVault non ha altri modi per riavviare il registratore. Riattivalo, oppure attiva il debug USB.</string>
     <string name="notif_readiness_offline_paused_text">La registrazione senza Wi-Fi è in pausa: richiede il debug USB. Le chiamate in Wi-Fi vengono ancora registrate.</string>

@@ -36,7 +36,7 @@ class DiagnosticDumpsTest {
             "voip_policy", "voip_players", "voip_tracks", "voip_audio_log", "vivo_audio_props",
             "audio_record_state", "voip_owners", "logcat_lifecycle", "logcat_ours", "battery_stats",
             "setting_rampart_blocked_adb_cmd", "setting_rampart_main_switch", "setting_rampart_auto_enabled",
-            "sensor_privacy",
+            "sensor_privacy", "audio_recording_clients",
         )
             .forEach { key ->
                 assertTrue("$key must be runnable", DiagnosticDumps.commandFor(key, null) != null)
@@ -223,5 +223,12 @@ class DiagnosticDumpsTest {
         val cmd = DiagnosticDumps.commandFor("sensor_privacy", "; rm -rf /")!!.joinToString(" ")
         assertTrue(cmd, cmd.contains("dumpsys sensor_privacy"))
         assertFalse(cmd, cmd.contains("rm -rf"))
+    }
+
+    @Test
+    fun `the recording clients dump greps the monitor lines and does not cut the dump first (BabApps 410)`() {
+        val cmd = DiagnosticDumps.commandFor("audio_recording_clients", "x")!!.joinToString(" ")
+        assertTrue(cmd, cmd.contains("grep -E 'rec (start|update|stop) riid:'"))
+        assertFalse(cmd, cmd.contains("head -n"))
     }
 }

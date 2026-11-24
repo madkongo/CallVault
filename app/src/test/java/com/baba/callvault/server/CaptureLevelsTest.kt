@@ -144,44 +144,67 @@ class CaptureLevelsTest {
         assertEquals(Verdict.SOUND, CaptureSilence.judge(measure(2, pcm(10, 0, 500)), callConnected = false))
     }
 
-    // BabApps #416: a carrier call that goes silent mid-call was judged on its peak alone and saved as Verified.
+    // BabApps #416 (round 2): only EXACT zeros that run to the END of the call, long enough, with no mute or hold, are part silent.
 
-    /** [seconds] of sound at amplitude [amp] on both channels, then [silent] seconds of zeros, then [tail] seconds of sound. */
-    private fun soundThenSilence(seconds: Int, silent: Int, tail: Int = 0): ByteArray =
-        pcm(seconds, 3_000, 3_000) + pcm(silent, 0, 0) + pcm(tail, 3_000, 3_000)
+    private fun soundThen(zeroSeconds: Int, soundSeconds: Int, tailSound: Int = 0, zeroAmp: Int = 0): ByteArray =
+        pcm(soundSeconds, 3_000, 3_000) + pcm(zeroSeconds, zeroAmp, zeroAmp) + pcm(tailSound, 3_000, 3_000)
 
     @Test
-    fun `sound then a long silence to the end is part silent, not sound`() {
-        val levels = measure(2, soundThenSilence(10, 40))
-        assertEquals(40_000L, levels.silentAfterSoundMs)
+    fun `sound then exact zeros to the end is part silent`() {
+        val levels = measure(2, soundThen(zeroSeconds = 40, soundSeconds = 10))
+        assertEquals(40_000L, levels.trailingZeroMs)
         assertEquals(Verdict.PART_SILENT, CaptureSilence.judge(levels))
     }
 
     @Test
-    fun `a silent stretch in the middle of a call with sound after it is part silent`() {
-        val levels = measure(2, soundThenSilence(10, 35, 10))
-        assertEquals(35_000L, levels.silentAfterSoundMs)
-        assertEquals(Verdict.PART_SILENT, CaptureSilence.judge(levels))
-    }
-
-    @Test
-    fun `a pause shorter than the limit is still sound`() {
-        val levels = measure(2, soundThenSilence(10, 20, 10))
+    fun `zeros that end with sound coming back are logged but never a verdict`() {
+        val levels = measure(2, soundThen(zeroSeconds = 60, soundSeconds = 10, tailSound = 10))
+        assertEquals(0L, levels.trailingZeroMs)
+        assertEquals(60_000L, levels.recoveredZeroMs)
         assertEquals(Verdict.SOUND, CaptureSilence.judge(levels))
     }
 
     @Test
-    fun `silence before the first sound is not counted, a late answer is not a gap`() {
+    fun `quiet dither is not zeros, a held or queued call that is merely quiet stays sound`() {
+        val levels = measure(2, soundThen(zeroSeconds = 60, soundSeconds = 10, zeroAmp = 40))
+        assertEquals(0L, levels.trailingZeroMs)
+        assertEquals(Verdict.SOUND, CaptureSilence.judge(levels))
+    }
+
+    @Test
+    fun `a zero tail under 30 s is sound`() {
+        assertEquals(Verdict.SOUND, CaptureSilence.judge(measure(2, soundThen(zeroSeconds = 25, soundSeconds = 200))))
+    }
+
+    @Test
+    fun `a zero tail must also be a fifth of the call`() {
+        // 35 s of zeros after 300 s of sound is 10 percent of the call: under the share, so sound.
+        val short = measure(2, soundThen(zeroSeconds = 35, soundSeconds = 300))
+        assertEquals(Verdict.SOUND, CaptureSilence.judge(short))
+        // 70 s after 300 s is 19 percent: still sound; 80 s is 21 percent: part silent.
+        assertEquals(Verdict.SOUND, CaptureSilence.judge(measure(2, soundThen(zeroSeconds = 70, soundSeconds = 300))))
+        assertEquals(Verdict.PART_SILENT, CaptureSilence.judge(measure(2, soundThen(zeroSeconds = 80, soundSeconds = 300))))
+    }
+
+    @Test
+    fun `a mono capture is judged on its own samples`() {
+        val mono = pcm(10, 3_000) + pcm(40, 0)
+        val levels = measure(1, mono)
+        assertEquals(40_000L, levels.trailingZeroMs)
+        assertEquals(Verdict.PART_SILENT, CaptureSilence.judge(levels))
+    }
+
+    @Test
+    fun `one channel zero and the other with sound is not a lost capture`() {
+        val levels = measure(2, pcm(10, 3_000, 3_000) + pcm(60, 0, 3_000))
+        assertEquals(0L, levels.trailingZeroMs)
+    }
+
+    @Test
+    fun `zeros before the first sound are a late answer, not a gap`() {
         val levels = measure(2, pcm(40, 0, 0) + pcm(10, 3_000, 3_000))
-        assertEquals(0L, levels.silentAfterSoundMs)
+        assertEquals(0L, levels.trailingZeroMs)
         assertEquals(Verdict.SOUND, CaptureSilence.judge(levels))
-    }
-
-    @Test
-    fun `speech with zero crossings is not read as silence, the gap is judged on a whole window`() {
-        // A 220 Hz tone at 3000 has many consecutive samples under 100 near each crossing.
-        val levels = measure(2, pcm(60, 3_000, 3_000))
-        assertEquals(0L, levels.silentAfterSoundMs)
     }
 
     @Test
@@ -190,21 +213,25 @@ class CaptureLevelsTest {
     }
 
     @Test
-    fun `the gap survives the recorder to app line, and an older line without it parses as not measured`() {
-        val levels = measure(2, soundThenSilence(10, 40))
+    fun `a mute or a hold inside the zero tail explains it, one long before does not`() {
+        val levels = measure(2, soundThen(zeroSeconds = 40, soundSeconds = 10)) // 50 s call, tail starts at 10 s
+        val start = 1_000_000L
+        assertEquals(Verdict.SOUND, CaptureSilence.judge(levels, tailExplained = CaptureSilence.tailExplainedByMuteOrHold(levels, start, start + 30_000L)))
+        assertEquals(Verdict.PART_SILENT, CaptureSilence.judge(levels, tailExplained = CaptureSilence.tailExplainedByMuteOrHold(levels, start, start + 1_000L)))
+        assertEquals(Verdict.PART_SILENT, CaptureSilence.judge(levels, tailExplained = CaptureSilence.tailExplainedByMuteOrHold(levels, start, -1L)))
+    }
+
+    @Test
+    fun `the tail figures survive the recorder to app line, and an older line parses as not measured`() {
+        val levels = measure(2, soundThen(zeroSeconds = 40, soundSeconds = 10))
         assertEquals(levels, CaptureLevels.parse("x\n" + levels.line()))
         val old = CaptureLevels.parse("capture levels: ch=2 ms=50000 p0=3000 p1=3000")
-        assertEquals(CaptureLevels.NOT_MEASURED, old!!.silentAfterSoundMs)
+        assertEquals(CaptureLevels.NOT_MEASURED, old!!.trailingZeroMs)
         assertEquals(Verdict.SOUND, CaptureSilence.judge(old))
     }
 
     @Test
-    fun `a gap on a call that had not connected is not judged`() {
-        assertEquals(Verdict.SOUND, CaptureSilence.judge(measure(2, soundThenSilence(10, 40)), callConnected = false))
-    }
-
-    @Test
-    fun `the limit is six times the shortest judged call`() {
-        assertEquals(6 * CaptureSilence.MIN_JUDGED_MILLIS, CaptureSilence.PART_SILENT_MILLIS)
+    fun `a zero tail on a call that had not connected is not judged`() {
+        assertEquals(Verdict.SOUND, CaptureSilence.judge(measure(2, soundThen(zeroSeconds = 40, soundSeconds = 10)), callConnected = false))
     }
 }

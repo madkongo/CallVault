@@ -257,6 +257,9 @@ class DaemonKeepAliveService : Service() {
     private val micPrivacyWork = Runnable {
         micPrivacyRequested.set(false)
         try {
+            // Idle only: a fresh enough reading is reused, and nothing is forked while a call runs (the call reads it itself).
+            if (!MicPrivacy.isStale(MIC_IDLE_MAX_AGE_MS)) return@Runnable
+            if (com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(applicationContext)) return@Runnable
             val before = MicPrivacy.isBlocked()
             MicPrivacy.refresh(applicationContext, "keep-alive tick")
             if (before != MicPrivacy.isBlocked()) watchdogHandler.post { if (!serviceDestroyed) updateNotification(isDaemonAlive()) }
@@ -2045,6 +2048,9 @@ class DaemonKeepAliveService : Service() {
 
         /** How often the watchdog checks the daemon is alive. Cheap (a binder ping). */
         private const val WATCHDOG_INTERVAL_MS = 60_000L
+
+        /** The idle Microphone-toggle reading is refreshed at most this often (BabApps #409). */
+        private const val MIC_IDLE_MAX_AGE_MS = 5 * 60 * 1000L
 
         /** How long after a release the posted notification is checked again. Covers a late system_server post. */
         private const val SHARED_NOTICE_HEAL_DELAY_MS = 1_500L

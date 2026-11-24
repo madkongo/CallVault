@@ -8,10 +8,10 @@
 
 package com.baba.callvault.services.recording
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
-import android.os.Build
 
 /**
  * Where a call's audio was going, by device TYPE only: a Bluetooth product name is the owner's own device name and
@@ -53,20 +53,28 @@ enum class CallAudioRoute(val isExternal: Boolean, private val strength: Int) {
         }
 
         /**
-         * The route right now. Every read is guarded on its own (a refusing one hides nothing else). A2DP alone does not
-         * count: it is the music profile and a call does not use it unless it is the communication device itself.
+         * The route the call audio is on RIGHT NOW, from what is ACTIVE only, never from every connected device (a headset
+         * in a pocket that the call is not using must not be blamed). The communication device (Android 12+) is asked and,
+         * where the phone does not have that call, it is simply absent: probed, never gated on the SDK number. Then the
+         * Bluetooth SCO flag, then the speakerphone and wired-headset flags while the audio mode is a call mode.
+         * Every read is guarded on its own.
          */
+        @SuppressLint("NewApi")
         fun read(context: Context): CallAudioRoute {
             val am = context.getSystemService(AudioManager::class.java) ?: return UNKNOWN
-            val types = ArrayList<Int>()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                runCatching { am.communicationDevice?.type }.getOrNull()?.let(types::add)
+            val commType = runCatching { am.communicationDevice?.type }.getOrNull()
+            if (commType != null) {
+                val fromDevice = classify(listOf(commType))
+                if (fromDevice != UNKNOWN) return fromDevice
             }
-            if (runCatching { am.isBluetoothScoOn }.getOrDefault(false)) types += AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-            runCatching { am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { it.type } }.getOrNull()
-                ?.filter { it != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && it != AudioDeviceInfo.TYPE_HEARING_AID }
-                ?.let(types::addAll)
-            return classify(types)
+            if (runCatching { am.isBluetoothScoOn }.getOrDefault(false)) return BLUETOOTH
+            val inCallMode = runCatching { am.mode }.getOrDefault(AudioManager.MODE_NORMAL).let {
+                it == AudioManager.MODE_IN_CALL || it == AudioManager.MODE_IN_COMMUNICATION
+            }
+            if (!inCallMode) return UNKNOWN
+            @Suppress("DEPRECATION")
+            if (runCatching { am.isWiredHeadsetOn }.getOrDefault(false)) return WIRED_HEADSET
+            return PHONE
         }
     }
 }

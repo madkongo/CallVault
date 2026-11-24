@@ -44,9 +44,9 @@
     <string name="notif_readiness_no_debugging_text">USB hata ayıklama ve Kablosuz hata ayıklama ikisi de kapalı. Geliştirici seçeneklerinden birini yeniden açın.</string>
     <string name="notif_readiness_needs_wifi_text">USB hata ayıklama kapalı ve Wi-Fi yok. Wi-Fi’ye bağlanın veya USB hata ayıklamayı açın.</string>
     <string name="notif_readiness_stuck_text">Kaydedici sürekli başlatılamıyor. Nedenini görmek için CallVault’u açın.</string>
-    <string name="notif_readiness_mic_off_text">Microphone access is off in quick settings — calls can\'t be recorded.</string>
-    <string name="home_status_mic_off_title">Microphone access is off</string>
-    <string name="home_status_mic_off_suggestion">Microphone access is off in quick settings — calls can\'t be recorded. Turn it back on.</string>
+    <string name="notif_readiness_mic_off_text">Mikrofon erişimi hızlı ayarlarda kapalı; bu yüzden mikrofon uygulamalar için kapatılmış ve CallVault sesinizi kaydedemez.</string>
+    <string name="home_status_mic_off_title">Mikrofon erişimi kapalı</string>
+    <string name="home_status_mic_off_suggestion">Mikrofon erişimi hızlı ayarlarda kapalı; bu yüzden mikrofon uygulamalar için kapatılmış ve CallVault sesinizi kaydedemez. Yeniden açın.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Kaydedici durdu ve yeniden başlamak için Wi-Fi’ye ihtiyaç duyuyor. Wi-Fi’dayken “Wi-Fi dışında kaydetmeyi sürdür” seçeneğini açmak bunu önler.</string>
     <string name="notif_readiness_wd_off_by_user_text">Kablosuz hata ayıklamayı kapattınız ve CallVault’un kaydediciyi yeniden başlatmasına başka bir yol yok. Yeniden açın veya USB hata ayıklamayı açın.</string>
     <string name="notif_readiness_offline_paused_text">Wi-Fi dışında kayıt duraklatıldı: USB hata ayıklama gerekiyor. Wi-Fi’deki aramalar yine kaydedilir.</string>

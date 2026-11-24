@@ -31,9 +31,9 @@
     <string name="notif_readiness_starting_text">جارٍ ربط المسجل؛ لن يتم تسجيل المكالمات حتى تكتمل هذه العملية.</string>
     <string name="notif_readiness_starting_title">جارٍ بدء تشغيل مسجل المكالمات…</string>
     <string name="notif_readiness_stuck_text">يتعذر بدء تشغيل المسجل باستمرار. افتح CallVault لمعرفة السبب.</string>
-    <string name="notif_readiness_mic_off_text">Microphone access is off in quick settings — calls can\'t be recorded.</string>
-    <string name="home_status_mic_off_title">Microphone access is off</string>
-    <string name="home_status_mic_off_suggestion">Microphone access is off in quick settings — calls can\'t be recorded. Turn it back on.</string>
+    <string name="notif_readiness_mic_off_text">الوصول إلى الميكروفون متوقف في الإعدادات السريعة، لذا فالميكروفون مغلق للتطبيقات ولا يستطيع CallVault تسجيل صوتك.</string>
+    <string name="home_status_mic_off_title">الوصول إلى الميكروفون متوقف</string>
+    <string name="home_status_mic_off_suggestion">الوصول إلى الميكروفون متوقف في الإعدادات السريعة، لذا فالميكروفون مغلق للتطبيقات ولا يستطيع CallVault تسجيل صوتك. أعد تشغيله.</string>
     <string name="notif_readiness_wd_off_by_user_text">قمت بإيقاف تصحيح الأخطاء اللاسلكي، ولا توجد وسيلة أخرى لإعادة تشغيل المسجل. أعد تشغيله أو فعّل تصحيح أخطاء USB.</string>
     <string name="notif_startup_channel">بدء التشغيل</string>
     <string name="notif_startup_preparing">جارٍ تجهيز مسجل المكالمات…</string>

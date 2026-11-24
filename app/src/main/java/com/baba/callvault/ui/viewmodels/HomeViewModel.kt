@@ -160,12 +160,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         AUTO_BLOCKER(R.string.notif_autoblocker_title, R.string.notif_autoblocker_text),
         /** [AUTO_BLOCKER] where the key could not be read: worded as what CallVault sees, not as a fact. */
         AUTO_BLOCKER_MAYBE(R.string.notif_autoblocker_maybe_title, R.string.notif_autoblocker_maybe_text),
+        /** The quick-settings Microphone access toggle is off: the microphone is switched off for apps (BabApps #409). */
+        MIC_OFF(R.string.home_status_mic_off_title, R.string.home_status_mic_off_suggestion),
         /**
          * Android refused to start the recording service for a call (review N26): the phone is not exempt from battery
          * optimisation and nothing else lets the app start it from the background. Tapping asks for the exemption.
          */
-        /** The quick-settings Microphone access toggle is off: both sides of every call are silenced (BabApps #409). */
-        MIC_OFF(R.string.home_status_mic_off_title, R.string.home_status_mic_off_suggestion),
         BATTERY_EXEMPTION_NEEDED(R.string.home_status_battery_title, R.string.home_status_battery_suggestion),
         /** Before any call has failed: nothing keeps the app allowed to start the recorder from the background (Q53). A warning, not an error. */
         BATTERY_EXEMPTION_ADVISED(R.string.home_status_battery_title, R.string.home_status_battery_advised_suggestion),

@@ -39,6 +39,9 @@ object MicPrivacy {
 
     private data class Reading(val state: State, val atElapsedMs: Long)
 
+    /** The last reading and the key of the last line logged, published together so they can never be seen half updated. */
+    private data class Held(val reading: Reading, val loggedKey: String?)
+
     private const val TAG = "CV:MicPrivacy"
     private const val DUMP_KEY = "sensor_privacy"
     private const val READ_CAP_MS = 6_000L
@@ -50,12 +53,14 @@ object MicPrivacy {
     /** How much of an unreadable answer goes to the report: enough to see the format, no more. */
     private const val SNIPPET_CHARS = 240
 
-    @Volatile private var last = Reading(State.UNKNOWN, 0L)
-    @Volatile private var lastLogged: String? = null
+    private val held = java.util.concurrent.atomic.AtomicReference(Held(Reading(State.UNKNOWN, 0L), null))
+    private val last: Reading get() = held.get().reading
 
     // sensor 1 is the microphone (SensorPrivacyManager.Sensors.MICROPHONE); "enabled" is sensor privacy enabled = blocked.
+    // Tolerates one-line (`sensor=1 is_enabled=true`), proto-text across lines (`sensor: 1` / `is_enabled: true` inside braces),
+    // XML attributes and named sensors. The gap may cross lines but never a brace or tag, so a camera block cannot lend its answer.
     private val MIC_ENABLED = Regex(
-        """sensor\W{0,3}(?:1|microphone|mic)\b[^{}<>\n]{0,60}?enabled\W{0,3}(true|false)""",
+        """sensor\W{0,3}(?:sensor_)?(?:1|microphone|mic)\b[^{}<>]{0,80}?enabled\W{0,3}(true|false)""",
         RegexOption.IGNORE_CASE,
     )
 
@@ -82,38 +87,44 @@ object MicPrivacy {
     }
 
     /**
-     * Asks the recorder and caches the answer. BLOCKS (a binder call): never on the main thread. No recorder, a busy or a
-     * hung read keeps the last answer. Every change, and every answer that cannot be read, goes to the always-on log.
+     * Asks the recorder and caches the answer; the state it read, or null when nothing new was read (no recorder, a busy or a
+     * hung read), so a caller that needs a reading from NOW is never handed an old one. BLOCKS (a binder call): never on the
+     * main thread. Every change, and every answer that cannot be read, goes to the always-on log.
      */
-    fun refresh(context: Context, reason: String): State {
+    fun readNow(context: Context, reason: String): State? {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
-            ?: return last.state
+            ?: return null
         val outcome = BoundedCall.run("cv-mic-privacy-read", READ_CAP_MS, { AppLogger.w(TAG, it) }, queueMs = READ_QUEUE_MS) {
             recorder.diagnosticDump(DUMP_KEY, null)
         }
         val text = (outcome as? BoundedResult.Done)?.value
-        if (outcome !is BoundedResult.Done && outcome !is BoundedResult.NoValue) return last.state
+        if (outcome !is BoundedResult.Done && outcome !is BoundedResult.NoValue) return null
         val state = parse(text)
-        last = Reading(state, SystemClock.elapsedRealtime())
-        logIfChanged(context, state, text, reason)
+        val key = if (state == State.UNKNOWN) unreadableSnippet(text) else state.name
+        val before = held.getAndUpdate { Held(Reading(state, SystemClock.elapsedRealtime()), key) }
+        if (key != before.loggedKey) logChange(context, state, text, reason)
         return state
     }
+
+    /** [readNow], keeping the last answer when nothing new could be read. */
+    fun refresh(context: Context, reason: String): State = readNow(context, reason) ?: last.state
+
+    /** True when the last reading, if it says BLOCKED, was taken at or after [sinceElapsedMs] (a reading from this call). */
+    fun blockedSince(sinceElapsedMs: Long): Boolean = last.let { it.state == State.BLOCKED && it.atElapsedMs >= sinceElapsedMs }
 
     /** [refresh] only when the last reading is older than [maxAgeMs]. Blocking, like [refresh]. */
     fun refreshIfStale(context: Context, reason: String, maxAgeMs: Long): State =
         if (isStale(maxAgeMs)) refresh(context, reason) else last.state
 
-    private fun logIfChanged(context: Context, state: State, text: String?, reason: String) {
+    private fun unreadableSnippet(text: String?): String =
+        text?.replace(Regex("\\s+"), " ")?.trim()?.take(SNIPPET_CHARS)?.ifEmpty { null } ?: "nothing"
+
+    private fun logChange(context: Context, state: State, text: String?, reason: String) {
         val line = when (state) {
-            State.BLOCKED -> "Microphone access toggle: OFF in quick settings: calls cannot be recorded while it is off ($reason)"
+            State.BLOCKED -> "Microphone access toggle: OFF in quick settings: the microphone is switched off for apps ($reason)"
             State.ALLOWED -> "Microphone access toggle: on ($reason)"
-            State.UNKNOWN -> "Microphone access toggle: unreadable ($reason), the shell said: " +
-                (text?.replace(Regex("\\s+"), " ")?.trim()?.take(SNIPPET_CHARS)?.ifEmpty { null } ?: "nothing")
+            State.UNKNOWN -> "Microphone access toggle: unreadable ($reason), the shell said: ${unreadableSnippet(text)}"
         }
-        // One line per change, not per read: the key is the answer itself (for an unreadable one, what was said).
-        val key = if (state == State.UNKNOWN) line.substringAfter("the shell said: ") else state.name
-        if (key == lastLogged) return
-        lastLogged = key
         runCatching { TransportTimeline.event(context, line) }
             .onFailure { AppLogger.w(TAG, "Could not write the toggle line: ${it.message}") }
     }
@@ -128,7 +139,6 @@ object MicPrivacy {
     }
 
     internal fun forgetForTest() {
-        last = Reading(State.UNKNOWN, 0L)
-        lastLogged = null
+        held.set(Held(Reading(State.UNKNOWN, 0L), null))
     }
 }

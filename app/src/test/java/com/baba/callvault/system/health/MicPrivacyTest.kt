@@ -114,4 +114,41 @@ class MicPrivacyTest {
         MicPrivacy.refresh(context, "test")
         assertEquals(ReadinessNotice.MIC_OFF, ReadinessNoticeText.current(context, ready = true))
     }
+
+    @Test
+    fun `proto text with the sensor and its answer on separate lines is read`() {
+        val blocked = """
+            SensorPrivacy:
+              user {
+                user_id: 0
+                individual_enabled_sensor {
+                  sensor: 2
+                  is_enabled: false
+                }
+                individual_enabled_sensor {
+                  sensor: 1
+                  is_enabled: true
+                }
+              }
+        """.trimIndent()
+        assertEquals(MicPrivacy.State.BLOCKED, MicPrivacy.parse(blocked))
+        assertEquals(MicPrivacy.State.ALLOWED, MicPrivacy.parse(blocked.replace("is_enabled: true", "is_enabled: false")))
+        // A camera block that is on must not lend its answer to a microphone block that says nothing.
+        assertEquals(MicPrivacy.State.UNKNOWN, MicPrivacy.parse("sensor {\n sensor: 1\n}\nsensor {\n sensor: 2\n is_enabled: true\n}"))
+    }
+
+    @Test
+    fun `named sensor enums across lines are read`() {
+        assertEquals(MicPrivacy.State.BLOCKED, MicPrivacy.parse("sensor: SENSOR_MICROPHONE\nis_enabled: true"))
+    }
+
+    @Test
+    fun `readNow gives null when nothing new was read, so an old answer is never passed off as fresh`() {
+        recorderSaying("individual_enabled_sensor { sensor=1 is_enabled=true }")
+        assertEquals(MicPrivacy.State.BLOCKED, MicPrivacy.readNow(context, "a"))
+        RecorderConnection.forceClear("gone")
+        assertEquals(null, MicPrivacy.readNow(context, "b"))
+        assertTrue(MicPrivacy.blockedSince(0L))
+        assertFalse(MicPrivacy.blockedSince(Long.MAX_VALUE))
+    }
 }

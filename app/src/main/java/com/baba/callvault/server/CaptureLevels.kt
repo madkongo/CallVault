@@ -24,14 +24,14 @@ class CaptureLevelMeter(private val channels: Int, private val sampleRate: Int) 
     private var peak0 = 0
     private var peak1 = 0
 
-    // Silent stretches after the first sound, judged on whole windows (a voice crosses zero all the time, so single
-    // quiet samples say nothing): a window is silent when no sample on any channel rose above SILENCE_PEAK.
+    // Stretches of EXACT digital zeros (peak 0 on every channel; a mono capture is its own mix) after the first sound, judged
+    // on whole windows. Only exact zeros: a held, muted or queued call is quiet but a lost capture is zeros (BabApps #416).
     private val windowFrames = maxOf(1, sampleRate * WINDOW_MILLIS / 1000)
     private var windowFilled = 0
     private var windowPeak = 0
     private var soundSeen = false
-    private var silentWindowsNow = 0L
-    private var longestSilentWindows = 0L
+    private var zeroWindowsNow = 0L
+    private var longestRecoveredZeroWindows = 0L
 
     /** Adds [length] bytes of interleaved little-endian PCM-16 from [pcm]. A trailing partial frame is ignored. */
     fun accept(pcm: ByteArray, length: Int) {
@@ -59,16 +59,23 @@ class CaptureLevelMeter(private val channels: Int, private val sampleRate: Int) 
         millis = if (sampleRate > 0) frames * 1000L / sampleRate else 0L,
         peak0 = peak0,
         peak1 = if (channels > 1) peak1 else NO_CHANNEL,
-        silentAfterSoundMs = longestSilentWindows * WINDOW_MILLIS,
+        trailingZeroMs = zeroWindowsNow * WINDOW_MILLIS,
+        recoveredZeroMs = longestRecoveredZeroWindows * WINDOW_MILLIS,
     )
 
     private fun closeWindow() {
         if (windowPeak > CaptureSilence.SILENCE_PEAK) {
             soundSeen = true
-            silentWindowsNow = 0
+            // A stretch that ended with sound coming back is a recovered one: logged, never a verdict.
+            if (zeroWindowsNow > longestRecoveredZeroWindows) longestRecoveredZeroWindows = zeroWindowsNow
+            zeroWindowsNow = 0
         } else if (soundSeen) {
-            silentWindowsNow++
-            if (silentWindowsNow > longestSilentWindows) longestSilentWindows = silentWindowsNow
+            if (windowPeak == 0) zeroWindowsNow++
+            else {
+                // Dither or a faint signal: not a lost capture.
+                if (zeroWindowsNow > longestRecoveredZeroWindows) longestRecoveredZeroWindows = zeroWindowsNow
+                zeroWindowsNow = 0
+            }
         }
         windowFilled = 0
         windowPeak = 0
@@ -89,30 +96,35 @@ class CaptureLevelMeter(private val channels: Int, private val sampleRate: Int) 
 
 /**
  * What a capture measured: its length and the loudest sample on each channel ([CaptureLevelMeter.NO_CHANNEL] for a mono one),
- * and the longest stretch with nothing above [CaptureSilence.SILENCE_PEAK] AFTER the first sound ([silentAfterSoundMs], a
- * trailing stretch included; [NOT_MEASURED] from a recorder that does not measure it). Silence before the first sound is a
- * late answer or a ringing call, not a gap.
+ * and two facts about exact digital zeros after the first sound: [trailingZeroMs], the stretch of zeros that runs to the END
+ * of the capture (the audio was lost and never came back), and [recoveredZeroMs], the longest stretch that ended with sound
+ * (logged only). Both are [NOT_MEASURED] from a recorder that does not measure them.
  */
-data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, val peak1: Int, val silentAfterSoundMs: Long = NOT_MEASURED) {
+data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, val peak1: Int,
+    val trailingZeroMs: Long = NOT_MEASURED, val recoveredZeroMs: Long = NOT_MEASURED) {
 
     /** The loudest sample on any channel. */
     val loudest: Int get() = maxOf(peak0, peak1)
 
     /** One line that survives the recorder-to-app hop and the always-on log; [parse] reads it back. */
     fun line(): String =
-        "$PREFIX ch=$channels ms=$millis p0=$peak0 p1=$peak1" + if (silentAfterSoundMs >= 0) " gap=$silentAfterSoundMs" else ""
+        "$PREFIX ch=$channels ms=$millis p0=$peak0 p1=$peak1" +
+            (if (trailingZeroMs >= 0) " tail0=$trailingZeroMs" else "") + (if (recoveredZeroMs >= 0) " gap0=$recoveredZeroMs" else "")
 
     companion object {
         const val NOT_MEASURED = -1L
         const val PREFIX = "capture levels:"
-        private val PATTERN = Regex("""capture levels: ch=(\d+) ms=(\d+) p0=(\d+) p1=(-?\d+)(?: gap=(\d+))?""")
+        private val PATTERN = Regex("""capture levels: ch=(\d+) ms=(\d+) p0=(\d+) p1=(-?\d+)(?: tail0=(\d+))?(?: gap0=(\d+))?""")
 
         /** The levels line inside [text] (the recorder's diagnostics), or null when there is none or it is garbled. */
         fun parse(text: String?): CaptureLevels? {
             val m = text?.let { PATTERN.find(it) } ?: return null
-            val (ch, ms, p0, p1, gap) = m.destructured
+            val (ch, ms, p0, p1, tail, gap) = m.destructured
             return runCatching {
-                CaptureLevels(ch.toInt(), ms.toLong(), p0.toInt(), p1.toInt(), if (gap.isEmpty()) NOT_MEASURED else gap.toLong())
+                CaptureLevels(
+                    ch.toInt(), ms.toLong(), p0.toInt(), p1.toInt(),
+                    if (tail.isEmpty()) NOT_MEASURED else tail.toLong(), if (gap.isEmpty()) NOT_MEASURED else gap.toLong(),
+                )
             }.getOrNull()
         }
 
@@ -145,18 +157,32 @@ object CaptureSilence {
         /** Not measured (older recorder, scrcpy path) or too short to judge. Never read as silence. */
         UNKNOWN,
 
-        /** Sound was heard, but a stretch of [PART_SILENT_MILLIS] or more after it was silent: not a clean recording. */
+        /** Sound was heard, then exact zeros ran to the end of the call for [PART_SILENT_MILLIS] or 20% of it, and no mute or hold explains it. */
         PART_SILENT,
     }
 
     /**
-     * How long a silent stretch after sound must last before the call is called part silent: 30 s, six times
-     * [MIN_JUDGED_MILLIS]. Below [MIN_JUDGED_MILLIS] the project already says a stretch is too short to judge; real calls
-     * hold pauses, a held line, a long listen on a mute, or a phone mic whose noise gate reads under [SILENCE_PEAK], so the
-     * limit is set well above those. A capture that really loses a side (audio moved to another device, another app took the
-     * stream) stays silent for the rest of the call, which is minutes, not seconds.
+     * The shortest stretch of exact zeros at the END of a call that can be called "part silent": 30 s, six times
+     * [MIN_JUDGED_MILLIS], and never less than [PART_SILENT_SHARE_PERCENT] of the call. A call that went silent and never came
+     * back stays zero for the rest of the call; pauses, holds, mutes and queues are excluded separately (see [judge]).
      */
     const val PART_SILENT_MILLIS = 6 * MIN_JUDGED_MILLIS
+
+    /** The zero tail must also be at least this share of the whole call. */
+    const val PART_SILENT_SHARE_PERCENT = 20
+
+    /** Slack when comparing a mute or hold sample with the start of the zero tail (samples are seconds apart). */
+    const val EXCLUDED_SAMPLE_SLACK_MS = 6_000L
+
+    /**
+     * True when the user (mute) or the other side (hold) may explain the zero tail: a mute or hold sample at or after the
+     * tail's start. Times are elapsed-realtime ms; [lastExcludedAtMs] < 0 means none was seen.
+     */
+    fun tailExplainedByMuteOrHold(levels: CaptureLevels, callStartElapsedMs: Long, lastExcludedAtMs: Long): Boolean {
+        if (lastExcludedAtMs < 0 || callStartElapsedMs < 0) return false
+        val tailStart = callStartElapsedMs + levels.millis - levels.trailingZeroMs
+        return lastExcludedAtMs >= tailStart - EXCLUDED_SAMPLE_SLACK_MS
+    }
 
     /**
      * Whether the call had connected by the time its recording began. A carrier recording starts at off-hook, so an
@@ -170,11 +196,15 @@ object CaptureSilence {
     }
 
     /** Silence is only [Verdict.NOTHING_HEARD] on a call that [callConnected]; sound is sound either way. */
-    fun judge(levels: CaptureLevels?, callConnected: Boolean = true): Verdict = when {
+    fun judge(levels: CaptureLevels?, callConnected: Boolean = true, tailExplained: Boolean = false): Verdict = when {
         levels == null -> Verdict.UNKNOWN
         levels.millis < MIN_JUDGED_MILLIS -> Verdict.UNKNOWN
         levels.loudest > SILENCE_PEAK ->
-            if (callConnected && levels.silentAfterSoundMs >= PART_SILENT_MILLIS) Verdict.PART_SILENT else Verdict.SOUND
+            if (callConnected && !tailExplained && levels.trailingZeroMs >= maxOf(PART_SILENT_MILLIS, levels.millis * PART_SILENT_SHARE_PERCENT / 100)) {
+                Verdict.PART_SILENT
+            } else {
+                Verdict.SOUND
+            }
         !callConnected -> Verdict.UNKNOWN
         else -> Verdict.NOTHING_HEARD
     }

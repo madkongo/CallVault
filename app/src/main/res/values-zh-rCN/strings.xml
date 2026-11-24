@@ -125,8 +125,8 @@
     <string name="home_health_missed_shizuku">%1$s 未被录制——Shizuku 当时未运行</string>
     <string name="home_health_missed_shizuku_unnamed">有一通来电未被录制——Shizuku 当时未运行</string>
     <string name="home_hero_pill_recovery_stuck">未在录音</string>
-    <string name="home_hero_pill_mic_off">Not recording</string>
-    <string name="carrier_call_silent_mic_off">No sound was captured on this call: Microphone access is off in quick settings — calls can\'t be recorded while it is off. The file is kept in case you want to check it.</string>
+    <string name="home_hero_pill_mic_off">未在录音</string>
+    <string name="carrier_call_silent_mic_off">这通通话没有录到任何声音。快捷设置中的麦克风权限已关闭，因此应用无法使用麦克风，CallVault 无法录制你的声音。文件已保留，以便你查看。</string>
     <string name="home_hero_pill_shizuku">Shizuku 已停止</string>
     <string name="home_hero_pill_starting">正在启动…</string>
     <string name="home_hero_pill_stopped">已停止</string>
@@ -963,9 +963,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
-    <string name="carrier_call_silent_other_app">No sound was captured on this call. Another app was using the microphone during it, such as call screening, a call assistant or a voice assistant. Turn those off for calls and try again. The file is kept in case you want to check it.</string>
-    <string name="carrier_call_silent_bluetooth">No sound was captured on this call. Its audio may have gone to a Bluetooth device, which phones often cannot record. Try the earpiece or speaker instead. The file is kept in case you want to check it.</string>
-    <string name="carrier_call_part_silent">Part of this call was silent: no sound was captured for 30 seconds or more. The file is kept in case you want to check it.</string>
+    <string name="carrier_call_silent_other_app">这通通话没有录到任何声音。这通通话期间可能有其他应用在使用麦克风，例如来电筛选、通话助手或语音助手。请为通话关闭这些功能后重试。文件已保留，以便你查看。</string>
+    <string name="carrier_call_silent_bluetooth">这通通话没有录到任何声音。声音可能进入了蓝牙设备，而手机通常无法录制蓝牙设备的声音。请改用听筒或扬声器试试。文件已保留，以便你查看。</string>
+    <string name="carrier_call_part_silent">这通通话变为静音后再未恢复：结尾部分没有声音。文件已保留，以便你查看。</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">目前正在录制通话。开启此项会重启 Android 的调试服务，并会中断通话。请在通话结束后再试。</string>
     <string name="offline_left_open_recording">正在录制通话，因此非 Wi-Fi 连接会一直保持开启，直到通话结束。之后 CallVault 会自动将其关闭。其他所有内容均已关闭。</string>

@@ -60,9 +60,33 @@ class RecordingClientsTest {
     }
 
     @Test
-    fun `a client that started before the call and is still live holds the stream and is named`() {
+    fun `a hotword listener is never named, however long it has been live`() {
         val dump = "11-24 09:00:00:000 rec start riid:401 uid:10201 session:4000 src:HOTWORD not silenced pack:com.google.android.googlequicksearchbox"
-        assertEquals(listOf("com.google.android.googlequicksearchbox"), packs(dump))
+        assertEquals(emptyList<String>(), packs(dump))
+    }
+
+    @Test
+    fun `voice recognition counts only when it started inside the call`() {
+        val before = "11-24 09:00:00:000 rec start riid:1 uid:10201 session:1 src:VOICE_RECOGNITION not silenced pack:com.a.assistant"
+        val inside = "11-24 13:01:00:000 rec start riid:2 uid:10202 session:2 src:VOICE_RECOGNITION not silenced pack:com.b.assistant"
+        assertEquals(emptyList<String>(), packs(before))
+        assertEquals(listOf("com.b.assistant"), packs(inside))
+    }
+
+    @Test
+    fun `a live client holding a call source from before the call is named, one on the plain mic is not`() {
+        val callSource = "11-24 12:59:00:000 rec start riid:1 uid:10201 session:1 src:VOICE_CALL not silenced pack:com.a.screening"
+        val plainMic = "11-24 12:59:00:000 rec start riid:2 uid:10202 session:2 src:MIC not silenced pack:com.b.recorder"
+        assertEquals(listOf("com.a.screening"), packs(callSource))
+        assertEquals(emptyList<String>(), packs(plainMic))
+    }
+
+    @Test
+    fun `at most five names are given`() {
+        val dump = (1..8).joinToString("\n") {
+            "11-24 13:01:0$it:000 rec start riid:$it uid:1030$it session:$it src:MIC not silenced pack:com.app$it"
+        }
+        assertEquals(5, packs(dump).size)
     }
 
     @Test
