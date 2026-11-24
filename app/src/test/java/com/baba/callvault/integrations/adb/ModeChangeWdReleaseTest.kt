@@ -61,8 +61,11 @@ class ModeChangeWdReleaseTest {
     private fun timeline() = UsbDebuggingEvents.readForReport(context).orEmpty()
     private fun switchToShizuku() = RecorderBackend.switchTo(context, PrivilegedMode.SHIZUKU)
 
+    private fun root() { ModeChangeWdRelease.shizukuProbe = { ShizukuProbe(true, "uid=0 version=13") } }
+
     @Test
-    fun `our own switch is released when the mode changes to Shizuku and nothing needs it`() {
+    fun `root Shizuku proven, ours, no call - released`() {
+        root()
         switchToShizuku()
         assertEquals(0, wd())
         assertFalse(prefs.wasWirelessDebuggingEnabledByUs())
@@ -70,7 +73,57 @@ class ModeChangeWdReleaseTest {
     }
 
     @Test
+    fun `USB debugging proven on - released`() {
+        ModeChangeWdRelease.usbHoldsAdbd = { true }
+        switchToShizuku()
+        assertEquals(0, wd())
+    }
+
+    @Test
+    fun `no Shizuku server and no USB proof - kept on with the reason`() {
+        switchToShizuku()
+        assertEquals(1, wd())
+        assertTrue(timeline(), timeline().contains("kept on") && timeline().contains("no server"))
+    }
+
+    @Test
+    fun `non-root Shizuku without USB proof - kept`() {
+        ModeChangeWdRelease.shizukuProbe = { ShizukuProbe(true, "uid=2000 version=13") }
+        switchToShizuku()
+        assertEquals(1, wd())
+        assertTrue(prefs.wasWirelessDebuggingEnabledByUs())
+    }
+
+    @Test
+    fun `unreadable identity - kept`() {
+        ModeChangeWdRelease.shizukuProbe = { ShizukuProbe(true, "timed out") }
+        switchToShizuku()
+        assertEquals(1, wd())
+    }
+
+    @Test
+    fun `call up - kept, and nothing releases it later`() {
+        root()
+        ModeChangeWdRelease.callUp = { true }
+        switchToShizuku()
+        assertEquals(1, wd())
+        assertTrue(timeline(), timeline().contains("a call is in progress"))
+        ModeChangeWdRelease.callUp = { false }
+        assertEquals(1, wd()) // no retry path exists
+    }
+
+    @Test
+    fun `mode changed back before the write - kept`() {
+        root()
+        ModeChangeWdRelease.callUp = { prefs.setPrivilegedMode(PrivilegedMode.STANDALONE); false }
+        switchToShizuku()
+        assertEquals(1, wd())
+        assertTrue(timeline(), timeline().contains("no longer Shizuku"))
+    }
+
+    @Test
     fun `the user's switch is never touched`() {
+        root()
         prefs.setWirelessDebuggingEnabledByUs(false)
         switchToShizuku()
         assertEquals(1, wd())
@@ -79,6 +132,7 @@ class ModeChangeWdReleaseTest {
 
     @Test
     fun `never turn it off is respected`() {
+        root()
         prefs.setWirelessDebuggingNeverTurnOff(true)
         switchToShizuku()
         assertEquals(1, wd())
@@ -86,69 +140,10 @@ class ModeChangeWdReleaseTest {
     }
 
     @Test
-    fun `a Shizuku server started over Wireless debugging keeps it on and says why`() {
-        ModeChangeWdRelease.shizukuProbe = { ShizukuProbe(true, "uid=2000 version=13") }
+    fun `a state that cannot be read is kept`() {
+        root()
+        AdbSettingsFault.set(context, true) // the app's read is redacted, no shell to ask
         switchToShizuku()
-        assertEquals(1, wd())
-        assertTrue(prefs.wasWirelessDebuggingEnabledByUs())
-        assertTrue(timeline(), timeline().contains("Shizuku") && timeline().contains("uid=2000") && timeline().contains("kept"))
-    }
-
-    @Test
-    fun `a root Shizuku does not need it`() {
-        ModeChangeWdRelease.shizukuProbe = { ShizukuProbe(true, "uid=0 version=13") }
-        switchToShizuku()
-        assertEquals(0, wd())
-    }
-
-    @Test
-    fun `a Shizuku whose adbd is held by USB debugging does not need it`() {
-        ModeChangeWdRelease.shizukuProbe = { ShizukuProbe(true, "uid=2000 version=13") }
-        ModeChangeWdRelease.usbHoldsAdbd = { true }
-        switchToShizuku()
-        assertEquals(0, wd())
-    }
-
-    @Test
-    fun `an answering Shizuku whose identity cannot be read is kept, never guessed`() {
-        ModeChangeWdRelease.shizukuProbe = { ShizukuProbe(true, "timed out") }
-        switchToShizuku()
-        assertEquals(1, wd())
-    }
-
-    @Test
-    fun `during a call the release waits and runs after it`() {
-        ModeChangeWdRelease.callUp = { true }
-        switchToShizuku()
-        assertEquals(1, wd())
-        assertTrue(ModeChangeWdRelease.isPending(context))
-        assertTrue(timeline(), timeline().contains("call"))
-        ModeChangeWdRelease.retryIfPending(context) // still in the call
-        assertEquals(1, wd())
-        ModeChangeWdRelease.callUp = { false }
-        ModeChangeWdRelease.retryIfPending(context)
-        assertEquals(0, wd())
-        assertFalse(ModeChangeWdRelease.isPending(context))
-    }
-
-    @Test
-    fun `a pending release is dropped when the user has gone back to built-in mode`() {
-        ModeChangeWdRelease.callUp = { true }
-        switchToShizuku()
-        prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)
-        ModeChangeWdRelease.callUp = { false }
-        ModeChangeWdRelease.retryIfPending(context)
-        assertEquals(1, wd())
-        assertFalse(ModeChangeWdRelease.isPending(context))
-    }
-
-    @Test
-    fun `a pending release leaves the switch alone when the user took it over meanwhile`() {
-        ModeChangeWdRelease.callUp = { true }
-        switchToShizuku()
-        prefs.setWirelessDebuggingEnabledByUs(false) // the user switched it themselves
-        ModeChangeWdRelease.callUp = { false }
-        ModeChangeWdRelease.retryIfPending(context)
         assertEquals(1, wd())
     }
 }

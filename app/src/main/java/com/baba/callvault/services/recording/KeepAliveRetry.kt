@@ -104,9 +104,9 @@ object KeepAliveRetry {
 
     /** Runs one retry: starts the keep-alive again unless it is already up or the user switched recording off. */
     class KeepAliveRetryWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
-        /** WorkManager stopped the job before it finished (constraints, standby, cancel): never silent. */
+        /** The job was stopped before it finished (our own cancel, constraints, standby): never silent. */
         override fun onStopped() {
-            log(applicationContext, "keep-alive: start retry ${inputData.getInt(KEY_ATTEMPT, 1)} was stopped by WorkManager before it finished")
+            log(applicationContext, "keep-alive: start retry ${inputData.getInt(KEY_ATTEMPT, 1)} was stopped before it finished (cancelled, or its constraints no longer met)")
         }
 
         override fun doWork(): Result {
