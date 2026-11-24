@@ -167,6 +167,7 @@ object AdbSettingsWriter {
             routes = routes,
             latch = seen,
             callInProgress = { callInProgress(app) },
+            ownOffPending = plan == WritePlan.RESTORE_OWN_OFF && JoinToggleMarker(app).isPending(),
         )
         // The recorder's reply may have been lost (a timeout, or USB debugging going off killed it): look before saying it failed.
         if (!result.written && result.outcome != WriteOutcome.REFUSED_CALL && routes.recorderAmbiguous) {

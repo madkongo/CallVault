@@ -49,4 +49,32 @@ class OwnWriteMarksTest {
         real.unmarkAll()
         assertFalse(real.isRecent(0) || real.isRecent(1))
     }
+
+    @Test fun `a pending on does not start the grace of the off until it is confirmed`() {
+        marks.mark(0); now = 1_000; marks.markPending(1)
+        now = 9_000 // a slow recorder round trip: the grace must not have been running
+        assertTrue(marks.isRecent(0))
+        marks.confirm(1)
+        now = 11_900
+        assertFalse("the off's own window ended", marks.isRecent(0))
+    }
+
+    @Test fun `the grace runs from the confirmation`() {
+        marks.mark(0); now = 1_000; marks.markPending(1); now = 5_000; marks.confirm(1)
+        now = 7_900; assertTrue(marks.isRecent(0))
+        now = 8_100; assertFalse(marks.isRecent(0))
+    }
+
+    @Test fun `taking back a pending on keeps an earlier successful on`() {
+        marks.markPending(1); marks.confirm(1)
+        now = 2_000
+        marks.markPending(1) // a retry
+        marks.unmark(1)
+        assertTrue("the earlier on was written", marks.isRecent(1))
+    }
+
+    @Test fun `taking back a pending on with nothing before it leaves none`() {
+        marks.markPending(1); marks.unmark(1)
+        assertFalse(marks.isRecent(1))
+    }
 }

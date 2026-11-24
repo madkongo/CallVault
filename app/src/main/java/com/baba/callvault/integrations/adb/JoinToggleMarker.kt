@@ -34,6 +34,34 @@ class JoinToggleMarker(context: Context) {
      */
     fun beganAtMs(): Long? = prefs.getLong(KEY_BEGAN_AT, -1L).takeIf { it >= 0L }
 
+    /** When the toggle really began; unlike [beganAtMs] never renewed. Null when absent. */
+    fun startedAtMs(): Long? = prefs.getLong(KEY_STARTED_AT, -1L).takeIf { it >= 0L }
+
+    /**
+     * True while a toggle of THIS process is plausibly still running its two writes: pending, and begun within
+     * [IN_FLIGHT_MS] (about the worst case of the observer's delayed shell read). An OFF seen then is our own, however late.
+     * A leftover marker that outlives the window is judged by what is read, so a user's off is never taken for ours for long.
+     */
+    fun inFlight(nowMs: Long): Boolean {
+        if (!isPending()) return false
+        val age = startedAtMs()?.let { nowMs - it } ?: return false
+        return age in 0..IN_FLIGHT_MS
+    }
+
+    /** Time renewed, prior kept: a call or an unreadable switch is keeping the restore from finishing, and the marker must not go stale meanwhile. */
+    fun renew(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isPending() && prefs.edit().putLong(KEY_BEGAN_AT, nowMs).commit()
+
+    /** The last look could not read the switch, so nothing is known about it; the marker is kept until something can. */
+    fun isUnreadable(): Boolean = prefs.getBoolean(KEY_UNREADABLE, false)
+
+    fun markUnreadable(): Boolean = prefs.edit().putBoolean(KEY_UNREADABLE, true).commit()
+
+    /** Something changed the switch (or the watch lapsed) while it could not be read: the user may have acted. Only meaningful while [isUnreadable]. */
+    fun noteChangeSeen(): Boolean = isPending() && isUnreadable() && prefs.edit().putBoolean(KEY_CHANGE_SEEN, true).commit()
+
+    fun changeSeen(): Boolean = prefs.getBoolean(KEY_CHANGE_SEEN, false)
+
     /** How old the marker is at [nowMs]; null when it carries no time. */
     fun ageMs(nowMs: Long): Long? = beganAtMs()?.let { nowMs - it }
 
@@ -63,10 +91,12 @@ class JoinToggleMarker(context: Context) {
      */
     fun begin(priorEnabledByUs: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
         val prior = priorToStore(isPending(), priorEnabledByUs(), priorEnabledByUs)
-        return prefs.edit().putBoolean(KEY_PENDING, true).putBoolean(KEY_PRIOR_OURS, prior).putLong(KEY_BEGAN_AT, nowMs).commit()
+        return prefs.edit().putBoolean(KEY_PENDING, true).putBoolean(KEY_PRIOR_OURS, prior).putLong(KEY_BEGAN_AT, nowMs)
+            .putLong(KEY_STARTED_AT, nowMs).remove(KEY_UNREADABLE).remove(KEY_CHANGE_SEEN).commit()
     }
 
-    fun clear(): Boolean = prefs.edit().remove(KEY_PENDING).remove(KEY_PRIOR_OURS).remove(KEY_BEGAN_AT).commit()
+    fun clear(): Boolean = prefs.edit().remove(KEY_PENDING).remove(KEY_PRIOR_OURS).remove(KEY_BEGAN_AT)
+        .remove(KEY_STARTED_AT).remove(KEY_UNREADABLE).remove(KEY_CHANGE_SEEN).commit()
 
     companion object {
         fun treatsAsUsers(pending: Boolean, priorEnabledByUs: Boolean): Boolean = pending && !priorEnabledByUs
@@ -74,6 +104,12 @@ class JoinToggleMarker(context: Context) {
         fun priorToStore(alreadyPending: Boolean, storedPrior: Boolean, currentOurs: Boolean): Boolean =
             if (alreadyPending) storedPrior else currentOurs
 
+        /** About the worst case of the observer's delayed shell read (three tries, 3 s reads, 2 s queue, 0.7 s pauses), rounded up. */
+        const val IN_FLIGHT_MS = 20_000L
+
+        private const val KEY_STARTED_AT = "started_at_ms"
+        private const val KEY_UNREADABLE = "unreadable"
+        private const val KEY_CHANGE_SEEN = "change_seen"
         private const val KEY_HOLD_AS_USERS = "hold_as_users"
         private const val KEY_BEGAN_AT = "began_at_ms"
         private const val FILE = "cv_join_toggle"

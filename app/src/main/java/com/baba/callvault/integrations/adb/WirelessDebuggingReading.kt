@@ -140,6 +140,7 @@ object WirelessDebuggingReading {
         val p = prefs(context)
         val gap = p.getBoolean(KEY_WATCHING, false)
         p.edit().putBoolean(KEY_WATCHING, true).putBoolean(KEY_NON_USER_OFF, false).commit()
+        if (gap) JoinToggleMarker(context).noteChangeSeen() // changes in the gap were not seen
         if (gap) {
             val line = "Wireless debugging watch: the earlier watch ended without a stop (the process died); changes in the gap were not seen, so no off is proven to be Android's"
             AppLogger.i(TAG, line)
@@ -149,6 +150,7 @@ object WirelessDebuggingReading {
     }
 
     fun onWatchersUnregistered(context: Context) {
+        JoinToggleMarker(context).noteChangeSeen() // from here nothing is watched
         prefs(context).edit().putBoolean(KEY_WATCHING, false).putBoolean(KEY_NON_USER_OFF, false).commit()
     }
 
@@ -157,8 +159,10 @@ object WirelessDebuggingReading {
      * off and proves itself; otherwise nothing accounts for it and the proof is dropped.
      */
     fun onUnreadableChange(context: Context) {
-        val ours = AdbShell.didWeJustSetWirelessDebugging(enabled = false)
+        val ours = AdbShell.didWeJustSetWirelessDebugging(enabled = false) || AdbShell.isOwnJoinToggleInFlight(context)
         recordOff(context, nonUser = ours)
+        // A change nothing could read, not ours (neither of our two recent writes): a join toggle waiting on an unreadable switch learns the user may have acted.
+        if (!ours && !AdbShell.didWeJustSetWirelessDebugging(enabled = true)) JoinToggleMarker(context).noteChangeSeen()
         runCatching {
             TransportTimeline.event(context, if (ours) "Wireless debugging changed and could not be read; it is our own switch-off (written a moment ago)" else "Wireless debugging changed and could not be read; no automatic switch-on until an off is accounted for")
         }

@@ -64,4 +64,17 @@ class WdObserverBackoffTest {
 
         assertTrue("the back-off must be over", ConnectServiceBackoff.shared.check(1_001L).allowed)
     }
+
+    /** The shell read, the commits (releaseHold) and the waits of the observer must not run on the main looper (BabApps #407). */
+    @Test
+    fun `the content observer only posts to the watch thread and the handler is reached from nowhere else`() {
+        val src = listOf("src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt",
+            "app/src/main/java/com/baba/callvault/services/recording/DaemonKeepAliveService.kt")
+            .map { java.io.File(it) }.first { it.exists() }.readText()
+        val observer = src.substring(src.indexOf("private val wirelessDebuggingObserver"), src.indexOf("private val wdChangeWork"))
+        assertTrue(observer.contains("wdWatch.post(wdChangeWork)"))
+        assertFalse(observer.contains("handleWirelessDebuggingChange()"))
+        assertTrue(src.contains("private val wdChangeWork = Runnable { handleWirelessDebuggingChange() }"))
+        assertTrue("only the watch thread's runnable calls it", Regex("handleWirelessDebuggingChange\\(\\)").findAll(src).count() == 2)
+    }
 }

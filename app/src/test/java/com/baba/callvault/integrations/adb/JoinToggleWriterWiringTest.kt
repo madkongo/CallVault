@@ -120,14 +120,81 @@ class JoinToggleWriterWiringTest {
     }
 
     @Test
-    fun `recovery that cannot read the switch writes nothing and asks the user to check`() {
+    fun `recovery that cannot read the switch writes nothing, asks the user to check, and keeps the marker`() {
         freshMarker(priorOurs = true) // no recorder: the redacted app read and no shell read say nothing
-        val line = AdbShell.recoverInterruptedJoinToggle(context)
+        AdbShell.recoverInterruptedJoinToggle(context)
         assertTrue(recorderWrites.isEmpty())
         assertEquals(0, wd())
         assertNotNull("check, never turn on", notification(4739))
+        assertTrue("kept: the switch may still be off by our hand", marker().isPending())
+    }
+
+    @Test
+    fun `an unreadable recovery that later reads off with no change seen switches it on`() {
+        freshMarker(priorOurs = true)
+        AdbShell.recoverInterruptedJoinToggle(context) // unreadable
+        recorderUp() // readable now: the shell says off
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(1, wd())
         assertFalse(marker().isPending())
-        assertNotNull(line)
+        assertTrue(AppPreferences(context).wasWirelessDebuggingEnabledByUs())
+    }
+
+    @Test
+    fun `an unreadable recovery that saw a change meanwhile leaves the switch as it is`() {
+        assertTrue(marker().begin(priorEnabledByUs = true, nowMs = System.currentTimeMillis() - 60_000L))
+        AdbShell.recoverInterruptedJoinToggle(context) // unreadable
+        WirelessDebuggingReading.onChangeWithoutReading(context, WdState.UNKNOWN) // somebody changed it, nothing could read which way
+        recorderUp()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertTrue("the user acted: nothing written", recorderWrites.isEmpty())
+        assertEquals(0, wd())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `recovery restores through the app's own write first when the recorder and the shell both fail`() {
+        AdbSettingsFault.set(context, false)
+        freshMarker(priorOurs = true)
+        recorderUp()
+        recorderAnswer = "failed: nope"
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(1, wd())
+        assertTrue("app first: the recorder was never asked", recorderWrites.isEmpty())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `a call that begins during the toggle does not keep the user's switch off`() {
+        AdbSettingsFault.set(context, false)
+        recorderUp()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        val call = shadowOf(context.getSystemService(TelephonyManager::class.java))
+        val result = AdbShell.toggleWirelessDebuggingForJoin(context, mayWriteNow = { true }, callUp = { call.setCallState(TelephonyManager.CALL_STATE_OFFHOOK); false })
+        assertEquals(1, wd())
+        assertTrue(recorderWrites.isEmpty())
+        assertFalse(marker().isPending())
+        assertEquals(AdbShell.JoinToggle.ON_AFTER_TOGGLE, result)
+    }
+
+    @Test
+    fun `a call during the toggle with the app's write refused keeps a fresh marker and finishes after the call`() {
+        AdbSettingsFault.set(context, false)
+        recorderUp()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        val call = shadowOf(context.getSystemService(TelephonyManager::class.java))
+        val result = AdbShell.toggleWirelessDebuggingForJoin(context, mayWriteNow = { true }, callUp = {
+            call.setCallState(TelephonyManager.CALL_STATE_OFFHOOK); AdbSettingsFault.set(context, true); false
+        })
+        assertEquals(AdbShell.JoinToggle.WRITE_FAILED, result)
+        assertEquals(0, wd())
+        assertTrue(recorderWrites.isEmpty())
+        assertTrue(marker().isPending())
+        call.setCallState(TelephonyManager.CALL_STATE_IDLE)
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(listOf("adb_wifi_enabled" to "1"), recorderWrites)
+        assertEquals(1, wd())
+        assertFalse(marker().isPending())
     }
 
     @Test
@@ -140,6 +207,16 @@ class JoinToggleWriterWiringTest {
         assertTrue(recorderWrites.isEmpty())
         assertTrue(marker().isPending())
         assertNull(notification(4739))
+    }
+
+    @Test
+    fun `a no-answer read during a long call renews the marker too`() {
+        assertTrue(marker().begin(priorEnabledByUs = true, nowMs = System.currentTimeMillis() - 4 * 60_000L))
+        recorderUp()
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } throws android.os.DeadObjectException()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertTrue(marker().isPending())
+        assertTrue(marker().ageMs(System.currentTimeMillis())!! < 60_000L)
     }
 
     @Test

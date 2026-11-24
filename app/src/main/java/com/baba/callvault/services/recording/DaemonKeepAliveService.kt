@@ -601,7 +601,7 @@ class DaemonKeepAliveService : Service() {
             com.baba.callvault.integrations.adb.ConnectPortFinder.onWirelessDebuggingChanged()
             endBackoff("the Wireless debugging switch changed")
             // A change that is not ours settles who owns the switch after a stale join-toggle marker (review N2).
-            if (!AdbShell.didWeJustSetWirelessDebugging(nowOn)) com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).releaseHold()
+            if (!AdbShell.didWeJustSetWirelessDebugging(nowOn) && !AdbShell.isOwnJoinToggleInFlight(applicationContext)) com.baba.callvault.integrations.adb.JoinToggleMarker(applicationContext).releaseHold()
             // The value the observer read (the app's own read is redacted on A17 QPR3, #407).
             val on = nowOn
             TransportTimeline.event(applicationContext, "Wireless debugging switch changed → ${if (on) "on" else "off"}")
@@ -637,7 +637,8 @@ class DaemonKeepAliveService : Service() {
             // Off. Only the user's own change may hold CallVault back — Android also writes it off, when it
             // refuses our write on an untrusted network and when Wi-Fi drops.
             val offCause = WirelessDebuggingOffCause.of(
-                    weJustTurnedItOff = AdbShell.didWeJustSetWirelessDebugging(enabled = false),
+                    // While our own join toggle is in flight an off is ours, however late the shell read delivered it.
+                    weJustTurnedItOff = AdbShell.didWeJustSetWirelessDebugging(enabled = false) || AdbShell.isOwnJoinToggleInFlight(applicationContext),
                     weJustTurnedItOn = AdbShell.didWeJustSetWirelessDebugging(enabled = true),
                     wifi = WifiState.of(applicationContext),
                     wifiJustLost = wifiLostRecently(),

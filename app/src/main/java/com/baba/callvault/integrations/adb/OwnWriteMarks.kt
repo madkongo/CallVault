@@ -26,8 +26,12 @@ class OwnWriteMarks(
 ) {
     private val lock = Any()
     private val markedAt = longArrayOf(NONE, NONE) // index = value written (0 or 1)
-    private val supersededAt = longArrayOf(NONE, NONE) // when a mark for the OTHER value replaced this one
+    private val supersededAt = longArrayOf(NONE, NONE) // when a CONFIRMED write of the OTHER value replaced this one
+    private val pending = booleanArrayOf(false, false) // marked before the write; not yet known to have been written
+    private val markedBeforePending = longArrayOf(NONE, NONE) // what [markedAt] held before the pending mark
+    private val supersededBeforePending = longArrayOf(NONE, NONE)
 
+    /** A write that has just been made (or is about to be, and is certain): replaces the opposite mark at once, as the single slot did. */
     fun mark(value: Int) {
         val i = index(value) ?: return
         synchronized(lock) {
@@ -36,16 +40,49 @@ class OwnWriteMarks(
             if (markedAt[other] != NONE) supersededAt[other] = now
             markedAt[i] = now
             supersededAt[i] = NONE
+            pending[i] = false
         }
     }
 
-    /** A write that was marked but never happened. Forgets that value's mark. */
+    /**
+     * Marked BEFORE a write that may fail or take long (a binder or shell round trip). It counts as ours straight away, but
+     * the opposite mark is not replaced until [confirm] says the write returned WRITTEN: a replacement that started at mark
+     * time would run its grace out while the write was still in flight. [unmark] puts back what was there.
+     */
+    fun markPending(value: Int) {
+        val i = index(value) ?: return
+        synchronized(lock) {
+            if (!pending[i]) { markedBeforePending[i] = markedAt[i]; supersededBeforePending[i] = supersededAt[i] }
+            markedAt[i] = clock()
+            supersededAt[i] = NONE
+            pending[i] = true
+        }
+    }
+
+    /** The pending write returned WRITTEN: the opposite mark now has only its grace left. */
+    fun confirm(value: Int) {
+        val i = index(value) ?: return
+        synchronized(lock) {
+            if (!pending[i]) return
+            pending[i] = false
+            if (markedAt[1 - i] != NONE) supersededAt[1 - i] = clock()
+        }
+    }
+
+    /** A write that was marked but never happened. A pending mark gives way to what it replaced, so an earlier successful mark of the same value survives. */
     fun unmark(value: Int) {
         val i = index(value) ?: return
         synchronized(lock) {
-            markedAt[i] = NONE
-            supersededAt[i] = NONE
-            supersededAt[1 - i] = NONE // the opposite mark was never really replaced
+            if (pending[i]) {
+                markedAt[i] = markedBeforePending[i]
+                supersededAt[i] = supersededBeforePending[i]
+                markedBeforePending[i] = NONE
+                pending[i] = false
+            } else {
+                markedAt[i] = NONE
+                supersededAt[i] = NONE
+                supersededAt[1 - i] = NONE // the opposite mark was never really replaced
+            }
         }
     }
 
@@ -53,6 +90,9 @@ class OwnWriteMarks(
         synchronized(lock) {
             markedAt.fill(NONE)
             supersededAt.fill(NONE)
+            pending.fill(false)
+            markedBeforePending.fill(NONE)
+            supersededBeforePending.fill(NONE)
         }
     }
 

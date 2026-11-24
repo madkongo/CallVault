@@ -32,4 +32,32 @@ class JoinToggleMarkerTest {
         assertTrue(after.clear())
         assertFalse(JoinToggleMarker(app).isPending())
     }
+
+    @Test
+    fun `in flight only within the window from the real start, whatever renewals did`() {
+        val now = System.currentTimeMillis()
+        assertTrue(JoinToggleMarker(app).begin(priorEnabledByUs = false, nowMs = now - 30_000L))
+        val m = JoinToggleMarker(app)
+        assertFalse(m.inFlight(now))
+        assertTrue(m.renew(now)) // renewed: fresh for recovery, but not "in flight" again
+        assertFalse(m.inFlight(now))
+        assertTrue(m.begin(priorEnabledByUs = false, nowMs = now - 1_000L))
+        assertTrue(m.inFlight(now))
+        m.clear()
+        assertFalse(m.inFlight(now))
+    }
+
+    @Test
+    fun `a change is only noted while unreadable, and a new toggle forgets both`() {
+        val m = JoinToggleMarker(app)
+        assertTrue(m.begin(priorEnabledByUs = true))
+        assertFalse(m.noteChangeSeen())
+        assertTrue(m.markUnreadable())
+        assertTrue(m.noteChangeSeen())
+        assertTrue(m.changeSeen())
+        assertTrue(m.begin(priorEnabledByUs = true))
+        assertFalse(m.isUnreadable())
+        assertFalse(m.changeSeen())
+        m.clear()
+    }
 }

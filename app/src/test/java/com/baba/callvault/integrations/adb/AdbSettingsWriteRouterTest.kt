@@ -224,4 +224,44 @@ class AdbSettingsWriteRouterTest {
         assertEquals(RecorderWriteAnswer.UNAVAILABLE, RecorderWriteAnswer.parse(null))
         assertEquals(RecorderWriteAnswer.UNAVAILABLE, RecorderWriteAnswer.parse("what"))
     }
+
+    // ---- RESTORE_OWN_OFF: putting back our own off is not vetoed by a call, and is nothing else ----
+
+    private fun restore(routes: FakeRoutes, latch: FakeLatch = FakeLatch(AppWriteState.WORKS), pending: Boolean = true, call: Boolean = true, key: String = "adb_wifi_enabled", value: String = "1") =
+        AdbSettingsWriteRouter.write(key, value, WritePlan.RESTORE_OWN_OFF, routes, latch, { call }, ownOffPending = pending)
+
+    @Test
+    fun `the restore plan writes the switch on through the app's own write during a call`() {
+        val routes = FakeRoutes()
+        val r = restore(routes)
+        assertTrue(r.written)
+        assertEquals(listOf("put:adb_wifi_enabled=1"), routes.calls)
+    }
+
+    @Test
+    fun `the restore plan never touches the recorder or the shell, and says blocked on a build that refuses the app`() {
+        val routes = FakeRoutes(recorder = RecorderWriteAnswer.OK, appShell = true)
+        val r = restore(routes, FakeLatch(AppWriteState.BLOCKED))
+        assertEquals(WriteOutcome.BLOCKED, r.outcome)
+        assertTrue(routes.calls.isEmpty())
+    }
+
+    @Test
+    fun `the restore plan is refused without a pending marker, for another value, and for another key`() {
+        listOf(
+            restore(FakeRoutes(), pending = false),
+            restore(FakeRoutes(), value = "0"),
+            restore(FakeRoutes(), key = "adb_enabled"),
+        ).forEach { assertEquals(WriteOutcome.FAILED, it.outcome) }
+    }
+
+    @Test
+    fun `every other plan keeps the call veto`() {
+        listOf(WritePlan.SHELL_FIRST, WritePlan.APP_FIRST_TO_LEARN, WritePlan.APP_ONLY).forEach {
+            val routes = FakeRoutes(recorder = RecorderWriteAnswer.OK)
+            val r = write(routes, plan = it, call = { true }, value = "1")
+            assertEquals(WriteOutcome.REFUSED_CALL, r.outcome)
+            assertTrue(routes.calls.isEmpty())
+        }
+    }
 }

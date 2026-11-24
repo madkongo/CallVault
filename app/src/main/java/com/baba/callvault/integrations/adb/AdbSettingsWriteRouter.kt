@@ -71,8 +71,12 @@ enum class WriteOutcome {
  *    learnt; a shell write first would switch it off and only then show that nothing could switch it on.
  *  - [APP_ONLY]: the revival cycle's off half. Its shell connections die with adbd, so only a write that does not need one
  *    can be followed by the matching switch-on.
+ *  - [RESTORE_OWN_OFF]: puts back a Wireless-debugging switch that CallVault itself turned off (the Wi-Fi-join toggle's
+ *    pending marker proves it). Undoing our own change is not a new action, so a call in progress does not veto it: a call
+ *    must not keep the user's switch off. App write only, and only for `adb_wifi_enabled` = 1 while [ownOffPending]; anything
+ *    else with this plan is refused.
  */
-enum class WritePlan { SHELL_FIRST, APP_FIRST_TO_LEARN, APP_ONLY }
+enum class WritePlan { SHELL_FIRST, APP_FIRST_TO_LEARN, APP_ONLY, RESTORE_OWN_OFF }
 
 data class SettingWriteResult(val outcome: WriteOutcome, val route: WriteRoute?, val trail: String, val ambiguous: Boolean = false) {
     val written: Boolean get() = outcome == WriteOutcome.WRITTEN
@@ -115,7 +119,14 @@ object AdbSettingsWriteRouter {
         routes: SettingWriteRoutes,
         latch: AppWriteLatch,
         callInProgress: () -> Boolean,
+        ownOffPending: Boolean = false,
     ): SettingWriteResult {
+        if (plan == WritePlan.RESTORE_OWN_OFF) {
+            if (!(ownOffPending && key == "adb_wifi_enabled" && value == "1")) {
+                return SettingWriteResult(WriteOutcome.FAILED, null, "the restore plan is only for putting back our own pending switch-off")
+            }
+            return appOnly(key, value, latch.state(), routes, latch, StringBuilder())
+        }
         // Re-asked right before acting, never trusted from earlier.
         if (callInProgress()) return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, "a call is in progress")
         val state = latch.state()
