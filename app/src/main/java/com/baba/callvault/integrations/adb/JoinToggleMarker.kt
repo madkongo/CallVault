@@ -47,9 +47,13 @@ class JoinToggleMarker(context: Context) {
      */
     fun holdAsUsers(): Boolean = prefs.edit().putBoolean(KEY_HOLD_AS_USERS, true).commit()
 
-    /** A real change of the switch (not ours) settles who owns it. A lost write only keeps the hold longer, the safe side. */
+    /**
+     * A real change of the switch (not ours) settles who owns it. One durable edit with no read first: a read-then-remove
+     * could drop a hold set in between ([holdAsUsers]), and losing a hold is the unsafe direction. Off the main thread (the
+     * switch observer's own thread): commit() blocks.
+     */
     fun releaseHold() {
-        if (prefs.getBoolean(KEY_HOLD_AS_USERS, false)) prefs.edit().remove(KEY_HOLD_AS_USERS).apply()
+        prefs.edit().remove(KEY_HOLD_AS_USERS).commit()
     }
 
     /**
