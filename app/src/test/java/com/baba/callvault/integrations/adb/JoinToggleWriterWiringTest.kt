@@ -50,6 +50,7 @@ class JoinToggleWriterWiringTest {
     private lateinit var recorder: IRecorderService
     private val recorderWrites = mutableListOf<Pair<String, String>>()
     private var recorderAnswer = "ok"
+    private var recorderWriteLands = true
 
     @Before
     fun setUp() {
@@ -70,12 +71,13 @@ class JoinToggleWriterWiringTest {
         AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
         recorderWrites.clear()
         recorderAnswer = "ok"
+        recorderWriteLands = true
         recorder = mockk(relaxed = true)
         every { recorder.asBinder().isBinderAlive } returns true
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { Settings.Global.getInt(cr, "adb_wifi_enabled", 0).toString() }
         every { recorder.setDebuggingSetting(any(), any()) } answers {
             recorderWrites += firstArg<String>() to secondArg<String>()
-            if (recorderAnswer == "ok") Settings.Global.putInt(cr, firstArg<String>(), secondArg<String>().toInt())
+            if (recorderAnswer == "ok" && recorderWriteLands) Settings.Global.putInt(cr, firstArg<String>(), secondArg<String>().toInt())
             recorderAnswer
         }
         RecorderConnection.forceClear("test setup")
@@ -95,6 +97,30 @@ class JoinToggleWriterWiringTest {
     private fun notification(id: Int) = shadowOf(context.getSystemService(NotificationManager::class.java)).getNotification(id)
     private fun marker() = JoinToggleMarker(context)
     private fun freshMarker(priorOurs: Boolean) = assertTrue(marker().begin(priorEnabledByUs = priorOurs))
+
+    // ---- #420: a refusal seen by the recovery arms the latch like the toggle's own path ----
+
+    @Test
+    fun `recovery whose write reads off again afterwards reports Android's refusal once and clears the marker`() {
+        freshMarker(priorOurs = true)
+        recorderUp()
+        recorderWriteLands = false // the write is accepted, Android puts it straight back off
+        var refused = 0
+        val line = AdbShell.recoverInterruptedJoinToggle(context, onAndroidRefused = { refused++ })
+        assertEquals(1, refused)
+        assertFalse("marker cleared, no loop", marker().isPending())
+        assertTrue(line, line!!.contains("reads OFF again"))
+    }
+
+    @Test
+    fun `recovery that reads on after the write does not report a refusal`() {
+        freshMarker(priorOurs = true)
+        recorderUp()
+        var refused = 0
+        AdbShell.recoverInterruptedJoinToggle(context, onAndroidRefused = { refused++ })
+        assertEquals(1, wd())
+        assertEquals(0, refused)
+    }
 
     // ---- recovery of a toggle that was cut short ----
 

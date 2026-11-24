@@ -1029,7 +1029,10 @@ class DaemonKeepAliveService : Service() {
      */
     private fun recoverInterruptedToggle(why: String) {
         if (!isRunning) return
-        AdbShell.recoverInterruptedJoinToggle(applicationContext, adbMode = usesAdb())?.let { journal("Wi-Fi join toggle ($why): $it") }
+        AdbShell.recoverInterruptedJoinToggle(
+            applicationContext, adbMode = usesAdb(),
+            onAndroidRefused = { refusalLatch.onRefused(WifiIdentity.of(applicationContext), linkChanges.generation) },
+        )?.let { journal("Wi-Fi join toggle ($why): $it") }
     }
 
     /** About a minute after the toggle: say whether it worked, and if not, what the connect search last said. */

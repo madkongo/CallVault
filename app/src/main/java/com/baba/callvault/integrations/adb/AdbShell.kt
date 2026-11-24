@@ -1637,11 +1637,12 @@ object AdbShell {
      * What the switch reads a moment after a restore write: the success line comes from this, not from the write's answer
      * (Android can put it straight back). Off the lock: it waits and may ask the shell. No new write follows an OFF.
      */
-    private fun restoreReadBackNote(context: Context): String {
+    private fun restoreReadBackNote(context: Context, onAndroidRefused: () -> Unit = {}): String {
         try { Thread.sleep(RESTORE_READBACK_MS) } catch (_: InterruptedException) { Thread.currentThread().interrupt() }
         return when (WirelessDebuggingReading.state(context)) {
             WdState.ON -> "reads on after the write"
-            WdState.OFF -> "reads OFF again after the write: Android put it back off; nothing is written again (the marker is cleared)"
+            // Same typed refusal as the toggle's ANDROID_PUT_IT_BACK_OFF: the caller arms the latch so the next relaunch does not re-prompt (#420).
+            WdState.OFF -> onAndroidRefused().let { "reads OFF again after the write: Android put it back off; nothing is written again (the marker is cleared); the refusal is remembered for this network" }
             WdState.UNKNOWN, WdState.NO_INFO -> "could not be read back"
         }
     }
@@ -1754,15 +1755,15 @@ object AdbShell {
      * Never while the revival lock is held elsewhere (it tries again at the next call). Returns a line for the journal, or null.
      * The app's own write goes first inside the lock; the recorder and the shell, if needed, run outside it.
      */
-    fun recoverInterruptedJoinToggle(context: Context, adbMode: Boolean = true): String? = runCatching {
+    fun recoverInterruptedJoinToggle(context: Context, adbMode: Boolean = true, onAndroidRefused: () -> Unit = {}): String? = runCatching {
         val marker = JoinToggleMarker(context)
         if (!marker.isPending()) return@runCatching null
         var step: RecoverStep? = null
         reviveLock.withLockIfFree(onBusy = { null }) { step = recoverStep(context, adbMode); null }
         val taken = step ?: return@runCatching null
-        if (!taken.needsFallback) return@runCatching if (taken.wroteOn) "${taken.line}; ${restoreReadBackNote(context)}" else taken.line
+        if (!taken.needsFallback) return@runCatching if (taken.wroteOn) "${taken.line}; ${restoreReadBackNote(context, onAndroidRefused)}" else taken.line
         when (restoreOnFallback(context, marker)) {
-            RestoreEnd.ON -> "an interrupted Wireless debugging toggle: switched back on through the recorder or the shell; ${restoreReadBackNote(context)}"
+            RestoreEnd.ON -> "an interrupted Wireless debugging toggle: switched back on through the recorder or the shell; ${restoreReadBackNote(context, onAndroidRefused)}"
             RestoreEnd.USER_OFF -> "an interrupted Wireless debugging toggle: the user switched it off meanwhile; left as the user has it"
             RestoreEnd.GAVE_UP -> "an interrupted Wireless debugging toggle could not be switched back on; will try again at the next tick" // marker stays
         }
