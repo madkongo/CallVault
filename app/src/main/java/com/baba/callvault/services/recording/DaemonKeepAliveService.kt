@@ -43,6 +43,7 @@ import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.AutoBlocker
 import com.baba.callvault.integrations.adb.AutoBlockerNotice
+import com.baba.callvault.integrations.adb.AutoBlockerWatch
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckPolicy
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckTrigger
 import com.baba.callvault.integrations.adb.AdbdState
@@ -227,8 +228,6 @@ class DaemonKeepAliveService : Service() {
         }
     }
 
-    private val autoBlockerReading = java.util.concurrent.atomic.AtomicBoolean(false)
-
     /**
      * Samsung Auto Blocker (BabApps #418), once a tick on the main looper, so nothing here may block. A live recorder proves
      * adbd is up, so no block stands: the symptom is dropped, and once in a while the shell is asked what the keys read (the
@@ -237,25 +236,23 @@ class DaemonKeepAliveService : Service() {
      */
     private fun autoBlockerTick(alive: Boolean) {
         if (alive) AutoBlocker.noteRecorderAlive(applicationContext)
-        // The notice commits and the shell read blocks: a thread of its own, one at a time.
-        if (!autoBlockerReading.compareAndSet(false, true)) return
-        Thread {
-            try {
-                AutoBlockerNotice.evaluate(applicationContext)
-                if (alive && usesAdb()) AutoBlocker.recordShellRead(applicationContext)
-            } catch (e: Exception) {
-                AppLogger.w(TAG, "Auto Blocker check failed: ${e.message}")
-            } finally {
-                autoBlockerReading.set(false)
-            }
-        }.apply { isDaemon = true; name = "cv-auto-blocker" }.start()
+        autoBlockerAliveAtTick = alive
+        autoBlockerWatch.request()
+    }
+
+    @Volatile private var autoBlockerAliveAtTick = false
+
+    /** The notice commits and the shell read blocks: off the main looper, one at a time, a request during a run is looked at after it. */
+    private val autoBlockerWatch = AutoBlockerWatch {
+        AutoBlockerNotice.evaluate(applicationContext)
+        if (autoBlockerAliveAtTick && usesAdb()) AutoBlocker.recordShellRead(applicationContext)
     }
 
     /** The Auto Blocker key changed: whatever was inferred is stale; a down recorder may be tried again at once. */
     private val autoBlockerObserver = object : ContentObserver(watchdogHandler) {
         override fun onChange(selfChange: Boolean) {
             AutoBlocker.noteKeyChanged(applicationContext)
-            Thread { runCatching { AutoBlockerNotice.evaluate(applicationContext) } }.apply { isDaemon = true; name = "cv-auto-blocker-key" }.start()
+            autoBlockerWatch.request()
             if (!serviceDestroyed && !isDaemonAlive()) maybeRewarm(force = true)
         }
     }

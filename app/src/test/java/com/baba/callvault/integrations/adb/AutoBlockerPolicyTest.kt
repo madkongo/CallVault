@@ -96,3 +96,39 @@ class AutoBlockerPolicyTest {
         assertEquals(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, AdbdRevivalWiring.decide(reads(false)).decision.revival)
     }
 }
+
+/** The worker behind the tick and the key observer: one at a time, and a request during a run is not lost. */
+class AutoBlockerWatchTest {
+    @Test fun `a request during a run is looked at after it, and runs never overlap`() {
+        val started = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val runs = java.util.concurrent.atomic.AtomicInteger(0)
+        val concurrent = java.util.concurrent.atomic.AtomicInteger(0)
+        var overlapped = false
+        val done = java.util.concurrent.CountDownLatch(2)
+        val watch = AutoBlockerWatch {
+            if (concurrent.incrementAndGet() > 1) overlapped = true
+            if (runs.incrementAndGet() == 1) { started.countDown(); release.await(5, java.util.concurrent.TimeUnit.SECONDS) }
+            concurrent.decrementAndGet()
+            done.countDown()
+        }
+        watch.request()
+        assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        watch.request() // arrives while the first run is still going
+        watch.request()
+        release.countDown()
+        assertTrue("the request made during the run is looked at", done.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        assertFalse(overlapped)
+        assertEquals("two requests during a run are one more look", 2, runs.get())
+    }
+
+    @Test fun `a failing check does not end the watch`() {
+        val ran = java.util.concurrent.CountDownLatch(2)
+        var first = true
+        val watch = AutoBlockerWatch { ran.countDown(); if (first) { first = false; error("boom") } }
+        watch.request()
+        Thread.sleep(200)
+        watch.request()
+        assertTrue(ran.await(5, java.util.concurrent.TimeUnit.SECONDS))
+    }
+}
