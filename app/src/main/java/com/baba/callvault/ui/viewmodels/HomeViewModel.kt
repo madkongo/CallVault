@@ -158,7 +158,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          */
         AUTO_BLOCKER(R.string.notif_autoblocker_title, R.string.notif_autoblocker_text),
         /** [AUTO_BLOCKER] where the key could not be read: worded as what CallVault sees, not as a fact. */
-        AUTO_BLOCKER_MAYBE(R.string.notif_autoblocker_title, R.string.notif_autoblocker_maybe_text),
+        AUTO_BLOCKER_MAYBE(R.string.notif_autoblocker_maybe_title, R.string.notif_autoblocker_maybe_text),
         /**
          * Android refused to start the recording service for a call (review N26): the phone is not exempt from battery
          * optimisation and nothing else lets the app start it from the background. Tapping asks for the exemption.
@@ -1401,11 +1401,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private fun recorderDownStatus(): HomeStatus? = runCatching {
         if (RecorderConnection.isConnected) return@runCatching null
         val notice = ReadinessNoticeText.current(appContext, ready = false)
+        // A possible Auto Blocker (message only) names the generic "stuck" card; every named cause keeps its own (BabApps #418).
+        val maybeAutoBlocker = notice == ReadinessNotice.STUCK &&
+            com.baba.callvault.integrations.adb.AutoBlocker.cachedVerdict() == com.baba.callvault.integrations.adb.AutoBlockerVerdict.INFERRED
+        if (maybeAutoBlocker) return@runCatching HomeStatus.AUTO_BLOCKER_MAYBE
         statusForNotice(
             notice,
             usbDebuggingOn = notice == ReadinessNotice.WD_OFF_BY_USER && AdbShell.usbDebuggingState(appContext).isOn,
-            autoBlockerInferred = notice == ReadinessNotice.AUTO_BLOCKER &&
-                com.baba.callvault.integrations.adb.AutoBlocker.verdict(appContext) == com.baba.callvault.integrations.adb.AutoBlockerVerdict.INFERRED,
+            autoBlockerInferred = com.baba.callvault.integrations.adb.AutoBlocker.cachedVerdict() != com.baba.callvault.integrations.adb.AutoBlockerVerdict.CONFIRMED,
         )
     }.getOrNull()
 

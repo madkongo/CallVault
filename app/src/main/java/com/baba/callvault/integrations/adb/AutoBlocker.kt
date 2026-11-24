@@ -24,16 +24,26 @@ object AutoBlockerFault {
     const val ON = "on"
     const val OFF = "off"
 
-    /** The key cannot be read and the package is there: the verdict then rests on our own symptom. */
+    /** The key cannot be read; whether the package is there is the REAL probe unless [setFakePackage] was asked for. */
     const val UNREADABLE = "unreadable"
     private const val KEY = "fault"
+    private const val KEY_FAKE_PACKAGE = "fault_package"
 
     fun mode(context: Context): String? =
         if (BuildConfig.DEBUG) AutoBlockerStore.prefs(context).getString(KEY, null) else null
 
+    /** Debug only, and only when asked: the package probe answers "installed" without Samsung's package being on the phone. */
+    fun fakePackage(context: Context): Boolean =
+        BuildConfig.DEBUG && AutoBlockerStore.prefs(context).getBoolean(KEY_FAKE_PACKAGE, false)
+
     fun set(context: Context, mode: String?) {
         if (!BuildConfig.DEBUG) return
         AutoBlockerStore.prefs(context).edit().apply { if (mode == null) remove(KEY) else putString(KEY, mode) }.commit()
+    }
+
+    fun setFakePackage(context: Context, on: Boolean) {
+        if (!BuildConfig.DEBUG) return
+        AutoBlockerStore.prefs(context).edit().putBoolean(KEY_FAKE_PACKAGE, on).commit()
     }
 }
 
@@ -52,11 +62,13 @@ internal object AutoBlockerStore {
  * Detected by probe, not by brand:
  *  1. the key itself, read by the app (hidden keys throw SecurityException for an app: then it is UNREADABLE);
  *  2. the package `com.samsung.android.rampart` (a probe of Samsung's Auto Blocker, not a brand lookup);
- *  3. our own symptom: a debugging switch we turned on and adbd stayed stopped ([noteSymptom]).
- * The symptom alone never claims it ([AutoBlockerPolicy]). The shell can read the key only while a recorder is alive, which
- * a block ends, so those reads ([recordShellRead]) feed the report, not the verdict.
+ *  3. our own symptom: a switch we turned on and adbd stayed stopped ([noteSymptom]): message only;
+ *  4. the paired off: both debugging switches forced off together right after our switch-on ([noteSwitchEvent]): stands down.
+ * Only the key and the paired off stand CallVault down ([AutoBlockerVerdict.blocking]); everything else changes the message.
  *
- * Every verdict change and every unknown goes to the always-on timeline, never only to AppLogger.
+ * Threads: [verdict] reads settings and packages and writes the timeline, so it runs off the main thread. Main-thread callers
+ * use [cachedVerdict] (no I/O; refreshed by every [verdict]) and the cheap `note*Event` calls. Every verdict change and every
+ * unknown goes to the always-on timeline, never only to AppLogger.
  */
 object AutoBlocker {
 
@@ -64,13 +76,21 @@ object AutoBlocker {
     const val KEY_BLOCKED_ADB = "rampart_blocked_adb_cmd"
     const val PACKAGE = "com.samsung.android.rampart"
     private const val PREF_SYMPTOM_AT = "symptom_at_ms"
+    private const val PREF_PAIRED_AT = "paired_off_at_ms"
     private const val PREF_SHELL_AT = "shell_read_at_ms"
     private const val PREF_SHELL_TEXT = "shell_read_text"
 
     /** The shell is asked at most this often while a recorder is alive: a report line, not a watch. */
     private const val SHELL_READ_EVERY_MS = 30 * 60_000L
 
+    /** An off this soon after a key change or a paired off is Auto Blocker's, not the user's. */
+    private const val OFF_EXPLAINED_MS = 10_000L
+
     @Volatile private var lastLogged: String? = null
+    @Volatile private var cached: AutoBlockerVerdict = AutoBlockerVerdict.NO_SIGNAL
+    @Volatile private var keyEventAtMs = 0L
+    @Volatile private var pairedAtMs = 0L
+    private val pairs = PairedOffDetector()
 
     /** The key as an app sees it. */
     fun readKey(context: Context): AutoBlockerKeyRead {
@@ -93,7 +113,7 @@ object AutoBlocker {
 
     /** Whether Samsung's Auto Blocker package is on the phone. Needs the manifest's `<queries>` entry on Android 11+. */
     fun rampartInstalled(context: Context): Boolean {
-        if (AutoBlockerFault.mode(context) != null) return true
+        if (AutoBlockerFault.fakePackage(context)) return true
         return try {
             context.packageManager.getPackageInfo(PACKAGE, 0)
             true
@@ -105,23 +125,33 @@ object AutoBlocker {
         }
     }
 
-    /** The conclusion now. Cheap: one settings read and one package lookup; any thread. Says so in the always-on timeline when it changes. */
+    /** The conclusion now, freshly read. Off the main thread (settings, packages, the timeline). Refreshes [cachedVerdict]. */
     fun verdict(context: Context, nowMs: Long = System.currentTimeMillis()): AutoBlockerVerdict {
         val app = context.applicationContext
         val key = readKey(app)
         val installed = rampartInstalled(app)
-        val at = AutoBlockerStore.prefs(app).getLong(PREF_SYMPTOM_AT, 0L)
-        val age = if (at > 0L) nowMs - at else null
-        val verdict = AutoBlockerPolicy.decide(key, installed, age)
-        logChange(app, verdict, key, installed, age)
+        val prefs = AutoBlockerStore.prefs(app)
+        val at = prefs.getLong(PREF_SYMPTOM_AT, 0L)
+        val symptomAge = if (at > 0L) nowMs - at else null
+        val pairedAt = maxOf(pairedAtMs, prefs.getLong(PREF_PAIRED_AT, 0L))
+        val pairedAge = if (pairedAt > 0L) nowMs - pairedAt else null
+        val verdict = AutoBlockerPolicy.decide(key, installed, symptomAge, pairedAge)
+        // The paired off must outlive the process like the symptom does (a commit, here: off the main thread).
+        if (pairedAtMs > prefs.getLong(PREF_PAIRED_AT, 0L)) prefs.edit().putLong(PREF_PAIRED_AT, pairedAtMs).commit()
+        cached = verdict
+        logChange(app, verdict, key, installed, symptomAge, pairedAge)
         return verdict
     }
 
+    /** True when CallVault must stop writing the switches (key on, or the paired off). Fresh read: off the main thread. */
     fun isBlocking(context: Context): Boolean = verdict(context).blocking
 
+    /** The last [verdict], with no I/O: safe on the main thread. NO_SIGNAL until the first check has run. */
+    fun cachedVerdict(): AutoBlockerVerdict = cached
+
     /**
-     * A debugging switch we turned on (written, answered ok) did not hold: adbd still reads stopped after the wait. Blocking call
-     * path only (a revival thread), never the main thread.
+     * A debugging switch we turned on (written, answered ok) did not hold: adbd still reads stopped after the wait. Message
+     * only (the evidence is shared with a network prompt, a slow adbd, a Wi-Fi drop). A revival thread, never the main thread.
      */
     fun noteSymptom(context: Context, why: String, nowMs: Long = System.currentTimeMillis()) {
         val app = context.applicationContext
@@ -129,30 +159,72 @@ object AutoBlocker {
         runCatching { TransportTimeline.event(app, "Auto Blocker symptom: $why; ${describe(app, nowMs)}") }
     }
 
-    /** A recorder answers, so adbd is up and nothing is blocking: the symptom is over. Cheap when none is held; safe on the main thread. */
+    /** A recorder answers, so adbd is up and nothing is blocking: every inference is over. Worker thread (it commits). */
     fun noteRecorderAlive(context: Context) {
-        val prefs = AutoBlockerStore.prefs(context.applicationContext)
-        if (prefs.getLong(PREF_SYMPTOM_AT, 0L) == 0L) return
-        prefs.edit().remove(PREF_SYMPTOM_AT).apply()
-        runCatching { TransportTimeline.event(context, "Auto Blocker symptom cleared: a recorder answers, so adbd is up") }
-    }
-
-    /** The Auto Blocker key (or a debugging switch) changed: whatever we inferred is stale, so the next relaunch may try again. */
-    fun noteKeyChanged(context: Context) {
         val app = context.applicationContext
         val prefs = AutoBlockerStore.prefs(app)
-        if (prefs.getLong(PREF_SYMPTOM_AT, 0L) != 0L) prefs.edit().remove(PREF_SYMPTOM_AT).apply()
+        if (prefs.getLong(PREF_SYMPTOM_AT, 0L) == 0L && prefs.getLong(PREF_PAIRED_AT, 0L) == 0L && pairedAtMs == 0L) return
+        pairedAtMs = 0L
+        pairs.reset()
+        prefs.edit().remove(PREF_SYMPTOM_AT).remove(PREF_PAIRED_AT).commit()
+        runCatching { TransportTimeline.event(app, "Auto Blocker evidence cleared: a recorder answers, so adbd is up") }
+    }
+
+    /** The key observer fired. In memory only: safe on the main thread. The worker then calls [applyKeyChange]. */
+    fun noteKeyEvent(nowMs: Long = System.currentTimeMillis()) { keyEventAtMs = nowMs }
+
+    /**
+     * A debugging switch changed ([isUsb]); [ownOnWriteRecent] says whether a switch-on of ours was written moments ago. In memory
+     * only: safe on the main thread. Returns true when this completes the paired off.
+     */
+    fun noteSwitchEvent(isUsb: Boolean, ownOnWriteRecent: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val paired = pairs.onSwitchChanged(isUsb, nowMs, ownOnWriteRecent)
+        if (paired) pairedAtMs = nowMs
+        return paired
+    }
+
+    /** The key changed: whatever was inferred is stale, so the next relaunch may try again. Worker thread (it commits). */
+    fun applyKeyChange(context: Context) {
+        val app = context.applicationContext
+        val prefs = AutoBlockerStore.prefs(app)
+        if (prefs.getLong(PREF_SYMPTOM_AT, 0L) != 0L || prefs.getLong(PREF_PAIRED_AT, 0L) != 0L || pairedAtMs != 0L) {
+            pairedAtMs = 0L
+            prefs.edit().remove(PREF_SYMPTOM_AT).remove(PREF_PAIRED_AT).commit()
+        }
         runCatching { TransportTimeline.event(app, "Auto Blocker key changed; now ${describe(app, System.currentTimeMillis())}") }
+    }
+
+    /**
+     * Whether a Wireless-debugging off that just arrived is Auto Blocker's rather than the user's: a verdict that names it (any
+     * level), or the key / the paired off moments ago. A watch thread, not the main thread.
+     */
+    fun explainsOff(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean =
+        verdict(context, nowMs).named ||
+            nowMs - keyEventAtMs in 0 until OFF_EXPLAINED_MS ||
+            nowMs - pairedAtMs in 0 until OFF_EXPLAINED_MS
+
+    /**
+     * Shizuku mode has no adbd switch of ours to watch, so the signal is "the Shizuku server is gone, both debugging switches
+     * read off, and this phone has Samsung's Auto Blocker": message only, refreshed while it holds. Worker thread.
+     */
+    fun observeShizukuSignal(context: Context, shizukuServerAnswers: Boolean, wirelessDebuggingOff: Boolean, usbDebuggingOff: Boolean, nowMs: Long = System.currentTimeMillis()) {
+        val app = context.applicationContext
+        if (shizukuServerAnswers || !wirelessDebuggingOff || !usbDebuggingOff) return
+        if (readKey(app) != AutoBlockerKeyRead.UNREADABLE || !rampartInstalled(app)) return
+        val at = AutoBlockerStore.prefs(app).getLong(PREF_SYMPTOM_AT, 0L)
+        if (at > 0L && nowMs - at < AutoBlockerPolicy.INFER_HOLD_MS / 2) return
+        noteSymptom(app, "Shizuku mode: the Shizuku server is gone and both debugging switches read off", nowMs)
     }
 
     /**
      * While a recorder is alive (so adbd is up and Auto Blocker is not blocking it), ask the shell for the keys an app cannot
      * read: whether it is armed, and whether it turns itself back on. Blocking (a binder call): off the main thread. At most
-     * every [SHELL_READ_EVERY_MS], and only where Samsung's package exists.
+     * every [SHELL_READ_EVERY_MS], only where Samsung's package exists, and never during a call.
      */
     fun recordShellRead(context: Context, nowMs: Long = System.currentTimeMillis(), force: Boolean = false) {
         val app = context.applicationContext
         if (!rampartInstalled(app)) return
+        if (runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(app) }.getOrDefault(true)) return
         val prefs = AutoBlockerStore.prefs(app)
         if (!force && nowMs - prefs.getLong(PREF_SHELL_AT, 0L) < SHELL_READ_EVERY_MS) return
         fun read(dump: String): String = when (val r = AdbSettingsWriter.readShell(dump)) {
@@ -175,28 +247,32 @@ object AutoBlocker {
         val shell = prefs.getString(PREF_SHELL_TEXT, null)?.let {
             "; last shell read ${(nowMs - prefs.getLong(PREF_SHELL_AT, 0L)) / 60_000} min ago: $it"
         }.orEmpty()
-        val fault = AutoBlockerFault.mode(app)?.let { "; DEBUG FAKE '$it' is set" }.orEmpty()
+        val fault = AutoBlockerFault.mode(app)?.let { "; DEBUG FAKE '$it' is set" }.orEmpty() +
+            if (AutoBlockerFault.fakePackage(app)) "; DEBUG FAKE package is set" else ""
         return describe(app, nowMs) + shell + fault
     }
 
     private fun describe(context: Context, nowMs: Long): String {
         val key = readKey(context)
         val installed = rampartInstalled(context)
-        val at = AutoBlockerStore.prefs(context).getLong(PREF_SYMPTOM_AT, 0L)
+        val prefs = AutoBlockerStore.prefs(context)
+        val at = prefs.getLong(PREF_SYMPTOM_AT, 0L)
         val age = if (at > 0L) nowMs - at else null
-        val verdict = AutoBlockerPolicy.decide(key, installed, age)
+        val pairedAt = maxOf(pairedAtMs, prefs.getLong(PREF_PAIRED_AT, 0L))
+        val pairedAge = if (pairedAt > 0L) nowMs - pairedAt else null
+        val verdict = AutoBlockerPolicy.decide(key, installed, age, pairedAge)
         return "${verdict.text} [key=$key, package $PACKAGE ${if (installed) "present" else "absent"}, " +
-            "own symptom ${age?.let { "${it / 1000}s ago" } ?: "none"}]"
+            "own symptom ${age?.let { "${it / 1000}s ago" } ?: "none"}, paired off ${pairedAge?.let { "${it / 1000}s ago" } ?: "none"}]"
     }
 
-    private fun logChange(context: Context, verdict: AutoBlockerVerdict, key: AutoBlockerKeyRead, installed: Boolean, age: Long?) {
+    private fun logChange(context: Context, verdict: AutoBlockerVerdict, key: AutoBlockerKeyRead, installed: Boolean, age: Long?, pairedAge: Long?) {
         val now = "$verdict/$key/$installed"
         if (now == lastLogged) return
         val first = lastLogged == null
         lastLogged = now
         // The first look on a phone with no sign of it is the ordinary case: not a line.
         if (first && verdict == AutoBlockerVerdict.NO_SIGNAL && !installed) return
-        val line = "Auto Blocker: ${verdict.text} [key=$key, package ${if (installed) "present" else "absent"}, own symptom ${age?.let { "${it / 1000}s ago" } ?: "none"}]"
+        val line = "Auto Blocker: ${verdict.text} [key=$key, package ${if (installed) "present" else "absent"}, own symptom ${age?.let { "${it / 1000}s ago" } ?: "none"}, paired off ${pairedAge?.let { "${it / 1000}s ago" } ?: "none"}]"
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(context, line) }
     }
@@ -210,14 +286,20 @@ object AutoBlocker {
         runCatching { TransportTimeline.event(context, "Auto Blocker: $what") }
     }
 
-    /** Debug receiver only: forgets the symptom, the shell memory and the told-once state, so a run starts from nothing. */
+    /** Debug receiver only: forgets the symptom, the paired off, the shell memory and the told-once state, so a run starts from nothing. */
     internal fun forgetForDebug(context: Context) {
         if (!BuildConfig.DEBUG) return
         val keep = AutoBlockerFault.mode(context)
-        AutoBlockerStore.prefs(context).edit().clear().apply { if (keep != null) putString("fault", keep) }.commit()
-        lastLogged = null
-        unknownSaid.clear()
+        val keepPackage = AutoBlockerFault.fakePackage(context)
+        AutoBlockerStore.prefs(context).edit().clear().apply {
+            if (keep != null) putString("fault", keep)
+            if (keepPackage) putBoolean("fault_package", true)
+        }.commit()
+        forgetLogStateForTest()
     }
 
-    internal fun forgetLogStateForTest() { lastLogged = null; unknownSaid.clear() }
+    internal fun forgetLogStateForTest() {
+        lastLogged = null; unknownSaid.clear(); cached = AutoBlockerVerdict.NO_SIGNAL
+        keyEventAtMs = 0L; pairedAtMs = 0L; pairs.reset()
+    }
 }

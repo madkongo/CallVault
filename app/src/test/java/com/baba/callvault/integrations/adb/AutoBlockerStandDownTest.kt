@@ -136,8 +136,9 @@ class AutoBlockerStandDownTest {
     }
 
     @Test
-    fun `a switch-on of ours that adbd does not follow becomes the symptom, and the next revival then writes nothing`() {
+    fun `a switch-on of ours that adbd does not follow is only a symptom, so the message changes and the revival keeps running (H1)`() {
         // The key cannot be read here, the phone has the package, and adbd stays stopped after our own successful write.
+        // A network prompt, a slow adbd or a Wi-Fi drop produce the same evidence, so nothing may stand down on it.
         shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = AutoBlocker.PACKAGE })
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         RecorderConnection.onBinderReceived(recorder)
@@ -145,11 +146,42 @@ class AutoBlockerStandDownTest {
         assertEquals(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, AdbShell.reviveAdbdIfStopped(context, "first"))
         assertEquals(listOf("adb_wifi_enabled" to "1"), recorderWrites)
         assertEquals(AutoBlockerVerdict.INFERRED, AutoBlocker.verdict(context))
+        assertFalse(AutoBlocker.isBlocking(context))
         assertTrue(events(), events().contains("Auto Blocker symptom"))
 
         recorderWrites.clear()
-        assertEquals(AdbdRevival.NOTHING, AdbShell.reviveAdbdIfStopped(context, "second"))
-        assertEquals("the loop does not write again", emptyList<Pair<String, String>>(), recorderWrites)
+        assertEquals("the revival goes on under its own back-offs", AdbdRevival.ENABLE_WIRELESS_DEBUGGING, AdbShell.reviveAdbdIfStopped(context, "second"))
+        assertEquals(listOf("adb_wifi_enabled" to "1"), recorderWrites)
+    }
+
+    @Test
+    fun `the paired off stands the revival and the switch-on down, and the key observer or the expiry lets them resume (H1)`() {
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = AutoBlocker.PACKAGE })
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        RecorderConnection.onBinderReceived(recorder)
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true)
+        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true)
+
+        assertEquals(AdbdRevival.NOTHING, AdbShell.reviveAdbdIfStopped(context, "paired"))
+        assertFalse(AdbShell.enableWirelessDebugging(context))
+        assertEquals(emptyList<Pair<String, String>>(), recorderWrites)
+
+        // The key observer fired (the worker applies it): what was seen is stale, the revival writes again.
+        AutoBlocker.applyKeyChange(context)
+        assertEquals(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, AdbShell.reviveAdbdIfStopped(context, "after the key changed"))
+        assertEquals(listOf("adb_wifi_enabled" to "1"), recorderWrites)
+    }
+
+    @Test
+    fun `a paired off that has expired lets the revival write again without any observer`() {
+        shadowOf(context.packageManager).installPackage(PackageInfo().apply { packageName = AutoBlocker.PACKAGE })
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        RecorderConnection.onBinderReceived(recorder)
+        val old = System.currentTimeMillis() - AutoBlockerPolicy.INFER_HOLD_MS - 5_000
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, nowMs = old)
+        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true, nowMs = old + 10)
+        assertEquals(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, AdbShell.reviveAdbdIfStopped(context, "expired"))
+        assertEquals(listOf("adb_wifi_enabled" to "1"), recorderWrites)
     }
 
     @Test

@@ -135,7 +135,7 @@ object ReadinessNoticeText {
             return when {
                 ready -> ReadinessNotice.READY
                 // Auto Blocker ends Shizuku too (its server is an adbd child): the same named cause in every mode.
-                AutoBlocker.isBlocking(context) -> ReadinessNotice.AUTO_BLOCKER
+                AutoBlocker.cachedVerdict().blocking -> ReadinessNotice.AUTO_BLOCKER
                 stuck -> ReadinessNotice.STUCK
                 else -> ReadinessNotice.STARTING
             }
@@ -153,7 +153,7 @@ object ReadinessNoticeText {
             offlineRecordingOn = prefs.isOfflineRecordingEnabled(),
             pairingLost = PairingLoss.isLost(context),
             noConnectService = ConnectServiceBackoff.shared.noServiceRepeated(),
-            autoBlocked = AutoBlocker.isBlocking(context),
+            autoBlocked = AutoBlocker.cachedVerdict().blocking,
         )
     }
 
@@ -161,8 +161,8 @@ object ReadinessNoticeText {
     @StringRes
     fun textNow(context: Context, notice: ReadinessNotice): Int =
         if (notice == ReadinessNotice.AUTO_BLOCKER) {
-            // Said as a fact only where the key was read; inferred is worded as what CallVault sees.
-            if (AutoBlocker.verdict(context) == AutoBlockerVerdict.INFERRED) R.string.notif_autoblocker_maybe_text else R.string.notif_autoblocker_text
+            // Said as a fact only where the key was read; the paired off is worded as what CallVault sees. Cached: this runs on main.
+            if (AutoBlocker.cachedVerdict() != AutoBlockerVerdict.CONFIRMED) R.string.notif_autoblocker_maybe_text else R.string.notif_autoblocker_text
         } else if (notice == ReadinessNotice.WD_OFF_BY_USER) {
             text(notice, usbDebuggingOn = runCatching { AdbShell.usbDebuggingState(context).isOn }.getOrDefault(false))
         } else {

@@ -192,6 +192,7 @@ object WirelessDebuggingReading {
         WirelessDebuggingOffCause.ANDROID_REFUSED,
         WirelessDebuggingOffCause.ANDROID_NO_WIFI,
         WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED,
+        WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER,
         WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART -> true
         else -> false
     }

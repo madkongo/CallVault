@@ -290,7 +290,7 @@ object SilentFailureNotifier {
         return post(
             context,
             id = ID_AUTO_BLOCKER,
-            title = l.getString(R.string.notif_autoblocker_title),
+            title = l.getString(if (inferred) R.string.notif_autoblocker_maybe_title else R.string.notif_autoblocker_title),
             text = l.getString(if (inferred) R.string.notif_autoblocker_maybe_text else R.string.notif_autoblocker_text),
             actionLabel = l.getString(R.string.notif_autoblocker_action),
             quietRepeat = true,

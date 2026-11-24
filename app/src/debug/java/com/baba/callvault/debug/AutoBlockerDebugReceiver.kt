@@ -25,8 +25,8 @@ import com.baba.callvault.system.health.SilentFailureNotifier
  *
  *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_ON`         : the key reads 1 (confirmed).
  *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_OFF`        : the key reads 0 (the block has cleared).
- *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_UNREADABLE` : the key cannot be read and the package is there; the verdict then
- *    rests on our own undone switch-on (a revival that writes and finds adbd still stopped).
+ *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_UNREADABLE` : the key cannot be read (add `--ez package true` to fake Samsung's package
+ *    too; without it the real probe answers). The verdict then rests on our own undone switch-on and the paired off.
  *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_REAL`       : no fake, the real reads again.
  *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_FORGET`     : forget the symptom, the shell memory and the told-once state, and take the notification down.
  *  - `-a com.baba.callvault.debug.AUTO_BLOCKER_STATE`      : write the current verdict and run the notice once.
@@ -43,8 +43,13 @@ class AutoBlockerDebugReceiver : BroadcastReceiver() {
                 val line = when (intent.action) {
                     ACTION_ON -> { AutoBlockerFault.set(app, AutoBlockerFault.ON); "fake: Auto Blocker key reads 1" }
                     ACTION_OFF -> { AutoBlockerFault.set(app, AutoBlockerFault.OFF); "fake: Auto Blocker key reads 0" }
-                    ACTION_UNREADABLE -> { AutoBlockerFault.set(app, AutoBlockerFault.UNREADABLE); "fake: key unreadable, package present" }
-                    ACTION_REAL -> { AutoBlockerFault.set(app, null); "no fake: real reads" }
+                    ACTION_UNREADABLE -> {
+                        AutoBlockerFault.set(app, AutoBlockerFault.UNREADABLE)
+                        // The package is faked only when asked (extra "package" = true); otherwise the real probe answers.
+                        AutoBlockerFault.setFakePackage(app, intent.getBooleanExtra("package", false))
+                        "fake: key unreadable, package ${if (intent.getBooleanExtra("package", false)) "faked present" else "real probe"}"
+                    }
+                    ACTION_REAL -> { AutoBlockerFault.set(app, null); AutoBlockerFault.setFakePackage(app, false); "no fake: real reads" }
                     ACTION_FORGET -> {
                         AutoBlocker.forgetForDebug(app)
                         SilentFailureNotifier.clearAutoBlocker(app)
@@ -55,7 +60,7 @@ class AutoBlockerDebugReceiver : BroadcastReceiver() {
                 }
                 // A fake changes what the very next tick says: run the notice now, so a run need not wait a minute.
                 if (intent.action == ACTION_ON || intent.action == ACTION_OFF || intent.action == ACTION_UNREADABLE || intent.action == ACTION_REAL) {
-                    AutoBlocker.noteKeyChanged(app)
+                    AutoBlocker.applyKeyChange(app)
                     AutoBlockerNotice.evaluate(app)
                 }
                 TransportTimeline.event(app, "auto blocker debug: $line")

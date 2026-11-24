@@ -24,13 +24,24 @@ object AutoBlockerNotice {
     private const val KEY_TOLD = "told_state"
     private val lock = Any()
 
+    /** True while the readiness notice says "allow wireless debugging on this network" (checked on the worker thread). */
+    internal var promptActive: (Context) -> Boolean = {
+        com.baba.callvault.services.recording.ReadinessNoticeText.current(it, ready = false) ==
+            com.baba.callvault.services.recording.ReadinessNotice.WIFI_UP_ALLOW_PROMPT
+    }
+
     fun evaluate(context: Context): AutoBlockerTold {
         val app = context.applicationContext
         val verdict = AutoBlocker.verdict(app)
-        val now = when (verdict) {
+        var now = when (verdict) {
             AutoBlockerVerdict.CONFIRMED -> AutoBlockerTold.CONFIRMED
-            AutoBlockerVerdict.INFERRED -> AutoBlockerTold.INFERRED
+            AutoBlockerVerdict.PAIRED_OFF, AutoBlockerVerdict.INFERRED -> AutoBlockerTold.INFERRED
             else -> AutoBlockerTold.NONE
+        }
+        // The network prompt's own notice says what to do and wins over a guess: both leave adbd stopped (BabApps #418, round 2).
+        if (verdict == AutoBlockerVerdict.INFERRED && runCatching { promptActive(app) }.getOrDefault(false)) {
+            runCatching { TransportTimeline.event(app, "Auto Blocker guess not shown: the Wi-Fi prompt notice explains the stopped adbd") }
+            now = AutoBlockerTold.NONE
         }
         synchronized(lock) {
             val prefs = AutoBlockerStore.prefs(app)
@@ -38,7 +49,8 @@ object AutoBlockerNotice {
             if (now == AutoBlockerTold.NONE) {
                 // Down with no word either way (an inferred hold that ran out) is not "cleared": the notice stays until the key
                 // says off or a recorder answers, so it does not flicker with every retest.
-                val cleared = verdict == AutoBlockerVerdict.NOT_BLOCKING || RecorderConnection.isConnected
+                val cleared = verdict == AutoBlockerVerdict.NOT_BLOCKING || RecorderConnection.isConnected ||
+                    (verdict == AutoBlockerVerdict.INFERRED && now == AutoBlockerTold.NONE) // dropped for the prompt
                 if (told != AutoBlockerTold.NONE && cleared) {
                     SilentFailureNotifier.clearAutoBlocker(app)
                     prefs.edit().remove(KEY_TOLD).commit()

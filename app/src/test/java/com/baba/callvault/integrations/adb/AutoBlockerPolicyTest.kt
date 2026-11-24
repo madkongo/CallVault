@@ -35,7 +35,7 @@ class AutoBlockerPolicyTest {
     @Test fun `an unreadable key with the package and a recent symptom is inferred`() {
         val v = AutoBlockerPolicy.decide(AutoBlockerKeyRead.UNREADABLE, true, recent)
         assertEquals(AutoBlockerVerdict.INFERRED, v)
-        assertTrue(v.blocking)
+        assertFalse("an inference changes the message only: nothing stands down on it (round 2, H1)", v.blocking)
     }
 
     @Test fun `an unreadable key with the package but no symptom says nothing`() {
@@ -95,40 +95,42 @@ class AutoBlockerPolicyTest {
         assertTrue(AdbdRevivalWiring.decide(reads(true)).inputs.contains("autoBlocker=true"))
         assertEquals(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, AdbdRevivalWiring.decide(reads(false)).decision.revival)
     }
-}
 
-/** The worker behind the tick and the key observer: one at a time, and a request during a run is not lost. */
-class AutoBlockerWatchTest {
-    @Test fun `a request during a run is looked at after it, and runs never overlap`() {
-        val started = java.util.concurrent.CountDownLatch(1)
-        val release = java.util.concurrent.CountDownLatch(1)
-        val runs = java.util.concurrent.atomic.AtomicInteger(0)
-        val concurrent = java.util.concurrent.atomic.AtomicInteger(0)
-        var overlapped = false
-        val done = java.util.concurrent.CountDownLatch(2)
-        val watch = AutoBlockerWatch {
-            if (concurrent.incrementAndGet() > 1) overlapped = true
-            if (runs.incrementAndGet() == 1) { started.countDown(); release.await(5, java.util.concurrent.TimeUnit.SECONDS) }
-            concurrent.decrementAndGet()
-            done.countDown()
-        }
-        watch.request()
-        assertTrue(started.await(5, java.util.concurrent.TimeUnit.SECONDS))
-        watch.request() // arrives while the first run is still going
-        watch.request()
-        release.countDown()
-        assertTrue("the request made during the run is looked at", done.await(5, java.util.concurrent.TimeUnit.SECONDS))
-        assertFalse(overlapped)
-        assertEquals("two requests during a run are one more look", 2, runs.get())
+    @Test fun `a paired off stands down, only with the package and an unreadable key, and outranks a plain symptom`() {
+        assertEquals(AutoBlockerVerdict.PAIRED_OFF, AutoBlockerPolicy.decide(AutoBlockerKeyRead.UNREADABLE, true, recent, recent))
+        assertTrue(AutoBlockerVerdict.PAIRED_OFF.blocking)
+        assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlockerPolicy.decide(AutoBlockerKeyRead.UNREADABLE, false, recent, recent))
+        assertEquals(AutoBlockerVerdict.NOT_BLOCKING, AutoBlockerPolicy.decide(AutoBlockerKeyRead.OFF, true, recent, recent))
+        assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlockerPolicy.decide(AutoBlockerKeyRead.UNREADABLE, true, null, AutoBlockerPolicy.INFER_HOLD_MS))
     }
 
-    @Test fun `a failing check does not end the watch`() {
-        val ran = java.util.concurrent.CountDownLatch(2)
-        var first = true
-        val watch = AutoBlockerWatch { ran.countDown(); if (first) { first = false; error("boom") } }
-        watch.request()
-        Thread.sleep(200)
-        watch.request()
-        assertTrue(ran.await(5, java.util.concurrent.TimeUnit.SECONDS))
+    @Test fun `only the key and the paired off stand anything down, and every named verdict is told`() {
+        assertEquals(setOf(AutoBlockerVerdict.CONFIRMED, AutoBlockerVerdict.PAIRED_OFF), AutoBlockerVerdict.entries.filter { it.blocking }.toSet())
+        assertEquals(
+            setOf(AutoBlockerVerdict.CONFIRMED, AutoBlockerVerdict.PAIRED_OFF, AutoBlockerVerdict.INFERRED),
+            AutoBlockerVerdict.entries.filter { it.named }.toSet(),
+        )
+    }
+
+    @Test fun `the pair detector wants both switches inside the window and a switch-on of ours before them`() {
+        val d = PairedOffDetector()
+        assertFalse(d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = true))
+        assertTrue(d.onSwitchChanged(isUsb = false, atMs = 130, ownOnWriteRecent = true))
+        d.reset()
+        d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = true)
+        assertFalse("outside the window", d.onSwitchChanged(isUsb = false, atMs = 100 + PairedOffDetector.PAIR_WINDOW_MS + 1, ownOnWriteRecent = true))
+        d.reset()
+        d.onSwitchChanged(isUsb = true, atMs = 100, ownOnWriteRecent = false)
+        assertFalse("no switch-on of ours", d.onSwitchChanged(isUsb = false, atMs = 120, ownOnWriteRecent = false))
+    }
+
+    @Test fun `an off that Auto Blocker explains is not the user's, and is proof the off was not theirs`() {
+        fun cause(autoBlockerOff: Boolean, wifi: WifiState = WifiState.CONNECTED, weTurnedItOff: Boolean = false, weTurnedItOn: Boolean = false) =
+            WirelessDebuggingOffCause.of(weTurnedItOff, weTurnedItOn, wifi, autoBlockerOff = autoBlockerOff)
+        assertEquals(WirelessDebuggingOffCause.USER, cause(false))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, cause(true))
+        assertEquals("our own off stays ours", WirelessDebuggingOffCause.OURS, cause(true, weTurnedItOff = true))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_REFUSED, cause(true, weTurnedItOn = true))
+        assertTrue(WirelessDebuggingReading.isProofOfNonUserOff(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER))
     }
 }

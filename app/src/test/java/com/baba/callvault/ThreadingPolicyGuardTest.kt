@@ -46,7 +46,6 @@ class ThreadingPolicyGuardTest {
         "CallVaultApplication.kt" to 11,
         "integrations/adb/AdbConnectionManager.kt" to 2,
         "integrations/adb/AdbShell.kt" to 6,
-        "integrations/adb/AutoBlockerWatch.kt" to 1,
         "integrations/adb/BoundedCall.kt" to 1,
         "integrations/adb/ConnectPortScan.kt" to 1,
         "integrations/adb/OfflineRecording.kt" to 1,

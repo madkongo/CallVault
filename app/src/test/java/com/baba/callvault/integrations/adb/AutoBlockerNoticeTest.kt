@@ -47,11 +47,13 @@ class AutoBlockerNoticeTest {
         AutoBlocker.forgetLogStateForTest()
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         context.getSystemService(NotificationManager::class.java).cancelAll()
+        AutoBlockerNotice.promptActive = { false }
     }
 
     @After
     fun tearDown() {
         AutoBlockerFault.set(context, null)
+        AutoBlockerFault.setFakePackage(context, false)
     }
 
     private fun installRampartActivity() {
@@ -105,7 +107,32 @@ class AutoBlockerNoticeTest {
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         AutoBlocker.noteSymptom(context, "test")
         assertEquals(AutoBlockerTold.INFERRED, AutoBlockerNotice.evaluate(context))
-        assertTrue(text(posted()!!).startsWith("CallVault cannot keep USB and Wireless debugging on."))
+        assertTrue(text(posted()!!).startsWith("CallVault cannot keep USB and Wireless debugging on,"))
+        assertEquals("uncertain title", "Samsung Auto Blocker may be blocking CallVault", posted()!!.extras.getString(Notification.EXTRA_TITLE))
+        assertTrue(text(posted()!!).contains("Turn on automatically") && text(posted()!!).contains("Developer options"))
+    }
+
+    @Test fun `the Wi-Fi prompt notice wins over a guess, and nothing stands down on the guess`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlocker.noteSymptom(context, "adbd stayed stopped after our switch-on (the prompt does that too)")
+        AutoBlockerNotice.promptActive = { true }
+        assertEquals(AutoBlockerTold.NONE, AutoBlockerNotice.evaluate(context))
+        assertNull(posted())
+        assertFalse(AutoBlocker.isBlocking(context))
+        assertTrue(com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty().contains("Wi-Fi prompt"))
+        val notice = com.baba.callvault.services.recording.ReadinessNoticeText.current(context, ready = false)
+        assertTrue("the readiness notice is not Auto Blocker's: $notice", notice != com.baba.callvault.services.recording.ReadinessNotice.AUTO_BLOCKER)
+    }
+
+    @Test fun `the paired off stands the readiness notice down onto Auto Blocker, worded as a guess`() {
+        installRampartActivity()
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true)
+        AutoBlocker.noteSwitchEvent(isUsb = false, ownOnWriteRecent = true)
+        assertEquals(AutoBlockerTold.INFERRED, AutoBlockerNotice.evaluate(context))
+        assertEquals(com.baba.callvault.services.recording.ReadinessNotice.AUTO_BLOCKER, com.baba.callvault.services.recording.ReadinessNoticeText.current(context, ready = false))
+        assertEquals(com.baba.callvault.R.string.notif_autoblocker_maybe_text, com.baba.callvault.services.recording.ReadinessNoticeText.textNow(context, com.baba.callvault.services.recording.ReadinessNotice.AUTO_BLOCKER))
     }
 
     @Test fun `the same state is told once, and is not re-posted at every tick`() {
@@ -144,7 +171,7 @@ class AutoBlockerNoticeTest {
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         AutoBlocker.noteSymptom(context, "test")
         AutoBlockerNotice.evaluate(context)
-        AutoBlocker.noteKeyChanged(context) // the symptom is dropped: nothing says either way now
+        AutoBlocker.applyKeyChange(context) // the symptom is dropped: nothing says either way now
         assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlocker.verdict(context))
         assertEquals(AutoBlockerTold.INFERRED, AutoBlockerNotice.evaluate(context))
         assertNotNull("still up: the recorder is still down", posted())
