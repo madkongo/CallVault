@@ -2092,7 +2092,21 @@ class DaemonKeepAliveService : Service() {
          * The start from Application.onCreate: like [start], but a refusal never resets a queued retry chain back to
          * attempt 1 (each retry's own process start would otherwise re-run this and loop for ever).
          */
-        fun startAtAppStart(context: Context) {
+        fun startAtAppStart(
+            context: Context,
+            importance: Int? = KeepAliveAppStartGate.importanceNow(context),
+            batteryExempt: Boolean? = KeepAliveAppStartGate.exemptNow(context),
+        ) {
+            if (!KeepAliveAppStartGate.mayStart(importance, batteryExempt)) {
+                // BabApps #421: a cached process is refused here; the receiver / activity / sticky restart that started
+                // it starts the service with its own exemption. The queued retry (cancelled by that start) covers a
+                // process nothing exempt starts, e.g. a job or a listener rebind.
+                KeepAliveStartLog.skippedAtAppStart(context, importance, batteryExempt)
+                if (!isRunning && AppPreferences(context).getRecordingState() != RecordingState.STOPPED) {
+                    KeepAliveRetry.schedule(context, 1, "skipped at app start", fromAppStart = true)
+                }
+                return
+            }
             if (!startOnce(context, retryAttempt = 0)) KeepAliveRetry.schedule(context, 1, "start refused at app start", fromAppStart = true)
         }
 
@@ -2121,7 +2135,7 @@ class DaemonKeepAliveService : Service() {
             if (outcome is ForegroundStartGuard.Outcome.Refused) {
                 ForegroundStartGuard.keepAliveStartRefused = true
                 AppLogger.w(TAG, "Failed to start keep-alive service: ${outcome.cause.message}")
-                UsbDebuggingEvents.record(context, ForegroundStartGuard.describe("keep-alive start", outcome.cause, batteryExempt = false))
+                KeepAliveStartLog.refused(context, outcome.cause, KeepAliveAppStartGate.exemptNow(context))
                 return false
             }
             return true
