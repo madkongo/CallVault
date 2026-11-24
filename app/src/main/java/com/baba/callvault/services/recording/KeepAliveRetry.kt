@@ -101,6 +101,7 @@ object KeepAliveRetry {
     class KeepAliveRetryWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
         override fun doWork(): Result {
             val app = applicationContext
+            KeepAliveStartLog.flushPending(app)
             markPending(app, false) // this run is the queued retry; a refusal below queues the next one
             val attempt = inputData.getInt(KEY_ATTEMPT, 1)
             val stopped = runCatching { AppPreferences(app).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)

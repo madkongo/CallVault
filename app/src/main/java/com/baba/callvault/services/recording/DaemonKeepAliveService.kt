@@ -2095,6 +2095,7 @@ class DaemonKeepAliveService : Service() {
          * attempt 1 (each retry's own process start would otherwise re-run this and loop for ever).
          */
         fun startAtAppStart(context: Context) {
+            KeepAliveStartLog.flushPending(context)
             // Always attempted (BabApps #421): Android also allows starts nothing here can see (a notification action,
             // an exact alarm, an overlay permission). A process woken for a broadcast is refused and logged once; the
             // component that woke it then starts the service with its own exemption and cancels the retry.

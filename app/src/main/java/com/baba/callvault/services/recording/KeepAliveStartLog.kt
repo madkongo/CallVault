@@ -37,11 +37,41 @@ internal object KeepAliveStartLog {
             val last = lastAt["refused"]
             if (last != null && now - last < QUIET_MS) true else { lastAt["refused"] = now; false }
         }
-        if (!quiet) runCatching { writer.execute { runCatching { TransportTimeline.event(context, text) } } }
+        if (quiet) return
+        // The line must survive a process that dies before the writer runs (a process woken for a broadcast often does):
+        // a marker first (apply(): in memory at once, on disk without blocking this thread), cleared once the line is written.
+        runCatching { prefs(context).edit().putString(KEY_PENDING, text).apply() }
+        runCatching {
+            writer.execute {
+                runCatching { TransportTimeline.event(context, text) }
+                runCatching { prefs(context).edit().remove(KEY_PENDING).commit() }
+            }
+        }
     }
+
+    private val flushed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Once per process, before any start: writes the line a dead process left behind. Off the calling thread. */
+    fun flushPending(context: Context) {
+        if (!flushed.compareAndSet(false, true)) return
+        runCatching {
+            writer.execute {
+                runCatching {
+                    val p = prefs(context)
+                    val left = p.getString(KEY_PENDING, null) ?: return@runCatching
+                    TransportTimeline.event(context, "$left (written late: the process that refused it died first)")
+                    p.edit().remove(KEY_PENDING).commit()
+                }
+            }
+        }
+    }
+
+    private const val PREFS = "cv_keepalive_start_log"
+    private const val KEY_PENDING = "pending_line"
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** Test hook: waits until the queued timeline writes are done. */
     internal fun drainForTest() { writer.submit {}.get() }
 
-    fun forgetForTest() = synchronized(lastAt) { lastAt.clear() }
+    fun forgetForTest() { synchronized(lastAt) { lastAt.clear() }; flushed.set(false) }
 }

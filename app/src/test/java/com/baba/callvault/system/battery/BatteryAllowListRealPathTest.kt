@@ -86,4 +86,18 @@ class BatteryAllowListRealPathTest {
         assertEquals(1, s.tries)
         assertTrue(UsbDebuggingEvents.readForReport(context).orEmpty().contains("NOT applied"))
     }
+
+    @Test
+    fun `an older recorder without the call never makes CallVault give up`() {
+        val r = recorder { null }
+        every { r.allowBatteryUse() } throws AbstractMethodError("allowBatteryUse")
+        RecorderConnection.onBinderReceived(r)
+        repeat(6) { BatteryAllowList.runOnce(context) }
+        assertEquals(0, BatteryAllowList.load(context).tries)
+        val nullRecorder = recorder { null }
+        every { nullRecorder.allowBatteryUse() } returns null
+        RecorderConnection.onBinderReceived(nullRecorder)
+        repeat(6) { BatteryAllowList.runOnce(context) }
+        assertEquals(0, BatteryAllowList.load(context).tries)
+    }
 }

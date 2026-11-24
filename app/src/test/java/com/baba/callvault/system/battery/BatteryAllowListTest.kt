@@ -184,7 +184,7 @@ class BatteryAllowListTest {
     @Test
     fun `a Home card tap is judged at the next look, not at the tap`() {
         val p = Fake()
-        BatteryAllowList.runOnce(context, p, asked = true) // the tap: still off, the user is in the system prompt
+        BatteryAllowList.markUserAsked(context) // the tap: still off, the user is in the system prompt
         assertEquals(0, p.applies)
         BatteryAllowList.runOnce(context, p) // back in the app, still off: that was a decline
         assertEquals(0, p.applies)
@@ -194,7 +194,7 @@ class BatteryAllowListTest {
     @Test
     fun `a Home card tap that ends in on is recorded as on`() {
         val p = Fake()
-        BatteryAllowList.runOnce(context, p, asked = true)
+        BatteryAllowList.markUserAsked(context)
         p.exempt = true
         BatteryAllowList.runOnce(context, p)
         assertTrue(BatteryAllowList.load(context).everOn)

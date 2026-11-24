@@ -98,4 +98,21 @@ class KeepAliveAppStartGateTest {
         repeat(5) { DaemonKeepAliveService.startAtAppStart(refusing) }
         assertEquals(1, Regex("keep-alive start refused").findAll(events()).count())
     }
+
+    @Test
+    fun `a refusal line left by a process that died is written at the next start`() {
+        context.getSharedPreferences("cv_keepalive_start_log", Context.MODE_PRIVATE).edit()
+            .putString("pending_line", "keep-alive start refused: IllegalStateException: x batteryExempt=false").commit()
+        DaemonKeepAliveService.startAtAppStart(context)
+        val line = events()
+        assertTrue(line, line.contains("written late"))
+        assertTrue(context.getSharedPreferences("cv_keepalive_start_log", Context.MODE_PRIVATE).getString("pending_line", null) == null)
+    }
+
+    @Test
+    fun `a written refusal line leaves no marker behind`() {
+        KeepAliveStartLog.refused(context, IllegalStateException("x"), false)
+        events()
+        assertTrue(context.getSharedPreferences("cv_keepalive_start_log", Context.MODE_PRIVATE).getString("pending_line", null) == null)
+    }
 }

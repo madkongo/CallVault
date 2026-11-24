@@ -104,17 +104,11 @@ object BatteryAllowList {
     }
 
     /**
-     * One pass on a worker thread: remember what the setting says, apply when [decide] allows, log why. [asked] is the user
-     * opening the system prompt: it only notes that an answer is coming; the next pass judges it.
+     * One pass on a worker thread: remember what the setting says, apply when [decide] allows, log why. 
      */
-    fun runOnce(context: Context, probes: Probes = RealProbes(context), asked: Boolean = false) {
+    fun runOnce(context: Context, probes: Probes = RealProbes(context)) {
         val store = Store(context)
         val exempt = probes.exempt()
-        if (asked) {
-            store.update { if (exempt == true) it else it.copy(pendingAsk = true) }
-            say(context, "battery allow-list: the user opened the system prompt; the answer is judged at the next look")
-            return
-        }
         // First look on an install that predates this feature: unknown, so the user's.
         val legacy = !store.initialized() && probes.updatedSinceInstall()
         val seen = store.update { s ->
@@ -161,8 +155,6 @@ object BatteryAllowList {
     }
 
     private const val WORK_NAME = "battery-allow-list"
-    private const val ASKED_WORK_NAME = "battery-allow-list-asked"
-    private const val KEY_ASKED = "asked"
 
     /**
      * Asks for one pass on a WorkManager thread (never the binder thread that delivers the recorder, never Main). Called on
@@ -171,22 +163,23 @@ object BatteryAllowList {
     fun requestPass(context: Context, now: Long = System.currentTimeMillis()) {
         val last = lastPassRequestAt.get()
         if (now - last < PASS_QUIET_MS || !lastPassRequestAt.compareAndSet(last, now)) return
-        enqueue(context, WORK_NAME, ExistingWorkPolicy.KEEP, asked = false)
+        runCatching {
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<PassWorker>().build())
+        }.onFailure { AppLogger.w(TAG, "Could not queue the battery allow-list pass: ${it.message}") }
     }
 
-    /** The user is about to answer the system prompt (a Home card tap): note it, from any thread. */
-    fun noteUserAsked(context: Context) = enqueue(context, ASKED_WORK_NAME, ExistingWorkPolicy.REPLACE, asked = true)
-
-    private fun enqueue(context: Context, name: String, policy: ExistingWorkPolicy, asked: Boolean) {
-        runCatching {
-            val request = OneTimeWorkRequestBuilder<PassWorker>().setInputData(androidx.work.Data.Builder().putBoolean(KEY_ASKED, asked).build()).build()
-            WorkManager.getInstance(context).enqueueUniqueWork(name, policy, request)
-        }.onFailure { AppLogger.w(TAG, "Could not queue the battery allow-list pass: ${it.message}") }
+    /**
+     * The user is about to answer the system prompt (a Home card tap). Call on an IO thread, BEFORE the screen opens: the
+     * answer is judged at the next look (off then means declined), never by a pass that runs while the prompt is up.
+     */
+    fun markUserAsked(context: Context) {
+        Store(context).update { if (RealProbes(context).exempt() == true) it else it.copy(pendingAsk = true) }
+        say(context, "battery allow-list: the user opened the system prompt; the answer is judged at the next look")
     }
 
     class PassWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
         override fun doWork(): Result {
-            runCatching { runOnce(applicationContext, asked = inputData.getBoolean(KEY_ASKED, false)) }
+            runCatching { runOnce(applicationContext) }
                 .onFailure { say(applicationContext, "battery allow-list: pass failed: ${it.javaClass.simpleName}: ${it.message}") }
             return Result.success()
         }
@@ -271,8 +264,10 @@ object BatteryAllowList {
             return when (outcome) {
                 is BoundedResult.Done -> RecorderWriteAnswer.parse(outcome.value).let { ApplyResult(it, "recorder said: ${outcome.value}", counts = it != RecorderWriteAnswer.REFUSED_CALL) }
                 is BoundedResult.Busy -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "the previous call is still running", counts = false)
-                is BoundedResult.Threw -> ApplyResult(RecorderWriteAnswer.FAILED, "threw ${outcome.error.javaClass.simpleName}: ${outcome.error.message}")
-                is BoundedResult.NoValue -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "no value (an older recorder that lacks the call, or it returned nothing)")
+                // Neither counts as a try: an older recorder without the call answers null or throws (a missing method, an
+                // unknown transaction), and that must never make CallVault give up for good.
+                is BoundedResult.Threw -> ApplyResult(RecorderWriteAnswer.FAILED, "threw ${outcome.error.javaClass.simpleName}: ${outcome.error.message}", counts = false)
+                is BoundedResult.NoValue -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "no value (an older recorder that lacks the call, or it returned nothing)", counts = false)
                 else -> ApplyResult(RecorderWriteAnswer.UNAVAILABLE, "timed out after $BINDER_CAP_MS ms (${outcome.javaClass.simpleName})")
             }
         }

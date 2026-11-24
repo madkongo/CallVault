@@ -1212,11 +1212,16 @@ fun HomeScreen(
                             HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED, HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> {
                                 {
                                     // The answer is judged at the next look, so a decline here is never overridden (BabApps #421).
-                                    com.baba.callvault.system.battery.BatteryAllowList.noteUserAsked(context)
-                                    runCatching { context.startActivity(ForegroundStartGuard.bestBatteryIntent(context)) }
-                                        .onFailure {
-                                            runCatching { context.startActivity(ForegroundStartGuard.appSettingsIntent(context)) }
+                                    // Committed on IO BEFORE the screen opens, so the resume pass cannot judge first.
+                                    listScope.launch {
+                                        withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                            runCatching { com.baba.callvault.system.battery.BatteryAllowList.markUserAsked(context) }
                                         }
+                                        runCatching { context.startActivity(ForegroundStartGuard.bestBatteryIntent(context)) }
+                                            .onFailure {
+                                                runCatching { context.startActivity(ForegroundStartGuard.appSettingsIntent(context)) }
+                                            }
+                                    }
                                 }
                             }
                             // The recording folder is chosen in Settings (review C98).
