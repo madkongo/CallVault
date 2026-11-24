@@ -40,7 +40,7 @@ internal object KeepAliveStartLog {
         if (quiet) return
         // The line must survive a process that dies before the writer runs (a process woken for a broadcast often does):
         // a marker first (apply(): in memory at once, on disk without blocking this thread), cleared once the line is written.
-        runCatching { prefs(context).edit().putString(KEY_PENDING, text).apply() }
+        runCatching { prefs(context).edit().putString(KEY_PENDING, text).putInt(KEY_PID, ownPid).apply() }
         runCatching {
             writer.execute {
                 runCatching { TransportTimeline.event(context, text) }
@@ -59,6 +59,8 @@ internal object KeepAliveStartLog {
                 runCatching {
                     val p = prefs(context)
                     val left = p.getString(KEY_PENDING, null) ?: return@runCatching
+                    // This process's own marker is the refusal writer's to clear, not a dead process's leftover.
+                    if (p.getInt(KEY_PID, -1) == ownPid) return@runCatching
                     TransportTimeline.event(context, "$left (written late: the process that refused it died first)")
                     p.edit().remove(KEY_PENDING).commit()
                 }
@@ -68,6 +70,10 @@ internal object KeepAliveStartLog {
 
     private const val PREFS = "cv_keepalive_start_log"
     private const val KEY_PENDING = "pending_line"
+    private const val KEY_PID = "pending_pid"
+
+    /** Replaceable so a test can play "another process". */
+    @Volatile internal var ownPid: Int = android.os.Process.myPid()
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     /** Test hook: waits until the queued timeline writes are done. */
