@@ -8,7 +8,6 @@
 
 package com.baba.callvault.services.recording
 
-import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.util.Log
@@ -22,9 +21,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -34,10 +31,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * BabApps #421: Application.onCreate used to call startForegroundService at EVERY process start, and a process woken
- * for a broadcast or job is "cached empty", so Android 12+ refused it (ForegroundServiceStartNotAllowedException)
- * ~100 ms before the receiver's own exempt start succeeded. The start from onCreate now happens only where it is
- * allowed; everything below runs the real [DaemonKeepAliveService.startAtAppStart] with the two probes replaced.
+ * BabApps #421 round 2: the start from Application.onCreate is always attempted (Android also allows starts nothing here
+ * can see); a refusal is caught, logged once with the real exemption state, and only then is a retry queued.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -45,6 +40,15 @@ class KeepAliveAppStartGateTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val app: Application = ApplicationProvider.getApplicationContext()
+
+    /** A context whose foreground start Android refuses, as it does for a cached process. */
+    private class Refusing(base: Context) : android.content.ContextWrapper(base) {
+        var attempts = 0
+        override fun startForegroundService(service: android.content.Intent?): android.content.ComponentName? {
+            attempts++
+            throw IllegalStateException("startForegroundService() not allowed due to mAllowStartForeground false")
+        }
+    }
 
     @Before
     fun setUp() {
@@ -58,73 +62,40 @@ class KeepAliveAppStartGateTest {
         java.io.File(context.filesDir, "usb_debugging_events.txt").delete()
     }
 
-    private fun events(): String = UsbDebuggingEvents.readForReport(context).orEmpty()
+    private fun events(): String { KeepAliveStartLog.drainForTest(); return UsbDebuggingEvents.readForReport(context).orEmpty() }
 
     private fun retryStates(): List<WorkInfo.State> =
         WorkManager.getInstance(context).getWorkInfosForUniqueWork("keep-alive-retry").get().map { it.state }
 
     @Test
-    fun `a cached process without the battery exemption does not start the service from onCreate`() {
-        DaemonKeepAliveService.startAtAppStart(
-            context, importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED, batteryExempt = false,
-        )
-        assertNull("no foreground start may be attempted", shadowOf(app).nextStartedService)
-        val line = events()
-        assertTrue(line, line.contains("left to the starting component"))
-        assertTrue(line, line.contains("batteryExempt=false"))
-        assertTrue("always-on timeline line", line.contains("event: "))
-    }
-
-    @Test
-    fun `the skip still leaves a retry for a process no exempt component starts`() {
-        DaemonKeepAliveService.startAtAppStart(
-            context, importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED, batteryExempt = false,
-        )
-        assertEquals(listOf(WorkInfo.State.ENQUEUED), retryStates())
-    }
-
-    @Test
-    fun `the battery exemption allows the start`() {
-        DaemonKeepAliveService.startAtAppStart(
-            context, importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED, batteryExempt = true,
-        )
+    fun `the start is attempted at app start whatever the process looks like`() {
+        DaemonKeepAliveService.startAtAppStart(context)
         assertNotNull(shadowOf(app).nextStartedService)
         assertEquals(emptyList<WorkInfo.State>(), retryStates())
     }
 
     @Test
-    fun `a foreground process starts the service without the exemption`() {
-        DaemonKeepAliveService.startAtAppStart(
-            context, importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND, batteryExempt = false,
-        )
-        assertNotNull(shadowOf(app).nextStartedService)
+    fun `a refusal is logged with the real exemption state and then queues the retry`() {
+        val refusing = Refusing(context)
+        DaemonKeepAliveService.startAtAppStart(refusing)
+        assertEquals(1, refusing.attempts)
+        val line = events()
+        assertTrue(line, line.contains("keep-alive start refused: IllegalStateException"))
+        assertTrue(line, Regex("batteryExempt=(true|false)").containsMatchIn(line))
+        assertTrue("always-on timeline line", line.contains("event: "))
+        assertEquals(listOf(WorkInfo.State.ENQUEUED), retryStates())
     }
 
     @Test
-    fun `an unreadable exemption still tries the start`() {
-        DaemonKeepAliveService.startAtAppStart(
-            context, importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED, batteryExempt = null,
-        )
-        assertNotNull(shadowOf(app).nextStartedService)
+    fun `an unreadable exemption is said to be unknown, not false`() {
+        KeepAliveStartLog.refused(context, IllegalStateException("x"), null)
+        assertTrue(events().contains("batteryExempt=unknown"))
     }
 
     @Test
-    fun `the skip line is thinned`() {
-        repeat(5) {
-            DaemonKeepAliveService.startAtAppStart(
-                context, importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED, batteryExempt = false,
-            )
-        }
-        assertEquals(1, Regex("left to the starting component").findAll(events()).count())
-    }
-
-    @Test
-    fun `gate decisions`() {
-        val cached = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
-        val top = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-        assertFalse(KeepAliveAppStartGate.mayStart(cached, false))
-        assertTrue(KeepAliveAppStartGate.mayStart(cached, true))
-        assertTrue(KeepAliveAppStartGate.mayStart(top, false))
-        assertTrue(KeepAliveAppStartGate.mayStart(null, null))
+    fun `the refusal line is thinned`() {
+        val refusing = Refusing(context)
+        repeat(5) { DaemonKeepAliveService.startAtAppStart(refusing) }
+        assertEquals(1, Regex("keep-alive start refused").findAll(events()).count())
     }
 }

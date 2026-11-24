@@ -10,7 +10,6 @@ package com.baba.callvault.services.recording
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.TransportTimeline
-import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -23,21 +22,26 @@ internal object KeepAliveStartLog {
     private const val QUIET_MS = 60_000L
     private val lastAt = HashMap<String, Long>()
 
-    fun skippedAtAppStart(context: Context, importance: Int?, batteryExempt: Boolean?, now: Long = System.currentTimeMillis()) =
-        say(context, "skip", now, "keep-alive start at app start left to the starting component (importance=${importance ?: "?"} batteryExempt=${batteryExempt ?: "?"})")
+    /** Owned by this object, lives with the process: the timeline write is a file append and must not run on Main. */
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "cv-keepalive-start-log").apply { isDaemon = true } }
 
-    fun refused(context: Context, cause: Throwable, batteryExempt: Boolean?, now: Long = System.currentTimeMillis()) =
-        say(context, "refused", now, ForegroundStartGuard.describe("keep-alive start", cause, batteryExempt = batteryExempt ?: false)
-            .replace("batteryExempt=${batteryExempt ?: false}", "batteryExempt=${batteryExempt ?: "unknown"}"))
+    /** The structured line: what was refused, by what, and the real exemption state (no text patching). */
+    internal fun line(cause: Throwable, batteryExempt: Boolean?): String =
+        ("keep-alive start refused: ${cause.javaClass.simpleName}: ${cause.message ?: "no message"} batteryExempt=${batteryExempt ?: "unknown"}")
+            .replace(Regex("[\\r\\n]+"), " ")
 
-    private fun say(context: Context, kind: String, now: Long, line: String) {
-        AppLogger.w("CV:KeepAliveStart", line)
+    fun refused(context: Context, cause: Throwable, batteryExempt: Boolean?, now: Long = System.currentTimeMillis()) {
+        val text = line(cause, batteryExempt)
+        AppLogger.w("CV:KeepAliveStart", text)
         val quiet = synchronized(lastAt) {
-            val last = lastAt[kind]
-            if (last != null && now - last < QUIET_MS) true else { lastAt[kind] = now; false }
+            val last = lastAt["refused"]
+            if (last != null && now - last < QUIET_MS) true else { lastAt["refused"] = now; false }
         }
-        if (!quiet) runCatching { TransportTimeline.event(context, line) }
+        if (!quiet) runCatching { writer.execute { runCatching { TransportTimeline.event(context, text) } } }
     }
+
+    /** Test hook: waits until the queued timeline writes are done. */
+    internal fun drainForTest() { writer.submit {}.get() }
 
     fun forgetForTest() = synchronized(lastAt) { lastAt.clear() }
 }

@@ -1276,7 +1276,7 @@ class DaemonKeepAliveService : Service() {
             return START_NOT_STICKY
         }
         // Up in the foreground: a queued retry would only wake the app for nothing (BabApps #421).
-        KeepAliveRetry.cancel(applicationContext)
+        KeepAliveRetry.cancelIfPending(applicationContext)
         // A recorded call has let go of the shared notification. Android does not cancel an id this service
         // still holds, so the recording's content would stay up after the call unless "Ready" goes back.
         // Set before the VoIP actions below return early: an instance started by one of them used to never
@@ -2094,21 +2094,10 @@ class DaemonKeepAliveService : Service() {
          * The start from Application.onCreate: like [start], but a refusal never resets a queued retry chain back to
          * attempt 1 (each retry's own process start would otherwise re-run this and loop for ever).
          */
-        fun startAtAppStart(
-            context: Context,
-            importance: Int? = KeepAliveAppStartGate.importanceNow(context),
-            batteryExempt: Boolean? = KeepAliveAppStartGate.exemptNow(context),
-        ) {
-            if (!KeepAliveAppStartGate.mayStart(importance, batteryExempt)) {
-                // BabApps #421: a cached process is refused here; the receiver / activity / sticky restart that started
-                // it starts the service with its own exemption. The queued retry (cancelled by that start) covers a
-                // process nothing exempt starts, e.g. a job or a listener rebind.
-                KeepAliveStartLog.skippedAtAppStart(context, importance, batteryExempt)
-                if (!isRunning && AppPreferences(context).getRecordingState() != RecordingState.STOPPED) {
-                    KeepAliveRetry.schedule(context, 1, "skipped at app start", fromAppStart = true)
-                }
-                return
-            }
+        fun startAtAppStart(context: Context) {
+            // Always attempted (BabApps #421): Android also allows starts nothing here can see (a notification action,
+            // an exact alarm, an overlay permission). A process woken for a broadcast is refused and logged once; the
+            // component that woke it then starts the service with its own exemption and cancels the retry.
             if (!startOnce(context, retryAttempt = 0)) KeepAliveRetry.schedule(context, 1, "start refused at app start", fromAppStart = true)
         }
 
@@ -2123,7 +2112,7 @@ class DaemonKeepAliveService : Service() {
                 return true
             }
             // Already up: a queued retry would only wake the app for nothing (BabApps #421).
-            if (isRunning) KeepAliveRetry.cancel(context)
+            if (isRunning) KeepAliveRetry.cancelIfPending(context)
             // Runs in every mode (P1a): in Shizuku mode it is the process anchor + status notice (and the app-call
             // detector when those are on), never our ADB daemon — see [KeepAlivePolicy].
             logDecisionIfChanged(context)
