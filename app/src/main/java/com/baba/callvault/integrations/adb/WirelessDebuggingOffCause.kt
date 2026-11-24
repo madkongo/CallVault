@@ -40,6 +40,13 @@ enum class WirelessDebuggingOffCause {
      */
     ANDROID_REVERTED_AN_ON,
 
+    /**
+     * Samsung Auto Blocker turned it off (BabApps #418): the verdict names it, or its key changed or both switches were forced
+     * off together moments ago. Not the user's choice, so the user flag is not set and, when Auto Blocker is turned off,
+     * Wireless debugging comes back by the ordinary rules instead of being held off as "turned off by you".
+     */
+    ANDROID_AUTO_BLOCKER,
+
     /** An "off" arrived while the last value seen was already off: the "on" between them was never delivered. */
     OFF_WHILE_ALREADY_OFF,
     USER;
@@ -59,9 +66,11 @@ enum class WirelessDebuggingOffCause {
             weJustRestartedAdbd: Boolean = false,
             msSinceLastOn: Long? = null,
             lastSeenOn: Boolean? = null,
+            autoBlockerOff: Boolean = false,
         ): WirelessDebuggingOffCause = when {
             weJustTurnedItOff -> OURS
             weJustTurnedItOn -> ANDROID_REFUSED
+            autoBlockerOff -> ANDROID_AUTO_BLOCKER
             wifi == WifiState.NOT_CONNECTED -> ANDROID_NO_WIFI
             wifiJustLost -> ANDROID_NETWORK_CHANGED
             weJustRestartedAdbd -> AFTER_OUR_ADBD_RESTART

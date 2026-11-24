@@ -1035,6 +1035,11 @@
     <string name="notif_wd_check_text">L\'enregistrement est en pause. Cette version d\'Android ne permet plus à CallVault de vérifier ni d\'activer le débogage sans fil. Touchez pour ouvrir le réglage et vous assurer qu\'il est activé.</string>
     <string name="notif_wd_cycle_title">Désactivez puis réactivez le débogage sans fil</string>
     <string name="notif_wd_cycle_text">L\'enregistrement est bloqué. Cette version d\'Android ne permet plus à CallVault de le relancer. Touchez pour ouvrir le réglage, désactivez-le, puis réactivez-le.</string>
+    <string name="notif_autoblocker_title">Samsung Auto Blocker est activé</string>
+    <string name="notif_autoblocker_maybe_title">Samsung Auto Blocker bloque peut-être CallVault</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker est activé. Il désactive le débogage USB et le débogage sans fil, dont CallVault a besoin pour enregistrer les appels. Désactivez-le dans Paramètres › Sécurité et confidentialité › Auto Blocker. Sur les Samsung récents, il se réactive tout seul après 30 minutes, sauf si « Activer automatiquement » est aussi désactivé. Ensuite, si le débogage sans fil reste désactivé, activez-le dans les options pour les développeurs.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault ne peut pas garder le débogage USB et le débogage sans fil activés. Ce téléphone Samsung a Auto Blocker, qui les désactive peut-être. Vérifiez Paramètres › Sécurité et confidentialité › Auto Blocker et désactivez-le. Si « Activer automatiquement » est activé, désactivez-le aussi, sinon il se réactive tout seul après 30 minutes. Ensuite, si le débogage sans fil reste désactivé, activez-le dans les options pour les développeurs.</string>
+    <string name="notif_autoblocker_action">Ouvrir Auto Blocker</string>
     <string name="settings_usb_debugging_call">Rien n\'a changé : un appel est en cours. Réessayez après l\'appel.</string>
     <string name="settings_usb_debugging_unknown">Le changement n\'a pas pu être confirmé. Vérifiez le débogage USB dans les options pour les développeurs.</string>
 </resources>

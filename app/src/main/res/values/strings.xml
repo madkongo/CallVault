@@ -1248,6 +1248,11 @@
     <string name="notif_wd_check_text">Recording is paused. This version of Android no longer lets CallVault check or switch Wireless debugging. Tap to open the setting and make sure it is on.</string>
     <string name="notif_wd_cycle_title">Switch Wireless debugging off and on again</string>
     <string name="notif_wd_cycle_text">Recording is stuck. This version of Android no longer lets CallVault restart it. Tap to open the setting, switch it off, then on again.</string>
+    <string name="notif_autoblocker_title">Samsung Auto Blocker is on</string>
+    <string name="notif_autoblocker_maybe_title">Samsung Auto Blocker may be blocking CallVault</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker is on. It turns off USB and Wireless debugging, which CallVault needs to record calls. Turn it off in Settings › Security and privacy › Auto Blocker. On newer Samsung phones it turns itself back on after 30 minutes unless \"Turn on automatically\" is off too. Afterwards, if Wireless debugging stays off, turn it on in Developer options.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault cannot keep USB and Wireless debugging on, and this Samsung phone has Auto Blocker, which may be turning them off. Check Settings › Security and privacy › Auto Blocker and turn it off. If \"Turn on automatically\" is on, switch that off too, or it turns itself back on after 30 minutes. Afterwards, if Wireless debugging stays off, turn it on in Developer options.</string>
+    <string name="notif_autoblocker_action">Open Auto Blocker</string>
     <string name="settings_usb_debugging_call">Not changed: a call is in progress. Try again after it.</string>
     <string name="settings_usb_debugging_unknown">Could not confirm the change. Check USB debugging in Developer options.</string>
 </resources>

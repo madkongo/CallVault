@@ -1035,6 +1035,11 @@
     <string name="notif_wd_check_text">La registrazione è in pausa. Questa versione di Android non consente più a CallVault di controllare o attivare il debug wireless. Tocca per aprire l\'impostazione e assicurarti che sia attivo.</string>
     <string name="notif_wd_cycle_title">Disattiva e riattiva il debug wireless</string>
     <string name="notif_wd_cycle_text">La registrazione è bloccata. Questa versione di Android non consente più a CallVault di riavviarla. Tocca per aprire l\'impostazione, disattivala e riattivala.</string>
+    <string name="notif_autoblocker_title">Samsung Auto Blocker è attivo</string>
+    <string name="notif_autoblocker_maybe_title">Samsung Auto Blocker potrebbe bloccare CallVault</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker è attivo. Disattiva il debug USB e il debug wireless, che CallVault richiede per registrare le chiamate. Disattivalo in Impostazioni › Sicurezza e privacy › Auto Blocker. Sugli Samsung più recenti si riattiva da solo dopo 30 minuti, a meno che anche \"Attiva automaticamente\" sia disattivato. Poi, se il debug wireless resta disattivato, attivalo nelle Opzioni sviluppatore.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault non riesce a mantenere attivi il debug USB e il debug wireless. Questo telefono Samsung ha Auto Blocker, che potrebbe disattivarli. Controlla Impostazioni › Sicurezza e privacy › Auto Blocker e disattivalo. Se \"Attiva automaticamente\" è attivo, disattiva anche quello, altrimenti si riattiva da solo dopo 30 minuti. Poi, se il debug wireless resta disattivato, attivalo nelle Opzioni sviluppatore.</string>
+    <string name="notif_autoblocker_action">Apri Auto Blocker</string>
     <string name="settings_usb_debugging_call">Non modificato: è in corso una chiamata. Riprova dopo la chiamata.</string>
     <string name="settings_usb_debugging_unknown">Non è stato possibile confermare la modifica. Controlla il debug USB nelle opzioni sviluppatore.</string>
 </resources>

@@ -41,6 +41,8 @@ import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.AutoBlocker
+import com.baba.callvault.integrations.adb.AutoBlockerNotice
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckPolicy
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckTrigger
 import com.baba.callvault.integrations.adb.AdbdState
@@ -201,6 +203,8 @@ class DaemonKeepAliveService : Service() {
             }.onFailure { AppLogger.w(TAG, "Held-back boot alert check failed: ${it.message}") }
             runCatching { downAlert.onTick(alive) }
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
+            runCatching { autoBlockerTick(alive) }
+                .onFailure { AppLogger.w(TAG, "Auto Blocker check failed: ${it.message}") }
             if (alive && usesAdb()) syncShellUsbRead()
             if (usesAdb()) timelineSnapshot(alive, "tick")
             // Another mode writes nothing: a pending marker only resolves (stale: ownership restored, switch left alone), on the timeline thread, never committing on main.
@@ -220,6 +224,66 @@ class DaemonKeepAliveService : Service() {
                 this@DaemonKeepAliveService, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.TICK,
             )
             watchdogHandler.postDelayed(this, WATCHDOG_INTERVAL_MS)
+        }
+    }
+
+    /**
+     * Samsung Auto Blocker (BabApps #418), once a tick on the main looper: nothing here does I/O, it only asks the worker. The
+     * worker clears the evidence a live recorder disproves, tells the user, and (recorder alive) asks the shell what the keys
+     * read. While the recorder is down, decisions read the verdict themselves and only the key and the paired off stand the
+     * relaunch down ([RewarmDecisions]).
+     */
+    private fun autoBlockerTick(alive: Boolean) {
+        autoBlockerAliveAtTick = alive
+        requestAutoBlockerCheck()
+    }
+
+    @Volatile private var autoBlockerAliveAtTick = false
+    private val autoBlockerKeyChanged = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val autoBlockerRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** The worker's own owned HandlerThread (started on first use, stopped in onDestroy), never the main looper. */
+    private val autoBlockerThread = WdWatchThread("cv-auto-blocker")
+
+    /** Coalesced: any number of requests before the worker runs are one run. */
+    private fun requestAutoBlockerCheck() {
+        if (!autoBlockerRequested.compareAndSet(false, true)) return
+        if (!autoBlockerThread.post(autoBlockerWork)) autoBlockerRequested.set(false)
+    }
+
+    private val autoBlockerWork = Runnable {
+        autoBlockerRequested.set(false)
+        try {
+            val alive = autoBlockerAliveAtTick
+            if (autoBlockerKeyChanged.getAndSet(false)) AutoBlocker.applyKeyChange(applicationContext)
+            if (alive) AutoBlocker.noteRecorderAlive(applicationContext)
+            if (!alive) observeShizukuAutoBlockerSignal()
+            AutoBlockerNotice.evaluate(applicationContext)
+            if (alive && usesAdb()) AutoBlocker.recordShellRead(applicationContext)
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Auto Blocker check failed: ${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    /** Shizuku mode: a server that is gone with both debugging switches off, on a phone with Samsung's Auto Blocker, is only said, never acted on. */
+    private fun observeShizukuAutoBlockerSignal() {
+        if (usesAdb()) return
+        val answers = runCatching { com.baba.callvault.server.ShizukuBackend.probe().answers }.getOrDefault(true)
+        AutoBlocker.observeShizukuSignal(
+            applicationContext,
+            shizukuServerAnswers = answers,
+            wirelessDebuggingOff = WirelessDebuggingReading.state(applicationContext) == WdState.OFF,
+            usbDebuggingOff = AdbShell.usbDebuggingState(applicationContext).isOff,
+        )
+    }
+
+    /** The Auto Blocker key changed: what was inferred is stale; a down recorder may be tried again at once. Nothing but a flag and a request on main. */
+    private val autoBlockerObserver = object : ContentObserver(watchdogHandler) {
+        override fun onChange(selfChange: Boolean) {
+            AutoBlocker.noteKeyEvent()
+            autoBlockerKeyChanged.set(true)
+            requestAutoBlockerCheck()
+            if (!serviceDestroyed && !isDaemonAlive()) maybeRewarm(force = true)
         }
     }
 
@@ -354,6 +418,9 @@ class DaemonKeepAliveService : Service() {
             TransportTimeline.event(applicationContext, "USB debugging switch changed")
             val usb = AdbShell.usbDebuggingState(applicationContext)
             val wdOn = AdbShell.isWirelessDebuggingEnabled(applicationContext)
+            // Both debugging switches forced off together right after our switch-on is Samsung Auto Blocker's signature (BabApps #418).
+            // Counted only if both READ off now: our own write's event reads on, and is ignored.
+            if (AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = AdbShell.didWeJustSetWirelessDebugging(enabled = true), thisReadsOff = usb.isOff, otherReadsOff = !wdOn && !WirelessDebuggingReading.mayBeRedacted(applicationContext))) requestAutoBlockerCheck()
             // The notice names these switches, so it has to follow them immediately.
             updateNotification(isDaemonAlive())
 
@@ -574,6 +641,11 @@ class DaemonKeepAliveService : Service() {
             // hung) is asked again, and changes nothing while it lasts.
             val wdState = WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)
             if (wdWatch.stopped) return
+            if (AutoBlocker.noteSwitchEvent(
+                    isUsb = false, ownOnWriteRecent = AdbShell.didWeJustSetWirelessDebugging(enabled = true),
+                    thisReadsOff = wdState == WdState.OFF, otherReadsOff = AdbShell.usbDebuggingState(applicationContext).isOff,
+                )
+            ) requestAutoBlockerCheck()
             if (wdState == WdState.UNKNOWN || wdState == WdState.NO_INFO) {
                 // Nothing can say which way it went: no verdict, no flag changes. After every retry a "no answer" is the same as
                 // a settled "unknown": the proof is dropped, unless the change is our own off.
@@ -645,6 +717,8 @@ class DaemonKeepAliveService : Service() {
                     weJustRestartedAdbd = AdbShell.didWeJustRestartAdbd(),
                     msSinceLastOn = msSinceLastOn,
                     lastSeenOn = previouslySeenOn,
+                    // Samsung forces it off together with USB debugging; the user's own tap is not that (BabApps #418). On this watch thread.
+                    autoBlockerOff = AutoBlocker.explainsOff(applicationContext),
                 ).also {
                     AppLogger.i(
                         TAG,
@@ -672,6 +746,8 @@ class DaemonKeepAliveService : Service() {
                     AppLogger.i(TAG, "Android switched Wireless debugging off right after we turned it on (network not trusted)")
                 WirelessDebuggingOffCause.ANDROID_NO_WIFI ->
                     AppLogger.i(TAG, "Wireless debugging went off with Wi-Fi; Android's doing, not the user's")
+                WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER ->
+                    TransportTimeline.event(applicationContext, "Wireless debugging went off and Samsung Auto Blocker explains it; not the user's, so it is not held off when Auto Blocker clears")
                 WirelessDebuggingOffCause.USER -> {
                     // With no location permission BSSID reads as hidden, so identity is the network handle alone; a mesh
                     // roam keeps it. The settle step therefore also asks [linkChanges] for a link change near the off (audit #10).
@@ -1106,6 +1182,10 @@ class DaemonKeepAliveService : Service() {
             contentResolver.registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, wirelessDebuggingObserver)
             contentResolver.registerContentObserver(Settings.Global.getUriFor("development_settings_enabled"), false, developerOptionsObserver)
         }.onFailure { AppLogger.w(TAG, "Could not watch the debugging switches: ${it.message}") }.isSuccess
+        // A hidden key an app cannot read may still announce that it changed. Not part of the success flag: if this fails the
+        // verdict still comes from the tick and from every revival, just later.
+        runCatching { contentResolver.registerContentObserver(Settings.Secure.getUriFor(AutoBlocker.KEY_BLOCKED_ADB), false, autoBlockerObserver) }
+            .onFailure { AppLogger.w(TAG, "Could not watch Samsung's Auto Blocker key: ${it.message}") }
         val screen = runCatching {
             androidx.core.content.ContextCompat.registerReceiver(
                 this,
@@ -1152,6 +1232,7 @@ class DaemonKeepAliveService : Service() {
         runCatching { contentResolver.unregisterContentObserver(usbDebuggingObserver) }
         runCatching { contentResolver.unregisterContentObserver(wirelessDebuggingObserver) }
         runCatching { contentResolver.unregisterContentObserver(developerOptionsObserver) }
+        runCatching { contentResolver.unregisterContentObserver(autoBlockerObserver) }
         runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(wifiJoinCallback) }
         watchdogHandler.removeCallbacks(approveJoinedWifi)
         watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
@@ -1411,7 +1492,7 @@ class DaemonKeepAliveService : Service() {
         // refusal each time, for as long as the switch stayed off. The switch observer comes back here the
         // moment either switch changes, and the watchdog still ticks for Wi-Fi returning.
         val known = ReadinessNoticeText.current(this, ready = false)
-        if (known == ReadinessNotice.NEEDS_WIFI) {
+        if (known == ReadinessNotice.NEEDS_WIFI || known == ReadinessNotice.AUTO_BLOCKER) {
             timelineSkip("recovery impossible: $known")
             updateNotification(false)
             return
@@ -1848,6 +1929,7 @@ class DaemonKeepAliveService : Service() {
         AppPauseWatch.stop()
         unregisterAdbWatchers()
         serviceDestroyed = true
+        autoBlockerThread.stop()
         wdWatch.stop() // quits after the stop record above has been written; nothing restarts it
         runCatching { voipDetector?.stop() }
         watchdogHandler.removeCallbacks(watchdog)

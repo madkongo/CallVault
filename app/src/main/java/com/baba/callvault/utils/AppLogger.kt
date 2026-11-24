@@ -654,6 +654,8 @@ object AppLogger {
         writer.println("Stuck-microphone heal, last failure: ${runCatching { p.getMicHealProblem() }.getOrNull()?.ifEmpty { null } ?: "none"}")
         writer.println("Binder connected: ${runCatching { RecorderConnection.isConnected }.getOrDefault(false)}")
         writer.println("Host uid: ${runCatching { RecorderConnection.service?.hostUid()?.toString() }.getOrNull() ?: "?"}")
+        // Samsung Auto Blocker turns USB and Wireless debugging off in every mode (BabApps #418): always printed, so a missing line never means "not asked".
+        writer.println("Samsung Auto Blocker: ${runCatching { com.baba.callvault.integrations.adb.AutoBlocker.reportLine(context) }.getOrElse { "could not be read (${it.javaClass.simpleName}: ${it.message})" }}")
 
         if (mode?.needsShizuku == true) {
             writer.println("--- Shizuku ---")

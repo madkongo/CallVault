@@ -478,6 +478,7 @@ object AdbShell {
                     shizuku = shizuku,
                     mode = prefs.getPrivilegedMode(),
                     streak = streak,
+                    autoBlocked = AutoBlocker.isBlocking(context),
                 ),
             )
             val decision = verdict.decision
@@ -539,6 +540,7 @@ object AdbShell {
         var cycleOffResult = "not written"
         var cycleReadBack = TraceText.readBack(null)
         var cycleEnabledOk = false
+        var ourEnableWrote = false
         when (decision) {
             AdbdRevival.NOTHING -> {
                 // Worth saying only when it looked like it needed reviving. Names the branch the policy really
@@ -559,6 +561,7 @@ object AdbShell {
             AdbdRevival.ENABLE_WIRELESS_DEBUGGING -> {
                 trace(context, "enable:$lastReason", "revival decision ENABLE_WIRELESS_DEBUGGING after $reason; switching Wireless debugging on ($lastInputs)")
                 val enabledOk = enableWirelessDebugging(context)
+                ourEnableWrote = enabledOk
                 trace(context, "enable-result:$enabledOk:$lastEnableGate", "revival enable result: ok=$enabledOk, enable gate=$lastEnableGate")
             }
             AdbdRevival.CYCLE_WIRELESS_DEBUGGING -> {
@@ -582,6 +585,15 @@ object AdbShell {
         }
         val rawAfter = adbdRawForReport()
         val after = AdbdState.of(rawAfter)
+        // A switch-on of ours that adbd did not follow is Samsung Auto Blocker's signature (BabApps #418); a running adbd
+        // proves it is not blocking. The verdict itself is the policy's: a symptom alone never claims it.
+        if (AutoBlockerPolicy.isSymptom(ourEnableWrote || cycleEnabledOk, after)) {
+            AutoBlocker.noteSymptom(context, "after $reason our switch-on was written ok but adbd still reads stopped (init.svc.adbd=${TraceText.raw(rawAfter)})")
+            runCatching { AutoBlockerNotice.evaluate(context) } // the user hears at once, not at the next tick
+                .onFailure { logReadFailureOnce(context, "AutoBlockerNotice.evaluate", it) }
+        } else if (after == AdbdState.RUNNING) {
+            AutoBlocker.noteRecorderAlive(context)
+        }
         if (decision == AdbdRevival.CYCLE_WIRELESS_DEBUGGING) {
             revivalBackoff.onCycleEnded(SystemClock.elapsedRealtime(), adbdRunning = after == AdbdState.RUNNING)
             trace(
@@ -1328,6 +1340,13 @@ object AdbShell {
         if (!wirelessDebuggingEnableAllowed()) {
             lastEnableGate = "NOT_ALLOWED (this path runs because the user turned it off)"
             AppLogger.i(TAG, "Not switching Wireless debugging on: this path runs because the user turned it off")
+            return false
+        }
+        // Samsung Auto Blocker turns the switch off again at once (BabApps #418): writing only restarts the fight and wakes adbd's
+        // AdbService for nothing. Said in the always-on timeline, once per state; resumes by itself when the verdict clears.
+        if (AutoBlocker.isBlocking(context)) {
+            lastEnableGate = "AUTO_BLOCKER (Samsung Auto Blocker turns it off again)"
+            trace(context, "enable-auto-blocker", "not switching Wireless debugging on: Samsung Auto Blocker would turn it off again (${AutoBlocker.reportLine(context)})", always = true)
             return false
         }
         val prefs = AppPreferences(context)

@@ -1040,6 +1040,11 @@
     <string name="notif_wd_check_text">Nagrywanie jest wstrzymane. Ta wersja Androida nie pozwala już CallVault sprawdzać ani włączać debugowania bezprzewodowego. Dotknij, aby otworzyć ustawienie i upewnić się, że jest włączone.</string>
     <string name="notif_wd_cycle_title">Wyłącz i ponownie włącz debugowanie bezprzewodowe</string>
     <string name="notif_wd_cycle_text">Nagrywanie utknęło. Ta wersja Androida nie pozwala już CallVault go uruchomić ponownie. Dotknij, aby otworzyć ustawienie, wyłączyć je i włączyć ponownie.</string>
+    <string name="notif_autoblocker_title">Samsung Auto Blocker jest włączony</string>
+    <string name="notif_autoblocker_maybe_title">Samsung Auto Blocker może blokować CallVault</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker jest włączony. Wyłącza debugowanie USB i debugowanie bezprzewodowe, których CallVault potrzebuje do nagrywania rozmów. Wyłącz go w Ustawienia › Bezpieczeństwo i prywatność › Auto Blocker. W nowszych telefonach Samsung włącza się sam po 30 minutach, chyba że wyłączysz też „Włączaj automatycznie”. Jeśli potem debugowanie bezprzewodowe pozostanie wyłączone, włącz je w Opcjach programisty.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault nie może utrzymać włączonego debugowania USB i debugowania bezprzewodowego. Ten telefon Samsung ma Auto Blocker, który może je wyłączać. Sprawdź Ustawienia › Bezpieczeństwo i prywatność › Auto Blocker i wyłącz go. Jeśli „Włączaj automatycznie” jest włączone, wyłącz też to, bo inaczej włączy się sam po 30 minutach. Jeśli potem debugowanie bezprzewodowe pozostanie wyłączone, włącz je w Opcjach programisty.</string>
+    <string name="notif_autoblocker_action">Otwórz Auto Blocker</string>
     <string name="settings_usb_debugging_call">Bez zmian: trwa rozmowa. Spróbuj ponownie po rozmowie.</string>
     <string name="settings_usb_debugging_unknown">Nie udało się potwierdzić zmiany. Sprawdź debugowanie USB w opcjach programisty.</string>
 </resources>

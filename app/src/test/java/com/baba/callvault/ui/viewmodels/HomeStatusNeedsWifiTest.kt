@@ -108,4 +108,15 @@ class HomeStatusNeedsWifiTest {
         assertEquals(HomeViewModel.HomeStatus.RECOVERY_STUCK, HomeViewModel.pickConfiguredStatus({ null }, { null }, { true }))
         assertEquals(HomeViewModel.HomeStatus.READY, HomeViewModel.pickConfiguredStatus({ null }, { null }, { false }))
     }
+
+    @Test
+    fun samsungAutoBlockerIsNamedOnTheCardAndInferredIsWordedApart() {
+        assertEquals(HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.statusForNotice(ReadinessNotice.AUTO_BLOCKER))
+        assertEquals(
+            HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE,
+            HomeViewModel.statusForNotice(ReadinessNotice.AUTO_BLOCKER, autoBlockerInferred = true),
+        )
+        assertFalse(HomeViewModel.HomeStatus.AUTO_BLOCKER.isReady)
+        assertFalse(HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE.isReady)
+    }
 }

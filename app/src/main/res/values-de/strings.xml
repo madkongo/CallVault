@@ -1034,6 +1034,11 @@
     <string name="notif_wd_check_text">Die Aufnahme ist pausiert. Diese Android-Version erlaubt CallVault nicht mehr, das drahtlose Debugging zu prüfen oder einzuschalten. Tippen Sie, um die Einstellung zu öffnen und sicherzustellen, dass es an ist.</string>
     <string name="notif_wd_cycle_title">Drahtloses Debugging aus- und wieder einschalten</string>
     <string name="notif_wd_cycle_text">Die Aufnahme hängt. Diese Android-Version erlaubt CallVault nicht mehr, es neu zu starten. Tippen Sie, um die Einstellung zu öffnen, es auszuschalten und wieder einzuschalten.</string>
+    <string name="notif_autoblocker_title">Samsung Auto Blocker ist aktiv</string>
+    <string name="notif_autoblocker_maybe_title">Samsung Auto Blocker blockiert CallVault möglicherweise</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker ist aktiv. Er schaltet USB-Debugging und drahtloses Debugging aus, die CallVault zum Aufnehmen von Anrufen braucht. Schalten Sie ihn unter Einstellungen › Sicherheit und Datenschutz › Auto Blocker aus. Bei neueren Samsung-Geräten schaltet er sich nach 30 Minuten von selbst wieder ein, wenn „Automatisch aktivieren“ nicht ebenfalls aus ist. Bleibt das drahtlose Debugging danach aus, schalten Sie es in den Entwickleroptionen ein.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault kann USB-Debugging und drahtloses Debugging nicht eingeschaltet lassen. Dieses Samsung-Gerät hat den Auto Blocker, der sie möglicherweise ausschaltet. Prüfen Sie Einstellungen › Sicherheit und Datenschutz › Auto Blocker und schalten Sie ihn aus. Ist „Automatisch aktivieren“ an, schalten Sie das auch aus, sonst geht er nach 30 Minuten von selbst wieder an. Bleibt das drahtlose Debugging danach aus, schalten Sie es in den Entwickleroptionen ein.</string>
+    <string name="notif_autoblocker_action">Auto Blocker öffnen</string>
     <string name="settings_usb_debugging_call">Nicht geändert: Ein Anruf läuft. Versuchen Sie es danach erneut.</string>
     <string name="settings_usb_debugging_unknown">Die Änderung konnte nicht bestätigt werden. Prüfen Sie das USB-Debugging in den Entwickleroptionen.</string>
 </resources>

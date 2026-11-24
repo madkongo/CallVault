@@ -1204,6 +1204,10 @@ fun HomeScreen(
                             HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON -> {
                                 { context.openWirelessDebugging() }
                             }
+                            // Samsung's Auto Blocker screen, where the user turns it off (BabApps #418).
+                            HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> {
+                                { com.baba.callvault.system.AutoBlockerSettings.open(context) }
+                            }
                             // The exemption is asked for on the system's own screen (the same intent setup uses).
                             HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED, HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> {
                                 {
@@ -2874,6 +2878,8 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.NEEDS_WIFI -> CvTone.Error
         // Error: the recorder is down and nothing can restart it until the switch is back on.
         HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON -> CvTone.Error
+        // Error: the recorder is down and Samsung Auto Blocker undoes every attempt to restart it.
+        HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> CvTone.Error
         // Error: the next call will not be recorded until the exemption is granted.
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> CvTone.Error
         // Warning: nothing has failed yet; the next call may not be recorded.
@@ -2899,6 +2905,7 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.RECOVERY_STUCK -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.NEEDS_WIFI -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.WD_OFF_BY_USER, HomeViewModel.HomeStatus.WD_OFF_BY_USER_USB_ON -> stringResource(R.string.home_hero_pill_recovery_stuck)
+        HomeViewModel.HomeStatus.AUTO_BLOCKER, HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_NEEDED -> stringResource(R.string.home_hero_pill_recovery_stuck)
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> stringResource(R.string.home_hero_pill_battery_setting)
         HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> stringResource(R.string.home_hero_pill_shizuku)

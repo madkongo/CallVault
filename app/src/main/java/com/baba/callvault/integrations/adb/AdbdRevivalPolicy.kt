@@ -49,6 +49,7 @@ enum class AdbdRevival {
 enum class AdbdRevivalReason(val text: String) {
     ADBD_NOT_STOPPED("adbd does not read stopped"),
     SHIZUKU_SERVER_ANSWERS("a Shizuku server still answers, which proves adbd is up"),
+    AUTO_BLOCKER("Samsung Auto Blocker is turning the debugging switches off; writing them again only restarts the fight (BabApps #418)"),
     USB_ON_WAITING_FOR_INIT("USB debugging reads on and adbd was first seen stopped just now; init gets a chance to restart it"),
     USB_ON_STUCK_CYCLE("USB debugging reads on but adbd has stayed stopped; init is not restarting it"),
     USB_ON_STUCK_WD_OFF("USB debugging reads on and adbd has stayed stopped, but Wireless debugging reads off, so there is nothing of ours to cycle"),
@@ -236,8 +237,9 @@ object AdbdRevivalPolicy {
         mayEnable: Boolean = true,
         shizukuServerRunning: Boolean = false,
         stoppedStreak: AdbdStoppedStreak = AdbdStoppedStreak(checks = 1, stoppedForMs = 0),
+        autoBlocked: Boolean = false,
     ): AdbdRevival = decideWithReason(
-        adbd, usbDebuggingOn, wirelessDebuggingOn, wifi, hasGrant, mayEnable, shizukuServerRunning, stoppedStreak,
+        adbd, usbDebuggingOn, wirelessDebuggingOn, wifi, hasGrant, mayEnable, shizukuServerRunning, stoppedStreak, autoBlocked,
     ).revival
 
     /**
@@ -261,10 +263,13 @@ object AdbdRevivalPolicy {
         mayEnable: Boolean = true,
         shizukuServerRunning: Boolean = false,
         stoppedStreak: AdbdStoppedStreak = AdbdStoppedStreak(checks = 1, stoppedForMs = 0),
+        autoBlocked: Boolean = false,
     ): AdbdRevivalDecision {
         fun d(r: AdbdRevival, why: AdbdRevivalReason) = AdbdRevivalDecision(r, why)
         if (adbd != AdbdState.STOPPED) return d(AdbdRevival.NOTHING, AdbdRevivalReason.ADBD_NOT_STOPPED)
         if (shizukuServerRunning) return d(AdbdRevival.NOTHING, AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS)
+        // Samsung Auto Blocker turns both switches off again at once: every write (and every cycle) only restarts the fight.
+        if (autoBlocked) return d(AdbdRevival.NOTHING, AdbdRevivalReason.AUTO_BLOCKER)
         if (usbDebuggingOn) {
             // Both: two looks AND stopped for a while (H1). One long-ago sighting is not a stuck adbd.
             val stuck = stoppedStreak.checks >= 2 && stoppedStreak.stoppedForMs >= STUCK_AFTER_MS

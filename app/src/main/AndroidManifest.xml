@@ -85,6 +85,8 @@
          Sui installs no app at all, so ShizukuBackend resolves it from the permission it declares. -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- Samsung's Auto Blocker (BabApps #418): found by this package, not by brand, so it must be visible on Android 11+. -->
+        <package android:name="com.samsung.android.rampart" />
     </queries>
 
     <application

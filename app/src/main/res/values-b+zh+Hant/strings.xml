@@ -1021,6 +1021,11 @@
     <string name="notif_wd_check_text">錄音已暫停。此版本的 Android 不再允許 CallVault 檢查或開啟無線偵錯。點一下即可開啟設定並確認它已開啟。</string>
     <string name="notif_wd_cycle_title">請將無線偵錯關閉後再開啟</string>
     <string name="notif_wd_cycle_text">錄音卡住了。此版本的 Android 不再允許 CallVault 重新啟動它。點一下開啟設定，先關閉再重新開啟。</string>
+    <string name="notif_autoblocker_title">三星 Auto Blocker 已開啟</string>
+    <string name="notif_autoblocker_maybe_title">三星 Auto Blocker 可能正在阻擋 CallVault</string>
+    <string name="notif_autoblocker_text">三星 Auto Blocker 已開啟。它會關閉 USB 偵錯和無線偵錯，而 CallVault 需要這兩項才能錄製通話。請在 設定 › 安全性與隱私 › Auto Blocker 中將其關閉。在較新的三星手機上，除非同時關閉「自動開啟」，它會在 30 分鐘後自行重新開啟。之後如果無線偵錯仍是關閉狀態，請在開發人員選項中將其開啟。</string>
+    <string name="notif_autoblocker_maybe_text">CallVault 無法讓 USB 偵錯和無線偵錯保持開啟。這支三星手機有 Auto Blocker，它可能正在把它們關閉。請檢查 設定 › 安全性與隱私 › Auto Blocker 並將其關閉。如果「自動開啟」是開啟的，也請關閉，否則它會在 30 分鐘後自行重新開啟。之後如果無線偵錯仍是關閉狀態，請在開發人員選項中將其開啟。</string>
+    <string name="notif_autoblocker_action">開啟 Auto Blocker</string>
     <string name="settings_usb_debugging_call">未變更：通話進行中。請於通話結束後再試。</string>
     <string name="settings_usb_debugging_unknown">無法確認變更。請在開發人員選項中檢查 USB 偵錯。</string>
 </resources>

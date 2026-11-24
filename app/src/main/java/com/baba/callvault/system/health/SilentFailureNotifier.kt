@@ -88,12 +88,15 @@ object SilentFailureNotifier {
     /** BabApps #407: Wireless debugging is off, nothing can switch it on, one tap opens its row. */
     private const val ID_WD_NEEDS_USER = 4739
 
+    /** BabApps #418: Samsung Auto Blocker is turning USB and Wireless debugging off; one tap opens its screen. */
+    private const val ID_AUTO_BLOCKER = 4740
+
     /** Every id this object posts, for the uniqueness guard test (review C36). */
     internal val ALL_IDS = listOf(
         ID_RECORDER_UNAVAILABLE, ID_SYNC_STALLED, ID_SHIZUKU_STOPPED, ID_PAIRING_LOST, ID_CUT_OFF_SAVED,
         ID_TURNED_OFF_FOR_ANDROID, ID_STOPPED_BY_USER, ID_RETENTION_WAITING_FOR_DRIVE, ID_DRIVE_BACKUP_BROKEN,
         ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART, ID_WD_TURNED_OFF_ASK, ID_MIC_HELD_BY_OTHER,
-        ID_WD_WRITE_BLOCKED_INFO, ID_WD_NEEDS_USER,
+        ID_WD_WRITE_BLOCKED_INFO, ID_WD_NEEDS_USER, ID_AUTO_BLOCKER,
     )
 
     /**
@@ -276,6 +279,26 @@ object SilentFailureNotifier {
             contentIntent = context.wirelessDebuggingRowPendingIntent(ID_WD_NEEDS_USER),
         )
     }
+
+    /**
+     * Samsung Auto Blocker undoes every debugging switch we turn on (BabApps #418). The caller says it once per state
+     * ([com.baba.callvault.integrations.adb.AutoBlockerNotice]); a repeat is quiet. [inferred] words it as what CallVault sees.
+     * The tap and the button both open Samsung's Auto Blocker screen (or the Security settings).
+     */
+    fun warnAutoBlocker(context: Context, inferred: Boolean): Boolean {
+        val l = LocalizedContext.of(context)
+        return post(
+            context,
+            id = ID_AUTO_BLOCKER,
+            title = l.getString(if (inferred) R.string.notif_autoblocker_maybe_title else R.string.notif_autoblocker_title),
+            text = l.getString(if (inferred) R.string.notif_autoblocker_maybe_text else R.string.notif_autoblocker_text),
+            actionLabel = l.getString(R.string.notif_autoblocker_action),
+            quietRepeat = true,
+            contentIntent = com.baba.callvault.system.AutoBlockerSettings.pendingIntent(context, ID_AUTO_BLOCKER),
+        )
+    }
+
+    fun clearAutoBlocker(context: Context) = clear(context, ID_AUTO_BLOCKER)
 
     /** The request is answered: Wireless debugging is on again, or the recorder is back. */
     fun clearWirelessDebuggingSwitchOnRequest(context: Context) = clear(context, ID_WD_NEEDS_USER)
