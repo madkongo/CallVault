@@ -46,6 +46,19 @@
                 <action android:name="com.baba.callvault.debug.A17_STATE" />
             </intent-filter>
         </receiver>
+        <!-- Debug builds only: BabApps #418, fakes the Samsung Auto Blocker key so the whole path runs on any phone. -->
+        <receiver
+            android:name="com.baba.callvault.debug.AutoBlockerDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_ON" />
+                <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_OFF" />
+                <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_UNREADABLE" />
+                <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_REAL" />
+                <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_FORGET" />
+                <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_STATE" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>
