@@ -117,6 +117,6 @@ class A17WritePoliciesTest {
         val wrote = ShutdownWdRecord(bootCount = 7, atMs = 1_000L, before = 0, decision = "SWITCH_ON", after = null)
         assertTrue(ShutdownWdRecord.afterBootLine(wrote, bootCountNow = 8, wdNow = 1)!!.contains("after our write=unreadable"))
         val later = ShutdownWdRecord.afterBootLine(none, bootCountNow = 8, wdNow = 1, ownOnWriteAtMs = 5_000L)!!
-        assertTrue(later, later.contains("now=1 (CallVault switched it on at") && later.contains("not known"))
+        assertTrue(later, later.contains("now=1 (CallVault tried to switch it on at") && later.contains("not known"))
     }
 }

@@ -56,7 +56,7 @@ data class ShutdownWdRecord(
             if (bootCountNow <= record.bootCount) return null
             // What the phone kept through the reboot is only what is read before CallVault's own first switch-on after boot.
             val now = if (ownOnWriteAtMs != null) {
-                "${read(wdNow)} (CallVault switched it on at ${stamp.format(Date(ownOnWriteAtMs))}, before this report; what the phone kept through the reboot is not known)"
+                "${read(wdNow)} (CallVault tried to switch it on at ${stamp.format(Date(ownOnWriteAtMs))}, before this report; what the phone kept through the reboot is not known)"
             } else read(wdNow)
             // "unreadable" only for a write that was made; nothing written says so.
             val after = if (record.decision == DECISION_SWITCHED_ON) "after our write=${read(record.after)}" else "no write"
@@ -136,10 +136,12 @@ object ShutdownWdHook {
         )
         var after: Int? = null
         var wrote = "no write"
+        var maybeWritten = false
         if (decision == ShutdownWdDecision.SWITCH_ON) {
             AdbShell.markOwnWirelessDebuggingWrite(1)
             val result = AdbSettingsWriter.write(app, AdbSettingsWriter.WD, "1")
             wrote = "write ${result.outcome}${result.route?.let { " via ${it.label}" }.orEmpty()}"
+            maybeWritten = result.written || result.ambiguous // an ambiguous answer may have been a real write
             if (result.written) {
                 AdbShell.recordOurEnable(app, prefs, borrowing = false)
                 after = readWdAsShell()
@@ -152,7 +154,7 @@ object ShutdownWdHook {
         runCatching { TransportTimeline.event(app, line) }
         if (before != null) {
             // A switch-on that was refused wrote nothing: saved as such, so the line after the reboot says "no write".
-            val saved = if (decision == ShutdownWdDecision.SWITCH_ON && !wrote.startsWith("write WRITTEN")) ShutdownWdRecord.DECISION_NOT_WRITTEN else decision.name
+            val saved = if (decision == ShutdownWdDecision.SWITCH_ON && !maybeWritten) ShutdownWdRecord.DECISION_NOT_WRITTEN else decision.name
             ShutdownWdRecord.save(app, ShutdownWdRecord(bootCount(app), System.currentTimeMillis(), before, saved, after))
         }
         return decision

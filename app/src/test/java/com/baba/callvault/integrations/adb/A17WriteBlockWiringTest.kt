@@ -59,7 +59,6 @@ class A17WriteBlockWiringTest {
         AdbSettingsFault.set(context, true)
         AdbSettingsWriter.forgetLogThinningForTest()
         BoundedCall.forgetForTest()
-        AdbShell.forgetKeepSaidForTest()
         AdbShell.forgetFirstOwnOnWriteForTest()
         AdbShell.unmarkOwnWirelessDebuggingWrite() // marks are process-wide: an earlier test's write must not look recent
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
@@ -772,12 +771,33 @@ class A17WriteBlockWiringTest {
     }
 
     @Test
-    fun `a keep decision reached twice within moments is logged once`() {
+    fun `two keep decisions with different reasons are both in the always-on timeline`() {
         weTurnedItOn()
-        PrefsAppWriteLatch(context).markBlocked("test")
+        recorderUp()
+        // Call A: an unknown build, the write is refused and learnt.
         AdbShell.disableWirelessDebugging(context)
-        AdbShell.disableWirelessDebugging(context)
-        assertEquals(1, Regex("kept ON").findAll(events()).count())
+        // Call B: a later release on the now-known build.
+        AdbShell.releaseWirelessDebugging(context, "second release")
+        val kept = Regex("kept ON[^\\n]*").findAll(events()).map { it.value }.toList()
+        assertEquals(events(), 2, kept.size)
+        assertTrue(kept[0].contains("the write was refused"))
+        assertTrue(kept[1].contains("release after second release"))
+    }
+
+    @Test
+    fun `a shutdown whose switch-on was refused is saved as not written, and an ambiguous one as written`() {
+        recorderUp()
+        recorderAnswer = "failed: nope"
+        ShutdownWdHook.run(context)
+        assertEquals(ShutdownWdRecord.DECISION_NOT_WRITTEN, ShutdownWdRecord.load(context)?.decision)
+        ShutdownWdRecord.clear(context)
+        AdbSettingsWriter.forgetLogThinningForTest()
+        BoundedCall.forgetForTest()
+        var reads = 0
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { if (reads++ == 0) "0" else throw android.os.DeadObjectException() }
+        every { recorder.setDebuggingSetting(any(), any()) } throws android.os.DeadObjectException()
+        ShutdownWdHook.run(context)
+        assertEquals("SWITCH_ON", ShutdownWdRecord.load(context)?.decision)
     }
 
     @Test
@@ -785,11 +805,11 @@ class A17WriteBlockWiringTest {
         AdbShell.forgetFirstOwnOnWriteForTest()
         ShutdownWdRecord.save(context, ShutdownWdRecord(bootCount = 1, atMs = 1_000L, before = 1, decision = "LEAVE_ALREADY_ON", after = null))
         val untouched = ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })!!
-        assertTrue(untouched, !untouched.contains("CallVault switched it on at") && untouched.contains("no write"))
+        assertTrue(untouched, !untouched.contains("CallVault tried to switch it on at") && untouched.contains("no write"))
         ShutdownWdRecord.save(context, ShutdownWdRecord(bootCount = 1, atMs = 1_000L, before = 1, decision = "LEAVE_ALREADY_ON", after = null))
         AdbShell.markOwnWirelessDebuggingWrite(1) // the keep-alive's first enable after boot
         val touched = ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })!!
-        assertTrue(touched, touched.contains("CallVault switched it on at"))
+        assertTrue(touched, touched.contains("CallVault tried to switch it on at"))
         AdbShell.forgetFirstOwnOnWriteForTest()
     }
 }
