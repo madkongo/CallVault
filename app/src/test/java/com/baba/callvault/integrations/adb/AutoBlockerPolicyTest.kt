@@ -54,4 +54,45 @@ class AutoBlockerPolicyTest {
     @Test fun `an absent key on a phone with the package is plainly not blocking`() {
         assertEquals(AutoBlockerVerdict.NOT_BLOCKING, AutoBlockerPolicy.decide(AutoBlockerKeyRead.ABSENT, true, recent))
     }
+
+    @Test fun `only a switch-on we made that did not hold is a symptom`() {
+        assertTrue(AutoBlockerPolicy.isSymptom(wroteOn = true, adbdAfter = AdbdState.STOPPED))
+        assertFalse(AutoBlockerPolicy.isSymptom(wroteOn = true, adbdAfter = AdbdState.RUNNING))
+        assertFalse("restarting is not stopped", AutoBlockerPolicy.isSymptom(wroteOn = true, adbdAfter = AdbdState.UNKNOWN))
+        assertFalse("a write that did not happen proves nothing", AutoBlockerPolicy.isSymptom(wroteOn = false, adbdAfter = AdbdState.STOPPED))
+    }
+
+    @Test fun `revival policy leaves everything alone while Auto Blocker blocks, and says why`() {
+        val d = AdbdRevivalPolicy.decideWithReason(
+            adbd = AdbdState.STOPPED, usbDebuggingOn = false, wirelessDebuggingOn = false, wifi = WifiState.CONNECTED,
+            hasGrant = true, autoBlocked = true,
+        )
+        assertEquals(AdbdRevival.NOTHING, d.revival)
+        assertEquals(AdbdRevivalReason.AUTO_BLOCKER, d.reason)
+        val cycle = AdbdRevivalPolicy.decideWithReason(
+            adbd = AdbdState.STOPPED, usbDebuggingOn = true, wirelessDebuggingOn = true, wifi = WifiState.CONNECTED,
+            hasGrant = true, stoppedStreak = AdbdStoppedStreak(5, 60_000), autoBlocked = true,
+        )
+        assertEquals("no cycle either", AdbdRevival.NOTHING, cycle.revival)
+    }
+
+    @Test fun `the same reads without Auto Blocker still revive`() {
+        val d = AdbdRevivalPolicy.decideWithReason(
+            adbd = AdbdState.STOPPED, usbDebuggingOn = false, wirelessDebuggingOn = false, wifi = WifiState.CONNECTED,
+            hasGrant = true, autoBlocked = false,
+        )
+        assertEquals(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, d.revival)
+    }
+
+    @Test fun `the wiring from reads to the revival decision carries the Auto Blocker flag`() {
+        fun reads(blocked: Boolean) = RevivalReads(
+            adbdRaw = "stopped", usbOn = false, usbSource = "test", wirelessDebuggingOn = false, wifi = WifiState.CONNECTED,
+            hasGrant = true, callerMayEnable = true, userTurnedWirelessDebuggingOff = false,
+            shizuku = ShizukuProbe(false, "none"), mode = com.baba.callvault.data.PrivilegedMode.STANDALONE,
+            streak = AdbdStoppedStreak(1, 0), autoBlocked = blocked,
+        )
+        assertEquals(AdbdRevivalReason.AUTO_BLOCKER, AdbdRevivalWiring.decide(reads(true)).decision.reason)
+        assertTrue(AdbdRevivalWiring.decide(reads(true)).inputs.contains("autoBlocker=true"))
+        assertEquals(AdbdRevival.ENABLE_WIRELESS_DEBUGGING, AdbdRevivalWiring.decide(reads(false)).decision.revival)
+    }
 }

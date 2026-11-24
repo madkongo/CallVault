@@ -279,4 +279,12 @@ class RewarmDecisionsTest {
         s.markTried(PairingProbeSchedule.MIN_SPACING_MS)
         assertFalse("a probe consumes the nudge", s.due(PairingProbeSchedule.MIN_SPACING_MS * 2))
     }
+
+    @Test
+    fun `Auto Blocker stands the relaunch down without probing the port (BabApps 418)`() {
+        var probed = false
+        val plan = RewarmDecisions.relaunchPlan(ReadinessNotice.AUTO_BLOCKER, 0) { probed = true; true }
+        assertEquals(RewarmDecisions.RelaunchPlan.STAND_DOWN, plan)
+        assertFalse(probed)
+    }
 }

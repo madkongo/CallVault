@@ -13,6 +13,8 @@ import androidx.annotation.StringRes
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.AutoBlocker
+import com.baba.callvault.integrations.adb.AutoBlockerVerdict
 import com.baba.callvault.integrations.adb.ConnectServiceBackoff
 import com.baba.callvault.integrations.adb.LoopbackBorrowPolicy
 import com.baba.callvault.integrations.adb.PairingLoss
@@ -62,6 +64,12 @@ enum class ReadinessNotice {
      */
     WIFI_UP_ALLOW_PROMPT,
 
+    /**
+     * Samsung Auto Blocker is turning USB and Wireless debugging off (BabApps #418). Nothing CallVault writes can hold, so
+     * recovery stands down until the user turns it off; the notice names it and opens its settings.
+     */
+    AUTO_BLOCKER,
+
     /** Recovery keeps failing for a reason these switches do not explain. */
     STUCK;
 
@@ -79,12 +87,15 @@ enum class ReadinessNotice {
             offlineRecordingOn: Boolean,
             pairingLost: Boolean = false,
             noConnectService: Boolean = false,
+            autoBlocked: Boolean = false,
         ): ReadinessNotice = when {
             // Only a PROVEN "off" pauses off-Wi-Fi recording in the text. On a build that redacts the
             // setting (Android 17), an unreadable state used to read as off and told every off-Wi-Fi
             // user their recording was paused when it was not.
             ready && offlineRecordingOn && usbDebugging.isOff -> READY_OFFLINE_PAUSED
             ready -> READY
+            // The deepest cause, and proven: nothing written to the switches holds, so no other notice's advice can work.
+            autoBlocked -> AUTO_BLOCKER
             // The named causes are evidence about the present, so they are shown at once rather than after
             // the failure streak, and they outrank the generic notice because they say what to do.
             // Only a positive "no Wi-Fi" counts; an unreadable state is not evidence.
@@ -123,6 +134,8 @@ object ReadinessNoticeText {
         if (!standalone) {
             return when {
                 ready -> ReadinessNotice.READY
+                // Auto Blocker ends Shizuku too (its server is an adbd child): the same named cause in every mode.
+                AutoBlocker.isBlocking(context) -> ReadinessNotice.AUTO_BLOCKER
                 stuck -> ReadinessNotice.STUCK
                 else -> ReadinessNotice.STARTING
             }
@@ -140,13 +153,17 @@ object ReadinessNoticeText {
             offlineRecordingOn = prefs.isOfflineRecordingEnabled(),
             pairingLost = PairingLoss.isLost(context),
             noConnectService = ConnectServiceBackoff.shared.noServiceRepeated(),
+            autoBlocked = AutoBlocker.isBlocking(context),
         )
     }
 
     /** [text] for the notice as it stands now: reads USB debugging only for the one notice whose words depend on it. */
     @StringRes
     fun textNow(context: Context, notice: ReadinessNotice): Int =
-        if (notice == ReadinessNotice.WD_OFF_BY_USER) {
+        if (notice == ReadinessNotice.AUTO_BLOCKER) {
+            // Said as a fact only where the key was read; inferred is worded as what CallVault sees.
+            if (AutoBlocker.verdict(context) == AutoBlockerVerdict.INFERRED) R.string.notif_autoblocker_maybe_text else R.string.notif_autoblocker_text
+        } else if (notice == ReadinessNotice.WD_OFF_BY_USER) {
             text(notice, usbDebuggingOn = runCatching { AdbShell.usbDebuggingState(context).isOn }.getOrDefault(false))
         } else {
             text(notice)
@@ -162,6 +179,7 @@ object ReadinessNoticeText {
         ReadinessNotice.WD_OFF_BY_USER,
         ReadinessNotice.PAIRING_LOST,
         ReadinessNotice.WIFI_UP_ALLOW_PROMPT,
+        ReadinessNotice.AUTO_BLOCKER,
         ReadinessNotice.STUCK -> R.string.notif_readiness_down_title
     }
 
@@ -179,6 +197,7 @@ object ReadinessNoticeText {
         ReadinessNotice.NEEDS_WIFI_TO_RESTART -> R.string.notif_readiness_needs_wifi_restart_text
         ReadinessNotice.PAIRING_LOST -> R.string.notif_readiness_pairing_lost_text
         ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> R.string.notif_readiness_wifi_allow_text
+        ReadinessNotice.AUTO_BLOCKER -> R.string.notif_autoblocker_text
         ReadinessNotice.STUCK -> R.string.notif_readiness_stuck_text
     }
 }

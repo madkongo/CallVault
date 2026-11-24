@@ -35,12 +35,13 @@ class ReadinessNoticeTest {
         offlineOn: Boolean = false,
         pairingLost: Boolean = false,
         noService: Boolean = false,
+        autoBlocked: Boolean = false,
     ) = ReadinessNotice.of(
         ready, stuck,
         // The tests were written when this was a boolean. `true` is a proven ON and `false` a proven OFF,
         // which is exactly what those cases meant; the unreadable third state gets its own tests below.
         if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF,
-        wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, enforced, offlineOn, pairingLost, noService,
+        wdOn, wifi, loopbackArmed, hasGrant, wdOffByUser, enforced, offlineOn, pairingLost, noService, autoBlocked,
     )
 
     private fun ofUnknownUsb(
@@ -263,5 +264,17 @@ class ReadinessNoticeTest {
     @Test
     fun `with the off-Wi-Fi listener armed the Allow notice does not apply`() {
         assertEquals(ReadinessNotice.STARTING, of(wdOn = true, loopbackArmed = true, noService = true))
+    }
+
+    @Test
+    fun `Samsung Auto Blocker is named when the recorder is down, ahead of the switch and Wi-Fi notices (BabApps 418)`() {
+        assertEquals(ReadinessNotice.AUTO_BLOCKER, of(autoBlocked = true))
+        assertEquals(ReadinessNotice.AUTO_BLOCKER, of(autoBlocked = true, usbOn = false, wifi = WifiState.NOT_CONNECTED))
+        assertEquals(ReadinessNotice.AUTO_BLOCKER, of(autoBlocked = true, wdOffByUser = true, stuck = true, pairingLost = true))
+    }
+
+    @Test
+    fun `a ready recorder is never called blocked`() {
+        assertEquals(ReadinessNotice.READY, of(ready = true, autoBlocked = true))
     }
 }

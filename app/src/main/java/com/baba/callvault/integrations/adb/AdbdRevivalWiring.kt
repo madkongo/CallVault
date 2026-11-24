@@ -26,6 +26,8 @@ data class RevivalReads(
     val shizuku: ShizukuProbe,
     val mode: PrivilegedMode,
     val streak: AdbdStoppedStreak,
+    /** Samsung Auto Blocker is on (BabApps #418): every switch we write is turned off again. */
+    val autoBlocked: Boolean = false,
 )
 
 /** The decision and the line that explains it. */
@@ -46,12 +48,13 @@ object AdbdRevivalWiring {
             mayEnable = mayEnable,
             shizukuServerRunning = reads.shizuku.answers,
             stoppedStreak = reads.streak,
+            autoBlocked = reads.autoBlocked,
         )
         val inputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(reads.adbdRaw)} (init.svc.adbd=${reads.adbdRaw}), " +
             "usbOn=${reads.usbOn} (${reads.usbSource}), wd=${reads.wirelessDebuggingOn}, wifi=${reads.wifi}, grant=${reads.hasGrant}, " +
             "mayEnable=$mayEnable (callerMayEnable=${reads.callerMayEnable}, userOff=${reads.userTurnedWirelessDebuggingOff}), " +
             "mode=${reads.mode}, shizukuRunning=${reads.shizuku.answers} (${reads.shizuku.identity}), " +
-            "stoppedChecks=${reads.streak.checks}, stoppedFor=${reads.streak.stoppedForMs}ms"
+            "autoBlocker=${reads.autoBlocked}, stoppedChecks=${reads.streak.checks}, stoppedFor=${reads.streak.stoppedForMs}ms"
         return RevivalVerdict(decision, inputs)
     }
 }

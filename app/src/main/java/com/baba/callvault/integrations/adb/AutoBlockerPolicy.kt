@@ -61,4 +61,7 @@ object AutoBlockerPolicy {
             if (rampartInstalled && symptomAgeMs != null && symptomAgeMs in 0 until INFER_HOLD_MS) AutoBlockerVerdict.INFERRED
             else AutoBlockerVerdict.NO_SIGNAL
     }
+
+    /** Our own switch-on was answered ok and adbd still reads stopped after the wait: the switch did not hold. */
+    fun isSymptom(wroteOn: Boolean, adbdAfter: AdbdState): Boolean = wroteOn && adbdAfter == AdbdState.STOPPED
 }

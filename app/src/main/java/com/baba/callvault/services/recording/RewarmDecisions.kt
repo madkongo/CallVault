@@ -57,6 +57,9 @@ object RewarmDecisions {
         openPortReachable: () -> Boolean,
     ): RelaunchPlan = when (notice) {
         ReadinessNotice.NEEDS_WIFI -> RelaunchPlan.STAND_DOWN
+        // Samsung Auto Blocker (BabApps #418) turns the switches off again at once: no relaunch can hold, and each one costs
+        // ~40 s of battery. The keep-alive keeps looking (the key, the observer, the tick) and resumes when it clears.
+        ReadinessNotice.AUTO_BLOCKER -> RelaunchPlan.STAND_DOWN
         // PAIRING_LOST: Android refused our pairing, so a normal relaunch churns the Wireless-debugging switch for
         // nothing (review C130). But the loss can be a flaky handshake and clears only on a successful connect, so
         // never stand down for good: one switch-free probe now and then (see [PairingProbeSchedule]).

@@ -41,6 +41,7 @@ import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.AutoBlocker
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckPolicy
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckTrigger
 import com.baba.callvault.integrations.adb.AdbdState
@@ -201,6 +202,8 @@ class DaemonKeepAliveService : Service() {
             }.onFailure { AppLogger.w(TAG, "Held-back boot alert check failed: ${it.message}") }
             runCatching { downAlert.onTick(alive) }
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
+            runCatching { autoBlockerTick(alive) }
+                .onFailure { AppLogger.w(TAG, "Auto Blocker check failed: ${it.message}") }
             if (alive && usesAdb()) syncShellUsbRead()
             if (usesAdb()) timelineSnapshot(alive, "tick")
             // Another mode writes nothing: a pending marker only resolves (stale: ownership restored, switch left alone), on the timeline thread, never committing on main.
@@ -220,6 +223,33 @@ class DaemonKeepAliveService : Service() {
                 this@DaemonKeepAliveService, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.TICK,
             )
             watchdogHandler.postDelayed(this, WATCHDOG_INTERVAL_MS)
+        }
+    }
+
+    private val autoBlockerReading = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /**
+     * Samsung Auto Blocker (BabApps #418), once a tick on the main looper, so nothing here may block. A live recorder proves
+     * adbd is up, so no block stands: the symptom is dropped, and once in a while the shell is asked what the keys read (the
+     * only moment it can be), on a thread of its own. While the recorder is down, the verdict is re-read by every decision
+     * that asks for it ([AutoBlocker.verdict]), and the relaunch stands down while it holds ([RewarmDecisions]).
+     */
+    private fun autoBlockerTick(alive: Boolean) {
+        if (alive) {
+            AutoBlocker.noteRecorderAlive(applicationContext)
+            if (usesAdb() && autoBlockerReading.compareAndSet(false, true)) {
+                Thread {
+                    try { AutoBlocker.recordShellRead(applicationContext) } finally { autoBlockerReading.set(false) }
+                }.apply { isDaemon = true; name = "cv-auto-blocker-read" }.start()
+            }
+        }
+    }
+
+    /** The Auto Blocker key changed: whatever was inferred is stale; a down recorder may be tried again at once. */
+    private val autoBlockerObserver = object : ContentObserver(watchdogHandler) {
+        override fun onChange(selfChange: Boolean) {
+            AutoBlocker.noteKeyChanged(applicationContext)
+            if (!serviceDestroyed && !isDaemonAlive()) maybeRewarm(force = true)
         }
     }
 
@@ -1106,6 +1136,10 @@ class DaemonKeepAliveService : Service() {
             contentResolver.registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, wirelessDebuggingObserver)
             contentResolver.registerContentObserver(Settings.Global.getUriFor("development_settings_enabled"), false, developerOptionsObserver)
         }.onFailure { AppLogger.w(TAG, "Could not watch the debugging switches: ${it.message}") }.isSuccess
+        // A hidden key an app cannot read may still announce that it changed. Not part of the success flag: if this fails the
+        // verdict still comes from the tick and from every revival, just later.
+        runCatching { contentResolver.registerContentObserver(Settings.Secure.getUriFor(AutoBlocker.KEY_BLOCKED_ADB), false, autoBlockerObserver) }
+            .onFailure { AppLogger.w(TAG, "Could not watch Samsung's Auto Blocker key: ${it.message}") }
         val screen = runCatching {
             androidx.core.content.ContextCompat.registerReceiver(
                 this,
@@ -1152,6 +1186,7 @@ class DaemonKeepAliveService : Service() {
         runCatching { contentResolver.unregisterContentObserver(usbDebuggingObserver) }
         runCatching { contentResolver.unregisterContentObserver(wirelessDebuggingObserver) }
         runCatching { contentResolver.unregisterContentObserver(developerOptionsObserver) }
+        runCatching { contentResolver.unregisterContentObserver(autoBlockerObserver) }
         runCatching { getSystemService(ConnectivityManager::class.java)?.unregisterNetworkCallback(wifiJoinCallback) }
         watchdogHandler.removeCallbacks(approveJoinedWifi)
         watchdogHandler.removeCallbacks(relaunchAfterWifiJoin)
@@ -1411,7 +1446,7 @@ class DaemonKeepAliveService : Service() {
         // refusal each time, for as long as the switch stayed off. The switch observer comes back here the
         // moment either switch changes, and the watchdog still ticks for Wi-Fi returning.
         val known = ReadinessNoticeText.current(this, ready = false)
-        if (known == ReadinessNotice.NEEDS_WIFI) {
+        if (known == ReadinessNotice.NEEDS_WIFI || known == ReadinessNotice.AUTO_BLOCKER) {
             timelineSkip("recovery impossible: $known")
             updateNotification(false)
             return
