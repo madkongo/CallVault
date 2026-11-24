@@ -2122,13 +2122,14 @@ object AdbShell {
      * shell, so dropping WD while it is the only transport kills the daemon. Measured on a Galaxy
      * S24 FE as a six-round relaunch loop that never reached "ready to record".
      */
-    fun releaseWirelessDebugging(context: Context, reason: String) {
+    fun releaseWirelessDebugging(context: Context, reason: String, ownDaemonStillUp: Boolean = true) {
         if (WirelessDebuggingReading.state(context) == WdState.OFF) {
             decision(context, "release", "ALREADY_OFF", "Wireless debugging release decision ALREADY_OFF after $reason: nothing to release")
             return
         }
 
-        val plan = wirelessDebuggingPlan(context)
+        // With our own daemon gone (a change to Shizuku mode) nothing of ours rides on adbd's last transport (BabApps #424).
+        val plan = if (ownDaemonStillUp) wirelessDebuggingPlan(context) else WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD
         val release = releaseDecision(context, plan)
         // Always on, once per change of decision (BabApps #419); the reason of the caller rides on the line but is not part of the key.
         fun said(why: String) = decision(context, "release", "$release|$plan", "Wireless debugging release decision $release after $reason (plan $plan): $why")

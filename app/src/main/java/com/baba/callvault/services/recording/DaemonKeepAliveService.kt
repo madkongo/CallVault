@@ -555,6 +555,8 @@ class DaemonKeepAliveService : Service() {
             if (writeSnapshot) runCatching { TransportTimeline.snapshot(applicationContext, alive, why) }
             // Rides this existing off-main thread: a pending join-toggle marker is retried at every tick (item 143).
             if (why == "tick") runCatching { recoverInterruptedToggle("tick") }
+            // A release of our own Wireless debugging switch that waited for a call after the change to Shizuku mode (BabApps #424).
+            if (why == "tick") runCatching { com.baba.callvault.integrations.adb.ModeChangeWdRelease.retryIfPending(applicationContext) }
         }.apply { isDaemon = true; name = "cv-timeline" }.start()
     }
 
