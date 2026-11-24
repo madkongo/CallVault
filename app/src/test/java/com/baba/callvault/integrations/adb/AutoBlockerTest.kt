@@ -143,17 +143,17 @@ class AutoBlockerTest {
         installRampart()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         val now = System.currentTimeMillis()
-        assertFalse(AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
+        assertFalse(AutoBlocker.explainsOff(context, nowMs = now))
         AutoBlocker.noteKeyEvent(now - 2_000)
-        assertTrue(AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
-        assertFalse("Auto Blocker always turns off both: USB still on means a user's tap", AutoBlocker.explainsOff(context, usbReadsOff = false, nowMs = now))
+        assertTrue(AutoBlocker.explainsOff(context, nowMs = now))
+        assertTrue("a real key event counts whatever USB debugging reads (stale ON or unknown) at that moment", AutoBlocker.explainsOff(context, nowMs = now))
         AutoBlocker.forgetLogStateForTest()
-        assertFalse(AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
+        assertFalse(AutoBlocker.explainsOff(context, nowMs = now))
         AutoBlocker.noteSymptom(context, "x", now)
-        assertFalse("a guess never explains an off: the user's own off stays theirs (checklist 8)", AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
+        assertFalse("a guess never explains an off: the user's own off stays theirs (checklist 8)", AutoBlocker.explainsOff(context, nowMs = now))
         AutoBlockerFault.set(context, AutoBlockerFault.ON)
-        assertTrue(AutoBlocker.explainsOff(context, usbReadsOff = true, nowMs = now))
-        assertFalse(AutoBlocker.explainsOff(context, usbReadsOff = false, nowMs = now))
+        assertTrue(AutoBlocker.explainsOff(context, nowMs = now))
+
     }
 
     @Test fun `the Shizuku signal needs the package, an unreadable key, a gone server and both switches off`() {
@@ -222,7 +222,7 @@ class AutoBlockerTest {
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         AutoBlocker.noteSymptom(context, "adbd stayed stopped (a prompt does that too)")
         assertEquals(AutoBlockerVerdict.INFERRED, AutoBlocker.verdict(context))
-        val explained = AutoBlocker.explainsOff(context, usbReadsOff = true)
+        val explained = AutoBlocker.explainsOff(context)
         val cause = WirelessDebuggingOffCause.of(false, false, WifiState.CONNECTED, autoBlockerOff = explained)
         assertEquals(WirelessDebuggingOffCause.USER, cause)
         assertFalse(WirelessDebuggingReading.isProofOfNonUserOff(cause))
@@ -243,5 +243,13 @@ class AutoBlockerTest {
         assertFalse("USB still reads on", AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = false, otherReadsOff = true, nowMs = 1_020))
         assertFalse("the other reads on", AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = true, thisReadsOff = true, otherReadsOff = false, nowMs = 1_020))
         assertFalse(AutoBlocker.verdict(context, nowMs = 1_100).blocking)
+    }
+
+    @Test fun `a key event with USB debugging reading unknown or stale-on is Auto Blocker's off, not the user's`() {
+        installRampart()
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlocker.noteKeyEvent(System.currentTimeMillis() - 1_000)
+        val cause = WirelessDebuggingOffCause.of(false, false, WifiState.CONNECTED, autoBlockerOff = AutoBlocker.explainsOff(context))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, cause)
     }
 }

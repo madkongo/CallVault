@@ -199,12 +199,11 @@ object AutoBlocker {
 
     /**
      * Whether a Wireless-debugging off that just arrived is Auto Blocker's rather than the user's. Only firm evidence counts:
-     * the key reads on, or its observer fired, or a real paired off was seen, within [OFF_EXPLAINED_MS]; AND USB debugging reads
-     * off too right now ([usbReadsOff]), because Auto Blocker always turns off both. A guess (INFERRED) never counts: a user's
-     * own off during one must stay theirs, and CallVault must not switch it on against them. A watch thread, not main.
+     * the key reads on, or its observer fired, or a real paired off was seen, within [OFF_EXPLAINED_MS]. No USB gate: the USB read
+     * can be stale or redacted at the very moment Auto Blocker strikes, and a pair already needed both off. A guess (INFERRED)
+     * never counts: a user's own off during one must stay theirs, and CallVault must not switch it on against them. A watch thread.
      */
-    fun explainsOff(context: Context, usbReadsOff: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
-        if (!usbReadsOff) return false
+    fun explainsOff(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
         return verdict(context, nowMs) == AutoBlockerVerdict.CONFIRMED ||
             nowMs - keyEventAtMs in 0 until OFF_EXPLAINED_MS ||
             nowMs - pairedAtMs in 0 until OFF_EXPLAINED_MS

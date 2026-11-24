@@ -420,7 +420,7 @@ class DaemonKeepAliveService : Service() {
             val wdOn = AdbShell.isWirelessDebuggingEnabled(applicationContext)
             // Both debugging switches forced off together right after our switch-on is Samsung Auto Blocker's signature (BabApps #418).
             // Counted only if both READ off now: our own write's event reads on, and is ignored.
-            if (AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = AdbShell.didWeJustSetWirelessDebugging(enabled = true), thisReadsOff = usb.isOff, otherReadsOff = !wdOn)) requestAutoBlockerCheck()
+            if (AutoBlocker.noteSwitchEvent(isUsb = true, ownOnWriteRecent = AdbShell.didWeJustSetWirelessDebugging(enabled = true), thisReadsOff = usb.isOff, otherReadsOff = !wdOn && !WirelessDebuggingReading.mayBeRedacted(applicationContext))) requestAutoBlockerCheck()
             // The notice names these switches, so it has to follow them immediately.
             updateNotification(isDaemonAlive())
 
@@ -718,7 +718,7 @@ class DaemonKeepAliveService : Service() {
                     msSinceLastOn = msSinceLastOn,
                     lastSeenOn = previouslySeenOn,
                     // Samsung forces it off together with USB debugging; the user's own tap is not that (BabApps #418). On this watch thread.
-                    autoBlockerOff = AutoBlocker.explainsOff(applicationContext, usbReadsOff = AdbShell.usbDebuggingState(applicationContext).isOff),
+                    autoBlockerOff = AutoBlocker.explainsOff(applicationContext),
                 ).also {
                     AppLogger.i(
                         TAG,
