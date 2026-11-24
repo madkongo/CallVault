@@ -202,8 +202,7 @@ class JoinToggleWriterWiringTest {
         freshMarker(priorOurs = true)
         recorderUp()
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } throws android.os.DeadObjectException()
-        val line = AdbShell.recoverInterruptedJoinToggle(context)
-        assertNull(line)
+        AdbShell.recoverInterruptedJoinToggle(context)
         assertTrue(recorderWrites.isEmpty())
         assertTrue(marker().isPending())
         assertNull(notification(4739))
@@ -353,7 +352,7 @@ class JoinToggleWriterWiringTest {
     @Test
     fun `after the fallback's confirmed write the flight is over even while the lock is busy, so a later off is the user's`() {
         assertTrue(marker().begin(priorEnabledByUs = true)) // in flight
-        val lock = AdbShell::class.java.getDeclaredField("reviveLock").apply { isAccessible = true }.get(null) as BoundedEntryLock
+        val lock = AdbShell.reviveLockForTest()
         val taken = java.util.concurrent.CountDownLatch(1)
         val release = java.util.concurrent.CountDownLatch(1)
         var holder: Thread? = null
@@ -368,5 +367,51 @@ class JoinToggleWriterWiringTest {
         release.countDown(); holder?.join()
         assertTrue("bookkeeping waits for the lock", marker().isPending())
         assertFalse("but an off now is the user's", marker().inFlight(System.currentTimeMillis()))
+    }
+
+    // ---- round 4 ----
+
+    @Test
+    fun `an unreadable change seen by the live process is the user's even if the recorder answers before any tick`() {
+        oldMarker()
+        WirelessDebuggingReading.onChangeWithoutReading(context, WdState.UNKNOWN) // before the first tick: not yet found unreadable
+        recorderUp() // the recorder is back and reads off
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertTrue("never switched on against the user", recorderWrites.isEmpty())
+        assertEquals(0, wd())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `after a process death the first readable look still puts back a toggle that was cut short, even with a watch gap`() {
+        oldMarker()
+        WirelessDebuggingReading.onWatchersRegistered(context) // the earlier watch
+        assertTrue("a gap: the earlier watch never stopped", WirelessDebuggingReading.onWatchersRegistered(context))
+        recorderUp()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(listOf("adb_wifi_enabled" to "1"), recorderWrites)
+        assertEquals(1, wd())
+    }
+
+    @Test
+    fun `a watch gap on an unreadable marker leaves the switch alone`() {
+        oldMarker()
+        AdbShell.recoverInterruptedJoinToggle(context) // unreadable
+        WirelessDebuggingReading.onWatchersRegistered(context)
+        WirelessDebuggingReading.onWatchersRegistered(context) // gap
+        recorderUp()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertTrue(recorderWrites.isEmpty())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `the check notification is posted once per state, so a swipe is not undone at the next tick`() {
+        oldMarker()
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertNotNull(notification(4739))
+        context.getSystemService(NotificationManager::class.java).cancel(4739)
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertNull("not asked again for the same state", notification(4739))
     }
 }

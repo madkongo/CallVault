@@ -1559,6 +1559,9 @@ object AdbShell {
         AppPreferences(context).wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()
 
     /** How a restore ended: on again, left off because the user switched it off, or not done (the marker stays). */
+    /** The revival lock, for tests that need another thread to hold it. */
+    internal fun reviveLockForTest(): BoundedEntryLock = reviveLock
+
     internal enum class RestoreEnd { ON, USER_OFF, GAVE_UP }
 
     /**
@@ -1696,20 +1699,24 @@ object AdbShell {
         }
         val now = System.currentTimeMillis()
         // While the switch was unreadable a change may have gone unseen: the user may have acted, which is not ours to undo.
-        val userOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || (marker.isUnreadable() && marker.changeSeen())
+        val userOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || marker.changeSeen() || (marker.isUnreadable() && marker.watchGapSeen())
         val age = marker.ageMs(now)
         val stale = age == null || age !in 0..JoinToggleRecovery.MAX_FRESH_MS
         // Nothing could read the switch: it is never switched on blind (it may be on, or the user's off), and the marker is
         // NOT cleared: the switch may still be off by our hand. It is kept, its time renewed while the watch is continuous,
         // until a read comes back (then: off and no change seen = switch on, otherwise leave it as the user has it).
         if (raw == null && !stale && !userOff) {
-            val firstTime = !marker.isUnreadable()
             // No answer is as unreadable as an unreadable one: a change during it is just as unseen.
             marker.markUnreadable()
-            if (wdState == WdState.UNKNOWN) AdbWriteBlockNotice.askToSwitchOn(context, WdAsk.CHECK)
+            // Said once per state, not at every tick: a swipe of the notification must not be undone a minute later.
+            val stateChanged = marker.lastUnreadableState() != wdState.name
+            if (stateChanged) {
+                marker.noteUnreadableState(wdState.name)
+                if (wdState == WdState.UNKNOWN) AdbWriteBlockNotice.askToSwitchOn(context, WdAsk.CHECK)
+            }
             // No bound while the watch is continuous: a gap or an unseen change sets "change seen" instead, and nothing lets go silently.
             renewMarker(context, marker)
-            return RecoverStep(if (firstTime && wdState == WdState.UNKNOWN) "an interrupted Wireless debugging toggle: the switch cannot be read; kept until it can, the user is asked to check" else null)
+            return RecoverStep(if (stateChanged) "an interrupted Wireless debugging toggle: the switch reads $wdState; kept until it can be read${if (wdState == WdState.UNKNOWN) ", the user is asked to check" else ""}" else null)
         }
         val action = JoinToggleRecovery.decide(markerPending = true, wdRaw = raw, userTurnedOff = userOff, ageMs = age, adbMode = adbMode)
         if (action == JoinToggleRecovery.Action.WAIT) return RecoverStep(null)
