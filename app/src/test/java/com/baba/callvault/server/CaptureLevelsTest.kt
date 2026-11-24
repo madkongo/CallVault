@@ -213,12 +213,18 @@ class CaptureLevelsTest {
     }
 
     @Test
-    fun `a mute or a hold inside the zero tail explains it, one long before does not`() {
+    fun `the tail check explains with a mute or hold, and refuses to judge on an unknown or missing hold read`() {
         val levels = measure(2, soundThen(zeroSeconds = 40, soundSeconds = 10)) // 50 s call, tail starts at 10 s
         val start = 1_000_000L
-        assertEquals(Verdict.SOUND, CaptureSilence.judge(levels, tailExplained = CaptureSilence.tailExplainedByMuteOrHold(levels, start, start + 30_000L)))
-        assertEquals(Verdict.PART_SILENT, CaptureSilence.judge(levels, tailExplained = CaptureSilence.tailExplainedByMuteOrHold(levels, start, start + 1_000L)))
-        assertEquals(Verdict.PART_SILENT, CaptureSilence.judge(levels, tailExplained = CaptureSilence.tailExplainedByMuteOrHold(levels, start, -1L)))
+        fun check(muted: Long = -1, unknown: Long = -1, ok: Long = -1, supported: Boolean = true) =
+            CaptureSilence.tailCheck(levels, start, muted, unknown, ok, supported)
+        assertEquals(CaptureSilence.TailCheck.EXPLAINED, check(muted = start + 30_000L))
+        assertEquals(CaptureSilence.TailCheck.CLEAR, check(muted = start + 1_000L, ok = start + 30_000L))
+        assertEquals(CaptureSilence.TailCheck.HOLD_UNKNOWN, check(ok = start + 30_000L, unknown = start + 35_000L))
+        assertEquals(CaptureSilence.TailCheck.HOLD_UNKNOWN, check())
+        assertEquals(CaptureSilence.TailCheck.HOLD_UNKNOWN, check(ok = start + 30_000L, supported = false))
+        // An unknown read from long before the tail does not count against it.
+        assertEquals(CaptureSilence.TailCheck.CLEAR, check(unknown = start + 1_000L, ok = start + 30_000L))
     }
 
     @Test

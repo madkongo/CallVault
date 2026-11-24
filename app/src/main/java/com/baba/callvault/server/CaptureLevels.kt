@@ -18,7 +18,12 @@ package com.baba.callvault.server
  *
  * Not thread-safe: the one loop that feeds it owns it.
  */
-class CaptureLevelMeter(private val channels: Int, private val sampleRate: Int) {
+class CaptureLevelMeter(
+    private val channels: Int,
+    private val sampleRate: Int,
+    /** Told the current exact-zero run after every window (see [LiveCaptureZeroRun]); null in tests that do not need it. */
+    private val liveZeroRun: ((Long) -> Unit)? = null,
+) {
 
     private var frames = 0L
     private var peak0 = 0
@@ -79,6 +84,7 @@ class CaptureLevelMeter(private val channels: Int, private val sampleRate: Int) 
         }
         windowFilled = 0
         windowPeak = 0
+        liveZeroRun?.invoke(zeroWindowsNow * WINDOW_MILLIS)
     }
 
     private fun abs(pcm: ByteArray, at: Int): Int {
@@ -175,16 +181,6 @@ object CaptureSilence {
     const val EXCLUDED_SAMPLE_SLACK_MS = 6_000L
 
     /**
-     * True when the user (mute) or the other side (hold) may explain the zero tail: a mute or hold sample at or after the
-     * tail's start. Times are elapsed-realtime ms; [lastExcludedAtMs] < 0 means none was seen.
-     */
-    fun tailExplainedByMuteOrHold(levels: CaptureLevels, callStartElapsedMs: Long, lastExcludedAtMs: Long): Boolean {
-        if (lastExcludedAtMs < 0 || callStartElapsedMs < 0) return false
-        val tailStart = callStartElapsedMs + levels.millis - levels.trailingZeroMs
-        return lastExcludedAtMs >= tailStart - EXCLUDED_SAMPLE_SLACK_MS
-    }
-
-    /**
      * Whether the call had connected by the time its recording began. A carrier recording starts at off-hook, so an
      * outgoing call that only rang out or was rejected holds zeros and must not be called silent. An incoming call is
      * recorded from the answer; an outgoing one only when "record from answer" is on. Unknown direction: not connected.
@@ -195,12 +191,51 @@ object CaptureSilence {
         true -> recordedFromAnswer
     }
 
+    /** What the mute and hold samples say about a zero tail. */
+    enum class TailCheck {
+        /** A mute or a hold fell inside the tail: it is the user's or the other side's. */
+        EXPLAINED,
+
+        /** The hold state could not be read inside the tail (or at all): never called part silent. */
+        HOLD_UNKNOWN,
+
+        /** Every hold read in the tail said "not held" and no mute was seen: a lost capture. */
+        CLEAR,
+    }
+
+    /**
+     * Whether a mute or a hold explains the zero tail. Times are elapsed-realtime ms (-1 = never); [callStartElapsedMs] < 0 is
+     * unknown. The tail counts only if it was positively checked: a successful "not held" read inside it, no unknown read
+     * inside it, and a recorder that reports the zero run at all ([zeroRunSupported]).
+     */
+    fun tailCheck(
+        levels: CaptureLevels,
+        callStartElapsedMs: Long,
+        mutedOrHeldAtMs: Long,
+        holdUnknownAtMs: Long,
+        holdKnownNotHeldAtMs: Long,
+        zeroRunSupported: Boolean = true,
+    ): TailCheck {
+        if (!zeroRunSupported || callStartElapsedMs < 0) return TailCheck.HOLD_UNKNOWN
+        val tailStart = callStartElapsedMs + levels.millis - levels.trailingZeroMs - EXCLUDED_SAMPLE_SLACK_MS
+        return when {
+            mutedOrHeldAtMs >= 0 && mutedOrHeldAtMs >= tailStart -> TailCheck.EXPLAINED
+            holdUnknownAtMs >= 0 && holdUnknownAtMs >= tailStart -> TailCheck.HOLD_UNKNOWN
+            holdKnownNotHeldAtMs < 0 || holdKnownNotHeldAtMs < tailStart -> TailCheck.HOLD_UNKNOWN
+            else -> TailCheck.CLEAR
+        }
+    }
+
+    /** The zero tail is long enough to be called part silent, before any mute or hold is considered. */
+    fun isLongZeroTail(levels: CaptureLevels): Boolean =
+        levels.trailingZeroMs >= maxOf(PART_SILENT_MILLIS, levels.millis * PART_SILENT_SHARE_PERCENT / 100)
+
     /** Silence is only [Verdict.NOTHING_HEARD] on a call that [callConnected]; sound is sound either way. */
     fun judge(levels: CaptureLevels?, callConnected: Boolean = true, tailExplained: Boolean = false): Verdict = when {
         levels == null -> Verdict.UNKNOWN
         levels.millis < MIN_JUDGED_MILLIS -> Verdict.UNKNOWN
         levels.loudest > SILENCE_PEAK ->
-            if (callConnected && !tailExplained && levels.trailingZeroMs >= maxOf(PART_SILENT_MILLIS, levels.millis * PART_SILENT_SHARE_PERCENT / 100)) {
+            if (callConnected && !tailExplained && isLongZeroTail(levels)) {
                 Verdict.PART_SILENT
             } else {
                 Verdict.SOUND

@@ -16,28 +16,54 @@ class MixResultVerdictTest {
     private fun levels(millis: Long, tailZero: Long, recovered: Long = 0L) =
         CaptureLevels(channels = 2, millis = millis, peak0 = 3_000, peak1 = 3_000, trailingZeroMs = tailZero, recoveredZeroMs = recovered)
 
-    private fun mix(l: CaptureLevels, mutedOrHeldAtMs: Long = -1L) =
-        MixResult(appCallMix = false, farHeard = null, levels = l, uptimeAtStartMs = 1_000_000L, mutedOrHeldAtMs = mutedOrHeldAtMs)
+    private val start = 1_000_000L
+
+    private fun mix(l: CaptureLevels, guard: CallGuardSampler.Seen = CallGuardSampler.Seen()) =
+        MixResult(appCallMix = false, farHeard = null, levels = l, uptimeAtStartMs = start, guard = guard)
+
+    /** A 120 s call whose last 60 s are exact zeros, so the tail starts 60 s in. */
+    private val lostTail = levels(120_000L, 60_000L)
 
     @Test
-    fun `a lost capture that never came back is part silent and counts as a failed call`() {
-        val m = mix(levels(120_000L, 60_000L))
+    fun `a lost capture whose tail was positively checked as not held is part silent and counts as failed`() {
+        val m = mix(lostTail, CallGuardSampler.Seen(holdKnownNotHeldAtMs = start + 100_000L))
         assertEquals(CaptureSilence.Verdict.PART_SILENT, m.silence)
         assertTrue(m.healthPartSilent)
-        assertTrue(m.healthHeardAnything == true)
+        assertFalse(m.partSilentNotJudged)
     }
 
     @Test
-    fun `a mute sampled inside the zero tail keeps the call Verified`() {
-        val m = mix(levels(120_000L, 60_000L), mutedOrHeldAtMs = 1_000_000L + 100_000L)
+    fun `a mute or hold sampled inside the zero tail keeps the call Verified`() {
+        val m = mix(lostTail, CallGuardSampler.Seen(mutedOrHeldAtMs = start + 100_000L, holdKnownNotHeldAtMs = start + 90_000L))
         assertEquals(CaptureSilence.Verdict.SOUND, m.silence)
         assertFalse(m.healthPartSilent)
     }
 
     @Test
     fun `a mute long before the tail does not excuse it`() {
-        val m = mix(levels(120_000L, 60_000L), mutedOrHeldAtMs = 1_000_000L + 5_000L)
+        val m = mix(lostTail, CallGuardSampler.Seen(mutedOrHeldAtMs = start + 5_000L, holdKnownNotHeldAtMs = start + 100_000L))
         assertEquals(CaptureSilence.Verdict.PART_SILENT, m.silence)
+    }
+
+    @Test
+    fun `an unreadable hold sample inside the tail means no verdict, and says so`() {
+        val m = mix(lostTail, CallGuardSampler.Seen(holdUnknownAtMs = start + 100_000L, holdKnownNotHeldAtMs = start + 90_000L))
+        assertEquals(CaptureSilence.Verdict.SOUND, m.silence)
+        assertTrue(m.partSilentNotJudged)
+    }
+
+    @Test
+    fun `a tail with no successful hold read at all is not judged either`() {
+        val m = mix(lostTail)
+        assertEquals(CaptureSilence.Verdict.SOUND, m.silence)
+        assertTrue(m.partSilentNotJudged)
+    }
+
+    @Test
+    fun `a recorder that cannot report the zero run never gets a part silent verdict`() {
+        val m = mix(lostTail, CallGuardSampler.Seen(holdKnownNotHeldAtMs = start + 100_000L, zeroRunUnsupported = true))
+        assertEquals(CaptureSilence.Verdict.SOUND, m.silence)
+        assertTrue(m.partSilentNotJudged)
     }
 
     @Test

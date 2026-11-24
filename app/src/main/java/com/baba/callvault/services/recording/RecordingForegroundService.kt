@@ -113,8 +113,6 @@ class RecordingForegroundService : Service() {
         /** How far into a call the one read of "who else is recording" is made (BabApps #410): after our own capture has registered. */
         private const val OTHER_RECORDERS_SAMPLE_SECOND = 6
 
-        /** The hold state is asked of the shell this often (every read forks `dumpsys`); a hold lasts far longer. */
-        private const val HOLD_SAMPLE_EVERY_SECONDS = 4
         private const val TAG = "CV:RecordingForegroundService"
 
         // -- Intent action for controlling and initializing the service lifecycle. --
@@ -280,8 +278,8 @@ class RecordingForegroundService : Service() {
         val firstCallSinceBoot: Boolean? = null,
         val uptimeAtStartMs: Long = -1L,
         val micBlocked: Boolean = false,
-        /** Elapsed-realtime ms of the last sample that found the mic muted or the call on hold; -1 when none did. */
-        val mutedOrHeldAtMs: Long = -1L,
+        /** What the once-a-second mute and (only during a long zero run) hold sampling has seen (BabApps #416). */
+        val guard: CallGuardSampler.Seen = CallGuardSampler.Seen(),
     )
 
     private val callEvidence = java.util.concurrent.atomic.AtomicReference(CallEvidence())
@@ -784,10 +782,22 @@ class RecordingForegroundService : Service() {
         publish { it.copy(firstCallSinceBoot = first) }
         val audio = applicationContext.getSystemService(android.media.AudioManager::class.java)
         var second = 0
+        val sampler = CallGuardSampler(
+            readZeroRunMs = LiveZeroRunSource::read,
+            isMuted = { audio?.isMicrophoneMute == true },
+            readHold = CallHoldProbe::isHeld,
+            nowMs = android.os.SystemClock::elapsedRealtime,
+        )
+        var lastSeen = CallGuardSampler.Seen()
         while (callSerial.get() == serial && currentState is RecordingServiceState.Active && !stopRequested) {
-            val muted = runCatching { audio?.isMicrophoneMute }.getOrNull() == true
-            val held = if (second % HOLD_SAMPLE_EVERY_SECONDS == 0) runCatching { CallHoldProbe.isHeld() }.getOrNull() == true else false
-            if (muted || held) publish { it.copy(mutedOrHeldAtMs = android.os.SystemClock.elapsedRealtime()) }
+            val seen = sampler.tick()
+            if (seen != lastSeen) {
+                if (seen.zeroRunUnsupported && !lastSeen.zeroRunUnsupported) {
+                    CallEndLog.record(applicationContext, "capture zero run not readable (the recorder predates it): no hold probing, and this call will not be judged part silent")
+                }
+                lastSeen = seen
+                publish { it.copy(guard = seen) }
+            }
             if (second == OTHER_RECORDERS_SAMPLE_SECOND) {
                 readMic("call, 6 s in")
                 val outcome = runCatching { OtherRecorders.read(applicationContext, startedWallMs, System.currentTimeMillis()) }
@@ -1047,7 +1057,7 @@ class RecordingForegroundService : Service() {
         val evidence = callEvidence.get() // ONE snapshot: every field below belongs to the same call
         val mix = MixResult(appCallMix, farHeard, levels, connected, route = callRoute, micBlocked = evidence.micBlocked,
             otherRecorders = evidence.otherRecorders, firstCallSinceBoot = evidence.firstCallSinceBoot,
-            uptimeAtStartMs = evidence.uptimeAtStartMs, mutedOrHeldAtMs = evidence.mutedOrHeldAtMs, selfManagedStart = selfManagedStart, startedAtMs = startedAt?.time,
+            uptimeAtStartMs = evidence.uptimeAtStartMs, guard = evidence.guard, selfManagedStart = selfManagedStart, startedAtMs = startedAt?.time,
             daemonLoss = daemonLossNotified, callAtMs = captureStartedWallMs.takeIf { it > 0L },
             neverStarted = captureNeverStartedNotified,
             capturedMs = android.os.SystemClock.elapsedRealtime() - captureStartedAt)
@@ -1607,6 +1617,9 @@ class RecordingForegroundService : Service() {
                 } else "") +
                 (if (verdict == CaptureSilence.Verdict.PART_SILENT) " (the call went to exact zeros for its last ${levels.trailingZeroMs} ms and never came back; no mute or hold seen in that stretch)" else ""),
         )
+        if (mix.partSilentNotJudged) {
+            CallEndLog.record(applicationContext, "part silent not judged: hold state unknown (the call ended in ${levels.trailingZeroMs} ms of exact zeros, ${if (mix.guard.zeroRunUnsupported) "the recorder cannot report the zero run" else "no successful hold read covered it"})")
+        }
         if (mix.lost(daemonLossNotified)) return
         when (verdict) {
             CaptureSilence.Verdict.NOTHING_HEARD -> notificationHelper.showErrorNotification(getString(mix.noSoundCause.noticeRes))
@@ -1813,7 +1826,7 @@ internal data class MixResult(
     val firstCallSinceBoot: Boolean? = null,
     val uptimeAtStartMs: Long = -1L,
     /** The last time the mic was muted or the call on hold (elapsed-realtime ms; -1 none): such a quiet stretch is the user's or the other side's. */
-    val mutedOrHeldAtMs: Long = -1L,
+    val guard: CallGuardSampler.Seen = CallGuardSampler.Seen(),
     /** Started for a call named self-managed (Meet, Slack) with app-call recording off (audit #9). */
     val selfManagedStart: Boolean = false,
     /** When the recording started (epoch ms), to match the call log; null when unknown. */
@@ -1831,10 +1844,23 @@ internal data class MixResult(
     /** Only the app-call capture can tell whether the far side was heard; unknown counts as not. */
     val healthFarHeard: Boolean? get() = if (appCallMix) farHeard ?: false else null
 
+    /** What the mute and hold samples say about the call's zero tail; unknown unless it was positively checked. */
+    val tailCheck: CaptureSilence.TailCheck
+        get() = levels?.let {
+            CaptureSilence.tailCheck(
+                it, uptimeAtStartMs, guard.mutedOrHeldAtMs, guard.holdUnknownAtMs, guard.holdKnownNotHeldAtMs, !guard.zeroRunUnsupported,
+            )
+        } ?: CaptureSilence.TailCheck.HOLD_UNKNOWN
+
+    /** The tail was long enough to be part silent but its hold state is unknown, so no verdict was issued (BabApps #416). */
+    val partSilentNotJudged: Boolean
+        get() = !appCallMix && levels != null && callConnected && levels.loudest > CaptureSilence.SILENCE_PEAK &&
+            CaptureSilence.isLongZeroTail(levels) && tailCheck == CaptureSilence.TailCheck.HOLD_UNKNOWN
+
     /** Review N28: what the carrier capture's own loudness check made of the call. */
     val silence: CaptureSilence.Verdict get() = if (appCallMix) CaptureSilence.Verdict.UNKNOWN else CaptureSilence.judge(
         levels, callConnected,
-        tailExplained = levels?.let { CaptureSilence.tailExplainedByMuteOrHold(it, uptimeAtStartMs, mutedOrHeldAtMs) } == true,
+        tailExplained = tailCheck != CaptureSilence.TailCheck.CLEAR,
     )
 
     /** True when sound was heard but a stretch of 30 s or more after it was silent (BabApps #416). */

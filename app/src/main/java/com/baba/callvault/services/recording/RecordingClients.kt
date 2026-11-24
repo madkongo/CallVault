@@ -61,7 +61,7 @@ object RecordingClients {
         }
         return byRiid.values
             .filter { it.src != SRC_HOTWORD }
-                        .filter { it.startedInWindow || (it.live && it.src in CALL_SOURCES) }
+            .filter { it.startedInWindow || (it.live && it.src in CALL_SOURCES) }
             .map { it.pack }.distinct().sorted().take(MAX_NAMES)
     }
 

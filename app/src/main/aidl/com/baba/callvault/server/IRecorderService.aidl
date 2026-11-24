@@ -418,4 +418,12 @@ interface IRecorderService {
      * transaction codes are positional. A daemon from an older APK lacks it; the app then leaves the setting alone.
      */
     String allowBatteryUse();
+
+    /**
+     * The direct capture's CURRENT run of exact digital zeros in ms (after the first sound), or -1 when no capture is
+     * running (BabApps #416). Read once a second during a carrier call so the app asks for the call-hold state only while
+     * the capture is zero for a while. Present in both recorder hosts, as RecorderServiceImpl is shared. Appended last:
+     * transaction codes are positional. A daemon from an older APK lacks it; the app then never judges a call part silent.
+     */
+    long liveZeroRunMs();
 }
