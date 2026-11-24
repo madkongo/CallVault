@@ -498,7 +498,12 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun diagnosticDump(key: String?, arg: String?): String? {
         if (key == null) return null
         if (key == RecorderBusy.DUMP_KEY) return busyReason().orEmpty()
-        if (key == DebugLeakDump.KEY) return DebugLeakDump.handle(key, com.baba.callvault.BuildConfig.DEBUG, ::leakCaptureForTest)
+        if (key == HeldCapturesFact.DUMP_KEY) {
+            return HeldCapturesFact(StrayCaptureRegistry.shared.liveSessionIds().size, HandoffSource.isHolding(), CaptureAudit.liveCount()).encode()
+        }
+        if (key == DebugLeakDump.KEY || key == DebugLeakDump.KEY_STOPPED) {
+            return DebugLeakDump.handle(key, com.baba.callvault.BuildConfig.DEBUG) { stopOp -> leakCaptureForTest(stopOp) }
+        }
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
         if (key == CALL_EPISODES_DUMP_KEY) return AppStartBinderSender.callEpisodesFact()
         if (key == CALL_EPISODES_DETAIL_DUMP_KEY) return AppStartBinderSender.callEpisodeDetailFact()
@@ -506,7 +511,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     }
 
     /** Debug builds only ([DebugLeakDump]): a started microphone capture that is never released, as the stuck-mic fault leaves one. */
-    private fun leakCaptureForTest(): String {
+    private fun leakCaptureForTest(stopOp: Boolean): String {
         val rate = 16_000
         val minBuf = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT)
         val record = HostAudioRecord.open(
@@ -514,7 +519,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, minBuf * 2,
         ) ?: error("could not open a record")
         HostAudioRecord.start("debug leak", record)
-        return "leaked session=${record.audioSessionId} recordingState=${record.recordingState} pid=${android.os.Process.myPid()}"
+        // The stopped variant is the BabApps #414 shape: the op ends, the record stays registered and is never released.
+        if (stopOp) record.stop()
+        return "leaked session=${record.audioSessionId} recordingState=${record.recordingState} stopped=$stopOp pid=${android.os.Process.myPid()}"
     }
 
     /** Why this recorder must not be ended or have its captures released now, or null ([RecorderBusy]). */
@@ -557,6 +564,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             readConfigs = reader::activeRecordings,
             releaseHandoff = HandoffSource::releaseHeldDescribed,
             gate = { block -> synchronized(captureGate) { block() } },
+            handoffGeneration = HandoffSource::generation,
         )
         AppLogger.i(TAG, "releaseStrayCaptures: ${report.describe()}")
         return report.encode()

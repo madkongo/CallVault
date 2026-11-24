@@ -90,4 +90,12 @@ class MicHealProblemTest {
         assertEquals(Shown.OWN_CAPTURE, MicHealProblem.shown(s))
         assertFalse(MicHealProblem.notifies(s))
     }
+
+    @Test
+    fun a_stray_failure_changes_nothing_the_user_sees_and_keeps_what_was_stored() {
+        val held = MicHealProblem.State(MicOpHealPolicy.FailureKind.OTHER_SHELL_PROCESS, 1)
+        assertEquals(held, MicHealProblem.next(held, MicOpHealPolicy.FailureKind.STRAYS_REMAIN))
+        assertEquals(null, MicHealProblem.shown(MicHealProblem.State(MicOpHealPolicy.FailureKind.STRAYS_REMAIN, 1)))
+        assertEquals(false, MicHealProblem.notifies(MicHealProblem.State(MicOpHealPolicy.FailureKind.STRAYS_REMAIN, 1)))
+    }
 }

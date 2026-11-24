@@ -32,4 +32,15 @@ class DebugLeakDumpTest {
         val out = DebugLeakDump.handle(DebugLeakDump.KEY, isDebugBuild = true) { error("no mic") }
         assertEquals(true, out!!.startsWith("leak failed"))
     }
+
+    @Test
+    fun the_stopped_variant_asks_the_leak_to_stop_its_op_and_only_in_a_debug_build() {
+        var asked: Boolean? = null
+        assertNull(DebugLeakDump.handle(DebugLeakDump.KEY_STOPPED, isDebugBuild = false) { asked = it; "leaked" })
+        assertNull(asked)
+        assertEquals("leaked", DebugLeakDump.handle(DebugLeakDump.KEY_STOPPED, isDebugBuild = true) { asked = it; "leaked" })
+        assertEquals(true, asked)
+        DebugLeakDump.handle(DebugLeakDump.KEY, isDebugBuild = true) { asked = it; "leaked" }
+        assertEquals(false, asked)
+    }
 }

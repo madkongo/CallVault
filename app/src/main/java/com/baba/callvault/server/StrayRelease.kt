@@ -24,16 +24,18 @@ internal object StrayRelease {
         readConfigs: () -> List<RecordingConfigFact>?,
         releaseHandoff: () -> String? = { null },
         gate: ((() -> Unit) -> Unit) = { it() },
+        handoffGeneration: () -> Long = { 0L },
     ): StrayReleaseReport {
         // The gate (shared with the start paths) is held only for the two checks and the release itself, which are local and
         // fast. The audio-service reads and the scrcpy kill (up to 2 s per child) run outside it, so a call's handoff start
         // never waits behind them.
         var refused: String? = null
         var chosen: List<CaptureHandle> = emptyList()
+        var seenHandoff = 0L
         gate {
             refused = busyReason()
             // What may be released is decided here, once: a capture opened later (a call starting) is never in it.
-            if (refused == null) chosen = registry.snapshot()
+            if (refused == null) { chosen = registry.snapshot(); seenHandoff = handoffGeneration() }
         }
         refused?.let { return StrayReleaseReport(hostUid, hostPid, it, emptySet(), emptyList(), 0, null, null) }
         val own = chosen.map { it.sessionId }.toSet()
@@ -44,6 +46,9 @@ internal object StrayRelease {
         gate {
             // Asked again right before touching anything: the read above takes a binder round trip.
             refused = busyReason()
+            // startHandoff never sets "recording": a handoff delivered since the snapshot is a call's own capture, and the held
+            // record below would be IT. Refuse everything, as for a running recording.
+            if (refused == null && handoffGeneration() != seenHandoff) refused = "a recording is running (a handoff started after the check)"
             if (refused == null) {
                 released = registry.release(chosen)
                 // The daemon's held handoff record: with no recording running it is a leak (or an arm-ahead probe), and

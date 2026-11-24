@@ -132,6 +132,7 @@ object HandoffSource {
             }
         } else AppLogger.i(T, "deliver: handing the track over STOPPED — the app will start it (Track A)")
         heldRecord = record
+        generation++
         heldSinceMs = android.os.SystemClock.elapsedRealtime()
         heldAuditId = CaptureAudit.opened("handoff held record (source=$sourceCliKey, ch=$channelCount, rate=$rate)")
 
@@ -173,6 +174,15 @@ object HandoffSource {
         AppLogger.i(T, "deliver: BinderDelivery.deliverHandoffToApp ok=$ok")
         ok
     }.onFailure { AppLogger.e(T, "deliverToApp failed: ${it.message}", it) }.getOrDefault(false)
+
+    /**
+     * Counts every record taken as held, written only under the recorder's capture gate (where a delivery runs). The stray release
+     * compares it between its two checks: a delivery in between is a new call's capture, which must not be released.
+     */
+    @Volatile var generation: Long = 0L
+        private set
+
+    internal fun setHeldRecordForTest(record: AudioRecord?) { heldRecord = record }
 
     /** True while the daemon holds a handoff record (a call's capture, or one armed ahead of it). */
     fun isHolding(): Boolean = heldRecord != null

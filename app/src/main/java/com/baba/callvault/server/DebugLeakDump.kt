@@ -17,8 +17,11 @@ package com.baba.callvault.server
 internal object DebugLeakDump {
     const val KEY = "debug_leak_capture"
 
-    fun handle(key: String, isDebugBuild: Boolean, leak: () -> String): String? {
-        if (!isDebugBuild || key != KEY) return null
-        return runCatching(leak).getOrElse { "leak failed: ${it.javaClass.simpleName}: ${it.message}" }
+    /** Like [KEY], but the capture is stopped afterwards: registered and not released, with its microphone op NOT running (BabApps #414). */
+    const val KEY_STOPPED = "debug_leak_capture_stopped"
+
+    fun handle(key: String, isDebugBuild: Boolean, leak: (stopOp: Boolean) -> String): String? {
+        if (!isDebugBuild || (key != KEY && key != KEY_STOPPED)) return null
+        return runCatching { leak(key == KEY_STOPPED) }.getOrElse { "leak failed: ${it.javaClass.simpleName}: ${it.message}" }
     }
 }

@@ -28,6 +28,7 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="com.baba.callvault.debug.LEAK_CAPTURE" />
+                <action android:name="com.baba.callvault.debug.LEAK_CAPTURE_STOPPED" />
                 <action android:name="com.baba.callvault.debug.RUN_HEAL" />
                 <action android:name="com.baba.callvault.debug.FORCE_RESPAWN" />
                 <action android:name="com.baba.callvault.debug.FORCE_RESPAWN_ARM_FIRST" />

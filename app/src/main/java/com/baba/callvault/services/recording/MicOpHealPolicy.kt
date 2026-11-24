@@ -40,6 +40,13 @@ object MicOpHealPolicy {
         /** Healed recently; see [COOLDOWN_MS]. */
         COOLING_DOWN,
 
+        /**
+         * No microphone op is running, but a capture is still registered with the recorder (or its handoff record is held), or
+         * the app still holds a handoff proxy, and nothing is recording. The op was stopped and the record never released: other
+         * apps record silence until it is. Only the in-place release runs (BabApps #414); nothing is ended unless it fails.
+         */
+        RELEASE_STRAY,
+
     }
 
     /** The things the heal can do, in the order [nextStep] tries them. */
@@ -81,7 +88,7 @@ object MicOpHealPolicy {
     }
 
     /** Why the heal stopped without clearing the indicator; each has its own message ([userMessage]). */
-    enum class FailureKind { OTHER_SHELL_PROCESS, SUCCESSOR_DID_NOT_START, SHIZUKU_NOT_RUNNING, STILL_HELD_AFTER_REPLACE, MIC_OP_UNREADABLE, RECORDER_BUSY, RESPAWN_BACKING_OFF, OLD_RECORDER, OWN_CAPTURE_RUNNING }
+    enum class FailureKind { OTHER_SHELL_PROCESS, SUCCESSOR_DID_NOT_START, SHIZUKU_NOT_RUNNING, STILL_HELD_AFTER_REPLACE, MIC_OP_UNREADABLE, RECORDER_BUSY, RESPAWN_BACKING_OFF, OLD_RECORDER, OWN_CAPTURE_RUNNING, STRAYS_REMAIN }
 
     /** The sentence for the user (and the always-on log) naming the cause. [detail] is a pid list or a reason. */
     fun userMessage(kind: FailureKind, detail: String): String = when (kind) {
@@ -99,6 +106,8 @@ object MicOpHealPolicy {
             "The microphone indicator is still on and CallVault's recorder is from an older build that cannot restart itself ($detail). The app replaces it the next time it restarts the recorder."
         FailureKind.RESPAWN_BACKING_OFF ->
             "The microphone indicator is still on; CallVault's recorder already tried to restart itself recently and waits before trying again ($detail)."
+        FailureKind.STRAYS_REMAIN ->
+            "CallVault could not release a leftover microphone capture ($detail). Nothing was restarted, because no microphone indicator is on; the check repeats."
         FailureKind.RECORDER_BUSY ->
             "The microphone indicator is still on, but CallVault's recorder is busy ($detail), so it was left alone. The check repeats."
         FailureKind.MIC_OP_UNREADABLE ->
@@ -113,6 +122,9 @@ object MicOpHealPolicy {
         kind != FailureKind.OTHER_SHELL_PROCESS && kind != FailureKind.STILL_HELD_AFTER_REPLACE &&
             kind != FailureKind.RESPAWN_BACKING_OFF && kind != FailureKind.OLD_RECORDER
 
+    /** The least time between two trigger-driven re-runs of a check that failed on a leftover capture ([FailureKind.STRAYS_REMAIN]). */
+    const val STRAY_RERUN_FLOOR_MS: Long = 15 * 60_000L
+
     /** Which events re-run a pending check. */
     enum class Trigger { WIFI_JOINED, WIRELESS_DEBUGGING_ON, SCREEN_ON }
 
@@ -120,24 +132,46 @@ object MicOpHealPolicy {
     class Pending {
         @Volatile private var what: String? = null
 
-        fun set(what: String) { this.what = what }
+        /** When a leftover-capture check last failed; null for any other pending check. See [STRAY_RERUN_FLOOR_MS]. */
+        @Volatile private var strayAtMs: Long? = null
 
-        fun clear() { what = null }
+        fun set(what: String, strayAtMs: Long? = null) { this.what = what; this.strayAtMs = strayAtMs }
+
+        fun clear() { what = null; strayAtMs = null }
 
         val isPending: Boolean get() = what != null
 
         /** Takes the pending check for a re-run, or null when none is waiting. Taking it clears it; the re-run sets it again if still refused. */
         @Synchronized
-        fun take(): String? = what.also { what = null }
+        fun take(nowMs: Long = Long.MAX_VALUE): String? {
+            val waiting = what ?: return null
+            // A leftover capture that could not be released is looked at again from a trigger at most every 15 min (a call end
+            // always re-runs it, not through here), so a screen that keeps coming on does not retry it each time.
+            strayAtMs?.let { if (nowMs - it < STRAY_RERUN_FLOOR_MS) return null }
+            what = null; strayAtMs = null
+            return waiting
+        }
     }
 
+    /**
+     * [shellMicOpsHeld] is the running RECORD_AUDIO ops of the recorder's uid. [strayCapturesHeld] and [appProxyHeld] are the
+     * other ways a capture stays held (BabApps #414): the recorder's own registry and held handoff record, and the app's
+     * handoff proxy. With no op, any of them means a leak that the in-place release can free ([Decision.RELEASE_STRAY]); the
+     * replacement cooldown does not apply to it, since releasing ends nothing.
+     */
     fun decide(
         shellMicOpsHeld: Int,
         callOrRecordingActive: Boolean,
         lastHealAtMs: Long?,
         nowMs: Long,
+        strayCapturesHeld: Int = 0,
+        appProxyHeld: Boolean = false,
     ): Decision = when {
-        shellMicOpsHeld <= 0 -> Decision.NOTHING_HELD
+        shellMicOpsHeld <= 0 -> when {
+            strayCapturesHeld <= 0 && !appProxyHeld -> Decision.NOTHING_HELD
+            callOrRecordingActive -> Decision.CALL_ACTIVE
+            else -> Decision.RELEASE_STRAY
+        }
         callOrRecordingActive -> Decision.CALL_ACTIVE
         lastHealAtMs != null && nowMs - lastHealAtMs < COOLDOWN_MS -> Decision.COOLING_DOWN
         else -> Decision.HEAL
