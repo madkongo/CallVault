@@ -29,8 +29,10 @@ class AdbSettingsWriteRouterTest {
         var recorder: RecorderWriteAnswer = RecorderWriteAnswer.UNAVAILABLE,
         var appShell: Boolean = false,
         var appPut: () -> Unit = {},
+        var current: Int? = null,
     ) : SettingWriteRoutes {
         val calls = mutableListOf<String>()
+        override fun trustedCurrentValue(key: String): Int? = current
         override fun viaRecorder(key: String, value: String): RecorderWriteAnswer { calls += "recorder:$key=$value"; return recorder }
         override fun viaAppShell(key: String, value: String): Boolean { calls += "shell:$key=$value"; return appShell }
         override fun viaAppPut(key: String, value: String) { calls += "put:$key=$value"; appPut() }
@@ -272,5 +274,58 @@ class AdbSettingsWriteRouterTest {
             assertEquals(WriteOutcome.REFUSED_CALL, r.outcome)
             assertTrue(routes.calls.isEmpty())
         }
+    }
+
+    // BabApps #411 (G11): a write of the value a switch already holds restarts adbd on Samsung.
+
+    @Test
+    fun `adb_enabled already 1 is not written again by any route`() {
+        val routes = FakeRoutes(recorder = RecorderWriteAnswer.OK, current = 1)
+        val r = write(routes, key = "adb_enabled", value = "1")
+        assertEquals(WriteOutcome.ALREADY_SET, r.outcome)
+        assertFalse("not a write we made", r.written)
+        assertTrue(r.alreadySet)
+        assertTrue(routes.calls.isEmpty())
+    }
+
+    @Test
+    fun `adb_wifi_enabled already 0 is not written again, also by the app-only and restore plans`() {
+        for (plan in listOf(WritePlan.SHELL_FIRST, WritePlan.APP_FIRST_TO_LEARN, WritePlan.APP_ONLY)) {
+            val routes = FakeRoutes(current = 0)
+            assertEquals(plan.name, WriteOutcome.ALREADY_SET, write(routes, plan = plan, value = "0").outcome)
+            assertTrue(plan.name, routes.calls.isEmpty())
+        }
+        val restore = FakeRoutes(current = 1)
+        val r = AdbSettingsWriteRouter.write("adb_wifi_enabled", "1", WritePlan.RESTORE_OWN_OFF, restore, FakeLatch(AppWriteState.WORKS), { false }, ownOffPending = true)
+        assertEquals(WriteOutcome.ALREADY_SET, r.outcome)
+        assertTrue(restore.calls.isEmpty())
+    }
+
+    @Test
+    fun `a value that differs, or cannot be read, is written as asked`() {
+        val differs = FakeRoutes(recorder = RecorderWriteAnswer.OK, current = 0)
+        assertTrue(write(differs, key = "adb_enabled", value = "1").written)
+        val unreadable = FakeRoutes(recorder = RecorderWriteAnswer.OK, current = null)
+        assertTrue("an unreadable value never suppresses a write the user asked for", write(unreadable, key = "adb_enabled", value = "1").written)
+    }
+
+    @Test
+    fun `a call still refuses before the value is looked at`() {
+        val routes = FakeRoutes(current = 1)
+        assertEquals(WriteOutcome.REFUSED_CALL, write(routes, call = { true }, value = "1").outcome)
+    }
+
+    @Test
+    fun `the recorder's own already answer is not a write`() {
+        val routes = FakeRoutes(recorder = RecorderWriteAnswer.ALREADY)
+        val r = write(routes, key = "adb_enabled", value = "1")
+        assertEquals(WriteOutcome.ALREADY_SET, r.outcome)
+        assertEquals(listOf("recorder:adb_enabled=1"), routes.calls)
+    }
+
+    @Test
+    fun `other keys are never guarded`() {
+        val routes = FakeRoutes(recorder = RecorderWriteAnswer.OK, current = 1)
+        assertTrue(write(routes, key = "adb_allowed_connection_time", value = "1").written)
     }
 }

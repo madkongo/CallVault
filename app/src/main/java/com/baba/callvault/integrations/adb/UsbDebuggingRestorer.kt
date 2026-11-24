@@ -75,7 +75,7 @@ object UsbDebuggingRestorer {
             )
         }
         val write = AdbSettingsWriter.write(context, AdbSettingsWriter.USB, "1")
-        val wrote = write.written
+        val wrote = write.written || write.alreadySet // already on: nothing to write
         if (!wrote) AppLogger.w(TAG, "Could not write adb_enabled: ${write.outcome} (${write.trail})")
 
         val deadline = System.currentTimeMillis() + CONFIRM_WAIT_MS

@@ -270,6 +270,7 @@ class A17WriteBlockWiringTest {
     @Test
     fun `the USB-debugging restorer writes through the recorder`() {
         recorderUp()
+        Settings.Global.putInt(cr, "adb_enabled", 0) // it is off: only then is there something to write (BabApps #411)
         UsbDebuggingRestorer.turnOn(context, why = "test")
         assertEquals(listOf("adb_enabled" to "1"), recorderWrites)
     }
@@ -391,6 +392,7 @@ class A17WriteBlockWiringTest {
         ShutdownWdHook.run(context)
         assertNull(ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })) // same boot: nothing to say yet
         Settings.Global.putInt(cr, "boot_count", 6)
+        WirelessDebuggingReading.onWatchersRegistered(context) // the record is kept until the watch has started (BabApps #408)
         val line = ShutdownWdHook.reportAfterBoot(context, readWd = { 0 })
         assertNotNull(line)
         assertTrue(events(), events().contains("after the reboot") && events().contains("now=0"))
@@ -477,8 +479,8 @@ class A17WriteBlockWiringTest {
     @Test
     fun `a recorder that answered failed but whose shell read shows the setting changed is a success`() {
         recorderUp()
-        recorderAnswer = "failed: exit 1: reply lost"
-        Settings.Global.putInt(cr, "adb_enabled", 0) // what the shell sees: it did change
+        // The write happens, the reply is lost: what the shell then sees is that it did change.
+        every { recorder.setDebuggingSetting(any(), any()) } answers { Settings.Global.putInt(cr, "adb_enabled", 0); "failed: exit 1: reply lost" }
         assertTrue(AdbSettingsWriter.writeUsbDebugging(context, turnOn = false).written)
     }
 
@@ -650,6 +652,7 @@ class A17WriteBlockWiringTest {
     @Test
     fun `two writes at once both reach the recorder and neither falls through to a refusal`() {
         recorderUp()
+        Settings.Global.putInt(cr, "adb_enabled", 0) // both are off, so both writes are needed
         every { recorder.setDebuggingSetting(any(), any()) } answers {
             Thread.sleep(300); recorderWrites += firstArg<String>() to secondArg<String>(); "ok"
         }

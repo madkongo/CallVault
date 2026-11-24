@@ -33,6 +33,9 @@ enum class RecorderWriteAnswer {
     REFUSED,
     FAILED,
 
+    /** The setting already holds the value: the recorder wrote nothing (a rewrite restarts adbd on Samsung, BabApps #411). */
+    ALREADY,
+
     /** No recorder, a dead one, or one from an older APK that does not know the call. */
     UNAVAILABLE;
 
@@ -40,6 +43,7 @@ enum class RecorderWriteAnswer {
         fun parse(answer: String?): RecorderWriteAnswer = when {
             answer == null -> UNAVAILABLE
             answer == DebuggingSettingWrite.OK || answer.startsWith("${DebuggingSettingWrite.OK}:") -> OK
+            answer.startsWith(DebuggingSettingWrite.ALREADY) -> ALREADY
             answer.startsWith(DebuggingSettingWrite.REFUSED_CALL_PREFIX) -> REFUSED_CALL
             answer.startsWith(DebuggingSettingWrite.REFUSED) -> REFUSED
             answer.startsWith(DebuggingSettingWrite.FAILED) -> FAILED
@@ -61,6 +65,12 @@ enum class WriteOutcome {
     /** The only way left was the app's own write, and this build refuses it. Nothing was written. */
     BLOCKED,
     FAILED,
+
+    /**
+     * The setting already held the value, so nothing was written (BabApps #411: on Samsung, writing `adb_enabled=1` over 1
+     * restarts adbd and kills our recorder). The state is as wanted, but it is NOT a switch we turned: no ownership is claimed.
+     */
+    ALREADY_SET,
 }
 
 /**
@@ -81,6 +91,9 @@ enum class WritePlan { SHELL_FIRST, APP_FIRST_TO_LEARN, APP_ONLY, RESTORE_OWN_OF
 
 data class SettingWriteResult(val outcome: WriteOutcome, val route: WriteRoute?, val trail: String, val ambiguous: Boolean = false) {
     val written: Boolean get() = outcome == WriteOutcome.WRITTEN
+
+    /** Nothing was written because the setting already held the value; the switch is as wanted but not ours. */
+    val alreadySet: Boolean get() = outcome == WriteOutcome.ALREADY_SET
 }
 
 /** What is remembered about whether the app's own write works on this build. */
@@ -99,6 +112,12 @@ interface SettingWriteRoutes {
 
     /** The app's own `Settings.Global.put*`; throws what Android throws. */
     fun viaAppPut(key: String, value: String)
+
+    /**
+     * What [key] holds right now, only when that read can be trusted (the shell's read, or an app read of 1, which is never
+     * redacted); null when it cannot be known. An unreadable value never suppresses a write.
+     */
+    fun trustedCurrentValue(key: String): Int? = null
 }
 
 /**
@@ -129,10 +148,12 @@ object AdbSettingsWriteRouter {
             }
             // The call bypass is for the toggle finishing its own action; a later recovery waits for the call to end.
             if (!ownOffInFlight && callInProgress()) return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, "a call is in progress")
+            alreadyAtValue(key, value, routes)?.let { return it }
             return appOnly(key, value, latch.state(), routes, latch, StringBuilder())
         }
         // Re-asked right before acting, never trusted from earlier.
         if (callInProgress()) return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, "a call is in progress")
+        alreadyAtValue(key, value, routes)?.let { return it }
         val state = latch.state()
         val trail = StringBuilder()
         if (plan == WritePlan.APP_ONLY) return appOnly(key, value, state, routes, latch, trail)
@@ -143,6 +164,7 @@ object AdbSettingsWriteRouter {
         when (val answer = routes.viaRecorder(key, value)) {
             RecorderWriteAnswer.OK -> return SettingWriteResult(WriteOutcome.WRITTEN, WriteRoute.RECORDER, "recorder wrote it")
             RecorderWriteAnswer.REFUSED_CALL -> return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, "the recorder says a recording is running")
+            RecorderWriteAnswer.ALREADY -> return SettingWriteResult(WriteOutcome.ALREADY_SET, WriteRoute.RECORDER, "the recorder found $key already $value; nothing written")
             else -> trail.append("recorder: ").append(answer.name.lowercase()).append("; ")
         }
         // A call may have started while the earlier route ran: asked again before each fallback.
@@ -156,6 +178,17 @@ object AdbSettingsWriteRouter {
         }
         if (callInProgress()) return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, trail.append("a call started meanwhile").toString())
         return appPut(key, value, routes, latch, trail)
+    }
+
+    /** The two keys whose rewrite to the same value restarts adbd on Samsung (BabApps #411): never written over themselves. */
+    private val GUARDED_KEYS = setOf("adb_wifi_enabled", "adb_enabled")
+
+    /** Read before write: a result when [key] already holds [value] (by a trustworthy read), null when the write is to be made. */
+    private fun alreadyAtValue(key: String, value: String, routes: SettingWriteRoutes): SettingWriteResult? {
+        if (key !in GUARDED_KEYS || (value != "0" && value != "1")) return null
+        val now = routes.trustedCurrentValue(key) ?: return null
+        if (now.toString() != value) return null
+        return SettingWriteResult(WriteOutcome.ALREADY_SET, null, "$key already reads $value; nothing written")
     }
 
     /** Only these two keys say whether the app can switch the debugging transports; another key working proves nothing about them. */

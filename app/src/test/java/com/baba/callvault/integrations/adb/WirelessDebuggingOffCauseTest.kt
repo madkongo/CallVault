@@ -152,4 +152,15 @@ class WirelessDebuggingOffCauseTest {
         assertTrue(!cycle.contains("setWirelessDebuggingTurnedOffByUser(true)"))
         assertTrue(!helper.contains("setWirelessDebuggingTurnedOffByUser(true)"))
     }
+
+    @Test
+    fun `off while the phone shuts down is Android's, a proof for the restore rules, and our own off still wins`() {
+        val shutdown = WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED, duringShutdown = true)
+        assertEquals(WirelessDebuggingOffCause.ANDROID_SHUTDOWN, shutdown)
+        assertTrue(WirelessDebuggingReading.isProofOfNonUserOff(shutdown))
+        assertEquals(
+            WirelessDebuggingOffCause.OURS,
+            WirelessDebuggingOffCause.of(weJustTurnedItOff = true, weJustTurnedItOn = false, wifi = WifiState.CONNECTED, duringShutdown = true),
+        )
+    }
 }

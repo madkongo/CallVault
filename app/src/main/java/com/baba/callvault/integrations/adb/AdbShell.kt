@@ -702,6 +702,11 @@ object AdbShell {
                 unmarkOwnWirelessDebuggingWrite()
                 CycleOff(false, "a call is in progress")
             }
+            WriteOutcome.ALREADY_SET -> {
+                // Already off, and not by us: the cycle's on half would switch it on against whoever turned it off.
+                unmarkOwnWirelessDebuggingWrite()
+                CycleOff(false, "Wireless debugging already reads off; nothing written (${result.trail})")
+            }
             WriteOutcome.FAILED -> {
                 AppLogger.w(TAG, "Could not switch Wireless debugging off to restart adbd: ${result.trail}")
                 CycleOff(true, "write failed (${result.trail})")
@@ -1402,10 +1407,17 @@ object AdbShell {
         markOwnWirelessDebuggingWrite(1)
         // Approved through the recorder, Android switches it on without asking about the network. Otherwise
         // the plain write, which on an untrusted network shows Android's prompt.
-        val enabled = approveNetworkViaRecorder(context, prefs, WirelessDebuggingEnable.WRITE) || writeWirelessDebuggingOn(context)
-        decision(context, "enable", "$verdict|${gate.inputs}|$enabled", "$decisionText; write ok=$enabled${if (borrowing) " (borrowed for the loopback listener)" else ""}")
+        val approvedViaRecorder = approveNetworkViaRecorder(context, prefs, WirelessDebuggingEnable.WRITE)
+        val write = if (approvedViaRecorder) null else writeWirelessDebuggingOn(context)
+        // Already on by a trusted read (BabApps #411): the state is as wanted, so this is a success for the caller (no "failed", no
+        // retry), but nothing was written and nothing is claimed: the mark made above is dropped, or a user off arriving next
+        // would read as ours and be switched on against the user.
+        val alreadyOn = write?.alreadySet == true
+        if (alreadyOn) unmarkOwnWirelessDebuggingWrite()
+        val enabled = approvedViaRecorder || write?.written == true || alreadyOn
+        decision(context, "enable", "$verdict|${gate.inputs}|$enabled|$alreadyOn", "$decisionText; write ok=$enabled${if (alreadyOn) " (already on, nothing written)" else ""}${if (borrowing) " (borrowed for the loopback listener)" else ""}")
         if (enabled && userRequest.get() == true) WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
-        if (enabled) recordOurEnable(context, prefs, borrowing) else lastEnableGate = "WRITE (the write or the recorder's approval failed)"
+        if (enabled && !alreadyOn) recordOurEnable(context, prefs, borrowing) else if (!enabled) lastEnableGate = "WRITE (the write or the recorder's approval failed)"
         return enabled
     }
 
@@ -1414,13 +1426,13 @@ object AdbShell {
      * shell, and only then the app's own write, which Android 17 QPR3 Beta 3+ refuses (BabApps #407). When nothing can
      * write, the user is asked to switch it on and is one tap from the row.
      */
-    private fun writeWirelessDebuggingOn(context: Context): Boolean {
+    private fun writeWirelessDebuggingOn(context: Context): SettingWriteResult {
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1")
-        if (!result.written) {
+        if (!result.written && !result.alreadySet) {
             AppLogger.w(TAG, "Could not switch Wireless debugging on: ${result.outcome} (${result.trail})")
             if (result.outcome == WriteOutcome.BLOCKED) askUserAfterBlockedEnable(context)
         }
-        return result.written
+        return result
     }
 
     /** "Turn it on" only when the shell read says it is off; "check it" when nothing could read it; nothing when it is on. */
@@ -1574,7 +1586,7 @@ object AdbShell {
                 timeline(context, "Join toggle: the user switched Wireless debugging off meanwhile; left as the user has it")
                 return@withLockIfFree JoinToggle.WRITE_FAILED
             }
-            if (!first.written) {
+            if (!first.written && !first.alreadySet) {
                 needsFallback = true
                 return@withLockIfFree JoinToggle.WRITE_FAILED // marker stays until the fallback or the recovery puts it back
             }
@@ -1671,7 +1683,7 @@ object AdbShell {
         markOwnWirelessDebuggingWritePending(1)
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1", WritePlan.RESTORE_OWN_OFF)
         if (result.written) confirmOwnWirelessDebuggingWrite(1) else unmarkOwnWirelessDebuggingWrite(1)
-        if (!result.written) AppLogger.w(TAG, "Join toggle: the app's own write of adb_wifi_enabled=1 did not work: ${result.outcome} (${result.trail})")
+        if (!result.written && !result.alreadySet) AppLogger.w(TAG, "Join toggle: the app's own write of adb_wifi_enabled=1 did not work: ${result.outcome} (${result.trail})")
         return result
     }
 
@@ -1698,8 +1710,9 @@ object AdbShell {
             }
             markOwnWirelessDebuggingWritePending(1)
             val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1")
-            if (result.written) {
-                confirmOwnWirelessDebuggingWrite(1)
+            if (result.written || result.alreadySet) {
+                // Already on: nothing was written, so there is no change event to attribute; the mark is dropped.
+                if (result.written) confirmOwnWirelessDebuggingWrite(1) else unmarkOwnWirelessDebuggingWrite(1)
                 // The toggle's own action is over now, even if the lock is busy: an off after this is the user's.
                 marker.endFlight()
                 finishRestoredIfStillPending(context, marker)
@@ -1821,8 +1834,8 @@ object AdbShell {
             }
             // A call is no reason to leave it off: the app's own write is allowed through one (it undoes our own off).
             val result = restoreOnAppFirst(context, marker) // null: the user switched it off just now, so it is only restored below
-            if (result != null && !result.written) return RecoverStep(null, needsFallback = true)
-            wrote = result != null
+            if (result != null && !result.written && !result.alreadySet) return RecoverStep(null, needsFallback = true)
+            wrote = result?.written == true // already on: nothing was written
         }
         val prior = marker.priorEnabledByUs()
         // A stale marker whose prior was not ours: who owns the switch now is unknown, so it stays the user's until the
@@ -2033,6 +2046,12 @@ object AdbShell {
         // On an Android 17 build not yet known, the app's own write goes FIRST: a refusal then changes nothing, where a
         // shell write first would switch it off and only then show that nothing could switch it back on (BabApps #407).
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "0", WritePlan.APP_FIRST_TO_LEARN)
+        if (result.alreadySet) {
+            // Already off by the trusted read: nothing written, nothing to undo.
+            unmarkOwnWirelessDebuggingWrite()
+            AppPreferences(context).setWirelessDebuggingEnabledByUs(false)
+            return true
+        }
         // An ambiguous answer (the recorder died with the write and nothing could read it back) may have been a real switch-off:
         // the mark stays, so the observer calls that off ours, and it is said in the log.
         if (result.ambiguous) {
