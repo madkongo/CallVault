@@ -1024,4 +1024,6 @@
     <string name="notif_wd_off_ask_no">Nein, wieder einschalten</string>
     <string name="risk_short_mic_own">Die Anrufaufnahme läuft noch</string>
     <string name="risk_line_mic_own">Die Mikrofonanzeige ist an, weil die CallVault-Anrufaufnahme nach dem Anruf noch läuft. Die Prüfung wird wiederholt, oder tippen Sie auf Erneut prüfen.</string>
+    <string name="home_health_failed_crashed">CallVault wurde während deines letzten Anrufs beendet. Der bis dahin aufgenommene Teil (%1$s) wurde gespeichert.</string>
+    <string name="notif_cut_off_crashed_text">CallVault wurde während eines Anrufs beendet. Der bis dahin aufgenommene Teil (%1$s) ist als %2$s gespeichert.</string>
 </resources>

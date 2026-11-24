@@ -1025,4 +1025,6 @@
     <string name="notif_wd_off_ask_no">Non, le réactiver</string>
     <string name="risk_short_mic_own">La capture de l’appel tourne encore</string>
     <string name="risk_line_mic_own">Le témoin du micro est allumé parce que la capture d’appel de CallVault tourne encore après l’appel. La vérification sera répétée, ou touchez Vérifier à nouveau.</string>
+    <string name="home_health_failed_crashed">CallVault s\'est arrêté pendant votre dernier appel. La partie enregistrée jusque-là (%1$s) a été sauvegardée.</string>
+    <string name="notif_cut_off_crashed_text">CallVault s\'est arrêté pendant un appel. La partie enregistrée jusque-là (%1$s) a été sauvegardée sous %2$s.</string>
 </resources>

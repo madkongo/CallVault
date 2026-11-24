@@ -1030,4 +1030,6 @@
     <string name="notif_wd_off_ask_no">Nie, włącz ponownie</string>
     <string name="risk_short_mic_own">Przechwytywanie rozmowy nadal działa</string>
     <string name="risk_line_mic_own">Wskaźnik mikrofonu świeci, bo przechwytywanie rozmowy CallVault nadal działa po rozmowie. Sprawdzenie zostanie powtórzone, albo stuknij Sprawdź ponownie.</string>
+    <string name="home_health_failed_crashed">CallVault zatrzymał się podczas Twojego ostatniego połączenia. Nagrana do tego momentu część (%1$s) została zapisana.</string>
+    <string name="notif_cut_off_crashed_text">CallVault zatrzymał się podczas połączenia. Nagraną do tego momentu część (%1$s) zapisano jako %2$s.</string>
 </resources>

@@ -1022,4 +1022,6 @@
     <string name="notif_wd_off_ask_no">Không, bật lại</string>
     <string name="risk_short_mic_own">Việc thu cuộc gọi vẫn đang chạy</string>
     <string name="risk_line_mic_own">Chỉ báo micro đang bật vì việc thu cuộc gọi của CallVault vẫn chạy sau cuộc gọi. Việc kiểm tra sẽ được lặp lại, hoặc chạm Kiểm tra lại.</string>
+    <string name="home_health_failed_crashed">CallVault đã dừng trong cuộc gọi gần nhất của bạn. Phần đã ghi trước đó (%1$s) đã được lưu.</string>
+    <string name="notif_cut_off_crashed_text">CallVault đã dừng trong một cuộc gọi. Phần đã ghi trước đó (%1$s) được lưu thành %2$s.</string>
 </resources>

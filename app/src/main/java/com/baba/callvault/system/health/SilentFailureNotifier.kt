@@ -24,6 +24,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.system.storage.CutOffRescuePolicy
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -155,12 +156,26 @@ object SilentFailureNotifier {
      * Before this, such a call simply had no recording and nothing said why — a tester found out only by
      * looking for it. Says what happened, that the part up to the cut was kept, and which file it is.
      */
-    fun noteCutOffRecordingSaved(context: Context, fileName: String) = post(
+    fun noteCutOffRecordingSaved(
+        context: Context,
+        fileName: String,
+        crashed: Boolean = false,
+        savedMillis: Long = 0L,
+    ) = post(
         context,
         id = ID_CUT_OFF_SAVED,
         info = true,
         title = LocalizedContext.of(context).getString(R.string.notif_cut_off_saved_title),
-        text = LocalizedContext.of(context).getString(R.string.notif_cut_off_saved_text, fileName),
+        // A crash is CallVault's own fault and says so, with how much was kept (BabApps item 104).
+        text = if (crashed) {
+            LocalizedContext.of(context).getString(
+                R.string.notif_cut_off_crashed_text,
+                if (savedMillis > 0L) CutOffRescuePolicy.savedLengthLabel(savedMillis) else "?",
+                fileName,
+            )
+        } else {
+            LocalizedContext.of(context).getString(R.string.notif_cut_off_saved_text, fileName)
+        },
         // The file is named after the contact; the lock screen gets the title only (R32).
         publicText = LocalizedContext.of(context).getString(R.string.notif_cut_off_saved_text_public),
     )

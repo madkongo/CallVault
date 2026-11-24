@@ -1117,4 +1117,6 @@
     <string name="notif_wd_off_ask_no">نه، دوباره روشن شود</string>
     <string name="risk_short_mic_own">ضبط تماس هنوز در حال اجراست</string>
     <string name="risk_line_mic_own">نشانگر میکروفون روشن است چون ضبط تماس CallVault پس از تماس هنوز در حال اجراست. بررسی تکرار می‌شود یا روی بررسی دوباره بزنید.</string>
+    <string name="home_health_failed_crashed">CallVault در حین آخرین تماس شما متوقف شد. بخشی که پیش از آن ضبط شده بود (%1$s) ذخیره شد.</string>
+    <string name="notif_cut_off_crashed_text">CallVault در حین یک تماس متوقف شد. بخشی که پیش از آن ضبط شده بود (%1$s) به‌صورت %2$s ذخیره شد.</string>
 </resources>

@@ -1038,4 +1038,6 @@
     <string name="notif_wd_off_ask_no">Ні, увімкнути знову</string>
     <string name="risk_short_mic_own">Захоплення дзвінка все ще працює</string>
     <string name="risk_line_mic_own">Індикатор мікрофона світиться, бо захоплення дзвінка CallVault все ще працює після дзвінка. Перевірка повториться, або натисніть «Перевірити знову».</string>
+    <string name="home_health_failed_crashed">CallVault зупинився під час вашого останнього дзвінка. Записану до цього частину (%1$s) збережено.</string>
+    <string name="notif_cut_off_crashed_text">CallVault зупинився під час дзвінка. Записану до цього частину (%1$s) збережено як %2$s.</string>
 </resources>

@@ -152,6 +152,17 @@ object AppStopHistory {
         return info.startupTimestamps.values.minOrNull()?.let { it / 1_000_000 }
     }
 
+    /** Recent exits reduced to time and "was it a crash", for [com.baba.callvault.system.storage.CutOffRescuePolicy.causeFor]. */
+    fun exitRecords(context: Context): List<com.baba.callvault.system.storage.CutOffRescuePolicy.ExitRecord> = runCatching {
+        val am = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
+        am.getHistoricalProcessExitReasons(context.packageName, 0, HISTORY).map {
+            com.baba.callvault.system.storage.CutOffRescuePolicy.ExitRecord(
+                it.timestamp,
+                it.reason == ApplicationExitInfo.REASON_CRASH || it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE,
+            )
+        }
+    }.getOrDefault(emptyList())
+
     /** The report section: recent exits (Android 11+) and starts (Android 15+), newest first. */
     fun reportLines(context: Context): List<String> = runCatching {
         val am = context.getSystemService(ActivityManager::class.java) ?: return listOf("unavailable")

@@ -1,0 +1,118 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.integrations.adb
+
+import android.content.Context
+
+/**
+ * Written (with commit(), off the main thread) BEFORE the Wi-Fi-join toggle writes `adb_wifi_enabled=0`, and cleared once the
+ * switch is back on and the ownership flags are restored (BabApps item 143 review H2).
+ *
+ * If the process dies between the two writes, Wireless debugging stays off by our hand and "who turned it on" is wrong
+ * (a later "we turned it on" could then turn the user's switch off: the #30 regression). A marker that is still there at the
+ * next start says exactly that, and [JoinToggleRecovery] says what to do about it.
+ */
+class JoinToggleMarker(context: Context) {
+    private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    /** True while a toggle is in flight (or was cut short). */
+    fun isPending(): Boolean = prefs.getBoolean(KEY_PENDING, false)
+
+    /** Whether the switch was "enabled by us" before the toggle began; put back exactly when the toggle is undone. */
+    fun priorEnabledByUs(): Boolean = prefs.getBoolean(KEY_PRIOR_OURS, false)
+
+    /**
+     * When the toggle began, wall clock. Chosen over elapsedRealtime because the marker must outlive a reboot (elapsedRealtime
+     * restarts at 0 and could not tell a stale marker from a fresh one); a clock that jumped is caught by [JoinToggleRecovery]
+     * treating a negative age as stale, and a missing time as stale.
+     */
+    fun beganAtMs(): Long? = prefs.getLong(KEY_BEGAN_AT, -1L).takeIf { it >= 0L }
+
+    /** How old the marker is at [nowMs]; null when it carries no time. */
+    fun ageMs(nowMs: Long): Long? = beganAtMs()?.let { nowMs - it }
+
+    /** True when the switch must be treated as the USER's: a toggle is pending and the switch was not ours before it. */
+    fun treatsSwitchAsUsers(): Boolean = treatsAsUsers(isPending(), priorEnabledByUs()) || prefs.getBoolean(KEY_HOLD_AS_USERS, false)
+
+    /**
+     * A stale marker whose prior was not ours is resolved without writing, but nobody knows who owns the switch now: it is
+     * kept as the user's (commit(), so a kill cannot lose it) until the switch observer sees a real change ([releaseHold]).
+     * Otherwise the next enable could claim the user's switch and a later release turn it off (#30).
+     */
+    fun holdAsUsers(): Boolean = prefs.edit().putBoolean(KEY_HOLD_AS_USERS, true).commit()
+
+    /** A real change of the switch (not ours) settles who owns it. A lost write only keeps the hold longer, the safe side. */
+    fun releaseHold() {
+        if (prefs.getBoolean(KEY_HOLD_AS_USERS, false)) prefs.edit().remove(KEY_HOLD_AS_USERS).apply()
+    }
+
+    /**
+     * Durable before the first write. False when it could not be persisted: the toggle must not start then.
+     * A marker that is still pending keeps ITS prior (the switch was already off by our hand, so "ours" now says nothing
+     * about who turned it on); only the time is renewed.
+     */
+    fun begin(priorEnabledByUs: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
+        val prior = priorToStore(isPending(), priorEnabledByUs(), priorEnabledByUs)
+        return prefs.edit().putBoolean(KEY_PENDING, true).putBoolean(KEY_PRIOR_OURS, prior).putLong(KEY_BEGAN_AT, nowMs).commit()
+    }
+
+    fun clear(): Boolean = prefs.edit().remove(KEY_PENDING).remove(KEY_PRIOR_OURS).remove(KEY_BEGAN_AT).commit()
+
+    companion object {
+        fun treatsAsUsers(pending: Boolean, priorEnabledByUs: Boolean): Boolean = pending && !priorEnabledByUs
+
+        fun priorToStore(alreadyPending: Boolean, storedPrior: Boolean, currentOurs: Boolean): Boolean =
+            if (alreadyPending) storedPrior else currentOurs
+
+        private const val KEY_HOLD_AS_USERS = "hold_as_users"
+        private const val KEY_BEGAN_AT = "began_at_ms"
+        private const val FILE = "cv_join_toggle"
+        private const val KEY_PENDING = "pending"
+        private const val KEY_PRIOR_OURS = "prior_enabled_by_us"
+    }
+}
+
+/** What to do about a [JoinToggleMarker] found at a keep-alive tick, at start-up or after a failed 1-write. Pure. */
+object JoinToggleRecovery {
+    /** A marker older than this is not evidence about the switch now: anything could have happened since. */
+    const val MAX_FRESH_MS = 5 * 60_000L
+
+    enum class Action {
+        /** No toggle was in flight. */
+        NOTHING,
+
+        /** A fresh marker that cannot be acted on right now (another mode): look again at the next tick. */
+        WAIT,
+
+        /** It was cut short a moment ago with the switch still off, and the user has not turned it off since: write it back on, restore ownership. */
+        SWITCH_ON_AND_RESTORE,
+
+        /** Stale, or the switch is not off, or the user turned it off meanwhile: only restore ownership and clear the marker; the switch is left as the user has it. */
+        RESTORE_ONLY,
+    }
+
+    /** [wdRaw] is the raw `adb_wifi_enabled` read (0 off, 1 on, null unreadable); [ageMs] the marker's age, null when unknown. */
+    fun decide(
+        markerPending: Boolean,
+        wdRaw: Int?,
+        userTurnedOff: Boolean,
+        ageMs: Long? = 0L,
+        adbMode: Boolean = true,
+    ): Action {
+        if (!markerPending) return Action.NOTHING
+        val isFresh = ageMs != null && ageMs in 0..MAX_FRESH_MS
+        return when {
+            !isFresh -> Action.RESTORE_ONLY
+            userTurnedOff -> Action.RESTORE_ONLY
+            !adbMode -> Action.WAIT
+            wdRaw == 0 -> Action.SWITCH_ON_AND_RESTORE
+            else -> Action.RESTORE_ONLY
+        }
+    }
+}

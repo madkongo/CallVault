@@ -232,6 +232,27 @@ class SetupHealthStoreTest {
     }
 
     @Test
+    fun `a crash cut-off keeps its own reason and the length of the saved part`() {
+        store.recordCutOff(
+            atMillis = 9_000L, callStartedAt = null, callEndedAt = null, label = null,
+            crashed = true, savedMillis = 3_367L,
+        )
+        val facts = store.read()
+        assertEquals(FailureReason.CUT_OFF_CRASH, facts.lastFailureReason)
+        assertEquals(3_367L, facts.lastFailureSavedMillis)
+        val health = SetupHealthDeriver.derive(facts, "fp")
+        assertEquals(SetupHealth.LastCallFailed(9_000L, FailureReason.CUT_OFF_CRASH, savedMillis = 3_367L), health)
+    }
+
+    @Test
+    fun `a later good call retires the crash card and its saved length`() {
+        store.recordCutOff(9_000L, null, null, null, crashed = true, savedMillis = 3_367L)
+        store.recordVerified(10_000L, "fp")
+        assertEquals(0L, store.read().lastFailureSavedMillis)
+        assertNull(store.read().lastFailureReason)
+    }
+
+    @Test
     fun `a cut-off call leaves another call's not-recorded warning alone`() {
         store.recordGap(5_000L, "Anne")
         store.recordCutOff(atMillis = 9_000L, callStartedAt = 7_000L, callEndedAt = 8_000L, label = "Bob")

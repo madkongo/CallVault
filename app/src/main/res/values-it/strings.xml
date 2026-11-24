@@ -1025,4 +1025,6 @@
     <string name="notif_wd_off_ask_no">No, riattivalo</string>
     <string name="risk_short_mic_own">L’acquisizione della chiamata è ancora attiva</string>
     <string name="risk_line_mic_own">L’indicatore del microfono è acceso perché l’acquisizione della chiamata di CallVault è ancora attiva dopo la chiamata. Il controllo verrà ripetuto, oppure tocca Controlla di nuovo.</string>
+    <string name="home_health_failed_crashed">CallVault si è fermato durante la tua ultima chiamata. La parte registrata fino ad allora (%1$s) è stata salvata.</string>
+    <string name="notif_cut_off_crashed_text">CallVault si è fermato durante una chiamata. La parte registrata fino ad allora (%1$s) è stata salvata come %2$s.</string>
 </resources>

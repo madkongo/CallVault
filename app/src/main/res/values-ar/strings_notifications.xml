@@ -15,6 +15,7 @@
     <string name="notif_pairing_success_text">تم إقران تصحيح الأخطاء اللاسلكي بنجاح. انقر لإكمال إعداد CallVault.</string>
     <string name="notif_pairing_success_title">تم الاقتران بنجاح ✓</string>
     <string name="notif_pairing_waiting_wd_text">يرجى تشغيل تصحيح الأخطاء اللاسلكي لبدء الاقتران.</string>
+    <string name="notif_pairing_waiting_wd_text_path">افتح تصحيح الأخطاء اللاسلكي ← الاقتران بالجهاز باستخدام رمز الاقتران</string>
     <string name="notif_pairing_waiting_wd_title">بانتظار تصحيح الأخطاء اللاسلكي…</string>
     <string name="notif_pairing_working_text">جارٍ إعداد CallVault، سيستغرق ذلك بضع ثوانٍ.</string>
     <string name="notif_pairing_working_title">جارٍ الاقتران…</string>
@@ -66,4 +67,5 @@
     <string name="recording_error_start_refused_action">Allow unrestricted battery use</string>
     <string name="home_status_battery_advised_suggestion">Without unrestricted battery use, Android may stop CallVault from starting the recorder when a call comes in. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
     <string name="home_hero_pill_battery_setting">Battery setting needed</string>
+    <string name="notif_readiness_wifi_allow_text">Wi-Fi متصل لكن المسجّل متوقف. اضغط «السماح» إذا سألك Android عن التصحيح اللاسلكي على هذه الشبكة.</string>
 </resources>

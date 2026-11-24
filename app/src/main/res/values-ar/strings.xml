@@ -1066,4 +1066,6 @@
     <string name="notif_wd_off_ask_no">لا، أعد تشغيله</string>
     <string name="risk_short_mic_own">التقاط المكالمة ما زال يعمل</string>
     <string name="risk_line_mic_own">مؤشر الميكروفون قيد التشغيل لأن التقاط المكالمة في CallVault ما زال يعمل بعد المكالمة. سيُعاد الفحص أو اضغط تحقق مرة أخرى.</string>
+    <string name="home_health_failed_crashed">توقف CallVault أثناء مكالمتك الأخيرة. تم حفظ الجزء المسجَّل قبل ذلك (%1$s).</string>
+    <string name="notif_cut_off_crashed_text">توقف CallVault أثناء مكالمة. تم حفظ الجزء المسجَّل قبل ذلك (%1$s) باسم %2$s.</string>
 </resources>

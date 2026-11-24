@@ -1025,4 +1025,6 @@
     <string name="notif_wd_off_ask_no">No, volver a activarla</string>
     <string name="risk_short_mic_own">La captura de la llamada sigue activa</string>
     <string name="risk_line_mic_own">El indicador del micrófono está encendido porque la captura de llamada de CallVault sigue activa tras la llamada. La comprobación se repetirá, o toque Comprobar de nuevo.</string>
+    <string name="home_health_failed_crashed">CallVault se detuvo durante tu última llamada. Se guardó la parte grabada hasta entonces (%1$s).</string>
+    <string name="notif_cut_off_crashed_text">CallVault se detuvo durante una llamada. La parte grabada hasta entonces (%1$s) se guardó como %2$s.</string>
 </resources>

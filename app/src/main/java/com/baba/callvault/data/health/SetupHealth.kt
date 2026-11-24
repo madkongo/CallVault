@@ -18,7 +18,13 @@ sealed interface SetupHealth {
     /** It worked, but the setup has changed since; the next call will confirm it still does. */
     data object StaleAfterChange : SetupHealth
 
-    data class LastCallFailed(val atMillis: Long, val reason: FailureReason, val callAtMillis: Long? = null) : SetupHealth
+    data class LastCallFailed(
+        val atMillis: Long,
+        val reason: FailureReason,
+        val callAtMillis: Long? = null,
+        /** For the cut-off reasons: how much audio the saved part holds, in ms; 0 when unknown (BabApps item 104). */
+        val savedMillis: Long = 0L,
+    ) : SetupHealth
 
     /** A call happened that CallVault never saw at all. */
     data class CallNotRecorded(val atMillis: Long, val label: String?) : SetupHealth
@@ -79,7 +85,12 @@ object SetupHealthDeriver {
 
         val reason = facts.lastFailureReason
         if (reason != null && facts.lastFailureAt > facts.lastVerifiedAt) {
-            return SetupHealth.LastCallFailed(facts.lastFailureAt, reason, facts.lastFailureCallAt.takeIf { it > 0L })
+            return SetupHealth.LastCallFailed(
+                facts.lastFailureAt,
+                reason,
+                facts.lastFailureCallAt.takeIf { it > 0L },
+                facts.lastFailureSavedMillis,
+            )
         }
         if (facts.lastVerifiedAt <= 0L) return SetupHealth.Unverified
         if (facts.verifiedFingerprint != currentFingerprint) return SetupHealth.StaleAfterChange

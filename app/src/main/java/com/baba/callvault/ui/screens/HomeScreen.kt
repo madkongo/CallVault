@@ -230,6 +230,8 @@ import com.baba.callvault.ui.common.AppLogoBadge
 import com.baba.callvault.ui.common.ContactPhotos
 import com.baba.callvault.ui.common.RecordingCardLogic
 import com.baba.callvault.system.health.AppStopHistory
+import com.baba.callvault.data.health.FailureReason
+import com.baba.callvault.system.storage.CutOffRescuePolicy
 import com.baba.callvault.utils.DeviceInfo
 import com.baba.callvault.system.shareTranscriptFile
 import com.baba.callvault.data.transcripts.FavouriteRepository
@@ -3024,7 +3026,13 @@ private fun healthMessage(health: SetupHealth): String {
         }
         // N16/N16b: a failed call names itself by its time when known, because "your last call" may well be a later
         // one that recorded fine. The time sits in parentheses so no language glues a suffix to it.
-        is SetupHealth.LastCallFailed -> {
+        is SetupHealth.LastCallFailed -> if (health.reason == FailureReason.CUT_OFF_CRASH) {
+            // CallVault itself crashed: say so, and how much of the call the saved part holds (BabApps item 104).
+            stringResource(
+                R.string.home_health_failed_crashed,
+                if (health.savedMillis > 0L) CutOffRescuePolicy.savedLengthLabel(health.savedMillis) else "?",
+            )
+        } else {
             val callAt = health.callAtMillis
             val oneSided = when {
                 !DeviceInfo.isVivo() -> OneSidedKind.PLAIN

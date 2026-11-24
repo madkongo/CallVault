@@ -24,6 +24,59 @@ import org.junit.Test
  */
 class CutOffRescueTest {
 
+    @Test
+    fun `a crash exit at the moment the file stopped growing is called a crash`() {
+        val cutAt = 1_790_000_000_000L
+        val exits = listOf(CutOffRescuePolicy.ExitRecord(cutAt + 400L, crashed = true))
+        assertEquals(CutOffRescuePolicy.CutOffCause.CRASH, CutOffRescuePolicy.causeFor(exits, cutAt))
+    }
+
+    @Test
+    fun `a crash long before or after the cut is not blamed for it`() {
+        val cutAt = 1_790_000_000_000L
+        val early = listOf(CutOffRescuePolicy.ExitRecord(cutAt - 3_600_000L, crashed = true))
+        val late = listOf(CutOffRescuePolicy.ExitRecord(cutAt + 3_600_000L, crashed = true))
+        assertEquals(CutOffRescuePolicy.CutOffCause.PHONE_CLOSED, CutOffRescuePolicy.causeFor(early, cutAt))
+        assertEquals(CutOffRescuePolicy.CutOffCause.PHONE_CLOSED, CutOffRescuePolicy.causeFor(late, cutAt))
+    }
+
+    @Test
+    fun `a non-crash exit or no record keeps the phone-closed wording`() {
+        val cutAt = 1_790_000_000_000L
+        val killed = listOf(CutOffRescuePolicy.ExitRecord(cutAt + 100L, crashed = false))
+        assertEquals(CutOffRescuePolicy.CutOffCause.PHONE_CLOSED, CutOffRescuePolicy.causeFor(killed, cutAt))
+        assertEquals(CutOffRescuePolicy.CutOffCause.PHONE_CLOSED, CutOffRescuePolicy.causeFor(emptyList(), cutAt))
+    }
+
+    @Test
+    fun `a staged file line says its size, its age and whether a recovery note sits beside it`() {
+        assertEquals(
+            "staging file rec_stage_1.ogg: 4096 bytes, 93s old, note=true",
+            CutOffRescuePolicy.stagedFileLine("rec_stage_1.ogg", bytes = 4096L, ageMs = 93_400L, hasNote = true),
+        )
+        assertEquals(
+            "staging file x.ogg: 0 bytes, 0s old, note=false",
+            CutOffRescuePolicy.stagedFileLine("x.ogg", bytes = 0L, ageMs = -5L, hasNote = false),
+        )
+    }
+
+    @Test
+    fun `a staged file is described once until its size changes`() {
+        val seen = CutOffRescuePolicy.StagedLineGate()
+        assertTrue(seen.shouldLog("a.ogg", 10L))
+        assertFalse(seen.shouldLog("a.ogg", 10L))
+        assertTrue(seen.shouldLog("a.ogg", 20L))
+        assertTrue(seen.shouldLog("b.ogg", 20L))
+    }
+
+    @Test
+    fun `the saved length reads as minutes and seconds`() {
+        assertEquals("0:03", CutOffRescuePolicy.savedLengthLabel(3_367L))
+        assertEquals("1:47", CutOffRescuePolicy.savedLengthLabel(107_000L))
+        assertEquals("1:02:09", CutOffRescuePolicy.savedLengthLabel(3_729_000L))
+        assertEquals("0:00", CutOffRescuePolicy.savedLengthLabel(-5L))
+    }
+
     private val note = StagingNote(
         folderUri = "content://com.android.externalstorage.documents/tree/primary%3Acallvault",
         fileName = "20260928_122607.511+0200_in_Anne=Frank.ogg",
@@ -224,5 +277,13 @@ class CutOffRescueTest {
         assertFalse(CutOffRescuePolicy.shouldBackOff(0L, now))
         assertFalse(CutOffRescuePolicy.shouldBackOff(now - CutOffRescuePolicy.BUSY_BACKOFF_AFTER_MS + 1, now))
         assertTrue(CutOffRescuePolicy.shouldBackOff(now - CutOffRescuePolicy.BUSY_BACKOFF_AFTER_MS, now))
+    }
+
+    @Test
+    fun `a staged file that is gone is forgotten by the gate so a new file under its name is described again`() {
+        val gate = CutOffRescuePolicy.StagedLineGate()
+        assertTrue(gate.shouldLog("a.ogg", 10L))
+        gate.retain(setOf("b.ogg"))
+        assertTrue(gate.shouldLog("a.ogg", 10L))
     }
 }

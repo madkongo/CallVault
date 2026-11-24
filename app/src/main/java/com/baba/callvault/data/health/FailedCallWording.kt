@@ -33,7 +33,9 @@ object FailedCallWording {
                     callTimeKnown, R.string.home_health_failed_one_sided_vivo_overseas_at, R.string.home_health_failed_one_sided_vivo_overseas,
                 )
             }
-            FailureReason.CUT_OFF -> pick(callTimeKnown, R.string.home_health_failed_cut_off_at, R.string.home_health_failed_cut_off)
+            // CUT_OFF_CRASH has its own line with the saved length (Home draws it before asking here); the plain
+            // cut-off line is only the safe fallback.
+            FailureReason.CUT_OFF, FailureReason.CUT_OFF_CRASH -> pick(callTimeKnown, R.string.home_health_failed_cut_off_at, R.string.home_health_failed_cut_off)
         }
 
     @StringRes
