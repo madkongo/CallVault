@@ -127,6 +127,12 @@ object DiagnosticDumps {
         "setting_adb_enabled" -> arrayOf(SETTINGS, "get", "global", "adb_enabled")
         // Wireless debugging as the shell reads it: Android 17 QPR3 hides it from the app (BabApps #407, #408).
         "setting_adb_wifi_enabled" -> arrayOf(SETTINGS, "get", "global", "adb_wifi_enabled")
+        // Samsung Auto Blocker (BabApps #418): the keys an app may not read, as the shell reads them. Secure namespace, fixed
+        // keys, no argument. Only answered while the recorder is alive, which Auto Blocker ends, so these are for the
+        // report and for "it was off a moment ago" rather than for diagnosing a block that has already happened.
+        "setting_rampart_blocked_adb_cmd" -> arrayOf(SETTINGS, "get", "secure", "rampart_blocked_adb_cmd")
+        "setting_rampart_main_switch" -> arrayOf(SETTINGS, "get", "secure", "rampart_main_switch_enabled")
+        "setting_rampart_auto_enabled" -> arrayOf(SETTINGS, "get", "secure", "rampart_auto_enabled_switch_enabled")
         "setting_dev_options" -> arrayOf(SETTINGS, "get", "global", "development_settings_enabled")
         // The precise state of the foreground call — DIALING, ALERTING, ACTIVE — which "start when
         // they answer" polls for. `READ_PRECISE_PHONE_STATE` is a signature permission the app can

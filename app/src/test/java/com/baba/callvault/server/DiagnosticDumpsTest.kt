@@ -34,6 +34,7 @@ class DiagnosticDumpsTest {
             "setting_adb_enabled", "setting_adb_wifi_enabled", "setting_dev_options", "call_state", "audio_latency",
             "voip_policy", "voip_players", "voip_tracks", "voip_audio_log", "vivo_audio_props",
             "audio_record_state", "voip_owners", "logcat_lifecycle", "logcat_ours", "battery_stats",
+            "setting_rampart_blocked_adb_cmd", "setting_rampart_main_switch", "setting_rampart_auto_enabled",
         )
             .forEach { key ->
                 assertTrue("$key must be runnable", DiagnosticDumps.commandFor(key, null) != null)
@@ -143,6 +144,21 @@ class DiagnosticDumpsTest {
                 // An argument must not be able to redirect it -- only logcat_restore takes one at all.
                 assertTrue("$key must ignore any argument", DiagnosticDumps.commandFor(key, "put global x 1")!!.contentEquals(command))
             }
+    }
+
+    @Test
+    fun `the Auto Blocker reads are read-only secure-namespace gets, fixed, and take no caller input`() {
+        listOf(
+            "setting_rampart_blocked_adb_cmd" to "rampart_blocked_adb_cmd",
+            "setting_rampart_main_switch" to "rampart_main_switch_enabled",
+            "setting_rampart_auto_enabled" to "rampart_auto_enabled_switch_enabled",
+        ).forEach { (key, name) ->
+            val command = DiagnosticDumps.commandFor(key, null)!!
+            assertTrue("$key must read, never write", command.contains("get") && !command.contains("put"))
+            assertTrue("$key reads the secure namespace", command.contains("secure") && !command.contains("global"))
+            assertTrue("$key must name its own setting", command.contains(name))
+            assertTrue("$key must ignore any argument", DiagnosticDumps.commandFor(key, "put secure x 1")!!.contentEquals(command))
+        }
     }
 
     @Test
