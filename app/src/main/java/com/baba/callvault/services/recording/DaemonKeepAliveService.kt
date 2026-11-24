@@ -1275,6 +1275,8 @@ class DaemonKeepAliveService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        // Up in the foreground: a queued retry would only wake the app for nothing (BabApps #421).
+        KeepAliveRetry.cancel(applicationContext)
         // A recorded call has let go of the shared notification. Android does not cancel an id this service
         // still holds, so the recording's content would stay up after the call unless "Ready" goes back.
         // Set before the VoIP actions below return early: an instance started by one of them used to never
@@ -2120,6 +2122,8 @@ class DaemonKeepAliveService : Service() {
                 stop(context)
                 return true
             }
+            // Already up: a queued retry would only wake the app for nothing (BabApps #421).
+            if (isRunning) KeepAliveRetry.cancel(context)
             // Runs in every mode (P1a): in Shizuku mode it is the process anchor + status notice (and the app-call
             // detector when those are on), never our ADB daemon — see [KeepAlivePolicy].
             logDecisionIfChanged(context)
