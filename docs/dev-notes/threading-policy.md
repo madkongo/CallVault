@@ -41,7 +41,7 @@ must outlive the process:
    `VoipCaptureSession`, `HandoffReceiver`, and `PcmChannelRelay`, the per-segment channel converter of a rebuilt
    handoff capture). These are urgent-audio threads like BCR's; they must never wait on
    Main or on a coroutine dispatcher, which is why they are not coroutines.
-2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `ScrcpyLauncher`): a blocking read cannot be
+2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `BoundedCall`, `ScrcpyLauncher`): a blocking read cannot be
    cancelled by a coroutine, so a thread with a timeout and a join owns it.
 3. Single-purpose serial workers and watchdogs with a name (`cv-transcribe`, `cv-binder-sender`,
    `cv-adb-open-watchdog`, `recorder-worker`, `cv-callapp-live`): one executor, one job kind.
@@ -85,7 +85,7 @@ Hand-made scopes (candidate owner in brackets):
 `runBlocking`: `CallVaultApplication` (stale-work release at start, on a thread), `AudioRecordingEngine`,
 `AfterCallDecision`, `VoipRecordingCoordinator`.
 
-Fire-and-forget threads: `CallVaultApplication` (11), `DaemonKeepAliveService` (12; the twelfth is `cv-early-adbd-check`, one blocking adbd look and revival per admitted event, audit #4), `AdbShell` (6, reader threads: allowed), and
+Fire-and-forget threads: `CallVaultApplication` (11), `DaemonKeepAliveService` (12; the twelfth is `cv-early-adbd-check`, one blocking adbd look and revival per admitted event, audit #4; `WdWatchThread` (1) is the `cv-wd-watch` HandlerThread, which reads Wireless debugging through the shell and commits its record, so the switch observer never does that on the main looper, BabApps #407), `AdbShell` (6, reader threads: allowed), and
 `OfflineRecording` (1, `cv-pending-disarm`: the close of the off-Wi-Fi listener after a call, blocking ADB I/O, audit #15), `AppStartBinderSender` (2, owned by the recorder daemon: its delivery executor, and one short-lived watch thread per app death
 while recording, which re-delivers the binder and finalises the recording itself; restarts of the app are capped at 3 per
 recording session), `ShizukuBackend` (1, `cv-shizuku-probe`: one daemon executor for the bounded uid/version binder read of the revival log, #413), and

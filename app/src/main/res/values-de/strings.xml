@@ -1026,4 +1026,14 @@
     <string name="risk_line_mic_own">Die Mikrofonanzeige ist an, weil die CallVault-Anrufaufnahme nach dem Anruf noch läuft. Die Prüfung wird wiederholt, oder tippen Sie auf Erneut prüfen.</string>
     <string name="home_health_failed_crashed">CallVault wurde während deines letzten Anrufs beendet. Der bis dahin aufgenommene Teil (%1$s) wurde gespeichert.</string>
     <string name="notif_cut_off_crashed_text">CallVault wurde während eines Anrufs beendet. Der bis dahin aufgenommene Teil (%1$s) ist als %2$s gespeichert.</string>
+    <string name="notif_wd_blocked_info_title">Android steuert das drahtlose Debugging jetzt selbst</string>
+    <string name="notif_wd_blocked_info_text">Diese Android-Version erlaubt Apps nicht mehr, das drahtlose Debugging ein- oder auszuschalten. CallVault lässt es eingeschaltet, solange es gebraucht wird. Wird es doch einmal ausgeschaltet, müssen Sie es selbst wieder einschalten.</string>
+    <string name="notif_wd_needed_title">Drahtloses Debugging einschalten</string>
+    <string name="notif_wd_needed_text">Die Aufnahme ist pausiert. Diese Android-Version erlaubt CallVault nicht mehr, das drahtlose Debugging einzuschalten. Tippen Sie, um die Einstellung zu öffnen und es einzuschalten.</string>
+    <string name="notif_wd_check_title">Drahtloses Debugging prüfen</string>
+    <string name="notif_wd_check_text">Die Aufnahme ist pausiert. Diese Android-Version erlaubt CallVault nicht mehr, das drahtlose Debugging zu prüfen oder einzuschalten. Tippen Sie, um die Einstellung zu öffnen und sicherzustellen, dass es an ist.</string>
+    <string name="notif_wd_cycle_title">Drahtloses Debugging aus- und wieder einschalten</string>
+    <string name="notif_wd_cycle_text">Die Aufnahme hängt. Diese Android-Version erlaubt CallVault nicht mehr, es neu zu starten. Tippen Sie, um die Einstellung zu öffnen, es auszuschalten und wieder einzuschalten.</string>
+    <string name="settings_usb_debugging_call">Nicht geändert: Ein Anruf läuft. Versuchen Sie es danach erneut.</string>
+    <string name="settings_usb_debugging_unknown">Die Änderung konnte nicht bestätigt werden. Prüfen Sie das USB-Debugging in den Entwickleroptionen.</string>
 </resources>

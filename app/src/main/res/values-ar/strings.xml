@@ -1068,4 +1068,14 @@
     <string name="risk_line_mic_own">مؤشر الميكروفون قيد التشغيل لأن التقاط المكالمة في CallVault ما زال يعمل بعد المكالمة. سيُعاد الفحص أو اضغط تحقق مرة أخرى.</string>
     <string name="home_health_failed_crashed">توقف CallVault أثناء مكالمتك الأخيرة. تم حفظ الجزء المسجَّل قبل ذلك (%1$s).</string>
     <string name="notif_cut_off_crashed_text">توقف CallVault أثناء مكالمة. تم حفظ الجزء المسجَّل قبل ذلك (%1$s) باسم %2$s.</string>
+    <string name="notif_wd_blocked_info_title">أصبح أندرويد يتحكم في التصحيح اللاسلكي</string>
+    <string name="notif_wd_blocked_info_text">لم يعد هذا الإصدار من أندرويد يسمح للتطبيقات بتشغيل التصحيح اللاسلكي أو إيقافه. يتركه CallVault قيد التشغيل طالما يحتاج إليه. وإذا تم إيقافه يوماً ما، فعليك تشغيله بنفسك.</string>
+    <string name="notif_wd_needed_title">شغّل التصحيح اللاسلكي</string>
+    <string name="notif_wd_needed_text">التسجيل متوقف مؤقتاً. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بتشغيل التصحيح اللاسلكي. اضغط لفتح الإعداد ثم شغّله.</string>
+    <string name="notif_wd_check_title">تحقّق من التصحيح اللاسلكي</string>
+    <string name="notif_wd_check_text">التسجيل متوقف مؤقتاً. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بفحص التصحيح اللاسلكي أو تشغيله. اضغط لفتح الإعداد والتأكد من أنه قيد التشغيل.</string>
+    <string name="notif_wd_cycle_title">أوقف التصحيح اللاسلكي ثم شغّله مجدداً</string>
+    <string name="notif_wd_cycle_text">التسجيل عالق. لم يعد هذا الإصدار من أندرويد يسمح لـ CallVault بإعادة تشغيله. اضغط لفتح الإعداد وأوقفه ثم شغّله مجدداً.</string>
+    <string name="settings_usb_debugging_call">لم يتم التغيير: توجد مكالمة جارية. حاول مرة أخرى بعد انتهائها.</string>
+    <string name="settings_usb_debugging_unknown">تعذّر تأكيد التغيير. تحقّق من تصحيح USB في خيارات المطور.</string>
 </resources>

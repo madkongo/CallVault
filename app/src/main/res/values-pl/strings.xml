@@ -1032,4 +1032,14 @@
     <string name="risk_line_mic_own">Wskaźnik mikrofonu świeci, bo przechwytywanie rozmowy CallVault nadal działa po rozmowie. Sprawdzenie zostanie powtórzone, albo stuknij Sprawdź ponownie.</string>
     <string name="home_health_failed_crashed">CallVault zatrzymał się podczas Twojego ostatniego połączenia. Nagrana do tego momentu część (%1$s) została zapisana.</string>
     <string name="notif_cut_off_crashed_text">CallVault zatrzymał się podczas połączenia. Nagraną do tego momentu część (%1$s) zapisano jako %2$s.</string>
+    <string name="notif_wd_blocked_info_title">Android sam kontroluje teraz debugowanie bezprzewodowe</string>
+    <string name="notif_wd_blocked_info_text">Ta wersja Androida nie pozwala już aplikacjom włączać ani wyłączać debugowania bezprzewodowego. CallVault zostawia je włączone, dopóki go potrzebuje. Jeśli kiedyś zostanie wyłączone, trzeba je włączyć samodzielnie.</string>
+    <string name="notif_wd_needed_title">Włącz debugowanie bezprzewodowe</string>
+    <string name="notif_wd_needed_text">Nagrywanie jest wstrzymane. Ta wersja Androida nie pozwala już CallVault włączać debugowania bezprzewodowego. Dotknij, aby otworzyć ustawienie i je włączyć.</string>
+    <string name="notif_wd_check_title">Sprawdź debugowanie bezprzewodowe</string>
+    <string name="notif_wd_check_text">Nagrywanie jest wstrzymane. Ta wersja Androida nie pozwala już CallVault sprawdzać ani włączać debugowania bezprzewodowego. Dotknij, aby otworzyć ustawienie i upewnić się, że jest włączone.</string>
+    <string name="notif_wd_cycle_title">Wyłącz i ponownie włącz debugowanie bezprzewodowe</string>
+    <string name="notif_wd_cycle_text">Nagrywanie utknęło. Ta wersja Androida nie pozwala już CallVault go uruchomić ponownie. Dotknij, aby otworzyć ustawienie, wyłączyć je i włączyć ponownie.</string>
+    <string name="settings_usb_debugging_call">Bez zmian: trwa rozmowa. Spróbuj ponownie po rozmowie.</string>
+    <string name="settings_usb_debugging_unknown">Nie udało się potwierdzić zmiany. Sprawdź debugowanie USB w opcjach programisty.</string>
 </resources>

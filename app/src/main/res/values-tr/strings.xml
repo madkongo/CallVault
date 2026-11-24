@@ -1122,4 +1122,14 @@
     <string name="risk_line_mic_own">Mikrofon göstergesi açık, çünkü CallVault çağrı yakalaması çağrıdan sonra hâlâ çalışıyor. Kontrol tekrarlanacak veya Tekrar kontrol et düğmesine dokunun.</string>
     <string name="home_health_failed_crashed">CallVault son aramanız sırasında durdu. O ana kadar kaydedilen kısım (%1$s) saklandı.</string>
     <string name="notif_cut_off_crashed_text">CallVault bir arama sırasında durdu. O ana kadar kaydedilen kısım (%1$s), %2$s olarak kaydedildi.</string>
+    <string name="notif_wd_blocked_info_title">Kablosuz hata ayıklamayı artık Android denetliyor</string>
+    <string name="notif_wd_blocked_info_text">Android\'in bu sürümü uygulamaların kablosuz hata ayıklamayı açıp kapatmasına artık izin vermiyor. CallVault, ihtiyacı olduğu sürece onu açık bırakır. Bir gün kapanırsa onu kendiniz açmanız gerekir.</string>
+    <string name="notif_wd_needed_title">Kablosuz hata ayıklamayı açın</string>
+    <string name="notif_wd_needed_text">Kayıt duraklatıldı. Android\'in bu sürümü CallVault\'un kablosuz hata ayıklamayı açmasına artık izin vermiyor. Ayarı açmak ve etkinleştirmek için dokunun.</string>
+    <string name="notif_wd_check_title">Kablosuz hata ayıklamayı kontrol edin</string>
+    <string name="notif_wd_check_text">Kayıt duraklatıldı. Android\'in bu sürümü CallVault\'un kablosuz hata ayıklamayı kontrol etmesine veya açmasına artık izin vermiyor. Ayarı açmak ve açık olduğundan emin olmak için dokunun.</string>
+    <string name="notif_wd_cycle_title">Kablosuz hata ayıklamayı kapatıp yeniden açın</string>
+    <string name="notif_wd_cycle_text">Kayıt takıldı. Android\'in bu sürümü CallVault\'un onu yeniden başlatmasına artık izin vermiyor. Ayarı açmak, kapatmak ve yeniden açmak için dokunun.</string>
+    <string name="settings_usb_debugging_call">Değiştirilmedi: bir arama sürüyor. Arama bittikten sonra tekrar deneyin.</string>
+    <string name="settings_usb_debugging_unknown">Değişiklik doğrulanamadı. Geliştirici seçeneklerinde USB hata ayıklamayı kontrol edin.</string>
 </resources>

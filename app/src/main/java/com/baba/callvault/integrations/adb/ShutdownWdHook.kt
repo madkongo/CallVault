@@ -1,0 +1,194 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.integrations.adb
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.ModeCapability
+import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.server.WirelessDebuggingApproval
+import com.baba.callvault.system.updates.CallInProgressGate
+import com.baba.callvault.utils.AppLogger
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * What the shutdown hook saw and did, kept across the reboot so the first recorder after boot can say what became of it.
+ * This is also the evidence BabApps #408 (what the phone does to Wireless debugging at shutdown) needs.
+ */
+data class ShutdownWdRecord(
+    val bootCount: Int,
+    val atMs: Long,
+    /** The shell's read of Wireless debugging just before we acted; null when unreadable. */
+    val before: Int?,
+    val decision: String,
+    /** The shell's read right after our write; null when we wrote nothing or could not read. */
+    val after: Int?,
+) {
+    companion object {
+        private const val KEY_BOOT = "sd_boot_count"
+        private const val KEY_AT = "sd_at"
+        private const val KEY_BEFORE = "sd_before"
+        private const val KEY_DECISION = "sd_decision"
+        private const val KEY_AFTER = "sd_after"
+        private const val ABSENT = -2
+        private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+
+        /** One line for the always-on file, or null while no reboot has happened since the record. */
+        fun afterBootLine(record: ShutdownWdRecord, bootCountNow: Int, wdNow: Int?): String? {
+            if (bootCountNow <= record.bootCount) return null
+            return "after the reboot: Wireless debugging now=${read(wdNow)}; at shutdown (${stamp.format(Date(record.atMs))}) it read " +
+                "before=${read(record.before)}, CallVault decided ${record.decision}, after our write=${read(record.after)}"
+        }
+
+        private fun read(value: Int?) = value?.toString() ?: "unreadable"
+
+        /** Written with commit(): the shutdown is exactly when the process is killed. */
+        fun save(context: Context, record: ShutdownWdRecord) {
+            AdbWriteBlockStore.prefs(context).edit()
+                .putInt(KEY_BOOT, record.bootCount).putLong(KEY_AT, record.atMs)
+                .putInt(KEY_BEFORE, record.before ?: ABSENT).putString(KEY_DECISION, record.decision)
+                .putInt(KEY_AFTER, record.after ?: ABSENT).commit()
+        }
+
+        fun load(context: Context): ShutdownWdRecord? {
+            val p = AdbWriteBlockStore.prefs(context)
+            val decision = p.getString(KEY_DECISION, null) ?: return null
+            return ShutdownWdRecord(
+                bootCount = p.getInt(KEY_BOOT, -1),
+                atMs = p.getLong(KEY_AT, 0L),
+                before = p.getInt(KEY_BEFORE, ABSENT).takeIf { it != ABSENT },
+                decision = decision,
+                after = p.getInt(KEY_AFTER, ABSENT).takeIf { it != ABSENT },
+            )
+        }
+
+        fun clear(context: Context) {
+            AdbWriteBlockStore.prefs(context).edit()
+                .remove(KEY_BOOT).remove(KEY_AT).remove(KEY_BEFORE).remove(KEY_DECISION).remove(KEY_AFTER).commit()
+        }
+    }
+}
+
+/**
+ * The shutdown hook: asks the live recorder to switch Wireless debugging on, where the existing rules already allow
+ * CallVault to switch it on (owner decision 4, BabApps #407).
+ */
+object ShutdownWdHook {
+
+    private const val TAG = "CV:ShutdownWd"
+    private const val READ_KEY = "setting_adb_wifi_enabled"
+
+    /** The shell's read of Wireless debugging (the app's own read is hidden on these builds), or null. Bounded, one in flight. */
+    internal fun readWdAsShell(): Int? = AdbSettingsWriter.readAsShell(READ_KEY)
+
+    private fun bootCount(context: Context): Int =
+        runCatching { Settings.Global.getInt(context.contentResolver, "boot_count", -1) }.getOrDefault(-1)
+
+    /**
+     * Blocking: a binder read, the write, a binder read. The caller bounds it. [wifi] is a seam only so a unit test can
+     * stand on Wi-Fi; the real one looks at the phone.
+     */
+    fun run(context: Context, wifi: () -> WifiState = { WifiState.of(context) }): ShutdownWdDecision {
+        val app = context.applicationContext
+        val prefs = AppPreferences(app)
+        val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
+        val modeAllows = ModeCapability.WIRELESS_DEBUGGING_CONTROL.isAvailable(prefs.getPrivilegedMode(), Build.VERSION.SDK_INT)
+        val recordingOn = prefs.getRecordingState().isRecordingAllowed
+        // Any doubt about a call reads as "a call": a shutdown is no reason to touch a recording.
+        val call = runCatching { CallInProgressGate.isCallInProgress(app) }.getOrDefault(true)
+        val before = if (recorder != null && modeAllows) readWdAsShell() else null
+        val gate = WirelessDebuggingEnableGate.decide(
+            alreadyOn = before == 1,
+            hasGrant = true, // the shell writes; the app's own grant is not what is needed here
+            wifi = wifi(),
+            userTurnedOff = prefs.wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending(),
+            enforced = prefs.isWirelessDebuggingEnforced(),
+        )
+        // Only where the app cannot write by itself: a phone where it can has the keep-alive to switch it on after boot.
+        val appCanWrite = AdbSettingsWriter.appWriteState(app) == AppWriteState.WORKS
+        val decision = ShutdownWdPolicy.decide(
+            modeAllows, recordingOn, recorder != null, call, before, gate,
+            appCanWrite = appCanWrite, userStateProven = WirelessDebuggingReading.userStateProven(app),
+        )
+        var after: Int? = null
+        var wrote = "no write"
+        if (decision == ShutdownWdDecision.SWITCH_ON) {
+            AdbShell.markOwnWirelessDebuggingWrite(1)
+            val result = AdbSettingsWriter.write(app, AdbSettingsWriter.WD, "1")
+            wrote = "write ${result.outcome}${result.route?.let { " via ${it.label}" }.orEmpty()}"
+            if (result.written) {
+                AdbShell.recordOurEnable(app, prefs, borrowing = false)
+                after = readWdAsShell()
+            } else {
+                AdbShell.unmarkOwnWirelessDebuggingWrite() // nothing was written: the user's next change must not look like ours
+            }
+        }
+        val line = "shutdown: Wireless debugging read ${before ?: "unreadable"} through the recorder; decision $decision ($wrote); read after=${after ?: "not read"}"
+        AppLogger.i(TAG, line)
+        runCatching { TransportTimeline.event(app, line) }
+        if (before != null) {
+            ShutdownWdRecord.save(app, ShutdownWdRecord(bootCount(app), System.currentTimeMillis(), before, decision.name, after))
+        }
+        return decision
+    }
+
+    /**
+     * After a reboot, once a recorder is up: logs what the phone made of the switch, against what was saved at shutdown.
+     * Returns the line, or null when there is nothing to say (no record, or no reboot since).
+     */
+    fun reportAfterBoot(context: Context, readWd: () -> Int? = ::readWdAsShell): String? {
+        val app = context.applicationContext
+        val record = ShutdownWdRecord.load(app) ?: return null
+        val count = bootCount(app)
+        // A phone that does not keep boot_count: an uptime shorter than the time since the record means it restarted.
+        val rebooted = if (record.bootCount >= 0 && count >= 0) count > record.bootCount
+        else SystemClock.elapsedRealtime() < System.currentTimeMillis() - record.atMs
+        if (!rebooted) return null
+        val line = ShutdownWdRecord.afterBootLine(record, bootCountNow = record.bootCount + 1, wdNow = readWd()) ?: return null
+        runCatching { TransportTimeline.event(app, line) }
+        ShutdownWdRecord.clear(app)
+        return line
+    }
+}
+
+/**
+ * Hears ACTION_SHUTDOWN and runs [ShutdownWdHook]. Registered in code by the keep-alive service: ShutdownThread sends the
+ * broadcast with FLAG_RECEIVER_REGISTERED_ONLY, so a receiver declared in the manifest never hears it. The hook runs on its
+ * own thread and is waited for only briefly; ShutdownThread waits for receivers, but not for long.
+ */
+class ShutdownWdReceiver : BroadcastReceiver() {
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_SHUTDOWN) return
+        val app = context.applicationContext
+        // Bounded: ShutdownThread waits for receivers, but not for long.
+        val decision = (BoundedCall.run(
+            "cv-shutdown-wd", BUDGET_MS,
+            log = { runCatching { TransportTimeline.event(app, it) } },
+        ) { ShutdownWdHook.run(app) } as? BoundedResult.Done)?.value
+        if (decision == null) {
+            AppLogger.w(TAG, "The shutdown hook did not finish in ${BUDGET_MS} ms; leaving it")
+            runCatching { TransportTimeline.event(app, "shutdown: the hook did not finish in $BUDGET_MS ms") }
+        }
+    }
+
+    companion object {
+        private const val TAG = "CV:ShutdownWd"
+        private const val BUDGET_MS = 4_000L
+        fun filter() = IntentFilter(Intent.ACTION_SHUTDOWN)
+    }
+}

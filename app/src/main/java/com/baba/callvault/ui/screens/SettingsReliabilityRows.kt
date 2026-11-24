@@ -46,6 +46,8 @@ import androidx.annotation.StringRes
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.ModeCapability
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.integrations.adb.AdbSettingsWriter
+import com.baba.callvault.integrations.adb.WriteOutcome
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.KeepPaired
 import com.baba.callvault.integrations.adb.UsbDebuggingOff
@@ -312,12 +314,32 @@ internal fun UsbDebuggingToggle() {
     }
     // The cost of switching it off, while the user decides; null when no question is open.
     var pendingOff by remember { mutableStateOf<UsbDebuggingOff?>(null) }
+    val scope = rememberCoroutineScope()
+    // One write at a time: a second tap while the first is still asking the recorder would race it.
+    var writing by remember { mutableStateOf(false) }
+    var refusedForCall by remember { mutableStateOf(false) }
+    // The recorder went down with the write and nothing could read it back: not "failed", not known.
+    var unconfirmed by remember { mutableStateOf(false) }
+    // The write asks the live recorder, then the app's own ADB shell (BabApps #407): a binder call and maybe a shell round
+    // trip, so never on the main thread.
     val writeUsbDebugging: (Boolean) -> Unit = { turnOn ->
-        val ok = runCatching {
-            Settings.Global.putInt(context.contentResolver, "adb_enabled", if (turnOn) 1 else 0)
-        }.isSuccess
-        failed = !ok
-        if (ok) enabled = turnOn
+        if (!writing) {
+            writing = true
+            scope.launch {
+                val result = try {
+                    withContext(Dispatchers.IO) { AdbSettingsWriter.writeUsbDebugging(context, turnOn) }
+                } finally {
+                    writing = false
+                }
+                // An unclear answer: look at what USB debugging really is (the app's own read corroborated by adbd) before saying anything.
+                val seen = if (!result.written && result.ambiguous) withContext(Dispatchers.IO) { AdbShell.usbDebuggingState(context) } else null
+                val confirmed = result.written || (seen != null && ((turnOn && seen.isOn) || (!turnOn && seen.isOff)))
+                unconfirmed = !confirmed && result.ambiguous && seen == UsbDebuggingState.UNKNOWN
+                failed = !confirmed && !unconfirmed
+                refusedForCall = result.outcome == WriteOutcome.REFUSED_CALL
+                if (confirmed) enabled = turnOn
+            }
+        }
     }
     // Shizuku's server is a shell-uid process hosted by adbd, so turning USB debugging off takes it
     // down with adbd — the same mechanism measured for the Default USB Configuration on 2026-09-05
@@ -331,7 +353,7 @@ internal fun UsbDebuggingToggle() {
         label = stringResource(R.string.settings_usb_debugging_label),
         description = stringResource(R.string.settings_usb_debugging_description),
         checked = enabled,
-        enabled = usesEmbeddedAdb,
+        enabled = usesEmbeddedAdb && !writing,
         onCheckedChange = { turnOn ->
             // Say what turning it off costs BEFORE the switch moves. AOSP stops adbd when both debugging
             // flags are off and clears Wireless debugging itself off Wi-Fi, so this toggle could leave the
@@ -375,6 +397,8 @@ internal fun UsbDebuggingToggle() {
     }
     when {
         !usesEmbeddedAdb -> SettingsHint(stringResource(R.string.settings_usb_debugging_shizuku_hint))
+        unconfirmed -> SettingsHint(stringResource(R.string.settings_usb_debugging_unknown))
+        failed && refusedForCall -> SettingsHint(stringResource(R.string.settings_usb_debugging_call))
         failed -> SettingsHint(stringResource(R.string.settings_usb_debugging_failed))
         enabled -> SettingsHint(stringResource(R.string.settings_usb_debugging_on_hint))
         else -> SettingsHint(stringResource(R.string.settings_usb_debugging_recommended))
@@ -565,8 +589,18 @@ internal fun KeepPairedToggle() {
     var changedElsewhere by remember { mutableStateOf(false) }
     // Turning the limit back on can make Android forget a Wi-Fi-only pairing at once, so it asks first.
     var confirmRestore by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val usesEmbeddedAdb = !currentPrivilegedMode().needsShizuku
     if (!usesEmbeddedAdb && !ours) return
+    // Both writes go through the recorder or the app's ADB shell (BabApps #407): off the main thread.
+    fun runOffMain(work: () -> KeepPaired.Outcome, afterwards: (KeepPaired.Outcome) -> Unit) {
+        scope.launch {
+            val outcome = withContext(Dispatchers.IO) { work() }
+            afterwards(outcome)
+            on = withContext(Dispatchers.IO) { KeepPaired.isOn(limit) }
+            ours = KeepPaired.canRestore(memory)
+        }
+    }
     SettingsDivider()
     SettingsToggleRow(
         icon = Icons.Filled.Shield,
@@ -576,21 +610,18 @@ internal fun KeepPairedToggle() {
         enabled = if (on) ours else usesEmbeddedAdb,
         onCheckedChange = { turnOn ->
             if (turnOn) {
-                failed = KeepPaired.stayPaired(limit, memory).let {
-                    it != KeepPaired.Outcome.DONE && it != KeepPaired.Outcome.ALREADY_OFF
+                runOffMain({ KeepPaired.stayPaired(limit, memory) }) { outcome ->
+                    failed = outcome != KeepPaired.Outcome.DONE && outcome != KeepPaired.Outcome.ALREADY_OFF
+                    changedElsewhere = false
                 }
-                changedElsewhere = false
-                on = KeepPaired.isOn(limit)
-                ours = KeepPaired.canRestore(memory)
             } else if (KeepPaired.needsRestoreConfirm(limit)) {
                 confirmRestore = true
             } else {
                 // Already changed elsewhere: nothing to turn back on, so no question; restore() records it.
-                val outcome = KeepPaired.restore(limit, memory)
-                changedElsewhere = outcome == KeepPaired.Outcome.CHANGED_ELSEWHERE
-                failed = outcome != KeepPaired.Outcome.DONE && !changedElsewhere
-                on = KeepPaired.isOn(limit)
-                ours = KeepPaired.canRestore(memory)
+                runOffMain({ KeepPaired.restore(limit, memory) }) { outcome ->
+                    changedElsewhere = outcome == KeepPaired.Outcome.CHANGED_ELSEWHERE
+                    failed = outcome != KeepPaired.Outcome.DONE && !changedElsewhere
+                }
             }
         },
     )
@@ -603,11 +634,10 @@ internal fun KeepPairedToggle() {
                 TextButton(onClick = {
                     KeepPaired.logRestoreChoice(true)
                     confirmRestore = false
-                    val outcome = KeepPaired.restore(limit, memory)
-                    changedElsewhere = outcome == KeepPaired.Outcome.CHANGED_ELSEWHERE
-                    failed = outcome != KeepPaired.Outcome.DONE && !changedElsewhere
-                    on = KeepPaired.isOn(limit)
-                    ours = KeepPaired.canRestore(memory)
+                    runOffMain({ KeepPaired.restore(limit, memory) }) { outcome ->
+                        changedElsewhere = outcome == KeepPaired.Outcome.CHANGED_ELSEWHERE
+                        failed = outcome != KeepPaired.Outcome.DONE && !changedElsewhere
+                    }
                 }) { Text(stringResource(R.string.keep_paired_restore_confirm)) }
             },
             dismissButton = {

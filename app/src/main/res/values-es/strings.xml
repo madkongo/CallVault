@@ -1027,4 +1027,14 @@
     <string name="risk_line_mic_own">El indicador del micrófono está encendido porque la captura de llamada de CallVault sigue activa tras la llamada. La comprobación se repetirá, o toque Comprobar de nuevo.</string>
     <string name="home_health_failed_crashed">CallVault se detuvo durante tu última llamada. Se guardó la parte grabada hasta entonces (%1$s).</string>
     <string name="notif_cut_off_crashed_text">CallVault se detuvo durante una llamada. La parte grabada hasta entonces (%1$s) se guardó como %2$s.</string>
+    <string name="notif_wd_blocked_info_title">Android ahora controla la depuración inalámbrica</string>
+    <string name="notif_wd_blocked_info_text">Esta versión de Android ya no permite que las aplicaciones activen ni desactiven la depuración inalámbrica. CallVault la deja activada mientras la necesita. Si alguna vez se desactiva, tendrá que activarla usted mismo.</string>
+    <string name="notif_wd_needed_title">Active la depuración inalámbrica</string>
+    <string name="notif_wd_needed_text">La grabación está en pausa. Esta versión de Android ya no permite que CallVault active la depuración inalámbrica. Toque para abrir el ajuste y activarla.</string>
+    <string name="notif_wd_check_title">Compruebe la depuración inalámbrica</string>
+    <string name="notif_wd_check_text">La grabación está en pausa. Esta versión de Android ya no permite que CallVault compruebe ni active la depuración inalámbrica. Toque para abrir el ajuste y asegurarse de que esté activada.</string>
+    <string name="notif_wd_cycle_title">Desactive y vuelva a activar la depuración inalámbrica</string>
+    <string name="notif_wd_cycle_text">La grabación está atascada. Esta versión de Android ya no permite que CallVault la reinicie. Toque para abrir el ajuste, desactívela y vuelva a activarla.</string>
+    <string name="settings_usb_debugging_call">Sin cambios: hay una llamada en curso. Inténtelo de nuevo cuando termine.</string>
+    <string name="settings_usb_debugging_unknown">No se pudo confirmar el cambio. Compruebe la depuración USB en las opciones de desarrollador.</string>
 </resources>

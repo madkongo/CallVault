@@ -1045,4 +1045,14 @@
     <string name="risk_line_mic_own">মাইক্রোফোন সূচক জ্বলছে কারণ কলের পরেও CallVault-এর কল ক্যাপচার এখনও চলছে। পরীক্ষা আবার হবে, অথবা আবার পরীক্ষা করুন চাপুন।</string>
     <string name="home_health_failed_crashed">আপনার শেষ কলের সময় CallVault বন্ধ হয়ে গেছে। তার আগে রেকর্ড হওয়া অংশ (%1$s) সেভ হয়েছে।</string>
     <string name="notif_cut_off_crashed_text">কলের সময় CallVault বন্ধ হয়ে গেছে। তার আগে রেকর্ড হওয়া অংশ (%1$s) %2$s নামে সেভ হয়েছে।</string>
+    <string name="notif_wd_blocked_info_title">এখন Android ওয়্যারলেস ডিবাগিং নিয়ন্ত্রণ করে</string>
+    <string name="notif_wd_blocked_info_text">Android-এর এই সংস্করণ আর অ্যাপকে ওয়্যারলেস ডিবাগিং চালু বা বন্ধ করতে দেয় না। প্রয়োজন থাকা পর্যন্ত CallVault এটি চালু রাখে। কখনো বন্ধ হয়ে গেলে আপনাকে নিজেই চালু করতে হবে।</string>
+    <string name="notif_wd_needed_title">ওয়্যারলেস ডিবাগিং চালু করুন</string>
+    <string name="notif_wd_needed_text">রেকর্ডিং থেমে আছে। Android-এর এই সংস্করণ আর CallVault-কে ওয়্যারলেস ডিবাগিং চালু করতে দেয় না। সেটিং খুলতে ট্যাপ করুন এবং চালু করুন।</string>
+    <string name="notif_wd_check_title">ওয়্যারলেস ডিবাগিং দেখে নিন</string>
+    <string name="notif_wd_check_text">রেকর্ডিং থেমে আছে। Android-এর এই সংস্করণ আর CallVault-কে ওয়্যারলেস ডিবাগিং দেখতে বা চালু করতে দেয় না। সেটিং খুলতে ট্যাপ করুন এবং নিশ্চিত করুন যে এটি চালু আছে।</string>
+    <string name="notif_wd_cycle_title">ওয়্যারলেস ডিবাগিং বন্ধ করে আবার চালু করুন</string>
+    <string name="notif_wd_cycle_text">রেকর্ডিং আটকে আছে। Android-এর এই সংস্করণ আর CallVault-কে এটি পুনরায় চালু করতে দেয় না। সেটিং খুলতে ট্যাপ করুন, বন্ধ করুন, তারপর আবার চালু করুন।</string>
+    <string name="settings_usb_debugging_call">পরিবর্তন হয়নি: একটি কল চলছে। কল শেষ হলে আবার চেষ্টা করুন।</string>
+    <string name="settings_usb_debugging_unknown">পরিবর্তন নিশ্চিত করা যায়নি। ডেভেলপার অপশনে USB ডিবাগিং দেখে নিন।</string>
 </resources>

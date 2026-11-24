@@ -218,6 +218,13 @@ object WirelessDebuggingApproval {
         return ok
     }
 
+    /**
+     * `settings put global [key] [value]` as the shell, with the exit code and output, or null when it could not run or
+     * did not finish. Only [DebuggingSettingWrite] calls this, after it has checked the key and the value.
+     */
+    fun putGlobalSetting(key: String, value: String): Pair<Int, String>? =
+        execute(arrayOf(SETTINGS, "put", "global", key, value), TIMEOUT_MS)
+
     /** The network `cmd wifi status` reports as connected, or null when there is none it will name. */
     fun parseWifiStatus(output: String): WifiIdentity? {
         val match = WIFI_INFO.find(output) ?: return null
