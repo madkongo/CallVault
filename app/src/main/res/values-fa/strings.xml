@@ -1127,6 +1127,10 @@
     <string name="notif_wd_check_text">ضبط متوقف شده است. این نسخه از اندروید دیگر به CallVault اجازه نمی‌دهد اشکال‌زدایی بی‌سیم را بررسی یا روشن کند. برای باز کردن تنظیم و اطمینان از روشن بودن آن ضربه بزنید.</string>
     <string name="notif_wd_cycle_title">اشکال‌زدایی بی‌سیم را خاموش و دوباره روشن کنید</string>
     <string name="notif_wd_cycle_text">ضبط گیر کرده است. این نسخه از اندروید دیگر به CallVault اجازه نمی‌دهد آن را دوباره راه‌اندازی کند. برای باز کردن تنظیم ضربه بزنید، آن را خاموش و دوباره روشن کنید.</string>
+    <string name="notif_autoblocker_title">Samsung Auto Blocker روشن است</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker روشن است. این قابلیت اشکال‌زدایی USB و اشکال‌زدایی بی‌سیم را که CallVault برای ضبط تماس‌ها لازم دارد خاموش می‌کند. آن را از تنظیمات › امنیت و حریم خصوصی › Auto Blocker خاموش کنید. در گوشی‌های جدیدتر سامسونگ بعد از ۳۰ دقیقه خودش دوباره روشن می‌شود.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault نمی‌تواند اشکال‌زدایی USB و اشکال‌زدایی بی‌سیم را روشن نگه دارد. این گوشی سامسونگ Auto Blocker دارد که آن‌ها را خاموش می‌کند. آن را از تنظیمات › امنیت و حریم خصوصی › Auto Blocker خاموش کنید. در گوشی‌های جدیدتر سامسونگ بعد از ۳۰ دقیقه خودش دوباره روشن می‌شود.</string>
+    <string name="notif_autoblocker_action">باز کردن Auto Blocker</string>
     <string name="settings_usb_debugging_call">تغییر نکرد: تماسی در جریان است. پس از پایان تماس دوباره تلاش کنید.</string>
     <string name="settings_usb_debugging_unknown">تغییر تأیید نشد. اشکال‌زدایی USB را در گزینه‌های توسعه‌دهنده بررسی کنید.</string>
 </resources>

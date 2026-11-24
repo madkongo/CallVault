@@ -1032,6 +1032,10 @@
     <string name="notif_wd_check_text">录音已暂停。此版本的 Android 不再允许 CallVault 检查或开启无线调试。点按即可打开设置并确认它已开启。</string>
     <string name="notif_wd_cycle_title">请将无线调试关闭后再开启</string>
     <string name="notif_wd_cycle_text">录音卡住了。此版本的 Android 不再允许 CallVault 重新启动它。点按打开设置，先关闭再重新开启。</string>
+    <string name="notif_autoblocker_title">三星 Auto Blocker 已开启</string>
+    <string name="notif_autoblocker_text">三星 Auto Blocker 已开启。它会关闭 USB 调试和无线调试，而 CallVault 需要这两项才能录制通话。请在 设置 › 安全和隐私 › Auto Blocker 中将其关闭。在较新的三星手机上，它会在 30 分钟后自行重新开启。</string>
+    <string name="notif_autoblocker_maybe_text">CallVault 无法让 USB 调试和无线调试保持开启。这部三星手机有 Auto Blocker，它会把它们关闭。请在 设置 › 安全和隐私 › Auto Blocker 中将其关闭。在较新的三星手机上，它会在 30 分钟后自行重新开启。</string>
+    <string name="notif_autoblocker_action">打开 Auto Blocker</string>
     <string name="settings_usb_debugging_call">未更改：通话进行中。请在通话结束后再试。</string>
     <string name="settings_usb_debugging_unknown">无法确认更改。请在开发者选项中检查 USB 调试。</string>
 </resources>

@@ -1188,6 +1188,10 @@
     <string name="notif_wd_check_text">Η εγγραφή είναι σε παύση. Αυτή η έκδοση του Android δεν επιτρέπει πια στο CallVault να ελέγχει ή να ενεργοποιεί την ασύρματη αποσφαλμάτωση. Πατήστε για να ανοίξετε τη ρύθμιση και να βεβαιωθείτε ότι είναι ενεργή.</string>
     <string name="notif_wd_cycle_title">Απενεργοποιήστε και ενεργοποιήστε ξανά την ασύρματη αποσφαλμάτωση</string>
     <string name="notif_wd_cycle_text">Η εγγραφή έχει κολλήσει. Αυτή η έκδοση του Android δεν επιτρέπει πια στο CallVault να την επανεκκινήσει. Πατήστε για να ανοίξετε τη ρύθμιση, απενεργοποιήστε την και ενεργοποιήστε την ξανά.</string>
+    <string name="notif_autoblocker_title">Το Samsung Auto Blocker είναι ενεργό</string>
+    <string name="notif_autoblocker_text">Το Samsung Auto Blocker είναι ενεργό. Απενεργοποιεί την αποσφαλμάτωση USB και την ασύρματη αποσφαλμάτωση, που το CallVault χρειάζεται για να καταγράφει κλήσεις. Απενεργοποιήστε το από Ρυθμίσεις › Ασφάλεια και απόρρητο › Auto Blocker. Στα νεότερα Samsung ενεργοποιείται ξανά μόνο του μετά από 30 λεπτά.</string>
+    <string name="notif_autoblocker_maybe_text">Το CallVault δεν μπορεί να κρατήσει ενεργές την αποσφαλμάτωση USB και την ασύρματη αποσφαλμάτωση. Αυτό το Samsung έχει Auto Blocker, που τις απενεργοποιεί. Απενεργοποιήστε το από Ρυθμίσεις › Ασφάλεια και απόρρητο › Auto Blocker. Στα νεότερα Samsung ενεργοποιείται ξανά μόνο του μετά από 30 λεπτά.</string>
+    <string name="notif_autoblocker_action">Άνοιγμα του Auto Blocker</string>
     <string name="settings_usb_debugging_call">Δεν άλλαξε: υπάρχει κλήση σε εξέλιξη. Δοκιμάστε ξανά μετά την κλήση.</string>
     <string name="settings_usb_debugging_unknown">Δεν ήταν δυνατή η επιβεβαίωση της αλλαγής. Ελέγξτε την αποσφαλμάτωση USB στις επιλογές προγραμματιστή.</string>
 </resources>

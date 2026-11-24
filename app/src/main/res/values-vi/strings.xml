@@ -1032,6 +1032,10 @@
     <string name="notif_wd_check_text">Việc ghi âm đang tạm dừng. Phiên bản Android này không còn cho phép CallVault kiểm tra hoặc bật Gỡ lỗi không dây. Hãy chạm để mở cài đặt và chắc chắn rằng nó đang bật.</string>
     <string name="notif_wd_cycle_title">Hãy tắt rồi bật lại Gỡ lỗi không dây</string>
     <string name="notif_wd_cycle_text">Việc ghi âm bị kẹt. Phiên bản Android này không còn cho phép CallVault khởi động lại nó. Hãy chạm để mở cài đặt, tắt rồi bật lại.</string>
+    <string name="notif_autoblocker_title">Samsung Auto Blocker đang bật</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker đang bật. Nó tắt Gỡ lỗi USB và Gỡ lỗi không dây, là những thứ CallVault cần để ghi âm cuộc gọi. Hãy tắt nó trong Cài đặt › Bảo mật và quyền riêng tư › Auto Blocker. Trên điện thoại Samsung đời mới, nó tự bật lại sau 30 phút.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault không thể giữ Gỡ lỗi USB và Gỡ lỗi không dây ở trạng thái bật. Điện thoại Samsung này có Auto Blocker, tính năng sẽ tắt chúng. Hãy tắt nó trong Cài đặt › Bảo mật và quyền riêng tư › Auto Blocker. Trên điện thoại Samsung đời mới, nó tự bật lại sau 30 phút.</string>
+    <string name="notif_autoblocker_action">Mở Auto Blocker</string>
     <string name="settings_usb_debugging_call">Chưa thay đổi: đang có cuộc gọi. Hãy thử lại sau cuộc gọi.</string>
     <string name="settings_usb_debugging_unknown">Không xác nhận được thay đổi. Hãy kiểm tra Gỡ lỗi USB trong Tùy chọn nhà phát triển.</string>
 </resources>

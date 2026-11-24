@@ -1038,6 +1038,10 @@
     <string name="notif_wd_check_text">A gravação está pausada. Esta versão do Android não permite mais que o CallVault verifique ou ative a depuração sem fio. Toque para abrir a configuração e conferir se está ativada.</string>
     <string name="notif_wd_cycle_title">Desative e ative novamente a depuração sem fio</string>
     <string name="notif_wd_cycle_text">A gravação travou. Esta versão do Android não permite mais que o CallVault a reinicie. Toque para abrir a configuração, desative-a e ative-a novamente.</string>
+    <string name="notif_autoblocker_title">O Samsung Auto Blocker está ativado</string>
+    <string name="notif_autoblocker_text">O Samsung Auto Blocker está ativado. Ele desativa a depuração USB e a depuração sem fio, que o CallVault precisa para gravar chamadas. Desative-o em Configurações › Segurança e privacidade › Auto Blocker. Em celulares Samsung mais novos, ele se reativa sozinho após 30 minutos.</string>
+    <string name="notif_autoblocker_maybe_text">O CallVault não consegue manter a depuração USB e a depuração sem fio ativadas. Este celular Samsung tem o Auto Blocker, que as desativa. Desative-o em Configurações › Segurança e privacidade › Auto Blocker. Em celulares Samsung mais novos, ele se reativa sozinho após 30 minutos.</string>
+    <string name="notif_autoblocker_action">Abrir o Auto Blocker</string>
     <string name="settings_usb_debugging_call">Nada foi alterado: há uma chamada em andamento. Tente de novo depois dela.</string>
     <string name="settings_usb_debugging_unknown">Não foi possível confirmar a alteração. Confira a depuração USB nas opções do desenvolvedor.</string>
 </resources>

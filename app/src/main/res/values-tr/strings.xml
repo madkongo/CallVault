@@ -1130,6 +1130,10 @@
     <string name="notif_wd_check_text">Kayıt duraklatıldı. Android\'in bu sürümü CallVault\'un kablosuz hata ayıklamayı kontrol etmesine veya açmasına artık izin vermiyor. Ayarı açmak ve açık olduğundan emin olmak için dokunun.</string>
     <string name="notif_wd_cycle_title">Kablosuz hata ayıklamayı kapatıp yeniden açın</string>
     <string name="notif_wd_cycle_text">Kayıt takıldı. Android\'in bu sürümü CallVault\'un onu yeniden başlatmasına artık izin vermiyor. Ayarı açmak, kapatmak ve yeniden açmak için dokunun.</string>
+    <string name="notif_autoblocker_title">Samsung Auto Blocker açık</string>
+    <string name="notif_autoblocker_text">Samsung Auto Blocker açık. CallVault\'un aramaları kaydetmek için ihtiyaç duyduğu USB hata ayıklamayı ve kablosuz hata ayıklamayı kapatır. Ayarlar › Güvenlik ve gizlilik › Auto Blocker bölümünden kapatın. Daha yeni Samsung telefonlarda 30 dakika sonra kendiliğinden yeniden açılır.</string>
+    <string name="notif_autoblocker_maybe_text">CallVault, USB hata ayıklamayı ve kablosuz hata ayıklamayı açık tutamıyor. Bu Samsung telefonda bunları kapatan Auto Blocker var. Ayarlar › Güvenlik ve gizlilik › Auto Blocker bölümünden kapatın. Daha yeni Samsung telefonlarda 30 dakika sonra kendiliğinden yeniden açılır.</string>
+    <string name="notif_autoblocker_action">Auto Blocker\'ı aç</string>
     <string name="settings_usb_debugging_call">Değiştirilmedi: bir arama sürüyor. Arama bittikten sonra tekrar deneyin.</string>
     <string name="settings_usb_debugging_unknown">Değişiklik doğrulanamadı. Geliştirici seçeneklerinde USB hata ayıklamayı kontrol edin.</string>
 </resources>
