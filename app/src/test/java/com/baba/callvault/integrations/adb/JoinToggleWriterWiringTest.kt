@@ -269,4 +269,104 @@ class JoinToggleWriterWiringTest {
         val result = AdbShell.toggleWirelessDebuggingForJoin(context, mayWriteNow = { true }, callUp = { AdbSettingsFault.set(context, true); true })
         assertEquals("a redacted 0 is not Android putting it back off", AdbShell.JoinToggle.ON_AFTER_TOGGLE, result)
     }
+
+    // ---- round 3 ----
+
+    private fun oldMarker(priorOurs: Boolean = true) = assertTrue(marker().begin(priorEnabledByUs = priorOurs, nowMs = System.currentTimeMillis() - 60_000L))
+
+    @Test
+    fun `a user change during a no-answer stretch is never undone by a later write`() {
+        oldMarker()
+        recorderUp()
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } throws android.os.DeadObjectException()
+        AdbShell.recoverInterruptedJoinToggle(context) // no answer: kept, unreadable
+        WirelessDebuggingReading.onChangeWithoutReading(context, WdState.NO_INFO) // somebody changed it, nothing could read which way
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { Settings.Global.getInt(cr, "adb_wifi_enabled", 0).toString() }
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertTrue("the user acted: nothing written", recorderWrites.isEmpty())
+        assertEquals(0, wd())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `a user change between the end of the flight and the first recovery tick is never undone either`() {
+        oldMarker()
+        WirelessDebuggingReading.onChangeWithoutReading(context, WdState.UNKNOWN) // the gap: no tick has run yet
+        AdbShell.recoverInterruptedJoinToggle(context) // unreadable now
+        recorderUp()
+        AdbShell.recoverInterruptedJoinToggle(context) // readable off
+        assertTrue(recorderWrites.isEmpty())
+        assertEquals(0, wd())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `a recovery tick outside the flight waits for a call to end instead of writing through it`() {
+        AdbSettingsFault.set(context, false)
+        assertTrue(marker().begin(priorEnabledByUs = true, nowMs = System.currentTimeMillis() - 4 * 60_000L))
+        recorderUp()
+        val call = shadowOf(context.getSystemService(TelephonyManager::class.java))
+        call.setCallState(TelephonyManager.CALL_STATE_OFFHOOK)
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals("nothing written during the call", 0, wd())
+        assertTrue(recorderWrites.isEmpty())
+        assertTrue(marker().isPending())
+        assertTrue("renewed", marker().ageMs(System.currentTimeMillis())!! < 60_000L)
+        call.setCallState(TelephonyManager.CALL_STATE_IDLE)
+        AdbShell.recoverInterruptedJoinToggle(context)
+        assertEquals(1, wd())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `a user who switches it off during the toggle's wait is not switched on again`() {
+        AdbSettingsFault.set(context, false)
+        recorderUp()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        val result = AdbShell.toggleWirelessDebuggingForJoin(context, mayWriteNow = { true }, callUp = { AppPreferences(context).setWirelessDebuggingTurnedOffByUser(true); false })
+        assertEquals(AdbShell.JoinToggle.WRITE_FAILED, result)
+        assertEquals("left as the user has it", 0, wd())
+        assertTrue(recorderWrites.isEmpty())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `an unreadable stretch of any length keeps renewing the marker`() {
+        val start = System.currentTimeMillis() - 7 * 60 * 60_000L
+        assertTrue(marker().begin(priorEnabledByUs = true, nowMs = start))
+        assertTrue(marker().renew(System.currentTimeMillis() - 4 * 60_000L))
+        AdbShell.recoverInterruptedJoinToggle(context) // unreadable
+        assertTrue(marker().isPending())
+        assertTrue("renewed, not let go silently", marker().ageMs(System.currentTimeMillis())!! < 60_000L)
+    }
+
+    @Test
+    fun `the fallback aborts without writing when the user has switched it off`() {
+        oldMarker()
+        recorderUp()
+        AppPreferences(context).setWirelessDebuggingTurnedOffByUser(true)
+        assertEquals(AdbShell.RestoreEnd.USER_OFF, AdbShell.restoreOnFallback(context, marker()))
+        assertTrue(recorderWrites.isEmpty())
+        assertFalse(marker().isPending())
+    }
+
+    @Test
+    fun `after the fallback's confirmed write the flight is over even while the lock is busy, so a later off is the user's`() {
+        assertTrue(marker().begin(priorEnabledByUs = true)) // in flight
+        val lock = AdbShell::class.java.getDeclaredField("reviveLock").apply { isAccessible = true }.get(null) as BoundedEntryLock
+        val taken = java.util.concurrent.CountDownLatch(1)
+        val release = java.util.concurrent.CountDownLatch(1)
+        var holder: Thread? = null
+        every { recorder.setDebuggingSetting(any(), any()) } answers {
+            Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+            holder = Thread { lock.withLockOrElse(onBusy = { }) { taken.countDown(); release.await(10, java.util.concurrent.TimeUnit.SECONDS) } }.also { it.start() }
+            taken.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            "ok"
+        }
+        recorderUp()
+        assertEquals(AdbShell.RestoreEnd.ON, AdbShell.restoreOnFallback(context, marker()))
+        release.countDown(); holder?.join()
+        assertTrue("bookkeeping waits for the lock", marker().isPending())
+        assertFalse("but an off now is the user's", marker().inFlight(System.currentTimeMillis()))
+    }
 }

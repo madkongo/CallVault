@@ -1502,7 +1502,13 @@ object AdbShell {
             } catch (e: InterruptedException) {
                 Thread.currentThread().interrupt()
             }
-            if (!restoreOnAppFirst(context).written) {
+            val first = restoreOnAppFirst(context, marker)
+            if (first == null) { // the user switched it off meanwhile: not ours to undo
+                finishRestored(context, prefs, marker)
+                timeline(context, "Join toggle: the user switched Wireless debugging off meanwhile; left as the user has it")
+                return@withLockIfFree JoinToggle.WRITE_FAILED
+            }
+            if (!first.written) {
                 needsFallback = true
                 return@withLockIfFree JoinToggle.WRITE_FAILED // marker stays until the fallback or the recovery puts it back
             }
@@ -1511,8 +1517,8 @@ object AdbShell {
         }
         if (busy) return JoinToggle.BUSY
         if (needsFallback) {
-            if (!restoreOnFallback(context, marker)) {
-                timeline(context, "Join toggle: the switch could not be put back on; the marker stays and the recovery tries again")
+            if (restoreOnFallback(context, marker) != RestoreEnd.ON) {
+                timeline(context, "Join toggle: the switch was not put back on by the fallback; the recovery decides what is left to do")
                 return JoinToggle.WRITE_FAILED
             }
         } else if (written != null) {
@@ -1548,8 +1554,23 @@ object AdbShell {
         return false
     }
 
-    /** The app's own 1, first: no call veto, no route that needs a connection. Call with [reviveLock] held. */
-    private fun restoreOnAppFirst(context: Context): SettingWriteResult {
+    /** True when the user has switched it off (a flag, or a verdict still settling): not ours to switch on again. */
+    private fun userSwitchedItOff(context: Context): Boolean =
+        AppPreferences(context).wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()
+
+    /** How a restore ended: on again, left off because the user switched it off, or not done (the marker stays). */
+    internal enum class RestoreEnd { ON, USER_OFF, GAVE_UP }
+
+    /**
+     * The app's own 1, first: a call does not veto it while the toggle is in flight, no route that needs a connection.
+     * Null when the user has switched it off since (read again right here): nothing is written. Call with [reviveLock] held.
+     */
+    private fun restoreOnAppFirst(context: Context, marker: JoinToggleMarker): SettingWriteResult? {
+        if (userSwitchedItOff(context)) return null
+        // A recovery outside the flight waits for a call: nothing will be written, so nothing is marked.
+        if (!marker.inFlight(System.currentTimeMillis()) && isCallInProgress(context)) {
+            return SettingWriteResult(WriteOutcome.REFUSED_CALL, null, "a call is in progress")
+        }
         // Known to be refused: nothing will be written, so nothing is marked (no churn at every tick).
         if (AdbSettingsWriter.appWriteState(context) == AppWriteState.BLOCKED) {
             return SettingWriteResult(WriteOutcome.BLOCKED, null, "this build refuses the app's own write")
@@ -1567,31 +1588,39 @@ object AdbShell {
      * attempt, and the result is put in place inside it. One total deadline over all tries. A call ends the attempt before
      * anything is marked (nothing will be written, so no churn) and renews the marker. True when the switch is on again.
      */
-    private fun restoreOnFallback(context: Context, marker: JoinToggleMarker): Boolean {
+    internal fun restoreOnFallback(context: Context, marker: JoinToggleMarker): RestoreEnd {
         val deadline = android.os.SystemClock.elapsedRealtime() + JOIN_TOGGLE_FALLBACK_MS
         repeat(JOIN_TOGGLE_ON_TRIES) { attempt ->
-            if (android.os.SystemClock.elapsedRealtime() >= deadline) return false
-            val stillPending = reviveLock.withLockIfFree(onBusy = { null }) { marker.isPending() } ?: return false
-            if (!stillPending) return true // somebody else put it back and cleared the marker
+            if (android.os.SystemClock.elapsedRealtime() >= deadline) return RestoreEnd.GAVE_UP
+            val stillPending = reviveLock.withLockIfFree(onBusy = { null }) { marker.isPending() } ?: return RestoreEnd.GAVE_UP
+            if (!stillPending) return RestoreEnd.ON // somebody else put it back and cleared the marker
+            // Read again right before each write: the user may have switched it off while an earlier try was running.
+            if (userSwitchedItOff(context)) {
+                finishRestoredIfStillPending(context, marker)
+                return RestoreEnd.USER_OFF
+            }
             if (isCallInProgress(context)) {
                 renewMarker(context, marker)
-                return false
+                return RestoreEnd.GAVE_UP
             }
             markOwnWirelessDebuggingWritePending(1)
             val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "1")
             if (result.written) {
                 confirmOwnWirelessDebuggingWrite(1)
-                return finishRestoredIfStillPending(context, marker)
+                // The toggle's own action is over now, even if the lock is busy: an off after this is the user's.
+                marker.endFlight()
+                finishRestoredIfStillPending(context, marker)
+                return RestoreEnd.ON
             }
             unmarkOwnWirelessDebuggingWrite(1)
             timeline(context, "Join toggle: could not write adb_wifi_enabled=1 (try ${attempt + 1}): ${result.outcome} (${result.trail})")
             when (result.outcome) {
-                WriteOutcome.BLOCKED -> { askUserAfterBlockedEnable(context); return false }
-                WriteOutcome.REFUSED_CALL -> { renewMarker(context, marker); return false }
+                WriteOutcome.BLOCKED -> { askUserAfterBlockedEnable(context); return RestoreEnd.GAVE_UP }
+                WriteOutcome.REFUSED_CALL -> { renewMarker(context, marker); return RestoreEnd.GAVE_UP }
                 else -> Unit
             }
         }
-        return false
+        return RestoreEnd.GAVE_UP
     }
 
     /** Ownership put back exactly as it was before the toggle, marker cleared. Call with [reviveLock] held. */
@@ -1602,11 +1631,12 @@ object AdbShell {
     }
 
     /** [finishRestored] for a caller outside the lock: re-checks the marker inside it. False only when the lock was busy (the next recovery tick finds the switch on and finishes). */
-    private fun finishRestoredIfStillPending(context: Context, marker: JoinToggleMarker): Boolean =
+    private fun finishRestoredIfStillPending(context: Context, marker: JoinToggleMarker) {
         reviveLock.withLockIfFree(onBusy = { null }) {
             if (marker.isPending()) finishRestored(context, AppPreferences(context), marker)
             true
-        } ?: true // the write is done either way; a busy lock only delays the bookkeeping
+        } // a busy lock only delays the bookkeeping: the next recovery tick finds the switch on and finishes
+    }
 
     private fun renewMarker(context: Context, marker: JoinToggleMarker) {
         if (!marker.renew()) timeline(context, "Join toggle: could not renew the in-flight marker; it may go stale before the switch is put back")
@@ -1639,8 +1669,11 @@ object AdbShell {
         reviveLock.withLockIfFree(onBusy = { null }) { step = recoverStep(context, adbMode); null }
         val taken = step ?: return@runCatching null
         if (!taken.needsFallback) return@runCatching taken.line
-        if (restoreOnFallback(context, marker)) "an interrupted Wireless debugging toggle was repaired (switched back on through the recorder or the shell)"
-        else "an interrupted Wireless debugging toggle could not be switched back on; will try again at the next tick" // marker stays
+        when (restoreOnFallback(context, marker)) {
+            RestoreEnd.ON -> "an interrupted Wireless debugging toggle was repaired (switched back on through the recorder or the shell)"
+            RestoreEnd.USER_OFF -> "an interrupted Wireless debugging toggle: the user switched it off meanwhile; left as the user has it"
+            RestoreEnd.GAVE_UP -> "an interrupted Wireless debugging toggle could not be switched back on; will try again at the next tick" // marker stays
+        }
     }.getOrNull()
 
     /**
@@ -1671,20 +1704,19 @@ object AdbShell {
         // until a read comes back (then: off and no change seen = switch on, otherwise leave it as the user has it).
         if (raw == null && !stale && !userOff) {
             val firstTime = !marker.isUnreadable()
-            if (wdState == WdState.UNKNOWN) {
-                marker.markUnreadable()
-                AdbWriteBlockNotice.askToSwitchOn(context, WdAsk.CHECK)
-            }
-            val startedAgo = marker.startedAtMs()?.let { now - it }
-            if (startedAgo != null && startedAgo in 0..UNREADABLE_KEEP_MS) renewMarker(context, marker)
+            // No answer is as unreadable as an unreadable one: a change during it is just as unseen.
+            marker.markUnreadable()
+            if (wdState == WdState.UNKNOWN) AdbWriteBlockNotice.askToSwitchOn(context, WdAsk.CHECK)
+            // No bound while the watch is continuous: a gap or an unseen change sets "change seen" instead, and nothing lets go silently.
+            renewMarker(context, marker)
             return RecoverStep(if (firstTime && wdState == WdState.UNKNOWN) "an interrupted Wireless debugging toggle: the switch cannot be read; kept until it can, the user is asked to check" else null)
         }
         val action = JoinToggleRecovery.decide(markerPending = true, wdRaw = raw, userTurnedOff = userOff, ageMs = age, adbMode = adbMode)
         if (action == JoinToggleRecovery.Action.WAIT) return RecoverStep(null)
         if (action == JoinToggleRecovery.Action.SWITCH_ON_AND_RESTORE) {
             // A call is no reason to leave it off: the app's own write is allowed through one (it undoes our own off).
-            val result = restoreOnAppFirst(context)
-            if (!result.written) return RecoverStep(null, needsFallback = true)
+            val result = restoreOnAppFirst(context, marker) // null: the user switched it off just now, so it is only restored below
+            if (result != null && !result.written) return RecoverStep(null, needsFallback = true)
         }
         val prior = marker.priorEnabledByUs()
         // A stale marker whose prior was not ours: who owns the switch now is unknown, so it stays the user's until the
@@ -1709,9 +1741,6 @@ object AdbShell {
 
     /** One deadline over all the recorder/shell tries of a join toggle's 1. */
     private const val JOIN_TOGGLE_FALLBACK_MS = 20_000L
-
-    /** An unreadable switch keeps its marker renewed this long after the toggle began, then lets it go stale. */
-    private const val UNREADABLE_KEEP_MS = 6 * 60 * 60_000L
 
     /** Asks the recorder to approve the current Wi-Fi. False when not allowed, or when it did not work. */
     private fun approveNetworkViaRecorder(
