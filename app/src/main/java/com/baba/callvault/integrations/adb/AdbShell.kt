@@ -1569,7 +1569,7 @@ object AdbShell {
     }
 
     private fun unmarkOwnWirelessDebuggingWrite(value: Int) {
-        if (ownWdWriteValue == value) ownWdWriteAtMs = -OWN_WRITE_WINDOW_MS
+        ownWdWrites.unmark(value)
     }
 
     private const val JOIN_TOGGLE_OFF_MS = 1_000L
@@ -1676,22 +1676,18 @@ object AdbShell {
         }
     }
 
-    @Volatile private var ownWdWriteValue = -1
-    @Volatile private var ownWdWriteAtMs = 0L
-
-    /** How long a write stays attributable to us. Long enough to cover the settings round-trip. */
-    private const val OWN_WRITE_WINDOW_MS = 10_000L
+    /** Our own recent writes of the switch, one per value; see [OwnWriteMarks] for why there are two. */
+    private val ownWdWrites = OwnWriteMarks(clock = { android.os.SystemClock.elapsedRealtime() })
 
     internal fun markOwnWirelessDebuggingWrite(value: Int) {
-        ownWdWriteValue = value
-        ownWdWriteAtMs = android.os.SystemClock.elapsedRealtime()
+        ownWdWrites.mark(value)
         // A new Wireless-debugging session means a new adbd port: a failed port search no longer holds.
         ConnectPortFinder.onWirelessDebuggingChanged()
     }
 
     /** A write we marked as ours but that never happened must not make the user's next change look like ours. */
     internal fun unmarkOwnWirelessDebuggingWrite() {
-        ownWdWriteValue = -1
+        ownWdWrites.unmarkAll()
     }
 
     @Volatile private var ownAdbdRestartAtMs = 0L
@@ -1715,9 +1711,7 @@ object AdbShell {
     val userOffPending = UserOffPending()
 
     /** True when the current Wireless-debugging state is one CallVault itself just set. */
-    fun didWeJustSetWirelessDebugging(enabled: Boolean): Boolean =
-        ownWdWriteValue == (if (enabled) 1 else 0) &&
-            android.os.SystemClock.elapsedRealtime() - ownWdWriteAtMs < OWN_WRITE_WINDOW_MS
+    fun didWeJustSetWirelessDebugging(enabled: Boolean): Boolean = ownWdWrites.isRecent(if (enabled) 1 else 0)
 
     /**
      * Turns Wireless debugging OFF by writing adb_wifi_enabled=0. Requires WRITE_SECURE_SETTINGS.
