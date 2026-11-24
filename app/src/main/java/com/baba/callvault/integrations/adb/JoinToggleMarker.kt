@@ -58,10 +58,10 @@ class JoinToggleMarker(context: Context) {
     fun markUnreadable(): Boolean = prefs.edit().putBoolean(KEY_UNREADABLE, true).commit()
 
     /**
-     * A change of the switch nobody could attribute (an unreadable observer change, a lapse of the watch) while a marker is
-     * pending and the toggle's own flight is over: the user may have acted. Set whether or not the switch has been found
-     * unreadable yet (a change may fall between the end of the flight and the first recovery tick); it is acted on only for
-     * a marker that went unreadable, so a toggle cut short by a process death is still put back by the first readable look.
+     * A change of the switch nobody could attribute, seen by this live process (an unreadable observer change) while a marker
+     * is pending and the toggle's own flight is over: the user may have acted. Set whether or not the switch has been found
+     * unreadable yet (a change may fall between the end of the flight and the first recovery tick), and always acted on:
+     * recovery never switches the switch on after it.
      */
     fun noteChangeSeen(nowMs: Long = System.currentTimeMillis()): Boolean =
         isPending() && !inFlight(nowMs) && prefs.edit().putBoolean(KEY_CHANGE_SEEN, true).commit()
@@ -69,7 +69,23 @@ class JoinToggleMarker(context: Context) {
     /** The restoring write is confirmed: the toggle's own action is over, so an off after this is the user's, whatever the lock is doing. */
     fun endFlight(): Boolean = prefs.edit().remove(KEY_STARTED_AT).commit()
 
+    /** An unattributed change seen while this process was alive: always the user's to keep, whether or not the switch had been found unreadable. */
     fun changeSeen(): Boolean = prefs.getBoolean(KEY_CHANGE_SEEN, false)
+
+    /**
+     * The watch lapsed (the process died, or the watchers were stopped): changes in the gap were not seen. Kept apart from
+     * [noteChangeSeen] because after a process death the first readable look must still put back a toggle cut short; it
+     * counts only for a marker that went unreadable ([isUnreadable]).
+     */
+    fun noteWatchGap(nowMs: Long = System.currentTimeMillis()): Boolean =
+        isPending() && !inFlight(nowMs) && prefs.edit().putBoolean(KEY_WATCH_GAP, true).commit()
+
+    fun watchGapSeen(): Boolean = prefs.getBoolean(KEY_WATCH_GAP, false)
+
+    /** What the last recovery look said about the unreadable switch ("UNKNOWN", "NO_INFO"), so the user is asked once per state, not at every tick. */
+    fun lastUnreadableState(): String? = prefs.getString(KEY_UNREADABLE_STATE, null)
+
+    fun noteUnreadableState(state: String): Boolean = prefs.edit().putString(KEY_UNREADABLE_STATE, state).commit()
 
     /** How old the marker is at [nowMs]; null when it carries no time. */
     fun ageMs(nowMs: Long): Long? = beganAtMs()?.let { nowMs - it }
@@ -101,11 +117,11 @@ class JoinToggleMarker(context: Context) {
     fun begin(priorEnabledByUs: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
         val prior = priorToStore(isPending(), priorEnabledByUs(), priorEnabledByUs)
         return prefs.edit().putBoolean(KEY_PENDING, true).putBoolean(KEY_PRIOR_OURS, prior).putLong(KEY_BEGAN_AT, nowMs)
-            .putLong(KEY_STARTED_AT, nowMs).remove(KEY_UNREADABLE).remove(KEY_CHANGE_SEEN).commit()
+            .putLong(KEY_STARTED_AT, nowMs).remove(KEY_UNREADABLE).remove(KEY_CHANGE_SEEN).remove(KEY_WATCH_GAP).remove(KEY_UNREADABLE_STATE).commit()
     }
 
     fun clear(): Boolean = prefs.edit().remove(KEY_PENDING).remove(KEY_PRIOR_OURS).remove(KEY_BEGAN_AT)
-        .remove(KEY_STARTED_AT).remove(KEY_UNREADABLE).remove(KEY_CHANGE_SEEN).commit()
+        .remove(KEY_STARTED_AT).remove(KEY_UNREADABLE).remove(KEY_CHANGE_SEEN).remove(KEY_WATCH_GAP).remove(KEY_UNREADABLE_STATE).commit()
 
     companion object {
         fun treatsAsUsers(pending: Boolean, priorEnabledByUs: Boolean): Boolean = pending && !priorEnabledByUs
@@ -119,6 +135,8 @@ class JoinToggleMarker(context: Context) {
         private const val KEY_STARTED_AT = "started_at_ms"
         private const val KEY_UNREADABLE = "unreadable"
         private const val KEY_CHANGE_SEEN = "change_seen"
+        private const val KEY_WATCH_GAP = "watch_gap"
+        private const val KEY_UNREADABLE_STATE = "unreadable_state"
         private const val KEY_HOLD_AS_USERS = "hold_as_users"
         private const val KEY_BEGAN_AT = "began_at_ms"
         private const val FILE = "cv_join_toggle"

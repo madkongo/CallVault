@@ -140,7 +140,7 @@ object WirelessDebuggingReading {
         val p = prefs(context)
         val gap = p.getBoolean(KEY_WATCHING, false)
         p.edit().putBoolean(KEY_WATCHING, true).putBoolean(KEY_NON_USER_OFF, false).commit()
-        if (gap) JoinToggleMarker(context).noteChangeSeen() // changes in the gap were not seen
+        if (gap) JoinToggleMarker(context).noteWatchGap() // changes in the gap were not seen
         if (gap) {
             val line = "Wireless debugging watch: the earlier watch ended without a stop (the process died); changes in the gap were not seen, so no off is proven to be Android's"
             AppLogger.i(TAG, line)
@@ -150,7 +150,7 @@ object WirelessDebuggingReading {
     }
 
     fun onWatchersUnregistered(context: Context) {
-        JoinToggleMarker(context).noteChangeSeen() // from here nothing is watched
+        JoinToggleMarker(context).noteWatchGap() // from here nothing is watched
         prefs(context).edit().putBoolean(KEY_WATCHING, false).putBoolean(KEY_NON_USER_OFF, false).commit()
     }
 
