@@ -266,7 +266,7 @@ class BatteryAllowListTest {
         val queued = { androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size }
         com.baba.callvault.onDaemonReady(context)
         com.baba.callvault.onDaemonReady(context)
-        assertEquals("one pass for a burst of reconnects", 1, queued())
+        assertEquals("one pass per connect, each queued behind the last (idempotent)", 2, queued())
     }
 
     @Test
@@ -301,5 +301,16 @@ class BatteryAllowListTest {
         )
         com.baba.callvault.onDaemonReady(context)
         assertEquals(1, androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size)
+    }
+
+    @Test
+    fun `race - the connect pass is queued behind a resume pass that has not finished, not dropped`() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
+            context, androidx.work.Configuration.Builder().setExecutor { /* nothing runs: the resume pass is still queued */ }.build(),
+        )
+        BatteryAllowList.requestPass(context, now = 100_000L) // resume pass, queued
+        BatteryAllowList.requestPass(context, now = 100_500L, throttled = false) // the recorder connects meanwhile
+        val n = androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size
+        assertEquals("both passes are queued", 2, n)
     }
 }

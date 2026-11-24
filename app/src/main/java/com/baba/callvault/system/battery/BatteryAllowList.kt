@@ -171,7 +171,9 @@ object BatteryAllowList {
             if (now - last < PASS_QUIET_MS || !lastPassRequestAt.compareAndSet(last, now)) return false
         }
         runCatching {
-            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<PassWorker>().build())
+            // The connect pass (unthrottled) is appended after a resume pass that may have read "no recorder" just before the binder arrived.
+            val policy = if (throttled) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.APPEND_OR_REPLACE
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, policy, OneTimeWorkRequestBuilder<PassWorker>().build())
         }.onFailure { AppLogger.w(TAG, "Could not queue the battery allow-list pass: ${it.message}") }
         return true
     }
