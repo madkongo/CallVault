@@ -76,4 +76,14 @@ class CallAudioRouteTest {
         assertEquals(com.baba.callvault.R.string.carrier_call_silent_mic_off, NoSoundCause.MIC_OFF.noticeRes)
         assertEquals(com.baba.callvault.data.health.FailureReason.NO_SOUND_MIC_OFF, NoSoundCause.MIC_OFF.reason)
     }
+
+    @Test
+    fun `another app holding the call stream is named after the privacy toggle and before the route (BabApps 410)`() {
+        val others = listOf("com.google.android.dialer")
+        assertEquals(NoSoundCause.OTHER_APP, NoSoundCause.of(route = CallAudioRoute.BLUETOOTH, otherRecorders = others))
+        assertEquals(NoSoundCause.MIC_OFF, NoSoundCause.of(route = CallAudioRoute.PHONE, micBlocked = true, otherRecorders = others))
+        assertEquals(NoSoundCause.GENERIC, NoSoundCause.of(route = CallAudioRoute.PHONE, otherRecorders = emptyList()))
+        assertEquals(com.baba.callvault.R.string.carrier_call_silent_other_app, NoSoundCause.OTHER_APP.noticeRes)
+        assertEquals(com.baba.callvault.data.health.FailureReason.NO_SOUND_OTHER_APP, NoSoundCause.OTHER_APP.reason)
+    }
 }

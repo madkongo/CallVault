@@ -374,6 +374,8 @@
     <string name="home_health_failed_empty_at">Дзвінок (%1$s) дав порожній файл (0 байтів).</string>
     <string name="home_health_failed_no_audio_at">Запис дзвінка (%1$s) збережено, але в ньому немає звуку.</string>
     <string name="home_health_failed_no_sound_at">У дзвінку (%1$s) не записано жодного звуку. Файл збережено.</string>
+    <string name="home_health_failed_no_sound_other_app">No sound was captured on your last call. Another app was using the microphone during it (call screening, a call assistant or a voice assistant). The file is kept.</string>
+    <string name="home_health_failed_no_sound_other_app_at">No sound was captured on your call (%1$s). Another app was using the microphone during it (call screening, a call assistant or a voice assistant). The file is kept.</string>
     <string name="home_health_failed_no_sound_mic_off">No sound was captured on your last call: Microphone access is off in quick settings. The file is kept.</string>
     <string name="home_health_failed_no_sound_mic_off_at">No sound was captured on your call (%1$s): Microphone access is off in quick settings. The file is kept.</string>
     <string name="home_health_failed_no_sound_bluetooth">No sound was captured on your last call. Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>

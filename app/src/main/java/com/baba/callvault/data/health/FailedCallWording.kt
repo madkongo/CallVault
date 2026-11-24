@@ -27,6 +27,7 @@ object FailedCallWording {
             FailureReason.NO_SOUND -> pick(callTimeKnown, R.string.home_health_failed_no_sound_at, R.string.home_health_failed_no_sound)
             FailureReason.NO_SOUND_BLUETOOTH -> pick(callTimeKnown, R.string.home_health_failed_no_sound_bluetooth_at, R.string.home_health_failed_no_sound_bluetooth)
             FailureReason.NO_SOUND_MIC_OFF -> pick(callTimeKnown, R.string.home_health_failed_no_sound_mic_off_at, R.string.home_health_failed_no_sound_mic_off)
+            FailureReason.NO_SOUND_OTHER_APP -> pick(callTimeKnown, R.string.home_health_failed_no_sound_other_app_at, R.string.home_health_failed_no_sound_other_app)
             FailureReason.PART_SILENT -> pick(callTimeKnown, R.string.home_health_failed_part_silent_at, R.string.home_health_failed_part_silent)
             FailureReason.DAEMON_DIED -> pick(callTimeKnown, R.string.home_health_failed_daemon_at, R.string.home_health_failed_daemon)
             FailureReason.ONE_SIDED -> when (oneSided) {

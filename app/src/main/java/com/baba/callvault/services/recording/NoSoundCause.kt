@@ -24,12 +24,16 @@ enum class NoSoundCause(val reason: FailureReason, @param:StringRes val noticeRe
     BLUETOOTH(FailureReason.NO_SOUND_BLUETOOTH, R.string.carrier_call_silent_bluetooth),
 
     /** The quick-settings Microphone access toggle was off: the near side is zeros and the far side is silenced too. */
-    MIC_OFF(FailureReason.NO_SOUND_MIC_OFF, R.string.carrier_call_silent_mic_off);
+    MIC_OFF(FailureReason.NO_SOUND_MIC_OFF, R.string.carrier_call_silent_mic_off),
+
+    /** Another app held a recording of the call stream (call screening, a call assistant, a voice assistant): a second capturer gets zeros. */
+    OTHER_APP(FailureReason.NO_SOUND_OTHER_APP, R.string.carrier_call_silent_other_app);
 
     companion object {
-        /** The most specific cause the evidence names: the privacy toggle first (it silences everything), then the route. */
-        fun of(route: CallAudioRoute, micBlocked: Boolean = false): NoSoundCause = when {
+        /** The most specific cause the evidence names: the privacy toggle first (it silences everything), then another app holding the stream, then the route. */
+        fun of(route: CallAudioRoute, micBlocked: Boolean = false, otherRecorders: List<String> = emptyList()): NoSoundCause = when {
             micBlocked -> MIC_OFF
+            otherRecorders.isNotEmpty() -> OTHER_APP
             route.isBluetooth -> BLUETOOTH
             else -> GENERIC
         }

@@ -375,6 +375,8 @@
     <string name="home_health_failed_empty_at">Sua chamada (%1$s) gerou uma gravação vazia (0 bytes).</string>
     <string name="home_health_failed_no_audio_at">Sua chamada (%1$s) foi salva, mas não contém áudio.</string>
     <string name="home_health_failed_no_sound_at">Nenhum som foi captado na sua chamada (%1$s). O arquivo foi mantido.</string>
+    <string name="home_health_failed_no_sound_other_app">No sound was captured on your last call. Another app was using the microphone during it (call screening, a call assistant or a voice assistant). The file is kept.</string>
+    <string name="home_health_failed_no_sound_other_app_at">No sound was captured on your call (%1$s). Another app was using the microphone during it (call screening, a call assistant or a voice assistant). The file is kept.</string>
     <string name="home_health_failed_no_sound_mic_off">No sound was captured on your last call: Microphone access is off in quick settings. The file is kept.</string>
     <string name="home_health_failed_no_sound_mic_off_at">No sound was captured on your call (%1$s): Microphone access is off in quick settings. The file is kept.</string>
     <string name="home_health_failed_no_sound_bluetooth">No sound was captured on your last call. Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
