@@ -1997,19 +1997,7 @@ object AdbShell {
      * recorder is gone. A switch the user turned off stays off; this is only about our own switch-off. Logged in the
      * always-on timeline, and the user is told once per build.
      */
-    private val lastKeepSaidAtMs = java.util.concurrent.atomic.AtomicLong(0L)
-    private const val KEEP_SAID_QUIET_MS = 10_000L
-
-    internal fun forgetKeepSaidForTest() = lastKeepSaidAtMs.set(0L)
-
     private fun keepBecauseNothingCouldSwitchItOn(context: Context, why: String) {
-        // The same keep decision reached twice within moments (a refused switch-off and the release that asked for it) is said once.
-        val now = android.os.SystemClock.elapsedRealtime()
-        val previous = lastKeepSaidAtMs.getAndSet(now)
-        if (previous != 0L && now - previous < KEEP_SAID_QUIET_MS) {
-            AdbWriteBlockNotice.tellOnce(context)
-            return
-        }
         val line = "Wireless debugging kept ON (decision ${WirelessDebuggingRelease.KEEP_CANNOT_RESTORE}): $why; this build of Android " +
             "refuses the app's own write and no second way back is armed, so once it is off nothing could switch it on again"
         AppLogger.i(TAG, line)
