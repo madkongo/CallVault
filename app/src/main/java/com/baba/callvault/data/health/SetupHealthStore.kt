@@ -24,6 +24,8 @@ enum class FailureReason {
 
     /** A full-length carrier recording whose every channel stayed silent (review N28); the file is kept. */
     NO_SOUND,
+    NO_SOUND_BLUETOOTH,
+    PART_SILENT,
 
     /** The phone closed CallVault mid-call; the part recorded before that was saved (backlog #4). */
     CUT_OFF,

@@ -381,6 +381,10 @@
     <string name="home_health_failed_empty_at">你的通話（%1$s）產生了空錄音（0 位元組）。</string>
     <string name="home_health_failed_no_audio_at">你的通話（%1$s）錄音已儲存，但沒有聲音。</string>
     <string name="home_health_failed_no_sound_at">你的通話（%1$s）沒有錄到任何聲音。檔案已保留。</string>
+    <string name="home_health_failed_no_sound_bluetooth">No sound was captured on your last call. Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">No sound was captured on your call (%1$s). Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
+    <string name="home_health_failed_part_silent">Part of your last call was silent: no sound was captured for a stretch partway through. The file is kept.</string>
+    <string name="home_health_failed_part_silent_at">Part of your call (%1$s) was silent: no sound was captured for a stretch partway through. The file is kept.</string>
     <string name="home_health_failed_one_sided_at">你的 App 通話（%1$s）只錄到你這一方。</string>
     <string name="home_health_failed_one_sided_vivo_at">你的 App 通話（%1$s）只錄到你這一方。在 vivo 手機上：開啟「錄音機」 App → App 通話錄音並開啟（同時開啟自動開始錄音）。</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">你的 App 通話（%1$s）只錄到你這一方。這支 vivo 手機不允許 App 在 App 通話中錄製對方的聲音，且沒有可開啟此功能的選項。一般電話通話會錄下雙方。</string>

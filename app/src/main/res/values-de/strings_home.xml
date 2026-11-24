@@ -375,6 +375,10 @@
     <string name="home_health_failed_empty_at">Ihr Anruf (%1$s) ergab eine leere Aufnahme (0 Bytes).</string>
     <string name="home_health_failed_no_audio_at">Ihr Anruf (%1$s) wurde gespeichert, enthält aber keine Audiodaten.</string>
     <string name="home_health_failed_no_sound_at">Bei Ihrem Anruf (%1$s) wurde kein Ton aufgenommen. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_no_sound_bluetooth">No sound was captured on your last call. Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">No sound was captured on your call (%1$s). Its audio may have gone to a Bluetooth device, which phones often cannot record. The file is kept.</string>
+    <string name="home_health_failed_part_silent">Part of your last call was silent: no sound was captured for a stretch partway through. The file is kept.</string>
+    <string name="home_health_failed_part_silent_at">Part of your call (%1$s) was silent: no sound was captured for a stretch partway through. The file is kept.</string>
     <string name="home_health_failed_one_sided_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet.</string>
     <string name="home_health_failed_one_sided_vivo_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet. Auf vivo: App „Recorder“ öffnen → In-App-Anrufaufnahme einschalten (samt automatischem Aufnahmestart).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet. Dieses vivo-Telefon hindert Apps daran, die andere Person bei App-Anrufen aufzunehmen, und bietet keine Option, das zu erlauben. Normale Telefonanrufe werden beidseitig aufgenommen.</string>

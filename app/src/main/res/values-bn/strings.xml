@@ -982,6 +982,8 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_bluetooth">No sound was captured on this call. Its audio may have gone to a Bluetooth device, which phones often cannot record. Try the earpiece or speaker instead. The file is kept in case you want to check it.</string>
+    <string name="carrier_call_part_silent">Part of this call was silent: no sound was captured for 30 seconds or more. The file is kept in case you want to check it.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">এই মুহূর্তে একটি কল রেকর্ড হচ্ছে। এটি চালু করলে Android-এর ডিবাগিং সার্ভিস রিস্টার্ট হবে এবং কলটি শেষ হয়ে যাবে। কলের পরে আবার চেষ্টা করুন।</string>
     <string name="offline_left_open_recording">এখন একটি কল রেকর্ড হচ্ছে, তাই Wi-Fi ছাড়া সংযোগটি কল শেষ হওয়া পর্যন্ত খোলা থাকবে। তারপর CallVault নিজেই সেটি বন্ধ করে দেবে। বাকি সবকিছু বন্ধ করা হয়েছে।</string>

@@ -132,4 +132,26 @@ class CallOutcomeTest {
         assertEquals(CallOutcome.Failed(FailureReason.DAEMON_DIED), CallOutcomes.of(500_000L, daemonDied = true, farPartyHeard = null, heardAnything = false))
         assertEquals(CallOutcome.Failed(FailureReason.NO_AUDIO), CallOutcomes.of(98L, daemonDied = false, farPartyHeard = null, heardAnything = false))
     }
+
+    @Test
+    fun `a call that went silent part way is not Verified (BabApps 416)`() {
+        assertEquals(
+            CallOutcome.Failed(FailureReason.PART_SILENT),
+            CallOutcomes.of(500_000L, daemonDied = false, farPartyHeard = null, heardAnything = true, partSilent = true),
+        )
+    }
+
+    @Test
+    fun `a fully silent call on a Bluetooth route is named by its own reason`() {
+        assertEquals(
+            CallOutcome.Failed(FailureReason.NO_SOUND_BLUETOOTH),
+            CallOutcomes.of(500_000L, daemonDied = false, farPartyHeard = null, heardAnything = false, noSoundReason = FailureReason.NO_SOUND_BLUETOOTH),
+        )
+    }
+
+    @Test
+    fun `a dead recorder and an empty file still outrank part silence`() {
+        assertEquals(CallOutcome.Failed(FailureReason.DAEMON_DIED), CallOutcomes.of(500_000L, true, null, true, partSilent = true))
+        assertEquals(CallOutcome.Failed(FailureReason.NO_AUDIO), CallOutcomes.of(98L, false, null, true, partSilent = true))
+    }
 }
