@@ -1069,6 +1069,10 @@
     <string name="carrier_call_silent_other_app">Bu görüşmede ses kaydedilmedi. Bu görüşme sırasında mikrofonu başka bir uygulama kullanıyor olabilir; örneğin arama filtreleme, arama asistanı veya sesli asistan. Bunları görüşmeler için kapatıp yeniden deneyin. Dosya, kontrol etmek isterseniz diye saklandı.</string>
     <string name="carrier_call_silent_bluetooth">Bu görüşmede ses kaydedilmedi. Ses, telefonların çoğu zaman kaydedemediği bir Bluetooth cihazına gitmiş olabilir. Bunun yerine ahizeyi veya hoparlörü deneyin. Dosya, kontrol etmek isterseniz diye saklandı.</string>
     <string name="carrier_call_part_silent">Bu görüşme sessizleşti ve geri gelmedi: sonunda ses yok. Dosya, kontrol etmek isterseniz diye saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Bu görüşmenin yalnızca bir tarafı kaydedildi. Diğer taraf görüşme boyunca sessiz.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Bu görüşmenin bir kısmı sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Şu anda bir görüşme kaydediliyor. Bunu açmak Android hata ayıklama hizmetini yeniden başlatır ve görüşmeyi keserdi. Görüşmeden sonra tekrar deneyin.</string>
     <string name="offline_left_open_recording">Şu anda bir görüşme kaydediliyor, bu yüzden Wi-Fi dışı bağlantı görüşme bitene kadar açık kalır. Ardından CallVault bağlantıyı kendiliğinden kapatır. Diğer her şey kapatıldı.</string>

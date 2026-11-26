@@ -1015,6 +1015,10 @@
     <string name="carrier_call_silent_other_app">لم يُسجَّل أي صوت في هذه المكالمة. ربما استخدم تطبيق آخر الميكروفون أثناء هذه المكالمة، مثل فرز المكالمات أو مساعد المكالمات أو المساعد الصوتي. أوقفها للمكالمات وحاول مرة أخرى. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
     <string name="carrier_call_silent_bluetooth">لم يُسجَّل أي صوت في هذه المكالمة. ربما ذهب الصوت إلى جهاز بلوتوث، وغالبًا لا تستطيع الهواتف تسجيله. جرّب سماعة الأذن أو مكبّر الصوت بدلًا من ذلك. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
     <string name="carrier_call_part_silent">صمتت هذه المكالمة ولم يعد الصوت: نهايتها بلا صوت. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">تم تسجيل جانب واحد فقط من هذه المكالمة. الجانب الآخر صامت طوال المكالمة.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">جزء من هذه المكالمة صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">تُسجَّل مكالمة الآن. تشغيل هذا الخيار يعيد تشغيل خدمة التصحيح في Android وسيُنهي المكالمة. حاول مرة أخرى بعد انتهاء المكالمة.</string>
     <string name="offline_left_open_recording">يجري تسجيل مكالمة الآن، لذا يبقى اتصال التسجيل خارج شبكة Wi-Fi مفتوحًا حتى تنتهي المكالمة. بعد ذلك يغلقه CallVault تلقائيًا. كل ما عدا ذلك تم إيقافه.</string>

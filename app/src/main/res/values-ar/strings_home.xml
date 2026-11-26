@@ -425,6 +425,14 @@
     <string name="home_health_failed_no_sound_bluetooth_at">لم يُسجَّل أي صوت في مكالمتك (%1$s). ربما ذهب الصوت إلى جهاز بلوتوث، وغالبًا لا تستطيع الهواتف تسجيله. تم الاحتفاظ بالملف.</string>
     <string name="home_health_failed_part_silent">صمتت مكالمتك الأخيرة ولم يعد الصوت: نهايتها بلا صوت. تم الاحتفاظ بالملف.</string>
     <string name="home_health_failed_part_silent_at">صمتت مكالمتك (%1$s) ولم يعد الصوت: نهايتها بلا صوت. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">تم تسجيل جانب واحد فقط من مكالمتك الأخيرة: الجانب الآخر صامت طوال المكالمة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">تم تسجيل جانب واحد فقط من مكالمتك (%1$s): الجانب الآخر صامت طوال المكالمة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">جزء من مكالمتك الأخيرة صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">جزء من مكالمتك (%1$s) صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة. تم الاحتفاظ بالملف.</string>
     <string name="home_health_failed_one_sided_at">تم تسجيل جانبك فقط في مكالمة تطبيقك (%1$s).</string>
     <string name="home_health_failed_one_sided_vivo_at">تم تسجيل جانبك فقط في مكالمة تطبيقك (%1$s). على هواتف vivo: افتح تطبيق المسجّل ▸ «In-app call recording» وشغّله (مع «Auto-start recording»).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">تم تسجيل جانبك فقط في مكالمة تطبيقك (%1$s). يمنع هاتف vivo هذا التطبيقات من تسجيل الطرف الآخر في مكالمات التطبيقات، ولا يوجد خيار للسماح بذلك. المكالمات الهاتفية العادية تُسجَّل من الجانبين.</string>

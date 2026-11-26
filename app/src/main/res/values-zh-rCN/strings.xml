@@ -971,6 +971,10 @@
     <string name="carrier_call_silent_other_app">这通通话没有录到任何声音。这通通话期间可能有其他应用在使用麦克风，例如来电筛选、通话助手或语音助手。请为通话关闭这些功能后重试。文件已保留，以便你查看。</string>
     <string name="carrier_call_silent_bluetooth">这通通话没有录到任何声音。声音可能进入了蓝牙设备，而手机通常无法录制蓝牙设备的声音。请改用听筒或扬声器试试。文件已保留，以便你查看。</string>
     <string name="carrier_call_part_silent">这通通话变为静音后再未恢复：结尾部分没有声音。文件已保留，以便你查看。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">这通通话只录到了一方的声音，另一方在整通通话中都是静音。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">这通通话有一部分是静音，因为快捷设置中的麦克风权限已关闭。</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">目前正在录制通话。开启此项会重启 Android 的调试服务，并会中断通话。请在通话结束后再试。</string>
     <string name="offline_left_open_recording">正在录制通话，因此非 Wi-Fi 连接会一直保持开启，直到通话结束。之后 CallVault 会自动将其关闭。其他所有内容均已关闭。</string>

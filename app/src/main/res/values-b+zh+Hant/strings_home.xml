@@ -389,6 +389,14 @@
     <string name="home_health_failed_no_sound_bluetooth_at">你的通話（%1$s）沒有錄到任何聲音。聲音可能進入了藍牙裝置，而手機通常無法錄製藍牙裝置的聲音。檔案已保留。</string>
     <string name="home_health_failed_part_silent">你上一通通話變為靜音後再未恢復：結尾部分沒有聲音。檔案已保留。</string>
     <string name="home_health_failed_part_silent_at">你的通話（%1$s）變為靜音後再未恢復：結尾部分沒有聲音。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">你上一通通話只錄到一方的聲音：另一方在整通通話中都是靜音。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">你的通話（%1$s）只錄到一方的聲音：另一方在整通通話中都是靜音。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">你上一通通話有一部分是靜音，因為快速設定中的麥克風權限已關閉。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">你的通話（%1$s）有一部分是靜音，因為快速設定中的麥克風權限已關閉。檔案已保留。</string>
     <string name="home_health_failed_one_sided_at">你的 App 通話（%1$s）只錄到你這一方。</string>
     <string name="home_health_failed_one_sided_vivo_at">你的 App 通話（%1$s）只錄到你這一方。在 vivo 手機上：開啟「錄音機」 App → App 通話錄音並開啟（同時開啟自動開始錄音）。</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">你的 App 通話（%1$s）只錄到你這一方。這支 vivo 手機不允許 App 在 App 通話中錄製對方的聲音，且沒有可開啟此功能的選項。一般電話通話會錄下雙方。</string>

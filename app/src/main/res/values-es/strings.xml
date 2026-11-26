@@ -974,6 +974,10 @@
     <string name="carrier_call_silent_other_app">No se captó sonido en esta llamada. Puede que otra app estuviera usando el micrófono durante esta llamada, como el filtro de llamadas, un asistente de llamadas o un asistente de voz. Desactívalos para las llamadas e inténtalo de nuevo. El archivo se conserva por si quieres comprobarlo.</string>
     <string name="carrier_call_silent_bluetooth">No se captó sonido en esta llamada. Es posible que su audio fuera a un dispositivo Bluetooth, que los teléfonos a menudo no pueden grabar. Prueba con el auricular o el altavoz. El archivo se conserva por si quieres comprobarlo.</string>
     <string name="carrier_call_part_silent">Esta llamada se quedó en silencio y no volvió: el final no tiene sonido. El archivo se conserva por si quieres comprobarlo.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Solo se grabó un lado de esta llamada. El otro lado está en silencio durante toda la llamada.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Una parte de esta llamada está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Se está grabando una llamada ahora mismo. Activar esto reinicia el servicio de depuración de Android y la cortaría. Inténtalo de nuevo después de la llamada.</string>
     <string name="offline_left_open_recording">Se está grabando una llamada, así que la conexión sin Wi-Fi sigue abierta hasta que termine la llamada. Después, CallVault la cierra por sí solo. Todo lo demás está desactivado.</string>

@@ -385,6 +385,14 @@
     <string name="home_health_failed_no_sound_bluetooth_at">Aucun son n’a été capté lors de votre appel (%1$s). Le son est peut-être passé par un appareil Bluetooth, que les téléphones ne peuvent souvent pas enregistrer. Le fichier est conservé.</string>
     <string name="home_health_failed_part_silent">Votre dernier appel est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé.</string>
     <string name="home_health_failed_part_silent_at">Votre appel (%1$s) est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Un seul côté de votre dernier appel a été enregistré : l’autre côté est silencieux pendant tout l’appel. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Un seul côté de votre appel (%1$s) a été enregistré : l’autre côté est silencieux pendant tout l’appel. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Une partie de votre dernier appel est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Une partie de votre appel (%1$s) est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
     <string name="home_health_failed_one_sided_at">Seul votre côté a été enregistré lors de votre appel via une application (%1$s).</string>
     <string name="home_health_failed_one_sided_vivo_at">Seul votre côté a été enregistré lors de votre appel via une application (%1$s). Sur vivo : ouvrez l\'application Enregistreur → Enregistrement des appels dans les applications et activez-la (avec le démarrage automatique).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Seul votre côté a été enregistré lors de votre appel via une application (%1$s). Ce téléphone vivo empêche les applications d\'enregistrer l\'autre personne lors des appels via une application, sans option pour l\'autoriser. Les appels téléphoniques normaux sont enregistrés des deux côtés.</string>

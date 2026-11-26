@@ -384,6 +384,14 @@
     <string name="home_health_failed_no_sound_bluetooth_at">Bei Ihrem Anruf (%1$s) wurde kein Ton aufgenommen. Der Ton ging möglicherweise an ein Bluetooth-Gerät, das Telefone oft nicht aufnehmen können. Die Datei bleibt erhalten.</string>
     <string name="home_health_failed_part_silent">Ihr letzter Anruf wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten.</string>
     <string name="home_health_failed_part_silent_at">Ihr Anruf (%1$s) wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Von Ihrem letzten Anruf wurde nur eine Seite aufgenommen: Die andere Seite ist den ganzen Anruf über still. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Von Ihrem Anruf (%1$s) wurde nur eine Seite aufgenommen: Die andere Seite ist den ganzen Anruf über still. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Ein Teil Ihres letzten Anrufs ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Ein Teil Ihres Anrufs (%1$s) ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war. Die Datei bleibt erhalten.</string>
     <string name="home_health_failed_one_sided_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet.</string>
     <string name="home_health_failed_one_sided_vivo_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet. Auf vivo: App „Recorder“ öffnen → In-App-Anrufaufnahme einschalten (samt automatischem Aufnahmestart).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Bei Ihrem App-Anruf (%1$s) wurde nur Ihre Seite aufgezeichnet. Dieses vivo-Telefon hindert Apps daran, die andere Person bei App-Anrufen aufzunehmen, und bietet keine Option, das zu erlauben. Normale Telefonanrufe werden beidseitig aufgenommen.</string>

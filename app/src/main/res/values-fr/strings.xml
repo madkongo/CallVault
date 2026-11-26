@@ -974,6 +974,10 @@
     <string name="carrier_call_silent_other_app">Aucun son n’a été capté lors de cet appel. Une autre application a peut-être utilisé le microphone pendant cet appel, comme le filtrage d’appels, un assistant d’appel ou un assistant vocal. Désactivez-les pour les appels et réessayez. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
     <string name="carrier_call_silent_bluetooth">Aucun son n’a été capté lors de cet appel. Le son est peut-être passé par un appareil Bluetooth, que les téléphones ne peuvent souvent pas enregistrer. Essayez plutôt l’écouteur ou le haut-parleur. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
     <string name="carrier_call_part_silent">Cet appel est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Un seul côté de cet appel a été enregistré. L’autre côté est silencieux pendant tout l’appel.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Une partie de cet appel est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Un appel est en cours d\'enregistrement. Activer cette option redémarre le service de débogage d\'Android et y mettrait fin. Réessayez après l\'appel.</string>
     <string name="offline_left_open_recording">Un appel est en cours d\'enregistrement : la connexion hors Wi-Fi reste donc ouverte jusqu\'à la fin de l\'appel. CallVault la ferme ensuite tout seul. Tout le reste est désactivé.</string>

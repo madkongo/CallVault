@@ -992,6 +992,10 @@
     <string name="carrier_call_silent_other_app">এই কলে কোনো শব্দ রেকর্ড হয়নি। এই কলের সময় হয়তো অন্য কোনো অ্যাপ মাইক্রোফোন ব্যবহার করছিল, যেমন কল স্ক্রিনিং, কল অ্যাসিস্ট্যান্ট বা ভয়েস অ্যাসিস্ট্যান্ট। কলের জন্য সেগুলো বন্ধ করে আবার চেষ্টা করুন। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
     <string name="carrier_call_silent_bluetooth">এই কলে কোনো শব্দ রেকর্ড হয়নি। শব্দ হয়তো কোনো ব্লুটুথ ডিভাইসে গেছে, যা ফোন প্রায়ই রেকর্ড করতে পারে না। এর বদলে ইয়ারপিস বা স্পিকার ব্যবহার করে দেখুন। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
     <string name="carrier_call_part_silent">এই কলটি নীরব হয়ে গেছে এবং শব্দ ফিরে আসেনি: শেষ অংশে কোনো শব্দ নেই। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">এই কলের শুধু এক পাশ রেকর্ড হয়েছে। অন্য পাশ পুরো কল জুড়ে নীরব।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">এই কলের একটি অংশ নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল।</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">এই মুহূর্তে একটি কল রেকর্ড হচ্ছে। এটি চালু করলে Android-এর ডিবাগিং সার্ভিস রিস্টার্ট হবে এবং কলটি শেষ হয়ে যাবে। কলের পরে আবার চেষ্টা করুন।</string>
     <string name="offline_left_open_recording">এখন একটি কল রেকর্ড হচ্ছে, তাই Wi-Fi ছাড়া সংযোগটি কল শেষ হওয়া পর্যন্ত খোলা থাকবে। তারপর CallVault নিজেই সেটি বন্ধ করে দেবে। বাকি সবকিছু বন্ধ করা হয়েছে।</string>

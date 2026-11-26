@@ -402,6 +402,14 @@
     <string name="home_health_failed_no_sound_bluetooth_at">در تماس شما (%1$s) صدایی ضبط نشد. ممکن است صدا به یک دستگاه بلوتوث رفته باشد که گوشی‌ها اغلب نمی‌توانند آن را ضبط کنند. فایل نگه داشته شد.</string>
     <string name="home_health_failed_part_silent">آخرین تماس شما بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل نگه داشته شد.</string>
     <string name="home_health_failed_part_silent_at">تماس شما (%1$s) بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">فقط یک طرف آخرین تماس شما ضبط شد: طرف دیگر در تمام مدت تماس بی‌صداست. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">فقط یک طرف تماس شما (%1$s) ضبط شد: طرف دیگر در تمام مدت تماس بی‌صداست. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">بخشی از آخرین تماس شما بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">بخشی از تماس شما (%1$s) بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود. فایل نگه داشته شد.</string>
     <string name="home_health_failed_one_sided_at">در تماس درون‌برنامه‌ای شما (%1$s) فقط صدای شما ضبط شد.</string>
     <string name="home_health_failed_one_sided_vivo_at">در تماس درون‌برنامه‌ای شما (%1$s) فقط صدای شما ضبط شد. در vivo: برنامه ضبط صدا را باز کنید، گزینه «In-app call recording» را پیدا کرده و آن را روشن کنید (به‌همراه «Auto-start recording»).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">در تماس درون‌برنامه‌ای شما (%1$s) فقط صدای شما ضبط شد. این گوشی vivo اجازه نمی‌دهد برنامه‌ها صدای طرف مقابل را در تماس‌های درون‌برنامه‌ای ضبط کنند و گزینه‌ای برای اجازه دادن ندارد. تماس‌های تلفنی معمولی از هر دو طرف ضبط می‌شوند.</string>

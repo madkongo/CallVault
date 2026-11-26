@@ -384,6 +384,14 @@
     <string name="home_health_failed_no_sound_bluetooth_at">Nenhum som foi captado na sua chamada (%1$s). O áudio pode ter ido para um dispositivo Bluetooth, que os celulares muitas vezes não conseguem gravar. O arquivo foi mantido.</string>
     <string name="home_health_failed_part_silent">Sua última chamada ficou muda e não voltou: o final não tem som. O arquivo foi mantido.</string>
     <string name="home_health_failed_part_silent_at">Sua chamada (%1$s) ficou muda e não voltou: o final não tem som. O arquivo foi mantido.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Apenas um lado da sua última chamada foi gravado: o outro lado está em silêncio durante toda a chamada. O arquivo foi mantido.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Apenas um lado da sua chamada (%1$s) foi gravado: o outro lado está em silêncio durante toda a chamada. O arquivo foi mantido.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Parte da sua última chamada está em silêncio porque o acesso ao microfone estava desativado nas configurações rápidas. O arquivo foi mantido.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Parte da sua chamada (%1$s) está em silêncio porque o acesso ao microfone estava desativado nas configurações rápidas. O arquivo foi mantido.</string>
     <string name="home_health_failed_one_sided_at">Só o seu lado foi gravado na sua chamada de app (%1$s).</string>
     <string name="home_health_failed_one_sided_vivo_at">Só o seu lado foi gravado na sua chamada de app (%1$s). No vivo: abra o app Gravador → Gravação de chamadas em apps e ative-a (com Início automático).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Só o seu lado foi gravado na sua chamada de app (%1$s). Este celular vivo impede que apps gravem a outra pessoa em chamadas por app, sem nenhuma opção para permitir isso. Chamadas telefônicas normais são gravadas dos dois lados.</string>

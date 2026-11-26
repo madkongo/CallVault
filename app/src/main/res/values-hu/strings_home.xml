@@ -384,6 +384,14 @@
     <string name="home_health_failed_no_sound_bluetooth_at">A hívásban (%1$s) nem rögzült hang. A hang lehet, hogy egy Bluetooth-eszközre ment, amelyet a telefonok gyakran nem tudnak rögzíteni. A fájl megmaradt.</string>
     <string name="home_health_failed_part_silent">Az utolsó hívás elnémult, és nem tért vissza a hang: a vége hang nélküli. A fájl megmaradt.</string>
     <string name="home_health_failed_part_silent_at">A hívás (%1$s) elnémult, és nem tért vissza a hang: a vége hang nélküli. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Az utolsó hívásnak csak az egyik oldala került rögzítésre: a másik oldal az egész hívás alatt néma. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">A hívásnak (%1$s) csak az egyik oldala került rögzítésre: a másik oldal az egész hívás alatt néma. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Az utolsó hívás egy része néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban. A fájl megmaradt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">A hívás (%1$s) egy része néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban. A fájl megmaradt.</string>
     <string name="home_health_failed_one_sided_at">Az alkalmazáshívásodból (%1$s) csak a te oldalad lett rögzítve.</string>
     <string name="home_health_failed_one_sided_vivo_at">Az alkalmazáshívásodból (%1$s) csak a te oldalad lett rögzítve. vivo készüléken: nyissa meg a Hangrögzítő alkalmazást → Alkalmazáson belüli hívásrögzítés, és kapcsolja be (az automatikus indítással együtt).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Az alkalmazáshívásodból (%1$s) csak a te oldalad lett rögzítve. Ez a vivo telefon megakadályozza, hogy az alkalmazások rögzítsék a másik felet az alkalmazáson keresztüli hívásokban, és nincs ezt engedélyező beállítás. A normál telefonhívások mindkét oldalon rögzítésre kerülnek.</string>

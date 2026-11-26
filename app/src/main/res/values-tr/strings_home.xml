@@ -402,6 +402,14 @@
     <string name="home_health_failed_no_sound_bluetooth_at">Görüşmenizde (%1$s) ses kaydedilmedi. Ses, telefonların çoğu zaman kaydedemediği bir Bluetooth cihazına gitmiş olabilir. Dosya saklandı.</string>
     <string name="home_health_failed_part_silent">Son görüşmeniz sessizleşti ve geri gelmedi: sonunda ses yok. Dosya saklandı.</string>
     <string name="home_health_failed_part_silent_at">Görüşmeniz (%1$s) sessizleşti ve geri gelmedi: sonunda ses yok. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Son görüşmenizin yalnızca bir tarafı kaydedildi: diğer taraf görüşme boyunca sessiz. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Görüşmenizin (%1$s) yalnızca bir tarafı kaydedildi: diğer taraf görüşme boyunca sessiz. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Son görüşmenizin bir kısmı sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Görüşmenizin (%1$s) bir kısmı sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı. Dosya saklandı.</string>
     <string name="home_health_failed_one_sided_at">Uygulama aramanızda (%1$s) yalnızca sizin tarafınız kaydedildi.</string>
     <string name="home_health_failed_one_sided_vivo_at">Uygulama aramanızda (%1$s) yalnızca sizin tarafınız kaydedildi. vivo’da: Recorder uygulamasını açın → Uygulama içi arama kaydı’nı açın (Kaydı otomatik başlat ile birlikte).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Uygulama aramanızda (%1$s) yalnızca sizin tarafınız kaydedildi. Bu vivo telefon, uygulamaların uygulama aramalarında karşı tarafı kaydetmesini engelliyor ve buna izin verme seçeneği yok. Normal telefon aramaları her iki tarafı da kaydeder.</string>

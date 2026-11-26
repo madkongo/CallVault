@@ -973,6 +973,10 @@
     <string name="carrier_call_silent_other_app">Bei diesem Anruf wurde kein Ton aufgenommen. Möglicherweise hat eine andere App während dieses Anrufs das Mikrofon verwendet, etwa Anrufscreening, ein Anrufassistent oder ein Sprachassistent. Schalten Sie diese für Anrufe aus und versuchen Sie es erneut. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
     <string name="carrier_call_silent_bluetooth">Bei diesem Anruf wurde kein Ton aufgenommen. Der Ton ging möglicherweise an ein Bluetooth-Gerät, das Telefone oft nicht aufnehmen können. Versuchen Sie es stattdessen mit Hörmuschel oder Lautsprecher. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
     <string name="carrier_call_part_silent">Dieser Anruf wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Von diesem Anruf wurde nur eine Seite aufgenommen. Die andere Seite ist den ganzen Anruf über still.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Ein Teil dieses Anrufs ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Gerade wird ein Anruf aufgezeichnet. Das Einschalten startet den Debugging-Dienst von Android neu und würde den Anruf beenden. Versuchen Sie es nach dem Anruf erneut.</string>
     <string name="offline_left_open_recording">Gerade wird ein Anruf aufgezeichnet. Die Verbindung ohne WLAN bleibt deshalb offen, bis der Anruf beendet ist. Danach schließt CallVault sie selbstständig. Alles andere ist ausgeschaltet.</string>

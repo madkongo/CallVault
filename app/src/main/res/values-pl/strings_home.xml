@@ -390,6 +390,14 @@
     <string name="home_health_failed_no_sound_bluetooth_at">Podczas rozmowy (%1$s) nie nagrano dźwięku. Dźwięk mógł trafić do urządzenia Bluetooth, którego telefony często nie potrafią nagrywać. Plik został zachowany.</string>
     <string name="home_health_failed_part_silent">Ostatnia rozmowa ucichła i dźwięk nie wrócił: końcówka nie ma dźwięku. Plik został zachowany.</string>
     <string name="home_health_failed_part_silent_at">Rozmowa (%1$s) ucichła i dźwięk nie wrócił: końcówka nie ma dźwięku. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Nagrano tylko jedną stronę ostatniej rozmowy: druga strona jest cicha przez całą rozmowę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Nagrano tylko jedną stronę rozmowy (%1$s): druga strona jest cicha przez całą rozmowę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Część ostatniej rozmowy jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Część rozmowy (%1$s) jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach. Plik został zachowany.</string>
     <string name="home_health_failed_one_sided_at">W twoim połączeniu w aplikacji (%1$s) nagrano tylko twoją stronę.</string>
     <string name="home_health_failed_one_sided_vivo_at">W twoim połączeniu w aplikacji (%1$s) nagrano tylko twoją stronę. Na vivo: otwórz aplikację Dyktafon → Nagrywanie rozmów w aplikacjach i włącz je (wraz z automatycznym startem).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">W twoim połączeniu w aplikacji (%1$s) nagrano tylko twoją stronę. Ten telefon vivo blokuje aplikacjom nagrywanie drugiej osoby w rozmowach przez aplikacje i nie ma opcji, by na to zezwolić. Zwykłe rozmowy telefoniczne są nagrywane z obu stron.</string>

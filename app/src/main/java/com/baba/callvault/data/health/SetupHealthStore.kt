@@ -33,6 +33,18 @@ enum class FailureReason {
     NO_SOUND_OTHER_APP,
     PART_SILENT,
 
+    /**
+     * Sound was heard, then the Microphone access toggle was off for the rest of the call, so part of it is silent
+     * (BabApps #409, #432). Named apart from [PART_SILENT] because the cause is known and the fix is one switch.
+     */
+    PART_SILENT_MIC_OFF,
+
+    /**
+     * One side of a connected two-channel call was exact digital zero for the whole call while the other side had sound,
+     * and no mute or hold covered it (BabApps #432, owner decision Q1): a lost side, never Verified.
+     */
+    SIDE_LOST,
+
     /** The phone closed CallVault mid-call; the part recorded before that was saved (backlog #4). */
     CUT_OFF,
 
