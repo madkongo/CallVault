@@ -23,17 +23,26 @@ object WdAsking {
     /** A question posted this recently stands for any new one: the notification is the same and still on screen. */
     const val RATE_LIMIT_MS = 10 * 60 * 1000L
 
+    /** How the question is posted: the notifier in production, a stand-in in a test (a failed post must be retried, not remembered as asked). */
+    @Volatile internal var poster: (Context, Boolean) -> Boolean = { c, nobodyKnows -> SilentFailureNotifier.askWirelessDebuggingTurnedOff(c, nobodyKnows) }
+
     /** Posts the question unless it was already put for this ASKING. [nobodyKnows]: the "we cannot tell who did it" wording. True when it was posted. */
     fun askOnce(context: Context, ledger: WdLedger = WdLedger.of(context), nobodyKnows: Boolean): Boolean {
         if (ledger.askedForCurrent) return false
         // The upgrade burst (a question migrated from the old flag, then a real unknown off a minute later) asks the user once, not twice.
         if (ledger.askedWithin(RATE_LIMIT_MS)) { ledger.markAsked(posted = false); return false }
-        ledger.markAsked()
-        val posted = runCatching { SilentFailureNotifier.askWirelessDebuggingTurnedOff(context, nobodyKnows) }
+        val posted = runCatching { poster(context, nobodyKnows) }
             .onFailure { AppLogger.w(TAG, "Could not post the Wireless debugging question: ${it.javaClass.simpleName}") }
             .getOrDefault(false)
+        if (!posted) {
+            // Not marked: nothing was put to the user, so the next watch start or unknown off tries again. Said once per failure, in words.
+            runCatching { TransportTimeline.event(context, "Wireless debugging: the question about who switched it off could not be posted (notifications blocked?); it is tried again") }
+            return false
+        }
+        // Marked only after the post succeeded.
+        ledger.markAsked()
         runCatching { TransportTimeline.event(context, "Wireless debugging: asked the user who switched it off (${if (nobodyKnows) "nothing explains it" else "a Wi-Fi change was near"})") }
-        return posted
+        return true
     }
 
     /** An ASKING that was never put to the user (migrated from the old flag, or its process died first): asked now. */
