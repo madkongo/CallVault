@@ -65,8 +65,21 @@ object MicOpDiagnostics {
         if (psDump.isNullOrBlank()) return "process list unreadable"
         val lines = psDump.lineSequence().map { it.trim().replace(Regex("\\s+"), " ") }
             .filter { it.contains("callvault") || it.contains("app_process") || it.contains("setsid") }
+            .map(::labelProcessColumns)
             .toList()
         return if (lines.isEmpty()) "no recorder-looking process" else lines.take(MAX_PROCESS_LINES).joinToString(" | ")
+    }
+
+    /**
+     * `shell 12345 678 10:12:34 app_process -Djava...` (`ps -o USER,PID,PPID,STIME,ARGS`) as `shell pid=12345 ppid=678
+     * stime=10:12:34 app_process -Djava...`. The columns are named so the always-on redactor, which hides digit runs that look
+     * like a phone number, leaves the PID and parent PID alone: they are what a report reader needs. Only the ARGS part is
+     * free text for the redactor. A line that does not have the four leading columns is returned as it came.
+     */
+    internal fun labelProcessColumns(line: String): String {
+        val parts = line.split(' ', limit = 5)
+        if (parts.size < 5 || parts[1].any { !it.isDigit() } || parts[2].any { !it.isDigit() }) return line
+        return "${parts[0]} pid=${parts[1]} ppid=${parts[2]} stime=${parts[3]} ${parts[4]}"
     }
 
     fun format(label: String, audioMode: Int?, appopsDump: String?, psDump: String?): String =

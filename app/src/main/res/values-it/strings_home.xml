@@ -370,7 +370,8 @@
     <string name="share_import_kept_body">È fra le tue registrazioni. Puoi avviare la trascrizione da lì quando vuoi.</string>
     <string name="share_import_kept_only_body">È in attesa in Trascrizioni. Avvialo da lì quando vuoi, oppure eliminalo dallo stesso posto.</string>
     <string name="share_import_no_model">Non è ancora installato alcun modello di trascrizione, perciò CallVault non può leggerlo. L\'audio è stato salvato: installa un modello nelle Impostazioni, poi avvialo da Trascrizioni.</string>
-    <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">Nell’ultima chiamata non è stato registrato alcun suono. Il file viene conservato.</string>
     <string name="home_health_failed_daemon_at">La registrazione si è interrotta durante la tua chiamata (%1$s).</string>
     <string name="home_health_failed_empty_at">La tua chiamata (%1$s) ha prodotto una registrazione vuota (0 byte).</string>
     <string name="home_health_failed_no_audio_at">La tua chiamata (%1$s) è stata salvata, ma non contiene audio.</string>

@@ -74,6 +74,14 @@ class PhoneNumberManager private constructor(context: Context) {
             return number
         }
 
+        /** Every Unicode decimal digit of [text] as its ASCII digit, everything else dropped (C81, N2-138). */
+        fun asciiDigits(text: String): String = buildString {
+            for (c in text) {
+                val d = Character.digit(c, 10)
+                if (d >= 0) append('0' + d)
+            }
+        }
+
         /**
          * Normalizes a phone number by removing all non-digit characters, while preserving a leading '+' if present.
          * Example: "+1 (202) 555-0173" would become "+12025550173", and "202-555-0173" would become "2025550173".

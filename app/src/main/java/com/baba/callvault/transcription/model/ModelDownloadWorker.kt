@@ -30,6 +30,7 @@ import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
+import com.baba.callvault.utils.workerStopReason
 
 /**
  * Downloads a model, resumably, and installs it only once it hashes correctly.
@@ -263,7 +264,7 @@ class ModelDownloadWorker(
     }
 
     /** Android's reason for stopping this attempt, readable in a log. The 10-minute limit reads "timeout". */
-    private fun stopReasonName(): String = when (stopReason) {
+    private fun stopReasonName(): String = when (val reason = workerStopReason()) {
         WorkInfo.STOP_REASON_TIMEOUT -> "timeout"
         WorkInfo.STOP_REASON_CONSTRAINT_CONNECTIVITY -> "network lost or no longer unmetered"
         WorkInfo.STOP_REASON_CONSTRAINT_STORAGE_NOT_LOW -> "storage low"
@@ -275,7 +276,7 @@ class ModelDownloadWorker(
         WorkInfo.STOP_REASON_DEVICE_STATE -> "device state"
         WorkInfo.STOP_REASON_PREEMPT -> "preempted"
         WorkInfo.STOP_REASON_SYSTEM_PROCESSING -> "system processing"
-        else -> "reason $stopReason"
+        else -> "reason $reason"
     }
 
     companion object {

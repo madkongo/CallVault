@@ -36,7 +36,7 @@ object ReportBundle {
 
     /** What the save dialog proposes, sortable by name: `callvault_report_2026-09-11_14-30.txt`. */
     fun suggestedFileName(year: Int, month: Int, day: Int, hour: Int, minute: Int): String =
-        "callvault_report_%04d-%02d-%02d_%02d-%02d.txt".format(year, month, day, hour, minute)
+        "callvault_report_%04d-%02d-%02d_%02d-%02d.txt".format(java.util.Locale.ROOT, year, month, day, hour, minute)
 
     private fun header(name: String) = "===== $name =====\n"
 }

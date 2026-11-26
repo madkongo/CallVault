@@ -45,6 +45,16 @@ object ReleaseHighlights {
     /** How many releases the note shows. Older entries stay listed here but are not displayed. */
     const val MAX_SHOWN = 3
 
+    /**
+     * The release a build belongs to, as the three-number version a card is written for: "2.5.2-rc4" and the
+     * four-number test names ("2.5.2.0-a17", "2.5.2.0-vivo17b") all read "2.5.2". Anything that does not start with
+     * a number is returned unchanged, so a mistyped name fails a comparison instead of matching by accident.
+     */
+    fun releaseOf(versionName: String): String {
+        val numeric = Regex("""^\d+(?:\.\d+)*""").find(versionName)?.value ?: return versionName
+        return numeric.split('.').take(3).joinToString(".")
+    }
+
     private val ALL = listOf(
         ReleaseHighlight(
             version = "2.5.2",

@@ -325,8 +325,10 @@
     <string name="notif_health_recorder_text">تا زمانی که این گوشی یک‌بار به یک شبکه Wi-Fi بپیوندد، تماس‌ها ضبط نخواهند شد. هر شبکه‌ای مناسب است و نیازی به اینترنت ندارد — چند ثانیه کافی است، سپس حتی بدون Wi-Fi هم به کار ادامه می‌دهد.</string>
     <string name="notif_health_recorder_text_shizuku">تا زمانی که Shizuku دوباره در حال اجرا باشد، تماس‌ها ضبط نخواهند شد. یک راه‌اندازی مجدد آن را متوقف می‌کند، پس باید یک‌بار پس از راه‌اندازی مجدد گوشی اجرا شود.</string>
     <string name="notif_health_recorder_title">CallVault همین حالا نمی‌تواند ضبط کند</string>
-    <string name="notif_health_down_title">Calls are not being recorded</string>
-    <string name="notif_health_down_generic_text">CallVault could not bring the recorder back up. Open the app to see why and what to do.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_title">تماس‌ها ضبط نمی‌شوند</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_generic_text">CallVault نتوانست ضبط‌کننده را دوباره راه‌اندازی کند. برنامه را باز کنید تا دلیل و کار لازم را ببینید.</string>
     <string name="notif_health_shizuku_restart_failed_text">CallVault مجبور شد سرویس اشکال‌زدایی Android را دوباره راه‌اندازی کند، و آن Shizuku را متوقف می‌کند. تلاش کرد Shizuku را دوباره اجرا کند و نتوانست — Shizuku را باز کنید و خودتان اجرایش کنید.</string>
     <string name="notif_health_shizuku_restart_failed_title">Shizuku متوقف شد</string>
     <string name="notif_health_shizuku_restarted_text">CallVault مجبور شد سرویس اشکال‌زدایی Android را دوباره راه‌اندازی کند، که Shizuku را متوقف می‌کند، بنابراین Shizuku را برای شما دوباره اجرا کرد. کاری برای انجام دادن نیست.</string>
@@ -355,7 +357,8 @@
     <string name="oem_gate_open_dev_options">باز کردن گزینه‌های توسعه‌دهنده</string>
     <string name="oem_gate_title">گوشی شما این مرحله را مسدود می‌کند</string>
     <string name="offline_recording_warning_continue">به‌هرحال ادامه بده</string>
-    <string name="offline_recording_warning_message">این کار یک درگاه اشکال‌زدایی محلی روی گوشی شما باز می‌کند تا تماس‌ها بدون Wi-Fi ضبط شوند. با کلید دستگاه شما محافظت می‌شود، اما یک بده‌بستان امنیتی کوچک است. فقط در صورتی آن را فعال کنید که نیاز دارید تماس‌ها را بدون Wi-Fi ضبط کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="offline_recording_warning_message">این کار یک درگاه اشکال‌زدایی روی گوشی شما باز می‌کند تا تماس‌ها بدون Wi-Fi ضبط شوند. این درگاه روی هر شبکه‌ای که گوشی به آن می‌پیوندد تا راه‌اندازی دوباره باز می‌ماند. فقط کلید اشکال‌زدایی گوشی شما اجازه ورود می‌دهد، اما این یک مصالحه امنیتی کوچک است. فقط اگر باید تماس‌ها را بدون Wi-Fi ضبط کنید روشنش کنید.</string>
     <string name="offline_recording_warning_shizuku">Shizuku در حال اجراست. روشن کردن این، سرویس اشکال‌زدایی Android را دوباره راه‌اندازی می‌کند که Shizuku را متوقف می‌کند — CallVault بلافاصله پس از آن دوباره اجرایش می‌کند و اگر نتواند به شما اطلاع می‌دهد.</string>
     <string name="offline_recording_warning_title">ضبط آفلاین فعال شود؟</string>
     <string name="permission_adb_description">برای راه‌اندازی و شروع ضبط‌کننده لازم است و فقط روی Wi-Fi کار می‌کند. یک‌بار از طریق اعلان مرتبط‌سازی کنید، سپس به‌صورت خودکار متصل می‌شود.</string>
@@ -1056,8 +1059,10 @@
     </plurals>
     <string name="notif_retention_waiting_for_drive_text">تنظیمات پاک‌سازی این‌ها را از گوشی حذف می‌کرد، اما Google Drive هنوز نسخهٔ تأییدشده‌ای از آن‌ها ندارد، پس همین‌جا می‌مانند. برای بررسی تنظیمات Drive، CallVault را باز کنید.</string>
     <!-- batch B10 -->
-    <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
-    <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="retention_link_confirm_message">پیوند دادن دوره‌ها، Google Drive را روی همان دوره‌ای تنظیم می‌کند که این دستگاه دارد. ضبط‌های قدیمی‌تر در Drive برای همیشه از Drive حذف می‌شوند و نسخه Drive ممکن است تنها نسخه باشد. این کار قابل بازگشت نیست.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="carrier_call_silent">در این تماس صدایی ضبط نشد. فایل برای بررسی شما نگه داشته شده است. اگر این مشکل در تماس‌های برقرارشده تکرار می‌شود، مدل گوشی خود را به ما بگویید.</string>
     <string name="carrier_call_silent_other_app">در این تماس صدایی ضبط نشد. ممکن است برنامه‌ای دیگر در طول این تماس از میکروفون استفاده کرده باشد، مانند غربال‌گری تماس، دستیار تماس یا دستیار صوتی. آن‌ها را برای تماس‌ها خاموش کنید و دوباره تلاش کنید. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
     <string name="carrier_call_silent_bluetooth">در این تماس صدایی ضبط نشد. ممکن است صدا به یک دستگاه بلوتوث رفته باشد که گوشی‌ها اغلب نمی‌توانند آن را ضبط کنند. به‌جای آن، از گوشی یا بلندگو استفاده کنید. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
     <string name="carrier_call_part_silent">این تماس بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
@@ -1065,44 +1070,76 @@
     <string name="offline_failed_recording">همین الان یک تماس در حال ضبط است. روشن کردن این گزینه سرویس اشکال‌زدایی اندروید را دوباره راه‌اندازی می‌کند و تماس را قطع می‌کند. بعد از پایان تماس دوباره امتحان کنید.</string>
     <string name="offline_left_open_recording">در حال ضبط یک تماس هستیم، بنابراین اتصال بدون Wi-Fi تا پایان تماس باز می‌ماند. پس از آن CallVault خودش آن را می‌بندد. بقیه موارد خاموش شده‌اند.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <string name="permission_battery_hint_xiaomi">Battery exemption set. On this App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
-    <string name="permission_battery_hint_samsung">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
-    <string name="permission_battery_hint_huawei_honor">Battery exemption set. Open Settings > Apps > App launch, find CallVault, switch it to \"Manage manually\" and allow Auto-launch, Secondary launch and Run in background. Do not open Developer options while doing this. More: dontkillmyapp.com/huawei</string>
-    <string name="permission_battery_hint_vivo">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Allow background activity\" (or \"No restriction\"). Also allow CallVault under \"Autostart\" and \"High background power consumption\". More: dontkillmyapp.com/vivo</string>
-    <string name="permission_battery_hint_oppo_realme">Battery exemption set. On this App info page, tap \"Battery usage\" and choose \"Allow background activity\", then also turn on \"Allow auto launch\". More: dontkillmyapp.com/oppo</string>
-    <string name="permission_battery_hint_other">Battery exemption set. On this App info page, open the battery setting and choose \"Unrestricted\" or \"Allow background activity\". If your phone has \"Autostart\" or \"Sleeping apps\", allow CallVault there too. More: dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_xiaomi">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، «صرفه‌جویی باتری» را باز کنید و «بدون محدودیت» را انتخاب کنید. همچنین «راه‌اندازی خودکار» را برای CallVault روشن کنید (برنامه امنیت › مجوزها › راه‌اندازی خودکار) تا بتواند در پس‌زمینه شروع شود. بیشتر: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_samsung">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، روی «باتری» بزنید و «بدون محدودیت» را انتخاب کنید. همچنین CallVault را از «برنامه‌های خواب» و «برنامه‌های خواب عمیق» حذف کنید (تنظیمات › باتری › محدودیت‌های استفاده در پس‌زمینه). بیشتر: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_huawei_honor">استثنای باتری تنظیم شد. به تنظیمات › برنامه‌ها › راه‌اندازی برنامه بروید، CallVault را پیدا کنید، آن را روی «مدیریت دستی» بگذارید و راه‌اندازی خودکار، راه‌اندازی ثانویه و اجرا در پس‌زمینه را مجاز کنید. در این مدت گزینه‌های توسعه‌دهنده را باز نکنید. بیشتر: dontkillmyapp.com/huawei</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_vivo">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، روی «باتری» بزنید و «مجاز کردن فعالیت در پس‌زمینه» (یا «بدون محدودیت») را انتخاب کنید. CallVault را در «راه‌اندازی خودکار» و «مصرف انرژی بالا در پس‌زمینه» هم مجاز کنید. بیشتر: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_oppo_realme">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، روی «مصرف باتری» بزنید و «مجاز کردن فعالیت در پس‌زمینه» را انتخاب کنید، سپس «مجاز کردن راه‌اندازی خودکار» را هم روشن کنید. بیشتر: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_other">استثنای باتری تنظیم شد. در همین صفحه اطلاعات برنامه، تنظیم باتری را باز کنید و «بدون محدودیت» یا «مجاز کردن فعالیت در پس‌زمینه» را انتخاب کنید. اگر گوشی شما «راه‌اندازی خودکار» یا «برنامه‌های خواب» دارد، CallVault را آنجا هم مجاز کنید. بیشتر: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
-    <string name="recording_notification_recording">This call is being recorded</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_notification_recording">این تماس در حال ضبط است</string>
     <!-- batch B30 (pending translation: English fallback) -->
-    <string name="notif_cut_off_saved_text_public">Open CallVault to see what was saved.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_cut_off_saved_text_public">CallVault را باز کنید تا ببینید چه چیزی ذخیره شده است.</string>
     <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <string name="risk_card_title">Ready, but at risk</string>
-    <string name="risk_pill">At risk</string>
-    <string name="risk_short_battery">Battery limits are on</string>
-    <string name="risk_short_restricted">Android set CallVault to \"Restricted\"</string>
-    <string name="risk_short_hibernation">Android may pause CallVault when unused</string>
-    <string name="risk_short_notifications">Notifications are off</string>
-    <string name="risk_line_battery">Battery limits are on, so Android may stop CallVault in the background.</string>
-    <string name="risk_line_restricted">Android set CallVault to \"Restricted\", so it cannot run in the background.</string>
-    <string name="risk_line_hibernation">Android may pause CallVault when you do not open it for a while.</string>
-    <string name="risk_line_notifications">Notifications are off, so CallVault cannot tell you about problems.</string>
-    <string name="risk_fix_battery">Allow unrestricted battery use</string>
-    <string name="risk_fix_restricted">Open app settings</string>
-    <string name="risk_fix_hibernation">Stop pausing CallVault</string>
-    <string name="risk_fix_notifications">Turn on notifications</string>
-    <string name="risk_more_one">1 more: %1$s</string>
-    <string name="risk_more_many">%1$d more: %2$s and others</string>
-    <string name="risk_show">Show</string>
-    <string name="risk_hide">Hide</string>
-    <string name="risk_notice_title">Calls may not be recorded</string>
-    <string name="risk_notice_action">Fix</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_card_title">آماده، اما در معرض خطر</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_pill">در معرض خطر</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_battery">محدودیت‌های باتری روشن است</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_restricted">Android وضعیت CallVault را «محدود» کرده است</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_hibernation">Android ممکن است CallVault را در صورت استفاده‌نشدن متوقف کند</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_notifications">اعلان‌ها خاموش است</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_battery">محدودیت‌های باتری روشن است، پس Android ممکن است CallVault را در پس‌زمینه متوقف کند.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_restricted">Android وضعیت CallVault را «محدود» کرده است، پس نمی‌تواند در پس‌زمینه اجرا شود.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_hibernation">اگر مدتی CallVault را باز نکنید، Android ممکن است آن را متوقف کند.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_notifications">اعلان‌ها خاموش است، پس CallVault نمی‌تواند مشکلات را به شما اطلاع دهد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_battery">اجازه استفاده بدون محدودیت از باتری</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_restricted">باز کردن تنظیمات برنامه</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_hibernation">توقف متوقف‌کردن CallVault</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_notifications">روشن کردن اعلان‌ها</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_one">1 مورد دیگر: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_many">%1$d مورد دیگر: %2$s و غیره</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_show">نمایش</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_hide">پنهان کردن</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_title">ممکن است تماس‌ها ضبط نشوند</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_action">رفع</string>
     <!-- op9 fixes (pending translation: English fallback) -->
-    <string name="notif_readiness_wd_off_by_user_usb_on_text">You turned Wireless debugging off, and nothing else lets CallVault restart the recorder. Turn Wireless debugging back on, or turn on \"Keep recording off Wi-Fi\" in CallVault settings.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_by_user_usb_on_text">شما اشکال‌زدایی بی‌سیم را خاموش کرده‌اید و راه دیگری برای راه‌اندازی دوباره ضبط‌کننده توسط CallVault وجود ندارد. اشکال‌زدایی بی‌سیم را دوباره روشن کنید، یا در تنظیمات CallVault گزینه «ادامه ضبط بدون Wi-Fi» را روشن کنید.</string>
     <!-- emu fixes -->
-    <string name="storage_low_none_text">No space is left. Calls can stop recording. Free some space.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_none_text">فضایی باقی نمانده است. ضبط تماس‌ها ممکن است متوقف شود. کمی فضا آزاد کنید.</string>
     <!-- update tap -->
-    <string name="update_notif_ready_title">Update ready: v%1$s, tap to open and install</string>
-    <string name="update_notif_ready_text">Your call is over. Tap to open CallVault and install.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_title">به‌روزرسانی آماده است: v%1$s، برای باز کردن و نصب ضربه بزنید</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_text">تماس شما تمام شد. برای باز کردن CallVault و نصب ضربه بزنید.</string>
     <!-- PR #85 (issue #81): after-call transcription for one SIM -->
     <string name="transcription_sim_all">همه سیم‌کارت‌ها</string>
     <string name="transcription_sim_info">پس از هر تماس، همه سیم‌کارت‌ها یا یک سیم‌کارت رونویسی شود. بقیه را از فهرست می‌توان رونویسی کرد. هیچ ضبطی حذف نمی‌شود.</string>

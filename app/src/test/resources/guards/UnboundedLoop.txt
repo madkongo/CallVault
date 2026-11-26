@@ -1,0 +1,20 @@
+# G-2 LOOP_NO_DEADLINE: while (true) / while (flag) with no deadline, cancellation check or timed wait, in server/, services/recording/, services/call/, integrations/adb/.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+integrations/adb/ConnectPortScan.kt 1 # port-scan worker thread: ends when stopped() is true or the shared index runs past the port list
+integrations/adb/ShellOutputRead.kt 1 # read loop: ends at end of stream (n < 0), on an IOException, or when stopWhen() says so; not clock-bound, a stuck stream is ended by closing it
+server/DiagnosticDumps.kt 1 # drains a reader to end of stream (read returns -1) with a size cap on what it keeps
+server/DirectAudioRecorderSession.kt 3 # capture loop ends on stopRequested; the writer loop ends when queue.take times out and the reader is finished; the encoder drain ends on the end-of-stream flag, or on INFO_TRY_AGAIN_LATER when not draining to the end
+server/KeptSwitchApproval.kt 1 # a deadline: returns false when clock() - since reaches untilMs (the elapsedRealtime test is behind the clock parameter)
+server/SuccessorHandoff.kt 1 # a deadline: returns null when now() - start reaches timeoutMs (the clock is injected as now)
+server/VoipCaptureSession.kt 3 # slot pairer drain ends on TAKE or SILENCE (DISCARD only drains the finite queue); each feeder thread ends on stopRequested or an InterruptedException while sleeping; the encoder drain ends on the end-of-stream flag or TRY_AGAIN_LATER when not draining
+services/call/CallSessionManager.kt 1 # AnswerWait.decide returns START once elapsed reaches AnswerWait.MAX_WAIT_MS, which returns; each pass delays AnswerWait.POLL_MS and the coroutine is cancellable
+services/recording/AppPauseWatch.kt 1 # a process-lifetime tick thread (Thread.sleep per tick); ends only when the thread is interrupted, by design
+services/recording/MicOpHealRunner.kt 1 # every pass adds a step to `tried`; MicOpHealPolicy.nextStep reaches GIVE_UP when none is left, and an active call returns at once
+services/recording/RecordingForegroundService.kt 1 # a database cursor loop (moveToNext), ends at the last row; not a wait
+services/recording/VoipAnswerHoldLoop.kt 1 # ends when the host is no longer live, or when VoipAnswerHold.decide says RELEASE (decided on elapsed time); each pass delays POLL_MS
+services/recording/WifiJoinApprovalWorker.kt 1 # a deadline: returns false when waited reaches timeoutMs
+services/recording/aftercall/AfterCallPolicy.kt 1 # a deadline: returns when waited reaches UNLOCK_SETTLE_MS
+services/recording/handoff/HandoffCallEnd.kt 1 # ends when stop is requested, the call is down, or waited reaches waitMs
+services/recording/handoff/HandoffEncoder.kt 2 # the read loop ends when readFull returns < 0 (native closed the pipe at the end of capture); the encoder drain ends on the end-of-stream flag or TRY_AGAIN_LATER when not draining
+services/recording/handoff/HandoffReceiver.kt 1 # each pass drains one native segment and ends on that drain's exit code (clean stop, error or call end), not on a clock
+services/recording/handoff/PcmChannelRelay.kt 1 # ends at end of the segment (read returns < 0); an IOException is caught by the caller

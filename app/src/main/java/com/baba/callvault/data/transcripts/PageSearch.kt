@@ -34,12 +34,52 @@ object PageSearch {
      */
     fun matchExpression(query: String, prefixLast: Boolean): String {
         val words = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        if (words.isEmpty()) return ""
-        return words.mapIndexed { index, word ->
-            val isLast = index == words.lastIndex
-            if (prefixLast && isLast && word.all { it.isLetterOrDigit() }) "$word*"
-            else "\"${word.replace("\"", "\"\"")}\""
-        }.joinToString(" ")
+        return words.mapIndexed { index, word -> term(word, prefixLast && index == words.lastIndex) }.joinToString(" ")
+    }
+
+    /**
+     * Every plain MATCH expression that finds [query]. A word made only of digits is searched in ASCII digits first, then in
+     * Arabic-Indic and Persian digits (a transcript may hold any of them, N2-138), and in the script it was typed in if that is
+     * none of those. Other words are as typed. When the combinations would pass [MAX_FORMS], each digit word is cut to ASCII plus
+     * the script the user typed, and as a last step to the typed script alone: the typed script is never the one dropped.
+     *
+     * Each one is a plain AND of quoted words, with no `OR` and no parentheses: whether the phone's SQLite was built with the
+     * enhanced query syntax is not something to depend on. The caller runs each as its own MATCH and merges the rows
+     * ([TranscriptRepository.mergeForms]). Blank input gives an empty list. The number of expressions is capped at [MAX_FORMS].
+     */
+    fun matchExpressions(query: String, prefixLast: Boolean): List<String> {
+        val words = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        var forms = words.map { digitForms(it) }
+        // A query of many digit words would multiply out: ASCII plus what was typed, then what was typed only, until it fits.
+        if (forms.fold(1) { n, f -> n * f.size } > MAX_FORMS) forms = words.map { listOf(asciiOf(it), it).distinct() }
+        if (forms.fold(1) { n, f -> n * f.size } > MAX_FORMS) forms = words.map { listOf(it) }
+        return forms.fold(listOf(emptyList<String>())) { acc, wordForms ->
+            acc.flatMap { prefix -> wordForms.map { prefix + it } }
+        }.map { combo ->
+            combo.mapIndexed { index, word -> term(word, prefixLast && index == combo.lastIndex) }.joinToString(" ")
+        }
+    }
+
+    /** The most MATCH queries one search runs. */
+    const val MAX_FORMS = 16
+
+    private fun term(word: String, asPrefix: Boolean): String =
+        if (asPrefix && word.all { it.isLetterOrDigit() }) "$word*"
+        else "\"${word.replace("\"", "\"\"")}\""
+
+    private fun asciiOf(word: String): String =
+        if (word.all { Character.digit(it, 10) >= 0 }) com.baba.callvault.utils.PhoneNumberManager.asciiDigits(word) else word
+
+    /**
+     * The forms a word is searched in: for a word made only of digits, ASCII first, then Arabic-Indic, then Persian, then the typed
+     * form when it is in none of those (Bengali digits, say); any other word as typed. Typed and stored forms need not agree.
+     */
+    private fun digitForms(word: String): List<String> {
+        if (!word.all { Character.digit(it, 10) >= 0 }) return listOf(word)
+        val ascii = asciiOf(word)
+        fun shifted(zero: Char) = ascii.map { zero + (it - '0') }.joinToString("")
+        return linkedSetOf(ascii, shifted('\u0660'), shifted('\u06F0'), word).toList()
     }
 
     /**
@@ -54,6 +94,7 @@ object PageSearch {
 
         val words = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val found = words
+            .flatMap { digitForms(it) }
             .map { word -> word to body.indexOf(word, ignoreCase = true) }
             .filter { (_, at) -> at >= 0 }
             .minByOrNull { (_, at) -> at }

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Wybierz co najmniej dwie różne rozmowy do połączenia.</string>
+    <string name="merge_failed_missing">Jednej z tych rozmów nie ma już w telefonie ani na Dysku.</string>
+    <string name="merge_failed_drive">Nie udało się pobrać rozmowy z Dysku. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="merge_failed_no_folder">Nie ustawiono folderu nagrań. Wybierz go w Ustawieniach.</string>
+    <string name="merge_failed_save">Nie udało się zapisać połączonej rozmowy w folderze, więc nic nie zmieniono.</string>
+    <string name="merge_failed_format">Te rozmowy nagrano w różnych formatach, więc nie można ich połączyć.</string>
+    <string name="merge_failed_channels">W jednej rozmowie każda strona miała osobny kanał, a w drugiej nie, więc nie można ich połączyć.</string>
+    <string name="merge_failed_join">Nie udało się połączyć rozmów, więc nic nie zmieniono.</string>
+    <string name="merge_failed_unmerge">Nie udało się rozdzielić nagrania, więc nic nie zmieniono.</string>
+    <string name="merge_failed_unmerge_partial">Nie udało się rozdzielić nagrania. Połączona rozmowa została zachowana, ale w folderze może zostać częściowo odtworzona rozmowa.</string>
+</resources>

@@ -21,6 +21,7 @@ import com.baba.callvault.transcription.SeekAtOrBefore
 import com.baba.callvault.utils.AppLogger
 import java.io.File
 import java.nio.ByteBuffer
+import com.baba.callvault.data.merge.SampleFlags
 
 /**
  * Cuts a part out of a recording into a new file, without re-encoding.
@@ -211,7 +212,7 @@ object ClipCutter {
                     info.offset = 0
                     info.size = size
                     info.presentationTimeUs = at - baseUs
-                    info.flags = extractor.sampleFlags
+                    info.flags = SampleFlags.toBufferFlags(extractor.sampleFlags)
                     muxer.writeSampleData(track, buffer, info)
                     written++
                 }

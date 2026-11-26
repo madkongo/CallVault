@@ -100,6 +100,7 @@ import com.baba.callvault.ui.viewmodels.PermissionsViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalResources
 
 /**
  * Stateful wrapper that connects [PermissionsViewModel] to [PermissionsContent].
@@ -123,6 +124,7 @@ fun PermissionsScreen(
 ) {
 
     val activityContext = LocalContext.current
+    val resources = LocalResources.current
 
     // Permission launchers must live inside a composable - the system dialog can only be
     // triggered from a composable context.  We pass these into the ViewModel as lambdas so
@@ -139,7 +141,7 @@ fun PermissionsScreen(
         if (uri != null && SafHelper.isCloudFolder(uri)) {
             // Reject a cloud folder (Google Drive, …) as the capture destination — it breaks live
             // recording. Don't advance onboarding, so the user picks on-device storage instead.
-            Toast.makeText(activityContext, activityContext.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
+            Toast.makeText(activityContext, resources.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
             return@rememberLauncherForActivityResult
         }
         if (uri != null) {

@@ -386,8 +386,10 @@
     <string name="notif_health_recorder_text">Οι κλήσεις δεν θα καταγράφονται μέχρι αυτό το τηλέφωνο να συνδεθεί σε δίκτυο Wi-Fi μία φορά. Οποιοδήποτε δίκτυο αρκεί και δεν χρειάζεται internet — λίγα δευτερόλεπτα είναι αρκετά, και μετά συνεχίζει να λειτουργεί ακόμα και εκτός Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">Οι κλήσεις δεν θα καταγράφονται μέχρι το Shizuku να εκτελείται ξανά. Μια επανεκκίνηση το σταματά, οπότε πρέπει να ξεκινά μία φορά αφού επανεκκινήσει το τηλέφωνο.</string>
     <string name="notif_health_recorder_title">Το CallVault δεν μπορεί να κάνει εγγραφή αυτή τη στιγμή</string>
-    <string name="notif_health_down_title">Calls are not being recorded</string>
-    <string name="notif_health_down_generic_text">CallVault could not bring the recorder back up. Open the app to see why and what to do.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_title">Οι κλήσεις δεν καταγράφονται</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_generic_text">Το CallVault δεν μπόρεσε να επαναφέρει τον καταγραφέα. Ανοίξτε την εφαρμογή για να δείτε τον λόγο και τι να κάνετε.</string>
     <string name="notif_health_shizuku_restart_failed_text">Το CallVault χρειάστηκε να επανεκκινήσει την υπηρεσία εντοπισμού σφαλμάτων του Android, και αυτό σταματά το Shizuku. Προσπάθησε να ξεκινήσει το Shizuku ξανά και δεν μπόρεσε — ανοίξτε το Shizuku και ξεκινήστε το μόνοι σας.</string>
     <string name="notif_health_shizuku_restart_failed_title">Το Shizuku σταμάτησε</string>
     <string name="notif_health_shizuku_restarted_text">Το CallVault χρειάστηκε να επανεκκινήσει την υπηρεσία εντοπισμού σφαλμάτων του Android, που σταματά το Shizuku, οπότε ξεκίνησε το Shizuku ξανά για εσάς. Δεν υπάρχει τίποτα να κάνετε.</string>
@@ -416,7 +418,8 @@
     <string name="oem_gate_open_dev_options">Άνοιγμα Επιλογών προγραμματιστή</string>
     <string name="oem_gate_title">Το τηλέφωνό σας μπλοκάρει αυτό το βήμα</string>
     <string name="offline_recording_warning_continue">Συνέχεια ούτως ή άλλως</string>
-    <string name="offline_recording_warning_message">Αυτό ανοίγει μια τοπική θύρα εντοπισμού σφαλμάτων στο τηλέφωνό σας ώστε οι κλήσεις να μπορούν να καταγράφονται χωρίς Wi-Fi. Προστατεύεται από το κλειδί της συσκευής σας, αλλά είναι ένας μικρός συμβιβασμός ασφάλειας. Ενεργοποιήστε το μόνο αν χρειάζεται να καταγράφετε κλήσεις χωρίς Wi-Fi.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="offline_recording_warning_message">Αυτό ανοίγει μια θύρα εντοπισμού σφαλμάτων στο τηλέφωνό σας ώστε οι κλήσεις να καταγράφονται χωρίς Wi-Fi. Η θύρα είναι ανοιχτή σε κάθε δίκτυο στο οποίο συνδέεται το τηλέφωνο μέχρι να επανεκκινηθεί. Μόνο το κλειδί εντοπισμού σφαλμάτων του τηλεφώνου σας αφήνει κάτι να μπει, αλλά είναι ένας μικρός συμβιβασμός ασφαλείας. Ενεργοποιήστε το μόνο αν χρειάζεται να καταγράφετε κλήσεις χωρίς Wi-Fi.</string>
     <string name="offline_recording_warning_shizuku">Το Shizuku εκτελείται. Η ενεργοποίηση αυτού επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android, που σταματά το Shizuku — το CallVault θα το ξεκινήσει ξανά αμέσως μετά, και θα σας ενημερώσει αν δεν μπορεί.</string>
     <string name="offline_recording_warning_title">Ενεργοποίηση εγγραφής εκτός σύνδεσης;</string>
     <string name="permission_adb_description">Απαιτείται για τη ρύθμιση και την εκκίνηση της εγγραφής, και λειτουργεί μόνο σε Wi-Fi. Κάντε σύζευξη μία φορά μέσω της ειδοποίησης και μετά συνδέεται αυτόματα.</string>
@@ -1117,8 +1120,10 @@
     </plurals>
     <string name="notif_retention_waiting_for_drive_text">Οι ρυθμίσεις καθαρισμού θα τις διέγραφαν από αυτό το τηλέφωνο, αλλά το Google Drive δεν έχει ακόμη επιβεβαιωμένο αντίγραφο, γι\' αυτό μένουν εδώ. Ανοίξτε το CallVault για να ελέγξετε τις ρυθμίσεις του Drive.</string>
     <!-- batch B10 -->
-    <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
-    <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="retention_link_confirm_message">Η σύνδεση των περιόδων ορίζει το Google Drive στην ίδια περίοδο με αυτή τη συσκευή. Οι εγγραφές στο Drive που είναι παλαιότερες θα διαγραφούν οριστικά από το Drive και το αντίγραφο στο Drive μπορεί να είναι το μοναδικό. Αυτό δεν μπορεί να αναιρεθεί.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="carrier_call_silent">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε. Αν συνεχίζει να συμβαίνει σε κλήσεις που συνδέθηκαν, πείτε μας το μοντέλο του τηλεφώνου σας.</string>
     <string name="carrier_call_silent_other_app">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Ίσως κάποια άλλη εφαρμογή χρησιμοποιούσε το μικρόφωνο σε αυτή την κλήση, όπως φιλτράρισμα κλήσεων, βοηθός κλήσεων ή φωνητικός βοηθός. Απενεργοποιήστε τα για τις κλήσεις και δοκιμάστε ξανά. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
     <string name="carrier_call_silent_bluetooth">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Ο ήχος μπορεί να πήγε σε συσκευή Bluetooth, την οποία τα τηλέφωνα συχνά δεν μπορούν να καταγράψουν. Δοκιμάστε αντί γι’ αυτό το ακουστικό ή το ηχείο. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
     <string name="carrier_call_part_silent">Αυτή η κλήση σίγασε και δεν επανήλθε: το τέλος δεν έχει ήχο. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
@@ -1126,44 +1131,76 @@
     <string name="offline_failed_recording">Αυτή τη στιγμή καταγράφεται μια κλήση. Η ενεργοποίηση αυτής της επιλογής επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android και θα τερμάτιζε την κλήση. Δοκιμάστε ξανά μετά την κλήση.</string>
     <string name="offline_left_open_recording">Αυτή τη στιγμή καταγράφεται μια κλήση, γι\' αυτό η σύνδεση εκτός Wi-Fi παραμένει ανοιχτή μέχρι να τελειώσει η κλήση. Στη συνέχεια το CallVault την κλείνει αυτόματα. Όλα τα υπόλοιπα έχουν απενεργοποιηθεί.</string>
     <!-- batch B22: English fallback, pending translation -->
-    <string name="permission_battery_hint_xiaomi">Battery exemption set. On this App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
-    <string name="permission_battery_hint_samsung">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
-    <string name="permission_battery_hint_huawei_honor">Battery exemption set. Open Settings > Apps > App launch, find CallVault, switch it to \"Manage manually\" and allow Auto-launch, Secondary launch and Run in background. Do not open Developer options while doing this. More: dontkillmyapp.com/huawei</string>
-    <string name="permission_battery_hint_vivo">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Allow background activity\" (or \"No restriction\"). Also allow CallVault under \"Autostart\" and \"High background power consumption\". More: dontkillmyapp.com/vivo</string>
-    <string name="permission_battery_hint_oppo_realme">Battery exemption set. On this App info page, tap \"Battery usage\" and choose \"Allow background activity\", then also turn on \"Allow auto launch\". More: dontkillmyapp.com/oppo</string>
-    <string name="permission_battery_hint_other">Battery exemption set. On this App info page, open the battery setting and choose \"Unrestricted\" or \"Allow background activity\". If your phone has \"Autostart\" or \"Sleeping apps\", allow CallVault there too. More: dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_xiaomi">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής ανοίξτε την «Εξοικονόμηση μπαταρίας» και επιλέξτε «Χωρίς περιορισμούς». Ενεργοποιήστε επίσης την «Αυτόματη εκκίνηση» για το CallVault (εφαρμογή Ασφάλεια › Άδειες › Αυτόματη εκκίνηση) ώστε να ξεκινά στο παρασκήνιο. Περισσότερα: dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_samsung">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής πατήστε «Μπαταρία» και επιλέξτε «Χωρίς περιορισμούς». Αφαιρέστε επίσης το CallVault από τις «Εφαρμογές σε αναστολή» και τις «Εφαρμογές σε βαθιά αναστολή» (Ρυθμίσεις › Μπαταρία › Όρια χρήσης στο παρασκήνιο). Περισσότερα: dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_huawei_honor">Ορίστηκε εξαίρεση μπαταρίας. Ανοίξτε Ρυθμίσεις › Εφαρμογές › Εκκίνηση εφαρμογών, βρείτε το CallVault, ορίστε το σε «Μη αυτόματη διαχείριση» και επιτρέψτε την Αυτόματη εκκίνηση, τη Δευτερεύουσα εκκίνηση και την Εκτέλεση στο παρασκήνιο. Μην ανοίξετε τις Επιλογές προγραμματιστή όσο το κάνετε. Περισσότερα: dontkillmyapp.com/huawei</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_vivo">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής πατήστε «Μπαταρία» και επιλέξτε «Να επιτρέπεται η δραστηριότητα στο παρασκήνιο» (ή «Χωρίς περιορισμό»). Επιτρέψτε το CallVault και στην «Αυτόματη εκκίνηση» και στην «Υψηλή κατανάλωση στο παρασκήνιο». Περισσότερα: dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_oppo_realme">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής πατήστε «Χρήση μπαταρίας» και επιλέξτε «Να επιτρέπεται η δραστηριότητα στο παρασκήνιο», και ενεργοποιήστε επίσης το «Να επιτρέπεται η αυτόματη εκκίνηση». Περισσότερα: dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_other">Ορίστηκε εξαίρεση μπαταρίας. Σε αυτή τη σελίδα πληροφοριών εφαρμογής ανοίξτε τη ρύθμιση μπαταρίας και επιλέξτε «Χωρίς περιορισμούς» ή «Να επιτρέπεται η δραστηριότητα στο παρασκήνιο». Αν το τηλέφωνό σας έχει «Αυτόματη εκκίνηση» ή «Εφαρμογές σε αναστολή», επιτρέψτε εκεί και το CallVault. Περισσότερα: dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
-    <string name="recording_notification_recording">This call is being recorded</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_notification_recording">Αυτή η κλήση καταγράφεται</string>
     <!-- batch B30 (pending translation: English fallback) -->
-    <string name="notif_cut_off_saved_text_public">Open CallVault to see what was saved.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_cut_off_saved_text_public">Ανοίξτε το CallVault για να δείτε τι αποθηκεύτηκε.</string>
     <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <string name="risk_card_title">Ready, but at risk</string>
-    <string name="risk_pill">At risk</string>
-    <string name="risk_short_battery">Battery limits are on</string>
-    <string name="risk_short_restricted">Android set CallVault to \"Restricted\"</string>
-    <string name="risk_short_hibernation">Android may pause CallVault when unused</string>
-    <string name="risk_short_notifications">Notifications are off</string>
-    <string name="risk_line_battery">Battery limits are on, so Android may stop CallVault in the background.</string>
-    <string name="risk_line_restricted">Android set CallVault to \"Restricted\", so it cannot run in the background.</string>
-    <string name="risk_line_hibernation">Android may pause CallVault when you do not open it for a while.</string>
-    <string name="risk_line_notifications">Notifications are off, so CallVault cannot tell you about problems.</string>
-    <string name="risk_fix_battery">Allow unrestricted battery use</string>
-    <string name="risk_fix_restricted">Open app settings</string>
-    <string name="risk_fix_hibernation">Stop pausing CallVault</string>
-    <string name="risk_fix_notifications">Turn on notifications</string>
-    <string name="risk_more_one">1 more: %1$s</string>
-    <string name="risk_more_many">%1$d more: %2$s and others</string>
-    <string name="risk_show">Show</string>
-    <string name="risk_hide">Hide</string>
-    <string name="risk_notice_title">Calls may not be recorded</string>
-    <string name="risk_notice_action">Fix</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_card_title">Έτοιμο, αλλά σε κίνδυνο</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_pill">Σε κίνδυνο</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_battery">Οι περιορισμοί μπαταρίας είναι ενεργοί</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_restricted">Το Android όρισε το CallVault σε «Περιορισμένο»</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_hibernation">Το Android μπορεί να θέσει σε παύση το CallVault όταν δεν χρησιμοποιείται</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_notifications">Οι ειδοποιήσεις είναι απενεργοποιημένες</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_battery">Οι περιορισμοί μπαταρίας είναι ενεργοί, οπότε το Android μπορεί να σταματήσει το CallVault στο παρασκήνιο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_restricted">Το Android όρισε το CallVault σε «Περιορισμένο», οπότε δεν μπορεί να τρέχει στο παρασκήνιο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_hibernation">Το Android μπορεί να θέσει σε παύση το CallVault αν δεν το ανοίξετε για λίγο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_notifications">Οι ειδοποιήσεις είναι απενεργοποιημένες, οπότε το CallVault δεν μπορεί να σας ενημερώσει για προβλήματα.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_battery">Να επιτρέπεται η χρήση μπαταρίας χωρίς περιορισμούς</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_restricted">Άνοιγμα ρυθμίσεων εφαρμογής</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_hibernation">Να μην τίθεται σε παύση το CallVault</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_notifications">Ενεργοποίηση ειδοποιήσεων</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_one">1 ακόμη: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_many">%1$d ακόμη: %2$s και άλλα</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_show">Εμφάνιση</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_hide">Απόκρυψη</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_title">Οι κλήσεις μπορεί να μην καταγράφονται</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_action">Διόρθωση</string>
     <!-- op9 fixes (pending translation: English fallback) -->
-    <string name="notif_readiness_wd_off_by_user_usb_on_text">You turned Wireless debugging off, and nothing else lets CallVault restart the recorder. Turn Wireless debugging back on, or turn on \"Keep recording off Wi-Fi\" in CallVault settings.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_by_user_usb_on_text">Απενεργοποιήσατε τον ασύρματο εντοπισμό σφαλμάτων και τίποτα άλλο δεν επιτρέπει στο CallVault να επανεκκινήσει τον καταγραφέα. Ενεργοποιήστε ξανά τον ασύρματο εντοπισμό σφαλμάτων ή ενεργοποιήστε το «Συνέχιση εγγραφής χωρίς Wi-Fi» στις ρυθμίσεις του CallVault.</string>
     <!-- emu fixes -->
-    <string name="storage_low_none_text">No space is left. Calls can stop recording. Free some space.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_none_text">Δεν έχει μείνει χώρος. Η εγγραφή κλήσεων μπορεί να σταματήσει. Ελευθερώστε χώρο.</string>
     <!-- update tap -->
-    <string name="update_notif_ready_title">Update ready: v%1$s, tap to open and install</string>
-    <string name="update_notif_ready_text">Your call is over. Tap to open CallVault and install.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_title">Η ενημέρωση είναι έτοιμη: v%1$s, πατήστε για άνοιγμα και εγκατάσταση</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_text">Η κλήση σας τελείωσε. Πατήστε για να ανοίξετε το CallVault και να εγκαταστήσετε.</string>
     <!-- PR #85 (issue #81): after-call transcription for one SIM -->
     <string name="transcription_sim_all">Όλες οι SIM</string>
     <string name="transcription_sim_info">Μετά από κάθε κλήση, μεταγραφή όλων των SIM ή μίας SIM. Τα υπόλοιπα μεταγράφονται από τη λίστα. Δεν διαγράφει εγγραφές.</string>

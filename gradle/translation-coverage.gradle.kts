@@ -14,13 +14,19 @@
 // backlog still described the gap as three strings. Counting by hand is what failed; this task is
 // the thing that counts instead.
 //
-// It checks three things:
+// It checks five things:
 //   missing     — the base defines a string the locale does not. Renders in English.
 //   orphaned    — the locale defines a string the base does not. AGP's MissingDefaultResource lint
 //                 fails the release build on these; see the fix/release-build-r8-translations branch.
 //   placeholder — the locale's format specifiers differ from the base's. This one is not cosmetic:
 //                 a dropped or renumbered %1$s throws IllegalFormatException at runtime, so the
-//                 crash lands only on users reading that language.
+//                 crash lands only on users reading that language. Read with the full java.util.Formatter
+//                 grammar (flags, width, precision), so `%1$.1f` is seen; a locale that mixes positional and plain
+//                 specifiers where the base is positional also fails (it throws too).
+//   english     — the locale's text is the base's text and still has a Latin letter once placeholders are removed.
+//                 That is an English string inside a translated screen. Brands, units and words that are the same in
+//                 the language go in src/main/res/translation-same-as-english.txt, one line each:
+//                 `<key|*>  # reason` for every locale, or `<values-dir>  <key>  # reason` for one (BabApps #444).
 //
 // Escape hatch: -PallowMissingTranslations=true downgrades failure to a warning, for the case where
 // a fix has to ship ahead of its translations. Deliberately explicit — nobody sets it by accident.
@@ -43,7 +49,13 @@ val translatableElements = setOf("string", "string-array", "plurals")
 val localeDirPattern = Regex("""^values-(?:[a-z]{2}(?:-r[A-Z]{2})?|b\+[a-z]{2,3}(?:\+[A-Z][a-z]{3})?(?:\+(?:[A-Z]{2}|[0-9]{3}))?)$""")
 
 /** A format specifier: `%1$s`, `%d`, `%%`. */
-val placeholderPattern = Regex("""%(\d+\$[a-zA-Z]|[a-zA-Z%])""")
+val placeholderPattern = Regex("""%(\d+\$)?[-#+ 0,(<]*\d*(\.\d+)?[a-zA-Z%]""")
+
+/** Whether a specifier names its argument by position (`%1$s`). */
+fun isPositional(spec: String) = Regex("""^%\d+\$""").containsMatchIn(spec)
+
+/** The text with every specifier removed, to tell "has words" from "only placeholders and symbols". */
+fun withoutPlaceholders(text: String) = placeholderPattern.replace(text, "")
 
 /**
  * Resource name to its text, for one `values*` directory.
@@ -83,12 +95,31 @@ fun resourcesIn(dir: File, translatableOnly: Boolean): Map<String, String> {
 fun placeholdersOf(text: String): List<String> =
     placeholderPattern.findAll(text).map { it.value }.distinct().sorted().toList()
 
+/**
+ * The allowed same-as-English strings: `key` or `dir key`, each with a mandatory `# reason`. Returns pairs of
+ * (dir or "*", key). A line without a reason is a build error, so an exception always says why.
+ */
+fun sameAsEnglishAllowed(file: File): Set<Pair<String, String>> {
+    if (!file.isFile) return emptySet()
+    return file.readLines().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("#") }.map { line ->
+        val parts = line.split(Regex("\\s+#\\s*"), limit = 2)
+        if (parts.size < 2 || parts[1].isBlank()) throw GradleException("${file.name}: every line needs a '# reason': $line")
+        val words = parts[0].trim().split(Regex("\\s+"))
+        when (words.size) {
+            1 -> "*" to words[0]
+            2 -> words[0] to words[1]
+            else -> throw GradleException("${file.name}: want '<key|dir key>  # reason': $line")
+        }
+    }.toSet()
+}
+
 val checkTranslations = tasks.register("checkTranslations") {
     group = "verification"
     description = "Fails when a locale is missing a base string, defines one the base does not, or changes its placeholders."
 
     val resDir = project.file("src/main/res")
     val lenient = project.hasProperty("allowMissingTranslations")
+    val sameAsEnglishFile = project.file("src/main/res/translation-same-as-english.txt")
 
     doLast {
         val base = resourcesIn(File(resDir, "values"), translatableOnly = true)
@@ -107,10 +138,23 @@ val checkTranslations = tasks.register("checkTranslations") {
                 val actual = placeholdersOf(locale.getValue(name))
                 if (expected == actual) null else "$name (base ${expected}, locale ${actual})"
             }
-            if (missing.isEmpty() && orphaned.isEmpty() && mismatched.isEmpty()) return@mapNotNull null
+            val mixed = locale.keys.intersect(base.keys).sorted().filter { name ->
+                val baseSpecs = placeholderPattern.findAll(base.getValue(name)).map { it.value }.filter { it != "%%" && it != "%n" }.toList()
+                val localeSpecs = placeholderPattern.findAll(locale.getValue(name)).map { it.value }.filter { it != "%%" && it != "%n" }.toList()
+                baseSpecs.any { isPositional(it) } && localeSpecs.any { !isPositional(it) }
+            }
+            val allowed = sameAsEnglishAllowed(sameAsEnglishFile)
+            val english = locale.keys.intersect(base.keys).sorted().filter { name ->
+                locale.getValue(name) == base.getValue(name) &&
+                    Regex("[A-Za-z]").containsMatchIn(withoutPlaceholders(base.getValue(name))) &&
+                    ("*" to name) !in allowed && (dir.name to name) !in allowed
+            }
+            if (missing.isEmpty() && orphaned.isEmpty() && mismatched.isEmpty() && mixed.isEmpty() && english.isEmpty()) return@mapNotNull null
 
             buildString {
-                appendLine("${dir.name} — ${missing.size} missing, ${orphaned.size} orphaned, ${mismatched.size} placeholder mismatches")
+                appendLine("${dir.name} — ${missing.size} missing, ${orphaned.size} orphaned, ${mismatched.size} placeholder mismatches, ${mixed.size} mixed positional/plain, ${english.size} still English")
+                mixed.forEach { appendLine("    mixed:       $it") }
+                english.forEach { appendLine("    english:     $it") }
                 missing.forEach { appendLine("    missing:     $it") }
                 orphaned.forEach { appendLine("    orphaned:    $it") }
                 mismatched.forEach { appendLine("    placeholder: $it") }
@@ -129,6 +173,7 @@ val checkTranslations = tasks.register("checkTranslations") {
             appendLine("A missing string renders in English inside a translated screen.")
             appendLine("An orphaned string fails the release build via the MissingDefaultResource lint.")
             appendLine("A placeholder mismatch throws IllegalFormatException — a crash only that language sees.")
+            appendLine("A string still in English: translate it, or list it in src/main/res/translation-same-as-english.txt with a reason.")
             append("To ship anyway: ./gradlew <task> -PallowMissingTranslations=true")
         }
 

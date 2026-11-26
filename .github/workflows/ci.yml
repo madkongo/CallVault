@@ -5,7 +5,13 @@
 #
 # Checks beyond Gradle:
 #   - tools/ci/check-version-floor.sh: the default versionCode must not be below the last shipped one
-#     (tools/ci/versioncode-floor.txt), or the build could never install over a release.
+#     (tools/ci/versioncode-last-release.txt), or the build could never install over a release. A release build must be at
+#     above the highest code ever built, or equal to it with the same versionName (versioncode-highest-issued.txt, '<code> <versionName>'); tools/ci/test-check-version-floor.sh pins the cases
+#     (docs/dev-notes/release-version-codes.md).
+#   - tools/ci/check-stale-translations.sh: on pull requests, no translation may still say what the English said
+#     before this change (needs the full history, hence fetch-depth: 0).
+#   - One Gradle step runs checkTranslations, lintDebug (a gate, with lint.xml), the unit tests (which include the guard
+#     tests, G-1 to G-13) and assembleDebug. Releases are built locally, never here; build-app.yml was deleted for that.
 #   - tools/ci/check-16kb-alignment.sh: our own native libraries must be 16 KB page aligned.
 #
 # Every `uses:` is pinned to a full commit SHA (tag in the comment), looked up 2026-11-21.
@@ -39,6 +45,7 @@ jobs:
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           submodules: recursive
+          fetch-depth: 0 # the stale-translation check diffs against the pull request's merge base
 
       - name: Setup Java 17
         uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
@@ -61,8 +68,18 @@ jobs:
       - name: versionCode is not below the shipped floor
         run: tools/ci/check-version-floor.sh
 
-      - name: Unit tests and debug build
-        run: ./gradlew testDebugUnitTest assembleDebug --stacktrace
+      - name: The version-code gate does not deadlock a release (RC rebuilt at the same code, and the other cases)
+        run: tools/ci/test-check-version-floor.sh
+
+      - name: The Gradle release gate refuses a reused code (dry run, builds nothing)
+        run: tools/ci/test-release-gate-gradle.sh
+
+      - name: Translations on pull requests are not stale
+        if: github.event_name == 'pull_request'
+        run: tools/ci/check-stale-translations.sh "$(git merge-base origin/main HEAD)"
+
+      - name: Translations, lint, unit tests (with the guards) and debug build
+        run: ./gradlew checkTranslations lintDebug testDebugUnitTest assembleDebug --stacktrace
 
       - name: Our native libraries are 16 KB page aligned
         run: |
@@ -80,5 +97,6 @@ jobs:
           name: test-and-lint-reports
           path: |
             app/build/reports/tests
+            app/build/reports/lint-results-debug.html
           retention-days: 14
           if-no-files-found: ignore

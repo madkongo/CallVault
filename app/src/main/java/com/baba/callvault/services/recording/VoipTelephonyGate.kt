@@ -12,6 +12,7 @@ import android.content.Context
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
 import com.baba.callvault.utils.AppLogger
+import android.annotation.SuppressLint
 
 /**
  * Keeps the app-call (VoIP) path off a carrier call — and only off a carrier call.
@@ -75,6 +76,8 @@ object VoipTelephonyGate {
      * question should lose the guard, not lose app-call recording altogether. Needs
      * `READ_PHONE_STATE`, which the app already holds for call detection.
      */
+    // READ_PHONE_STATE may be missing: runCatching turns the SecurityException into null, which callers read as "unknown" (lint MissingPermission, BabApps #444).
+    @SuppressLint("MissingPermission")
     fun managedCallInProgress(context: Context): Boolean = runCatching {
         context.getSystemService(TelecomManager::class.java)?.isInManagedCall ?: false
     }.onFailure {
@@ -82,6 +85,8 @@ object VoipTelephonyGate {
     }.getOrDefault(false)
 
     /** Like [managedCallInProgress] but null when Telecom could not be asked, so a caller can tell "no" from "unknown". */
+    // READ_PHONE_STATE may be missing: runCatching turns the SecurityException into null, which callers read as "unknown" (lint MissingPermission, BabApps #444).
+    @SuppressLint("MissingPermission")
     fun managedCallOrNull(context: Context): Boolean? = runCatching {
         context.getSystemService(TelecomManager::class.java)?.isInManagedCall
     }.getOrNull()

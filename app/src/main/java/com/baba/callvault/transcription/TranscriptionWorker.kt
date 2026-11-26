@@ -24,6 +24,8 @@ import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.baba.callvault.utils.workerStopReason
+import android.annotation.SuppressLint
 
 /**
  * Runs transcription in the background, either over the whole backlog or for one recording the user
@@ -84,11 +86,15 @@ class TranscriptionWorker(
         }
         return try {
             val result = runBatch()
-            if (result !is Result.Retry) TranscriptionDeferrals.clear(applicationContext, id)
+            // WorkManager has no public test for "is a retry"; the class check is what the original code did, and the source-scan
+            // test (TranscriptionWorkerPeriodicTest) wants no bare Result.retry() call here, so equals() is not an option.
+            @SuppressLint("RestrictedApi")
+            val retrying = result is Result.Retry
+            if (!retrying) TranscriptionDeferrals.clear(applicationContext, id)
             journal("transcription run END ${result.javaClass.simpleName} after ${(SystemClock.elapsedRealtime() - started) / 1000}s")
             result
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
-            journal("transcription run CANCELLED after ${(SystemClock.elapsedRealtime() - started) / 1000}s (stopReason=$stopReason)")
+            journal("transcription run CANCELLED after ${(SystemClock.elapsedRealtime() - started) / 1000}s (stopReason=${workerStopReason()})")
             throw e
         } catch (t: Throwable) {
             journal("transcription run CRASHED after ${(SystemClock.elapsedRealtime() - started) / 1000}s: ${t.javaClass.simpleName}: ${t.message}")

@@ -69,12 +69,19 @@
     <string name="notif_stopped_by_user_title">আপনি CallVault বন্ধ করেছেন</string>
     <string name="notif_stopped_by_user_text">বন্ধ থাকা অবস্থায় কল রেকর্ড হয়নি। CallVault এখন আবার চালু আছে এবং নতুন কল রেকর্ড করবে।</string>
     <string name="home_stopped_by_user_text">আপনি CallVault বন্ধ করেছেন — বন্ধ থাকা অবস্থায় কল রেকর্ড হয়নি।</string>
-    <string name="home_status_battery_title">Allow unrestricted battery use</string>
-    <string name="home_status_battery_suggestion">In this set-up Android only lets CallVault start recording a call in the background when it has unrestricted battery use. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="recording_error_start_refused">This call wasn’t recorded because Android blocked CallVault from starting the recorder in the background. Tap to open the setting, then choose “Allow CallVault unrestricted battery use”.</string>
-    <string name="recording_error_start_refused_title">Call not recorded</string>
-    <string name="recording_error_start_refused_action">Allow unrestricted battery use</string>
-    <string name="home_status_battery_advised_suggestion">Without unrestricted battery use, Android may stop CallVault from starting the recorder when a call comes in. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="home_hero_pill_battery_setting">Battery setting needed</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">সীমাহীন ব্যাটারি ব্যবহারের অনুমতি দিন</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">এই সেটআপে Android শুধু তখনই CallVault-কে ব্যাকগ্রাউন্ডে কল রেকর্ড শুরু করতে দেয় যখন তার সীমাহীন ব্যাটারি ব্যবহার থাকে। চাপুন, তারপর “অনুমতি দিন” বেছে নিন। কিছু ফোনে সেটিংটির নাম “সীমাহীন” বা “অপ্টিমাইজ করবেন না”।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">এই কলটি রেকর্ড হয়নি, কারণ Android CallVault-কে ব্যাকগ্রাউন্ডে রেকর্ডার চালু করতে বাধা দিয়েছে। সেটিং খুলতে চাপুন, তারপর “CallVault-কে সীমাহীন ব্যাটারি ব্যবহারের অনুমতি দিন” বেছে নিন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">কল রেকর্ড হয়নি</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">সীমাহীন ব্যাটারি ব্যবহারের অনুমতি দিন</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">সীমাহীন ব্যাটারি ব্যবহার ছাড়া কল এলে Android CallVault-কে রেকর্ডার চালু করতে বাধা দিতে পারে। চাপুন, তারপর “অনুমতি দিন” বেছে নিন। কিছু ফোনে সেটিংটির নাম “সীমাহীন” বা “অপ্টিমাইজ করবেন না”।</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">ব্যাটারি সেটিং দরকার</string>
     <string name="notif_readiness_wifi_allow_text">Wi-Fi সংযুক্ত, কিন্তু রেকর্ডার বন্ধ। এই নেটওয়ার্কে ওয়্যারলেস ডিবাগিং নিয়ে Android জিজ্ঞেস করলে “অনুমতি দিন” চাপুন।</string>
 </resources>

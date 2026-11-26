@@ -821,7 +821,8 @@ private fun TranscriptLine(
         ) {
             Text(
                 text = TranscriptTimestamp.format(segment.startMs),
-                style = MaterialTheme.typography.labelSmall,
+                // A clock reads left to right in every language (N2-146).
+                style = MaterialTheme.typography.labelSmall.copy(textDirection = TextDirection.Ltr),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.width(TIMESTAMP_WIDTH)
             )

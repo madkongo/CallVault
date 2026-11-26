@@ -11,6 +11,17 @@ not used here beyond this attribution.
 
 CallVault remains licensed under GPL-3.0. Source: this repository.
 
+## Bundled third-party code
+
+CallVault's native transcription and summary engines are built from these projects, which are included as source in
+`third_party/` and compiled into the app. Both are redistributed under the MIT licence; whisper.cpp includes the
+ggml tensor library.
+
+- whisper.cpp — Copyright (c) 2023-2026 The ggml authors — MIT licence (https://github.com/ggml-org/whisper.cpp)
+- llama.cpp — Copyright (c) 2023-2026 The ggml authors — MIT licence (https://github.com/ggml-org/llama.cpp)
+
+The licence texts are in `third_party/whisper.cpp/LICENSE` and `third_party/llama.cpp/LICENSE`.
+
 ## Bundled third-party model weights
 
 `app/src/main/assets/ggml-silero-v5.1.2.bin` is the Silero voice-activity-detection

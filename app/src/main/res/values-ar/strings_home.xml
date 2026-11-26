@@ -411,7 +411,8 @@
     <string name="share_import_kept_body">تم حفظ الملف في تسجيلاتك، ويمكنك بدء تفريغه صوتيًا في أي وقت.</string>
     <string name="share_import_kept_only_body">الملف بانتظارك في تبويب التفريغات الصوتية. يمكنك بدء تفريغه متى شئت، أو حذفه من نفس المكان.</string>
     <string name="share_import_no_model">لم يتم تثبيت نموذج تفريغ صوتي بعد، لذا لا يمكن لـ CallVault قراءة هذا الملف. تم حفظ الصوت؛ ثبّت نموذجًا من الإعدادات، ثم ابدأ التفريغ من تبويب التفريغات.</string>
-    <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">لم يُلتقط أي صوت في آخر مكالمة لك. تم الاحتفاظ بالملف.</string>
     <string name="home_health_failed_daemon_at">توقف مسجل الصوت أثناء مكالمتك (%1$s).</string>
     <string name="home_health_failed_empty_at">أنتجت مكالمتك (%1$s) تسجيلًا فارغًا (0 بايت).</string>
     <string name="home_health_failed_no_audio_at">تم حفظ مكالمتك (%1$s) ولكنها لا تحتوي على صوت.</string>

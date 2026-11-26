@@ -1,0 +1,16 @@
+# New CoroutineScope(...) without a named owner (see threading-policy.md).
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+CallVaultApplication.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+integrations/adb/AdbPairingService.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/boot/AdbConnectionService.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/call/CallSessionManager.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/AudioRecordingEngine.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/RecordingForegroundService.kt 7 # 7 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/VoipRecordingCoordinator.kt 7 # 7 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+services/recording/VoipToggleEffects.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+system/diagnostics/battery/BatteryUseCollector.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+transcription/cloud/CloudKeySaver.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+ui/common/SetupReportLink.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+ui/screens/AfterCallOverlay.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+ui/viewmodels/SettingsReconcile.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+utils/AppLogger.kt 1 # 1 CoroutineScope(...) not tied to a named owner carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet

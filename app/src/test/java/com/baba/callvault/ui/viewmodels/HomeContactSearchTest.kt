@@ -80,6 +80,35 @@ class HomeContactSearchTest {
     }
 
     @Test
+    fun `a number typed in Persian or Arabic-Indic digits finds the stored ASCII number`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "0540000201"), item("6.m4a", contactName = "Other", number = "0541111111"))
+
+        val persian = HomeViewModel.HomeUiState(recordings = named, contactQuery = "\u06F0\u06F5\u06F4\u06F0\u06F0\u06F0\u06F0")
+        val arabicIndic = HomeViewModel.HomeUiState(recordings = named, contactQuery = "\u0660\u0665\u0664 \u0660\u0660\u0660")
+
+        assertEquals(listOf("5.m4a"), persian.filteredRecordings.map { it.displayName })
+        assertEquals(listOf("5.m4a"), arabicIndic.filteredRecordings.map { it.displayName })
+    }
+
+    @Test
+    fun `a stored number in Persian digits is found by ASCII digits typed`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "\u06F0\u06F5\u06F4\u06F0\u06F0\u06F0\u06F0\u06F2\u06F0\u06F1"))
+
+        val state = HomeViewModel.HomeUiState(recordings = named, contactQuery = "0540000")
+
+        assertEquals(listOf("5.m4a"), state.filteredRecordings.map { it.displayName })
+    }
+
+    @Test
+    fun `a Persian number typed finds the same Persian number stored`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "\u06F0\u06F5\u06F4\u06F0\u06F0\u06F0\u06F0\u06F2\u06F0\u06F1"))
+
+        val state = HomeViewModel.HomeUiState(recordings = named, contactQuery = "\u06F0\u06F5\u06F4\u06F0\u06F0")
+
+        assertEquals(listOf("5.m4a"), state.filteredRecordings.map { it.displayName })
+    }
+
+    @Test
     fun `punctuation alone does not match every number`() {
         val named = listOf(item("5.m4a", contactName = "SecondTester", number = "0540000201"))
 

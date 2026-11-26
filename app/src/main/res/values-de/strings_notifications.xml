@@ -69,12 +69,19 @@
     <string name="notif_stopped_by_user_title">Du hast CallVault gestoppt</string>
     <string name="notif_stopped_by_user_text">Solange die App gestoppt war, wurden Anrufe nicht aufgenommen. CallVault ist wieder geöffnet und nimmt neue Anrufe auf.</string>
     <string name="home_stopped_by_user_text">Du hast CallVault gestoppt – solange die App gestoppt war, wurden Anrufe nicht aufgenommen.</string>
-    <string name="home_status_battery_title">Allow unrestricted battery use</string>
-    <string name="home_status_battery_suggestion">In this set-up Android only lets CallVault start recording a call in the background when it has unrestricted battery use. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="recording_error_start_refused">This call wasn’t recorded because Android blocked CallVault from starting the recorder in the background. Tap to open the setting, then choose “Allow CallVault unrestricted battery use”.</string>
-    <string name="recording_error_start_refused_title">Call not recorded</string>
-    <string name="recording_error_start_refused_action">Allow unrestricted battery use</string>
-    <string name="home_status_battery_advised_suggestion">Without unrestricted battery use, Android may stop CallVault from starting the recorder when a call comes in. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="home_hero_pill_battery_setting">Battery setting needed</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Uneingeschränkte Akkunutzung erlauben</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">In dieser Konfiguration erlaubt Android CallVault nur dann, eine Aufnahme im Hintergrund zu starten, wenn die Akkunutzung uneingeschränkt ist. Tippen Sie und wählen Sie „Zulassen“. Auf manchen Telefonen heißt die Einstellung „Uneingeschränkt“ oder „Nicht optimieren“.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Dieser Anruf wurde nicht aufgenommen, weil Android CallVault daran gehindert hat, den Recorder im Hintergrund zu starten. Tippen Sie, um die Einstellung zu öffnen, und wählen Sie „CallVault uneingeschränkte Akkunutzung erlauben“.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Anruf nicht aufgenommen</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Uneingeschränkte Akkunutzung erlauben</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Ohne uneingeschränkte Akkunutzung kann Android verhindern, dass CallVault den Recorder startet, wenn ein Anruf eingeht. Tippen Sie und wählen Sie „Zulassen“. Auf manchen Telefonen heißt die Einstellung „Uneingeschränkt“ oder „Nicht optimieren“.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Akku-Einstellung nötig</string>
     <string name="notif_readiness_wifi_allow_text">Das WLAN ist verbunden, aber der Rekorder ist aus. Tippe auf „Zulassen“, wenn Android in diesem Netzwerk nach dem drahtlosen Debugging fragt.</string>
 </resources>

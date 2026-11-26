@@ -86,9 +86,26 @@ object LogRedaction {
         "(?:(?:(?<![A-Za-z0-9])|(?<=_))(?i:ms|millis|bytes|size|elapsed|pid|uid|version|length|duration|delay|timeout|count|frames|samples)" +
             "|(?<=[a-z0-9])(?:Ms|Millis|Bytes|Size|Elapsed|Pid|Uid|Version|Length|Duration|Delay|Timeout|Count|Frames|Samples))"
 
+    /**
+     * Keys whose value is a plain whole number we log (`uptime=1234567890`, `ppid=4242`, `tail0=…`, `gap0=…`). The exemption is
+     * narrower than for [MEASUREMENT_KEYS]: only a value with no leading 0 and no separator inside, so `ppid=0541234567` and
+     * `uptime=541-234-5678` are still hidden as numbers.
+     */
+    private const val WHOLE_NUMBER_KEYS =
+        "(?:(?:(?<![A-Za-z0-9])|(?<=_))(?i:ppid|uptime|tail0|gap0)|(?<=[a-z0-9])(?:Ppid|Uptime))"
+
+    /** The value after a [WHOLE_NUMBER_KEYS] key that stays unhidden: starts with 1-9, then digits, and no separator-and-digit after. */
+    private const val WHOLE_NUMBER_VALUE = "(?=[1-9][0-9]*(?![-.\\s]?[0-9]))"
+
+    /** `…At=<epoch ms>` (`startedAt=1700000000000`): unhidden only when the value is exactly 13 digits. */
+    private const val EPOCH_MS_KEY = "(?<=[a-z0-9])At"
+    private const val EPOCH_MS_VALUE = "(?=[0-9]{13}(?![0-9]))"
+
     private val PHONE_REGEX = Regex(
         "(?<!\\d)" +                      // Negative Lookbehind: Don't start in the middle of another number
             "(?<!(?:$MEASUREMENT_KEYS)[=:]\\s?)" + // ...nor right after a measurement key
+            "(?<!(?:$WHOLE_NUMBER_KEYS)[=:]\\s?$WHOLE_NUMBER_VALUE)" + // ...nor a whole number after uptime, ppid, tail0, gap0
+            "(?<!$EPOCH_MS_KEY[=:]\\s?$EPOCH_MS_VALUE)" +               // ...nor an epoch-ms value after an ...At key
             "(?:\\+?\\d{1,3}[-.\\s]?)?" + // Optional Country Code (e.g., +1 or 33)
             "(?:\\(\\d{1,4}\\)|\\d{1,4})" + // Area code (with or without parentheses)
             "[-.\\s]?\\d{3,4}" +          // Prefix

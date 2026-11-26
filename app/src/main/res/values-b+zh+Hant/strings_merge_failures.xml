@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">請至少選擇兩通不同的通話來合併。</string>
+    <string name="merge_failed_missing">其中一通通話已不在手機或 Drive 上。</string>
+    <string name="merge_failed_drive">無法從 Drive 下載一通通話。請檢查網路連線後再試一次。</string>
+    <string name="merge_failed_no_folder">尚未設定錄音資料夾。請在設定中選擇一個。</string>
+    <string name="merge_failed_save">無法將合併後的通話儲存到你的資料夾，因此沒有做任何變更。</string>
+    <string name="merge_failed_format">這些通話以不同格式錄製，因此無法合併。</string>
+    <string name="merge_failed_channels">其中一通通話的雙方各在獨立聲道上，另一通則不是，因此無法合併。</string>
+    <string name="merge_failed_join">無法合併這些通話，因此沒有做任何變更。</string>
+    <string name="merge_failed_unmerge">無法拆分此錄音，因此沒有做任何變更。</string>
+    <string name="merge_failed_unmerge_partial">無法拆分此錄音。合併後的通話已保留，但你的資料夾中可能留有部分還原的通話。</string>
+</resources>

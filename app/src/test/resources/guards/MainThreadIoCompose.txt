@@ -1,0 +1,5 @@
+# G-3: file, content-resolver or Dao access directly in a @Composable body.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+ui/common/RecordingStatusCard.kt 1 # Settings.Global.getFloat on the content resolver: a cached system-settings read of one float, not disk or database work
+ui/common/RememberSummaryState.kt 2 # summaryDao().observe and transcriptDao().observe return Flows; Room runs the query on its own executor, nothing blocks the composition
+ui/screens/PermissionsScreen.kt 1 # takePersistableUriPermission in an activity-result callback: one quick binder call, in a callback that runs on the main thread by design

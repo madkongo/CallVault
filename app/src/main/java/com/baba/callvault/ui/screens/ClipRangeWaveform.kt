@@ -41,6 +41,9 @@ import com.baba.callvault.R
 import com.baba.callvault.data.clips.ClipRange
 import kotlin.math.abs
 import kotlin.math.max
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 /** Which end of the selection a drag is moving. */
 private enum class ClipEdge { START, END }
@@ -128,125 +131,128 @@ internal fun ClipRangeWaveform(
         )
     }
 
-    Column(modifier = modifier.fillMaxWidth()) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(HEIGHT)
-            .semantics {
-                contentDescription = "$startLabel. $endLabel"
-                customActions = listOf(
-                    CustomAccessibilityAction("$startLabel: $earlier") { move(ClipEdge.START, current.startMs - NUDGE_MS); true },
-                    CustomAccessibilityAction("$startLabel: $later") { move(ClipEdge.START, current.startMs + NUDGE_MS); true },
-                    CustomAccessibilityAction("$endLabel: $earlier") { move(ClipEdge.END, current.endMs - NUDGE_MS); true },
-                    CustomAccessibilityAction("$endLabel: $later") { move(ClipEdge.END, current.endMs + NUDGE_MS); true },
-                )
-            }
-            .pointerInput(durationMs) {
-                detectDragGestures(
-                    onDragStart = { at ->
-                        val ms = msAt(at.x, size.width.toFloat())
-                        dragging = if (abs(ms - current.startMs) <= abs(ms - current.endMs)) ClipEdge.START else ClipEdge.END
-                    },
-                    onDragEnd = {
-                        val edge = dragging
-                        if (edge != null) {
-                            val w = size.width.toFloat()
-                            val at = if (edge == ClipEdge.START) current.startMs else current.endMs
-                            move(edge, snapped(at, w))
-                        }
-                        dragging = null
-                    },
-                    onDragCancel = { dragging = null },
-                ) { change, _ ->
-                    change.consume()
-                    dragging?.let { move(it, msAt(change.position.x, size.width.toFloat())) }
-                }
-            }
-            .pointerInput(durationMs) {
-                // A tap moves the nearer end there too, so a quick adjustment needs no drag.
-                detectTapGestures { at ->
-                    val w = size.width.toFloat()
-                    val ms = snapped(msAt(at.x, w), w)
-                    move(if (abs(ms - current.startMs) <= abs(ms - current.endMs)) ClipEdge.START else ClipEdge.END, ms)
-                }
-            },
-    ) {
-        Canvas(modifier = Modifier.fillMaxWidth().height(HEIGHT)) {
-            val w = size.width
-            val h = size.height
-            val span = view.lengthMs.toFloat()
-            fun xOf(ms: Long) = (ms - view.startMs) / span * w
-            val x0 = xOf(range.startMs).coerceIn(0f, w)
-            val x1 = xOf(range.endMs).coerceIn(0f, w)
-
-            drawRoundRect(shade, topLeft = Offset(x0, 0f), size = Size(max(1f, x1 - x0), h), cornerRadius = CornerRadius(6.dp.toPx()))
-
-            // Thin bars at a fixed spacing, each reading the stored shape at its own time. The shape of a long call
-            // is coarse (one value per ~15 s on a 57-minute call), and stretching its few values across a zoomed view
-            // drew a handful of blobs (OP9, 2026-11-04).
-            if (peaks.isNotEmpty()) {
-                val total = durationMs.coerceAtLeast(1).toFloat()
-                val slot = BAR_SLOT.toPx()
-                val count = (w / slot).toInt().coerceAtLeast(1)
-                val barWidth = max(1f, slot * 0.6f)
-                for (i in 0 until count) {
-                    val atMs = view.startMs + (i + 0.5f) / count * view.lengthMs
-                    val p = peaks[((atMs / total) * peaks.size).toInt().coerceIn(0, peaks.size - 1)]
-                    val barH = max(2.dp.toPx(), p.coerceIn(0f, 1f) * (h - 12.dp.toPx()))
-                    val left = i * (w / count) + (w / count - barWidth) / 2f
-                    val inside = left + barWidth / 2f in x0..x1
-                    drawRoundRect(
-                        color = if (inside) selected else unselected,
-                        topLeft = Offset(left, (h - barH) / 2f),
-                        size = Size(barWidth, barH),
-                        cornerRadius = CornerRadius(barWidth / 2f),
+    // A media timeline runs left to right in every language (Material bidi guidance for media progress, N2-137).
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(modifier = modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(HEIGHT)
+                .semantics {
+                    contentDescription = "$startLabel. $endLabel"
+                    customActions = listOf(
+                        CustomAccessibilityAction("$startLabel: $earlier") { move(ClipEdge.START, current.startMs - NUDGE_MS); true },
+                        CustomAccessibilityAction("$startLabel: $later") { move(ClipEdge.START, current.startMs + NUDGE_MS); true },
+                        CustomAccessibilityAction("$endLabel: $earlier") { move(ClipEdge.END, current.endMs - NUDGE_MS); true },
+                        CustomAccessibilityAction("$endLabel: $later") { move(ClipEdge.END, current.endMs + NUDGE_MS); true },
                     )
                 }
-            } else {
-                drawRect(unselected, topLeft = Offset(0f, h / 2f - 1.dp.toPx()), size = Size(w, 2.dp.toPx()))
-            }
+                .pointerInput(durationMs) {
+                    detectDragGestures(
+                        onDragStart = { at ->
+                            val ms = msAt(at.x, size.width.toFloat())
+                            dragging = if (abs(ms - current.startMs) <= abs(ms - current.endMs)) ClipEdge.START else ClipEdge.END
+                        },
+                        onDragEnd = {
+                            val edge = dragging
+                            if (edge != null) {
+                                val w = size.width.toFloat()
+                                val at = if (edge == ClipEdge.START) current.startMs else current.endMs
+                                move(edge, snapped(at, w))
+                            }
+                            dragging = null
+                        },
+                        onDragCancel = { dragging = null },
+                    ) { change, _ ->
+                        change.consume()
+                        dragging?.let { move(it, msAt(change.position.x, size.width.toFloat())) }
+                    }
+                }
+                .pointerInput(durationMs) {
+                    // A tap moves the nearer end there too, so a quick adjustment needs no drag.
+                    detectTapGestures { at ->
+                        val w = size.width.toFloat()
+                        val ms = snapped(msAt(at.x, w), w)
+                        move(if (abs(ms - current.startMs) <= abs(ms - current.endMs)) ClipEdge.START else ClipEdge.END, ms)
+                    }
+                },
+        ) {
+            Canvas(modifier = Modifier.fillMaxWidth().height(HEIGHT)) {
+                val w = size.width
+                val h = size.height
+                val span = view.lengthMs.toFloat()
+                fun xOf(ms: Long) = (ms - view.startMs) / span * w
+                val x0 = xOf(range.startMs).coerceIn(0f, w)
+                val x1 = xOf(range.endMs).coerceIn(0f, w)
 
-            flags.filter { it in view.startMs..view.endMs }.forEach { at ->
-                val x = xOf(at)
-                val tri = 5.dp.toPx()
-                drawPath(Path().apply { moveTo(x - tri, 0f); lineTo(x + tri, 0f); lineTo(x, tri * 1.6f); close() }, flagColor)
-            }
+                drawRoundRect(shade, topLeft = Offset(x0, 0f), size = Size(max(1f, x1 - x0), h), cornerRadius = CornerRadius(6.dp.toPx()))
 
-            playheadMs?.takeIf { it in view.startMs..view.endMs }?.let { at ->
-                val x = xOf(at)
-                drawRect(playhead, topLeft = Offset(x - 1.dp.toPx() / 2, 0f), size = Size(1.dp.toPx(), h))
-            }
+                // Thin bars at a fixed spacing, each reading the stored shape at its own time. The shape of a long call
+                // is coarse (one value per ~15 s on a 57-minute call), and stretching its few values across a zoomed view
+                // drew a handful of blobs (OP9, 2026-11-04).
+                if (peaks.isNotEmpty()) {
+                    val total = durationMs.coerceAtLeast(1).toFloat()
+                    val slot = BAR_SLOT.toPx()
+                    val count = (w / slot).toInt().coerceAtLeast(1)
+                    val barWidth = max(1f, slot * 0.6f)
+                    for (i in 0 until count) {
+                        val atMs = view.startMs + (i + 0.5f) / count * view.lengthMs
+                        val p = peaks[((atMs / total) * peaks.size).toInt().coerceIn(0, peaks.size - 1)]
+                        val barH = max(2.dp.toPx(), p.coerceIn(0f, 1f) * (h - 12.dp.toPx()))
+                        val left = i * (w / count) + (w / count - barWidth) / 2f
+                        val inside = left + barWidth / 2f in x0..x1
+                        drawRoundRect(
+                            color = if (inside) selected else unselected,
+                            topLeft = Offset(left, (h - barH) / 2f),
+                            size = Size(barWidth, barH),
+                            cornerRadius = CornerRadius(barWidth / 2f),
+                        )
+                    }
+                } else {
+                    drawRect(unselected, topLeft = Offset(0f, h / 2f - 1.dp.toPx()), size = Size(w, 2.dp.toPx()))
+                }
 
-            listOf(x0, x1).forEach { x ->
-                val bar = 3.dp.toPx()
-                drawRoundRect(handle, topLeft = Offset(x - bar / 2, 0f), size = Size(bar, h), cornerRadius = CornerRadius(bar))
-                drawCircle(handle, radius = 8.dp.toPx(), center = Offset(x, h - 8.dp.toPx()))
+                flags.filter { it in view.startMs..view.endMs }.forEach { at ->
+                    val x = xOf(at)
+                    val tri = 5.dp.toPx()
+                    drawPath(Path().apply { moveTo(x - tri, 0f); lineTo(x + tri, 0f); lineTo(x, tri * 1.6f); close() }, flagColor)
+                }
+
+                playheadMs?.takeIf { it in view.startMs..view.endMs }?.let { at ->
+                    val x = xOf(at)
+                    drawRect(playhead, topLeft = Offset(x - 1.dp.toPx() / 2, 0f), size = Size(1.dp.toPx(), h))
+                }
+
+                listOf(x0, x1).forEach { x ->
+                    val bar = 3.dp.toPx()
+                    drawRoundRect(handle, topLeft = Offset(x - bar / 2, 0f), size = Size(bar, h), cornerRadius = CornerRadius(bar))
+                    drawCircle(handle, radius = 8.dp.toPx(), center = Offset(x, h - 8.dp.toPx()))
+                }
             }
         }
-    }
-    // Zoomed in: a strip of the whole call under it, showing which stretch is in view and where the part is.
-    if (durationMs > ClipView.WHOLE_UP_TO_MS) {
-        val track = MaterialTheme.colorScheme.outlineVariant
-        Canvas(modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(OVERVIEW_HEIGHT)) {
-            val w = size.width
-            val h = size.height
-            val total = durationMs.toFloat()
-            drawRoundRect(track, size = Size(w, h), cornerRadius = CornerRadius(h / 2))
-            drawRoundRect(
-                shade,
-                topLeft = Offset(view.startMs / total * w, 0f),
-                size = Size(max(2.dp.toPx(), view.lengthMs / total * w), h),
-                cornerRadius = CornerRadius(h / 2),
-            )
-            drawRoundRect(
-                handle,
-                topLeft = Offset(range.startMs / total * w, 0f),
-                size = Size(max(3.dp.toPx(), range.lengthMs / total * w), h),
-                cornerRadius = CornerRadius(h / 2),
-            )
+        // Zoomed in: a strip of the whole call under it, showing which stretch is in view and where the part is.
+        if (durationMs > ClipView.WHOLE_UP_TO_MS) {
+            val track = MaterialTheme.colorScheme.outlineVariant
+            Canvas(modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(OVERVIEW_HEIGHT)) {
+                val w = size.width
+                val h = size.height
+                val total = durationMs.toFloat()
+                drawRoundRect(track, size = Size(w, h), cornerRadius = CornerRadius(h / 2))
+                drawRoundRect(
+                    shade,
+                    topLeft = Offset(view.startMs / total * w, 0f),
+                    size = Size(max(2.dp.toPx(), view.lengthMs / total * w), h),
+                    cornerRadius = CornerRadius(h / 2),
+                )
+                drawRoundRect(
+                    handle,
+                    topLeft = Offset(range.startMs / total * w, 0f),
+                    size = Size(max(3.dp.toPx(), range.lengthMs / total * w), h),
+                    cornerRadius = CornerRadius(h / 2),
+                )
+            }
         }
-    }
+        }
     }
 }
 

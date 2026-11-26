@@ -69,12 +69,19 @@
     <string name="notif_stopped_by_user_title">Leállítottad a CallVaultot</string>
     <string name="notif_stopped_by_user_text">A leállítás alatt a hívások nem lettek rögzítve. A CallVault újra meg van nyitva, és rögzíti az új hívásokat.</string>
     <string name="home_stopped_by_user_text">Leállítottad a CallVaultot – a leállítás alatt a hívások nem lettek rögzítve.</string>
-    <string name="home_status_battery_title">Allow unrestricted battery use</string>
-    <string name="home_status_battery_suggestion">In this set-up Android only lets CallVault start recording a call in the background when it has unrestricted battery use. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="recording_error_start_refused">This call wasn’t recorded because Android blocked CallVault from starting the recorder in the background. Tap to open the setting, then choose “Allow CallVault unrestricted battery use”.</string>
-    <string name="recording_error_start_refused_title">Call not recorded</string>
-    <string name="recording_error_start_refused_action">Allow unrestricted battery use</string>
-    <string name="home_status_battery_advised_suggestion">Without unrestricted battery use, Android may stop CallVault from starting the recorder when a call comes in. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="home_hero_pill_battery_setting">Battery setting needed</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Korlátlan akkumulátorhasználat engedélyezése</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">Ebben a beállításban az Android csak akkor engedi a CallVaultnak a hívás háttérben történő rögzítésének megkezdését, ha korlátlan akkumulátorhasználata van. Koppints, majd válaszd az „Engedélyezés” lehetőséget. Egyes telefonokon a beállítás neve „Korlátlan” vagy „Ne optimalizáld”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Ez a hívás nem lett rögzítve, mert az Android megakadályozta, hogy a CallVault a háttérben elindítsa a rögzítőt. Koppints a beállítás megnyitásához, majd válaszd a „CallVault korlátlan akkumulátorhasználatának engedélyezése” lehetőséget.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">A hívás nem lett rögzítve</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Korlátlan akkumulátorhasználat engedélyezése</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Korlátlan akkumulátorhasználat nélkül az Android megakadályozhatja, hogy a CallVault elindítsa a rögzítőt, amikor hívás érkezik. Koppints, majd válaszd az „Engedélyezés” lehetőséget. Egyes telefonokon a beállítás neve „Korlátlan” vagy „Ne optimalizáld”.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Akkumulátor-beállítás szükséges</string>
     <string name="notif_readiness_wifi_allow_text">A Wi-Fi csatlakoztatva van, de a felvevő nem fut. Koppints az Engedélyezés gombra, ha az Android rákérdez a vezeték nélküli hibakeresésre ezen a hálózaton.</string>
 </resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Why a merge or un-merge did not happen (BabApps #444, N2-097). Chosen per MergeFailure in ui/common/MergeFailureText.kt. -->
+    <string name="merge_failed_choose">Choose at least two different calls to join.</string>
+    <string name="merge_failed_missing">One of these calls is no longer on the phone or in Drive.</string>
+    <string name="merge_failed_drive">A call could not be downloaded from Drive. Check your connection and try again.</string>
+    <string name="merge_failed_no_folder">No recordings folder is set. Choose one in Settings.</string>
+    <string name="merge_failed_save">The joined call could not be saved to your folder, so nothing was changed.</string>
+    <string name="merge_failed_format">These calls were recorded in different formats, so they cannot be joined.</string>
+    <string name="merge_failed_channels">One call kept each side on its own channel and the other did not, so they cannot be joined.</string>
+    <string name="merge_failed_join">The calls could not be joined, so nothing was changed.</string>
+    <string name="merge_failed_unmerge">The recording could not be taken apart, so nothing was changed.</string>
+    <string name="merge_failed_unmerge_partial">The recording could not be taken apart. The joined call is kept, but a partly restored call may be left in your folder.</string>
+</resources>

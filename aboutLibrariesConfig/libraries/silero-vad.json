@@ -1,0 +1,15 @@
+{
+  "uniqueId": "com.snakers4.silero.vad",
+  "developers": [
+    {
+      "name": "Silero Team",
+      "organisationUrl": "https://github.com/snakers4"
+    }
+  ],
+  "description": "Voice-activity-detection model v5.1.2 (ggml conversion), bundled as app/src/main/assets/ggml-silero-v5.1.2.bin.",
+  "name": "Silero VAD",
+  "website": "https://github.com/snakers4/silero-vad",
+  "licenses": [
+    "MIT"
+  ]
+}

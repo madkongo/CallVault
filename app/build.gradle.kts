@@ -126,8 +126,34 @@ val extractLibphonenumberMetadata = tasks.register<ExtractMetadataTask>("extract
 // Android refuses to install a lower versionCode over a higher one, and uninstalling to get around
 // that would destroy the device's ADB pairing — so a versionCode that goes backwards is not a
 // cosmetic mistake, it strands that device on the old build.
-val ciVersionCode = providers.gradleProperty("versionCode").map { it.toIntOrNull() }.orElse(20610)
+// A -PversionCode that is not a positive integer stops the build: `-PversionCode=2O680` (letter O) used to parse as null
+// and silently build the default 20610 (N2-120).
+val ciVersionCode = providers.gradleProperty("versionCode").map { raw ->
+    raw.toIntOrNull()?.takeIf { it > 0 }
+        ?: throw GradleException("-PversionCode must be a positive integer, got '$raw'")
+}.orElse(20610)
+
 val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.1")
+
+// Any release build needs a versionCode that no OTHER build has used (tools/ci/versioncode-highest-issued.txt, "<code> <versionName>" of
+// the highest code ever built, from the BabApps build ledger): above it, or equal to it with the very same versionName (a real
+// rebuild of that release candidate). An equal code with another name would put two different APKs on one code. The release bump
+// raises only the default code above; both tools/ci/ files are raised after publishing (docs/dev-notes/release-version-codes.md).
+val highestIssued: Pair<Int, String>? = rootProject.file("tools/ci/versioncode-highest-issued.txt")
+    .takeIf { it.isFile }?.readText()?.trim()?.split(Regex("\\s+"), limit = 2)
+    ?.let { parts -> parts[0].toIntOrNull()?.let { it to parts.getOrElse(1) { "" } } }
+val releaseArtifactTask = Regex("""(?i)(^|:)(assemble|bundle|package)\w*release\w*$""")
+if (gradle.startParameter.taskNames.any { releaseArtifactTask.containsMatchIn(it) } && highestIssued != null) {
+    val (issuedCode, issuedName) = highestIssued
+    val code = ciVersionCode.get()
+    val name = ciVersionName.get()
+    if (code < issuedCode || (code == issuedCode && name != issuedName)) {
+        throw GradleException(
+            "A release build needs a versionCode above the highest ever built ($issuedCode $issuedName, tools/ci/versioncode-highest-issued.txt), " +
+                "or that same code with the same versionName; got $code $name. Bump the default or pass -PversionCode."
+        )
+    }
+}
 val ciBuildNumber = providers.gradleProperty("ciBuildNumber").orElse("Local")
 
 // The ABI set every shipped build carries. AgentAbiDefaultTest pins this through BuildConfig.NATIVE_ABIS.
@@ -377,6 +403,13 @@ android {
             // Declared as inputs so a source-only change re-runs them instead of being "up to date".
             all {
                 it.inputs.dir("src/main/java/com/baba/callvault/ui")
+                // The guard tests scan the whole main source tree, the notice and licence files and the lint exceptions
+                // (BabApps #402): a change to any of them must re-run the tests instead of being skipped as up to date.
+                it.inputs.dir("src/main/java").withPropertyName("guardMainSources")
+                it.inputs.file("../NOTICE.md").withPropertyName("guardNotice")
+                it.inputs.file("lint.xml").withPropertyName("guardLintConfig")
+                it.inputs.dir("../aboutLibrariesConfig/libraries").withPropertyName("guardLicenceJson")
+                it.inputs.dir("src/test/resources/guards").withPropertyName("guardBaselines")
                 // conscrypt-android on the test classpath has no Linux host library, so Robolectric's default
                 // Conscrypt install failed 472 tests on GitHub's ubuntu runners (found by the frce552-collab fork,
                 // 2026-11-08). macOS passes either way. No test needs Conscrypt.
@@ -392,6 +425,27 @@ android {
         // "first page stays English" class of regressions where new strings ship untranslated.
         warningsAsErrors = false
         error += setOf("MissingTranslation", "ExtraTranslation")
+        // Lint is a gate (BabApps #444): abortOnError stays at its default, and every exception is a reasoned,
+        // path-scoped <ignore> in lint.xml (no lint-baseline.xml, which would drop the reasons).
+        lintConfig = file("lint.xml")
+    }
+}
+
+// Guard baselines (app/src/test/resources/guards/*.txt, BabApps #402). Fixers never lower a count by hand: the wave
+// merger runs `./gradlew tightenGuardBaselines` once after each wave, which re-runs the guard tests in tighten mode and
+// rewrites every count down to the current hit count (a count is never raised, a file with no hits is dropped).
+val tightenGuardsRequested = gradle.startParameter.taskNames.any { it.endsWith("tightenGuardBaselines") }
+tasks.register("tightenGuardBaselines") {
+    group = "verification"
+    description = "Rewrites every guard baseline count down to the current hit count."
+    dependsOn("testDebugUnitTest")
+}
+tasks.withType<Test>().configureEach {
+    val mode = if (tightenGuardsRequested) "tighten" else providers.gradleProperty("guardsMode").orNull
+    if (mode != null) systemProperty("guards.mode", mode)
+    if (tightenGuardsRequested) {
+        filter.includeTestsMatching("*GuardTest")
+        outputs.upToDateWhen { false }
     }
 }
 

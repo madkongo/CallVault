@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.os.SystemClock
 import android.telecom.TelecomManager
 import android.telephony.TelephonyManager
+import android.annotation.SuppressLint
 
 /**
  * Whether a call is in progress or ringing, from every signal the app has, for callers that must not disturb the
@@ -48,6 +49,8 @@ object CallActivity {
      * of the three could be read. Deliberately without our own notice or any app call: this asks about the line, for the
      * resilient recording's "was that the hang-up?" check (review C33).
      */
+    // READ_PHONE_STATE may be missing: runCatching turns the SecurityException into null, which callers read as "unknown" (lint MissingPermission, BabApps #444).
+    @SuppressLint("MissingPermission")
     fun deviceCallStillUp(context: Context): Boolean? {
         val telecom = runCatching { context.getSystemService(TelecomManager::class.java)?.isInCall }.getOrNull()
         @Suppress("DEPRECATION")
@@ -59,6 +62,8 @@ object CallActivity {
         return if (reads.isEmpty()) null else reads.any { it }
     }
 
+    // READ_PHONE_STATE may be missing: runCatching turns the SecurityException into null, which callers read as "unknown" (lint MissingPermission, BabApps #444).
+    @SuppressLint("MissingPermission")
     private fun read(context: Context) = Inputs(
         // The carrier recording service holds the shared notification for as long as it is in the foreground,
         // including a ringing call it is only offering to record.

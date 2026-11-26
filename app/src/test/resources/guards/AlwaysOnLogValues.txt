@@ -1,0 +1,12 @@
+# G-4: an always-on sink line interpolates .message or a name / number / ssid / uri / path value without describe() or safeName().
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+data/recordings/RecordingsRepository.kt 1 # interpolates item.displayName (a recording file name): AlwaysOnRedactor tokenises the contact part of the file-name shapes it knows, but a name with no date around it would pass; wrap in CallEndLog.safeName() when next edited
+server/RecorderBackend.kt 3 # $caller is a literal label from our own call sites naming the code path, never a person; the process list uses recorderProcessLines (pid/ppid columns kept)
+server/RecorderServerLauncher.kt 2 # $caller is a literal label from our own call sites naming the code path, never a person
+services/call/RecordingServiceCommander.kt 2 # ${it.message} of a notification-post failure and a class simpleName (matched on the word name); no recording or contact name goes into either; wrap the message in describe() when next edited
+services/recording/AudioRecordingEngine.kt 5 # $path is the capture-path label from CallEndLog.capturePathName (an enum-like string, not a file path); outcome.action is an enum
+services/recording/VoipCallDetector.kt 1 # a class simpleName (matched on the word name), not a message
+services/recording/VoipRecordingCoordinator.kt 2 # ${it.message} of a failed binder read (wrap in describe() when next edited); proofChange.name is an enum constant name and callPkg an app package name
+services/recording/WaitingCallSteps.kt 1 # $path is the step label (which capture path wrote it), not a file path
+system/phone/PhoneProfileReport.kt 1 # a class simpleName (matched on the word name), not a message
+system/storage/CutOffRescueWorker.kt 2 # interpolates '$fileName', a recording file name: it relies on AlwaysOnRedactor's file-name rule; wrap in CallEndLog.safeName() when next edited

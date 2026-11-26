@@ -75,9 +75,12 @@ class PcmChannelRelay(
             try {
                 run()
             } catch (e: IOException) {
-                if (cancelled) AppLogger.i(TAG, "channel conversion cancelled") else
-                // The encoder is gone or the pipe broke: ending here closes our read end, so the native drain sees a broken pipe.
-                AppLogger.w(TAG, "channel conversion ended: ${e.message}")
+                if (cancelled) {
+                    AppLogger.i(TAG, "channel conversion cancelled")
+                } else {
+                    // The encoder is gone or the pipe broke: ending here closes our read end, so the native drain sees a broken pipe.
+                    AppLogger.w(TAG, "channel conversion ended: ${e.message}")
+                }
             } catch (e: RuntimeException) {
                 AppLogger.e(TAG, "channel conversion failed: ${e.message}", e)
             } finally {

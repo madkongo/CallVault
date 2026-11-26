@@ -252,7 +252,7 @@ object AppCallJoin {
         }
         DriveCopyJournal.record(context, "app-call join: the user tapped Join for ${first.take(NAME_CHARS)} + ${then.take(NAME_CHARS)}")
         val outcome = runCatchingSuspend { merger(context, first, then) }
-            .getOrElse { MergeService.Outcome.Failed("${it.javaClass.simpleName}: ${it.message}") }
+            .getOrElse { MergeService.Outcome.Failed(MergeFailure.JOIN_FAILED, "${it.javaClass.simpleName}: ${it.message}") }
         DriveCopyJournal.record(context, "app-call join: result ${outcome.javaClass.simpleName}")
         return outcome
     }
@@ -260,7 +260,7 @@ object AppCallJoin {
     private fun refuse(context: Context, why: String): MergeService.Outcome {
         AppLogger.w(TAG, "Join refused: $why")
         DriveCopyJournal.record(context, "app-call join: refused, $why")
-        return MergeService.Outcome.Refused(why)
+        return MergeService.Outcome.Refused(MergeFailure.NOT_AVAILABLE, why)
     }
 
     private const val NAME_CHARS = 60
