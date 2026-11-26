@@ -11,22 +11,26 @@ package com.baba.callvault.services.recording
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** C108: how long the lookups before the capture takes is written to the always-on log, so a slow phone shows up in a report. */
+/**
+ * C108: how long the work before the capture takes is written to the always-on log, so a slow phone shows up in a report.
+ * G03-A (#255): only the identity read (and, for a skip candidate, the confirm wait) runs before the capture now; the
+ * caller is read after it opened.
+ */
 class VoipStartTimingTest {
 
     @Test
-    fun `the line carries the total and each lookup`() {
+    fun `the line carries the identity read, the confirm wait and says the caller comes after`() {
         assertEquals(
-            "app call start: lookups before the capture opened took 340 ms (app 120 ms, caller 220 ms)",
-            VoipStartTiming.line(appMs = 120L, callerMs = 220L),
+            "app call start: before the capture opened, the identity read took 120 ms and the skip confirm wait 0 ms; the caller is read after it opened",
+            VoipStartTiming.line(identityMs = 120L, confirmMs = 0L),
         )
     }
 
     @Test
     fun `a negative clock step never prints a negative time`() {
         assertEquals(
-            "app call start: lookups before the capture opened took 0 ms (app 0 ms, caller 0 ms)",
-            VoipStartTiming.line(appMs = -5L, callerMs = -1L),
+            "app call start: before the capture opened, the identity read took 0 ms and the skip confirm wait 0 ms; the caller is read after it opened",
+            VoipStartTiming.line(identityMs = -5L, confirmMs = -1L),
         )
     }
 }

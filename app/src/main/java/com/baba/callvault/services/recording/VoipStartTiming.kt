@@ -9,15 +9,16 @@
 package com.baba.callvault.services.recording
 
 /**
- * The always-on line for how long the app and caller lookups ran before an app call's capture opened (review C108).
+ * The always-on line for how long the work before an app call's capture opened took (review C108).
  *
- * Logging only. Moving them off the start is a call-path change that needs these numbers from real phones first:
- * the caller name feeds the file name, and the late lookup may not find it once the ring notice is gone.
+ * G03-A (#255): only the identity read (and, for a skip candidate, the confirm wait of §2.3) runs before the capture now;
+ * the caller is read after it opened, so it never delays the capture. Logging only.
  */
 object VoipStartTiming {
-    fun line(appMs: Long, callerMs: Long): String {
-        val app = appMs.coerceAtLeast(0L)
-        val caller = callerMs.coerceAtLeast(0L)
-        return "app call start: lookups before the capture opened took ${app + caller} ms (app $app ms, caller $caller ms)"
+    fun line(identityMs: Long, confirmMs: Long): String {
+        val identity = identityMs.coerceAtLeast(0L)
+        val confirm = confirmMs.coerceAtLeast(0L)
+        return "app call start: before the capture opened, the identity read took $identity ms and the skip confirm wait $confirm ms; " +
+            "the caller is read after it opened"
     }
 }

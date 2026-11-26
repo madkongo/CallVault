@@ -1761,7 +1761,7 @@ class DaemonKeepAliveService : Service() {
         autoBlockerThread.stop()
         micPrivacyThread.stop()
         wdWatch.stop() // quits after the stop record above has been written; nothing restarts it
-        runCatching { voipDetector?.stop() }
+        runCatching { voipDetector?.destroy() }   // G03-A: its start worker is never created again after this
         watchdogHandler.removeCallbacks(watchdog)
         watchdogHandler.removeCallbacks(healSharedNoticeRunnable)
         RecorderConnection.onDeath = null

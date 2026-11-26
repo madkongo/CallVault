@@ -57,6 +57,9 @@ internal object CallAppIdentity {
         val isSkipCandidate: Boolean get() = skipCandidate != null
     }
 
+    /** No read at all (no recorder, a timeout, a start without a read): recorded, unnamed, never a skip. */
+    val UNKNOWN_VERDICT: Verdict = Verdict(Identity(Kind.UNKNOWN, null, "no read"), null, false, true, "no read -> UNKNOWN")
+
     fun decide(c: CallCandidatesAnswer.Parsed, appFor: (Int) -> UidApp, excluded: Set<String>): Verdict {
         if (c.unknown) {
             return Verdict(Identity(Kind.UNKNOWN, null, "old recorder or no answer"), null, false, true, "old recorder -> UNKNOWN")
