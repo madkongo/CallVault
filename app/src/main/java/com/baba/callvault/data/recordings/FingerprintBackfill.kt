@@ -16,6 +16,8 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.TimeUnit
@@ -30,6 +32,8 @@ object FingerprintBackfill {
     private const val TAG = "CV:Fingerprint"
     const val WORK_NAME = "cv_fingerprint_backfill"
     private const val PER_RUN = 100
+    private const val BUDGET_MS = 8L * 60 * 1000
+    const val CONTINUATION_SUFFIX = "_cont"
 
     fun schedule(context: Context, delayMinutes: Long = 1L) {
         runCatching {
@@ -48,7 +52,54 @@ object FingerprintBackfill {
 
     internal fun forgetUnreadableForTest() = unreadable.clear()
 
+    /** One batch: what it took, how many it tried, and whether rows with no fingerprint are still waiting. */
+    internal data class Batch(val taken: Int, val attempted: Int, val moreWaiting: Boolean)
+
+    /**
+     * One batch, then asks for another run when rows are still waiting. The worker uses [runBatches] instead, which
+     * carries on inside ONE run: a follow-up queued from inside the running work under the same unique name was dropped
+     * (KEEP), so the backfill stopped at 100 rows for ever (N2-063, BabApps #431).
+     */
     suspend fun run(context: Context, limit: Int = PER_RUN): Progress {
+        val batch = batch(context, limit)
+        // A run that stopped at its cap leaves rows behind: ask for another instead of waiting for the next recording.
+        if (batch.moreWaiting) schedule(context)
+        return Progress(batch.taken, batch.attempted)
+    }
+
+    /** Batches of [batchSize] until none are waiting or [budgetMs] has passed; a follow-up carries on from there. */
+    suspend fun runBatches(
+        context: Context,
+        batchSize: Int = PER_RUN,
+        budgetMs: Long = BUDGET_MS,
+        now: () -> Long = System::currentTimeMillis,
+    ): Progress {
+        val started = now()
+        var taken = 0
+        var attempted = 0
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val batch = batch(context, batchSize)
+            taken += batch.taken
+            attempted += batch.attempted
+            if (!batch.moreWaiting || batch.attempted == 0) break
+            if (now() - started >= budgetMs) {
+                scheduleContinuation(context)
+                break
+            }
+        }
+        return Progress(taken, attempted)
+    }
+
+    /** A second unique name, so it is queued even while this run is the work with [WORK_NAME]. */
+    private fun scheduleContinuation(context: Context) {
+        runCatching {
+            val request = OneTimeWorkRequestBuilder<FingerprintBackfillWorker>().setInitialDelay(1L, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME + CONTINUATION_SUFFIX, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        }.onFailure { AppLogger.w(TAG, "Could not queue the fingerprint backfill's follow-up: ${it.message}") }
+    }
+
+    private suspend fun batch(context: Context, limit: Int): Batch {
         val dao = RecordingDatabase.get(context).recordingDao()
         var taken = 0
         var failed = 0
@@ -72,15 +123,13 @@ object FingerprintBackfill {
             // Unreadable ones are an unknown that decides whether a later rename can be recognised: always-on.
             if (failed > 0) com.baba.callvault.system.storage.DriveCopyJournal.record(context, "fingerprint: $line")
         }
-        // A run that stopped at its cap leaves rows behind: ask for another instead of waiting for the next recording.
-        if (moreWaiting) schedule(context)
-        return Progress(taken, taken + failed)
+        return Batch(taken, taken + failed, moreWaiting)
     }
 }
 
 class FingerprintBackfillWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
-        FingerprintBackfill.run(applicationContext)
+        FingerprintBackfill.runBatches(applicationContext)
         return Result.success()
     }
 }
