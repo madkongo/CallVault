@@ -1114,6 +1114,8 @@
     <string name="notif_mic_held_text">مؤشر الميكروفون قيد التشغيل وليس السبب CallVault: عملية أخرى على هذا الهاتف تستخدم الميكروفون. إيقافها يطفئ المؤشر.</string>
     <string name="notif_wd_off_ask_title">تم إيقاف التصحيح اللاسلكي</string>
     <string name="notif_wd_off_ask_text">هل أوقفته أنت؟ قد لا تُسجَّل المكالمات ما دام متوقفًا.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">لا يستطيع CallVault معرفة من أوقفه، لذلك لم يغيّر شيئًا. إن لم تكن أنت، فأعد تشغيله من هنا، وإلا فقد لا تُسجَّل المكالمات بعد إعادة التشغيل التالية.</string>
     <string name="notif_wd_off_ask_yes">نعم، أبقِه متوقفًا</string>
     <string name="notif_wd_off_ask_no">لا، أعد تشغيله</string>
     <string name="risk_short_mic_own">التقاط المكالمة ما زال يعمل</string>

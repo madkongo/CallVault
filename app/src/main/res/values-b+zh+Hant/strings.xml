@@ -1022,6 +1022,8 @@
     <string name="notif_mic_held_text">麥克風指示燈亮著，原因不在 CallVault：這支手機上的另一個處理程序正在使用麥克風。停止它即可關閉指示燈。</string>
     <string name="notif_wd_off_ask_title">無線偵錯已關閉</string>
     <string name="notif_wd_off_ask_text">是你關閉的嗎？關閉期間，通話可能不會被錄音。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault 無法判斷是誰關閉了它，因此沒有做任何更動。若不是您關閉的，請在此重新開啟，否則下次重新啟動後可能無法錄製通話。</string>
     <string name="notif_wd_off_ask_yes">是，保持關閉</string>
     <string name="notif_wd_off_ask_no">不是，重新開啟</string>
     <string name="risk_short_mic_own">通話擷取仍在執行</string>

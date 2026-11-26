@@ -1165,6 +1165,8 @@
     <string name="notif_mic_held_text">نشانگر میکروفون روشن است و علت آن CallVault نیست: فرایند دیگری در این تلفن از میکروفون استفاده می‌کند. متوقف کردن آن نشانگر را خاموش می‌کند.</string>
     <string name="notif_wd_off_ask_title">اشکال‌زدایی بی‌سیم خاموش شد</string>
     <string name="notif_wd_off_ask_text">این کار را شما کردید؟ تا وقتی خاموش است، ممکن است تماس‌ها ضبط نشوند.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault نمی‌تواند تشخیص دهد چه کسی آن را خاموش کرده است، بنابراین چیزی را تغییر نداد. اگر شما نبودید، آن را از اینجا دوباره روشن کنید، وگرنه ممکن است پس از راه‌اندازی مجدد بعدی تماس‌ها ضبط نشوند.</string>
     <string name="notif_wd_off_ask_yes">بله، خاموش بماند</string>
     <string name="notif_wd_off_ask_no">نه، دوباره روشن شود</string>
     <string name="risk_short_mic_own">ضبط تماس هنوز در حال اجراست</string>

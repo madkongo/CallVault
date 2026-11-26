@@ -1073,6 +1073,8 @@
     <string name="notif_mic_held_text">Le témoin du micro est allumé et CallVault n’en est pas la cause : un autre processus de ce téléphone utilise le micro. L’arrêter éteint le témoin.</string>
     <string name="notif_wd_off_ask_title">Le débogage sans fil a été désactivé</string>
     <string name="notif_wd_off_ask_text">Est-ce vous ? Tant qu\'il est désactivé, les appels risquent de ne pas être enregistrés.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault ne peut pas savoir qui l\'a désactivé et n\'a donc rien modifié. Si ce n\'était pas vous, réactivez-le ici, sinon les appels risquent de ne pas être enregistrés après le prochain redémarrage.</string>
     <string name="notif_wd_off_ask_yes">Oui, le laisser désactivé</string>
     <string name="notif_wd_off_ask_no">Non, le réactiver</string>
     <string name="risk_short_mic_own">La capture de l’appel tourne encore</string>

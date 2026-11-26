@@ -1071,6 +1071,8 @@
     <string name="notif_mic_held_text">Chỉ báo micro đang bật và nguyên nhân không phải CallVault: một tiến trình khác trên điện thoại này đang dùng micro. Dừng nó sẽ tắt chỉ báo.</string>
     <string name="notif_wd_off_ask_title">Gỡ lỗi không dây đã bị tắt</string>
     <string name="notif_wd_off_ask_text">Có phải bạn đã tắt không? Khi tính năng này tắt, cuộc gọi có thể không được ghi âm.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault không thể biết ai đã tắt nó nên không thay đổi gì. Nếu không phải bạn, hãy bật lại tại đây, nếu không cuộc gọi có thể không được ghi sau lần khởi động lại tiếp theo.</string>
     <string name="notif_wd_off_ask_yes">Đúng, giữ nguyên tắt</string>
     <string name="notif_wd_off_ask_no">Không, bật lại</string>
     <string name="risk_short_mic_own">Việc thu cuộc gọi vẫn đang chạy</string>

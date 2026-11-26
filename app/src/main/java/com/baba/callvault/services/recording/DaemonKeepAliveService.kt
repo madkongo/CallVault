@@ -1164,6 +1164,9 @@ class DaemonKeepAliveService : Service() {
                 runCatching { WirelessDebuggingReading.learnRedaction(applicationContext) }
                 runCatching { ShutdownWdHook.reportAfterBoot(applicationContext) }
                     .onFailure { AppLogger.w(TAG, "Could not report the shutdown record: ${it.message}") }
+                // An off nothing could explain while no recorder was there to look: the recorder that is up now looks back (BabApps #434).
+                runCatching { com.baba.callvault.integrations.adb.WdRetroLook.run(applicationContext) }
+                    .onFailure { AppLogger.w(TAG, "Could not look back at the Wireless debugging off: ${it.javaClass.simpleName}") }
                 runCatching { SilentFailureNotifier.clearWirelessDebuggingSwitchOnRequest(applicationContext) }
             }.apply { isDaemon = true; name = "cv-usb-off-log" }.start()
 

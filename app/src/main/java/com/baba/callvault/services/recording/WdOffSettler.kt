@@ -18,6 +18,10 @@ import com.baba.callvault.integrations.adb.LinkChangeAttribution
 import com.baba.callvault.integrations.adb.OffAttribution
 import com.baba.callvault.integrations.adb.OffMoment
 import com.baba.callvault.integrations.adb.TransportTimeline
+import com.baba.callvault.integrations.adb.UserWdWish
+import com.baba.callvault.integrations.adb.WdActor
+import com.baba.callvault.integrations.adb.WdAttribution
+import com.baba.callvault.integrations.adb.WdLedger
 import com.baba.callvault.integrations.adb.WdOffVerdictLines
 import com.baba.callvault.integrations.adb.WdState
 import com.baba.callvault.integrations.adb.WifiIdentity
@@ -62,15 +66,23 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
 
     @Volatile var pendingOffWifiIdentity: String? = null
 
+    /** What the observer concluded at the off: USER (positive evidence of a tap) or UNKNOWN (nothing explained it). */
+    @Volatile var pendingOffCause: WirelessDebuggingOffCause = WirelessDebuggingOffCause.UNKNOWN
+
     /** The screen state read in the observer at the instant of the off (not later), as one immutable value (audit #10). */
     @Volatile var pendingOffMoment: OffMoment? = null
 
+
+    /** The question goes up once per off: "was that you?" (a real network change nearby) or "we cannot tell who did it" (nothing explained it). */
+    private fun askOnce(ledger: WdLedger, unknownCause: Boolean) {
+        com.baba.callvault.integrations.adb.WdAsking.askOnce(applicationContext, ledger, nobodyKnows = unknownCause)
+    }
 
     override fun run() {
         // Cleared only in the finally, after the flag write: a recovery thread must see the marker or the flag, never neither.
         try {
             if (!usesAdb() || wdWatch.stopped) return
-            val prefs = AppPreferences(applicationContext)
+            val ledger = WdLedger.of(applicationContext)
             // Switched back on during the window: the on branch already handled it.
             when (WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)) {
                 WdState.ON -> return
@@ -104,31 +116,36 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
                 AppLogger.i(TAG, line)
                 runCatching { TransportTimeline.event(applicationContext, line) }
             }
-            if (attribution == OffAttribution.ASK_USER) {
-                // Stays the user's (the flag is set below); only their "No, turn it back on" lets CallVault switch it on.
-                runCatching { SilentFailureNotifier.askWirelessDebuggingTurnedOff(applicationContext) }
-                    .onFailure { AppLogger.w(TAG, "Could not post the Wireless debugging question: ${it.message}") }
-            }
             val settled = WirelessDebuggingSettledVerdict.of(
                     identityAtOff = pendingOffWifiIdentity,
                     identityNow = WifiIdentity.of(applicationContext),
                     wifiNow = WifiState.of(applicationContext),
                     wifiLostInWindow = lostInWindow,
                     linkChange = linkChange,
+                    // The shutdown broadcast can arrive after the off was seen: asked again here, before any verdict (BabApps #434, N2-033).
+                    shutdownOpenNow = com.baba.callvault.integrations.adb.ShutdownWindow.isOpen(applicationContext),
                 )
             // Proof for the restore rules and the shutdown hook: only an off that is not the user's.
             WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(settled))
-            when (settled) {
-                WirelessDebuggingSettledVerdict.USER -> {
-                    prefs.setWirelessDebuggingEnabledByUs(false)
-                    prefs.setWirelessDebuggingTurnedOffByUser(true)
-                    WdOffVerdictLines.settledUser(prefs.isWirelessDebuggingEnforced(), LinkChangeAttribution.REAL_CHANGE_WINDOW_MS)
-                        .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
+            val newWish = WdAttribution.wishAfterSettle(pendingOffCause, settled, ledger.wish)
+            if (newWish != ledger.wish) ledger.setWish(newWish, "off settled: ${settled.name}")
+            if (settled != WirelessDebuggingSettledVerdict.USER) ledger.recordChange(0, WdActor.ANDROID, "off settled: ${settled.name}")
+            if (attribution == OffAttribution.ASK_USER) {
+                // Screen on with a real network change nearby: the user may have tapped. Asked; "turn it back on" is the user's answer.
+                // Until they answer, nothing switches it on: the wish is at least ASKING.
+                if (ledger.wish == UserWdWish.NONE || ledger.wish == UserWdWish.WANTS_ON) ledger.setWish(UserWdWish.ASKING, "a real Wi-Fi change near the off, screen on")
+                askOnce(ledger, unknownCause = false)
+            }
+            when {
+                newWish == UserWdWish.WANTS_OFF -> WdOffVerdictLines.settledUser(AppPreferences(applicationContext).isWirelessDebuggingEnforced(), LinkChangeAttribution.REAL_CHANGE_WINDOW_MS)
+                    .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
+                newWish == UserWdWish.ASKING && settled == WirelessDebuggingSettledVerdict.USER -> {
+                    WdOffVerdictLines.settledUnknown().let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
+                    // Nothing proves who switched it off, so nothing is written. Asked now, while the recorder may still be alive.
+                    askOnce(ledger, unknownCause = true)
                 }
-                else -> {
-                    WdOffVerdictLines.settledAndroid(settled, linkChange?.toString())
-                        .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
-                }
+                else -> WdOffVerdictLines.settledAndroid(settled, linkChange?.toString())
+                    .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
             }
             postToMain { updateNotification(isDaemonAlive()) }
     

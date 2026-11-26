@@ -277,6 +277,7 @@ object WirelessDebuggingReading {
         WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED,
         WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER,
         WirelessDebuggingOffCause.ANDROID_SHUTDOWN,
+        WirelessDebuggingOffCause.THIRD_PARTY,
         WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART -> true
         else -> false
     }

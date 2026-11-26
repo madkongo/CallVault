@@ -223,9 +223,13 @@ class AutoBlockerTest {
         AutoBlocker.noteSymptom(context, "adbd stayed stopped (a prompt does that too)")
         assertEquals(AutoBlockerVerdict.INFERRED, AutoBlocker.verdict(context))
         val explained = AutoBlocker.explainsOff(context)
-        val cause = WirelessDebuggingOffCause.of(false, false, WifiState.CONNECTED, autoBlockerOff = explained)
+        // With the user seen at Settings it is theirs; with nothing seen it is not claimed for anyone (BabApps #434). Neither is a proof it was not theirs.
+        val cause = WirelessDebuggingOffCause.of(false, false, WifiState.CONNECTED, autoBlockerOff = explained, userEvidence = true)
         assertEquals(WirelessDebuggingOffCause.USER, cause)
         assertFalse(WirelessDebuggingReading.isProofOfNonUserOff(cause))
+        val unexplained = WirelessDebuggingOffCause.of(false, false, WifiState.CONNECTED, autoBlockerOff = explained)
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, unexplained)
+        assertFalse(WirelessDebuggingReading.isProofOfNonUserOff(unexplained))
     }
 
     @Test fun `our own switch-on write is a change event that reads on, and never makes a pair`() {

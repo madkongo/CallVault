@@ -1246,6 +1246,7 @@
     <string name="update_notif_ready_text">Your call is over. Tap to open CallVault and install.</string>
     <string name="notif_wd_off_ask_title">Wireless debugging was turned off</string>
     <string name="notif_wd_off_ask_text">Was that you? Calls may not be recorded while it is off.</string>
+    <string name="notif_wd_off_ask_unknown_text">CallVault can\'t tell who switched it off, so it changed nothing. If it was not you, turn it back on here, or calls may not be recorded after the next restart.</string>
     <string name="notif_wd_off_ask_yes">Yes, keep it off</string>
     <string name="notif_wd_off_ask_no">No, turn it back on</string>
     <string name="home_health_failed_crashed">CallVault stopped during your last call. The part recorded before that (%1$s) was saved.</string>

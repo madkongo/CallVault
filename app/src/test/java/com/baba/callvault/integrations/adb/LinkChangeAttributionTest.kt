@@ -34,7 +34,7 @@ class LinkChangeAttributionTest {
     @Test fun `the observer reads the screen at the moment of the off and the settle step applies the rule`() {
         val svc = src("services/recording/DaemonKeepAliveService.kt") + src("services/recording/WdChangeHandler.kt") + src("services/recording/WdOffSettler.kt")
         val handler = src("services/recording/WdChangeHandler.kt")
-        val off = handler.substring(handler.indexOf("WirelessDebuggingOffCause.USER -> {")).take(2500)
+        val off = handler.substring(handler.indexOf("WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.UNKNOWN -> {")).take(2500)
         assertTrue(off.contains("OffMoment("))
         val settleSrc = src("services/recording/WdOffSettler.kt")
         val settle = settleSrc.substring(settleSrc.indexOf("override fun run() {")).take(6000)

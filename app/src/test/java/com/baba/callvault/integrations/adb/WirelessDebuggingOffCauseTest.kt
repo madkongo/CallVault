@@ -72,9 +72,14 @@ class WirelessDebuggingOffCauseTest {
     }
 
     @Test
-    fun `anything else is the user`() {
-        assertEquals(WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED))
-        assertEquals(WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.UNKNOWN))
+    fun `anything else is unknown, not the user (BabApps #434)`() {
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED))
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.UNKNOWN))
+    }
+
+    @Test
+    fun `only positive evidence of the user makes it the user`() {
+        assertEquals(WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED, userEvidence = true))
     }
 
     private fun cause(
@@ -99,15 +104,15 @@ class WirelessDebuggingOffCauseTest {
     }
 
     @Test
-    fun `off at 3 s or later after an on is the user`() {
-        assertEquals(WirelessDebuggingOffCause.USER, cause(msSinceLastOn = 3_000, lastSeenOn = true))
-        assertEquals(WirelessDebuggingOffCause.USER, cause(msSinceLastOn = 5_000, lastSeenOn = true))
+    fun `off at 3 s or later after an on is no longer a revert, and nothing says it was the user`() {
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(msSinceLastOn = 3_000, lastSeenOn = true))
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(msSinceLastOn = 5_000, lastSeenOn = true))
     }
 
     @Test
-    fun `off with no on ever seen is the user, as before`() {
-        assertEquals(WirelessDebuggingOffCause.USER, cause())
-        assertEquals(WirelessDebuggingOffCause.USER, cause(lastSeenOn = true))
+    fun `off with no on ever seen is unknown, not the user`() {
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause())
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(lastSeenOn = true))
     }
 
     @Test

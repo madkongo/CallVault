@@ -55,6 +55,17 @@ enum class WirelessDebuggingOffCause {
 
     /** An "off" arrived while the last value seen was already off: the "on" between them was never delivered. */
     OFF_WHILE_ALREADY_OFF,
+
+    /**
+     * Another tool switched it (Shizuku, a PC over adb): an ADB TLS connect that is not ours, a shell-uid process that is not ours or a
+     * Shizuku binder arrived within seconds of the change (BabApps #434). Neither the user's nor ours: it moves nothing and is not undone.
+     */
+    THIRD_PARTY,
+
+    /** Nothing proves who did it. Never acted on: the user is asked (BabApps #434). */
+    UNKNOWN,
+
+    /** The screen was on and unlocked with Settings or the notification shade in front: positive evidence of the user's own tap. */
     USER;
 
     companion object {
@@ -74,17 +85,25 @@ enum class WirelessDebuggingOffCause {
             lastSeenOn: Boolean? = null,
             autoBlockerOff: Boolean = false,
             duringShutdown: Boolean = false,
+            /** The recorder saw the access point change, or the system logged a network change (a mesh roam): Android's. */
+            networkEvidence: Boolean = false,
+            thirdPartyEvidence: Boolean = false,
+            /** Positive evidence of the user: screen on, unlocked, Settings or the shade in front. Without it an unexplained off is [UNKNOWN]. */
+            userEvidence: Boolean = false,
         ): WirelessDebuggingOffCause = when {
             weJustTurnedItOff -> OURS
             weJustTurnedItOn -> ANDROID_REFUSED
             duringShutdown -> ANDROID_SHUTDOWN
             autoBlockerOff -> ANDROID_AUTO_BLOCKER
             wifi == WifiState.NOT_CONNECTED -> ANDROID_NO_WIFI
-            wifiJustLost -> ANDROID_NETWORK_CHANGED
+            wifiJustLost || networkEvidence -> ANDROID_NETWORK_CHANGED
             weJustRestartedAdbd -> AFTER_OUR_ADBD_RESTART
             msSinceLastOn != null && msSinceLastOn in 0 until ANDROID_REVERT_WINDOW_MS -> ANDROID_REVERTED_AN_ON
             lastSeenOn == false -> OFF_WHILE_ALREADY_OFF
-            else -> USER
+            // Both a tool and a person in front of Settings: nothing says which, so it is asked about.
+            thirdPartyEvidence && !userEvidence -> THIRD_PARTY
+            userEvidence && !thirdPartyEvidence -> USER
+            else -> UNKNOWN
         }
 
         /** About twice the measured reverts (1.2-1.5 s on the POCO and the OP9). */

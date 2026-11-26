@@ -1168,6 +1168,8 @@
     <string name="notif_mic_held_text">Mikrofon göstergesi açık ve nedeni CallVault değil: bu telefondaki başka bir işlem mikrofonu kullanıyor. Onu durdurmak göstergeyi kapatır.</string>
     <string name="notif_wd_off_ask_title">Kablosuz hata ayıklama kapatıldı</string>
     <string name="notif_wd_off_ask_text">Bunu siz mi yaptınız? Kapalıyken görüşmeler kaydedilmeyebilir.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault bunu kimin kapattığını anlayamıyor, bu yüzden hiçbir şeyi değiştirmedi. Siz kapatmadıysanız buradan yeniden açın; aksi halde bir sonraki yeniden başlatmadan sonra aramalar kaydedilmeyebilir.</string>
     <string name="notif_wd_off_ask_yes">Evet, kapalı kalsın</string>
     <string name="notif_wd_off_ask_no">Hayır, yeniden aç</string>
     <string name="risk_short_mic_own">Çağrı yakalama hâlâ çalışıyor</string>

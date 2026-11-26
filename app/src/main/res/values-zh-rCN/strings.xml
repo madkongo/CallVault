@@ -1070,6 +1070,8 @@
     <string name="notif_mic_held_text">麦克风指示灯亮着，原因不在 CallVault：这部手机上的另一个进程正在使用麦克风。停止它即可关闭指示灯。</string>
     <string name="notif_wd_off_ask_title">无线调试已关闭</string>
     <string name="notif_wd_off_ask_text">是你关闭的吗？关闭期间，通话可能不会被录音。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault 无法判断是谁关闭了它，因此没有做任何更改。如果不是您关闭的，请在此处重新开启，否则下次重启后可能无法录制通话。</string>
     <string name="notif_wd_off_ask_yes">是，保持关闭</string>
     <string name="notif_wd_off_ask_no">不是，重新开启</string>
     <string name="risk_short_mic_own">通话采集仍在运行</string>

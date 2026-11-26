@@ -1072,6 +1072,8 @@
     <string name="notif_mic_held_text">A mikrofonjelző világít, és nem a CallVault az oka: a telefon egy másik folyamata használja a mikrofont. A leállítása kikapcsolja a jelzőt.</string>
     <string name="notif_wd_off_ask_title">A vezeték nélküli hibakeresés ki lett kapcsolva</string>
     <string name="notif_wd_off_ask_text">Ön volt az? Amíg ki van kapcsolva, előfordulhat, hogy a hívások nem kerülnek rögzítésre.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">A CallVault nem tudja megállapítani, ki kapcsolta ki, ezért nem változtatott semmit. Ha nem Ön volt, kapcsolja vissza itt, különben a hívások a következő újraindítás után nem biztos, hogy rögzítésre kerülnek.</string>
     <string name="notif_wd_off_ask_yes">Igen, maradjon kikapcsolva</string>
     <string name="notif_wd_off_ask_no">Nem, kapcsolja vissza</string>
     <string name="risk_short_mic_own">A hívásrögzítés még fut</string>

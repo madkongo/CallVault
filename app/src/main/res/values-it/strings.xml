@@ -1074,6 +1074,8 @@
     <string name="notif_mic_held_text">L’indicatore del microfono è acceso e la causa non è CallVault: un altro processo di questo telefono usa il microfono. Fermarlo spegne l’indicatore.</string>
     <string name="notif_wd_off_ask_title">Il debug wireless è stato disattivato</string>
     <string name="notif_wd_off_ask_text">Sei stato tu? Finché è disattivato, le chiamate potrebbero non essere registrate.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault non può sapere chi l\'ha disattivato, quindi non ha cambiato nulla. Se non sei stato tu, riattivalo da qui, altrimenti le chiamate potrebbero non essere registrate dopo il prossimo riavvio.</string>
     <string name="notif_wd_off_ask_yes">Sì, lascialo disattivato</string>
     <string name="notif_wd_off_ask_no">No, riattivalo</string>
     <string name="risk_short_mic_own">L’acquisizione della chiamata è ancora attiva</string>

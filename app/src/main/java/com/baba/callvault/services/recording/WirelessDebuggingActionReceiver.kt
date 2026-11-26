@@ -27,13 +27,16 @@ class WirelessDebuggingActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
         if (intent.action == ACTION_KEEP_OFF) {
-            // The user confirmed they turned it off: it stays theirs. Nothing is written.
+            // The user confirmed they turned it off: it stays theirs. Nothing is written. Their answer is the one thing that sets the wish.
+            com.baba.callvault.integrations.adb.WdLedger.of(app).setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, "the user answered: it was them")
             com.baba.callvault.system.health.SilentFailureNotifier.clearWirelessDebuggingQuestion(app)
             AppLogger.i(TAG, "User confirmed they turned Wireless debugging off; leaving it off")
             runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(app, "user confirmed the Wireless debugging switch-off is theirs; left off") }
             return
         }
         if (intent.action != ACTION) return
+        // "It was not me, turn it back on": the user had it on, so it is theirs and is never switched off by us (the wish, not ownership).
+        com.baba.callvault.integrations.adb.WdLedger.of(app).setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_ON, "the user answered: turn it on")
         com.baba.callvault.system.health.SilentFailureNotifier.clearWirelessDebuggingQuestion(app)
         val pending = goAsync()
         Thread {

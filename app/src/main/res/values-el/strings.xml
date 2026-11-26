@@ -1226,6 +1226,8 @@
     <string name="notif_mic_held_text">Η ένδειξη μικροφώνου είναι αναμμένη και η αιτία δεν είναι το CallVault: μια άλλη διεργασία σε αυτό το τηλέφωνο χρησιμοποιεί το μικρόφωνο. Αν σταματήσει, η ένδειξη σβήνει.</string>
     <string name="notif_wd_off_ask_title">Η ασύρματη αποσφαλμάτωση απενεργοποιήθηκε</string>
     <string name="notif_wd_off_ask_text">Το κάνατε εσείς; Όσο είναι απενεργοποιημένη, οι κλήσεις ίσως δεν καταγράφονται.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">Το CallVault δεν μπορεί να καταλάβει ποιος το απενεργοποίησε, γι\' αυτό δεν άλλαξε τίποτα. Αν δεν ήσασταν εσείς, ενεργοποιήστε το ξανά από εδώ, αλλιώς οι κλήσεις ίσως να μην καταγράφονται μετά την επόμενη επανεκκίνηση.</string>
     <string name="notif_wd_off_ask_yes">Ναι, να μείνει απενεργοποιημένη</string>
     <string name="notif_wd_off_ask_no">Όχι, ενεργοποίησέ την ξανά</string>
     <string name="risk_short_mic_own">Η καταγραφή της κλήσης εξακολουθεί να τρέχει</string>

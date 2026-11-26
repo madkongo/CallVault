@@ -31,6 +31,16 @@ object WdOffVerdictLines {
 
     fun settledAndroid(settled: WirelessDebuggingSettledVerdict, linkChange: String?) = WdDecisionLine(
         SITE_SETTLED, settled.name,
-        "Wireless debugging went off and Wi-Fi changed around it ($settled; link change: ${linkChange ?: "none"}); Android's doing, not the user's, so the restore rules may switch it back on",
+        if (settled == WirelessDebuggingSettledVerdict.ANDROID_SHUTDOWN) {
+            "Wireless debugging went off and the phone began shutting down ($settled); Android's doing, not the user's, so the restore rules may switch it back on"
+        } else {
+            "Wireless debugging went off and Wi-Fi changed around it ($settled; link change: ${linkChange ?: "none"}); Android's doing, not the user's, so the restore rules may switch it back on"
+        },
+    )
+
+    /** An off nothing explains and nothing proves was the user's (BabApps #434): not held off, not switched on; the user is asked. */
+    fun settledUnknown() = WdDecisionLine(
+        SITE_SETTLED, "UNKNOWN",
+        "Wireless debugging went off and nothing proves who did it (no evidence of the user, of Android or of another tool); CallVault writes nothing and asks the user",
     )
 }
