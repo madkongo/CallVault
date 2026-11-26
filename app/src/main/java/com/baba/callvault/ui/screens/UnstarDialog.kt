@@ -8,10 +8,14 @@
 
 package com.baba.callvault.ui.screens
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.baba.callvault.R
@@ -29,11 +33,22 @@ fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit)
     val time = android.text.format.DateFormat.getTimeFormat(context).format(
         Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, ask.hour); set(Calendar.MINUTE, ask.minute) }.time,
     )
-    val body = if (ask.verdict == UnstarRisk.Verdict.UNKNOWN) R.string.unstar_body_unknown else R.string.unstar_body_delete
+    val body = when (ask.verdict) {
+        UnstarRisk.Verdict.WOULD_DELETE_LAST_COPY -> R.string.unstar_body_last_copy
+        UnstarRisk.Verdict.WOULD_REMOVE_DEVICE_COPY -> R.string.unstar_body_device_copy
+        UnstarRisk.Verdict.WOULD_REMOVE_DRIVE_COPY -> R.string.unstar_body_drive_copy
+        else -> R.string.unstar_body_unknown
+    }
     AlertDialog(
         onDismissRequest = onKeep,
         title = { Text(stringResource(R.string.unstar_title)) },
-        text = { Text(stringResource(body, time)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Which recording, as the list shows it (contact or number, date).
+                Text(ask.label, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(body, time))
+            }
+        },
         confirmButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.unstar_keep)) } },
         dismissButton = { TextButton(onClick = onUnstar) { Text(stringResource(R.string.unstar_confirm)) } },
     )

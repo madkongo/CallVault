@@ -657,10 +657,13 @@ fun HomeScreen(
     unstarAsk?.let { ask ->
         UnstarDialog(
             ask = ask,
-            onKeep = { unstarAsk = null },
+            onKeep = {
+                unstarAsk = null
+                transcriptScope.launch { UnstarGuard.keepStarred(context, ask) }
+            },
             onUnstar = {
                 unstarAsk = null
-                transcriptScope.launch { UnstarGuard.confirmUnstar(context, ask.displayName) }
+                transcriptScope.launch { UnstarGuard.confirmUnstar(context, ask) }
             },
         )
     }
@@ -1004,7 +1007,7 @@ fun HomeScreen(
                 },
                 isFavourite = isFavourite,
                 onToggleFavourite = {
-                    transcriptScope.launch { unstarAsk = UnstarGuard.toggle(context, openItem, isFavourite) }
+                    transcriptScope.launch { UnstarGuard.toggle(context, openItem, isFavourite)?.let { unstarAsk = it } }
                 },
                 tags = tags,
                 knownTags = knownTags.map { it.tag },
@@ -1538,7 +1541,7 @@ fun HomeScreen(
                 isFavourite = item.displayName in uiState.favourites,
                 onToggleFavourite = {
                     val starred = item.displayName in uiState.favourites
-                    transcriptScope.launch { unstarAsk = UnstarGuard.toggle(context, item, starred) }
+                    transcriptScope.launch { UnstarGuard.toggle(context, item, starred)?.let { unstarAsk = it } }
                 },
                 onSharePart = {
                     clipFromMs = -1L
