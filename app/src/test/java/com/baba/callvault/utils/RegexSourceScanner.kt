@@ -37,13 +37,25 @@ internal class RegexSourceScanner(private val sources: Map<String, String>) {
         }.toList()
     }.groupBy({ it.first }, { it.second })
 
-    fun patterns(): List<Found> {
+    /** Every regex, one entry per `+`-joined piece, so a report points at the line holding the problem. */
+    fun patterns(): List<Found> = collect(joinPieces = false)
+
+    /**
+     * Every regex as the engine receives it: the `+`-joined pieces of one `Regex(…)` call as ONE pattern, at the line of
+     * its first piece. For checks that need a whole group, such as a look-behind that may span two pieces.
+     */
+    fun wholePatterns(): List<Found> = collect(joinPieces = true)
+
+    private fun collect(joinPieces: Boolean): List<Found> {
         val found = mutableListOf<Found>()
         sources.forEach { (path, text) ->
             CALL.findAll(text).forEach { call ->
                 val at = call.range.last + 1
                 val (pieces, _) = readChain(text, at)
-                if (pieces.isNotEmpty()) {
+                if (pieces.isNotEmpty() && joinPieces) {
+                    val start = text.indexOf(pieces.first().body, at).coerceAtLeast(at)
+                    found += Found(path, lineOf(path, start), resolve(pieces, path, emptySet()))
+                } else if (pieces.isNotEmpty()) {
                     // One entry per piece, so a report points at the line holding the brace.
                     var from = at
                     pieces.forEach { piece ->

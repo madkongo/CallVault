@@ -17,6 +17,7 @@ and UnboundedWaitGuardTest) count hits per source file and compare them with a b
 
 Guards with no baseline (the target is 0): UserVisibleTextGuardTest, DurablePrefsCommitGuardTest, MainThreadIoGuardTest
 (`allowMainThreadQueries`), LicenceNoticeGuardTest, LintConfigReasonTest.
+RegexLookBehindIcuGuardTest has a baseline file with no entries (RegexLookBehindIcu.txt, 2026-11-26): the target is 0 and it is 0.
 
 ## Limits worth knowing
 - DaemonAlwaysOnSinkGuardTest sees only direct references to CallEndLog / TransportTimeline / UsbDebuggingEvents / SetupJournal in

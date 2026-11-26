@@ -1,0 +1,2 @@
+# A look-behind Android's ICU regex engine rejects: a nested look-around or an unbounded quantifier inside it.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
