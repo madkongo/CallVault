@@ -69,12 +69,48 @@ class NumberDataWarmupTest {
         assertEquals(1, once.droppedOnGiveUp())
     }
 
-    @Test fun `the cached country is a guess with its source, unread is NONE, and it ages out after 24 h`() {
-        val cache = NumberDataWarmup.CountryCache(ttlMs = NumberDataWarmup.COUNTRY_TTL_MS)
+    @Test fun `a country read from the SIM is fresh for 24 h, then the last known one is used as a guess (r3 M2)`() {
+        val cache = NumberDataWarmup.CountryCache()
         assertEquals(HomeRegion(null, HomeRegion.Source.NONE), cache.read(nowMs = 5))
+        assertTrue("never read: a refresh is wanted", cache.isStale(nowMs = 5))
         cache.put(il, atMs = 1_000)
         assertEquals(il, cache.read(nowMs = 1_000 + NumberDataWarmup.COUNTRY_TTL_MS))
-        assertEquals(HomeRegion(null, HomeRegion.Source.NONE), cache.read(nowMs = 1_001 + NumberDataWarmup.COUNTRY_TTL_MS))
+        assertFalse(cache.isStale(nowMs = 1_000 + NumberDataWarmup.COUNTRY_TTL_MS))
+        val at25h = 1_000 + 25L * 60 * 60 * 1000
+        assertTrue("25 h old: a refresh is wanted", cache.isStale(at25h))
+        assertEquals(HomeRegion("IL", HomeRegion.Source.STALE), cache.read(at25h))
+    }
+
+    @Test fun `a stale country is only a guess, so it never gives DIFFERENT for a national side (r3 M2)`() {
+        val stale = NumberDataWarmup.CountryCache().apply { put(il, atMs = 0) }.read(nowMs = 25L * 60 * 60 * 1000)
+        assertFalse(stale.isReading)
+        assertEquals(
+            NumberMatch.Result.UNSURE,
+            NumberMatch.match(PhoneNumberUtil.getInstance(), "0500000000", "+12125551234", stale).result,
+        )
+    }
+
+    @Test fun `a guessed country (locale, or read before the SIM is ready) expires after 5 minutes (r3 B2-1)`() {
+        val cache = NumberDataWarmup.CountryCache()
+        cache.put(HomeRegion("US", HomeRegion.Source.LOCALE), atMs = 0)
+        assertFalse(cache.isStale(NumberDataWarmup.GUESS_TTL_MS))
+        assertTrue(cache.isStale(NumberDataWarmup.GUESS_TTL_MS + 1))
+        assertFalse(cache.read(NumberDataWarmup.GUESS_TTL_MS + 1).isReading)
+    }
+
+    @Test fun `a request does work only when not warm, a region is cold, or the country is stale (r3 M2)`() {
+        assertFalse(NumberDataWarmup.needsWork(done = true, hasCold = false, countryStale = false))
+        assertTrue(NumberDataWarmup.needsWork(done = true, hasCold = false, countryStale = true))
+        assertTrue(NumberDataWarmup.needsWork(done = true, hasCold = true, countryStale = false))
+        assertTrue(NumberDataWarmup.needsWork(done = false, hasCold = false, countryStale = false))
+    }
+
+    @Test fun `warming also compiles the home region's national-number parsing (r3 L3)`() {
+        val util = guardedUtil()
+        NumberDataWarmup.warmWith(util, il, emptyList(), emptySet())
+        val a = NumberDataGuard.withoutLoading { NumberMatch.match(util, "050-000 0000", "+972500000000", il) }
+        assertFalse(a.cold)
+        assertEquals(NumberMatch.Result.SAME, a.result)
     }
 
     @Test fun `warming loads the home region and every listed number's region, so a no-load match is not cold`() {

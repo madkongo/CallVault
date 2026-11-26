@@ -13,7 +13,11 @@ import android.app.Application
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
+import com.baba.callvault.utils.HomeRegion
+import com.baba.callvault.utils.NumberDataWarmup
 import com.baba.callvault.utils.PhoneNumberManager
+import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -35,8 +39,13 @@ class VoipIgnoredCallersColdTest {
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
 
+    /** IO work the checks ask for, captured instead of run, so no warm-up races these assertions. */
+    private val queued = mutableListOf<Runnable>()
+
     @Before fun setUp() {
         PhoneNumberManager.resetForTest()
+        queued.clear()
+        NumberDataWarmup.ioForTest = java.util.concurrent.Executor { queued += it }
         val prefs = AppPreferences(app)
         prefs.setVoipApplyIgnoredContactsEnabled(true)
         prefs.setIgnoreContactsModeIncoming(IgnoreContactsMode.SELECTED)
@@ -49,6 +58,18 @@ class VoipIgnoredCallersColdTest {
         assertFalse(check.ignored)
         assertTrue(check.cold)
         assertNull("the start check must not create the number library", PhoneNumberManager.peek())
+    }
+
+    @After fun tearDown() {
+        NumberDataWarmup.ioForTest = null
+    }
+
+    @Test fun `every check asks for a refresh when the cached country is stale, even with nothing to compare (r3 M2)`() {
+        AppPreferences(app).setVoipApplyIgnoredContactsEnabled(false)
+        NumberDataWarmup.putCountryForTest(HomeRegion("IL", HomeRegion.Source.SIM), atMs = android.os.SystemClock.elapsedRealtime() - 25L * 60 * 60 * 1000)
+        assertFalse(VoipIgnoredCallers.check(app, "+972541234567").ignored)
+        assertTrue("a refresh was queued on IO", queued.isNotEmpty())
+        assertEquals(HomeRegion("IL", HomeRegion.Source.STALE), NumberDataWarmup.cachedRegion())
     }
 
     @Test fun `isIgnored keeps its meaning for the existing callers, cold is not ignored`() {

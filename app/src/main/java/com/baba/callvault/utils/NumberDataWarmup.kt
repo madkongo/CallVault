@@ -40,6 +40,11 @@ object NumberDataWarmup {
 
     private const val TAG = "CV:NumberWarm"
     const val COUNTRY_TTL_MS = 24L * 60 * 60 * 1000
+    /** r3 B2-1: a guessed country (locale, none, or read before the SIM was ready) is re-read after 5 minutes. */
+    const val GUESS_TTL_MS = 5L * 60 * 1000
+
+    /** Whether a request has IO work to do; otherwise it is the no-op flag check. Pure. */
+    fun needsWork(done: Boolean, hasCold: Boolean, countryStale: Boolean): Boolean = !done || hasCold || countryStale
     const val MAX_TRIES = 3
     private val BACKOFF_MS = longArrayOf(2_000L, 10_000L)
 
@@ -93,18 +98,26 @@ object NumberDataWarmup {
         }
     }
 
-    /** The home country read off the main thread, with its source and age. Unread or older than [ttlMs] is NONE. Pure. */
-    class CountryCache(private val ttlMs: Long) {
+    /**
+     * The home country read off the main thread, with its source and age (r3 M2, B2-1). A reading (SIM, network) is fresh
+     * for 24 h, a guess for 5 minutes. Past that, [read] still answers the last known country, but as [HomeRegion.Source.STALE]
+     * (a guess: SAME or UNSURE, never DIFFERENT) and [isStale] asks the caller for an IO refresh. Never read: NONE. Pure.
+     */
+    class CountryCache(private val readingTtlMs: Long = COUNTRY_TTL_MS, private val guessTtlMs: Long = GUESS_TTL_MS) {
         @Volatile private var entry: Pair<HomeRegion, Long>? = null
 
         fun put(region: HomeRegion, atMs: Long) { entry = region to atMs }
 
-        fun read(nowMs: Long): HomeRegion {
-            val e = entry ?: return NONE
-            return if (nowMs - e.second > ttlMs) NONE else e.first
-        }
+        private fun ttl(region: HomeRegion) = if (region.isReading) readingTtlMs else guessTtlMs
 
-        fun isStale(nowMs: Long): Boolean = entry?.let { nowMs - it.second > ttlMs } ?: true
+        fun isStale(nowMs: Long): Boolean = entry?.let { nowMs - it.second > ttl(it.first) } ?: true
+
+        fun read(nowMs: Long): HomeRegion {
+            val (region, at) = entry ?: return NONE
+            if (nowMs - at <= ttl(region)) return region
+            if (region.iso.isNullOrBlank() || region.source == HomeRegion.Source.NONE) return NONE
+            return HomeRegion(region.iso, HomeRegion.Source.STALE)
+        }
     }
 
     /**
@@ -114,7 +127,15 @@ object NumberDataWarmup {
     fun warmWith(util: PhoneNumberUtil, home: HomeRegion, listed: Collection<String>, coldFiles: Set<String>): Int {
         var touched = 0
         val homeIso = home.iso?.takeIf { it.isNotBlank() && home.source != HomeRegion.Source.NONE }?.uppercase()
-        if (homeIso != null && util.getExampleNumber(homeIso) != null) touched++
+        if (homeIso != null) {
+            val example = util.getExampleNumber(homeIso)
+            if (example != null) {
+                // r3 L3: also parse it in national form, so the home region's national-number parsing is compiled here,
+                // not by the first national parse on the main thread.
+                runCatching { util.parse(util.format(example, PhoneNumberUtil.PhoneNumberFormat.NATIONAL), homeIso) }
+                touched++
+            }
+        }
         for (raw in listed) {
             val n = normalisePhoneNumber(raw)
             val parsed = runCatching {
@@ -139,11 +160,17 @@ object NumberDataWarmup {
 
     private val NONE = HomeRegion(null, HomeRegion.Source.NONE)
     private val once = Once(BACKOFF_MS)
-    private val country = CountryCache(COUNTRY_TTL_MS)
+    private val country = CountryCache()
+    /** Tests capture the IO work instead of running it. */
+    @androidx.annotation.VisibleForTesting internal var ioForTest: Executor? = null
+
+    @androidx.annotation.VisibleForTesting internal fun putCountryForTest(region: HomeRegion, atMs: Long) = country.put(region, atMs)
+
+    private fun executor(): Executor = ioForTest ?: io
     private val io: Executor by lazy { Dispatchers.IO.asExecutor() }
     private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
 
-    /** The home region for a no-load check: read on IO by the warm-up, NONE when unread or older than 24 h. */
+    /** The home region for a no-load check: read on IO; past its age the last known one as a STALE guess; NONE if never read. */
     fun cachedRegion(): HomeRegion = country.read(SystemClock.elapsedRealtime())
 
     /**
@@ -152,14 +179,23 @@ object NumberDataWarmup {
      */
     fun request(context: Context) {
         val app = context.applicationContext
-        if (once.isDone && !NumberDataGuard.hasCold() && !country.isStale(SystemClock.elapsedRealtime())) return
-        io.execute { runOnIo(app) }
+        if (!needsWork(once.isDone, NumberDataGuard.hasCold(), country.isStale(SystemClock.elapsedRealtime()))) return
+        executor().execute { runOnIo(app) }
     }
 
     /** Runs [recheck] on IO once the warm-up has finished (at once if it has); dropped if the warm-up gave up. */
     fun afterWarm(context: Context, recheck: () -> Unit) {
-        if (once.whenDone(recheck)) io.execute(recheck)
-        request(context)
+        val app = context.applicationContext
+        if (once.whenDone { runRecheck(app, recheck) }) executor().execute { runRecheck(app, recheck) }
+        request(app)
+    }
+
+    /** r3 L2: a re-check that throws is its own failure, never the warm-up's. */
+    private fun runRecheck(app: Context, recheck: () -> Unit) {
+        runCatching(recheck).onFailure {
+            val failureClass = it.javaClass.simpleName
+            CallEndLog.record(app, "number data: a cold ignore re-check failed ($failureClass); the call stays recorded")
+        }
     }
 
     private fun runOnIo(app: Context) {
@@ -182,7 +218,7 @@ object NumberDataWarmup {
         val heap0 = rt.totalMemory() - rt.freeMemory()
         val cpu0 = SystemClock.currentThreadTimeMillis()
         val wall0 = SystemClock.elapsedRealtime()
-        try {
+        val waiting = try {
             val manager = PhoneNumberManager.getInstance(app)
             val home = manager.homeRegion()
             country.put(home, SystemClock.elapsedRealtime())
@@ -194,21 +230,30 @@ object NumberDataWarmup {
                 "number data warm: touched=$touched listed=${listed.size} cpu=${SystemClock.currentThreadTimeMillis() - cpu0}ms " +
                     "wall=${SystemClock.elapsedRealtime() - wall0}ms heap~${heapKb}KB try=${once.triesUsed} region=${home.label}",
             )
-            once.succeeded().forEach { it() }
-        } catch (e: Exception) {
-            val delay = once.failed()
-            val failureClass = e.javaClass.simpleName
-            if (delay == null) {
-                val dropped = once.droppedOnGiveUp()
-                CallEndLog.record(
-                    app,
-                    "number data warm failed $MAX_TRIES times ($failureClass); app-call ignore checks stay unsure " +
-                        "and record; $dropped re-checks dropped",
-                )
-            } else {
-                AppLogger.w(TAG, "Number data warm failed ($failureClass); retrying in ${delay / 1000} s")
-                mainHandler.postDelayed({ request(app) }, delay)
-            }
+            once.succeeded()
+        } catch (t: Throwable) {
+            // r3 L1: Throwable, not Exception: a LinkageError (the library's static set-up) or an OutOfMemoryError must
+            // also end the try, count against the cap and, at the cap, drop the waiting re-checks (they hold a Context).
+            onWarmFailed(app, t)
+            return
+        }
+        // r3 L2: outside the try, each on its own: a failing re-check is not a failed warm-up.
+        waiting.forEach { it() }
+    }
+
+    private fun onWarmFailed(app: Context, t: Throwable) {
+        val failureClass = t.javaClass.simpleName
+        val delay = once.failed()
+        if (delay == null) {
+            val dropped = once.droppedOnGiveUp()
+            CallEndLog.record(
+                app,
+                "number data warm failed $MAX_TRIES times ($failureClass); app-call ignore checks stay unsure " +
+                    "and record; $dropped re-checks dropped",
+            )
+        } else {
+            AppLogger.w(TAG, "Number data warm failed ($failureClass); retrying in ${delay / 1000} s")
+            mainHandler.postDelayed({ request(app) }, delay)
         }
     }
 

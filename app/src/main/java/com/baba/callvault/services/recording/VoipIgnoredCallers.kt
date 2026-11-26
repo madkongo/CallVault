@@ -38,7 +38,11 @@ object VoipIgnoredCallers {
     data class StartCheck(val ignored: Boolean, val cold: Boolean)
 
     /** For the main thread (G03-B r2, Kotlin M1): never builds the number library, loads its data or reads a binder. */
-    fun check(context: Context, caller: String?): StartCheck = evaluate(context, caller, mayLoad = false)
+    fun check(context: Context, caller: String?): StartCheck {
+        // r3 M2: every check asks; a flag check unless the data is cold or the cached country is stale (then IO refresh).
+        NumberDataWarmup.request(context)
+        return evaluate(context, caller, mayLoad = false)
+    }
 
     /** [check] for the existing main-thread callers: a cold library is "not ignored". */
     fun isIgnored(context: Context, caller: String?): Boolean = check(context, caller).ignored
@@ -67,7 +71,6 @@ object VoipIgnoredCallers {
             matcher = if (mayLoad) loadingMatcher(context) else noLoadMatcher { cold = true },
         )
         if (ignored) AppLogger.i(TAG, "The app call's caller is on the ignore list")
-        if (cold) NumberDataWarmup.request(context)
         return StartCheck(ignored, cold)
     }
 

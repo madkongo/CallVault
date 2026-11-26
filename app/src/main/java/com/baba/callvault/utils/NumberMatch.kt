@@ -21,7 +21,8 @@ import com.google.i18n.phonenumbers.Phonenumber
  * [NumberMatch] never lets it turn an answer into DIFFERENT.
  */
 data class HomeRegion(val iso: String?, val source: Source) {
-    enum class Source { SIM, NETWORK, LOCALE, NONE }
+    /** STALE: the last known SIM/network country, past its age, kept as a guess until the IO refresh lands (r3 M2). */
+    enum class Source { SIM, NETWORK, LOCALE, NONE, STALE }
 
     /** For the always-on rule line: `IL(sim)`, `US(locale)`, `none`. Never a number. */
     val label: String
