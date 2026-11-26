@@ -10,6 +10,7 @@ package com.baba.callvault.data.transcripts
 
 import android.content.Context
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import com.baba.callvault.data.userdata.UserDataStore
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 
@@ -33,6 +34,11 @@ object TranscriptRekey {
             .onFailure { AppLogger.w(TAG, "Could not move the data of a renamed recording: ${it.message}") }
             .getOrDefault(false)
             .also { moved ->
+                if (moved) {
+                    // What else is keyed by the name: the transcribe-again backup, and the sidecar ledger.
+                    TranscribeAgainBackup.rename(context, from, to)
+                    UserDataStore.onRenamed(context, from, to)
+                }
                 if (!moved) {
                     AppLogger.w(TAG, "The data of a renamed recording was not moved; kept under its old name")
                     com.baba.callvault.system.storage.DriveCopyJournal.record(context, "rename re-link: the data of a renamed recording was not moved; kept under its old name")
@@ -43,6 +49,6 @@ object TranscriptRekey {
     /** Whether the transcript database holds anything at all under [name]. False when it cannot be read. */
     suspend fun hasData(context: Context, name: String): Boolean {
         if (!TranscriptDatabase.exists(context)) return false
-        return runCatchingSuspend { TranscriptDatabase.get(context).rekeyDao().rowsFor(name) > 0 }.getOrDefault(false)
+        return runCatchingSuspend { TranscriptDatabase.get(context).rekeyDao().userRowsFor(name) > 0 }.getOrDefault(false)
     }
 }

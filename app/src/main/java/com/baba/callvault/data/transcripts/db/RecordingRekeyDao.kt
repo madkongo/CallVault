@@ -21,21 +21,36 @@ import androidx.room.Transaction
 @Dao
 abstract class RecordingRekeyDao {
 
-    /** How many rows of any kind this database holds under [displayName]. */
+    /**
+     * How many rows of the USER's data this database holds under [displayName]: transcript, segments, note, summary, speaker
+     * turns, tags, star and marks. Not the label and the waveform, which are caches the app rebuilds: counting them made
+     * every catalogued file look like it had data of its own (N2-005, BabApps #431).
+     */
     @Query(
         "SELECT " +
             "(SELECT COUNT(*) FROM transcripts WHERE displayName = :displayName) + " +
             "(SELECT COUNT(*) FROM transcript_segments WHERE displayName = :displayName) + " +
             "(SELECT COUNT(*) FROM recording_notes WHERE displayName = :displayName) + " +
-            "(SELECT COUNT(*) FROM recording_waveforms WHERE displayName = :displayName) + " +
             "(SELECT COUNT(*) FROM call_summaries WHERE displayName = :displayName) + " +
             "(SELECT COUNT(*) FROM speaker_turns WHERE displayName = :displayName) + " +
             "(SELECT COUNT(*) FROM recording_tags WHERE displayName = :displayName) + " +
             "(SELECT COUNT(*) FROM recording_favourites WHERE displayName = :displayName) + " +
-            "(SELECT COUNT(*) FROM recording_flags WHERE displayName = :displayName) + " +
+            "(SELECT COUNT(*) FROM recording_flags WHERE displayName = :displayName)"
+    )
+    abstract suspend fun userRowsFor(displayName: String): Int
+
+    /** The cache rows ([userRowsFor] leaves out): the label and the waveform. */
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM recording_waveforms WHERE displayName = :displayName) + " +
             "(SELECT COUNT(*) FROM recording_labels WHERE displayName = :displayName)"
     )
-    abstract suspend fun rowsFor(displayName: String): Int
+    abstract suspend fun cacheRowsFor(displayName: String): Int
+
+    @Query("DELETE FROM recording_waveforms WHERE displayName = :displayName")
+    protected abstract suspend fun dropWaveform(displayName: String)
+
+    @Query("DELETE FROM recording_labels WHERE displayName = :displayName")
+    protected abstract suspend fun dropLabel(displayName: String)
 
     @Query("UPDATE transcripts SET displayName = :to WHERE displayName = :from")
     protected abstract suspend fun transcripts(from: String, to: String)
@@ -73,7 +88,10 @@ abstract class RecordingRekeyDao {
      */
     @Transaction
     open suspend fun rekey(from: String, to: String): Boolean {
-        if (rowsFor(to) > 0) return false
+        if (userRowsFor(to) > 0) return false
+        // The target's own label and waveform are caches and are rebuilt; the moving ones replace them.
+        dropWaveform(to)
+        dropLabel(to)
         transcripts(from, to)
         segments(from, to)
         notes(from, to)

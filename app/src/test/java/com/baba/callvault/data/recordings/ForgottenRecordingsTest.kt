@@ -106,7 +106,7 @@ class ForgottenRecordingsTest {
     fun `attaching to a file that is not catalogued is refused and nothing moves`() = runBlocking {
         val record = ForgottenRecordings.park(context, seedRow())!!
 
-        assertEquals(ForgottenRecordings.AttachResult.REFUSED, ForgottenRecordings.attach(context, record.key, newName))
+        assertEquals(ForgottenRecordings.AttachResult.REFUSED_RECORD_GONE, ForgottenRecordings.attach(context, record.key, newName))
         assertNotNull(notes().note(record.key))
         assertEquals(1, ForgottenRecordings.all(context).size)
     }
@@ -117,7 +117,7 @@ class ForgottenRecordingsTest {
         RecordingCatalog.recordLocal(context, newName, "content://dev/$newName".toUri(), 900L, 5L)
         notes().upsertNote(RecordingNoteEntry(newName, "its own", 1L))
 
-        assertEquals(ForgottenRecordings.AttachResult.REFUSED, ForgottenRecordings.attach(context, record.key, newName))
+        assertEquals(ForgottenRecordings.AttachResult.REFUSED_HAS_DATA, ForgottenRecordings.attach(context, record.key, newName))
         assertEquals("its own", notes().note(newName)?.text)
     }
 
@@ -127,7 +127,7 @@ class ForgottenRecordingsTest {
         RecordingCatalog.recordLocal(context, newName, "content://dev/$newName".toUri(), 900L, 5L)
         TranscriptionInFlight.claim(newName)
 
-        assertEquals(ForgottenRecordings.AttachResult.REFUSED, ForgottenRecordings.attach(context, record.key, newName))
+        assertEquals(ForgottenRecordings.AttachResult.REFUSED_TRANSCRIBING, ForgottenRecordings.attach(context, record.key, newName))
     }
 
     @Test
