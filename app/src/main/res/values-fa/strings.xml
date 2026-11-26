@@ -1135,10 +1135,16 @@
     <string name="settings_usb_debugging_call">تغییر نکرد: تماسی در جریان است. پس از پایان تماس دوباره تلاش کنید.</string>
     <string name="settings_usb_debugging_unknown">تغییر تأیید نشد. اشکال‌زدایی USB را در گزینه‌های توسعه‌دهنده بررسی کنید.</string>
     <string name="unstar_title">ستاره این ضبط برداشته شود؟</string>
-    <string name="unstar_body_last_copy">پاک‌سازی روزانهٔ بعدی (حدود %1$s) این ضبط را برای همیشه حذف می‌کند، چون از مدت نگهداری یا سقف حجم شما گذشته است. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
-    <string name="unstar_body_device_copy">پاک‌سازی روزانهٔ بعدی (حدود %1$s) این ضبط را از این تلفن برمی‌دارد، چون از مدت نگهداری روی تلفن یا سقف حجم شما گذشته است. نسخهٔ Google Drive می‌ماند. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
-    <string name="unstar_body_drive_copy">پاک‌سازی روزانهٔ بعدی (حدود %1$s) نسخهٔ این ضبط را از Google Drive برمی‌دارد، چون از مدت نگهداری در Drive گذشته است. نسخهٔ روی این تلفن می‌ماند. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
     <string name="unstar_body_unknown">CallVault نتوانست بررسی کند که پاک‌سازی خودکار این ضبط را حذف می‌کند یا نه. اگر حذف کند، در پاک‌سازی روزانهٔ بعدی (حدود %1$s) حذف می‌شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
+    <string name="unstar_body_ask">پاک‌سازی خودکار روشن است. سن این تماس به روز: %1$d. از تنظیمات پاک‌سازی شما (%2$s) گذشته است، پس پس از برداشتن ستاره، پاک‌سازی بعدی (حدود %3$s) می‌تواند آن را %4$s حذف کند. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
+    <string name="unstar_past_device">مدت نگهداری روی تلفن به روز: %1$d</string>
+    <string name="unstar_past_drive">مدت نگهداری در Drive به روز: %1$d</string>
+    <string name="unstar_past_cap">سقف حجم</string>
+    <string name="unstar_join_two">%1$s و %2$s</string>
+    <string name="unstar_join_three">%1$s، %2$s و %3$s</string>
+    <string name="unstar_from_phone">از این تلفن</string>
+    <string name="unstar_from_drive">از Google Drive</string>
+    <string name="unstar_from_both">از این تلفن و از Google Drive</string>
     <string name="unstar_keep">نگه داشتن ستاره</string>
     <string name="unstar_confirm">برداشتن ستاره</string>
 </resources>

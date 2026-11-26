@@ -1048,10 +1048,16 @@
     <string name="settings_usb_debugging_call">Не изменено: идёт звонок. Повторите после звонка.</string>
     <string name="settings_usb_debugging_unknown">Не удалось подтвердить изменение. Проверьте отладку по USB в параметрах разработчика.</string>
     <string name="unstar_title">Снять звёздочку с этой записи?</string>
-    <string name="unstar_body_last_copy">Ближайшая ежедневная очистка (около %1$s) безвозвратно удалит эту запись, так как она старше срока хранения или превышает лимит размера. Записи со звёздочкой никогда не удаляются.</string>
-    <string name="unstar_body_device_copy">Ближайшая ежедневная очистка (около %1$s) удалит эту запись с этого телефона, так как она старше срока хранения на телефоне или превышает лимит размера. Копия в Google Drive останется. Записи со звёздочкой никогда не удаляются.</string>
-    <string name="unstar_body_drive_copy">Ближайшая ежедневная очистка (около %1$s) удалит копию этой записи из Google Drive, так как она старше срока хранения в Drive. Копия на этом телефоне останется. Записи со звёздочкой никогда не удаляются.</string>
     <string name="unstar_body_unknown">CallVault не смог проверить, удалит ли автоочистка эту запись. Если удалит, это произойдёт при ближайшей ежедневной очистке (около %1$s). Записи со звёздочкой никогда не удаляются.</string>
+    <string name="unstar_body_ask">Автоочистка включена. Возраст этого звонка в днях: %1$d. Он выходит за ваши настройки очистки (%2$s), поэтому после снятия звёздочки ближайшая очистка (около %3$s) может удалить его %4$s. Записи со звёздочкой никогда не удаляются.</string>
+    <string name="unstar_past_device">срок хранения на телефоне в днях: %1$d</string>
+    <string name="unstar_past_drive">срок хранения на Drive в днях: %1$d</string>
+    <string name="unstar_past_cap">лимит размера</string>
+    <string name="unstar_join_two">%1$s и %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s и %3$s</string>
+    <string name="unstar_from_phone">с этого телефона</string>
+    <string name="unstar_from_drive">из Google Drive</string>
+    <string name="unstar_from_both">с этого телефона и из Google Drive</string>
     <string name="unstar_keep">Оставить звёздочку</string>
     <string name="unstar_confirm">Снять звёздочку</string>
 </resources>

@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import com.baba.callvault.R
 import com.baba.callvault.system.storage.UnstarGuard
 import com.baba.callvault.system.storage.UnstarRisk
+import com.baba.callvault.system.storage.UnstarWording
 import java.util.Calendar
 
 /**
@@ -33,11 +34,29 @@ fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit)
     val time = android.text.format.DateFormat.getTimeFormat(context).format(
         Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, ask.hour); set(Calendar.MINUTE, ask.minute) }.time,
     )
-    val body = when (ask.verdict) {
-        UnstarRisk.Verdict.WOULD_DELETE_LAST_COPY -> R.string.unstar_body_last_copy
-        UnstarRisk.Verdict.WOULD_REMOVE_DEVICE_COPY -> R.string.unstar_body_device_copy
-        UnstarRisk.Verdict.WOULD_REMOVE_DRIVE_COPY -> R.string.unstar_body_drive_copy
-        else -> R.string.unstar_body_unknown
+    val body = if (ask.verdict.kind == UnstarRisk.Kind.UNKNOWN) {
+        stringResource(R.string.unstar_body_unknown, time)
+    } else {
+        val parts = UnstarWording.of(ask.verdict)
+        // Each constraint is its own string and the joiners are per-locale patterns, so word order stays correct.
+        val items = listOfNotNull(
+            parts.device.takeIf { it > 0 }?.let { stringResource(R.string.unstar_past_device, it) },
+            parts.drive.takeIf { it > 0 }?.let { stringResource(R.string.unstar_past_drive, it) },
+            if (parts.cap) stringResource(R.string.unstar_past_cap) else null,
+        )
+        val past = when (items.size) {
+            1 -> items[0]
+            2 -> stringResource(R.string.unstar_join_two, items[0], items[1])
+            else -> stringResource(R.string.unstar_join_three, items[0], items[1], items[2])
+        }
+        val from = stringResource(
+            when (parts.where) {
+                UnstarWording.Where.PHONE -> R.string.unstar_from_phone
+                UnstarWording.Where.DRIVE -> R.string.unstar_from_drive
+                UnstarWording.Where.BOTH -> R.string.unstar_from_both
+            },
+        )
+        stringResource(R.string.unstar_body_ask, parts.ageDays, past, time, from)
     }
     AlertDialog(
         onDismissRequest = onKeep,
@@ -46,7 +65,7 @@ fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Which recording, as the list shows it (contact or number, date).
                 Text(ask.label, style = MaterialTheme.typography.titleSmall)
-                Text(stringResource(body, time))
+                Text(body)
             }
         },
         confirmButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.unstar_keep)) } },

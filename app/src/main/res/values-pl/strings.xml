@@ -1048,10 +1048,16 @@
     <string name="settings_usb_debugging_call">Bez zmian: trwa rozmowa. Spróbuj ponownie po rozmowie.</string>
     <string name="settings_usb_debugging_unknown">Nie udało się potwierdzić zmiany. Sprawdź debugowanie USB w opcjach programisty.</string>
     <string name="unstar_title">Usunąć gwiazdkę z tego nagrania?</string>
-    <string name="unstar_body_last_copy">Następne codzienne czyszczenie (około %1$s) trwale usunie to nagranie, ponieważ przekracza okres przechowywania lub limit rozmiaru. Nagrania z gwiazdką nigdy nie są usuwane.</string>
-    <string name="unstar_body_device_copy">Następne codzienne czyszczenie (około %1$s) usunie to nagranie z tego telefonu, ponieważ przekracza okres przechowywania na telefonie lub limit rozmiaru. Kopia w Google Drive pozostanie. Nagrania z gwiazdką nigdy nie są usuwane.</string>
-    <string name="unstar_body_drive_copy">Następne codzienne czyszczenie (około %1$s) usunie kopię tego nagrania z Google Drive, ponieważ przekracza okres przechowywania na Drive. Kopia na tym telefonie pozostanie. Nagrania z gwiazdką nigdy nie są usuwane.</string>
     <string name="unstar_body_unknown">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby to nagranie. Jeśli tak, zostanie usunięte przy następnym codziennym czyszczeniu (około %1$s). Nagrania z gwiazdką nigdy nie są usuwane.</string>
+    <string name="unstar_body_ask">Automatyczne czyszczenie jest włączone. Wiek tego połączenia w dniach: %1$d. Przekracza ono ustawienia czyszczenia (%2$s), więc po usunięciu gwiazdki następne czyszczenie (około %3$s) może je usunąć %4$s. Nagrania z gwiazdką nigdy nie są usuwane.</string>
+    <string name="unstar_past_device">przechowywanie na telefonie w dniach: %1$d</string>
+    <string name="unstar_past_drive">przechowywanie na Drive w dniach: %1$d</string>
+    <string name="unstar_past_cap">limit rozmiaru</string>
+    <string name="unstar_join_two">%1$s i %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s i %3$s</string>
+    <string name="unstar_from_phone">z tego telefonu</string>
+    <string name="unstar_from_drive">z Google Drive</string>
+    <string name="unstar_from_both">z tego telefonu i z Google Drive</string>
     <string name="unstar_keep">Zostaw gwiazdkę</string>
     <string name="unstar_confirm">Usuń gwiazdkę</string>
 </resources>

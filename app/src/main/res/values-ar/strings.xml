@@ -1084,10 +1084,16 @@
     <string name="settings_usb_debugging_call">لم يتم التغيير: توجد مكالمة جارية. حاول مرة أخرى بعد انتهائها.</string>
     <string name="settings_usb_debugging_unknown">تعذّر تأكيد التغيير. تحقّق من تصحيح USB في خيارات المطور.</string>
     <string name="unstar_title">إلغاء تمييز هذا التسجيل بنجمة؟</string>
-    <string name="unstar_body_last_copy">سيحذف التنظيف اليومي التالي (نحو %1$s) هذا التسجيل نهائيًا لأنه تجاوز مدة الاحتفاظ أو حد الحجم. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
-    <string name="unstar_body_device_copy">سيزيل التنظيف اليومي التالي (نحو %1$s) هذا التسجيل من هذا الهاتف لأنه تجاوز مدة الاحتفاظ على الهاتف أو حد الحجم. تبقى النسخة في Google Drive. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
-    <string name="unstar_body_drive_copy">سيزيل التنظيف اليومي التالي (نحو %1$s) نسخة هذا التسجيل من Google Drive لأنها تجاوزت مدة الاحتفاظ في Drive. تبقى النسخة على هذا الهاتف. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
     <string name="unstar_body_unknown">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف هذا التسجيل. إذا كان سيحذفه، فسيُحذف عند التنظيف اليومي التالي (نحو %1$s). التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
+    <string name="unstar_body_ask">التنظيف التلقائي مفعّل. عمر هذه المكالمة بالأيام: %1$d. تجاوزت إعدادات التنظيف لديك (%2$s)، لذا بعد إزالة النجمة يمكن للتنظيف التالي (نحو %3$s) أن يحذفها %4$s. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
+    <string name="unstar_past_device">مدة الاحتفاظ على الهاتف بالأيام: %1$d</string>
+    <string name="unstar_past_drive">مدة الاحتفاظ في Drive بالأيام: %1$d</string>
+    <string name="unstar_past_cap">حد الحجم</string>
+    <string name="unstar_join_two">%1$s و%2$s</string>
+    <string name="unstar_join_three">%1$s و%2$s و%3$s</string>
+    <string name="unstar_from_phone">من هذا الهاتف</string>
+    <string name="unstar_from_drive">من Google Drive</string>
+    <string name="unstar_from_both">من هذا الهاتف ومن Google Drive</string>
     <string name="unstar_keep">إبقاء النجمة</string>
     <string name="unstar_confirm">إزالة النجمة</string>
 </resources>

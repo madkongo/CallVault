@@ -132,7 +132,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -3637,11 +3636,9 @@ private fun EmptyRecordings() {
  */
 @Composable
 private fun RowStarButton(isFavourite: Boolean, gold: Color, onToggle: () -> Unit) {
-    val busy = UnstarGuard.checkingCount.collectAsStateWithLifecycle().value > 0
     // Design L: the star is the top-right control of the card, a full-height 44dp button now that
     // the details line no longer has to stay one line tall. Gold when starred.
-    // Disabled and dimmed while an unstar check runs, so a tap never looks dead (BabApps #426).
-    IconButton(onClick = onToggle, enabled = !busy, modifier = Modifier.roundOutlined().alpha(if (busy) 0.5f else 1f)) {
+    IconButton(onClick = onToggle, modifier = Modifier.roundOutlined()) {
         Icon(
             imageVector = if (isFavourite) Icons.Filled.Star else Icons.Filled.StarBorder,
             contentDescription = stringResource(

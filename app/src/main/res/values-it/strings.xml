@@ -1043,10 +1043,16 @@
     <string name="settings_usb_debugging_call">Non modificato: è in corso una chiamata. Riprova dopo la chiamata.</string>
     <string name="settings_usb_debugging_unknown">Non è stato possibile confermare la modifica. Controlla il debug USB nelle opzioni sviluppatore.</string>
     <string name="unstar_title">Togliere la stella a questa registrazione?</string>
-    <string name="unstar_body_last_copy">La prossima pulizia giornaliera (verso le %1$s) eliminerà definitivamente questa registrazione, perché supera il periodo di conservazione o il limite di dimensione. Le registrazioni con la stella non vengono mai eliminate.</string>
-    <string name="unstar_body_device_copy">La prossima pulizia giornaliera (verso le %1$s) rimuoverà questa registrazione da questo telefono, perché supera il periodo di conservazione sul telefono o il limite di dimensione. La copia su Google Drive resta. Le registrazioni con la stella non vengono mai eliminate.</string>
-    <string name="unstar_body_drive_copy">La prossima pulizia giornaliera (verso le %1$s) rimuoverà la copia di questa registrazione da Google Drive, perché supera il periodo di conservazione su Drive. La copia su questo telefono resta. Le registrazioni con la stella non vengono mai eliminate.</string>
     <string name="unstar_body_unknown">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe questa registrazione. In tal caso verrebbe eliminata alla prossima pulizia giornaliera (verso le %1$s). Le registrazioni con la stella non vengono mai eliminate.</string>
+    <string name="unstar_body_ask">La pulizia automatica è attiva. Età di questa chiamata in giorni: %1$d. Supera le tue impostazioni di pulizia (%2$s), quindi, tolta la stella, la prossima pulizia (verso le %3$s) può eliminarla %4$s. Le registrazioni con la stella non vengono mai eliminate.</string>
+    <string name="unstar_past_device">conservazione sul telefono in giorni: %1$d</string>
+    <string name="unstar_past_drive">conservazione su Drive in giorni: %1$d</string>
+    <string name="unstar_past_cap">limite di dimensione</string>
+    <string name="unstar_join_two">%1$s e %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s e %3$s</string>
+    <string name="unstar_from_phone">da questo telefono</string>
+    <string name="unstar_from_drive">da Google Drive</string>
+    <string name="unstar_from_both">da questo telefono e da Google Drive</string>
     <string name="unstar_keep">Mantieni la stella</string>
     <string name="unstar_confirm">Togli la stella</string>
 </resources>

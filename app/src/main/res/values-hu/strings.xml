@@ -1042,10 +1042,16 @@
     <string name="settings_usb_debugging_call">Nem változott: hívás van folyamatban. Próbálja újra a hívás után.</string>
     <string name="settings_usb_debugging_unknown">A változtatást nem sikerült megerősíteni. Ellenőrizze az USB-hibakeresést a fejlesztői beállításokban.</string>
     <string name="unstar_title">Eltávolítja a csillagot erről a felvételről?</string>
-    <string name="unstar_body_last_copy">A következő napi tisztítás (kb. %1$s) véglegesen törli ezt a felvételt, mert túllépte a megőrzési időt vagy a méretkorlátot. A csillagozott felvételeket soha nem törli.</string>
-    <string name="unstar_body_device_copy">A következő napi tisztítás (kb. %1$s) eltávolítja ezt a felvételt erről a telefonról, mert túllépte a telefonon beállított megőrzési időt vagy a méretkorlátot. A Google Drive-ban lévő másolat megmarad. A csillagozott felvételeket soha nem törli.</string>
-    <string name="unstar_body_drive_copy">A következő napi tisztítás (kb. %1$s) eltávolítja a felvétel másolatát a Google Drive-ból, mert túllépte a Drive megőrzési idejét. A telefonon lévő másolat megmarad. A csillagozott felvételeket soha nem törli.</string>
     <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott felvételeket soha nem törli.</string>
+    <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. A hívás kora napokban: %1$d. Túllépi a tisztítási beállításait (%2$s), ezért a csillag eltávolítása után a következő tisztítás (kb. %3$s) törölheti %4$s. A csillagozott felvételeket soha nem törli.</string>
+    <string name="unstar_past_device">megőrzés a telefonon napokban: %1$d</string>
+    <string name="unstar_past_drive">megőrzés a Drive-on napokban: %1$d</string>
+    <string name="unstar_past_cap">méretkorlát</string>
+    <string name="unstar_join_two">%1$s és %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s és %3$s</string>
+    <string name="unstar_from_phone">erről a telefonról</string>
+    <string name="unstar_from_drive">a Google Drive-ról</string>
+    <string name="unstar_from_both">erről a telefonról és a Google Drive-ról</string>
     <string name="unstar_keep">Csillag megtartása</string>
     <string name="unstar_confirm">Csillag eltávolítása</string>
 </resources>

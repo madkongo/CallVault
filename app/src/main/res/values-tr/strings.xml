@@ -1138,10 +1138,16 @@
     <string name="settings_usb_debugging_call">Değiştirilmedi: bir arama sürüyor. Arama bittikten sonra tekrar deneyin.</string>
     <string name="settings_usb_debugging_unknown">Değişiklik doğrulanamadı. Geliştirici seçeneklerinde USB hata ayıklamayı kontrol edin.</string>
     <string name="unstar_title">Bu kayıttaki yıldız kaldırılsın mı?</string>
-    <string name="unstar_body_last_copy">Bir sonraki günlük temizlik (yaklaşık %1$s) bu kaydı kalıcı olarak silecek, çünkü saklama sürenizi veya boyut sınırınızı aşıyor. Yıldızlı kayıtlar asla silinmez.</string>
-    <string name="unstar_body_device_copy">Bir sonraki günlük temizlik (yaklaşık %1$s) bu kaydı bu telefondan kaldıracak, çünkü telefon saklama sürenizi veya boyut sınırınızı aşıyor. Google Drive\'daki kopya kalır. Yıldızlı kayıtlar asla silinmez.</string>
-    <string name="unstar_body_drive_copy">Bir sonraki günlük temizlik (yaklaşık %1$s) bu kaydın kopyasını Google Drive\'dan kaldıracak, çünkü Drive saklama sürenizi aşıyor. Bu telefondaki kopya kalır. Yıldızlı kayıtlar asla silinmez.</string>
     <string name="unstar_body_unknown">CallVault, otomatik temizliğin bu kaydı silip silmeyeceğini denetleyemedi. Silecekse bir sonraki günlük temizlikte (yaklaşık %1$s) silinir. Yıldızlı kayıtlar asla silinmez.</string>
+    <string name="unstar_body_ask">Otomatik temizlik açık. Bu aramanın yaşı (gün): %1$d. Temizlik ayarlarınızı (%2$s) aşıyor; yıldız kaldırılırsa sonraki temizlik (yaklaşık %3$s) onu %4$s silebilir. Yıldızlı kayıtlar asla silinmez.</string>
+    <string name="unstar_past_device">telefonda saklama süresi (gün): %1$d</string>
+    <string name="unstar_past_drive">Drive\'da saklama süresi (gün): %1$d</string>
+    <string name="unstar_past_cap">boyut sınırı</string>
+    <string name="unstar_join_two">%1$s ve %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s ve %3$s</string>
+    <string name="unstar_from_phone">bu telefondan</string>
+    <string name="unstar_from_drive">Google Drive\'dan</string>
+    <string name="unstar_from_both">bu telefondan ve Google Drive\'dan</string>
     <string name="unstar_keep">Yıldızı koru</string>
     <string name="unstar_confirm">Yıldızı kaldır</string>
 </resources>

@@ -1061,10 +1061,16 @@
     <string name="settings_usb_debugging_call">পরিবর্তন হয়নি: একটি কল চলছে। কল শেষ হলে আবার চেষ্টা করুন।</string>
     <string name="settings_usb_debugging_unknown">পরিবর্তন নিশ্চিত করা যায়নি। ডেভেলপার অপশনে USB ডিবাগিং দেখে নিন।</string>
     <string name="unstar_title">এই রেকর্ডিং থেকে তারা সরাবেন?</string>
-    <string name="unstar_body_last_copy">পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এই রেকর্ডিংটি স্থায়ীভাবে মুছে যাবে, কারণ এটি আপনার সংরক্ষণের মেয়াদ বা আকারের সীমা ছাড়িয়ে গেছে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
-    <string name="unstar_body_device_copy">পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এই রেকর্ডিংটি এই ফোন থেকে সরানো হবে, কারণ এটি ফোনের সংরক্ষণের মেয়াদ বা আকারের সীমা ছাড়িয়ে গেছে। Google Drive-এর কপি থেকে যাবে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
-    <string name="unstar_body_drive_copy">পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এই রেকর্ডিংয়ের Google Drive কপি সরানো হবে, কারণ এটি Drive-এর সংরক্ষণের মেয়াদ ছাড়িয়ে গেছে। এই ফোনের কপি থেকে যাবে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
     <string name="unstar_body_unknown">স্বয়ংক্রিয় ক্লিন-আপ এই রেকর্ডিং মুছবে কি না, CallVault তা যাচাই করতে পারেনি। মুছলে পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এটি মুছে যাবে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
+    <string name="unstar_body_ask">স্বয়ংক্রিয় ক্লিন-আপ চালু আছে। এই কলের বয়স (দিনে): %1$d। এটি আপনার ক্লিন-আপ সেটিংস (%2$s) ছাড়িয়ে গেছে, তাই তারা সরালে পরবর্তী ক্লিন-আপ (প্রায় %3$s) এটি %4$s মুছে দিতে পারে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
+    <string name="unstar_past_device">ফোনের সংরক্ষণ মেয়াদ (দিনে): %1$d</string>
+    <string name="unstar_past_drive">Drive-এর সংরক্ষণ মেয়াদ (দিনে): %1$d</string>
+    <string name="unstar_past_cap">আকারের সীমা</string>
+    <string name="unstar_join_two">%1$s এবং %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s এবং %3$s</string>
+    <string name="unstar_from_phone">এই ফোন থেকে</string>
+    <string name="unstar_from_drive">Google Drive থেকে</string>
+    <string name="unstar_from_both">এই ফোন এবং Google Drive থেকে</string>
     <string name="unstar_keep">তারা রাখুন</string>
     <string name="unstar_confirm">তারা সরান</string>
 </resources>

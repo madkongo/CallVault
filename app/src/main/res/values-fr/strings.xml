@@ -1043,10 +1043,16 @@
     <string name="settings_usb_debugging_call">Rien n\'a changé : un appel est en cours. Réessayez après l\'appel.</string>
     <string name="settings_usb_debugging_unknown">Le changement n\'a pas pu être confirmé. Vérifiez le débogage USB dans les options pour les développeurs.</string>
     <string name="unstar_title">Retirer l’étoile de cet enregistrement ?</string>
-    <string name="unstar_body_last_copy">Le prochain nettoyage quotidien (vers %1$s) supprimera définitivement cet enregistrement, car il dépasse votre durée de conservation ou votre limite de taille. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
-    <string name="unstar_body_device_copy">Le prochain nettoyage quotidien (vers %1$s) retirera cet enregistrement de ce téléphone, car il dépasse votre durée de conservation sur le téléphone ou votre limite de taille. La copie dans Google Drive est conservée. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
-    <string name="unstar_body_drive_copy">Le prochain nettoyage quotidien (vers %1$s) retirera la copie de cet enregistrement de Google Drive, car elle dépasse votre durée de conservation sur Drive. La copie sur ce téléphone est conservée. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
     <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <string name="unstar_body_ask">Le nettoyage automatique est activé. Ancienneté de cet appel en jours : %1$d. Elle dépasse vos réglages de nettoyage (%2$s) ; une fois l’étoile retirée, le prochain nettoyage (vers %3$s) peut le supprimer %4$s. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <string name="unstar_past_device">durée de conservation sur le téléphone en jours : %1$d</string>
+    <string name="unstar_past_drive">durée de conservation sur Drive en jours : %1$d</string>
+    <string name="unstar_past_cap">limite de taille</string>
+    <string name="unstar_join_two">%1$s et %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s et %3$s</string>
+    <string name="unstar_from_phone">de ce téléphone</string>
+    <string name="unstar_from_drive">de Google Drive</string>
+    <string name="unstar_from_both">de ce téléphone et de Google Drive</string>
     <string name="unstar_keep">Garder l’étoile</string>
     <string name="unstar_confirm">Retirer l’étoile</string>
 </resources>

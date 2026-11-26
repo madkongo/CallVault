@@ -1029,10 +1029,16 @@
     <string name="settings_usb_debugging_call">未變更：通話進行中。請於通話結束後再試。</string>
     <string name="settings_usb_debugging_unknown">無法確認變更。請在開發人員選項中檢查 USB 偵錯。</string>
     <string name="unstar_title">要取消這則錄音的星號嗎？</string>
-    <string name="unstar_body_last_copy">下一次每日清理（約 %1$s）將永久刪除這則錄音，因為它已超過保留期限或容量上限。加星號的錄音絕不會被刪除。</string>
-    <string name="unstar_body_device_copy">下一次每日清理（約 %1$s）將從這支手機移除這則錄音，因為它已超過手機的保留期限或容量上限。Google Drive 中的副本會保留。加星號的錄音絕不會被刪除。</string>
-    <string name="unstar_body_drive_copy">下一次每日清理（約 %1$s）將從 Google Drive 移除這則錄音的副本，因為它已超過 Drive 的保留期限。這支手機上的副本會保留。加星號的錄音絕不會被刪除。</string>
     <string name="unstar_body_unknown">CallVault 無法確認自動清理是否會刪除這則錄音。若會，它將在下一次每日清理（約 %1$s）時被刪除。加星號的錄音絕不會被刪除。</string>
+    <string name="unstar_body_ask">自動清理已開啟。這通通話的天數：%1$d。它已超出您的清理設定（%2$s），因此取消星號後，下一次清理（約 %3$s）可能會將它%4$s刪除。加星號的錄音絕不會被刪除。</string>
+    <string name="unstar_past_device">手機保留天數：%1$d</string>
+    <string name="unstar_past_drive">Drive 保留天數：%1$d</string>
+    <string name="unstar_past_cap">容量上限</string>
+    <string name="unstar_join_two">%1$s和%2$s</string>
+    <string name="unstar_join_three">%1$s、%2$s和%3$s</string>
+    <string name="unstar_from_phone">從這支手機</string>
+    <string name="unstar_from_drive">從 Google Drive</string>
+    <string name="unstar_from_both">從這支手機和 Google Drive</string>
     <string name="unstar_keep">保留星號</string>
     <string name="unstar_confirm">取消星號</string>
 </resources>

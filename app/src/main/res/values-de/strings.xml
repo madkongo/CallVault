@@ -1042,10 +1042,16 @@
     <string name="settings_usb_debugging_call">Nicht geändert: Ein Anruf läuft. Versuchen Sie es danach erneut.</string>
     <string name="settings_usb_debugging_unknown">Die Änderung konnte nicht bestätigt werden. Prüfen Sie das USB-Debugging in den Entwickleroptionen.</string>
     <string name="unstar_title">Stern dieser Aufnahme entfernen?</string>
-    <string name="unstar_body_last_copy">Die nächste tägliche Bereinigung (etwa %1$s) löscht diese Aufnahme endgültig, weil sie über Ihrer Aufbewahrungsdauer oder Ihrem Größenlimit liegt. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
-    <string name="unstar_body_device_copy">Die nächste tägliche Bereinigung (etwa %1$s) entfernt diese Aufnahme von diesem Telefon, weil sie über der Aufbewahrungsdauer für das Telefon oder Ihrem Größenlimit liegt. Die Kopie in Google Drive bleibt erhalten. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
-    <string name="unstar_body_drive_copy">Die nächste tägliche Bereinigung (etwa %1$s) entfernt die Kopie dieser Aufnahme aus Google Drive, weil sie über Ihrer Aufbewahrungsdauer für Drive liegt. Die Kopie auf diesem Telefon bleibt erhalten. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
     <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <string name="unstar_body_ask">Die automatische Bereinigung ist aktiv. Alter dieses Anrufs in Tagen: %1$d. Er liegt über Ihren Bereinigungseinstellungen (%2$s); nach dem Entfernen des Sterns kann die nächste Bereinigung (etwa %3$s) ihn %4$s löschen. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <string name="unstar_past_device">Aufbewahrung auf dem Telefon in Tagen: %1$d</string>
+    <string name="unstar_past_drive">Aufbewahrung in Drive in Tagen: %1$d</string>
+    <string name="unstar_past_cap">Größenlimit</string>
+    <string name="unstar_join_two">%1$s und %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s und %3$s</string>
+    <string name="unstar_from_phone">von diesem Telefon</string>
+    <string name="unstar_from_drive">aus Google Drive</string>
+    <string name="unstar_from_both">von diesem Telefon und aus Google Drive</string>
     <string name="unstar_keep">Stern behalten</string>
     <string name="unstar_confirm">Stern entfernen</string>
 </resources>
