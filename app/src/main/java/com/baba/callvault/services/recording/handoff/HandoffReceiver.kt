@@ -713,7 +713,17 @@ object HandoffReceiver {
         // The codec and the muxer are opened HERE, on this thread, before the capture is called live (N2-006, #266). A refusal
         // closes both pipe ends and returns false: the engine then records the call through the recorder, and the native drain
         // never starts staging audio for a reader that does not exist.
-        val opened = runCatching { enc.prepare() }
+        val bound = prepareBoundMsForTest ?: PREPARE_BOUND_MS
+        val answer = com.baba.callvault.integrations.adb.BoundedCall.run("cv-handoff-prepare", bound) { enc.prepare(); true }
+        val opened: Result<Boolean> = when (answer) {
+            is com.baba.callvault.integrations.adb.BoundedResult.Done -> Result.success(true)
+            is com.baba.callvault.integrations.adb.BoundedResult.Threw -> Result.failure(answer.error)
+            else -> {
+                // TimedOut or Busy (an earlier open still hung): a refusal. The late open releases what it opens itself.
+                enc.abandon()
+                Result.failure(java.util.concurrent.TimeoutException("the encoder open took more than $bound ms"))
+            }
+        }
         if (opened.isFailure) {
             val why = opened.exceptionOrNull()
             AppLogger.e(T, "handoff encoder would not open; the call records through the recorder instead: ${why?.message}", why)

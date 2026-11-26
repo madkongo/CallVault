@@ -78,6 +78,14 @@ class HandoffEncoder(
 
     private val faults = DebugFaults.current()
 
+    companion object {
+        /** Test hook: whether the last encoder was abandoned. */
+        @Volatile internal var lastAbandonedForTest: Boolean = false
+        private const val TAG = "CV:HandoffEnc"
+        private const val READ_CHUNK_BYTES = 4096
+        private const val MAX_INPUT_SIZE = 16_384
+    }
+
     private var enc: MediaCodec? = null
     private var mux: MediaMuxer? = null
     private var encodeChannels = StereoBitRate.MONO
@@ -87,8 +95,22 @@ class HandoffEncoder(
      * when it cannot; then nothing it opened is left open (the caller closes [pcmIn] and the pipe's write end, and records
      * through the recorder instead). The muxer does not own [outFd], so the fallback can still write into it.
      */
+    /**
+     * Set when the receiver gave up waiting for [prepare] (round 2, M2): the late open must never become a second writer on
+     * [outFd], which the fallback capture now writes. Checked before the muxer is created and before the codec starts.
+     */
+    @Volatile private var abandoned = false
+
+    /** The receiver's bound passed: whatever [prepare] opens from now on is released by [prepare] itself. */
+    fun abandon() {
+        abandoned = true
+        lastAbandonedForTest = true
+    }
+
     fun prepare() {
         if (faults.has(DebugFaults.Fault.ENC_OPEN_THROW)) throw IllegalStateException("debug fault enc_open_throw")
+        // A codec service that hangs the open (debug only), to prove the bound.
+        if (faults.has(DebugFaults.Fault.ENC_OPEN_STALL)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.ENC_OPEN_STALL)) }
         var channels = StereoBitRate.encodeChannels(!downmixToMono, captureChannels) {
             EncoderLimits.supportsFormat(mime, sampleRate, StereoBitRate.STEREO)
         }
@@ -105,7 +127,9 @@ class HandoffEncoder(
         var muxer: MediaMuxer? = null
         var ready = false
         try {
+            if (abandoned) throw IllegalStateException("the open was given up on; not creating a muxer on a descriptor the fallback owns")
             muxer = MediaMuxer(outFd, muxerFormat)
+            if (abandoned) throw IllegalStateException("the open was given up on; not starting the codec")
             codec.start()
             ready = true
         } finally {
@@ -224,9 +248,4 @@ class HandoffEncoder(
         return n
     }
 
-    companion object {
-        private const val TAG = "CV:HandoffEnc"
-        private const val READ_CHUNK_BYTES = 4096
-        private const val MAX_INPUT_SIZE = 16_384
-    }
 }

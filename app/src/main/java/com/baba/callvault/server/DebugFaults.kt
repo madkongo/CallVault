@@ -31,6 +31,7 @@ object DebugFaults {
         ENC_FEED_STALL("enc_feed_stall"),
         DRAIN_ABANDON("drain_abandon"),
         ATTR_A12_FALLBACK("attr_a12_fallback"),
+        ENC_OPEN_STALL("enc_open_stall"),
     }
 
     data class Set(val faults: Map<Fault, Long?>) {
