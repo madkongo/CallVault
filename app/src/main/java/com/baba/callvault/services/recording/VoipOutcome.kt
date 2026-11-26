@@ -39,8 +39,10 @@ object VoipOutcome {
         FILE_NOT_CREATED(Kind.NOT_STARTED, "the output file could not be created"),
         RECORDER_REFUSED(Kind.NOT_STARTED, "the recorder refused the app-call capture"),
         ENDED_DURING_START_CHECK(Kind.NOT_STARTED, "the call ended while its start waited for the leftover-session check"),
+        ENDED_BEFORE_START(Kind.NOT_STARTED, "the call ended while its start was being decided (identity read off the main thread)"),
 
         // Started, then deliberately not kept.
+        IGNORED_AT_START(Kind.DISCARDED, "the caller, read right after the capture opened, is on the ignore list"),
         IGNORED_LATE(Kind.DISCARDED, "the caller, found during the call, is on the ignore list"),
         APP_SWITCHED_OFF_LATE(Kind.DISCARDED, "the app, found during the call, is switched off for recording"),
         NEVER_CONNECTED(Kind.DISCARDED, "the call never connected (ring-time mode dip, no call-voice player)"),
@@ -62,7 +64,17 @@ object VoipOutcome {
      * The always-on line. [recordedMs] and [sizeBytes] are null when unknown, never guessed. Both carry their unit:
      * the report's redaction hides a bare run of seven or more digits as a phone number.
      */
-    fun line(reason: Reason, recordedMs: Long?, sizeBytes: Long?): String =
+    fun line(reason: Reason, recordedMs: Long?, sizeBytes: Long?, app: String? = null): String =
         "app call outcome: ${reason.kind.word} (${reason.name.lowercase()}: ${reason.why}) " +
-            "recorded=${recordedMs?.let { "$it ms" } ?: "?"} size=${sizeBytes?.let { "$it bytes" } ?: "?"}"
+            "recorded=${recordedMs?.let { "$it ms" } ?: "?"} size=${sizeBytes?.let { "$it bytes" } ?: "?"}" +
+            if (reason in NAMES_APP) " app=${app ?: "?"}" else ""
+
+    /**
+     * The outcomes that name the app's package (G03-A, BabApps #433 comment 1): "Teams vs Devyce" must be readable without
+     * debug logging (#450). A package name is not personal data; never a caller.
+     */
+    private val NAMES_APP = setOf(
+        Reason.APP_SWITCHED_OFF, Reason.APP_SWITCHED_OFF_LATE, Reason.CALLER_IGNORED, Reason.IGNORED_AT_START,
+        Reason.SAVED, Reason.SAVED_UNCHECKED,
+    )
 }
