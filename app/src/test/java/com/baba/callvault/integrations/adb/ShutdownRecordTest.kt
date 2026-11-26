@@ -263,7 +263,7 @@ class ShutdownRecordTest {
         AppPreferences(app).setWirelessDebuggingTurnedOffByUser(true)
         newProcessBaseline()
         assertFalse(events(), events().contains("BOOT_RESET_HEARTBEAT"))
-        assertTrue("the branch was reached and decided against it: $events", events().contains("ASKED_GAP"))
+        assertTrue("the branch was reached and decided against it: ${events()}", events().contains("ASKED_GAP"))
         assertEquals(UserWdWish.WANTS_OFF, WdLedger.of(app).wish)
     }
 
@@ -274,7 +274,7 @@ class ShutdownRecordTest {
         WirelessDebuggingReading.recordOff(app, nonUser = false) // an unexplained off the observer saw in this boot
         newProcessBaseline()
         assertFalse(events(), events().contains("BOOT_RESET_HEARTBEAT"))
-        assertTrue("the branch was reached and decided against it: $events", events().contains("ASKED_GAP"))
+        assertTrue("the branch was reached and decided against it: ${events()}", events().contains("ASKED_GAP"))
         assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
     }
 
