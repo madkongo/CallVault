@@ -41,16 +41,39 @@ class PageSearchTest {
     }
 
     @Test
-    fun `digits typed in another script are searched as plain separate expressions, typed form first`() {
+    fun `digits typed in another script are searched as plain separate expressions, ASCII first then the scripts`() {
         assertEquals(
-            listOf("\"\u06F0\u06F5\u06F4\"", "\"054\"", "\"\u0660\u0665\u0664\""),
+            listOf("\"054\"", "\"\u0660\u0665\u0664\"", "\"\u06F0\u06F5\u06F4\""),
             PageSearch.matchExpressions("\u06F0\u06F5\u06F4", prefixLast = false),
         )
         assertEquals(
-            listOf("\u0660\u0665\u0664*", "054*", "\u06F0\u06F5\u06F4*"),
+            listOf("054*", "\u0660\u0665\u0664*", "\u06F0\u06F5\u06F4*"),
             PageSearch.matchExpressions("\u0660\u0665\u0664", prefixLast = true),
         )
-        assertEquals(listOf("\"054\""), PageSearch.matchExpressions("054", prefixLast = false).take(1))
+        assertEquals("\"054\"", PageSearch.matchExpressions("054", prefixLast = false).first())
+    }
+
+    @Test
+    fun `under the cap the typed script is kept with ASCII, whichever script it was`() {
+        val persian = "\u06F0\u06F5\u06F4"
+        val arabic = "\u0660\u0665\u0664"
+        // Three digit words would be 27 combinations: cut to 2 forms each (8), ASCII and what was typed.
+        val typedPersian = PageSearch.matchExpressions("$persian $persian $persian", prefixLast = false)
+        assertEquals(8, typedPersian.size)
+        assertTrue(typedPersian.contains("\"$persian\" \"$persian\" \"$persian\""))
+        assertTrue(typedPersian.contains("\"054\" \"054\" \"054\""))
+        assertTrue(typedPersian.none { it.contains(arabic) })
+        val typedArabic = PageSearch.matchExpressions("$arabic $arabic $arabic", prefixLast = false)
+        assertTrue(typedArabic.contains("\"$arabic\" \"$arabic\" \"$arabic\""))
+        assertTrue(typedArabic.contains("\"054\" \"054\" \"054\""))
+        assertTrue(typedArabic.none { it.contains(persian) })
+    }
+
+    @Test
+    fun `at the last cut only the typed script is searched, never a script the user did not type`() {
+        val persian = "\u06F0\u06F5\u06F4"
+        val six = PageSearch.matchExpressions((1..6).joinToString(" ") { persian }, prefixLast = false)
+        assertEquals(listOf((1..6).joinToString(" ") { "\"$persian\"" }), six)
     }
 
     @Test
