@@ -88,6 +88,7 @@ class FolderPausedCardViewModel(application: Application) : AndroidViewModel(app
 
     private suspend fun afterChange() {
         val app = getApplication<Application>()
+        com.baba.callvault.system.storage.SyncScheduler.apply(app) // as Settings does after a Drive folder change
         FolderHealth.refresh(app) // drops the old folder's state and withdraws the notice at once
         UserSidecarBackfill.scheduleNow(app) // re-checks the queue now: clean-up resumes on its own
         AppLogger.i("CV:FolderPaused", "A paused folder was reconnected or removed")

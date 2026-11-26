@@ -421,6 +421,7 @@ android {
                 // A test JVM that runs out of heap must die at once with a dump, not spin at 100% CPU in the garbage collector until the
                 // timeout (BabApps #431 round 4). Whether heap exhaustion caused the earlier hangs is UNPROVEN; this makes the next one show.
                 it.maxHeapSize = "1536m"
+                it.doFirst { layout.buildDirectory.dir("test-heapdumps").get().asFile.mkdirs() } // the JVM does not create the dump directory
                 it.jvmArgs(
                     "-XX:+HeapDumpOnOutOfMemoryError",
                     "-XX:HeapDumpPath=${layout.buildDirectory.get().asFile}/test-heapdumps",

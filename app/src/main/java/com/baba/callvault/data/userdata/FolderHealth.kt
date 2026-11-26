@@ -10,7 +10,7 @@ package com.baba.callvault.data.userdata
 
 import android.content.Context
 import android.net.Uri
-import androidx.documentfile.provider.DocumentFile
+import android.provider.DocumentsContract
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.transcripts.db.FolderHealthEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
@@ -66,15 +66,29 @@ fun interface FolderProbe {
 
 /**
  * A lost grant is a tree URI missing from [android.content.ContentResolver.getPersistedUriPermissions] (that list is what survives a
- * reboot; an account that was removed takes its provider's grants with it, so it reads as a lost grant). A gone folder is
- * [DocumentFile.exists] false while the grant is present. A provider that throws, or answers null, is NOT a persistent cause.
+ * reboot; an account that was removed takes its provider's grants with it, so it reads as a lost grant). A gone folder is a FileNotFoundException or no row
+ * from the tree document while the grant is present. A provider that throws, or answers null, is NOT a persistent cause.
  */
-class SafFolderProbe(private val context: Context) : FolderProbe {
-    override fun persistentCause(folder: Uri): Boolean = runCatching {
-        val granted = context.contentResolver.persistedUriPermissions.any { it.uri == folder && it.isReadPermission }
-        if (!granted) return@runCatching true
-        DocumentFile.fromTreeUri(context, folder)?.exists() == false
-    }.getOrDefault(false)
+class SafFolderProbe(
+    private val context: Context,
+    private val grantPresent: (Uri) -> Boolean = { folder -> context.contentResolver.persistedUriPermissions.any { it.uri == folder && it.isReadPermission } },
+) : FolderProbe {
+    override fun persistentCause(folder: Uri): Boolean {
+        if (!runCatching { grantPresent(folder) }.getOrDefault(true)) return true
+        // The tree's own document is asked directly: DocumentFile.exists() turns every provider exception into "false", which would read
+        // a glitch as "gone". Only a FileNotFoundException, or an answer with no rows, means gone; anything else (any other exception,
+        // a null cursor, no answer) is a transient failure (round 5).
+        return try {
+            val doc = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
+            val cursor = context.contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
+                ?: return false
+            cursor.use { it.count == 0 }
+        } catch (e: java.io.FileNotFoundException) {
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
 }
 
 /** A folder whose unreadability holds [openCalls] queued calls' clean-up back, and is persistent. */

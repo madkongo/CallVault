@@ -29,6 +29,9 @@ object FolderPausedNotice {
     const val NOTIFICATION_ID = 4745
     const val CHANNEL_ID = "user_data_paused"
 
+    /** Its own PendingIntent request code: identity ignores extras, so sharing the Status code would make them one object (round 5). */
+    const val REQUEST_CODE = 5101
+
     /** True when a notice was posted. */
     fun post(context: Context): Boolean {
         if (!PermissionChecks.hasNotificationPermission(context)) return false
@@ -38,7 +41,7 @@ object FolderPausedNotice {
             NotificationChannel(CHANNEL_ID, localized.getString(R.string.paused_channel_name), NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) }
         )
         val open = PendingIntent.getActivity(
-            context, NotificationDestination.Status.requestCode,
+            context, REQUEST_CODE,
             Intent(context, MainActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                 .putExtra(NotificationDestination.EXTRA, NotificationDestination.Status.key),
