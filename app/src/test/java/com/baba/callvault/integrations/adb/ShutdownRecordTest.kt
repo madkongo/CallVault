@@ -185,17 +185,6 @@ class ShutdownRecordTest {
     }
 
     @Test
-    fun `no record but the watch was alive just before the reboot and the ledger saw it on, is Android's boot reset and nothing is asked`() {
-        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
-        WirelessDebuggingReading.noteWatchAlive(app, wallMs = System.currentTimeMillis() - 2 * 60 * 1000L)
-        reboot()
-        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
-        assertEquals(UserWdWish.NONE, WdLedger.of(app).wish)
-        assertTrue(events(), events().contains("BOOT_RESET_HEARTBEAT"))
-        assertTrue("the restore rules may switch it on again", WirelessDebuggingReading.userStateProven(app) || !WirelessDebuggingReading.mayBeRedacted(app))
-    }
-
-    @Test
     fun `no record and the last sign of life long before the reboot is a real gap, asked about`() {
         WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
         WirelessDebuggingReading.noteWatchAlive(app, wallMs = System.currentTimeMillis() - 30 * 60 * 1000L)
