@@ -170,6 +170,9 @@ object VoipRecordingCoordinator {
      */
     @Volatile private var discardLate: VoipOutcome.Reason? = null
 
+    /** The finish id the recorder gave this app call's capture at its start; null when it could not be read (an older recorder). */
+    @Volatile private var voipStartFinishId: Long? = null
+
     /** True while an orphan check for a start runs off the main thread; a repeat start signal waits for it. */
     @Volatile private var orphanCheckInFlight = false
 
@@ -414,6 +417,8 @@ object VoipRecordingCoordinator {
         }
 
         recording = true
+        // This capture's own finish id, said by the recorder when it accepted the start (B1-2): only that line is this call's end.
+        voipStartFinishId = RecorderFinish.startedId(runCatching { service.captureDiagnostics() }.getOrNull())
         // C32: the binder this recording started on is watched for its death (a relaunched recorder is another binder).
         startBinderWatch?.close()
         startBinderWatch = runCatching {
@@ -1253,7 +1258,8 @@ object VoipRecordingCoordinator {
         )
         // BabApps #432 round 2 (B1-1): the capture thread finishes the file after the stop returns. Nothing is published, moved,
         // deleted or ended until the recorder's finish line for this capture is final, or the 7 s bound has passed.
-        val finish = RecorderFinish.atRelease(diagnostics, expectedId = null, memo = RecorderFinish.sharedMemo, binder = recorder?.asBinder())
+        val finish = RecorderFinish.atRelease(diagnostics, expectedId = voipStartFinishId, memo = RecorderFinish.sharedMemo, binder = recorder?.asBinder())
+        voipStartFinishId = null
         val staging = saf?.stagingFile
         if (finish.waitLate && finish.id != null && recorder != null && staging != null) {
             val id = finish.id
