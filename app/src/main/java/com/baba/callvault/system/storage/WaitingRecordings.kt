@@ -95,7 +95,17 @@ object WaitingRecordings {
         val file = runCatching { File.createTempFile(PREFIX, SUFFIX, dir(context)) }
             .getOrElse { e -> CallEndLog.record(context, "$kind: could not create a waiting recording: ${CallEndLog.describe(e)}"); return null }
         runCatching {
-            WaitingNote.write(file, WaitingNote(StagingNote(folderUri?.toString() ?: "none", fileName, mimeType, System.currentTimeMillis()), null))
+            WaitingNote.write(
+                file,
+                WaitingNote(
+                    StagingNote(
+                        folderUri?.toString() ?: "none", fileName, mimeType, System.currentTimeMillis(),
+                        startedElapsedMs = com.baba.callvault.system.storage.repair.CaptureClock.elapsedMs(),
+                        bootCount = com.baba.callvault.system.storage.repair.CaptureClock.bootCount(context),
+                    ),
+                    null,
+                ),
+            )
         }.onFailure { AppLogger.w(TAG, "Could not write the note of ${file.name}: ${it.message}") }
         val fd = runCatching {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE)

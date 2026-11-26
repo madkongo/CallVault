@@ -121,12 +121,16 @@ data class WaitingNote(val note: StagingNote, val finishedAt: Long?, val extras:
      */
     data class Extras(val isVoip: Boolean, val appCallMix: Boolean, val direction: String?)
 
-    fun encode(): String = note.encode() + (finishedAt?.let { "\nfinished=$it" } ?: "") +
+    fun encode(): String = note.copy(extra = note.extra - KEYS).encode() + (finishedAt?.let { "\nfinished=$it" } ?: "") +
         (extras?.let { "\nvoip=${it.isVoip}\nmix=${it.appCallMix}" + (it.direction?.let { d -> "\ndir=$d" } ?: "") } ?: "")
 
     companion object {
+        /** This class's own keys, kept out of the staging note's extras so they are never written twice. */
+        private val KEYS = setOf("finished", "voip", "mix", "dir")
+
         fun decode(text: String): WaitingNote? {
-            val note = StagingNote.decode(text) ?: return null
+            val decoded = StagingNote.decode(text) ?: return null
+            val note = decoded.copy(extra = decoded.extra - KEYS)
             fun field(key: String) = text.lineSequence().firstOrNull { it.startsWith("$key=") }?.substringAfter('=')
             val voip = field("voip")?.toBooleanStrictOrNull()
             val extras = voip?.let { Extras(it, field("mix")?.toBooleanStrictOrNull() ?: false, field("dir")?.takeIf { d -> d.isNotBlank() }) }
@@ -136,6 +140,8 @@ data class WaitingNote(val note: StagingNote, val finishedAt: Long?, val extras:
         fun read(recording: File): WaitingNote? =
             StagingNote.fileFor(recording).takeIf { it.exists() }?.let { runCatching { decode(it.readText()) }.getOrNull() }
 
-        fun write(recording: File, note: WaitingNote) = StagingNote.fileFor(recording).writeText(note.encode())
+        /** Atomic (temp, fsync, rename); unknown keys travel in [StagingNote.extra]. Throws when the note could not be written. */
+        fun write(recording: File, note: WaitingNote) =
+            check(StagingNote.writeAtomically(StagingNote.fileFor(recording), note.encode())) { "the note could not be written" }
     }
 }
