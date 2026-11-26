@@ -81,31 +81,43 @@ object LogRedaction {
      * one is not a person (review N12). Matched as the END of the key so camelCase and snake_case keys count; the
      * key must start at a word or camelCase boundary (`initialDelayMs`, `frame_count`), so `account=`, `phoneAccount=` and `discount=` are still redacted.
      * Deliberately short: `number`, `phone`, `from`, `to`, `id` are not here, and an unknown key still redacts.
+     *
+     * Only ever used INSIDE a look-behind, so it consumes the boundary itself: the start of the text or a character that
+     * is not a letter or digit (`_` included) before a lower-case key, a lower-case letter or digit before a camelCase one.
+     * No nested look-around and no `*` or `+`: Android's ICU engine needs a look-behind with a bounded maximum length and
+     * threw at class load on the nested form (2026-11-26, a startup crash on the OP9). RegexLookBehindIcuGuardTest holds it.
      */
     private const val MEASUREMENT_KEYS =
-        "(?:(?:(?<![A-Za-z0-9])|(?<=_))(?i:ms|millis|bytes|size|elapsed|pid|uid|version|length|duration|delay|timeout|count|frames|samples)" +
-            "|(?<=[a-z0-9])(?:Ms|Millis|Bytes|Size|Elapsed|Pid|Uid|Version|Length|Duration|Delay|Timeout|Count|Frames|Samples))"
+        "(?:(?:^|[^A-Za-z0-9])(?i:ms|millis|bytes|size|elapsed|pid|uid|version|length|duration|delay|timeout|count|frames|samples)" +
+            "|[a-z0-9](?:Ms|Millis|Bytes|Size|Elapsed|Pid|Uid|Version|Length|Duration|Delay|Timeout|Count|Frames|Samples))"
 
     /**
      * Keys whose value is a plain whole number we log (`uptime=1234567890`, `ppid=4242`, `tail0=…`, `gap0=…`). The exemption is
      * narrower than for [MEASUREMENT_KEYS]: only a value with no leading 0 and no separator inside, so `ppid=0541234567` and
-     * `uptime=541-234-5678` are still hidden as numbers.
+     * `uptime=541-234-5678` are still hidden as numbers. Consumes its boundary, like [MEASUREMENT_KEYS].
      */
     private const val WHOLE_NUMBER_KEYS =
-        "(?:(?:(?<![A-Za-z0-9])|(?<=_))(?i:ppid|uptime|tail0|gap0)|(?<=[a-z0-9])(?:Ppid|Uptime))"
+        "(?:(?:^|[^A-Za-z0-9])(?i:ppid|uptime|tail0|gap0)|[a-z0-9](?:Ppid|Uptime))"
 
     /** The value after a [WHOLE_NUMBER_KEYS] key that stays unhidden: starts with 1-9, then digits, and no separator-and-digit after. */
-    private const val WHOLE_NUMBER_VALUE = "(?=[1-9][0-9]*(?![-.\\s]?[0-9]))"
+    private const val WHOLE_NUMBER_VALUE = "[1-9][0-9]*(?![-.\\s]?[0-9])"
 
     /** `…At=<epoch ms>` (`startedAt=1700000000000`): unhidden only when the value is exactly 13 digits. */
-    private const val EPOCH_MS_KEY = "(?<=[a-z0-9])At"
-    private const val EPOCH_MS_VALUE = "(?=[0-9]{13}(?![0-9]))"
+    private const val EPOCH_MS_KEY = "[a-z0-9]At"
+    private const val EPOCH_MS_VALUE = "[0-9]{13}(?![0-9])"
 
+    /*
+     * "Not (after KEY and followed by VALUE)" below is written as two zero-width tests at the same place: not after the key,
+     * or not followed by the value, `(?>(?<!KEY)|(?!VALUE))`. ICU rejects the one-piece form `(?<!KEY(?=VALUE))`: it counts
+     * the look-ahead's `*` into the look-behind's length. Atomic, so a failed match does not try the second test again after
+     * the first passed; both consume nothing, so the result is the same. Kept as literals so RegexLookBehindIcuGuardTest
+     * reads the whole rule.
+     */
     private val PHONE_REGEX = Regex(
         "(?<!\\d)" +                      // Negative Lookbehind: Don't start in the middle of another number
-            "(?<!(?:$MEASUREMENT_KEYS)[=:]\\s?)" + // ...nor right after a measurement key
-            "(?<!(?:$WHOLE_NUMBER_KEYS)[=:]\\s?$WHOLE_NUMBER_VALUE)" + // ...nor a whole number after uptime, ppid, tail0, gap0
-            "(?<!$EPOCH_MS_KEY[=:]\\s?$EPOCH_MS_VALUE)" +               // ...nor an epoch-ms value after an ...At key
+            "(?<!$MEASUREMENT_KEYS[=:]\\s?)" + // ...nor right after a measurement key
+            "(?>(?<!$WHOLE_NUMBER_KEYS[=:]\\s?)|(?!$WHOLE_NUMBER_VALUE))" + // ...nor a whole number after uptime, ppid, tail0, gap0
+            "(?>(?<!$EPOCH_MS_KEY[=:]\\s?)|(?!$EPOCH_MS_VALUE))" +           // ...nor an epoch-ms value after an ...At key
             "(?:\\+?\\d{1,3}[-.\\s]?)?" + // Optional Country Code (e.g., +1 or 33)
             "(?:\\(\\d{1,4}\\)|\\d{1,4})" + // Area code (with or without parentheses)
             "[-.\\s]?\\d{3,4}" +          // Prefix
