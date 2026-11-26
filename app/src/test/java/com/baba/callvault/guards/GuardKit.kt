@@ -182,6 +182,8 @@ object GuardKit {
         return maxOf(0, i + 1)
     }
 
+    private val CONTINUING_ENDS = listOf("?:", "&&", "||", "+", "-", "*", "/", "=", ",", ".", "?.")
+
     /** End of an expression body that starts at [eq]: the first line at bracket depth 0 whose next line is not a continuation. */
     private fun expressionEnd(m: String, eq: Int, funAt: Int): Int {
         val lineStart = m.lastIndexOf('\n', funAt) + 1
@@ -193,6 +195,9 @@ object GuardKit {
                 '(', '{', '[' -> depth++
                 ')', '}', ']' -> { depth--; if (depth < 0) return i }
                 '\n' -> if (depth == 0) {
+                    // A line that ends in an operator continues on the next one.
+                    val before = m.substring(m.lastIndexOf('\n', i - 1) + 1, i).trimEnd()
+                    if (CONTINUING_ENDS.any { before.endsWith(it) }) { i++; continue }
                     var k = i + 1
                     while (k < m.length && m[k] == ' ') k++
                     val next = m.substring(k, minOf(m.length, k + 3))
@@ -205,6 +210,25 @@ object GuardKit {
             i++
         }
         return m.length
+    }
+
+    /**
+     * A local `val name = "...template..."` in the same function, before [at], whose name appears as a bare identifier in the call
+     * arguments [maskedArgs] (strings blanked): the template is what really reaches the sink or the shell. Returns the
+     * declaration's offset and its template text.
+     */
+    fun localTemplates(cl: Cleaned, fns: List<Fn>, at: Int, maskedArgs: String): List<Pair<Int, String>> {
+        val fn = fns.filter { at in it.bodyStart..it.bodyEnd }.minByOrNull { it.bodyEnd - it.bodyStart } ?: return emptyList()
+        val before = cl.masked.substring(fn.bodyStart, at)
+        val ids = Regex("""(?<![\w.$])([A-Za-z_]\w*)(?![\w(])""").findAll(maskedArgs).map { it.groupValues[1] }.toSet()
+        return ids.mapNotNull { id ->
+            val decl = Regex("""\b(?:val|var)\s+${Regex.escape(id)}\b[^=\n]*=\s*""").findAll(before).lastOrNull() ?: return@mapNotNull null
+            val start = fn.bodyStart + decl.range.last + 1
+            if (cl.code.getOrNull(start) != '"') return@mapNotNull null
+            val end = if (cl.code.startsWith("\"\"\"", start)) cl.code.indexOf("\"\"\"", start + 3).let { if (it < 0) cl.code.length else it + 3 }
+            else cl.code.indexOf('\n', start).let { if (it < 0) cl.code.length else it }
+            start to cl.code.substring(start, end)
+        }
     }
 
     /** `{...}` blocks that follow any of [names] (`launch {`, `withTimeout(5) {`): the open-brace offsets. */
@@ -243,16 +267,31 @@ object GuardKit {
 
     private val mode: String = System.getProperty("guards.mode").orEmpty()
 
+    /** The reason a baseline-writing mode may not run, or null. A mode in CI would turn every violation into an accepted baseline. */
+    fun modeProblem(mode: String, ciEnv: String?): String? =
+        if (mode.isNotEmpty() && !ciEnv.isNullOrEmpty()) "guards.mode='$mode' is set while CI is set: the baseline-writing modes (seed, tighten) are for a developer machine only" else null
+
+    /** Seed only creates a missing baseline; an existing one is an error, since overwriting it would accept every new violation. */
+    fun seedProblem(name: String, exists: Boolean): String? =
+        if (exists) "guards.mode=seed: $name.txt already exists; delete it on purpose first, or use the tighten task" else null
+
+    init {
+        modeProblem(mode, System.getenv("CI"))?.let { error(it) }
+    }
+
     /**
      * Ratchet: [found] (path -> hit count) may not exceed the baseline file [name]; a file not in it may have none.
      * In `guards.mode=tighten` every count is rewritten down to the current count and nothing is asserted; in
-     * `guards.mode=seed` (first run of a new guard only) the file is created from what is found.
+     * `guards.mode=seed` (first run of a new guard only) a MISSING file is created from what is found, and an existing one is an
+     * error. Both modes fail when the `CI` environment variable is set.
      */
     fun ratchet(name: String, header: String, found: Map<String, List<Hit>>, advice: String) {
         val counts = found.filterValues { it.isNotEmpty() }
         val baseline = readBaseline(name)
         if (mode == "seed") {
-            writeBaseline(name, header, counts.mapValues { (k, v) -> v.size to (baseline[k]?.second ?: SEED_REASON) })
+            // Seed only CREATES a missing baseline. An existing one is never overwritten: that would accept every new violation.
+            seedProblem(name, baselineFile(name).exists())?.let { error(it) }
+            writeBaseline(name, header, counts.mapValues { (_, v) -> v.size to SEED_REASON })
             return
         }
         if (mode == "tighten") {
