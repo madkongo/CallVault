@@ -1154,4 +1154,12 @@
     <string name="unstar_from_both">z tego telefonu i z Google Drive</string>
     <string name="unstar_keep">Zostaw gwiazdkę</string>
     <string name="unstar_confirm">Usuń gwiazdkę</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Nie nagrano: nagrywanie dla %1$s jest wyłączone</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Włącz</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Pozostaw wyłączone</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Na tym telefonie CallVault nie może ustalić, do której aplikacji należy połączenie, więc połączenia w aplikacjach są nagrywane także dla aplikacji, które wyłączyłeś.</string>
 </resources>

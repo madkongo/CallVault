@@ -1176,4 +1176,12 @@
     <string name="unstar_from_both">من هذا الهاتف ومن Google Drive</string>
     <string name="unstar_keep">إبقاء النجمة</string>
     <string name="unstar_confirm">إزالة النجمة</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">لم يُسجَّل: التسجيل متوقف لتطبيق %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">تشغيل</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">إبقاؤه متوقفًا</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">على هذا الهاتف لا يستطيع CallVault معرفة التطبيق الذي تعود إليه المكالمة، لذلك تُسجَّل مكالمات التطبيقات حتى للتطبيقات التي أوقفتها.</string>
 </resources>

@@ -1276,4 +1276,12 @@
     <string name="unstar_from_both">από αυτό το τηλέφωνο και από το Google Drive</string>
     <string name="unstar_keep">Να μείνει το αστέρι</string>
     <string name="unstar_confirm">Αφαίρεση αστεριού</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Δεν ηχογραφήθηκε: η ηχογράφηση για το %1$s είναι απενεργοποιημένη</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Ενεργοποίηση</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Να μείνει απενεργοποιημένο</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Σε αυτό το τηλέφωνο το CallVault δεν μπορεί να καταλάβει σε ποια εφαρμογή ανήκει μια κλήση, οπότε οι κλήσεις εφαρμογών ηχογραφούνται ακόμη και για εφαρμογές που απενεργοποίησες.</string>
 </resources>

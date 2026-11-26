@@ -1122,4 +1122,12 @@
     <string name="unstar_from_both">erről a telefonról és a Google Drive-ról</string>
     <string name="unstar_keep">Csillag megtartása</string>
     <string name="unstar_confirm">Csillag eltávolítása</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Nincs rögzítve: a(z) %1$s rögzítése ki van kapcsolva</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Bekapcsolás</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Maradjon kikapcsolva</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Ezen a telefonon a CallVault nem tudja megállapítani, melyik alkalmazáshoz tartozik egy hívás, ezért a kikapcsolt alkalmazások hívásait is rögzíti.</string>
 </resources>

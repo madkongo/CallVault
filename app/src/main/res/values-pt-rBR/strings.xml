@@ -1129,4 +1129,12 @@
     <string name="unstar_from_both">deste telefone e do Google Drive</string>
     <string name="unstar_keep">Manter a estrela</string>
     <string name="unstar_confirm">Remover estrela</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Não gravada: a gravação está desativada para %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Ativar</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Manter desativado</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Neste telefone o CallVault não consegue saber a qual app uma chamada pertence, então as chamadas de apps são gravadas mesmo nos apps que você desativou.</string>
 </resources>

@@ -1141,4 +1141,12 @@
     <string name="unstar_from_both">এই ফোন এবং Google Drive থেকে</string>
     <string name="unstar_keep">তারা রাখুন</string>
     <string name="unstar_confirm">তারা সরান</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">রেকর্ড হয়নি: %1$s-এর রেকর্ডিং বন্ধ করা আছে</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">চালু করুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">বন্ধই রাখুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">এই ফোনে CallVault বুঝতে পারে না কোন অ্যাপের কল, তাই যেসব অ্যাপ আপনি বন্ধ করেছেন সেগুলোর কলও রেকর্ড হয়।</string>
 </resources>

@@ -1293,4 +1293,9 @@
     <string name="unstar_from_both">from this phone and Google Drive</string>
     <string name="unstar_keep">Keep starred</string>
     <string name="unstar_confirm">Unstar</string>
+    <!-- G03-A (BabApps #433 comment 1, §2.3/§2.6): Home rows for app calls not recorded on purpose. -->
+    <string name="home_skipped_app_call">Not recorded: %1$s is switched off for recording</string>
+    <string name="home_skipped_app_call_turn_on">Turn on</string>
+    <string name="home_skipped_app_call_keep_off">Keep off</string>
+    <string name="home_app_identity_unreadable">On this phone CallVault can\'t tell which app a call belongs to, so app calls are recorded even for apps you switched off.</string>
 </resources>

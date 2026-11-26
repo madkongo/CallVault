@@ -1118,4 +1118,12 @@
     <string name="unstar_from_both">khỏi điện thoại này và Google Drive</string>
     <string name="unstar_keep">Giữ gắn sao</string>
     <string name="unstar_confirm">Bỏ gắn sao</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Không ghi âm: %1$s đang tắt ghi âm</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Bật</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Giữ tắt</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Trên điện thoại này CallVault không thể biết cuộc gọi thuộc ứng dụng nào, nên cuộc gọi ứng dụng vẫn được ghi âm kể cả với ứng dụng bạn đã tắt.</string>
 </resources>

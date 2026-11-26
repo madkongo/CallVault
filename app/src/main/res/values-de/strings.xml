@@ -1122,4 +1122,12 @@
     <string name="unstar_from_both">von diesem Telefon und aus Google Drive</string>
     <string name="unstar_keep">Stern behalten</string>
     <string name="unstar_confirm">Stern entfernen</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Nicht aufgenommen: Für %1$s ist die Aufnahme ausgeschaltet</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Einschalten</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Aus lassen</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Auf diesem Telefon kann CallVault nicht erkennen, zu welcher App ein Anruf gehört. App-Anrufe werden daher auch für Apps aufgenommen, die du ausgeschaltet hast.</string>
 </resources>

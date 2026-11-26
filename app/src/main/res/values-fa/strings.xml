@@ -1215,4 +1215,12 @@
     <string name="unstar_from_both">از این تلفن و از Google Drive</string>
     <string name="unstar_keep">نگه داشتن ستاره</string>
     <string name="unstar_confirm">برداشتن ستاره</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">ضبط نشد: ضبط برای %1$s خاموش است</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">روشن کردن</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">خاموش بماند</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">در این گوشی CallVault نمی‌تواند تشخیص دهد تماس متعلق به کدام برنامه است، بنابراین تماس‌های برنامه‌ها حتی برای برنامه‌هایی که خاموش کرده‌اید ضبط می‌شوند.</string>
 </resources>

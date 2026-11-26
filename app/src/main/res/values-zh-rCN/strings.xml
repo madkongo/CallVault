@@ -1117,4 +1117,12 @@
     <string name="unstar_from_both">从这部手机和 Google Drive</string>
     <string name="unstar_keep">保留星标</string>
     <string name="unstar_confirm">取消星标</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">未录音：%1$s 已关闭录音</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">开启</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">保持关闭</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">在这部手机上，CallVault 无法判断通话属于哪个应用，因此即使是你已关闭的应用，其通话也会被录音。</string>
 </resources>

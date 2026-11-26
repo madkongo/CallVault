@@ -1142,4 +1142,12 @@
     <string name="unstar_from_both">з цього телефона і з Google Drive</string>
     <string name="unstar_keep">Залишити зірочку</string>
     <string name="unstar_confirm">Зняти зірочку</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Не записано: запис для %1$s вимкнено</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Увімкнути</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Залишити вимкненим</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">На цьому телефоні CallVault не може визначити, до якого застосунку належить дзвінок, тому дзвінки в застосунках записуються навіть для застосунків, які ви вимкнули.</string>
 </resources>
