@@ -86,7 +86,7 @@ class ResumableReconcileTest {
         UserSidecarBackfill.runBatches(context)
 
         starred.forEach { assertTrue("$it starred again", tdb.favouriteDao().isFavourite(it)) }
-        assertEquals(40, tdb.favouriteDao().allFavourites().size)
+        assertEquals("and only those 40 of the 600", 40, all.count { tdb.favouriteDao().isFavourite(it) })
     }
 
     @Test
