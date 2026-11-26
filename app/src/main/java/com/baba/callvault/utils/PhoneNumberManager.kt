@@ -11,7 +11,6 @@ package com.baba.callvault.utils
 
 import android.content.Context
 import android.telephony.TelephonyManager
-import com.google.i18n.phonenumbers.MetadataLoader
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import com.google.i18n.phonenumbers.Phonenumber
 import kotlinx.coroutines.Dispatchers
@@ -35,12 +34,10 @@ class PhoneNumberManager private constructor(context: Context) {
      * as recommended by the FAQ at https://github.com/google/libphonenumber/blob/master/FAQ.md#optimize-loads for Android Apps
      */
     init {
-        val assetLoader = MetadataLoader { metadataFileName ->
-            // The library passes paths like "/com/google/i18n/phonenumbers/data/PhoneNumberMetadataProto_US".
-            // Since our Gradle task flattened the files into "phonenumber_data/", we just need the file name.
-            val fileName = metadataFileName.substringAfterLast("/")
-            appContext.assets.open("phonenumber_data/$fileName")
-        }
+        // The library passes paths like "/com/google/i18n/phonenumbers/data/PhoneNumberMetadataProto_US"; our Gradle task
+        // flattened the files into "phonenumber_data/", so the guard hands us the file name. On a no-load thread (the
+        // app-call start check on main, G03-B r2) the guard refuses instead of reading.
+        val assetLoader = NumberDataGuard.loader { fileName -> appContext.assets.open("phonenumber_data/$fileName") }
         phoneUtil = PhoneNumberUtil.createInstance(assetLoader)
     }
 
@@ -50,6 +47,15 @@ class PhoneNumberManager private constructor(context: Context) {
         // Singleton instance management
         @Volatile
         private var INSTANCE: PhoneNumberManager? = null
+
+        /**
+         * The instance if one was already built, never building it: the first build runs libphonenumber's static set-up
+         * (several regexes), which must not happen on the app-call start path on main (G03-B r2, Kotlin M1).
+         */
+        fun peek(): PhoneNumberManager? = INSTANCE
+
+        @androidx.annotation.VisibleForTesting
+        internal fun resetForTest() { INSTANCE = null }
 
         /**
          * Gets the singleton instance of PhoneNumberManager.

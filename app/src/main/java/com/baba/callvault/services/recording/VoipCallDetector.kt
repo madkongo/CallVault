@@ -770,6 +770,8 @@ class VoipCallDetector(private val context: Context) {
             audioManager.registerAudioRecordingCallback(recordingTrigger, handler)
             registered = true
             AppLogger.i(TAG, "VoIP call detection active")
+            // G03-B r2 (M1): the ignore check at a call's start may not load the number data on main; warm it on IO now.
+            com.baba.callvault.utils.NumberDataWarmup.request(context)
             evaluate(audioManager.mode)   // a call may already be in progress
             // A normal-mode call already in progress too (C9): registering delivers no current state, so a steady
             // LINE call would otherwise wait for its next player or recorder change.

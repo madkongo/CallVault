@@ -62,6 +62,26 @@ class NumberMatchTest {
     @Test fun `a guessed region that failed to read a national side never gives DIFFERENT (L1)`() =
         assertEquals(UNSURE, m("01199999999", "+972500000000", HomeRegion("US", HomeRegion.Source.LOCALE)))
 
+    // --- r2 M1: cold number data on a no-load thread is UNSURE, loads nothing, and does not poison the library -----
+    @Test fun `cold number data on a no-load thread is UNSURE, opens nothing, and is warm afterwards`() {
+        val opens = mutableListOf<String>()
+        val util = PhoneNumberUtil.createInstance(
+            NumberDataGuard.loader { file ->
+                opens += Thread.currentThread().name
+                javaClass.getResourceAsStream("/com/google/i18n/phonenumbers/data/$file")!!
+            },
+        )
+        val before = opens.size
+        val cold = NumberDataGuard.withoutLoading { NumberMatch.match(util, "050-000 0000", "+972500000000", sim("IL")) }
+        assertEquals(UNSURE, cold.result)
+        assertTrue(cold.cold)
+        assertEquals("number match: number data not loaded yet; unsure", cold.note)
+        assertEquals(before, opens.size) // nothing was read on the calling thread
+        assertTrue(NumberDataGuard.drainCold().isNotEmpty()) // the region is queued for the IO warm-up
+        // Not poisoned: the same library loads normally where loading is allowed.
+        assertEquals(SAME, NumberMatch.match(util, "050-000 0000", "+972500000000", sim("IL")).result)
+        assertTrue(opens.size > before)
+    }
     @Test fun `IN numbers differing in one digit are different`() = assertEquals(DIFFERENT, m("+919812345678", "+918812345678", sim("IN")))
     @Test fun `GB and FR numbers sharing a tail are different`() = assertEquals(DIFFERENT, m("+447911123456", "+33791123456", sim("GB")))
     @Test fun `Persian digits match the ASCII caller (C81)`() = assertEquals(SAME, m("۰۵۰۰۰۰۰۰۰۰", "+972500000000", sim("IL")))

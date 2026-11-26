@@ -48,8 +48,12 @@ object NumberMatch {
 
     enum class Result { SAME, DIFFERENT, UNSURE }
 
-    /** @param note an always-on line when the answer rests on a failure (no numbers in it), else null. */
-    data class Answer(val result: Result, val note: String? = null)
+    /**
+     * @param note an always-on line when the answer rests on a failure or a guess (no numbers in it), else null.
+     * @param cold the answer is UNSURE only because the number data was not loaded yet on a no-load thread
+     *   ([NumberDataGuard]); a caller may run the check again off the main thread.
+     */
+    data class Answer(val result: Result, val note: String? = null, val cold: Boolean = false)
 
     /** Below this many digits a number is a short code: equal digits or nothing (§3.1 step 2). */
     private const val SHORT_CODE_DIGITS = 6
@@ -77,6 +81,8 @@ object NumberMatch {
                 Answer(result)
             }
         } catch (e: Exception) {
+            // A no-load thread refused a load: not a failure, the data is simply not warm yet (G03-B r2, M1).
+            if (NumberDataGuard.isCold(e)) return Answer(Result.UNSURE, "number match: number data not loaded yet; unsure", cold = true)
             // Metadata loads lazily from the app's assets, so a missing or unreadable file throws here, mid-call.
             Answer(Result.UNSURE, unavailable(e.javaClass.simpleName))
         } catch (e: LinkageError) {

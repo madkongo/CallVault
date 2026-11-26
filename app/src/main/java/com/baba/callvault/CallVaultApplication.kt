@@ -88,6 +88,9 @@ class CallVaultApplication : Application() {
         // phone that never records a phone call (review N22: a missing channel crashed every app call on a vivo).
         com.baba.callvault.services.recording.RecordingNotificationHelper.ensureChannels(applicationContext)
 
+        // G03-B r2 (M1): number data and the home country, once per process, on IO (a flag check afterwards).
+        com.baba.callvault.utils.NumberDataWarmup.request(applicationContext)
+
         // Where the call audio was routed each time the handoff capture was invalidated (BabApps item 104).
         com.baba.callvault.services.recording.handoff.HandoffReceiver.routeDescriber = {
             com.baba.callvault.services.recording.handoff.AudioRouteSnapshot.describe(applicationContext)
