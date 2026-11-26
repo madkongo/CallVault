@@ -137,7 +137,7 @@ object UnstarGuard {
     }
 
     /** The phone side of [Env]. Every call runs inside [toggle]'s IO context. */
-    private class AndroidEnv(private val context: Context) : Env {
+    internal class AndroidEnv(private val context: Context) : Env {
         private val prefs = AppPreferences(context)
         override suspend fun rules() = UnstarRisk.Rules(
             localDays = prefs.getRetentionLocalDays(),
@@ -148,7 +148,17 @@ object UnstarGuard {
             mergedNames = RecordingDatabase.get(context).mergePartDao().allMergedNames().toSet(),
         )
         override suspend fun catalogue() = RecordingCatalog.allOrNull(context)
-        override suspend fun starred() = FavouriteRepository.snapshot(context).toSet()
+        /**
+         * The names the clean-up would spare as marked: the database stars, plus whatever [DurableKeep] protects (a starred sidecar by
+         * name or by content key, an unreadable one, a parked starred call), so the question and the sweep agree (BabApps #426, #431).
+         * With no keep rule (a folder that cannot be listed) the database stars are the floor.
+         */
+        override suspend fun starred(): Set<String> {
+            val stars = FavouriteRepository.snapshot(context).toSet()
+            val keep = DurableKeep.load(context, prefs.getRecordingFolderUri()) ?: return stars
+            val catalogue = RecordingCatalog.allOrNull(context) ?: return stars
+            return stars + catalogue.filter { keep.protectsEntry(context, it, it.localUri, it.localSizeBytes) }.map { it.displayName }
+        }
         override fun now() = System.currentTimeMillis()
         override fun cleanupHour() = prefs.getRetentionTimeHour()
         override fun cleanupMinute() = prefs.getRetentionTimeMinute()
