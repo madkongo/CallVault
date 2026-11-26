@@ -44,6 +44,8 @@
     <string name="home_health_verified">Остання перевірка: %1$s.</string>
     <string name="home_health_verified_just_now">Перевірено щойно.</string>
     <string name="home_health_unverified">Наступний дзвінок підтвердить, що запис працює.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Дзвінки записуються. Спосіб запису на цьому телефоні поки що не можна перевірити автоматично.</string>
     <string name="home_health_setup_changed">Налаштування змінено — наступний дзвінок перевірить запис.</string>
     <string name="home_health_failed_empty">Останній дзвінок дав порожній файл (0 байтів).</string>
     <string name="home_health_failed_no_audio">Останній запис збережено, але в ньому немає звуку.</string>

@@ -22,6 +22,8 @@
     <string name="home_health_missed_secure_settings_unnamed">Połączenie nie zostało nagrane — CallVault utracił uprawnienie do uruchomienia nagrywania.</string>
     <string name="home_health_setup_changed">Konfiguracja zmieniła się od twojego ostatniego połączenia — następne potwierdzi, czy nadal działa.</string>
     <string name="home_health_unverified">Twoje następne połączenie potwierdzi, że nagrywanie działa.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Rozmowy są nagrywane. Metody nagrywania w tym telefonie nie można jeszcze sprawdzić automatycznie.</string>
     <string name="home_health_verified">Ostatnio potwierdzono %1$s.</string>
     <string name="home_health_verified_just_now">Potwierdzono przed chwilą.</string>
     <string name="home_hero_pill_dev_options_off">Nagrywanie niemożliwe</string>

@@ -22,6 +22,8 @@
     <string name="home_health_missed_secure_settings_unnamed">Una llamada no se grabó: CallVault había perdido el permiso para iniciar la grabación.</string>
     <string name="home_health_setup_changed">La configuración cambió desde tu última llamada: la próxima confirmará si sigue funcionando.</string>
     <string name="home_health_unverified">Tu próxima llamada confirmará que la grabación funciona.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Las llamadas se están grabando. El método de grabación de este teléfono aún no se puede comprobar automáticamente.</string>
     <string name="home_health_verified">Verificado por última vez %1$s.</string>
     <string name="home_health_verified_just_now">Verificado ahora mismo.</string>
     <string name="home_hero_pill_dev_options_off">Grabación no disponible</string>

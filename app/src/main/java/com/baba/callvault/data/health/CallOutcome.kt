@@ -48,6 +48,9 @@ enum class UnverifiedReason {
 
     /** The call ended in a long stretch of exact zeros and whether it was on hold could not be read. */
     HOLD_UNKNOWN,
+
+    /** The level record was cut at its size cap, so the cut part was not measured (never read as silence or as sound). */
+    TRUNCATED,
 }
 
 /**
@@ -60,6 +63,8 @@ fun SetupHealthStore.record(outcome: CallOutcome, atMillis: Long, label: String?
     when (outcome) {
         is CallOutcome.Verified -> recordVerified(atMillis, fingerprint)
         is CallOutcome.Failed -> recordFailure(atMillis, outcome.reason, label, callAt)
-        is CallOutcome.NotConnected, is CallOutcome.Unverified -> Unit
+        // Finished and of real size but not measurable: recorded, not verified. Every other unknown leaves the card as it was.
+        is CallOutcome.Unverified -> if (outcome.reason == UnverifiedReason.NOT_MEASURED) recordRecorded(atMillis)
+        is CallOutcome.NotConnected -> Unit
     }
 }

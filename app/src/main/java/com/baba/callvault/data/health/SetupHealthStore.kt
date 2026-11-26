@@ -62,6 +62,8 @@ enum class FailureReason {
  */
 data class HealthFacts(
     val lastVerifiedAt: Long = 0L,
+    /** The last call whose file was finished and of real size but could not be measured (BabApps #432); 0 never. */
+    val lastRecordedAt: Long = 0L,
     val verifiedFingerprint: String? = null,
     val lastFailureAt: Long = 0L,
     val lastFailureReason: FailureReason? = null,
@@ -107,6 +109,7 @@ class SetupHealthStore(context: Context) {
 
     fun read(): HealthFacts = HealthFacts(
         lastVerifiedAt = prefs.getLong(KEY_VERIFIED_AT, 0L),
+        lastRecordedAt = prefs.getLong(KEY_RECORDED_AT, 0L),
         verifiedFingerprint = prefs.getString(KEY_VERIFIED_FINGERPRINT, null),
         lastFailureAt = prefs.getLong(KEY_FAILURE_AT, 0L),
         lastFailureReason = prefs.getString(KEY_FAILURE_REASON, null)?.let { name ->
@@ -131,6 +134,17 @@ class SetupHealthStore(context: Context) {
      * A call produced a usable recording: the setup is proven as of [atMillis], clearing any failure
      * AND any gap — a later call proving things work again is exactly what retires either warning.
      */
+    /**
+     * A call whose file was finished and of real size but could not be measured (BabApps #432): it was RECORDED, which is more than
+     * "your next call will confirm it" and enough to clear a failure an earlier call raised. Not a verification.
+     */
+    fun recordRecorded(atMillis: Long) = prefs.edit {
+        putLong(KEY_RECORDED_AT, atMillis)
+        remove(KEY_FAILURE_AT); remove(KEY_FAILURE_REASON); remove(KEY_FAILURE_LABEL); remove(KEY_FAILURE_CALL_AT); remove(KEY_FAILURE_SAVED_MS)
+        remove(KEY_GAP_AT); remove(KEY_GAP_LABEL)
+        remove(KEY_NOTREADY_AT); remove(KEY_NOTREADY_LABEL); remove(KEY_NOTREADY_PREREQUISITE)
+    }
+
     fun recordVerified(atMillis: Long, fingerprint: String) = prefs.edit {
         putLong(KEY_VERIFIED_AT, atMillis)
         putString(KEY_VERIFIED_FINGERPRINT, fingerprint)
@@ -294,6 +308,7 @@ class SetupHealthStore(context: Context) {
 
         private const val FILE_NAME = "cv_setup_health"
         private const val KEY_VERIFIED_AT = "last_verified_at"
+        private const val KEY_RECORDED_AT = "last_recorded_at"
         private const val KEY_VERIFIED_FINGERPRINT = "verified_fingerprint"
         private const val KEY_FAILURE_AT = "last_failure_at"
         private const val KEY_FAILURE_REASON = "last_failure_reason"
@@ -309,7 +324,10 @@ class SetupHealthStore(context: Context) {
         private const val KEY_OBSERVED_ENDS = "observed_call_ends"
 
         /** The keys whose change alters what the card says (not the sweep's bookkeeping). */
-        private val CARD_KEYS = setOf(KEY_VERIFIED_AT, KEY_FAILURE_AT, KEY_FAILURE_REASON, KEY_GAP_AT, KEY_NOTREADY_AT)
+        private val CARD_KEYS = setOf(KEY_VERIFIED_AT, KEY_RECORDED_AT, KEY_FAILURE_AT, KEY_FAILURE_REASON, KEY_GAP_AT, KEY_NOTREADY_AT)
         private const val KEY_WINDOW_START = "observation_window_start"
     }
 }
+
+/** Any call that was recorded and finished, measured or not: what the missed-call warnings are armed by. */
+val HealthFacts.everRecorded: Boolean get() = lastVerifiedAt > 0L || lastRecordedAt > 0L

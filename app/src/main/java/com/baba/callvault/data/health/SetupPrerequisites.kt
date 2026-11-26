@@ -202,6 +202,6 @@ object SetupPrerequisites {
 fun SetupHealthStore.recordMissedForMissingPrerequisite(missing: Prerequisite?, atMillis: Long, label: String?) {
     if (!SetupPrerequisites.leavesCallUnrecorded(missing)) return
     missing ?: return
-    if (read().lastVerifiedAt <= 0L) return
+    if (!read().everRecorded) return
     recordMissedWhileNotReady(atMillis, label, missing)
 }
