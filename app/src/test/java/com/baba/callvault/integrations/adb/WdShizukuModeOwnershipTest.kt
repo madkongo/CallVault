@@ -124,16 +124,21 @@ class WdShizukuModeOwnershipTest {
     }
 
     @Test
-    fun `creating the ledger and arming the away watch from two threads at once never deadlocks, the ledger is taken before the watch`() {
+    fun `while the ledger is being made the away watch can still be stopped, the ledger is taken before the watch`() {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
-        repeat(20) {
-            WdLedger.forgetForTest()
-            val a = Thread { WdLedger.of(app) }
-            val b = Thread { WdAwayWatch.ensure(app) }
-            a.start(); b.start()
-            a.join(5_000); b.join(5_000)
-            assertFalse("a deadlock between the ledger's creation and the away watch", a.isAlive || b.isAlive)
+        WdLedger.forgetForTest()
+        val ensuring = Thread { WdAwayWatch.ensure(app) }
+        val stopped = java.util.concurrent.CountDownLatch(1)
+        synchronized(WdLedger::class.java) {
+            // ensure() has to wait for the ledger's creation lock, which this thread holds: it must NOT be holding the watch's monitor while it waits.
+            ensuring.start()
+            val end = System.currentTimeMillis() + 5_000
+            while (ensuring.state != Thread.State.BLOCKED && System.currentTimeMillis() < end) Thread.sleep(10)
+            assertEquals("ensure() waits for the ledger", Thread.State.BLOCKED, ensuring.state)
+            Thread { WdAwayWatch.stop(app); stopped.countDown() }.start()
+            assertTrue("stop() is not blocked behind ensure()", stopped.await(1, java.util.concurrent.TimeUnit.SECONDS))
         }
+        ensuring.join(5_000)
         WdAwayWatch.stop(app)
     }
 }

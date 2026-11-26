@@ -61,4 +61,13 @@ class WdAskingTest {
         assertFalse(WdAsking.askOnce(app, ledger, nobodyKnows = true))
         assertEquals(1, posts)
     }
+
+    @Test
+    fun `a post that keeps failing is said once per question, not at every retry`() {
+        val ledger = WdLedger.of(app).apply { setWish(UserWdWish.ASKING, "an unknown off") }
+        WdAsking.poster = { _, _ -> false }
+        repeat(4) { WdAsking.askOnce(app, ledger, nobodyKnows = true) }
+        val said = UsbDebuggingEvents.readForReport(app).orEmpty().lines().count { it.contains("could not be posted") }
+        assertEquals(1, said)
+    }
 }

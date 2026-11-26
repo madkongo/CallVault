@@ -32,6 +32,17 @@ object OwnAdbTraffic {
     private val lock = Any()
     private val connects = ArrayDeque<Long>()
     private val commands = ArrayDeque<Pair<String, Long>>()
+    private val restarts = ArrayDeque<Long>()
+
+    /**
+     * An off this soon after OUR OWN adbd restart command (`tcpip:` or `usb:`) is put down to that restart. The measured reaction (the POCO X7 Pro, and Shizuku's
+     * watchdog) comes 1.2-1.5 s after our command; 3 s is twice that, the same margin as the revert window. Timing alone, beyond this, proves nothing.
+     */
+    const val RESTART_WINDOW_MS = 3_000L
+
+    /** True when we sent a `tcpip:` or `usb:` command within [windowMs] before [nowMs]. A process death forgets it: the off is then asked about, not credited to us. */
+    fun restartCommandWithin(windowMs: Long = RESTART_WINDOW_MS, nowMs: Long = System.currentTimeMillis()): Boolean =
+        synchronized(lock) { restarts.any { nowMs - it in 0..windowMs } }
 
     /** A connect of ours begins or ends now (the handshake logs lines in between). */
     fun noteConnect(wallMs: Long = System.currentTimeMillis()) = synchronized(lock) {
@@ -42,6 +53,7 @@ object OwnAdbTraffic {
     /** We open [destination] (`shell:<cmd>` and the like): its command text, hashed, with the time. */
     fun noteCommand(destination: String, wallMs: Long = System.currentTimeMillis()) = synchronized(lock) {
         commands.addLast(hashOf(bodyOf(destination)) to wallMs)
+        if (destination.startsWith("tcpip:") || destination.startsWith("usb:")) restarts.addLast(wallMs)
         trim(wallMs)
     }
 
@@ -50,11 +62,12 @@ object OwnAdbTraffic {
     fun isOwnCommand(bodyHash: String, epochMs: Long): Boolean =
         synchronized(lock) { commands.any { it.first == bodyHash && kotlin.math.abs(it.second - epochMs) <= COMMAND_WINDOW_MS } }
 
-    fun forgetForTest() = synchronized(lock) { connects.clear(); commands.clear() }
+    fun forgetForTest() = synchronized(lock) { connects.clear(); commands.clear(); restarts.clear() }
 
     private fun trim(now: Long) {
         while (connects.isNotEmpty() && (now - connects.first() > KEEP_MS || connects.size > MAX_ENTRIES)) connects.removeFirst()
         while (commands.isNotEmpty() && (now - commands.first().second > KEEP_MS || commands.size > MAX_ENTRIES)) commands.removeFirst()
+        while (restarts.isNotEmpty() && (now - restarts.first() > KEEP_MS || restarts.size > MAX_ENTRIES)) restarts.removeFirst()
     }
 
     /** The part after the service prefix: `shell,v2,TERM=x,raw:settings get ...` and `shell:settings get ...` both give `settings get ...`. */

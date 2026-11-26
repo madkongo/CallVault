@@ -63,6 +63,8 @@ class WdLedger internal constructor(
         val changedWhileAway: Boolean = false,
         /** Wall time the question was last posted (0 = never): the upgrade burst asks at most once per window. */
         val askedAtWall: Long = 0L,
+        /** The "could not be posted" line was said for this question (not persisted: one line per question, per process). */
+        val postFailureSaid: Boolean = false,
     )
 
     private val lock = Any()
@@ -108,15 +110,42 @@ class WdLedger internal constructor(
         if (wish == s.wish) return s
         log("Wireless debugging: what the user wants moves from ${s.wish} to $wish ($why)")
         // Entering ASKING remembers what the wish was, so evidence that arrives later can put it back.
-        return if (wish == UserWdWish.ASKING) s.copy(wish = wish, wishBeforeAsking = s.wish, asked = false)
-        else s.copy(wish = wish, asked = false)
+        return if (wish == UserWdWish.ASKING) s.copy(wish = wish, wishBeforeAsking = s.wish, asked = false, postFailureSaid = false)
+        else s.copy(wish = wish, asked = false, postFailureSaid = false)
     }
 
     /** The question for [UserWdWish.ASKING] has been posted: not again for the same off. */
     fun markAsked(posted: Boolean = true) = update { it.copy(asked = true, askedAtWall = if (posted) wallClock() else it.askedAtWall) }
 
     /** A new unknown off while the user is already being asked: the old question is not this one, so it is asked again (subject to the rate limit). */
-    fun resetAsked() = update { it.copy(asked = false) }
+    fun resetAsked() = update { it.copy(asked = false, postFailureSaid = false) }
+
+    /** True the first time it is called for a question: the "could not be posted" line is said once per question, not at every retry. */
+    fun markPostFailureSaid(): Boolean {
+        var first = false
+        update { s -> if (s.postFailureSaid) s else s.copy(postFailureSaid = true).also { first = true } }
+        return first
+    }
+
+    /**
+     * The look back explained the off: the wish goes back to what it was before the question AND the off is recorded, in one atomic step, only if the question still
+     * stands and nothing newer than [offAtElapsed] was recorded. Otherwise nothing changes. True when it applied.
+     */
+    fun settleLookBack(offAtElapsed: Long, by: WdActor, evidence: String): Boolean {
+        var applied = false
+        update { s ->
+            val newer = (s.change?.atElapsed ?: Long.MIN_VALUE) > offAtElapsed
+            if (s.wish != UserWdWish.ASKING || newer) return@update s
+            applied = true
+            withWish(s, s.wishBeforeAsking, "the look back explained the off").copy(
+                change = WdChange(0, by, clock(), bootCount(), evidence), onOwner = null, valueUnknown = false, retroAt = 0L,
+            )
+        }
+        return applied
+    }
+
+    /** The last recorded change, only while the ledger still vouches for its value (no unknown stretch, no other mode, no change noted away): the ON a reboot may have reset. */
+    fun lastChangeIfKnown(): WdChange? = state.takeIf { !it.valueUnknown && !it.leftBuiltIn && !it.changedWhileAway }?.change
 
     /** True when a question was posted within [windowMs]: the upgrade burst (a migrated question, then a real unknown off) does not ask twice. */
     fun askedWithin(windowMs: Long): Boolean = state.askedAtWall.let { it != 0L && wallClock() - it in 0 until windowMs }
@@ -347,7 +376,7 @@ class WdLedger internal constructor(
             return OffMainInit.run("cv-wd-ledger-init", INIT_CAP_MS) { create(app) }
         }
 
-        private const val INIT_CAP_MS = 5_000L
+        private const val INIT_CAP_MS = 3_000L
 
         /** The thread that last made a ledger: a test checks the first creation never runs on the main looper. */
         @Volatile internal var lastCreatedOnThreadForTest: String? = null

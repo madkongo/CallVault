@@ -45,11 +45,11 @@ data class WdEvidence(val networkChange: Probe, val thirdParty: Probe, val userS
         }
 
         /**
-         * The recorder's one-line answer as three verdicts. [screenOffOrLocked] is the app's own read at the change (null = not known); [settingsPackages] are the
+         * The recorder's one-line answer as three verdicts. [screenAsleep] is the app's own read at the change (true = screen off, false = on and unlocked, null = not known or locked-but-awake); [settingsPackages] are the
          * packages that answer the developer-settings intent, so "Settings in front" is a probe and not a brand list; [own] says which connects and commands
          * were CallVault's own. A field that is missing or "na" is [Probe.UNAVAILABLE]: network evidence comes only from the measured system-log line.
          */
-        fun parse(wire: String?, screenOffOrLocked: Boolean?, settingsPackages: Set<String>, own: OwnAdbView = OwnAdbView.NONE): WdEvidence {
+        fun parse(wire: String?, screenAsleep: Boolean?, settingsPackages: Set<String>, own: OwnAdbView = OwnAdbView.NONE): WdEvidence {
             val f = fields(wire) ?: return ABSENT
             val network = when (f["adbmgr"]) {
                 "net" -> Probe.YES
@@ -68,8 +68,10 @@ data class WdEvidence(val networkChange: Probe, val thirdParty: Probe, val userS
             }
             val focus = f["focus"]
             val surface = when {
-                screenOffOrLocked == true || focus == "asleep" || focus == "locked" -> Probe.NO
-                screenOffOrLocked == null || focus == null || focus == "na" -> Probe.UNAVAILABLE
+                screenAsleep == true || focus == "asleep" -> Probe.NO
+                // Awake and LOCKED is not proof the user is away: a Quick Settings tile may toggle from the lock-screen shade (📐 unmeasured). Unknown, so asked.
+                focus == "locked" -> Probe.UNAVAILABLE
+                screenAsleep == null || focus == null || focus == "na" -> Probe.UNAVAILABLE
                 // No package answers the developer-settings intent (the query failed or found nothing): "not Settings" cannot be said, so it is unknown, not "no".
                 focus.startsWith("pkg:") && settingsPackages.isEmpty() -> Probe.UNAVAILABLE
                 focus == "shade" || (focus.startsWith("pkg:") && focus.removePrefix("pkg:") in settingsPackages) -> Probe.YES

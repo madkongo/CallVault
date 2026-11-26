@@ -80,7 +80,7 @@ class WdEvidenceTest {
     @Test
     fun `an asleep or locked phone is never the user, whatever else the answer says`() {
         assertEquals(Probe.NO, parse("v2;focus=asleep").userSurface)
-        assertEquals("the lock screen is the NotificationShade; it is not the shade", Probe.NO, parse("v2;focus=locked").userSurface)
+        assertEquals("awake and locked is not proof the user is away: a lock-screen tile may toggle it", Probe.UNAVAILABLE, parse("v2;focus=locked").userSurface)
         assertEquals(Probe.NO, parse("v2;focus=pkg:com.android.settings", screenOffOrLocked = true).userSurface)
     }
 
@@ -133,6 +133,7 @@ class WdEvidenceTest {
         assertEquals(Probe.UNAVAILABLE, WdEvidence.parse("v2;focus=pkg:com.android.settings", false, emptySet()).userSurface)
         assertEquals(Probe.UNAVAILABLE, WdEvidence.parse("v2;focus=pkg:com.some.launcher", false, emptySet()).userSurface)
         assertEquals("the shade and a locked screen do not depend on it", Probe.YES, WdEvidence.parse("v2;focus=shade", false, emptySet()).userSurface)
-        assertEquals(Probe.NO, WdEvidence.parse("v2;focus=locked", false, emptySet()).userSurface)
+        assertEquals(Probe.UNAVAILABLE, WdEvidence.parse("v2;focus=locked", false, emptySet()).userSurface)
+        assertEquals(Probe.NO, WdEvidence.parse("v2;focus=asleep", false, emptySet()).userSurface)
     }
 }

@@ -215,7 +215,7 @@ object ShutdownWdHook {
      */
     fun firstLookAfterBoot(context: Context, state: WdState) {
         val app = context.applicationContext
-        val record = ShutdownWdRecord.load(app) ?: run { askIfOffWithNoRecord(app, state); return }
+        val record = ShutdownWdRecord.load(app) ?: run { decideOffWithNoRecord(app, state); return }
         if (!rebootedSince(app, record) || WirelessDebuggingReading.firstLookDone(app)) return
         when (state) {
             WdState.ON -> synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) } // nothing to prove, and a later off is not the shutdown's
@@ -229,16 +229,40 @@ object ShutdownWdHook {
     }
 
     /**
-     * No shutdown record (the recorder was down and the ledger could not vouch for the value): an off found at the first look, where the ledger last saw it ON
-     * in an earlier boot, is unexplained. It is asked about, once per boot; nothing is written. A switch that reads on, or was never seen on, needs nothing.
+     * 📐 Platform fact (AOSP android15-release, read from source, not measured here): at boot Android itself sets the switch back to off. AdbService.systemReady()
+     * (AdbService.java:258-281) writes ADB_WIFI_ENABLED from the persistent property persist.adb.tls_server.enable, then AdbService.bootCompleted() (:289-294) calls
+     * setAdbEnabled(true, WIFI), which reaches AdbDebuggingManager's MSG_ADBDWIFI_ENABLE (AdbDebuggingManager.java:1067): with no trusted Wi-Fi connected yet,
+     * getCurrentWifiApInfo() is null and the handler writes ADB_WIFI_ENABLED = 0 (:1073-1076). So an off found at boot is Android's, unless the user had it off before.
+     *
+     * No shutdown record (a crash, a pulled battery, a forced reboot): the off is still Android's boot reset when the ledger vouches that it was ON and the watch was
+     * alive within [HEARTBEAT_GAP_MS] before the reboot (the keep-alive tick marks "alive" every 5 min, so 10 min is two marks): the user had no unwatched stretch long enough
+     * to switch it off unseen. Only a real gap (no mark, an older mark, a value the ledger does not vouch for) is asked about. The branch that decided is logged.
      */
-    private fun askIfOffWithNoRecord(app: Context, state: WdState) {
+    private fun decideOffWithNoRecord(app: Context, state: WdState) {
         if (state != WdState.OFF || WirelessDebuggingReading.firstLookDone(app) || !WirelessDebuggingReading.watchStartedThisBoot(app)) return
-        val last = WdLedger.of(app).lastChange ?: return
+        val ledger = WdLedger.of(app)
+        val last = ledger.lastChange ?: return
         if (last.value != 1 || last.bootCount == bootCount(app) || bootCount(app) < 0) return
         synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) }
-        askBecauseUnexplainedOff(app, "off at the first look after a reboot, with no shutdown record")
+        val vouched = ledger.lastChangeIfKnown()?.takeIf { it.value == 1 }
+        val alive = WirelessDebuggingReading.lastWatchAlive(app)
+        val bootStartWall = System.currentTimeMillis() - SystemClock.elapsedRealtime()
+        val gapMs = alive?.takeIf { it.second in 0 until bootCount(app) }?.let { bootStartWall - it.first }
+        if (vouched != null && gapMs != null && gapMs in 0..HEARTBEAT_GAP_MS) {
+            WirelessDebuggingReading.recordShutdownProof(app)
+            val line = "after the reboot: Wireless debugging off decision BOOT_RESET_HEARTBEAT: no shutdown record, the ledger saw it on and the watch was alive just before the reboot; Android's boot reset, not the user's"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(app, line) }
+        } else {
+            val line = "after the reboot: Wireless debugging off decision ASKED_GAP: no shutdown record and no recent proof that the watch was alive before the reboot, so the user may have switched it off unseen"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(app, line) }
+            askBecauseUnexplainedOff(app, "off at the first look after a reboot, with no shutdown record and a gap")
+        }
     }
+
+    /** The longest unwatched stretch before a reboot that still counts as "the watch was alive": two heartbeat marks. */
+    internal const val HEARTBEAT_GAP_MS = 10 * 60 * 1000L
 
     /** An off nothing explains: the user is asked and nothing is written. Only a wish that is "none" or "wants it on" moves; what the user already said stays. */
     private fun askBecauseUnexplainedOff(app: Context, why: String) {

@@ -33,7 +33,7 @@ object WdRetroLook {
             TransportTimeline.event(context, "Wireless debugging: the switch changed again since the unexplained off; the look back is dropped")
             return false
         }
-        val evidence = RecorderWdEvidence.read(context, System.currentTimeMillis() - age, screenOffOrLocked = null)
+        val evidence = RecorderWdEvidence.read(context, System.currentTimeMillis() - age, screenAsleep = null)
         if (evidence.isAbsent) {
             TransportTimeline.event(context, "Wireless debugging: the look back at the unexplained off had no recorder answer; the question stands")
             return false
@@ -44,11 +44,9 @@ object WdRetroLook {
             TransportTimeline.event(context, "Wireless debugging: the look back found no network-change line (${WdEvidence.describe(evidence)}); the question stands")
             return false
         }
-        // Checked again after the probe: a change that arrived meanwhile is newer than what was looked at.
-        if (ledger.hasChangeNewerThan(at)) return false
-        // Not the user's act, so the wish goes back to what it was before the question: one atomic step, so an answer that arrived meanwhile is never overwritten.
-        if (!ledger.setWishIf(UserWdWish.ASKING, ledger.wishBeforeAsking, "the look back explained the off")) return false
-        if (!ledger.hasChangeNewerThan(at)) ledger.recordChange(0, settledBy, "looked back: ${settledBy.name}")
+        // Not the user's act, so the wish goes back to what it was before the question and the off is recorded: ONE atomic ledger step that applies only if the
+        // question still stands and nothing newer than the off was recorded meanwhile (an answer or a newer change is never overwritten).
+        if (!ledger.settleLookBack(at, settledBy, "looked back: ${settledBy.name}")) return false
         runCatching { SilentFailureNotifier.clearWirelessDebuggingQuestion(context) }
         TransportTimeline.event(context, "Wireless debugging: the look back explains the off ($settledBy); the question is withdrawn and nothing was held against the user")
         return true

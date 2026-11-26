@@ -181,4 +181,54 @@ class ShutdownRecordTest {
         ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
         assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
     }
+
+    @Test
+    fun `no record but the watch was alive just before the reboot and the ledger saw it on, is Android's boot reset and nothing is asked`() {
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        WirelessDebuggingReading.noteWatchAlive(app, wallMs = System.currentTimeMillis() - 2 * 60 * 1000L)
+        reboot()
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
+        assertEquals(UserWdWish.NONE, WdLedger.of(app).wish)
+        assertTrue(events(), events().contains("BOOT_RESET_HEARTBEAT"))
+        assertTrue("the restore rules may switch it on again", WirelessDebuggingReading.userStateProven(app) || !WirelessDebuggingReading.mayBeRedacted(app))
+    }
+
+    @Test
+    fun `no record and the last sign of life long before the reboot is a real gap, asked about`() {
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        WirelessDebuggingReading.noteWatchAlive(app, wallMs = System.currentTimeMillis() - 30 * 60 * 1000L)
+        reboot()
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
+        assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
+        assertTrue(events(), events().contains("ASKED_GAP"))
+    }
+
+    @Test
+    fun `no record and no sign of life at all is a gap, asked about`() {
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        reboot()
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
+        assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
+        assertTrue(events(), events().contains("ASKED_GAP"))
+    }
+
+    @Test
+    fun `no record, a recent sign of life, but a value the ledger no longer vouches for, is asked about`() {
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        WdLedger.of(app).markValueUnknown()
+        WirelessDebuggingReading.noteWatchAlive(app, wallMs = System.currentTimeMillis() - 60_000L)
+        reboot()
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
+        assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `the alive mark is written at most every five minutes`() {
+        val t = System.currentTimeMillis()
+        WirelessDebuggingReading.noteWatchAlive(app, wallMs = t)
+        WirelessDebuggingReading.noteWatchAlive(app, wallMs = t + 60_000L)
+        assertEquals(t, WirelessDebuggingReading.lastWatchAlive(app)?.first)
+        WirelessDebuggingReading.noteWatchAlive(app, wallMs = t + WirelessDebuggingReading.ALIVE_EVERY_MS + 1)
+        assertEquals(t + WirelessDebuggingReading.ALIVE_EVERY_MS + 1, WirelessDebuggingReading.lastWatchAlive(app)?.first)
+    }
 }

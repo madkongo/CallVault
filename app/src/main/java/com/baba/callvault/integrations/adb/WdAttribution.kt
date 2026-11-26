@@ -24,6 +24,8 @@ data class WdEvent(
     val duringShutdown: Boolean = false,
     /** The last change was an ON by another tool a moment ago (Shizuku's start-up switches it on, connects, switches it off). */
     val followsThirdPartyOn: Boolean = false,
+    /** The last ON was ours (the ledger's last change is an ON by OURS). Timing after another's ON never makes an off Android's. */
+    val lastOnWasOurs: Boolean = false,
 )
 
 /** [actor] made the change; [offCause] is the detailed cause of an OFF (null for an ON). */
@@ -86,6 +88,7 @@ object WdAttribution {
         // Only with the probe's positive word that the user was not at Settings (an unanswered focus read is unknown, and unknown is asked about).
         thirdPartyEvidence = ev.thirdParty == Probe.YES || e.followsThirdPartyOn,
         userKnownAbsent = ev.userSurface == Probe.NO,
+        lastOnWasOurs = e.lastOnWasOurs,
         userEvidence = ev.userSurface == Probe.YES,
     )
 
@@ -94,7 +97,9 @@ object WdAttribution {
         WirelessDebuggingOffCause.ANDROID_REFUSED, WirelessDebuggingOffCause.ANDROID_NO_WIFI,
         WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON,
         WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, WirelessDebuggingOffCause.ANDROID_SHUTDOWN -> WdActor.ANDROID
-        WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART, WirelessDebuggingOffCause.THIRD_PARTY -> WdActor.THIRD_PARTY
+        // Another tool's reaction to our own adbd restart is a side effect of OURS: undoing it is undoing our own doing.
+        WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART -> WdActor.OURS
+        WirelessDebuggingOffCause.THIRD_PARTY -> WdActor.THIRD_PARTY
         WirelessDebuggingOffCause.USER -> WdActor.USER
         WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, WirelessDebuggingOffCause.UNKNOWN -> WdActor.UNKNOWN
     }

@@ -105,6 +105,30 @@ object WirelessDebuggingReading {
     /** Any change of the switch makes the remembered shell answer stale: the next non-blocking read must not use it. */
     fun forgetResolved() { lastResolved = null }
 
+    private const val KEY_ALIVE_WALL = "wd_watch_alive_wall"
+    private const val KEY_ALIVE_BOOT = "wd_watch_alive_boot"
+
+    /** How often the keep-alive tick may write its "the watch is alive" mark: a write per tick would be a disk write a minute for nothing. */
+    const val ALIVE_EVERY_MS = 5 * 60 * 1000L
+
+    /**
+     * The watch of the switch is alive now (called from the keep-alive tick, off the main thread). Kept with commit() every [ALIVE_EVERY_MS] at most: after a reboot with
+     * no shutdown record (a crash, a pulled battery) the gap between this mark and the reboot is the only unwatched stretch in which the user could have switched it off.
+     */
+    fun noteWatchAlive(context: Context, wallMs: Long = System.currentTimeMillis()) {
+        val p = prefs(context)
+        val last = p.getLong(KEY_ALIVE_WALL, 0L)
+        if (last != 0L && wallMs - last in 0 until ALIVE_EVERY_MS && p.getInt(KEY_ALIVE_BOOT, Int.MIN_VALUE) == bootCount(context)) return
+        p.edit().putLong(KEY_ALIVE_WALL, wallMs).putInt(KEY_ALIVE_BOOT, bootCount(context)).commit()
+    }
+
+    /** The last "the watch is alive" mark (wall time, boot count), or null when none was ever written. */
+    fun lastWatchAlive(context: Context): Pair<Long, Int>? {
+        val p = prefs(context)
+        val wall = p.getLong(KEY_ALIVE_WALL, 0L).takeIf { it != 0L } ?: return null
+        return wall to p.getInt(KEY_ALIVE_BOOT, Int.MIN_VALUE)
+    }
+
     /** True while the watch of the switch is running (set when it registers, cleared when it stops cleanly): what a shutdown record may rely on. */
     fun isWatching(context: Context): Boolean = prefs(context).getBoolean(KEY_WATCHING, false)
 

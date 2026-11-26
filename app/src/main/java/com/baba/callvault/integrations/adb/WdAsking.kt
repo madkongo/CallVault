@@ -36,7 +36,8 @@ object WdAsking {
             .getOrDefault(false)
         if (!posted) {
             // Not marked: nothing was put to the user, so the next watch start or unknown off tries again. Said once per failure, in words.
-            runCatching { TransportTimeline.event(context, "Wireless debugging: the question about who switched it off could not be posted (notifications blocked?); it is tried again") }
+            // Said once per question, not at every retry (decision key: the question).
+            if (ledger.markPostFailureSaid()) runCatching { TransportTimeline.event(context, "Wireless debugging: the question about who switched it off could not be posted (notifications blocked?); it is tried again") }
             return false
         }
         // Marked only after the post succeeded.

@@ -17,6 +17,8 @@ import com.baba.callvault.integrations.adb.AutoBlocker
 import com.baba.callvault.integrations.adb.LinkChangeAttribution
 import com.baba.callvault.integrations.adb.OffAttribution
 import com.baba.callvault.integrations.adb.OffMoment
+import com.baba.callvault.integrations.adb.OwnAdbTraffic
+import com.baba.callvault.integrations.adb.Probe
 import com.baba.callvault.integrations.adb.RecorderWdEvidence
 import com.baba.callvault.integrations.adb.UserWdWish
 import com.baba.callvault.integrations.adb.WdActor
@@ -105,21 +107,24 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                 var repeat = !weSetIt && (previouslySeenOn == true || (previouslySeenOn == null && ledger.lastKnownValueThisBoot() == 1))
                 // While the switch is held off for the user (or being asked about), a "repeat" on may be the user's own off-and-on whose off was never delivered:
                 // the probe looks, and the user at Settings makes it the user's on (so the wish to keep it off does not outlive their own tap).
-                val probedActor = if (repeat && ledger.wish.let { it == UserWdWish.WANTS_OFF || it == UserWdWish.ASKING }) onActor(false) else null
-                if (probedActor == WdActor.USER) repeat = false
+                val probedRead = if (repeat && ledger.wish.let { it == UserWdWish.WANTS_OFF || it == UserWdWish.ASKING }) onActor(false) else null
+                if (probedRead?.actor == WdActor.USER) repeat = false
                 // A repeat that is not our own write never makes the switch ours: it may be another tool's write of the same value.
                 if (repeat && ledger.setOnOwnerIf(WdActor.OURS, WdActor.UNKNOWN)) {
                     TransportTimeline.event(applicationContext, "Wireless debugging reported on again and it is not a write of ours; no longer treated as ours, so it is not switched off by CallVault")
                 }
                 // Who switched it on, by positive evidence only. An on that is not ours is no longer "the user's": it clears nothing
                 // (not the question, not the refusal, not the user's wish to have it off) unless the user is seen doing it.
-                val actor = if (repeat) ledger.onOwner ?: WdActor.UNKNOWN else probedActor ?: onActor(weSetIt)
+                val read = if (repeat) null else probedRead ?: onActor(weSetIt)
+                val actor = if (repeat) ledger.onOwner ?: WdActor.UNKNOWN else read!!.actor
                 if (!repeat) {
                     ledger.recordChange(1, actor, "switched on")
                     val wish = WdAttribution.wishAfterOn(actor, ledger.wish)
                     if (wish != ledger.wish) ledger.setWish(wish, "the user switched it on")
                     // On again, by someone who proves nothing: there is nothing left to hold, so the question ends (never as "the user wants it on").
-                    if (actor == WdActor.UNKNOWN && ledger.endAskingBackToBefore("the switch came back on and nothing says who")) {
+                    // Only when the probe did NOT see a third party: a tool's on with the user probe unanswered is "unknown" too, and ending the question there would let the
+                    // tool's later off lead to a write against a user who may have switched it off.
+                    if (actor == WdActor.UNKNOWN && read?.evidence?.thirdParty != Probe.YES && ledger.endAskingBackToBefore("the switch came back on and nothing says who")) {
                         runCatching { SilentFailureNotifier.clearWirelessDebuggingQuestion(applicationContext) }
                         TransportTimeline.event(applicationContext, "Wireless debugging came back on by someone nothing identifies; the question about who switched it off is withdrawn")
                     }
@@ -154,7 +159,8 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                 weJustTurnedItOn = AdbShell.didWeJustSetWirelessDebugging(enabled = true),
                 wifi = WifiState.of(applicationContext),
                 wifiJustLost = wifiLostRecently(),
-                weJustRestartedAdbd = AdbShell.didWeJustRestartAdbd(),
+                // Our own logged restart command within the tight window, not just "an adbd restart some time ago" (the record is in-process; a process death asks).
+                weJustRestartedAdbd = OwnAdbTraffic.restartCommandWithin(),
                 msSinceLastOn = msSinceLastOn,
                 lastSeenOn = previouslySeenOn,
                 // Samsung forces it off together with USB debugging; the user's own tap is not that (BabApps #418). On this watch thread.
@@ -162,6 +168,7 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                 // Some phones write it off while shutting down (BabApps #408): Android's, not the user's.
                 duringShutdown = com.baba.callvault.integrations.adb.ShutdownWindow.isOpen(applicationContext),
                 followsThirdPartyOn = followsThirdPartyOn(ledger),
+                lastOnWasOurs = ledger.lastChange.let { it != null && it.value == 1 && it.by == WdActor.OURS },
             )
             // Cheap facts first; the recorder is asked only for an off they leave unexplained (UNKNOWN).
             var evidence = WdEvidence.ABSENT
@@ -229,19 +236,21 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
             postToMain { updateNotification(isDaemonAlive()) }
     }
 
+    /** Who switched it on and what the probe saw (null evidence = no look was needed: our own write). */
+    private class ActorRead(val actor: WdActor, val evidence: WdEvidence?)
+
     /** Who switched it on, from positive evidence (the recorder's look), when it is not our own write. */
-    private fun onActor(weSetIt: Boolean): WdActor {
-        if (weSetIt) return WdActor.OURS
+    private fun onActor(weSetIt: Boolean): ActorRead {
+        if (weSetIt) return ActorRead(WdActor.OURS, null)
         val event = WdEvent(value = 1, weJustSetIt = false)
-        val first = WdAttribution.decide(event, WdEvidence.ABSENT).actor
-        if (first != WdActor.UNKNOWN) return first
-        return WdAttribution.decide(event, readEvidence()).actor
+        val evidence = readEvidence()
+        return ActorRead(WdAttribution.decide(event, evidence).actor, evidence)
     }
 
     /** The recorder's look at this moment; never throws, and says why when it cannot look (a word, no numbers). */
     private fun readEvidence(): WdEvidence {
         val evidence = try {
-            RecorderWdEvidence.read(applicationContext, System.currentTimeMillis(), screenOffOrLockedKnown())
+            RecorderWdEvidence.read(applicationContext, System.currentTimeMillis(), screenAsleepKnown())
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt() // the caller's own cancellation still stands
             WdEvidence.ABSENT

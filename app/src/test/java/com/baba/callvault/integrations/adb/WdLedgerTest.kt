@@ -334,4 +334,46 @@ class WdLedgerTest {
         assertFalse(l.reconcileAtWatchStart(readNow = 1))
         assertEquals(WdActor.OURS, l.onOwner)
     }
+
+    @Test
+    fun `the look back is one atomic step that applies only while the question stands and nothing newer was recorded`() {
+        val l = ledger().apply { recordChange(0, WdActor.UNKNOWN, "off"); setWish(UserWdWish.ASKING, "unknown") }
+        val at = now
+        now += 5
+        assertTrue(l.settleLookBack(at, WdActor.ANDROID, "looked back"))
+        assertEquals(UserWdWish.NONE, l.wish)
+        assertEquals(WdActor.ANDROID, l.lastChange?.by)
+    }
+
+    @Test
+    fun `the look back leaves an answer given meanwhile and a newer change alone, changing nothing`() {
+        val answered = ledger().apply { recordChange(0, WdActor.UNKNOWN, "off"); setWish(UserWdWish.ASKING, "unknown"); setWish(UserWdWish.WANTS_OFF, "answered") }
+        assertFalse(answered.settleLookBack(now, WdActor.ANDROID, "looked back"))
+        assertEquals(UserWdWish.WANTS_OFF, answered.wish)
+        prefs.edit().clear().commit()
+        val l = ledger().apply { recordChange(0, WdActor.UNKNOWN, "off"); setWish(UserWdWish.ASKING, "unknown") }
+        val at = now
+        now += 5
+        l.recordChange(1, WdActor.USER, "a newer on")
+        assertFalse(l.settleLookBack(at, WdActor.ANDROID, "looked back"))
+        assertEquals(UserWdWish.ASKING, l.wish)
+        assertEquals(1, l.lastChange?.value)
+    }
+
+    @Test
+    fun `a post failure is said once per question and again for a new one`() {
+        val l = ledger().apply { setWish(UserWdWish.ASKING, "unknown") }
+        assertTrue(l.markPostFailureSaid())
+        assertFalse(l.markPostFailureSaid())
+        l.resetAsked()
+        assertTrue(l.markPostFailureSaid())
+    }
+
+    @Test
+    fun `the last change is offered only while the ledger vouches for it`() {
+        val l = ledger().apply { recordChange(1, WdActor.OURS, "on") }
+        assertEquals(1, l.lastChangeIfKnown()?.value)
+        l.markValueUnknown()
+        assertNull(l.lastChangeIfKnown())
+    }
 }

@@ -584,6 +584,8 @@ class DaemonKeepAliveService : Service() {
             if (writeSnapshot) runCatching { TransportTimeline.snapshot(applicationContext, alive, why) }
             // Rides this existing off-main thread: a pending join-toggle marker is retried at every tick (item 143).
             if (why == "tick") runCatching { recoverInterruptedToggle("tick") }
+            // The watch of the switch is alive (a throttled mark): what a reboot with no shutdown record is judged against (BabApps #434).
+            if (why == "tick" && watchersForAdb) runCatching { WirelessDebuggingReading.noteWatchAlive(applicationContext) }
         }.apply { isDaemon = true; name = "cv-timeline" }.start()
     }
 
@@ -621,13 +623,16 @@ class DaemonKeepAliveService : Service() {
         return interactive == false || locked == true
     }
 
-    /** Like [isScreenOffOrLocked], but null when either read failed: an unreadable screen is unknown, never "on and unlocked" (the probe then cannot see the user). */
-    private fun screenOffOrLockedKnown(): Boolean? {
+    /**
+     * True when the screen is OFF (the user cannot be tapping), false when it is on and unlocked, null when it cannot be told. An awake LOCKED screen is null too:
+     * the Quick Settings tile may toggle from the lock-screen shade, so "locked" is not proof that the user is away. An unreadable screen is never "on and unlocked".
+     */
+    private fun screenAsleepKnown(): Boolean? {
         val interactive = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive }.getOrNull()
         val locked = runCatching { getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked }.getOrNull()
         return when {
-            interactive == false || locked == true -> true
-            interactive == null || locked == null -> null
+            interactive == false -> true
+            interactive == null || locked == null || locked == true -> null
             else -> false
         }
     }
@@ -693,7 +698,7 @@ class DaemonKeepAliveService : Service() {
         override fun maybeRewarm(force: Boolean) = this@DaemonKeepAliveService.maybeRewarm(force)
         override fun requestAutoBlockerCheck() = this@DaemonKeepAliveService.requestAutoBlockerCheck()
         override fun isScreenOffOrLocked() = this@DaemonKeepAliveService.isScreenOffOrLocked()
-        override fun screenOffOrLockedKnown() = this@DaemonKeepAliveService.screenOffOrLockedKnown()
+        override fun screenAsleepKnown() = this@DaemonKeepAliveService.screenAsleepKnown()
         override fun wifiLostRecently() = this@DaemonKeepAliveService.wifiLostRecently()
     }
 

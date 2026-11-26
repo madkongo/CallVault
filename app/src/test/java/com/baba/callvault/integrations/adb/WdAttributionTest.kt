@@ -18,7 +18,8 @@ class WdAttributionTest {
     private fun off(
         ours: Boolean = false, refused: Boolean = false, wifi: WifiState = WifiState.CONNECTED, lost: Boolean = false, restarted: Boolean = false,
         sinceOn: Long? = null, lastOn: Boolean? = true, blocker: Boolean = false, shutdown: Boolean = false, pair: Boolean = false,
-    ) = WdEvent(0, ours, refused, wifi, lost, restarted, sinceOn, lastOn, blocker, shutdown, pair)
+        ourOn: Boolean = false,
+    ) = WdEvent(0, ours, refused, wifi, lost, restarted, sinceOn, lastOn, blocker, shutdown, pair, ourOn)
 
     private fun cause(e: WdEvent, ev: WdEvidence) = WdAttribution.decide(e, ev).offCause
 
@@ -65,7 +66,7 @@ class WdAttributionTest {
         for (e in listOf(
             off(lost = true), off(wifi = WifiState.NOT_CONNECTED), off(blocker = true),
             // a timing explanation is as weak: a person at Settings right after our on, or after our adbd restart, may be the one who tapped
-            off(refused = true), off(sinceOn = 1_000L), off(lastOn = false), off(restarted = true),
+            off(refused = true), off(sinceOn = 1_000L, ourOn = true), off(lastOn = false), off(restarted = true),
         )) {
             assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(e, userInSettings))
         }
@@ -80,7 +81,7 @@ class WdAttributionTest {
         assertEquals(WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, cause(off(lost = true), noneKnown))
         assertEquals(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, cause(off(blocker = true), noneKnown))
         assertEquals(WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART, cause(off(restarted = true), none))
-        assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(off(sinceOn = 1_000L), noneKnown))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(off(sinceOn = 1_000L, ourOn = true), noneKnown))
         assertEquals(WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, cause(off(lastOn = false), noneKnown))
         assertEquals(WirelessDebuggingOffCause.ANDROID_SHUTDOWN, cause(off(shutdown = true), userInSettings))
     }
@@ -156,5 +157,24 @@ class WdAttributionTest {
         val settled = WirelessDebuggingSettledVerdict.ANDROID_WIFI_DROPPED
         assertEquals(UserWdWish.ASKING, WdAttribution.wishAfterSettle(WirelessDebuggingOffCause.UNKNOWN, settled, UserWdWish.NONE, userSeenOverruled = true))
         assertEquals(UserWdWish.NONE, WdAttribution.wishAfterSettle(WirelessDebuggingOffCause.UNKNOWN, settled, UserWdWish.NONE, userSeenOverruled = false))
+    }
+
+    @Test
+    fun `a quick off after an on that was not ours is asked about, timing alone is not Android's`() {
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(off(sinceOn = 1_000L, ourOn = false), noneKnown))
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(off(sinceOn = 1_000L, ourOn = false), none))
+    }
+
+    @Test
+    fun `a revert after our own on stands as Android's with no probe answer, and is asked about when the user is seen`() {
+        assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(off(sinceOn = 1_000L, ourOn = true), none))
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(off(sinceOn = 1_000L, ourOn = true), userInSettings))
+    }
+
+    @Test
+    fun `the reaction to our own adbd restart is our own side effect, and a person at Settings makes it a question`() {
+        assertEquals(WdActor.OURS, WdAttribution.decide(off(restarted = true), none).actor)
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(off(restarted = true), userInSettings))
+        assertEquals("with no restart record of ours it is asked about", WirelessDebuggingOffCause.UNKNOWN, cause(off(restarted = false), none))
     }
 }

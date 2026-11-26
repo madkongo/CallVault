@@ -57,8 +57,8 @@ internal interface WdChangeHost {
     fun requestAutoBlockerCheck()
     fun isScreenOffOrLocked(): Boolean
 
-    /** True/false when the screen and the keyguard were both read, null when either could not be (unknown is never "on and unlocked"). */
-    fun screenOffOrLockedKnown(): Boolean?
+    /** True when the screen is off, false when on and unlocked, null when unknown or locked-but-awake (a lock-screen tile may toggle it): never "on and unlocked" by default. */
+    fun screenAsleepKnown(): Boolean?
     fun wifiLostRecently(): Boolean
 }
 

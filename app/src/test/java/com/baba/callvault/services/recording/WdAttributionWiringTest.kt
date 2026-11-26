@@ -464,9 +464,9 @@ class WdAttributionWiringTest {
     }
 
     @Test
-    fun `a foreign tool and a locked screen is a third party's, the user was not at Settings`() {
+    fun `a foreign tool and a sleeping screen is a third party's, the user was not at Settings`() {
         val s = service()
-        wire = "v2;adbmgr=none;conn=none;cmd=none;proc=foreign;shizuku=none;focus=locked"
+        wire = "v2;adbmgr=none;conn=none;cmd=none;proc=foreign;shizuku=none;focus=asleep"
         handle(s)
         assertEquals(WdActor.THIRD_PARTY, ledger.lastChange?.by)
         assertEquals(UserWdWish.NONE, ledger.wish)
@@ -556,5 +556,113 @@ class WdAttributionWiringTest {
         settle(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)
         assertTrue(ledger.askedForCurrent)
+    }
+
+    @Test
+    fun `a Shizuku boot start with a slow focus read keeps the question, and its later off never leads to a switch write`() {
+        shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+        WirelessDebuggingReading.recordOff(app, nonUser = true) // proof, so only the user's wish can hold a write back
+        val s = service()
+        wire = LAUNCHER
+        handle(s); settle(s)                       // an unexplained off: ASKING
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        wire = "v2;adbmgr=none;conn=none;cmd=none;proc=foreign;shizuku=changed;focus=na" // the tool's on, the focus read did not answer
+        switchTo(true, s)
+        assertEquals("the question is not ended by a tool's on", UserWdWish.ASKING, ledger.wish)
+        assertEquals(WdActor.UNKNOWN, ledger.onOwner)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
+        wire = "v2;adbmgr=none;conn=none;cmd=none;proc=foreign;shizuku=changed;focus=asleep" // its later off, the screen asleep
+        switchTo(false, s)
+        assertEquals("still asked, nothing the tool did moved the wish", UserWdWish.ASKING, ledger.wish)
+        assertTrue(AppPreferences(app).wasWirelessDebuggingTurnedOffByUser())
+        assertFalse("CallVault does not switch it on", AdbShell.enableWirelessDebugging(app))
+        assertEquals(0, Settings.Global.getInt(cr, "adb_wifi_enabled"))
+    }
+
+    @Test
+    fun `an on with no recorder to look still ends the question, as decided`() {
+        ledger.setWish(UserWdWish.ASKING, "an unknown off")
+        RecorderConnection.forceClear("no recorder")
+        AdbSettingsFault.set(app, false)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
+        val s = service()
+        handle(s)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+    }
+
+    @Test
+    fun `the reaction to our own adbd restart command is ours when the restart is on record, with nothing to look at`() {
+        RecorderConnection.forceClear("no recorder right after our own restart")
+        AdbSettingsFault.set(app, false)
+        OwnAdbTraffic.noteCommand("tcpip:5555")
+        val s = service()
+        handle(s)
+        assertFalse(AdbShell.userOffPending.isPending())
+        assertEquals(WdActor.OURS, ledger.lastChange?.by)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+    }
+
+    @Test
+    fun `an off with no restart command of ours on record is asked about, whatever else reacted`() {
+        RecorderConnection.forceClear("no recorder")
+        AdbSettingsFault.set(app, false)
+        val s = service()
+        handle(s); settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+    }
+
+    @Test
+    fun `an off just after our restart but with the user seen at Settings is asked about`() {
+        OwnAdbTraffic.noteCommand("usb:")
+        val s = service()
+        wire = SETTINGS
+        handle(s); settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+    }
+
+    private fun lastOnAt(s: DaemonKeepAliveService, atElapsed: Long) {
+        DaemonKeepAliveService::class.java.getDeclaredField("lastWirelessDebuggingOnAtMs").apply { isAccessible = true }.set(s, atElapsed)
+        DaemonKeepAliveService::class.java.getDeclaredField("lastSeenWirelessDebuggingOn").apply { isAccessible = true }.set(s, true)
+    }
+
+    @Test
+    fun `an off within the window after OUR on, with nothing to look at, is Android's revert`() {
+        RecorderConnection.forceClear("no recorder")
+        AdbSettingsFault.set(app, false)
+        ledger.recordChange(1, WdActor.OURS, "our own on")
+        val s = service()
+        lastOnAt(s, android.os.SystemClock.elapsedRealtime() - 1_000)
+        handle(s)
+        assertEquals(WdActor.ANDROID, ledger.lastChange?.by)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+    }
+
+    @Test
+    fun `an off within the window after an on that was not ours is asked about`() {
+        RecorderConnection.forceClear("no recorder")
+        AdbSettingsFault.set(app, false)
+        ledger.recordChange(1, WdActor.USER, "the user's on")
+        val s = service()
+        lastOnAt(s, android.os.SystemClock.elapsedRealtime() - 1_000)
+        handle(s); settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+    }
+
+    @Test
+    fun `an awake locked screen is unknown to the probe and a sleeping one is known, a foreign tool at a locked screen is asked about`() {
+        val s = service()
+        val km = shadowOf(app.getSystemService(android.app.KeyguardManager::class.java))
+        km.setIsKeyguardLocked(true)
+        val m = DaemonKeepAliveService::class.java.getDeclaredMethod("screenAsleepKnown").apply { isAccessible = true }
+        assertNull("awake and locked: a lock-screen tile may toggle it", m.invoke(s))
+        km.setIsKeyguardLocked(false)
+        assertEquals(false, m.invoke(s))
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(false)
+        assertEquals(true, m.invoke(s))
+        wire = "v2;adbmgr=none;conn=none;cmd=none;proc=foreign;shizuku=none;focus=locked"
+        km.setIsKeyguardLocked(true)
+        shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(true)
+        handle(s); settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
     }
 }

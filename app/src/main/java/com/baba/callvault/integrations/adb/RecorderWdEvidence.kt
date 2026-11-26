@@ -29,9 +29,9 @@ object RecorderWdEvidence {
     @Volatile var lastUnavailableReason: String? = null
         private set
 
-    fun read(context: Context, atEpochMs: Long, screenOffOrLocked: Boolean?): WdEvidence {
+    fun read(context: Context, atEpochMs: Long, screenAsleep: Boolean?): WdEvidence {
         val wire = ask(atEpochMs) ?: return WdEvidence.ABSENT
-        return WdEvidence.parse(wire, screenOffOrLocked, settingsPackages(context), OwnAdbView.live(context))
+        return WdEvidence.parse(wire, screenAsleep, settingsPackages(context), OwnAdbView.live(context))
     }
 
     private fun ask(atEpochMs: Long): String? {
