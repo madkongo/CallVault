@@ -40,4 +40,8 @@
     <string name="paused_notif_text">یک پوشه خوانده نمی‌شود، بنابراین تماس‌های ستاره‌دار محافظت‌شده می‌مانند. CallVault را باز کنید تا دوباره وصلش کنید.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">ضبط به‌طور کامل حذف نشد. ممکن است بخشی از آن باقی مانده باشد. برنامه دفعهٔ بعد که اجرا شود دوباره تلاش می‌کند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">به نسخهٔ Drive دسترسی پیدا نشد. CallVault وقتی پوشه قابل خواندن شود حذف را کامل می‌کند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">به نسخهٔ روی دستگاه دسترسی پیدا نشد. CallVault وقتی پوشه قابل خواندن شود حذف را کامل می‌کند.</string>
 </resources>

@@ -49,13 +49,16 @@ class AfterCallDecisionTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "20261106_101500_in_0501234567.ogg"
-    private val uri = "content://test/tree/doc/$name".toUri()
+    private val uri = "content://test/tree/doc/document/$name".toUri()
     private val prefs = AppPreferences(context)
     private var popUps = 0
     private var realOpener: (Context) -> Unit = {}
 
     @Before
     fun setUp() = runBlocking {
+        // The delete asks the provider directly; one that answers "no such document" means gone (an unknown authority is UNKNOWN, kept).
+        com.baba.callvault.data.recordings.TwoFoldersProvider.reset()
+        org.robolectric.Robolectric.setupContentProvider(com.baba.callvault.data.recordings.TwoFoldersProvider::class.java, "test")
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context,
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),

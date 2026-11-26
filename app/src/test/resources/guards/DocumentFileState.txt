@@ -1,0 +1,36 @@
+# G-6: .exists() / .canRead() / .isFile() in main; on a DocumentFile they are false for any provider error, not only for 'gone'.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+data/recordings/RecordingsRepository.kt 2 # isUsable: a DocumentFile list filter that hides a dead or empty row from the list; a provider error only hides it until the next pass, nothing is deleted or removed on it (the delete path now uses DocumentProbe)
+data/transcripts/db/TranscriptDatabase.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+data/transcripts/export/TranscriptExportFile.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+integrations/adb/AdbConnectionManager.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+integrations/adb/UsbDebuggingEvents.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+integrations/scrcpy/ServerExtractor.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+server/LogcatGrowMarker.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+server/RecorderServerLauncher.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+server/RecorderServiceImpl.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+server/RecorderSession.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+server/ScrcpyJarExtractor.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+services/recording/AudioRecordingEngine.kt 4 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+services/recording/OrphanRecorderSession.kt 4 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+services/recording/OwnCaptureHandOver.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+services/recording/VoipMissPolicy.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+services/recording/VoipRecordingCoordinator.kt 11 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+services/recording/aftercall/AfterCallDecision.kt 1 # DocumentFile exists() in the fileStillExists seam; a provider error reads as gone, but it only ends a pending question and removes no user data; not a G01 path, flagged for the after-call owner
+system/diagnostics/CrashJournal.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/health/CrashTraceStore.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/CutOffRescueWorker.kt 4 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/DriveCopyJournal.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/FolderPathLook.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/HideRecordings.kt 1 # DocumentFile exists() on the .nomedia marker; an error means the marker is looked up again by findFile or created again, never a delete of user data
+system/storage/SafHelper.kt 2 # DocumentFile exists() in the writable-folder check and the folder diagnosis text; used for a warning or a refusal to write, never to delete or to decide a file is gone
+system/storage/StagingNote.kt 4 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/StaleTempSweep.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/SyncSweepWorker.kt 1 # DocumentFile exists() on the source folder: an error skips the whole sweep (nothing copied, nothing deleted), the safe side
+system/storage/WaitingPolicy.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/WaitingPublisher.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/WaitingRecordings.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/updates/GitHubReleases.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+transcription/model/ModelRepository.kt 3 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+utils/AppLogger.kt 6 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+utils/SetupJournal.kt 5 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved

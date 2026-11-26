@@ -48,8 +48,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             // file in the user's Drive and mark the recording as backed up; refusing is the honest answer.
             // This is also a terminal answer, not a retry: a source that is empty now stays empty, and
             // retrying one forever is what kept re-uploading recordings hours after the call.
-            val gone = runCatching { DocumentFile.fromSingleUri(applicationContext, src)?.exists() != true }
-                .getOrDefault(false)
+            val gone = DocumentProbe.stateOf(applicationContext, src) == DocState.MISSING // a provider error is not "gone"
             val what = if (gone) "the source file is gone" else "the source is empty (size=$srcSize)"
             AppLogger.e(TAG, "Not copying '$name' to Drive: $what")
             DriveCopyJournal.record(applicationContext, "'$name' not copied after the call: $what")

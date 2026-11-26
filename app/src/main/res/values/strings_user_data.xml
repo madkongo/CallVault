@@ -20,4 +20,6 @@
     <string name="paused_notif_title">Clean-up is paused</string>
     <string name="paused_notif_text">A folder cannot be read, so starred calls stay protected. Open CallVault to reconnect it.</string>
     <string name="delete_failed_generic">The recording could not be deleted completely. Some of it may remain. The app tries again the next time it starts.</string>
+    <string name="delete_drive_copy_unreachable">The Drive copy could not be reached. CallVault will finish deleting it when the folder can be read.</string>
+    <string name="delete_device_copy_unreachable">The device copy could not be reached. CallVault will finish deleting it when the folder can be read.</string>
 </resources>

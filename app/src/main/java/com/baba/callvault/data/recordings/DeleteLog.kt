@@ -18,7 +18,8 @@ internal object DeleteLog {
     const val LOCAL = "local"
     const val DRIVE = "Drive"
 
-    enum class Outcome { DELETED, REFUSED, THREW, ABSENT }
+    /** UNKNOWN: the provider did not answer clearly whether the file is there; it counts as still there. */
+    enum class Outcome { DELETED, REFUSED, THREW, ABSENT, UNKNOWN }
 
     /** "audio", or "sidecar .md" / "sidecar .json" for the text and details files beside it. */
     fun kindOf(name: String?): String {
@@ -32,13 +33,14 @@ internal object DeleteLog {
             Outcome.REFUSED -> "refused (provider's delete() returned false); the file is still there"
             Outcome.THREW -> "failed: ${detail ?: "unknown error"}"
             Outcome.ABSENT -> "not found"
+            Outcome.UNKNOWN -> "the provider did not answer whether the file is there; it is kept"
         }
 
     fun log(tag: String, copy: String, name: String?, outcome: Outcome, detail: String? = null) {
         val text = line(copy, name, outcome, detail)
         when (outcome) {
             Outcome.DELETED -> AppLogger.i(tag, text)
-            Outcome.REFUSED, Outcome.THREW -> AppLogger.w(tag, text)
+            Outcome.REFUSED, Outcome.THREW, Outcome.UNKNOWN -> AppLogger.w(tag, text)
             Outcome.ABSENT -> Unit
         }
     }

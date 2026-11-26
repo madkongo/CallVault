@@ -25,6 +25,8 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.system.storage.DocState
+import com.baba.callvault.system.storage.DocumentProbe
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.FileNameStamp
 import com.baba.callvault.utils.VoicemailLabel
@@ -483,12 +485,16 @@ object RecordingsRepository {
     internal fun deleteOne(context: Context, uri: Uri, copy: String): DeleteLog.Outcome {
         var name: String? = null
         return try {
+            // The provider is asked directly: DocumentFile.exists() would read any provider error as "gone", and the caller removes
+            // the user's data for a gone copy. An answer that is not a clear yes or no is UNKNOWN and the copy counts as surviving.
             val doc = DocumentFile.fromSingleUri(context, uri)
-            name = doc?.name
-            when {
-                doc == null || !doc.exists() -> DeleteLog.Outcome.ABSENT
-                doc.delete() -> DeleteLog.Outcome.DELETED
-                else -> DeleteLog.Outcome.REFUSED
+            when (DocumentProbe.stateOf(context, uri)) {
+                DocState.MISSING -> DeleteLog.Outcome.ABSENT
+                DocState.UNKNOWN -> DeleteLog.Outcome.UNKNOWN
+                DocState.PRESENT -> {
+                    name = doc?.name
+                    if (doc != null && doc.delete()) DeleteLog.Outcome.DELETED else DeleteLog.Outcome.REFUSED
+                }
             }.also { DeleteLog.log(TAG, copy, name, it) }
         } catch (e: Throwable) {
             DeleteLog.log(TAG, copy, name, DeleteLog.Outcome.THREW, e.message)

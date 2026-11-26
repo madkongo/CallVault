@@ -52,7 +52,8 @@ object RecordingDeleter {
 
     enum class CopyKind { DEVICE, DRIVE }
 
-    data class CopyPlace(val kind: CopyKind, val uri: Uri)
+    /** [unknown]: the provider could not say whether the copy is there (not refused): the dialog says it will be finished later. */
+    data class CopyPlace(val kind: CopyKind, val uri: Uri, val unknown: Boolean = false)
 
     /**
      * @param deleted at least one file went.
@@ -99,6 +100,7 @@ object RecordingDeleter {
                 .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
         }
         val told = ArrayList<String>() // names whose copies were all dealt with and the user got the answer
+        val unknownNames = HashSet<String>() // a copy the provider could not answer for: its record stays for the drain
         val outcome = runCatchingSuspend {
             val survivors = mutableListOf<CopyPlace>()
             val orphaned = ArrayList<String>()
@@ -110,12 +112,13 @@ object RecordingDeleter {
                     // The data goes only if this was the recording's last copy (removeCopyByUri says so).
                     RecordingCatalog.removeCopyByUri(context, uri, CascadeReason.USER_DELETE)?.let { orphaned += it }
                 } else {
-                    AppLogger.w(TAG, "A copy survives: the provider refused the delete; its row and data are kept")
-                    survivors += CopyPlace(kindOf(context, uri), uri)
+                    AppLogger.w(TAG, "A copy survives: the provider refused or could not answer; its row and data are kept")
+                    survivors += CopyPlace(kindOf(context, uri), uri, unknown = result == DeleteLog.Outcome.UNKNOWN)
+                    if (result == DeleteLog.Outcome.UNKNOWN) found.firstOrNull { it.second == uri }?.let { unknownNames += it.first.displayName }
                 }
             }
             RecordingSidecars.deleteOrphanedFor(context, orphaned)
-            told += byName.keys
+            told += byName.keys - unknownNames
             DeleteOutcome(deleted, survivors)
         }.getOrElse {
             AppLogger.w(TAG, "A copy delete failed part-way: ${it.javaClass.simpleName}")
@@ -210,6 +213,7 @@ object RecordingDeleter {
         // 2. Delete each copy; only a copy PROVEN gone is crossed off.
         val survivors = mutableListOf<CopyPlace>()
         val survivingNames = HashSet<String>()
+        val unknownNames = HashSet<String>()
         var deleted = false
         for ((name, uri) in copies.values) {
             val outcome = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
@@ -218,12 +222,13 @@ object RecordingDeleter {
                 // The row loses this copy only; its data stays until the last one is gone.
                 RecordingCatalog.removeCopyByUri(context, uri, reason = null)
             } else {
-                survivors += CopyPlace(kindOf(context, uri), uri)
+                survivors += CopyPlace(kindOf(context, uri), uri, unknown = outcome == DeleteLog.Outcome.UNKNOWN)
                 survivingNames += name
+                if (outcome == DeleteLog.Outcome.UNKNOWN) unknownNames += name
             }
         }
         // 3. A recording with no copy left goes for good: row, data (USER_DELETE), and its sidecars in one batch.
-        reported += survivingNames
+        reported += survivingNames - unknownNames // an UNKNOWN copy keeps its record so the drain asks again
         val finished = names.filter { it !in survivingNames }
         var cascadeFailed = false
         for (n in finished) {

@@ -40,4 +40,8 @@
     <string name="paused_notif_text">Ένας φάκελος δεν μπορεί να διαβαστεί, γι\' αυτό οι αγαπημένες κλήσεις παραμένουν προστατευμένες. Ανοίξτε το CallVault για να τον συνδέσετε ξανά.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">Η εγγραφή δεν διαγράφηκε πλήρως. Ένα μέρος της μπορεί να έχει μείνει. Η εφαρμογή θα προσπαθήσει ξανά στην επόμενη εκκίνηση.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">Δεν ήταν δυνατή η πρόσβαση στο αντίγραφο στο Drive. Το CallVault θα ολοκληρώσει τη διαγραφή όταν ο φάκελος μπορεί να διαβαστεί.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Δεν ήταν δυνατή η πρόσβαση στο αντίγραφο στη συσκευή. Το CallVault θα ολοκληρώσει τη διαγραφή όταν ο φάκελος μπορεί να διαβαστεί.</string>
 </resources>
