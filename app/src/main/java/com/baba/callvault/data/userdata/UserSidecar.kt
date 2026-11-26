@@ -189,11 +189,14 @@ class UserSidecar(
     private suspend fun adoptFromFiles(tdb: TranscriptDatabase, name: String, ledger: RecordingUserSyncEntry, key: String?, seen: List<Seen>): Boolean {
         val own = UserOrigin.id(context)
         val taken = ledger.adoptedBlocks.split(' ').filter { it.isNotEmpty() }
-        val theirs = seen.mapNotNull { (it.read as? UserRead.Present)?.block }
-            .filter { it.origin != own && (it.contentKey == null || key == null || it.contentKey == key) }
-            .filter { UserOrigin.keyOf(it) !in taken }
-        if (theirs.isEmpty()) return false
-        val star = !ledger.unstarIntent && theirs.any { it.starred } && !tdb.favouriteDao().isFavourite(name)
+        val forThisFile = seen.mapNotNull { (it.read as? UserRead.Present)?.block }
+            .filter { it.contentKey == null || key == null || it.contentKey == key }
+        // This install's own block is never a source of tags (the database is newer), but a star on it is still kept unless the
+        // user's own unstar is waiting: only that explicit act clears a star.
+        val ownStar = !ledger.unstarIntent && forThisFile.any { it.origin == own && it.starred } && !tdb.favouriteDao().isFavourite(name)
+        val theirs = forThisFile.filter { it.origin != own }.filter { UserOrigin.keyOf(it) !in taken }
+        if (theirs.isEmpty() && !ownStar) return false
+        val star = ownStar || (!ledger.unstarIntent && theirs.any { it.starred } && !tdb.favouriteDao().isFavourite(name))
         val have = tdb.tagDao().tagsFor(name).toSet()
         val tags = theirs.flatMap { it.tags }.toSet() - have
         val remembered = (taken + theirs.map { UserOrigin.keyOf(it) }).distinct().takeLast(ADOPTED_KEYS_KEPT).joinToString(" ")

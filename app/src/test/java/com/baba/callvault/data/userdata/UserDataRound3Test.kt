@@ -197,4 +197,36 @@ class UserDataRound3Test {
         assertEquals(emptyList<String>(), io.names(device).filter { it.contains("(1)") })
         assertEquals(listOf("t"), (UserBlockFormat.read(io.text(device, json(x))) as UserRead.Present).block.tags)
     }
+
+    // ---- a star on this phone's own block is still kept unless the user unstarred (only an explicit unstar clears a star)
+    @Test
+    fun `a star on our own block is restored when the database lost it without an unstar`() = runBlocking {
+        val x = n(8)
+        io.put(device, x, "audio")
+        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L)
+        FavouriteRepository.add(context, x)
+        UserSidecar(context).writeFor(x)
+        tdb.favouriteDao().deleteFor(x) // lost by something that is not the user's unstar: no intent in the ledger
+        TagRepository.add(context, x, "t")
+
+        UserSidecar(context).writeFor(x)
+
+        assertTrue(tdb.favouriteDao().isFavourite(x))
+        assertTrue((UserBlockFormat.read(io.text(device, json(x))) as UserRead.Present).block.starred)
+    }
+
+    @Test
+    fun `reconciling a call whose own block is starred keeps the star the database lost`() = runBlocking {
+        val x = n(9)
+        io.put(device, x, "audio")
+        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L)
+        FavouriteRepository.add(context, x)
+        TagRepository.add(context, x, "t")
+        UserSidecar(context).writeFor(x)
+        tdb.favouriteDao().deleteFor(x)
+
+        UserDataReconciler.reconcile(context, listOf(x), io)
+
+        assertTrue(tdb.favouriteDao().isFavourite(x))
+    }
 }
