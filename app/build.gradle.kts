@@ -398,6 +398,13 @@ android {
             // Declared as inputs so a source-only change re-runs them instead of being "up to date".
             all {
                 it.inputs.dir("src/main/java/com/baba/callvault/ui")
+                // The guard tests scan the whole main source tree, the notice and licence files and the lint exceptions
+                // (BabApps #402): a change to any of them must re-run the tests instead of being skipped as up to date.
+                it.inputs.dir("src/main/java").withPropertyName("guardMainSources")
+                it.inputs.file("../NOTICE.md").withPropertyName("guardNotice")
+                it.inputs.file("lint.xml").withPropertyName("guardLintConfig")
+                it.inputs.dir("../aboutLibrariesConfig/libraries").withPropertyName("guardLicenceJson")
+                it.inputs.dir("src/test/resources/guards").withPropertyName("guardBaselines")
                 // conscrypt-android on the test classpath has no Linux host library, so Robolectric's default
                 // Conscrypt install failed 472 tests on GitHub's ubuntu runners (found by the frce552-collab fork,
                 // 2026-11-08). macOS passes either way. No test needs Conscrypt.

@@ -44,8 +44,10 @@
     <uses-permission android:name="android.permission.READ_CALL_LOG" tools:ignore="SmsAndCallLogPolicy" />
     <!-- Optional: the number as dialled, before a call redirection app (e.g. Google Voice) swaps in a proxy number. -->
     <uses-permission android:name="android.permission.PROCESS_OUTGOING_CALLS" tools:ignore="SmsAndCallLogPolicy" />
-    <!-- Declared so that the telephony permissions above do not make Google Play and the package installer treat this
-         as a phone-only app: required="false" changes no install filter (BabApps #444, lint PermissionImpliesUnsupportedChromeOsHardware). -->
+    <!-- The phone-call permissions above imply that the device has telephony hardware, so a device with none (a Chromebook, a
+         tablet) would be filtered out of installing. Declaring the feature with required="false" says it is used when present and
+         not needed, which keeps those devices installable (lint PermissionImpliesUnsupportedChromeOsHardware). On a phone nothing
+         changes: every phone has telephony. BabApps #444. -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 
     <!-- Recording Foreground Job -->
