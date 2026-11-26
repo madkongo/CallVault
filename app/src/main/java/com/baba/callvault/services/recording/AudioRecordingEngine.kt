@@ -417,7 +417,10 @@ class AudioRecordingEngine {
         // A FAILED line is final (round 3, B2-2): nothing to poll for, the probe decides at once.
         while (!late.finalNow && System.nanoTime() < deadlineNanos) {
             // A recorder replaced meanwhile will never write this capture's line (round 3): final at once, the probe decides.
-            if (RecorderConnection.service?.asBinder() !== late.recorder.asBinder()) { lost = true; break }
+            // Round 4: a momentary null during a reconnect is "no answer", not "replaced"; only a different binder or a dead one is.
+            val current = RecorderConnection.service?.asBinder()
+            val mine = late.recorder.asBinder()
+            if ((current != null && current !== mine) || !mine.isBinderAlive) { lost = true; break }
             // Bounded (round 2, M1): a recorder that is alive but does not answer must not hold this thread past the deadline.
             val answer = com.baba.callvault.integrations.adb.BoundedCall.run("cv-late-finish-read", latePollReadCapMs) {
                 late.recorder.captureDiagnostics() ?: ""

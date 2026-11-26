@@ -255,6 +255,18 @@ class EngineVerdictFactsTest {
     }
 
     @Test
+    fun `a momentary null recorder during the late wait is not a replaced recorder`() {
+        val b = binder()
+        val r = recorderSaying(b, finishLine(UNFINALISED, null, null), finishLine(UNFINALISED, null, null), finishLine(FINALISED, true, true))
+        RecorderConnection.onBinderReceived(r)
+        val e = engine().also { it.rememberStartBinderForTest(b); it.latePollMsForTest = 1L; it.lateFileProbe = { true }; it.levelDecoderForTest = { ScrcpyLevelDecode.Outcome(null, false, "x") } }
+        e.release()
+        RecorderConnection.forceClear("reconnecting")
+        e.completeLateFinish(waitMs = 3_000L)
+        assertEquals(FinishState.FINALISED, e.finishState)
+    }
+
+    @Test
     fun `a release that never ran has no finish to report`() {
         assertEquals(FinishState.UNKNOWN, engine().finishState)
     }
