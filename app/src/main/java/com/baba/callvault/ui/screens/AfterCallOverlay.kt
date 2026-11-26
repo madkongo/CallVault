@@ -13,12 +13,16 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.graphics.PixelFormat
 import android.media.AudioManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.telephony.TelephonyManager
 import android.view.KeyEvent
+import android.view.View
 import android.view.WindowManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.widget.FrameLayout
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
@@ -45,10 +49,12 @@ import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
 import com.baba.callvault.services.recording.aftercall.AfterCallText
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
 import com.baba.callvault.system.AppLock
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.ui.theme.CallVaultTheme
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -63,6 +69,11 @@ import kotlinx.coroutines.withContext
  * A window and not an Activity: from Android 15, holding the overlay permission no longer lets a background
  * app start an activity (it must already show an overlay), and the start fails silently. Adding a
  * `TYPE_APPLICATION_OVERLAY` window is exactly what the permission grants.
+ *
+ * Back arrives two ways, and both are listened to (#308, BabApps #441): as KEYCODE_BACK on Android 11-15, and on Android 16
+ * with targetSdk 36 only as an [OnBackInvokedCallback] on the window's own dispatcher, because predictive back is then on by
+ * default and the key is no longer dispatched to the app ("Behavior changes: Apps targeting Android 16 or higher",
+ * developer.android.com, "Predictive back"). Where both deliver, [closeUnanswered] acts once: the second finds no window.
  *
  * It stands alone: the notification is not posted while it shows (see [AfterCallDecision.ask]). Closing it by
  * tapping outside or Back is "not now", never an answer, so the waiting questions then move to the notification
@@ -102,7 +113,10 @@ internal object AfterCallOverlay {
             runCatching { (window ?: Window(app).also { window = it; it.attach() }).refresh() }
                 .onFailure {
                     AppLogger.w(TAG, "Could not show the keep-or-delete pop-up; asking by notification: ${it.message}")
-                    closeUnanswered(app)
+                    // Not closeUnanswered: when the Window itself could not be built there is no window, and the
+                    // close-once check would then skip the ask. A failed open asks exactly once, here.
+                    close()
+                    askByNotification(app)
                 }
         }
     }
@@ -138,10 +152,29 @@ internal object AfterCallOverlay {
         window = null
     }
 
-    /** Closed without an answer (outside tap, Back, or a window that failed): the shade asks instead. */
+    /**
+     * Closed without an answer (outside tap, Back by key or by callback, a call that stayed on weak signs, a window that
+     * could not come back): the shade asks instead. Once per window: Back can arrive both as a key and as a callback, and
+     * an outside tap can race a Back, so a call that finds no window does nothing (L1). Main thread; posts itself there.
+     */
     fun closeUnanswered(context: Context) {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            main.post { closeUnanswered(context) }
+            return
+        }
+        if (window == null) return
         close()
-        AfterCallDecision.askByNotification(context.applicationContext)
+        askByNotification(context.applicationContext)
+    }
+
+    /** Moves the waiting questions to the notification shade. A seam so tests can count the asks. */
+    @androidx.annotation.VisibleForTesting
+    internal var askByNotification: (Context) -> Unit = { AfterCallDecision.askByNotification(it) }
+
+    /** Finds the dispatcher of the window [View] is in (API 33+). A seam so tests can see what is registered. */
+    @androidx.annotation.VisibleForTesting
+    internal var backDispatcherOf: (View) -> OnBackInvokedDispatcher? = { view ->
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) view.findOnBackInvokedDispatcher() else null
     }
 
     private class Question(val displayName: String, val subtitle: String)
@@ -175,6 +208,13 @@ internal object AfterCallOverlay {
 
         /** Whether [root] is in the window manager right now; it steps out during a call. */
         private var isOnScreen = false
+
+        /** Back on Android 16: registered after each addView, unregistered before each removeView. */
+        private val back = BackHook(
+            onBack = { AfterCallOverlay.closeUnanswered(context) },
+            // Always-on, off the main thread. ATOMIC: a line from detach() still lands after the scope is cancelled there.
+            log = { line -> scope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) { CallEndLog.record(context, line) } },
+        )
 
         fun attach() {
             val compose = ComposeView(context).apply {
@@ -237,6 +277,7 @@ internal object AfterCallOverlay {
         private fun putOnScreen() {
             windowManager.addView(root, layoutParams())
             isOnScreen = true
+            back.register(root)
             shownAtMs = SystemClock.elapsedRealtime()
             noteShown()
         }
@@ -251,12 +292,14 @@ internal object AfterCallOverlay {
         }
 
         private fun takeOffScreen() {
+            back.unregister()
             runCatching { windowManager.removeView(root) }
                 .onFailure { AppLogger.w(TAG, "Could not step the keep-or-delete pop-up aside: ${it.message}") }
             isOnScreen = false
         }
 
         fun detach() {
+            back.unregister() // before removeView, and before the scope its log line uses is cancelled
             AfterCallDecisions.unregisterListener(context, storeListener)
             scope.cancel()
             if (isOnScreen) {
@@ -345,6 +388,39 @@ internal object AfterCallOverlay {
                 flags,
                 PixelFormat.TRANSLUCENT,
             )
+        }
+    }
+
+    /**
+     * The window's Back callback (#308). At most one registration at a time, on the dispatcher of the window the view was
+     * added to; a fresh addView (back after a call) has a fresh window, so it registers again. Never throws: a missing or
+     * refusing dispatcher leaves the key path, which is logged.
+     */
+    private class BackHook(private val onBack: () -> Unit, private val log: (String) -> Unit) {
+        private var registeredOn: OnBackInvokedDispatcher? = null
+        private var callback: Any? = null
+
+        fun register(view: View) {
+            if (registeredOn != null) return
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return // no dispatcher API below 13: the key path is Back
+            val dispatcher = runCatching { backDispatcherOf(view) }.getOrNull()
+            if (dispatcher == null) {
+                log("after-call overlay: no back dispatcher")
+                return
+            }
+            val cb = (callback as? OnBackInvokedCallback) ?: OnBackInvokedCallback { onBack() }.also { callback = it }
+            runCatching { dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb) }
+                .onSuccess { registeredOn = dispatcher }
+                .onFailure { log("after-call overlay: back callback refused (${it.javaClass.simpleName}); key path only") }
+        }
+
+        fun unregister() {
+            val dispatcher = registeredOn ?: return
+            registeredOn = null
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+            val cb = callback as? OnBackInvokedCallback ?: return
+            runCatching { dispatcher.unregisterOnBackInvokedCallback(cb) }
+                .onFailure { log("after-call overlay: back callback unregister failed (${it.javaClass.simpleName})") }
         }
     }
 
