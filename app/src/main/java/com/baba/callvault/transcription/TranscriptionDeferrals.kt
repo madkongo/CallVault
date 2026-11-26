@@ -10,13 +10,16 @@ package com.baba.callvault.transcription
 
 import android.content.Context
 import java.util.UUID
+import com.baba.callvault.utils.DurablePrefs
 
 /**
  * How many of a work request's retries were deferrals (another run going, a hot phone, a metered network, a
  * summary) rather than real cloud failures. WorkManager's runAttemptCount counts both, and the cloud retry
  * budget ([TranscriptionRouting.mayRetryCloud]) must count only the real ones, or five deferrals would make the
- * next passing cloud error mark the recording FAILED.
+ * next passing cloud error mark the recording FAILED. Written with commit() so a count survives a process kill (checklist 5);
+ * both callers are in the worker, which runs off the main thread.
  */
+@DurablePrefs(offMain = "TranscriptionWorker.doWork runs on a WorkManager background thread")
 internal object TranscriptionDeferrals {
     private const val FILE = "cv_transcription_deferrals"
 
@@ -25,12 +28,12 @@ internal object TranscriptionDeferrals {
 
     fun record(context: Context, id: UUID) {
         val p = prefs(context)
-        p.edit().putInt(id.toString(), p.getInt(id.toString(), 0) + 1).apply()
+        p.edit().putInt(id.toString(), p.getInt(id.toString(), 0) + 1).commit()
     }
 
     fun count(context: Context, id: UUID): Int = prefs(context).getInt(id.toString(), 0)
 
-    fun clear(context: Context, id: UUID) = prefs(context).edit().remove(id.toString()).apply()
+    fun clear(context: Context, id: UUID) { prefs(context).edit().remove(id.toString()).commit() }
 
     /** The attempts that were real failures. */
     fun realAttempts(runAttemptCount: Int, deferrals: Int): Int = (runAttemptCount - deferrals).coerceAtLeast(0)

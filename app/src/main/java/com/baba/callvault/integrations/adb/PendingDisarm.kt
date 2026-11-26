@@ -9,6 +9,7 @@
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
+import com.baba.callvault.utils.DurablePrefs
 
 /**
  * Whether a disarm of the off-Wi-Fi listener that had to wait for a call is now due (audit #15, UI-2).
@@ -48,6 +49,7 @@ object PendingDisarmPolicy {
 }
 
 /** The pending-disarm request, kept across an app restart (written with commit(): it must survive a process kill; call off the main thread) (a file of its own, so it is not an exported setting). */
+@DurablePrefs(offMain = "class contract (see the doc above): every caller runs off the main thread")
 class PendingDisarmStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
