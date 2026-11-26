@@ -123,6 +123,8 @@
     <string name="home_health_missed_shizuku">%1$s 未被錄製——Shizuku 當時未執行</string>
     <string name="home_health_missed_shizuku_unnamed">有一通來電未被錄製——Shizuku 當時未執行</string>
     <string name="home_hero_pill_recovery_stuck">未在錄音</string>
+    <string name="home_hero_pill_mic_off">未在錄音</string>
+    <string name="carrier_call_silent_mic_off">這通通話沒有錄到任何聲音。快速設定中的麥克風權限已關閉，因此應用程式無法使用麥克風，CallVault 無法錄製你的聲音。檔案已保留，以便你查看。</string>
     <string name="home_hero_pill_shizuku">Shizuku 已停止</string>
     <string name="home_hero_pill_starting">正在啟動…</string>
     <string name="home_hero_pill_stopped">已停止</string>
@@ -960,6 +962,9 @@
     <string name="offline_failed_recording">目前正在錄製一通電話。開啟此項會重新啟動 Android 的偵錯服務，並中斷這通錄音。請在通話結束後再試一次。</string>
     <string name="offline_left_open_recording">目前正在錄製一通電話，因此無 Wi-Fi 連線會保持開啟，直到通話結束為止。之後 CallVault 會自動將其關閉。其他項目都已關閉。</string>
     <string name="carrier_call_silent">這通電話沒有錄到任何聲音。檔案已保留，方便你檢查。如果已接通的通話一直發生這種情況，請告訴我們你的手機型號。</string>
+    <string name="carrier_call_silent_other_app">這通通話沒有錄到任何聲音。這通通話期間可能有其他應用程式在使用麥克風，例如來電篩選、通話助理或語音助理。請為通話關閉這些功能後重試。檔案已保留，以便你查看。</string>
+    <string name="carrier_call_silent_bluetooth">這通通話沒有錄到任何聲音。聲音可能進入了藍牙裝置，而手機通常無法錄製藍牙裝置的聲音。請改用聽筒或喇叭試試。檔案已保留，以便你查看。</string>
+    <string name="carrier_call_part_silent">這通通話變為靜音後再未恢復：結尾部分沒有聲音。檔案已保留，以便你查看。</string>
     <string name="permission_battery_hint_xiaomi">電池最佳化豁免已設定。在此 App 資訊頁面，開啟「省電策略」並選擇「無限制」。另外請為 CallVault 開啟「自啟動」（安全中心 ▸ 權限 ▸ 自啟動），讓它能在背景啟動。更多資訊：dontkillmyapp.com/xiaomi</string>
     <string name="permission_battery_hint_samsung">電池最佳化豁免已設定。在此 App 資訊頁面，輕觸「電池」並選擇「不受限制」。另外請將 CallVault 從「休眠中的應用程式」和「深度休眠中的應用程式」中移除（設定 ▸ 電池 ▸ 背景使用限制）。更多資訊：dontkillmyapp.com/samsung</string>
     <string name="permission_battery_hint_huawei_honor">電池最佳化豁免已設定。開啟 設定 ▸ 應用程式 ▸ 應用程式啟動管理，找到 CallVault，切換為「手動管理」，並允許自動啟動、關聯啟動和背景活動。進行這些操作時請勿開啟開發人員選項。更多資訊：dontkillmyapp.com/huawei</string>
@@ -1028,4 +1033,26 @@
     <string name="notif_autoblocker_action">開啟 Auto Blocker</string>
     <string name="settings_usb_debugging_call">未變更：通話進行中。請於通話結束後再試。</string>
     <string name="settings_usb_debugging_unknown">無法確認變更。請在開發人員選項中檢查 USB 偵錯。</string>
+    <string name="unstar_title">要取消這則錄音的星號嗎？</string>
+    <string name="unstar_body_unknown">CallVault 無法確認自動清理是否會刪除這則錄音。若會，它將在下一次每日清理（約 %1$s）時被刪除。加星號的錄音絕不會被刪除。</string>
+    <string name="unstar_body_ask">自動清理已開啟。這通通話將在未來一週內達到您的清理設定（%1$s），下一次清理約在 %2$s；因此取消星號後，可能會%3$s刪除它。加星號的錄音絕不會被刪除。</string>
+    <plurals name="unstar_age">
+        <item quantity="other">這通通話已有 %1$d 天。</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="other">手機保留 %1$d 天</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="other">Drive 保留 %1$d 天</item>
+    </plurals>
+    <string name="unstar_past_cap">接近或超過容量上限</string>
+    <string name="unstar_age_today">這通通話是今天的。</string>
+    <string name="unstar_only_copy">這可能是它唯一的副本。</string>
+    <string name="unstar_join_two">%1$s和%2$s</string>
+    <string name="unstar_join_three">%1$s、%2$s和%3$s</string>
+    <string name="unstar_from_phone">從這支手機</string>
+    <string name="unstar_from_drive">從 Google Drive</string>
+    <string name="unstar_from_both">從這支手機和 Google Drive</string>
+    <string name="unstar_keep">保留星號</string>
+    <string name="unstar_confirm">取消星號</string>
 </resources>

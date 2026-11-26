@@ -126,6 +126,8 @@
     <string name="home_health_missed_shizuku">%1$s nem lett rögzítve — a Shizuku nem futott</string>
     <string name="home_health_missed_shizuku_unnamed">Egy hívás nem lett rögzítve — a Shizuku nem futott</string>
     <string name="home_hero_pill_recovery_stuck">Nem rögzít</string>
+    <string name="home_hero_pill_mic_off">Nem rögzít</string>
+    <string name="carrier_call_silent_mic_off">Ebben a hívásban nem rögzült hang. A mikrofonhozzáférés ki van kapcsolva a gyorsbeállításokban, ezért a mikrofon ki van kapcsolva az alkalmazások számára, és a CallVault nem tudja rögzíteni a hangját. A fájl megmaradt, ha ellenőrizni szeretné.</string>
     <string name="home_hero_pill_shizuku">Shizuku leállt</string>
     <string name="home_hero_pill_starting">Indítás…</string>
     <string name="home_hero_pill_stopped">Leállítva</string>
@@ -963,6 +965,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">Ebben a hívásban nem rögzült hang. Lehet, hogy ebben a hívásban egy másik alkalmazás használta a mikrofont, például hívásszűrés, hívási asszisztens vagy hangasszisztens. Kapcsolja ki ezeket a hívásokhoz, és próbálja újra. A fájl megmaradt, ha ellenőrizni szeretné.</string>
+    <string name="carrier_call_silent_bluetooth">Ebben a hívásban nem rögzült hang. A hang lehet, hogy egy Bluetooth-eszközre ment, amelyet a telefonok gyakran nem tudnak rögzíteni. Próbálja inkább a hallgatót vagy a hangszórót. A fájl megmaradt, ha ellenőrizni szeretné.</string>
+    <string name="carrier_call_part_silent">Ez a hívás elnémult, és nem tért vissza a hang: a vége hang nélküli. A fájl megmaradt, ha ellenőrizni szeretné.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Éppen hívást rögzít. Ennek bekapcsolása újraindítja az Android hibakeresési szolgáltatását, és megszakítaná a hívást. Próbálja újra a hívás után.</string>
     <string name="offline_left_open_recording">Éppen hívást rögzít, ezért a Wi-Fi nélküli kapcsolat a hívás végéig nyitva marad. Utána a CallVault magától bezárja. Minden más ki van kapcsolva.</string>
@@ -1041,4 +1046,29 @@
     <string name="notif_autoblocker_action">Auto Blocker megnyitása</string>
     <string name="settings_usb_debugging_call">Nem változott: hívás van folyamatban. Próbálja újra a hívás után.</string>
     <string name="settings_usb_debugging_unknown">A változtatást nem sikerült megerősíteni. Ellenőrizze az USB-hibakeresést a fejlesztői beállításokban.</string>
+    <string name="unstar_title">Eltávolítja a csillagot erről a felvételről?</string>
+    <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott felvételeket soha nem törli.</string>
+    <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. Ez a hívás a következő héten eléri a tisztítási beállításait (%1$s) (a következő tisztítás kb. %2$s), ezért a csillag eltávolítása után törölhető %3$s. A csillagozott felvételeket soha nem törli.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">A hívás kora: %1$d nap.</item>
+        <item quantity="other">A hívás kora: %1$d nap.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">megőrzés a telefonon: %1$d nap</item>
+        <item quantity="other">megőrzés a telefonon: %1$d nap</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">megőrzés a Drive-on: %1$d nap</item>
+        <item quantity="other">megőrzés a Drive-on: %1$d nap</item>
+    </plurals>
+    <string name="unstar_past_cap">a méretkorlát közelében vagy felette</string>
+    <string name="unstar_age_today">Ez a hívás mai.</string>
+    <string name="unstar_only_copy">Ez lehet az egyetlen másolata.</string>
+    <string name="unstar_join_two">%1$s és %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s és %3$s</string>
+    <string name="unstar_from_phone">erről a telefonról</string>
+    <string name="unstar_from_drive">a Google Drive-ról</string>
+    <string name="unstar_from_both">erről a telefonról és a Google Drive-ról</string>
+    <string name="unstar_keep">Csillag megtartása</string>
+    <string name="unstar_confirm">Csillag eltávolítása</string>
 </resources>

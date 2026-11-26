@@ -73,4 +73,38 @@ class RecorderProcessReportTest {
     fun `an unreadable ps says so instead of claiming everything is fine`() {
         assertTrue(RecorderProcessReport.render(null).contains("could not read"))
     }
+
+    @Test
+    fun `the Shizuku hosted recorder is counted (BabApps 417)`() {
+        // Arrange - real ps -A -o USER,PID,ARGS format: the Shizuku user service is named <package>:recorder
+        val ps = """
+            USER           PID ARGS
+            u0_a546       8483 com.baba.callvault
+            shell        15310 com.baba.callvault:recorder
+            shell        15200 sh -c exec app_process / rikka.shizuku.server.ShizukuService
+        """.trimIndent()
+
+        // Act
+        val procs = RecorderProcessReport.parse(ps)
+        val rendered = RecorderProcessReport.render(ps)
+
+        // Assert
+        assertEquals(listOf("15310"), procs.map { it.pid })
+        assertTrue(rendered, "which is correct" in rendered)
+    }
+
+    @Test
+    fun `a launcher shell that only mentions app_process is not a recorder`() {
+        val ps = "shell 4001 sh -c setsid sh -c 'exec app_process / com.baba.callvault.server.RecorderServer' & sleep 3"
+        assertEquals(0, RecorderProcessReport.parse(ps).size)
+    }
+
+    @Test
+    fun `daemon plus Shizuku recorder is two`() {
+        val ps = """
+            shell 13035 app_process / com.baba.callvault.server.RecorderServer /data/app/x/base.apk
+            shell 15310 com.baba.callvault:recorder
+        """.trimIndent()
+        assertEquals(2, RecorderProcessReport.parse(ps).size)
+    }
 }

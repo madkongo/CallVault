@@ -719,6 +719,8 @@
     <string name="home_status_recovery_stuck_title">রেকর্ডিং বন্ধ আছে</string>
     <string name="home_status_recovery_stuck_suggestion">CallVault বারবার তার রেকর্ডার আবার চালু করতে ব্যর্থ হচ্ছে, তাই কল রেকর্ড হচ্ছে না। অ্যাপটি আবার খুললে সাধারণত ঠিক হয়ে যায়।</string>
     <string name="home_hero_pill_recovery_stuck">রেকর্ড হচ্ছে না</string>
+    <string name="home_hero_pill_mic_off">রেকর্ড হচ্ছে না</string>
+    <string name="carrier_call_silent_mic_off">এই কলে কোনো শব্দ রেকর্ড হয়নি। কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ, তাই অ্যাপগুলোর জন্য মাইক্রোফোন বন্ধ আছে এবং CallVault আপনার কণ্ঠ রেকর্ড করতে পারে না। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
     <string name="app_lock_prompt_title">CallVault আনলক করুন</string>
     <string name="app_lock_locked">লক করা</string>
     <string name="app_lock_unlock">আনলক</string>
@@ -982,6 +984,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">এই কলে কোনো শব্দ রেকর্ড হয়নি। এই কলের সময় হয়তো অন্য কোনো অ্যাপ মাইক্রোফোন ব্যবহার করছিল, যেমন কল স্ক্রিনিং, কল অ্যাসিস্ট্যান্ট বা ভয়েস অ্যাসিস্ট্যান্ট। কলের জন্য সেগুলো বন্ধ করে আবার চেষ্টা করুন। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
+    <string name="carrier_call_silent_bluetooth">এই কলে কোনো শব্দ রেকর্ড হয়নি। শব্দ হয়তো কোনো ব্লুটুথ ডিভাইসে গেছে, যা ফোন প্রায়ই রেকর্ড করতে পারে না। এর বদলে ইয়ারপিস বা স্পিকার ব্যবহার করে দেখুন। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
+    <string name="carrier_call_part_silent">এই কলটি নীরব হয়ে গেছে এবং শব্দ ফিরে আসেনি: শেষ অংশে কোনো শব্দ নেই। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">এই মুহূর্তে একটি কল রেকর্ড হচ্ছে। এটি চালু করলে Android-এর ডিবাগিং সার্ভিস রিস্টার্ট হবে এবং কলটি শেষ হয়ে যাবে। কলের পরে আবার চেষ্টা করুন।</string>
     <string name="offline_left_open_recording">এখন একটি কল রেকর্ড হচ্ছে, তাই Wi-Fi ছাড়া সংযোগটি কল শেষ হওয়া পর্যন্ত খোলা থাকবে। তারপর CallVault নিজেই সেটি বন্ধ করে দেবে। বাকি সবকিছু বন্ধ করা হয়েছে।</string>
@@ -1060,4 +1065,29 @@
     <string name="notif_autoblocker_action">Auto Blocker খুলুন</string>
     <string name="settings_usb_debugging_call">পরিবর্তন হয়নি: একটি কল চলছে। কল শেষ হলে আবার চেষ্টা করুন।</string>
     <string name="settings_usb_debugging_unknown">পরিবর্তন নিশ্চিত করা যায়নি। ডেভেলপার অপশনে USB ডিবাগিং দেখে নিন।</string>
+    <string name="unstar_title">এই রেকর্ডিং থেকে তারা সরাবেন?</string>
+    <string name="unstar_body_unknown">স্বয়ংক্রিয় ক্লিন-আপ এই রেকর্ডিং মুছবে কি না, CallVault তা যাচাই করতে পারেনি। মুছলে পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এটি মুছে যাবে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
+    <string name="unstar_body_ask">স্বয়ংক্রিয় ক্লিন-আপ চালু আছে। আগামী এক সপ্তাহের মধ্যে এই কলটি আপনার ক্লিন-আপ সেটিংসে (%1$s) পৌঁছাবে (পরবর্তী ক্লিন-আপ প্রায় %2$s), তাই তারা সরালে এটি %3$s মুছে ফেলা যেতে পারে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
+    <plurals name="unstar_age">
+        <item quantity="one">এই কলের বয়স: %1$d দিন।</item>
+        <item quantity="other">এই কলের বয়স: %1$d দিন।</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">ফোনে সংরক্ষণ: %1$d দিন</item>
+        <item quantity="other">ফোনে সংরক্ষণ: %1$d দিন</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">Drive-এ সংরক্ষণ: %1$d দিন</item>
+        <item quantity="other">Drive-এ সংরক্ষণ: %1$d দিন</item>
+    </plurals>
+    <string name="unstar_past_cap">আকারের সীমার কাছাকাছি বা ছাড়িয়ে</string>
+    <string name="unstar_age_today">এই কলটি আজকের।</string>
+    <string name="unstar_only_copy">এটিই এর একমাত্র কপি হতে পারে।</string>
+    <string name="unstar_join_two">%1$s এবং %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s এবং %3$s</string>
+    <string name="unstar_from_phone">এই ফোন থেকে</string>
+    <string name="unstar_from_drive">Google Drive থেকে</string>
+    <string name="unstar_from_both">এই ফোন এবং Google Drive থেকে</string>
+    <string name="unstar_keep">তারা রাখুন</string>
+    <string name="unstar_confirm">তারা সরান</string>
 </resources>

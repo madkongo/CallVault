@@ -79,6 +79,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 37, IRecorderService.Stub.TRANSACTION_setDebuggingSetting)
         // Appended for BabApps #421 (the shell puts CallVault on the battery allow-list).
         assertEquals(first + 38, IRecorderService.Stub.TRANSACTION_allowBatteryUse)
+        // #416: the live exact-zero run the app polls to gate the hold probe.
+        assertEquals(first + 39, IRecorderService.Stub.TRANSACTION_liveZeroRunMs)
     }
 
     @Test

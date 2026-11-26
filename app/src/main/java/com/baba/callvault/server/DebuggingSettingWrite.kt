@@ -22,6 +22,9 @@ internal object DebuggingSettingWrite {
     const val REFUSED = "refused"
     const val FAILED = "failed"
 
+    /** The setting already holds the value: nothing was written (BabApps #411). */
+    const val ALREADY = "already"
+
     /** Prefix of the answer for a write held back by a recording, which the app must not retry by another route. */
     const val REFUSED_CALL_PREFIX = "refused: call in progress"
 
@@ -47,9 +50,16 @@ internal object DebuggingSettingWrite {
         value: String?,
         busyReason: () -> String?,
         put: (String, String) -> Pair<Int, String>?,
+        current: (String) -> String? = { null },
     ): String {
         refusal(key, value)?.let { return it }
         busyReason()?.let { return "$REFUSED_CALL_PREFIX ($it)" }
+        // Read before write: on Samsung a write of the value a switch already holds restarts adbd (BabApps #411). Only a read that
+        // says exactly the value skips the write; an unreadable value ("null", unset, a failed read) writes as asked.
+        if (key in SWITCHES) {
+            val now = try { current(key!!)?.trim() } catch (e: Exception) { null }
+            if (now == value) return "$ALREADY: $key is already $value; nothing written"
+        }
         val result = try {
             put(key!!, value!!)
         } catch (e: Exception) {

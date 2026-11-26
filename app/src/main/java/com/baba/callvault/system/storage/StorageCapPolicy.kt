@@ -8,6 +8,10 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.StorageTarget
+import com.baba.callvault.data.recordings.ImportedRecording
+import com.baba.callvault.data.recordings.db.RecordingEntry
+
 /**
  * Which recordings to delete to bring the on-device library back under a size cap.
  *
@@ -49,6 +53,32 @@ object StorageCapPolicy {
         val isOnlyCopy: Boolean = false,
         val isForeign: Boolean = false,
     )
+
+    /**
+     * The cap's candidate for a catalogue [entry], or null when the cap cannot act on it (no device copy, or a size
+     * never measured: a recording is never deleted on the strength of a size we do not have).
+     *
+     * The ONE place the sweep and the unstar check (BabApps #426) build candidates, so they cannot drift apart.
+     */
+    fun candidateFor(
+        entry: RecordingEntry, isFavourite: Boolean, target: StorageTarget, template: String, mergedNames: Set<String>,
+    ): Candidate? {
+        if (entry.localUri == null) return null
+        val size = entry.localSizeBytes ?: return null
+        return Candidate(
+            displayName = entry.displayName,
+            sizeBytes = size,
+            lastModified = entry.lastModified,
+            isFavourite = isFavourite,
+            // For a call the cap deletes the device copy and the Drive copy survives. An import has no Drive copy by
+            // design, so the same delete would destroy the only copy of something the user handed us, plus its transcript.
+            isImported = ImportedRecording.isImported(entry.displayName),
+            // Counted toward the total, never evicted: until Drive holds it, this is the only copy (C7).
+            isOnlyCopy = !RetentionPolicy.deviceCopyMayGo(target, entry),
+            // Counted, never evicted: catalogued is not authored (review C10).
+            isForeign = !RetentionPolicy.isOursToSweep(entry.displayName, template, mergedNames),
+        )
+    }
 
     /**
      * The names to delete, oldest first, to get the total at or under [capBytes].

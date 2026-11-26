@@ -168,6 +168,8 @@
     <string name="home_health_missed_shizuku">%1$s لم يتم تسجيلها: لم يكن Shizuku قيد التشغيل</string>
     <string name="home_health_missed_shizuku_unnamed">لم يتم تسجيل مكالمة: لم يكن Shizuku قيد التشغيل</string>
     <string name="home_hero_pill_recovery_stuck">لا يتم التسجيل</string>
+    <string name="home_hero_pill_mic_off">لا يتم التسجيل</string>
+    <string name="carrier_call_silent_mic_off">لم يُسجَّل أي صوت في هذه المكالمة. الوصول إلى الميكروفون متوقف في الإعدادات السريعة، لذا فالميكروفون مغلق للتطبيقات ولا يستطيع CallVault تسجيل صوتك. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
     <string name="home_hero_pill_shizuku">Shizuku توقف</string>
     <string name="home_hero_pill_starting">جارٍ التشغيل…</string>
     <string name="home_hero_pill_stopped">متوقّف</string>
@@ -1005,6 +1007,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">لم يُسجَّل أي صوت في هذه المكالمة. ربما استخدم تطبيق آخر الميكروفون أثناء هذه المكالمة، مثل فرز المكالمات أو مساعد المكالمات أو المساعد الصوتي. أوقفها للمكالمات وحاول مرة أخرى. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
+    <string name="carrier_call_silent_bluetooth">لم يُسجَّل أي صوت في هذه المكالمة. ربما ذهب الصوت إلى جهاز بلوتوث، وغالبًا لا تستطيع الهواتف تسجيله. جرّب سماعة الأذن أو مكبّر الصوت بدلًا من ذلك. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
+    <string name="carrier_call_part_silent">صمتت هذه المكالمة ولم يعد الصوت: نهايتها بلا صوت. تم الاحتفاظ بالملف في حال أردت التحقق منه.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">تُسجَّل مكالمة الآن. تشغيل هذا الخيار يعيد تشغيل خدمة التصحيح في Android وسيُنهي المكالمة. حاول مرة أخرى بعد انتهاء المكالمة.</string>
     <string name="offline_left_open_recording">يجري تسجيل مكالمة الآن، لذا يبقى اتصال التسجيل خارج شبكة Wi-Fi مفتوحًا حتى تنتهي المكالمة. بعد ذلك يغلقه CallVault تلقائيًا. كل ما عدا ذلك تم إيقافه.</string>
@@ -1083,4 +1088,41 @@
     <string name="notif_autoblocker_action">فتح Auto Blocker</string>
     <string name="settings_usb_debugging_call">لم يتم التغيير: توجد مكالمة جارية. حاول مرة أخرى بعد انتهائها.</string>
     <string name="settings_usb_debugging_unknown">تعذّر تأكيد التغيير. تحقّق من تصحيح USB في خيارات المطور.</string>
+    <string name="unstar_title">إلغاء تمييز هذا التسجيل بنجمة؟</string>
+    <string name="unstar_body_unknown">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف هذا التسجيل. إذا كان سيحذفه، فسيُحذف عند التنظيف اليومي التالي (نحو %1$s). التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
+    <string name="unstar_body_ask">التنظيف التلقائي مفعّل. تبلغ هذه المكالمة إعدادات التنظيف لديك (%1$s) خلال الأسبوع القادم (أقرب تنظيف نحو %2$s)، لذا بعد إزالة النجمة يمكن حذفها %3$s. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
+    <plurals name="unstar_age">
+        <item quantity="zero">عمر هذه المكالمة: %1$d يوم.</item>
+        <item quantity="one">عمر هذه المكالمة: %1$d يوم.</item>
+        <item quantity="two">عمر هذه المكالمة: يومان.</item>
+        <item quantity="few">عمر هذه المكالمة: %1$d أيام.</item>
+        <item quantity="many">عمر هذه المكالمة: %1$d يومًا.</item>
+        <item quantity="other">عمر هذه المكالمة: %1$d يوم.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="zero">مدة الاحتفاظ على الهاتف: %1$d يوم</item>
+        <item quantity="one">مدة الاحتفاظ على الهاتف: %1$d يوم</item>
+        <item quantity="two">مدة الاحتفاظ على الهاتف: يومان</item>
+        <item quantity="few">مدة الاحتفاظ على الهاتف: %1$d أيام</item>
+        <item quantity="many">مدة الاحتفاظ على الهاتف: %1$d يومًا</item>
+        <item quantity="other">مدة الاحتفاظ على الهاتف: %1$d يوم</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="zero">مدة الاحتفاظ في Drive: %1$d يوم</item>
+        <item quantity="one">مدة الاحتفاظ في Drive: %1$d يوم</item>
+        <item quantity="two">مدة الاحتفاظ في Drive: يومان</item>
+        <item quantity="few">مدة الاحتفاظ في Drive: %1$d أيام</item>
+        <item quantity="many">مدة الاحتفاظ في Drive: %1$d يومًا</item>
+        <item quantity="other">مدة الاحتفاظ في Drive: %1$d يوم</item>
+    </plurals>
+    <string name="unstar_past_cap">قريب من حد الحجم أو فوقه</string>
+    <string name="unstar_age_today">هذه المكالمة من اليوم.</string>
+    <string name="unstar_only_copy">قد تكون هذه هي النسخة الوحيدة.</string>
+    <string name="unstar_join_two">%1$s و%2$s</string>
+    <string name="unstar_join_three">%1$s و%2$s و%3$s</string>
+    <string name="unstar_from_phone">من هذا الهاتف</string>
+    <string name="unstar_from_drive">من Google Drive</string>
+    <string name="unstar_from_both">من هذا الهاتف ومن Google Drive</string>
+    <string name="unstar_keep">إبقاء النجمة</string>
+    <string name="unstar_confirm">إزالة النجمة</string>
 </resources>

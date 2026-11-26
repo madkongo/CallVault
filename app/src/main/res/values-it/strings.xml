@@ -126,6 +126,8 @@
     <string name="home_health_missed_shizuku">%1$s non è stata registrata — Shizuku non era in esecuzione</string>
     <string name="home_health_missed_shizuku_unnamed">Una chiamata non è stata registrata — Shizuku non era in esecuzione</string>
     <string name="home_hero_pill_recovery_stuck">Non registra</string>
+    <string name="home_hero_pill_mic_off">Non registra</string>
+    <string name="carrier_call_silent_mic_off">Nessun suono è stato registrato durante questa chiamata. L’accesso al microfono è disattivato nelle impostazioni rapide, quindi il microfono è spento per le app e CallVault non può registrare la tua voce. Il file è conservato nel caso tu voglia controllarlo.</string>
     <string name="home_hero_pill_shizuku">Shizuku fermo</string>
     <string name="home_hero_pill_starting">Avvio…</string>
     <string name="home_hero_pill_stopped">Interrotto</string>
@@ -964,6 +966,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">Nessun suono è stato registrato durante questa chiamata. Un’altra app potrebbe aver usato il microfono durante questa chiamata, ad esempio filtro chiamate, assistente chiamate o assistente vocale. Disattivali per le chiamate e riprova. Il file è conservato nel caso tu voglia controllarlo.</string>
+    <string name="carrier_call_silent_bluetooth">Nessun suono è stato registrato durante questa chiamata. L’audio potrebbe essere andato a un dispositivo Bluetooth, che i telefoni spesso non riescono a registrare. Prova invece con l’auricolare o il vivavoce. Il file è conservato nel caso tu voglia controllarlo.</string>
+    <string name="carrier_call_part_silent">Questa chiamata è diventata silenziosa e non è più tornata: la parte finale non ha suono. Il file è conservato nel caso tu voglia controllarlo.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">È in corso la registrazione di una chiamata. Attivare questa opzione riavvia il servizio di debug di Android e la interromperebbe. Riprova dopo la chiamata.</string>
     <string name="offline_left_open_recording">È in corso la registrazione di una chiamata, quindi la connessione senza Wi-Fi resta aperta fino al termine della chiamata. Poi CallVault la chiude da solo. Tutto il resto è disattivato.</string>
@@ -1042,4 +1047,32 @@
     <string name="notif_autoblocker_action">Apri Auto Blocker</string>
     <string name="settings_usb_debugging_call">Non modificato: è in corso una chiamata. Riprova dopo la chiamata.</string>
     <string name="settings_usb_debugging_unknown">Non è stato possibile confermare la modifica. Controlla il debug USB nelle opzioni sviluppatore.</string>
+    <string name="unstar_title">Togliere la stella a questa registrazione?</string>
+    <string name="unstar_body_unknown">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe questa registrazione. In tal caso verrebbe eliminata alla prossima pulizia giornaliera (verso le %1$s). Le registrazioni con la stella non vengono mai eliminate.</string>
+    <string name="unstar_body_ask">La pulizia automatica è attiva. Questa chiamata raggiunge le tue impostazioni di pulizia (%1$s) entro la prossima settimana (prossima pulizia verso le %2$s), quindi, tolta la stella, può essere eliminata %3$s. Le registrazioni con la stella non vengono mai eliminate.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Questa chiamata ha %1$d giorno.</item>
+        <item quantity="many">Questa chiamata ha %1$d giorni.</item>
+        <item quantity="other">Questa chiamata ha %1$d giorni.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">conservazione sul telefono: %1$d giorno</item>
+        <item quantity="many">conservazione sul telefono: %1$d giorni</item>
+        <item quantity="other">conservazione sul telefono: %1$d giorni</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">conservazione su Drive: %1$d giorno</item>
+        <item quantity="many">conservazione su Drive: %1$d giorni</item>
+        <item quantity="other">conservazione su Drive: %1$d giorni</item>
+    </plurals>
+    <string name="unstar_past_cap">vicino o oltre il limite di dimensione</string>
+    <string name="unstar_age_today">Questa chiamata è di oggi.</string>
+    <string name="unstar_only_copy">Potrebbe essere l’unica copia.</string>
+    <string name="unstar_join_two">%1$s e %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s e %3$s</string>
+    <string name="unstar_from_phone">da questo telefono</string>
+    <string name="unstar_from_drive">da Google Drive</string>
+    <string name="unstar_from_both">da questo telefono e da Google Drive</string>
+    <string name="unstar_keep">Mantieni la stella</string>
+    <string name="unstar_confirm">Togli la stella</string>
 </resources>

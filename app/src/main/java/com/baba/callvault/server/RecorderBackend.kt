@@ -441,6 +441,11 @@ object RecorderBackend {
                 from.name, to.name, com.baba.callvault.utils.SetupSnapshot.triggerOf(Throwable().stackTrace)
             )
         )
+        // A Wireless debugging switch CallVault itself turned on for the built-in mode is released now (BabApps #424), by the normal rules.
+        if (from == PrivilegedMode.STANDALONE && to.needsShizuku) {
+            runCatching { com.baba.callvault.integrations.adb.ModeChangeWdRelease.onEnteredShizukuMode(context) }
+                .onFailure { AppLogger.w(TAG, "Could not release Wireless debugging after the switch: ${it.message}") }
+        }
         if (to.needsShizuku) {
             com.baba.callvault.integrations.adb.KeepPaired.logLeftAsIs(
                 com.baba.callvault.integrations.adb.KeepPaired.systemLimit(context),

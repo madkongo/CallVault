@@ -125,6 +125,8 @@
     <string name="home_health_missed_shizuku">%1$s không được ghi âm — Shizuku không chạy</string>
     <string name="home_health_missed_shizuku_unnamed">Một cuộc gọi không được ghi âm — Shizuku không chạy</string>
     <string name="home_hero_pill_recovery_stuck">Không ghi âm</string>
+    <string name="home_hero_pill_mic_off">Không ghi âm</string>
+    <string name="carrier_call_silent_mic_off">Không ghi được âm thanh trong cuộc gọi này. Quyền truy cập micrô đang tắt trong cài đặt nhanh, nên micrô bị tắt đối với các ứng dụng và CallVault không thể ghi giọng nói của bạn. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
     <string name="home_hero_pill_shizuku">Shizuku đã dừng</string>
     <string name="home_hero_pill_starting">Đang khởi động…</string>
     <string name="home_hero_pill_stopped">Đã dừng</string>
@@ -961,6 +963,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">Không ghi được âm thanh trong cuộc gọi này. Có thể một ứng dụng khác đã dùng micrô trong cuộc gọi này, chẳng hạn lọc cuộc gọi, trợ lý cuộc gọi hoặc trợ lý giọng nói. Hãy tắt chúng cho cuộc gọi rồi thử lại. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
+    <string name="carrier_call_silent_bluetooth">Không ghi được âm thanh trong cuộc gọi này. Âm thanh có thể đã đi tới một thiết bị Bluetooth, thứ mà điện thoại thường không ghi được. Hãy thử dùng loa trong hoặc loa ngoài. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
+    <string name="carrier_call_part_silent">Cuộc gọi này bị im lặng và không có lại âm thanh: phần cuối không có tiếng. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Một cuộc gọi đang được ghi âm. Bật tùy chọn này sẽ khởi động lại dịch vụ gỡ lỗi của Android và làm cuộc gọi bị ngắt. Hãy thử lại sau cuộc gọi.</string>
     <string name="offline_left_open_recording">Một cuộc gọi đang được ghi âm, nên kết nối ngoài Wi-Fi vẫn mở cho đến khi cuộc gọi kết thúc. Sau đó CallVault sẽ tự đóng kết nối này. Mọi thứ khác đã được tắt.</string>
@@ -1039,4 +1044,26 @@
     <string name="notif_autoblocker_action">Mở Auto Blocker</string>
     <string name="settings_usb_debugging_call">Chưa thay đổi: đang có cuộc gọi. Hãy thử lại sau cuộc gọi.</string>
     <string name="settings_usb_debugging_unknown">Không xác nhận được thay đổi. Hãy kiểm tra Gỡ lỗi USB trong Tùy chọn nhà phát triển.</string>
+    <string name="unstar_title">Bỏ gắn sao bản ghi này?</string>
+    <string name="unstar_body_unknown">CallVault không thể kiểm tra liệu tính năng tự dọn dẹp có xóa bản ghi này không. Nếu có, nó sẽ bị xóa trong lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s). Bản ghi gắn sao không bao giờ bị xóa.</string>
+    <string name="unstar_body_ask">Tự dọn dẹp đang bật. Cuộc gọi này sẽ chạm tới cài đặt dọn dẹp của bạn (%1$s) trong tuần tới (lần dọn dẹp gần nhất khoảng %2$s), nên khi bỏ gắn sao, nó có thể bị xóa %3$s. Bản ghi gắn sao không bao giờ bị xóa.</string>
+    <plurals name="unstar_age">
+        <item quantity="other">Cuộc gọi này đã %1$d ngày.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="other">thời gian lưu trên điện thoại: %1$d ngày</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="other">thời gian lưu trên Drive: %1$d ngày</item>
+    </plurals>
+    <string name="unstar_past_cap">gần hoặc vượt giới hạn dung lượng</string>
+    <string name="unstar_age_today">Cuộc gọi này là của hôm nay.</string>
+    <string name="unstar_only_copy">Đây có thể là bản sao duy nhất.</string>
+    <string name="unstar_join_two">%1$s và %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s và %3$s</string>
+    <string name="unstar_from_phone">khỏi điện thoại này</string>
+    <string name="unstar_from_drive">khỏi Google Drive</string>
+    <string name="unstar_from_both">khỏi điện thoại này và Google Drive</string>
+    <string name="unstar_keep">Giữ gắn sao</string>
+    <string name="unstar_confirm">Bỏ gắn sao</string>
 </resources>

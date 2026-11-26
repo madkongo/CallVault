@@ -42,12 +42,17 @@ enum class WdState {
  */
 object WirelessDebuggingReading {
 
+
     private const val TAG = "CV:WdReading"
     private const val SETTING = "adb_wifi_enabled"
     private const val WD_DUMP = "setting_adb_wifi_enabled"
     private const val KEY_NON_USER_OFF = "wd_off_non_user"
     private const val KEY_PROOF_BOOT = "wd_off_non_user_boot"
     private const val KEY_REDACTED_FP = "redacted_fingerprint"
+    private const val KEY_SHUTDOWN_PROOF_BOOT = "wd_off_shutdown_proof_boot"
+    private const val KEY_WATCH_BOOT = "wd_watch_boot"
+    private const val KEY_GAP_BOOT = "wd_watch_gap_boot"
+    private const val KEY_LOOK_BOOT = "wd_first_look_boot"
     private const val KEY_WATCHING = "wd_watching"
 
     /** Pure: the state from the app's raw read (null = absent), whether it can be redacted, and the shell's read. */
@@ -134,12 +139,52 @@ object WirelessDebuggingReading {
     fun userStateProven(context: Context): Boolean {
         if (!mayBeRedacted(context)) return true
         val p = prefs(context)
-        return p.getBoolean(KEY_NON_USER_OFF, false) && p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) == bootCount(context)
+        val boot = bootCount(context)
+        return (p.getBoolean(KEY_NON_USER_OFF, false) && p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) == boot) ||
+            // No timer: the proof dies on any change seen or unreadable, a watch gap or a watch stop. A phone with no boot_count
+            // (-1) gets no shutdown proof at all: a boot cannot be told apart, so it fails safe.
+            (boot >= 0 && p.getInt(KEY_SHUTDOWN_PROOF_BOOT, Int.MIN_VALUE) == boot)
+    }
+
+    /**
+     * The first look after a boot found the switch off while it was on at shutdown, with no user event in between (BabApps #408):
+     * the phone switched it off while shutting down. Stamped with this boot, and separate from [recordOff] so the watch that
+     * starts a moment later does not wipe it; any later change the observer sees ([recordOff]) or a stop of the watch replaces it.
+     */
+    fun recordShutdownProof(context: Context) {
+        prefs(context).edit().putInt(KEY_SHUTDOWN_PROOF_BOOT, bootCount(context))
+            .commit()
+    }
+
+    /**
+     * The first look after a boot may take a proof only if nothing was seen to happen to the switch since boot: the watch has
+     * run in this boot, did not lose time (a gap), and no off or change has been recorded. Otherwise the user may have acted
+     * unseen (BabApps #408 review).
+     */
+    fun shutdownProofAllowed(context: Context): Boolean {
+        val p = prefs(context)
+        val boot = bootCount(context)
+        return boot >= 0 && p.getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == boot && p.getInt(KEY_GAP_BOOT, Int.MIN_VALUE) != boot &&
+            p.getInt(KEY_PROOF_BOOT, Int.MIN_VALUE) != boot
+    }
+
+    fun watchStartedThisBoot(context: Context): Boolean = prefs(context).getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == bootCount(context)
+
+    /** True when the first look after this boot has already decided. Written with commit(): a second look must not undo it. */
+    fun firstLookDone(context: Context): Boolean = prefs(context).getInt(KEY_LOOK_BOOT, Int.MIN_VALUE) == bootCount(context)
+
+    fun markFirstLookDone(context: Context) {
+        prefs(context).edit().putInt(KEY_LOOK_BOOT, bootCount(context)).commit()
+    }
+
+    internal fun forgetShutdownProofForDebug(context: Context) {
+        prefs(context).edit().remove(KEY_SHUTDOWN_PROOF_BOOT).remove(KEY_LOOK_BOOT).remove(KEY_GAP_BOOT).remove(KEY_WATCH_BOOT).commit()
     }
 
     /** Written with commit() (it decides whether a switch may be turned on after a process kill): off the main thread. */
     fun recordOff(context: Context, nonUser: Boolean) {
-        prefs(context).edit().putBoolean(KEY_NON_USER_OFF, nonUser).putInt(KEY_PROOF_BOOT, bootCount(context)).commit()
+        // Anything the observer saw supersedes the proof taken from the first look after boot.
+        prefs(context).edit().putBoolean(KEY_NON_USER_OFF, nonUser).putInt(KEY_PROOF_BOOT, bootCount(context)).remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
     }
 
     /**
@@ -149,7 +194,13 @@ object WirelessDebuggingReading {
     fun onWatchersRegistered(context: Context): Boolean {
         val p = prefs(context)
         val gap = p.getBoolean(KEY_WATCHING, false)
-        p.edit().putBoolean(KEY_WATCHING, true).putBoolean(KEY_NON_USER_OFF, false).commit()
+        val boot = bootCount(context)
+        // A "watching" flag left over from before a reboot is no gap in this boot; one from this boot is: time went unwatched.
+        val gapThisBoot = gap && p.getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == boot
+        val edit = p.edit().putBoolean(KEY_WATCHING, true).putBoolean(KEY_NON_USER_OFF, false).putInt(KEY_WATCH_BOOT, boot)
+        // A proof taken before an unwatched stretch cannot vouch for it.
+        if (gapThisBoot) edit.putInt(KEY_GAP_BOOT, boot).remove(KEY_SHUTDOWN_PROOF_BOOT)
+        edit.commit()
         if (gap) JoinToggleMarker(context).noteWatchGap() // changes in the gap were not seen
         if (gap) {
             val line = "Wireless debugging watch: the earlier watch ended without a stop (the process died); changes in the gap were not seen, so no off is proven to be Android's"
@@ -161,7 +212,7 @@ object WirelessDebuggingReading {
 
     fun onWatchersUnregistered(context: Context) {
         JoinToggleMarker(context).noteWatchGap() // from here nothing is watched
-        prefs(context).edit().putBoolean(KEY_WATCHING, false).putBoolean(KEY_NON_USER_OFF, false).commit()
+        prefs(context).edit().putBoolean(KEY_WATCHING, false).putBoolean(KEY_NON_USER_OFF, false).remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
     }
 
     /**
@@ -193,6 +244,7 @@ object WirelessDebuggingReading {
         WirelessDebuggingOffCause.ANDROID_NO_WIFI,
         WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED,
         WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER,
+        WirelessDebuggingOffCause.ANDROID_SHUTDOWN,
         WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART -> true
         else -> false
     }

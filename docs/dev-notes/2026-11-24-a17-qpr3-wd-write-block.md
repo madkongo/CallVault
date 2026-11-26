@@ -64,3 +64,7 @@ A real shutdown: `adb shell svc power reboot`. A plain `adb reboot` does not sen
   (no recorder) clears it unless the change is our own off. Our own switch-off, and the revival cycle's on half, carry their own proof.
 - Code reading (not measured): on QPR3 the app's read of Wireless debugging is hidden, so the revival policy sees "off" and chooses
   ENABLE, not CYCLE; the cycle path matters on builds that read truthfully.
+
+## BabApps #408 / #411 (rf/wdboot)
+
+- The proof that the phone switched Wireless debugging off at shutdown has no timer: it dies on any change the observer sees or cannot read, a same-boot watch gap, or a watch stop. Phones without `boot_count` fail safe: no shutdown proof.

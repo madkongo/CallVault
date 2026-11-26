@@ -126,6 +126,8 @@
     <string name="home_health_missed_shizuku">%1$s wurde nicht aufgezeichnet — Shizuku lief nicht</string>
     <string name="home_health_missed_shizuku_unnamed">Ein Anruf wurde nicht aufgezeichnet — Shizuku lief nicht</string>
     <string name="home_hero_pill_recovery_stuck">Nimmt nicht auf</string>
+    <string name="home_hero_pill_mic_off">Nimmt nicht auf</string>
+    <string name="carrier_call_silent_mic_off">Bei diesem Anruf wurde kein Ton aufgenommen. Der Mikrofonzugriff ist in den Schnelleinstellungen ausgeschaltet, daher ist das Mikrofon für Apps abgeschaltet und CallVault kann Ihre Stimme nicht aufnehmen. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
     <string name="home_hero_pill_shizuku">Shizuku gestoppt</string>
     <string name="home_hero_pill_starting">Wird gestartet…</string>
     <string name="home_hero_pill_stopped">Gestoppt</string>
@@ -963,6 +965,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">Bei diesem Anruf wurde kein Ton aufgenommen. Möglicherweise hat eine andere App während dieses Anrufs das Mikrofon verwendet, etwa Anrufscreening, ein Anrufassistent oder ein Sprachassistent. Schalten Sie diese für Anrufe aus und versuchen Sie es erneut. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
+    <string name="carrier_call_silent_bluetooth">Bei diesem Anruf wurde kein Ton aufgenommen. Der Ton ging möglicherweise an ein Bluetooth-Gerät, das Telefone oft nicht aufnehmen können. Versuchen Sie es stattdessen mit Hörmuschel oder Lautsprecher. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
+    <string name="carrier_call_part_silent">Dieser Anruf wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Gerade wird ein Anruf aufgezeichnet. Das Einschalten startet den Debugging-Dienst von Android neu und würde den Anruf beenden. Versuchen Sie es nach dem Anruf erneut.</string>
     <string name="offline_left_open_recording">Gerade wird ein Anruf aufgezeichnet. Die Verbindung ohne WLAN bleibt deshalb offen, bis der Anruf beendet ist. Danach schließt CallVault sie selbstständig. Alles andere ist ausgeschaltet.</string>
@@ -1041,4 +1046,29 @@
     <string name="notif_autoblocker_action">Auto Blocker öffnen</string>
     <string name="settings_usb_debugging_call">Nicht geändert: Ein Anruf läuft. Versuchen Sie es danach erneut.</string>
     <string name="settings_usb_debugging_unknown">Die Änderung konnte nicht bestätigt werden. Prüfen Sie das USB-Debugging in den Entwickleroptionen.</string>
+    <string name="unstar_title">Stern dieser Aufnahme entfernen?</string>
+    <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <string name="unstar_body_ask">Die automatische Bereinigung ist aktiv. Dieser Anruf erreicht Ihre Bereinigungseinstellungen (%1$s) innerhalb der nächsten Woche (nächste Bereinigung etwa %2$s); nach dem Entfernen des Sterns kann er %3$s gelöscht werden. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Dieser Anruf ist %1$d Tag alt.</item>
+        <item quantity="other">Dieser Anruf ist %1$d Tage alt.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">Aufbewahrung auf dem Telefon: %1$d Tag</item>
+        <item quantity="other">Aufbewahrung auf dem Telefon: %1$d Tage</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">Aufbewahrung in Drive: %1$d Tag</item>
+        <item quantity="other">Aufbewahrung in Drive: %1$d Tage</item>
+    </plurals>
+    <string name="unstar_past_cap">Größenlimit fast erreicht oder überschritten</string>
+    <string name="unstar_age_today">Dieser Anruf ist von heute.</string>
+    <string name="unstar_only_copy">Das ist möglicherweise die einzige Kopie.</string>
+    <string name="unstar_join_two">%1$s und %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s und %3$s</string>
+    <string name="unstar_from_phone">von diesem Telefon</string>
+    <string name="unstar_from_drive">aus Google Drive</string>
+    <string name="unstar_from_both">von diesem Telefon und aus Google Drive</string>
+    <string name="unstar_keep">Stern behalten</string>
+    <string name="unstar_confirm">Stern entfernen</string>
 </resources>

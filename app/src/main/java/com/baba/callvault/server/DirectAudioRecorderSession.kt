@@ -352,7 +352,7 @@ internal class DirectAudioRecorderSession(
         val speakers = if (stereoCapture) SpeakerTurnDetector(SAMPLE_RATE) else null
         // Loudness per channel, from the same buffer and before the same downmix (review N28): whether the call
         // was heard at all. One pass over bytes already in memory.
-        val meter = CaptureLevelMeter(captureChannels, SAMPLE_RATE)
+        val meter = CaptureLevelMeter(captureChannels, SAMPLE_RATE, LiveCaptureZeroRun::publish)
         val info = MediaCodec.BufferInfo()
         var muxerStarted = false
         var totalFrames = 0L

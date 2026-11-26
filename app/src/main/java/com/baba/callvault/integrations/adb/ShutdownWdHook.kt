@@ -161,22 +161,88 @@ object ShutdownWdHook {
     }
 
     /**
+     * The first look after the boot (BabApps #408). Wireless debugging on at shutdown and off now, with nothing seen to happen
+     * to the switch in between, is the phone switching it off while shutting down: that is Android's, so it is not held off as
+     * the user's, and the restore rules may switch it on again where they already may.
+     *
+     * "Nothing seen" is checked, not assumed ([WirelessDebuggingReading.shutdownProofAllowed]): the watch has run this boot with
+     * no gap and has recorded no change, and the user's flag is not set. An off that was already there at shutdown, or any sign
+     * of the user, proves nothing. Decided once per boot. Logged always-on, with the reason.
+     */
+    internal fun noteOffAtShutdown(app: Context, record: ShutdownWdRecord, wdNow: Int?) {
+        synchronized(firstLookLock) { noteOffLocked(app, record, wdNow) }
+    }
+
+    /** The two entry points (the watch thread and the recorder-up path) meet here: check, decide and mark are one step under this lock. */
+    private val firstLookLock = Any()
+
+    private fun noteOffLocked(app: Context, record: ShutdownWdRecord, wdNow: Int?) {
+        if (wdNow == null || WirelessDebuggingReading.firstLookDone(app)) return
+        // The watch's own first look is the one that can vouch for "nothing happened"; before it starts there is nothing to vouch with.
+        if (!WirelessDebuggingReading.watchStartedThisBoot(app)) return
+        val wasOn = record.before == 1 || (record.decision == ShutdownWdRecord.DECISION_SWITCHED_ON && record.after == 1)
+        val userEvent = AppPreferences(app).wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending()
+        val unseen = !WirelessDebuggingReading.shutdownProofAllowed(app)
+        val proven = wdNow == 0 && wasOn && !userEvent && !unseen
+        if (proven) WirelessDebuggingReading.recordShutdownProof(app)
+        WirelessDebuggingReading.markFirstLookDone(app)
+        if (wdNow == 0 || userEvent) {
+            val why = when {
+                proven -> "on at shutdown, off at the first look after boot, nothing seen to happen to it in between: the phone switched it off while shutting down; Android's, not the user's"
+                userEvent -> "off at the first look after boot, but a user off is on record: left as the user's"
+                !wasOn -> "off at the first look after boot, and it was not on at shutdown (read ${record.before ?: "unreadable"}): nothing proves it was Android's"
+                unseen -> "off at the first look after boot, but a change was already seen this boot, or the watch had a gap, or it has not run: the user may have acted unseen, so nothing proves it was Android's"
+                else -> "no decision"
+            }
+            val line = "after the reboot: Wireless debugging off decision ${if (proven) "ANDROID_SHUTDOWN" else "NOT_PROVEN"}: $why"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(app, line) }
+        }
+    }
+
+    /**
+     * The first look through the watch's own read ([WirelessDebuggingReading.stateWithRetry]), with NO recorder needed: on a phone
+     * where Wireless debugging is the only transport and the phone switched it off at shutdown, no recorder comes up after the
+     * boot, so the proof must come from the app's own read where that read is trustworthy. On a build that redacts the app's
+     * read and with no recorder the state is UNKNOWN: logged, no proof.
+     */
+    fun firstLookAfterBoot(context: Context, state: WdState) {
+        val app = context.applicationContext
+        val record = ShutdownWdRecord.load(app) ?: return
+        if (!rebootedSince(app, record) || WirelessDebuggingReading.firstLookDone(app)) return
+        when (state) {
+            WdState.ON -> synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) } // nothing to prove, and a later off is not the shutdown's
+            WdState.OFF -> noteOffAtShutdown(app, record, 0)
+            WdState.UNKNOWN, WdState.NO_INFO -> {
+                val line = "after the reboot: Wireless debugging off decision NOT_PROVEN: the state could not be read at the first look ($state); no proof, it stays unaccounted for until a recorder can read it"
+                AppLogger.i(TAG, line)
+                runCatching { TransportTimeline.event(app, line) }
+            }
+        }
+    }
+
+    private fun rebootedSince(app: Context, record: ShutdownWdRecord): Boolean {
+        val count = bootCount(app)
+        // A phone that does not keep boot_count: an uptime shorter than the time since the record means it restarted.
+        return if (record.bootCount >= 0 && count >= 0) count > record.bootCount
+        else SystemClock.elapsedRealtime() < System.currentTimeMillis() - record.atMs
+    }
+
+    /**
      * After a reboot, once a recorder is up: logs what the phone made of the switch, against what was saved at shutdown.
      * Returns the line, or null when there is nothing to say (no record, or no reboot since).
      */
     fun reportAfterBoot(context: Context, readWd: () -> Int? = ::readWdAsShell): String? {
         val app = context.applicationContext
         val record = ShutdownWdRecord.load(app) ?: return null
-        val count = bootCount(app)
-        // A phone that does not keep boot_count: an uptime shorter than the time since the record means it restarted.
-        val rebooted = if (record.bootCount >= 0 && count >= 0) count > record.bootCount
-        else SystemClock.elapsedRealtime() < System.currentTimeMillis() - record.atMs
-        if (!rebooted) return null
+        if (!rebootedSince(app, record)) return null
         val wdNow = readWd()
+        noteOffAtShutdown(app, record, wdNow)
         // Asked after the read: a write that began during the read is reported too (the safe side).
         val line = ShutdownWdRecord.afterBootLine(record, bootCountNow = record.bootCount + 1, wdNow = wdNow, ownOnWriteAtMs = AdbShell.firstOwnOnWriteAtMs()) ?: return null
         runCatching { TransportTimeline.event(app, line) }
-        ShutdownWdRecord.clear(app)
+        // Kept while the watch has not started this boot: the first look through the watch's own read still needs the record.
+        if (WirelessDebuggingReading.watchStartedThisBoot(app) || WirelessDebuggingReading.firstLookDone(app)) ShutdownWdRecord.clear(app)
         return line
     }
 }
@@ -191,6 +257,9 @@ class ShutdownWdReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_SHUTDOWN) return
         val app = context.applicationContext
+        // First, before anything that can take time: from here an off of Wireless debugging is the phone shutting down, not the
+        // user (BabApps #408). Durable, because the process is killed soon after and the observer's settle step may not get to run.
+        ShutdownWindow.open(app)
         // Bounded: ShutdownThread waits for receivers, but not for long.
         val decision = (BoundedCall.run(
             "cv-shutdown-wd", BUDGET_MS,

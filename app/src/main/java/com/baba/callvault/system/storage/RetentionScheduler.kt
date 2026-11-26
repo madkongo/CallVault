@@ -105,6 +105,14 @@ object RetentionScheduler {
     /** Millis from now until the next occurrence of [hour]:[minute] (today if still ahead, else tomorrow). */
     private fun nextDailyDelayMillis(hour: Int, minute: Int): Long {
         val now = System.currentTimeMillis()
+        return nextRunMillis(now, hour, minute) - now
+    }
+
+    /**
+     * The next occurrence of [hour]:[minute] local time strictly after [now], as epoch millis (today if still ahead,
+     * else tomorrow). Pure; shared with the unstar check (BabApps #426) so both use one next-run rule.
+     */
+    internal fun nextRunMillis(now: Long, hour: Int, minute: Int): Long {
         val next = Calendar.getInstance().apply {
             timeInMillis = now
             set(Calendar.HOUR_OF_DAY, hour)
@@ -113,6 +121,6 @@ object RetentionScheduler {
             set(Calendar.MILLISECOND, 0)
         }
         if (next.timeInMillis <= now) next.add(Calendar.DAY_OF_YEAR, 1)
-        return next.timeInMillis - now
+        return next.timeInMillis
     }
 }

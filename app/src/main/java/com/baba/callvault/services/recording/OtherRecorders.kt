@@ -1,0 +1,69 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.recording
+
+import android.content.Context
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedResult
+import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.utils.AppLogger
+import java.time.ZoneId
+
+/**
+ * The recorder's shell read of who else is recording (BabApps #410, G8), made once during a call; see [RecordingClients].
+ * Blocking (a binder call): never on the main thread. The key is the existing `audio_record_state` dump, which already holds
+ * every `rec start|update|stop` line of the audio service's activity monitor.
+ */
+object OtherRecorders {
+
+    private const val TAG = "CV:OtherRecorders"
+    private const val DUMP_KEY = "audio_recording_clients"
+    private const val READ_CAP_MS = 6_000L
+    private const val READ_QUEUE_MS = 2_000L
+
+    /** Events a little either side of the call count: the clocks of the dump and of the app are not the same instant. */
+    private const val WINDOW_SLACK_MS = 5_000L
+
+    /** What the read came to, told apart so the always-on log can say which kind of "no answer" it was. */
+    sealed interface Outcome {
+        data class Read(val packages: List<String>) : Outcome
+        data object NoRecorder : Outcome
+        data object Busy : Outcome
+        data object TimedOut : Outcome
+        data object Empty : Outcome
+        data class Failed(val error: String) : Outcome
+    }
+
+    /** What the log says about an outcome that is not a [Outcome.Read]. */
+    fun describe(outcome: Outcome): String = when (outcome) {
+        is Outcome.Read -> if (outcome.packages.isEmpty()) "none" else outcome.packages.joinToString(",", "[", "]")
+        Outcome.NoRecorder -> "not read: no recorder connected"
+        Outcome.Busy -> "not read: an earlier read was still running"
+        Outcome.TimedOut -> "not read: the recorder did not answer in time"
+        Outcome.Empty -> "not read: the recorder returned nothing"
+        is Outcome.Failed -> "not read: the read failed (${outcome.error})"
+    }
+
+    /** Packages of other apps that recorded during [callStartMs]..[nowMs]. Blocking, never on the main thread. */
+    fun read(context: Context, callStartMs: Long, nowMs: Long, zone: ZoneId = ZoneId.systemDefault()): Outcome {
+        val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
+            ?: return Outcome.NoRecorder
+        return when (val outcome = BoundedCall.run("cv-recording-clients-read", READ_CAP_MS, { AppLogger.w(TAG, it) }, queueMs = READ_QUEUE_MS) {
+            recorder.diagnosticDump(DUMP_KEY, null)
+        }) {
+            is BoundedResult.Done -> Outcome.Read(
+                RecordingClients.concurrentPackages(outcome.value, context.packageName, callStartMs - WINDOW_SLACK_MS, nowMs + WINDOW_SLACK_MS, zone),
+            )
+            BoundedResult.NoValue -> Outcome.Empty
+            BoundedResult.Busy -> Outcome.Busy
+            BoundedResult.TimedOut -> Outcome.TimedOut
+            is BoundedResult.Threw -> Outcome.Failed(outcome.error.javaClass.simpleName)
+        }
+    }
+}

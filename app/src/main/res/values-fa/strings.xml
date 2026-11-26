@@ -219,6 +219,8 @@
     <string name="home_health_missed_shizuku">%1$s ضبط نشد — Shizuku در حال اجرا نبود</string>
     <string name="home_health_missed_shizuku_unnamed">یک تماس ضبط نشد — Shizuku در حال اجرا نبود</string>
     <string name="home_hero_pill_recovery_stuck">ضبط نمی‌شود</string>
+    <string name="home_hero_pill_mic_off">ضبط نمی‌شود</string>
+    <string name="carrier_call_silent_mic_off">در این تماس صدایی ضبط نشد. دسترسی به میکروفون در تنظیمات سریع خاموش است، بنابراین میکروفون برای برنامه‌ها خاموش شده است و CallVault نمی‌تواند صدای شما را ضبط کند. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
     <string name="home_hero_pill_shizuku">Shizuku متوقف شد</string>
     <string name="home_hero_pill_starting">در حال شروع…</string>
     <string name="home_hero_pill_stopped">متوقف</string>
@@ -1056,6 +1058,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">در این تماس صدایی ضبط نشد. ممکن است برنامه‌ای دیگر در طول این تماس از میکروفون استفاده کرده باشد، مانند غربال‌گری تماس، دستیار تماس یا دستیار صوتی. آن‌ها را برای تماس‌ها خاموش کنید و دوباره تلاش کنید. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
+    <string name="carrier_call_silent_bluetooth">در این تماس صدایی ضبط نشد. ممکن است صدا به یک دستگاه بلوتوث رفته باشد که گوشی‌ها اغلب نمی‌توانند آن را ضبط کنند. به‌جای آن، از گوشی یا بلندگو استفاده کنید. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
+    <string name="carrier_call_part_silent">این تماس بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">همین الان یک تماس در حال ضبط است. روشن کردن این گزینه سرویس اشکال‌زدایی اندروید را دوباره راه‌اندازی می‌کند و تماس را قطع می‌کند. بعد از پایان تماس دوباره امتحان کنید.</string>
     <string name="offline_left_open_recording">در حال ضبط یک تماس هستیم، بنابراین اتصال بدون Wi-Fi تا پایان تماس باز می‌ماند. پس از آن CallVault خودش آن را می‌بندد. بقیه موارد خاموش شده‌اند.</string>
@@ -1134,4 +1139,29 @@
     <string name="notif_autoblocker_action">باز کردن Auto Blocker</string>
     <string name="settings_usb_debugging_call">تغییر نکرد: تماسی در جریان است. پس از پایان تماس دوباره تلاش کنید.</string>
     <string name="settings_usb_debugging_unknown">تغییر تأیید نشد. اشکال‌زدایی USB را در گزینه‌های توسعه‌دهنده بررسی کنید.</string>
+    <string name="unstar_title">ستاره این ضبط برداشته شود؟</string>
+    <string name="unstar_body_unknown">CallVault نتوانست بررسی کند که پاک‌سازی خودکار این ضبط را حذف می‌کند یا نه. اگر حذف کند، در پاک‌سازی روزانهٔ بعدی (حدود %1$s) حذف می‌شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
+    <string name="unstar_body_ask">پاک‌سازی خودکار روشن است. این تماس در هفتهٔ آینده به تنظیمات پاک‌سازی شما (%1$s) می‌رسد (پاک‌سازی بعدی حدود %2$s)، پس پس از برداشتن ستاره ممکن است %3$s حذف شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">سن این تماس: %1$d روز.</item>
+        <item quantity="other">سن این تماس: %1$d روز.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">مدت نگهداری روی تلفن: %1$d روز</item>
+        <item quantity="other">مدت نگهداری روی تلفن: %1$d روز</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">مدت نگهداری در Drive: %1$d روز</item>
+        <item quantity="other">مدت نگهداری در Drive: %1$d روز</item>
+    </plurals>
+    <string name="unstar_past_cap">نزدیک یا بیش از سقف حجم</string>
+    <string name="unstar_age_today">این تماس مربوط به امروز است.</string>
+    <string name="unstar_only_copy">ممکن است این تنها نسخهٔ آن باشد.</string>
+    <string name="unstar_join_two">%1$s و %2$s</string>
+    <string name="unstar_join_three">%1$s، %2$s و %3$s</string>
+    <string name="unstar_from_phone">از این تلفن</string>
+    <string name="unstar_from_drive">از Google Drive</string>
+    <string name="unstar_from_both">از این تلفن و از Google Drive</string>
+    <string name="unstar_keep">نگه داشتن ستاره</string>
+    <string name="unstar_confirm">برداشتن ستاره</string>
 </resources>

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.utils.AppLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -62,11 +63,20 @@ object FavouriteRepository {
             .onFailure { AppLogger.w(TAG, "Failed to star '$displayName': ${it.message}") }
     }
 
-    /** Unstars [displayName]. */
+    /**
+     * Unstars [displayName]. Throws when the delete fails (after logging), so the caller can say the star is still
+     * there rather than report an unstar that did not happen. Cancellation is never swallowed.
+     */
     suspend fun remove(context: Context, displayName: String) {
         if (!TranscriptDatabase.exists(context)) return
-        runCatching { dao(context).deleteFor(displayName) }
-            .onFailure { AppLogger.w(TAG, "Failed to unstar '$displayName': ${it.message}") }
+        try {
+            dao(context).deleteFor(displayName)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Failed to unstar '$displayName': ${e.message}")
+            throw e
+        }
     }
 
     /** Flips the star and returns the new state, for the button's single tap. */

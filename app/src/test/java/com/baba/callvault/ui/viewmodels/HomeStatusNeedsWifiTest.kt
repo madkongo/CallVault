@@ -119,4 +119,17 @@ class HomeStatusNeedsWifiTest {
         assertFalse(HomeViewModel.HomeStatus.AUTO_BLOCKER.isReady)
         assertFalse(HomeViewModel.HomeStatus.AUTO_BLOCKER_MAYBE.isReady)
     }
+
+    @Test
+    fun microphoneAccessOffOutranksBatteryAndReadyButNotARecorderThatIsDown() {
+        val mic = HomeViewModel.HomeStatus.MIC_OFF
+        val battery = HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED
+        assertEquals(mic, HomeViewModel.pickConfiguredStatus({ null }, { battery }, { false }, micOff = { mic }))
+        assertEquals(mic, HomeViewModel.pickConfiguredStatus({ null }, { null }, { false }, micOff = { mic }))
+        assertEquals(
+            HomeViewModel.HomeStatus.NEEDS_WIFI,
+            HomeViewModel.pickConfiguredStatus({ HomeViewModel.HomeStatus.NEEDS_WIFI }, { null }, { false }, micOff = { mic }),
+        )
+        assertFalse(mic.isReady)
+    }
 }

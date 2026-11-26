@@ -393,6 +393,14 @@
     <string name="home_health_failed_empty_at">Aramanız (%1$s) boş bir kayıt (0 bayt) üretti.</string>
     <string name="home_health_failed_no_audio_at">Aramanız (%1$s) kaydedildi ama hiç ses içermiyor.</string>
     <string name="home_health_failed_no_sound_at">Aramanızda (%1$s) hiç ses kaydedilmedi. Dosya saklandı.</string>
+    <string name="home_health_failed_no_sound_other_app">Son görüşmenizde ses kaydedilmedi. Görüşme sırasında mikrofonu başka bir uygulama kullanıyor olabilir (arama filtreleme, arama asistanı veya sesli asistan). Dosya saklandı.</string>
+    <string name="home_health_failed_no_sound_other_app_at">Görüşmenizde (%1$s) ses kaydedilmedi. Görüşme sırasında mikrofonu başka bir uygulama kullanıyor olabilir (arama filtreleme, arama asistanı veya sesli asistan). Dosya saklandı.</string>
+    <string name="home_health_failed_no_sound_mic_off">Son görüşmenizde ses kaydedilmedi. Mikrofon erişimi hızlı ayarlarda kapalı; bu yüzden mikrofon uygulamalar için kapatılmış. Dosya saklandı.</string>
+    <string name="home_health_failed_no_sound_mic_off_at">Görüşmenizde (%1$s) ses kaydedilmedi. Mikrofon erişimi hızlı ayarlarda kapalı; bu yüzden mikrofon uygulamalar için kapatılmış. Dosya saklandı.</string>
+    <string name="home_health_failed_no_sound_bluetooth">Son görüşmenizde ses kaydedilmedi. Ses, telefonların çoğu zaman kaydedemediği bir Bluetooth cihazına gitmiş olabilir. Dosya saklandı.</string>
+    <string name="home_health_failed_no_sound_bluetooth_at">Görüşmenizde (%1$s) ses kaydedilmedi. Ses, telefonların çoğu zaman kaydedemediği bir Bluetooth cihazına gitmiş olabilir. Dosya saklandı.</string>
+    <string name="home_health_failed_part_silent">Son görüşmeniz sessizleşti ve geri gelmedi: sonunda ses yok. Dosya saklandı.</string>
+    <string name="home_health_failed_part_silent_at">Görüşmeniz (%1$s) sessizleşti ve geri gelmedi: sonunda ses yok. Dosya saklandı.</string>
     <string name="home_health_failed_one_sided_at">Uygulama aramanızda (%1$s) yalnızca sizin tarafınız kaydedildi.</string>
     <string name="home_health_failed_one_sided_vivo_at">Uygulama aramanızda (%1$s) yalnızca sizin tarafınız kaydedildi. vivo’da: Recorder uygulamasını açın → Uygulama içi arama kaydı’nı açın (Kaydı otomatik başlat ile birlikte).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Uygulama aramanızda (%1$s) yalnızca sizin tarafınız kaydedildi. Bu vivo telefon, uygulamaların uygulama aramalarında karşı tarafı kaydetmesini engelliyor ve buna izin verme seçeneği yok. Normal telefon aramaları her iki tarafı da kaydeder.</string>

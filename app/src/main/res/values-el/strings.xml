@@ -280,6 +280,8 @@
     <string name="home_health_missed_shizuku">Το %1$s δεν καταγράφηκε — το Shizuku δεν εκτελούνταν</string>
     <string name="home_health_missed_shizuku_unnamed">Μια κλήση δεν καταγράφηκε — το Shizuku δεν εκτελούνταν</string>
     <string name="home_hero_pill_recovery_stuck">Δεν γίνεται εγγραφή</string>
+    <string name="home_hero_pill_mic_off">Δεν γίνεται εγγραφή</string>
+    <string name="carrier_call_silent_mic_off">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Η πρόσβαση στο μικρόφωνο είναι απενεργοποιημένη στις γρήγορες ρυθμίσεις, επομένως το μικρόφωνο είναι κλειστό για τις εφαρμογές και το CallVault δεν μπορεί να καταγράψει τη φωνή σας. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
     <string name="home_hero_pill_shizuku">Το Shizuku σταμάτησε</string>
     <string name="home_hero_pill_starting">Εκκίνηση…</string>
     <string name="home_hero_pill_stopped">Διακόπηκε</string>
@@ -1117,6 +1119,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Ίσως κάποια άλλη εφαρμογή χρησιμοποιούσε το μικρόφωνο σε αυτή την κλήση, όπως φιλτράρισμα κλήσεων, βοηθός κλήσεων ή φωνητικός βοηθός. Απενεργοποιήστε τα για τις κλήσεις και δοκιμάστε ξανά. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
+    <string name="carrier_call_silent_bluetooth">Δεν καταγράφηκε ήχος σε αυτή την κλήση. Ο ήχος μπορεί να πήγε σε συσκευή Bluetooth, την οποία τα τηλέφωνα συχνά δεν μπορούν να καταγράψουν. Δοκιμάστε αντί γι’ αυτό το ακουστικό ή το ηχείο. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
+    <string name="carrier_call_part_silent">Αυτή η κλήση σίγασε και δεν επανήλθε: το τέλος δεν έχει ήχο. Το αρχείο διατηρείται σε περίπτωση που θέλετε να το ελέγξετε.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Αυτή τη στιγμή καταγράφεται μια κλήση. Η ενεργοποίηση αυτής της επιλογής επανεκκινεί την υπηρεσία εντοπισμού σφαλμάτων του Android και θα τερμάτιζε την κλήση. Δοκιμάστε ξανά μετά την κλήση.</string>
     <string name="offline_left_open_recording">Αυτή τη στιγμή καταγράφεται μια κλήση, γι\' αυτό η σύνδεση εκτός Wi-Fi παραμένει ανοιχτή μέχρι να τελειώσει η κλήση. Στη συνέχεια το CallVault την κλείνει αυτόματα. Όλα τα υπόλοιπα έχουν απενεργοποιηθεί.</string>
@@ -1195,4 +1200,29 @@
     <string name="notif_autoblocker_action">Άνοιγμα του Auto Blocker</string>
     <string name="settings_usb_debugging_call">Δεν άλλαξε: υπάρχει κλήση σε εξέλιξη. Δοκιμάστε ξανά μετά την κλήση.</string>
     <string name="settings_usb_debugging_unknown">Δεν ήταν δυνατή η επιβεβαίωση της αλλαγής. Ελέγξτε την αποσφαλμάτωση USB στις επιλογές προγραμματιστή.</string>
+    <string name="unstar_title">Αφαίρεση αστεριού από αυτή την εγγραφή;</string>
+    <string name="unstar_body_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε αυτή την εγγραφή. Αν ναι, θα διαγραφεί στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s). Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <string name="unstar_body_ask">Ο αυτόματος καθαρισμός είναι ενεργός. Η κλήση αυτή φτάνει τις ρυθμίσεις καθαρισμού σας (%1$s) μέσα στην επόμενη εβδομάδα (ο επόμενος καθαρισμός περίπου %2$s), οπότε μετά την αφαίρεση του αστεριού μπορεί να διαγραφεί %3$s. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Η κλήση αυτή είναι %1$d ημέρα παλιά.</item>
+        <item quantity="other">Η κλήση αυτή είναι %1$d ημέρες παλιά.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">διατήρηση στο τηλέφωνο: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο τηλέφωνο: %1$d ημέρες</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">διατήρηση στο Drive: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο Drive: %1$d ημέρες</item>
+    </plurals>
+    <string name="unstar_past_cap">κοντά ή πάνω από το όριο μεγέθους</string>
+    <string name="unstar_age_today">Η κλήση αυτή είναι από σήμερα.</string>
+    <string name="unstar_only_copy">Αυτό μπορεί να είναι το μοναδικό αντίγραφο.</string>
+    <string name="unstar_join_two">%1$s και %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s και %3$s</string>
+    <string name="unstar_from_phone">από αυτό το τηλέφωνο</string>
+    <string name="unstar_from_drive">από το Google Drive</string>
+    <string name="unstar_from_both">από αυτό το τηλέφωνο και από το Google Drive</string>
+    <string name="unstar_keep">Να μείνει το αστέρι</string>
+    <string name="unstar_confirm">Αφαίρεση αστεριού</string>
 </resources>

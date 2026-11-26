@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import android.app.Notification
+import com.baba.callvault.system.health.MicPrivacy
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.diagnostics.RecorderLogMarkers
 import android.app.NotificationChannel
@@ -206,6 +207,7 @@ class DaemonKeepAliveService : Service() {
                 .onFailure { AppLogger.w(TAG, "Recorder-down alert check failed: ${it.message}") }
             runCatching { autoBlockerTick(alive) }
                 .onFailure { AppLogger.w(TAG, "Auto Blocker check failed: ${it.message}") }
+            if (alive) requestMicPrivacyCheck()
             if (alive && usesAdb()) syncShellUsbRead()
             if (usesAdb()) timelineSnapshot(alive, "tick")
             // Another mode writes nothing: a pending marker only resolves (stale: ownership restored, switch left alone), on the timeline thread, never committing on main.
@@ -237,6 +239,33 @@ class DaemonKeepAliveService : Service() {
     private fun autoBlockerTick(alive: Boolean) {
         autoBlockerAliveAtTick = alive
         requestAutoBlockerCheck()
+    }
+
+    /**
+     * The quick-settings Microphone access toggle (BabApps #409), read through the recorder's shell while idle. Its own owned
+     * worker thread (stopped in onDestroy), coalesced like the Auto Blocker check; the main looper only asks. A change
+     * rebuilds the notification so "Microphone access is off" appears (or goes) without waiting for something else to.
+     */
+    private val micPrivacyThread = WdWatchThread("cv-mic-privacy")
+    private val micPrivacyRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private fun requestMicPrivacyCheck() {
+        if (!micPrivacyRequested.compareAndSet(false, true)) return
+        if (!micPrivacyThread.post(micPrivacyWork)) micPrivacyRequested.set(false)
+    }
+
+    private val micPrivacyWork = Runnable {
+        micPrivacyRequested.set(false)
+        try {
+            // Idle only: a fresh enough reading is reused, and nothing is forked while a call runs (the call reads it itself).
+            if (!MicPrivacy.isStale(MIC_IDLE_MAX_AGE_MS)) return@Runnable
+            if (com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(applicationContext)) return@Runnable
+            val before = MicPrivacy.isBlocked()
+            MicPrivacy.refresh(applicationContext, "keep-alive tick")
+            if (before != MicPrivacy.isBlocked()) watchdogHandler.post { if (!serviceDestroyed) updateNotification(isDaemonAlive()) }
+        } catch (t: Throwable) {
+            AppLogger.w(TAG, "Microphone toggle check failed: ${t.message}")
+        }
     }
 
     @Volatile private var autoBlockerAliveAtTick = false
@@ -720,6 +749,8 @@ class DaemonKeepAliveService : Service() {
                     lastSeenOn = previouslySeenOn,
                     // Samsung forces it off together with USB debugging; the user's own tap is not that (BabApps #418). On this watch thread.
                     autoBlockerOff = AutoBlocker.explainsOff(applicationContext),
+                    // Some phones write it off while shutting down (BabApps #408): Android's, not the user's.
+                    duringShutdown = com.baba.callvault.integrations.adb.ShutdownWindow.isOpen(applicationContext),
                 ).also {
                     // Always on (BabApps #419): this verdict is what later makes the enable gate respect the user or not.
                     WdOffVerdictLines.offVerdict(it, msSinceLastOn, previouslySeenOn, WifiState.of(applicationContext), wifiLostRecently())
@@ -745,6 +776,8 @@ class DaemonKeepAliveService : Service() {
                     AppLogger.i(TAG, "Android switched Wireless debugging off right after we turned it on (network not trusted)")
                 WirelessDebuggingOffCause.ANDROID_NO_WIFI ->
                     AppLogger.i(TAG, "Wireless debugging went off with Wi-Fi; Android's doing, not the user's")
+                WirelessDebuggingOffCause.ANDROID_SHUTDOWN ->
+                    TransportTimeline.event(applicationContext, "Wireless debugging went off while the phone was shutting down; Android's doing, not the user's, so it is not held off after the reboot")
                 WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER ->
                     TransportTimeline.event(applicationContext, "Wireless debugging went off and Samsung Auto Blocker explains it; not the user's, so it is not held off when Auto Blocker clears")
                 WirelessDebuggingOffCause.USER -> {
@@ -1029,7 +1062,10 @@ class DaemonKeepAliveService : Service() {
      */
     private fun recoverInterruptedToggle(why: String) {
         if (!isRunning) return
-        AdbShell.recoverInterruptedJoinToggle(applicationContext, adbMode = usesAdb())?.let { journal("Wi-Fi join toggle ($why): $it") }
+        AdbShell.recoverInterruptedJoinToggle(
+            applicationContext, adbMode = usesAdb(),
+            onAndroidRefused = { refusalLatch.onRefused(WifiIdentity.of(applicationContext), linkChanges.generation) },
+        )?.let { journal("Wi-Fi join toggle ($why): $it") }
     }
 
     /** About a minute after the toggle: say whether it worked, and if not, what the connect search last said. */
@@ -1155,7 +1191,11 @@ class DaemonKeepAliveService : Service() {
         if (!usesAdb() || wdWatch.stopped) return
         WirelessDebuggingReading.onWatchersRegistered(applicationContext)
         WirelessDebuggingReading.learnRedaction(applicationContext)
-        when (WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)) {
+        val first = WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)
+        // The first look after a boot (BabApps #408): needs no recorder where the app's own read can be trusted.
+        runCatching { ShutdownWdHook.firstLookAfterBoot(applicationContext, first) }
+            .onFailure { AppLogger.w(TAG, "Could not take the first look after the boot: ${it.message}") }
+        when (first) {
             // On: the next off will be seen as one. Off: seen, but nothing says whose it was, so no proof.
             WdState.ON -> { lastSeenWirelessDebuggingOn = true; lastWirelessDebuggingOnAtMs = SystemClock.elapsedRealtime() }
             WdState.OFF -> lastSeenWirelessDebuggingOn = false
@@ -1926,6 +1966,7 @@ class DaemonKeepAliveService : Service() {
         unregisterAdbWatchers()
         serviceDestroyed = true
         autoBlockerThread.stop()
+        micPrivacyThread.stop()
         wdWatch.stop() // quits after the stop record above has been written; nothing restarts it
         runCatching { voipDetector?.stop() }
         watchdogHandler.removeCallbacks(watchdog)
@@ -2018,6 +2059,9 @@ class DaemonKeepAliveService : Service() {
 
         /** How often the watchdog checks the daemon is alive. Cheap (a binder ping). */
         private const val WATCHDOG_INTERVAL_MS = 60_000L
+
+        /** The idle Microphone-toggle reading is refreshed at most this often (BabApps #409). */
+        private const val MIC_IDLE_MAX_AGE_MS = 5 * 60 * 1000L
 
         /** How long after a release the posted notification is checked again. Covers a late system_server post. */
         private const val SHARED_NOTICE_HEAL_DELAY_MS = 1_500L

@@ -25,6 +25,8 @@ object CallOutcomes {
      * @param farPartyHeard true/false where observable, null where the capture path cannot tell — which
      *                      must not be read as silence. Carrier capture passes null until the follow-on
      *                      plan adds PCM peak detection.
+     * @param partSilent    the carrier capture heard sound but also a silent stretch of 30 s or more after it.
+     * @param noSoundReason the specific cause of a fully silent call when one is known; plain [FailureReason.NO_SOUND] otherwise.
      * @param heardAnything the carrier capture's own silence check (review N28): false when every channel stayed
      *                      silent for the whole judged call, true when anything was heard, null when it was not
      *                      measured (older recorder, scrcpy path, too short a call) — which is never read as silence.
@@ -34,6 +36,8 @@ object CallOutcomes {
         daemonDied: Boolean,
         farPartyHeard: Boolean?,
         heardAnything: Boolean? = null,
+        partSilent: Boolean = false,
+        noSoundReason: FailureReason = FailureReason.NO_SOUND,
     ): CallOutcome = when {
         daemonDied -> CallOutcome.Failed(FailureReason.DAEMON_DIED)
         sizeBytes <= 0L -> CallOutcome.Failed(FailureReason.EMPTY_FILE)
@@ -42,7 +46,9 @@ object CallOutcomes {
         // to entirely the wrong fix.
         sizeBytes < MIN_PLAUSIBLE_BYTES -> CallOutcome.Failed(FailureReason.NO_AUDIO)
         // A file of pure silence is not "Verified": it is the one failure that looks exactly like a success.
-        heardAnything == false -> CallOutcome.Failed(FailureReason.NO_SOUND)
+        heardAnything == false -> CallOutcome.Failed(noSoundReason)
+        // Sound was heard but part of the call was silent (BabApps #416): not Verified, and the file is kept.
+        partSilent -> CallOutcome.Failed(FailureReason.PART_SILENT)
         farPartyHeard == false -> CallOutcome.Failed(FailureReason.ONE_SIDED)
         else -> CallOutcome.Verified
     }

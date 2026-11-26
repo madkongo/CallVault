@@ -136,6 +136,8 @@
     <string name="home_health_missed_shizuku">Дзвінок %1$s не записано — Shizuku не працював</string>
     <string name="home_health_missed_shizuku_unnamed">Дзвінок не записано — Shizuku не працював</string>
     <string name="home_hero_pill_recovery_stuck">Не записує</string>
+    <string name="home_hero_pill_mic_off">Не записує</string>
+    <string name="carrier_call_silent_mic_off">Під час цього дзвінка звук не записався. Доступ до мікрофона вимкнено в швидких налаштуваннях, тому мікрофон вимкнено для застосунків, і CallVault не може записати ваш голос. Файл збережено на випадок, якщо ви захочете його перевірити.</string>
     <string name="home_hero_pill_shizuku">Shizuku зупинено</string>
     <string name="home_hero_pill_starting">Запуск…</string>
     <string name="home_hero_pill_stopped">Зупинено</string>
@@ -977,6 +979,9 @@
     <!-- batch B10 -->
     <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
     <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <string name="carrier_call_silent_other_app">Під час цього дзвінка звук не записався. Можливо, під час цього дзвінка мікрофон використовував інший застосунок, наприклад фільтр дзвінків, помічник для дзвінків або голосовий помічник. Вимкніть їх для дзвінків і спробуйте ще раз. Файл збережено на випадок, якщо ви захочете його перевірити.</string>
+    <string name="carrier_call_silent_bluetooth">Під час цього дзвінка звук не записався. Звук міг піти на пристрій Bluetooth, який телефони часто не можуть записувати. Спробуйте розмовний динамік або гучний зв’язок. Файл збережено на випадок, якщо ви захочете його перевірити.</string>
+    <string name="carrier_call_part_silent">Цей дзвінок став беззвучним, і звук не повернувся: наприкінці запису немає звуку. Файл збережено на випадок, якщо ви захочете його перевірити.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Зараз записується дзвінок. Увімкнення цієї функції перезапускає службу налагодження Android і перервало б дзвінок. Спробуйте ще раз після дзвінка.</string>
     <string name="offline_left_open_recording">Зараз записується дзвінок, тому з\'єднання без Wi-Fi лишається відкритим до завершення дзвінка. Після цього CallVault закриє його сам. Усе інше вимкнено.</string>
@@ -1055,4 +1060,35 @@
     <string name="notif_autoblocker_action">Відкрити Auto Blocker</string>
     <string name="settings_usb_debugging_call">Не змінено: триває дзвінок. Спробуйте ще раз після дзвінка.</string>
     <string name="settings_usb_debugging_unknown">Не вдалося підтвердити зміну. Перевірте налагодження через USB у параметрах розробника.</string>
+    <string name="unstar_title">Зняти зірочку з цього запису?</string>
+    <string name="unstar_body_unknown">CallVault не зміг перевірити, чи видалить автоочищення цей запис. Якщо видалить, це станеться під час найближчого щоденного очищення (близько %1$s). Записи із зірочкою ніколи не видаляються.</string>
+    <string name="unstar_body_ask">Автоочищення увімкнено. Цей дзвінок досягне ваших налаштувань очищення (%1$s) протягом найближчого тижня (найближче очищення близько %2$s), тож після зняття зірочки його може бути видалено %3$s. Записи із зірочкою ніколи не видаляються.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Вік цього дзвінка: %1$d день.</item>
+        <item quantity="few">Вік цього дзвінка: %1$d дні.</item>
+        <item quantity="many">Вік цього дзвінка: %1$d днів.</item>
+        <item quantity="other">Вік цього дзвінка: %1$d дня.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">термін зберігання на телефоні: %1$d день</item>
+        <item quantity="few">термін зберігання на телефоні: %1$d дні</item>
+        <item quantity="many">термін зберігання на телефоні: %1$d днів</item>
+        <item quantity="other">термін зберігання на телефоні: %1$d дня</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">термін зберігання на Drive: %1$d день</item>
+        <item quantity="few">термін зберігання на Drive: %1$d дні</item>
+        <item quantity="many">термін зберігання на Drive: %1$d днів</item>
+        <item quantity="other">термін зберігання на Drive: %1$d дня</item>
+    </plurals>
+    <string name="unstar_past_cap">близько до ліміту розміру або вище</string>
+    <string name="unstar_age_today">Цей дзвінок сьогоднішній.</string>
+    <string name="unstar_only_copy">Це може бути його єдина копія.</string>
+    <string name="unstar_join_two">%1$s і %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s і %3$s</string>
+    <string name="unstar_from_phone">з цього телефона</string>
+    <string name="unstar_from_drive">з Google Drive</string>
+    <string name="unstar_from_both">з цього телефона і з Google Drive</string>
+    <string name="unstar_keep">Залишити зірочку</string>
+    <string name="unstar_confirm">Зняти зірочку</string>
 </resources>
