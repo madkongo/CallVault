@@ -144,9 +144,10 @@ object DiagnosticDumps {
         // they answer" polls for. `READ_PRECISE_PHONE_STATE` is a signature permission the app can
         // never hold; the registry's dump prints the field for the shell. Filtered here because the
         // full dump is thousands of lines and this is read every half second while a call rings.
-        // One line per phone: on a dual-SIM device the SIM not in the call says IDLE, so every line
-        // is returned and the reader picks the one that is in a call (see AnswerWait).
-        "call_state" -> arrayOf(SH, "-c", "$DUMPSYS telephony.registry | grep mForegroundCallState")
+        // Three lines per phone (ringing, foreground, background): on a dual-SIM device the SIM not in the call says IDLE, so
+        // every line is returned and the reader picks the one that is in a call (see AnswerWait). The background slot is
+        // read too, because a HELD call reads foreground 0 and background 2 (BabApps #432, N2-101; see CallStateDump).
+        "call_state" -> arrayOf(SH, "-c", "$DUMPSYS telephony.registry | grep -E 'm(Foreground|Background|Ringing)CallState'")
         // The mixer's output threads: which device each plays to and its latency. The far party of
         // an app call is tapped BEFORE this latency and the user hears it after, so a large one (a
         // Bluetooth route above all) puts the far party ahead of the user's replies in the file by

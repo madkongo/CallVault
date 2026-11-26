@@ -171,7 +171,7 @@ class DiagnosticDumpsTest {
         val command = DiagnosticDumps.commandFor("call_state", null)!!
         val line = command.joinToString(" ")
         assertTrue("must read the telephony registry", line.contains("dumpsys telephony.registry"))
-        assertTrue("must select the foreground call state", line.contains("mForegroundCallState"))
+        assertTrue("must select the foreground, background and ringing call states", Regex("m\\(Foreground\\|Background\\|Ringing\\)CallState").containsMatchIn(line))
         assertTrue("must ignore any argument", DiagnosticDumps.commandFor("call_state", "; id")!!.contentEquals(command))
     }
 

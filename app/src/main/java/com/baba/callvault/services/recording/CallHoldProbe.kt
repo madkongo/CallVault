@@ -11,11 +11,10 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
-import com.baba.callvault.services.call.AnswerWait
 
 /**
- * Whether the foreground call is on hold, asked of the recorder's shell (`call_state`, the telephony registry's precise call
- * state; a carrier call stays OFFHOOK to the app while held). A held call records exact zeros, which is not a lost capture
+ * Whether the call is on hold, asked of the recorder's shell (`call_state`, the telephony registry's precise call states of both
+ * slots; a carrier call stays OFFHOOK to the app while held). A held call records exact zeros, which is not a lost capture
  * (BabApps #416), so the recording service samples this while a call runs. Blocking (a binder call): never on the main thread.
  */
 object CallHoldProbe {
@@ -27,6 +26,16 @@ object CallHoldProbe {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) } ?: return null
         val outcome = BoundedCall.run("cv-call-hold-read", READ_CAP_MS) { recorder.diagnosticDump("call_state", null) }
         val text = (outcome as? BoundedResult.Done)?.value ?: return null
-        return AnswerWait.parseState(text)?.let { it == AnswerWait.STATE_HOLDING }
+        return heldFrom(text)
+    }
+
+    /**
+     * Held when any phone's foreground slot is HOLDING, or its background slot is HOLDING with no ACTIVE foreground (the OP9's held
+     * call reads foreground 0, background 2). Foreground ACTIVE with a held background call is call waiting: the user is talking on
+     * the other call, and its zeros are not a hold. False when every phone parsed and none matched; null when the text cannot be read.
+     */
+    fun heldFrom(text: String?): Boolean? {
+        val phones = CallStateDump.parse(text) ?: return null
+        return phones.any { it.fg == CallStateDump.HOLDING || (it.bg == CallStateDump.HOLDING && it.fg != CallStateDump.ACTIVE) }
     }
 }
