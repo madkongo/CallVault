@@ -156,6 +156,13 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             return PhoneCallState.decide(mode, carrier)
         }
 
+        /** At app start: kicks a run when `unfinished_recordings` holds a raw or a waiting raw is pending. Blocking reads: background only. */
+        fun kickIfPending(context: Context) {
+            val unfinished = UnfinishedRecordings.raws(File(context.filesDir, UnfinishedRecordings.DIR).takeIf { it.isDirectory })
+            val pending = runCatching { WaitingRecordings.files(context).any { RepairState.state(it) == RepairState.PENDING } }.getOrDefault(true)
+            if (unfinished.isNotEmpty() || pending) kick(context)
+        }
+
         /** Queues one run: no input data, ever (r2 N5). Never throws. */
         fun kick(context: Context) {
             runCatching {

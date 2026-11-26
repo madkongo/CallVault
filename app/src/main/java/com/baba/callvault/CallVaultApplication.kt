@@ -305,6 +305,8 @@ class CallVaultApplication : Application() {
             Thread {
                 // The boot count, once per process, for the cut-off repair's elapsed reading (G02-E §3c.3), off the call path.
                 com.baba.callvault.system.storage.repair.CaptureClock.prime(applicationContext)
+                // Raws an earlier process kept unfinished, or left pending, are queued again (G02-E §4a: the queue is on disk).
+                com.baba.callvault.system.storage.repair.CutOffRepairWorker.kickIfPending(applicationContext)
                 // Warm the persistent daemon in the background so the app is recording-ready over binder.
                 // Readiness ("starting up… → ready to record") is surfaced by the SINGLE persistent
                 // DaemonKeepAliveService notification — no separate notifier here, which previously

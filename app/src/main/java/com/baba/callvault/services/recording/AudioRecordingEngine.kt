@@ -324,6 +324,8 @@ class AudioRecordingEngine {
                 ?.renameTo(com.baba.callvault.media.journal.AacJournal.fileFor(target))
         }
         AppLogger.e(TAG, "Kept the raw audio of a recording that could not be finished: ${if (moved) target.path else "left at ${staged.path}"}")
+        // G02-E: the repair worker takes it from there (it waits while a call is up, before taking anything).
+        if (moved) com.baba.callvault.system.storage.repair.CutOffRepairWorker.kick(ctx)
         CallEndLog.record(ctx, "handoff stop: the encoder never finished and its file does not open; the raw audio is kept (${CallEndLog.safeName(staged.name)}${if (moved) "" else ", could not be moved, left in place"}), the call is counted as failed")
         return moved
     }
