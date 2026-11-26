@@ -72,8 +72,24 @@ object MicPrivacy {
     private val ANY_SENSOR_HEAD = Regex("""\bsensor\s*[=:]\s*\w""", RegexOption.IGNORE_CASE)
     private val TOGGLE_STATE = Regex("""state_type\s*[=:]\s*(\w+)""", RegexOption.IGNORE_CASE)
 
-    fun parse(dump: String?): State {
-        if (dump.isNullOrBlank()) return State.UNKNOWN
+    private val USER_ID = Regex("""\buser_id\s*[=:]\s*(\d+)""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Only the current user's (user 0's) part of the dump: another user's or a work profile's toggle is not the one that silences
+     * this call. A dump with no user markers is taken whole; markers with no user 0 are null (unknown).
+     */
+    private fun currentUserPart(dump: String): String? {
+        val marks = USER_ID.findAll(dump).toList()
+        if (marks.isEmpty()) return dump
+        val mine = marks.indexOfFirst { it.groupValues[1] == "0" }
+        if (mine < 0) return null
+        val end = marks.getOrNull(mine + 1)?.range?.first ?: dump.length
+        return dump.substring(marks[mine].range.first, end)
+    }
+
+    fun parse(fullDump: String?): State {
+        if (fullDump.isNullOrBlank()) return State.UNKNOWN
+        val dump = currentUserPart(fullDump) ?: return State.UNKNOWN
         toggleBlockAnswer(dump)?.let { return it }
         val answers = MIC_ENABLED.findAll(dump).map { it.groupValues[1].equals("true", ignoreCase = true) }.toList()
         return when {

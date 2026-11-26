@@ -83,6 +83,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 39, IRecorderService.Stub.TRANSACTION_liveZeroRunMs)
         // #432: the any-channel run that gates the Microphone access read.
         assertEquals(first + 40, IRecorderService.Stub.TRANSACTION_liveAnyChannelZeroRunMs)
+        // #432 round 2: both runs in one transaction.
+        assertEquals(first + 41, IRecorderService.Stub.TRANSACTION_liveZeroRunsMs)
     }
 
     @Test

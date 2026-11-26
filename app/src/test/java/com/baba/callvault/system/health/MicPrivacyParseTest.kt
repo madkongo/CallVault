@@ -110,4 +110,19 @@ class MicPrivacyParseTest {
         assertEquals(State.UNKNOWN, MicPrivacy.parse("Can't find service: sensor_privacy"))
         assertEquals(State.UNKNOWN, MicPrivacy.parse("state_type=1 with no sensor around it"))
     }
+
+    @Test
+    fun `only the current user's block counts, another user's blocked microphone is not ours`() {
+        val dump = "users={ user_id=10 sensors={ sensor=1 toggles={ toggle_type=1 state_type=1 } } } " +
+            "users={ user_id=0 sensors={ sensor=1 toggles={ toggle_type=1 state_type=2 } } }"
+        assertEquals(State.ALLOWED, MicPrivacy.parse(dump))
+        val other = "users={ user_id=0 sensors={ sensor=1 toggles={ toggle_type=1 state_type=1 } } } " +
+            "users={ user_id=10 sensors={ sensor=1 toggles={ toggle_type=1 state_type=2 } } }"
+        assertEquals(State.BLOCKED, MicPrivacy.parse(other))
+    }
+
+    @Test
+    fun `a dump with only a work profile user and no user 0 reads as unknown, never as the other user's answer`() {
+        assertEquals(State.UNKNOWN, MicPrivacy.parse("users={ user_id=10 sensors={ sensor=1 toggles={ toggle_type=1 state_type=1 } } }"))
+    }
 }

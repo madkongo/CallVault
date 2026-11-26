@@ -101,4 +101,17 @@ class CallStateDumpTest {
         assertEquals("unreadable", CallHoldProbe.describeRaw("   "))
         assertEquals(240, CallHoldProbe.describeRaw("x".repeat(1_000)).length)
     }
+
+    @Test
+    fun `a call held on one SIM while the other SIM is active is ambiguous, not held for the active call`() {
+        // phone 0: the held call; phone 1: the active one. Which is ours is not in the dump, so it is unknown rather than a guess.
+        assertNull(CallHoldProbe.heldFrom(phone(0, 0, 2) + phone(0, 1, 0)))
+        assertNull(CallHoldProbe.heldFrom(phone(0, 1, 0) + phone(0, 2, 0)))
+    }
+
+    @Test
+    fun `call waiting on a single SIM is still plainly not held, and a hold with the other SIM idle is held`() {
+        assertEquals(false, CallHoldProbe.heldFrom(phone(0, 1, 2) + phone(0, 0, 0)))
+        assertEquals(true, CallHoldProbe.heldFrom(phone(0, 0, 2) + phone(0, 0, 0)))
+    }
 }

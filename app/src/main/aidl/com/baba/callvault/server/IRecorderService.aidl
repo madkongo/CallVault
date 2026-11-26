@@ -435,4 +435,11 @@ interface IRecorderService {
      * APK lacks it; the app then reads the toggle only at the start and six seconds in.
      */
     long liveAnyChannelZeroRunMs();
+
+    /**
+     * Both live zero runs in ONE transaction (BabApps #432): [0] the run in which every channel is exact zero, [1] the run in
+     * which any channel is, each in ms or -1 when no capture is running. Read once a second during a carrier call, so the app
+     * makes one binder call per tick instead of two. A daemon from an older APK lacks it; the app then asks the two single getters.
+     */
+    long[] liveZeroRunsMs();
 }

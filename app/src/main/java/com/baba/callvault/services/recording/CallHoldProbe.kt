@@ -42,10 +42,16 @@ object CallHoldProbe {
     /**
      * Held when any phone's foreground slot is HOLDING, or its background slot is HOLDING with no ACTIVE foreground (the OP9's held
      * call reads foreground 0, background 2). Foreground ACTIVE with a held background call is call waiting: the user is talking on
-     * the other call, and its zeros are not a hold. False when every phone parsed and none matched; null when the text cannot be read.
+     * the other call, and its zeros are not a hold. False when every phone parsed and none matched; null when the text cannot be read or a held call and an active call are on different SIMs.
      */
     fun heldFrom(text: String?): Boolean? {
         val phones = CallStateDump.parse(text) ?: return null
-        return phones.any { it.fg == CallStateDump.HOLDING || (it.bg == CallStateDump.HOLDING && it.fg != CallStateDump.ACTIVE) }
+        fun held(p: CallStateDump.PhoneCallState) = p.fg == CallStateDump.HOLDING || (p.bg == CallStateDump.HOLDING && p.fg != CallStateDump.ACTIVE)
+        val heldIndexes = phones.indices.filter { held(phones[it]) }
+        if (heldIndexes.isEmpty()) return false
+        // A call held on one SIM while another SIM has an active call: the dump does not say which of the two is the call being
+        // recorded (it carries no slot), so the answer is unknown, never a guess either way.
+        val otherActive = phones.indices.any { i -> i !in heldIndexes && phones[i].fg == CallStateDump.ACTIVE }
+        return if (otherActive) null else true
     }
 }

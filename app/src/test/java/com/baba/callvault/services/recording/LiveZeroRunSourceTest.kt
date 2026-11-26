@@ -139,4 +139,52 @@ class LiveZeroRunSourceTest {
         RecorderConnection.onBinderReceived(recorder)
         assertEquals(LiveCaptureZeroRun.UNSUPPORTED, LiveZeroRunSource.readAny())
     }
+
+    @Test
+    fun `both runs come from one local read when this process runs the capture`() {
+        val session = LiveCaptureZeroRun.begin()
+        val meter = CaptureLevelMeter(2, 8_000, session::publish, session::publishAny)
+        meter.accept(stereo(1, 3_000, 3_000), 32_000)
+        meter.accept(stereo(3, 0, 3_000), 96_000)
+        assertEquals(0L to 3_000L, LiveZeroRunSource.readBoth())
+    }
+
+    @Test
+    fun `both runs cross the binder in ONE transaction`() {
+        val recorder = mockk<IRecorderService>(relaxed = true)
+        every { recorder.asBinder().isBinderAlive } returns true
+        every { recorder.liveZeroRunsMs() } returns longArrayOf(8_000L, 3_500L)
+        RecorderConnection.onBinderReceived(recorder)
+        assertEquals(8_000L to 3_500L, LiveZeroRunSource.readBoth())
+        io.mockk.verify(exactly = 1) { recorder.liveZeroRunsMs() }
+        io.mockk.verify(exactly = 0) { recorder.liveZeroRunMs() }
+        io.mockk.verify(exactly = 0) { recorder.liveAnyChannelZeroRunMs() }
+    }
+
+    @Test
+    fun `an older recorder without the pair method is asked with the two old ones`() {
+        val recorder = mockk<IRecorderService>(relaxed = true)
+        every { recorder.asBinder().isBinderAlive } returns true
+        every { recorder.liveZeroRunsMs() } throws IllegalStateException("Unknown transaction")
+        every { recorder.liveZeroRunMs() } returns 8_000L
+        every { recorder.liveAnyChannelZeroRunMs() } returns 3_500L
+        RecorderConnection.onBinderReceived(recorder)
+        assertEquals(8_000L to 3_500L, LiveZeroRunSource.readBoth())
+    }
+
+    @Test
+    fun `a recorder with only the first getter gives the all-channel run and no any-channel run`() {
+        val recorder = mockk<IRecorderService>(relaxed = true)
+        every { recorder.asBinder().isBinderAlive } returns true
+        every { recorder.liveZeroRunsMs() } throws IllegalStateException("Unknown transaction")
+        every { recorder.liveZeroRunMs() } returns 8_000L
+        every { recorder.liveAnyChannelZeroRunMs() } throws IllegalStateException("Unknown transaction")
+        RecorderConnection.onBinderReceived(recorder)
+        assertEquals(8_000L to LiveCaptureZeroRun.UNSUPPORTED, LiveZeroRunSource.readBoth())
+    }
+
+    @Test
+    fun `no recorder and no local capture is no capture on both runs`() {
+        assertEquals(LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE, LiveZeroRunSource.readBoth())
+    }
 }

@@ -430,6 +430,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
     override fun liveAnyChannelZeroRunMs(): Long = LiveCaptureZeroRun.readAny()
 
+    override fun liveZeroRunsMs(): LongArray = longArrayOf(LiveCaptureZeroRun.read(), LiveCaptureZeroRun.readAny())
+
     override fun allowBatteryUse(): String =
         BatteryAllowListWrite.run(
             com.baba.callvault.BuildConfig.APPLICATION_ID,

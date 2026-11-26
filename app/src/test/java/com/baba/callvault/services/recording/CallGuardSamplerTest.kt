@@ -158,16 +158,45 @@ class CallGuardSamplerSpansTest {
     }
 
     @Test
-    fun `path 17, a blocked reading is kept with its time, and a new zero run reads again`() {
+    fun `path 17, a blocked reading is kept with its time, and a later zero run reads again only after 30 s`() {
         val s = sampler()
         mic = true
         anyZero = 3_000L
         s.run(2)
         assertEquals(listOf(100_000L), s.seen.micBlockedAtMs)
-        anyZero = 0L; s.run(2)
+        anyZero = 0L; s.run(2) // sound came back
+        anyZero = 2_500L; s.run(1) // a new run 4 s after the last read: too soon
+        assertEquals(1, micReads)
+        clock += 30_000L
+        anyZero = 0L; s.run(1)
         anyZero = 2_500L; s.run(1)
         assertEquals(2, micReads)
-        assertEquals(listOf(100_000L, 104_000L), s.seen.micBlockedAtMs)
+        assertEquals(2, s.seen.micReads)
+    }
+
+    @Test
+    fun `a run that never lets sound return is read once, however long it lasts`() {
+        val s = sampler()
+        anyZero = 3_000L
+        s.run(60)
+        anyZero = 1_000L; s.run(1) // a dip that is not sound
+        anyZero = 3_000L; s.run(60)
+        assertEquals(1, micReads)
+    }
+
+    @Test
+    fun `a failed or busy read is not counted as read and is retried at the next eligible moment, 30 s on`() {
+        val s = sampler()
+        mic = null
+        anyZero = 3_000L
+        s.run(29)
+        assertEquals("one attempt in the first 30 s", 1, micReads)
+        assertEquals(0, s.seen.micReads)
+        mic = true
+        s.run(2)
+        assertEquals(2, micReads)
+        assertEquals(1, s.seen.micReads)
+        assertEquals(1, s.seen.micBlockedAtMs.size)
     }
 
     @Test
