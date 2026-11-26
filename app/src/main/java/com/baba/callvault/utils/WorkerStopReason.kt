@@ -8,15 +8,14 @@
 
 package com.baba.callvault.utils
 
-import android.os.Build
+import android.annotation.SuppressLint
 import androidx.work.ListenableWorker
 
-/** What [stopReason] returns below Android 12, where WorkManager has no stop reason to give. */
-const val STOP_REASON_UNAVAILABLE = -1
-
 /**
- * [ListenableWorker.getStopReason] exists from API 31 and minSdk is 30, so a bare read is a NewApi lint error and a
- * NoSuchMethodError on Android 11. Every worker reads it through here.
+ * [ListenableWorker.getStopReason] is a WorkManager field (`mStopReason`) that WorkManager's own cancel path sets on every API
+ * level; only the SDK's lint annotation says API 31. It is also what the old Android 11 `NoSuchMethodError` fear got wrong: the
+ * method is in the WorkManager library, not in the framework. Reading it on API 30 is therefore safe, and a cancel there must
+ * still read as "cancelled by the app" (ModelTransferWorker deletes its partial backup on that).
  */
-fun ListenableWorker.workerStopReason(): Int =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) stopReason else STOP_REASON_UNAVAILABLE
+@SuppressLint("NewApi") // the method is WorkManager's own (field mStopReason, set on every API level), not a framework call
+fun ListenableWorker.workerStopReason(): Int = stopReason

@@ -258,7 +258,7 @@ class ModelTransferWorker(
      * partial backup document is left for that run to overwrite. A cancel (by the user, or a replacing
      * request) is never re-run. Says nothing about the grant: see [shouldReleaseGrant].
      */
-    private fun willRunAgain(): Boolean = isStopped && workerStopReason() != WorkInfo.STOP_REASON_CANCELLED_BY_APP
+    private fun willRunAgain(): Boolean = willRunAgain(isStopped, workerStopReason())
 
     private fun stopReasonName(): String =
         if (workerStopReason() == WorkInfo.STOP_REASON_CANCELLED_BY_APP) "cancelled" else "reason ${workerStopReason()}"
@@ -313,6 +313,10 @@ class ModelTransferWorker(
          */
         private val cancelledImports: MutableSet<String> = ConcurrentHashMap.newKeySet()
         private val cancelledBackups: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        /** A stop that WorkManager will start again from zero: stopped, and not a cancel (a cancel is never re-run). */
+        internal fun willRunAgain(isStopped: Boolean, stopReason: Int): Boolean =
+            isStopped && stopReason != WorkInfo.STOP_REASON_CANCELLED_BY_APP
 
         /**
          * Whether a run that has just ended releases its URI grant: true when it ended on its own
