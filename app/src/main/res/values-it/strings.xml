@@ -1044,10 +1044,24 @@
     <string name="settings_usb_debugging_unknown">Non è stato possibile confermare la modifica. Controlla il debug USB nelle opzioni sviluppatore.</string>
     <string name="unstar_title">Togliere la stella a questa registrazione?</string>
     <string name="unstar_body_unknown">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe questa registrazione. In tal caso verrebbe eliminata alla prossima pulizia giornaliera (verso le %1$s). Le registrazioni con la stella non vengono mai eliminate.</string>
-    <string name="unstar_body_ask">La pulizia automatica è attiva. Età di questa chiamata in giorni: %1$d. Supera le tue impostazioni di pulizia (%2$s), quindi, tolta la stella, la prossima pulizia (verso le %3$s) può eliminarla %4$s. Le registrazioni con la stella non vengono mai eliminate.</string>
-    <string name="unstar_past_device">conservazione sul telefono in giorni: %1$d</string>
-    <string name="unstar_past_drive">conservazione su Drive in giorni: %1$d</string>
-    <string name="unstar_past_cap">limite di dimensione</string>
+    <string name="unstar_body_ask">La pulizia automatica è attiva. Questa chiamata rientra nelle tue impostazioni di pulizia (%1$s), quindi, tolta la stella, una pulizia della prossima settimana (la prossima verso le %2$s) può eliminarla %3$s. Le registrazioni con la stella non vengono mai eliminate.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Questa chiamata ha %1$d giorno.</item>
+        <item quantity="many">Questa chiamata ha %1$d giorni.</item>
+        <item quantity="other">Questa chiamata ha %1$d giorni.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">conservazione sul telefono: %1$d giorno</item>
+        <item quantity="many">conservazione sul telefono: %1$d giorni</item>
+        <item quantity="other">conservazione sul telefono: %1$d giorni</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">conservazione su Drive: %1$d giorno</item>
+        <item quantity="many">conservazione su Drive: %1$d giorni</item>
+        <item quantity="other">conservazione su Drive: %1$d giorni</item>
+    </plurals>
+    <string name="unstar_past_cap">vicino o oltre il limite di dimensione</string>
+    <string name="unstar_only_copy">Potrebbe essere l’unica copia.</string>
     <string name="unstar_join_two">%1$s e %2$s</string>
     <string name="unstar_join_three">%1$s, %2$s e %3$s</string>
     <string name="unstar_from_phone">da questo telefono</string>

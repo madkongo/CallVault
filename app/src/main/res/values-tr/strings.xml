@@ -1139,10 +1139,21 @@
     <string name="settings_usb_debugging_unknown">Değişiklik doğrulanamadı. Geliştirici seçeneklerinde USB hata ayıklamayı kontrol edin.</string>
     <string name="unstar_title">Bu kayıttaki yıldız kaldırılsın mı?</string>
     <string name="unstar_body_unknown">CallVault, otomatik temizliğin bu kaydı silip silmeyeceğini denetleyemedi. Silecekse bir sonraki günlük temizlikte (yaklaşık %1$s) silinir. Yıldızlı kayıtlar asla silinmez.</string>
-    <string name="unstar_body_ask">Otomatik temizlik açık. Bu aramanın yaşı (gün): %1$d. Temizlik ayarlarınızı (%2$s) aşıyor; yıldız kaldırılırsa sonraki temizlik (yaklaşık %3$s) onu %4$s silebilir. Yıldızlı kayıtlar asla silinmez.</string>
-    <string name="unstar_past_device">telefonda saklama süresi (gün): %1$d</string>
-    <string name="unstar_past_drive">Drive\'da saklama süresi (gün): %1$d</string>
-    <string name="unstar_past_cap">boyut sınırı</string>
+    <string name="unstar_body_ask">Otomatik temizlik açık. Bu arama temizlik ayarlarınızla (%1$s) eşleşiyor; yıldız kaldırılırsa önümüzdeki hafta içindeki bir temizlik (sonraki yaklaşık %2$s) onu %3$s silebilir. Yıldızlı kayıtlar asla silinmez.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Bu aramanın yaşı: %1$d gün.</item>
+        <item quantity="other">Bu aramanın yaşı: %1$d gün.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">telefonda saklama: %1$d gün</item>
+        <item quantity="other">telefonda saklama: %1$d gün</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">Drive\'da saklama: %1$d gün</item>
+        <item quantity="other">Drive\'da saklama: %1$d gün</item>
+    </plurals>
+    <string name="unstar_past_cap">boyut sınırına yakın veya üzerinde</string>
+    <string name="unstar_only_copy">Bu, tek kopyası olabilir.</string>
     <string name="unstar_join_two">%1$s ve %2$s</string>
     <string name="unstar_join_three">%1$s, %2$s ve %3$s</string>
     <string name="unstar_from_phone">bu telefondan</string>

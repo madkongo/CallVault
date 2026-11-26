@@ -25,7 +25,7 @@ import com.baba.callvault.system.storage.UnstarWording
 import java.util.Calendar
 
 /**
- * Asked when removing a star would let the next daily clean-up delete the recording (BabApps #426). "Keep starred" is
+ * Asked when removing a star would let a clean-up in the coming week delete the recording (BabApps #426). "Keep starred" is
  * the default and the way out (also back / tap outside): it changes nothing.
  */
 @Composable
@@ -34,29 +34,35 @@ fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit)
     val time = android.text.format.DateFormat.getTimeFormat(context).format(
         Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, ask.hour); set(Calendar.MINUTE, ask.minute) }.time,
     )
-    val body = if (ask.verdict.kind == UnstarRisk.Kind.UNKNOWN) {
-        stringResource(R.string.unstar_body_unknown, time)
+    val resources = context.resources
+    // The parts come from settings (UnstarWording). Counts use plurals, joiners are per-locale patterns.
+    val parts = UnstarWording.of(ask.verdict)
+    val items = listOfNotNull(
+        parts.device.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.unstar_past_device, UnstarWording.clampQuantity(it.toLong()), it) },
+        parts.drive.takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.unstar_past_drive, UnstarWording.clampQuantity(it.toLong()), it) },
+        if (parts.cap) stringResource(R.string.unstar_past_cap) else null,
+    )
+    val from = stringResource(
+        when (parts.where) {
+            UnstarWording.Where.PHONE -> R.string.unstar_from_phone
+            UnstarWording.Where.DRIVE -> R.string.unstar_from_drive
+            UnstarWording.Where.BOTH -> R.string.unstar_from_both
+        },
+    )
+    val past = when (items.size) {
+        1 -> items[0]
+        2 -> stringResource(R.string.unstar_join_two, items[0], items[1])
+        3 -> stringResource(R.string.unstar_join_three, items[0], items[1], items[2])
+        else -> null
+    }
+    // Nothing nameable (or the check could not decide): the plain "could not check" wording, never a half-built sentence.
+    val body = if (ask.verdict.kind == UnstarRisk.Kind.ASK && past != null) {
+        stringResource(R.string.unstar_body_ask, past, time, from)
     } else {
-        val parts = UnstarWording.of(ask.verdict)
-        // Each constraint is its own string and the joiners are per-locale patterns, so word order stays correct.
-        val items = listOfNotNull(
-            parts.device.takeIf { it > 0 }?.let { stringResource(R.string.unstar_past_device, it) },
-            parts.drive.takeIf { it > 0 }?.let { stringResource(R.string.unstar_past_drive, it) },
-            if (parts.cap) stringResource(R.string.unstar_past_cap) else null,
-        )
-        val past = when (items.size) {
-            1 -> items[0]
-            2 -> stringResource(R.string.unstar_join_two, items[0], items[1])
-            else -> stringResource(R.string.unstar_join_three, items[0], items[1], items[2])
-        }
-        val from = stringResource(
-            when (parts.where) {
-                UnstarWording.Where.PHONE -> R.string.unstar_from_phone
-                UnstarWording.Where.DRIVE -> R.string.unstar_from_drive
-                UnstarWording.Where.BOTH -> R.string.unstar_from_both
-            },
-        )
-        stringResource(R.string.unstar_body_ask, parts.ageDays, past, time, from)
+        stringResource(R.string.unstar_body_unknown, time)
+    }
+    val ageLine = parts.ageDays?.takeIf { past != null }?.let {
+        resources.getQuantityString(R.plurals.unstar_age, UnstarWording.clampQuantity(it), UnstarWording.clampQuantity(it))
     }
     AlertDialog(
         onDismissRequest = onKeep,
@@ -65,7 +71,9 @@ fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Which recording, as the list shows it (contact or number, date).
                 Text(ask.label, style = MaterialTheme.typography.titleSmall)
+                ageLine?.let { Text(it) }
                 Text(body)
+                if (parts.mayBeOnlyCopy && past != null) Text(stringResource(R.string.unstar_only_copy))
             }
         },
         confirmButton = { TextButton(onClick = onKeep) { Text(stringResource(R.string.unstar_keep)) } },

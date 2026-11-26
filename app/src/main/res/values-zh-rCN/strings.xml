@@ -1041,10 +1041,18 @@
     <string name="settings_usb_debugging_unknown">无法确认更改。请在开发者选项中检查 USB 调试。</string>
     <string name="unstar_title">要取消这条录音的星标吗？</string>
     <string name="unstar_body_unknown">CallVault 无法确认自动清理是否会删除这条录音。如果会，它将在下一次每日清理（约 %1$s）时被删除。加星标的录音绝不会被删除。</string>
-    <string name="unstar_body_ask">自动清理已开启。这通通话的天数：%1$d。它已超出您的清理设置（%2$s），因此取消星标后，下一次清理（约 %3$s）可能会将它%4$s删除。加星标的录音绝不会被删除。</string>
-    <string name="unstar_past_device">手机保留天数：%1$d</string>
-    <string name="unstar_past_drive">Drive 保留天数：%1$d</string>
-    <string name="unstar_past_cap">大小上限</string>
+    <string name="unstar_body_ask">自动清理已开启。这通通话符合您的清理设置（%1$s），因此取消星标后，未来一周内的清理（最近一次约 %2$s）可能会%3$s删除它。加星标的录音绝不会被删除。</string>
+    <plurals name="unstar_age">
+        <item quantity="other">这通通话已有 %1$d 天。</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="other">手机保留 %1$d 天</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="other">Drive 保留 %1$d 天</item>
+    </plurals>
+    <string name="unstar_past_cap">接近或超过大小上限</string>
+    <string name="unstar_only_copy">这可能是它唯一的副本。</string>
     <string name="unstar_join_two">%1$s和%2$s</string>
     <string name="unstar_join_three">%1$s、%2$s和%3$s</string>
     <string name="unstar_from_phone">从这部手机</string>

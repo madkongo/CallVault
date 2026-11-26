@@ -1049,10 +1049,27 @@
     <string name="settings_usb_debugging_unknown">Не удалось подтвердить изменение. Проверьте отладку по USB в параметрах разработчика.</string>
     <string name="unstar_title">Снять звёздочку с этой записи?</string>
     <string name="unstar_body_unknown">CallVault не смог проверить, удалит ли автоочистка эту запись. Если удалит, это произойдёт при ближайшей ежедневной очистке (около %1$s). Записи со звёздочкой никогда не удаляются.</string>
-    <string name="unstar_body_ask">Автоочистка включена. Возраст этого звонка в днях: %1$d. Он выходит за ваши настройки очистки (%2$s), поэтому после снятия звёздочки ближайшая очистка (около %3$s) может удалить его %4$s. Записи со звёздочкой никогда не удаляются.</string>
-    <string name="unstar_past_device">срок хранения на телефоне в днях: %1$d</string>
-    <string name="unstar_past_drive">срок хранения на Drive в днях: %1$d</string>
-    <string name="unstar_past_cap">лимит размера</string>
+    <string name="unstar_body_ask">Автоочистка включена. Этот звонок подпадает под ваши настройки очистки (%1$s), поэтому после снятия звёздочки очистка в течение ближайшей недели (ближайшая около %2$s) может удалить его %3$s. Записи со звёздочкой никогда не удаляются.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Возраст этого звонка: %1$d день.</item>
+        <item quantity="few">Возраст этого звонка: %1$d дня.</item>
+        <item quantity="many">Возраст этого звонка: %1$d дней.</item>
+        <item quantity="other">Возраст этого звонка: %1$d дня.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">срок хранения на телефоне: %1$d день</item>
+        <item quantity="few">срок хранения на телефоне: %1$d дня</item>
+        <item quantity="many">срок хранения на телефоне: %1$d дней</item>
+        <item quantity="other">срок хранения на телефоне: %1$d дня</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">срок хранения на Drive: %1$d день</item>
+        <item quantity="few">срок хранения на Drive: %1$d дня</item>
+        <item quantity="many">срок хранения на Drive: %1$d дней</item>
+        <item quantity="other">срок хранения на Drive: %1$d дня</item>
+    </plurals>
+    <string name="unstar_past_cap">близко к лимиту размера или выше него</string>
+    <string name="unstar_only_copy">Это может быть его единственная копия.</string>
     <string name="unstar_join_two">%1$s и %2$s</string>
     <string name="unstar_join_three">%1$s, %2$s и %3$s</string>
     <string name="unstar_from_phone">с этого телефона</string>

@@ -1197,10 +1197,21 @@
     <string name="settings_usb_debugging_unknown">Δεν ήταν δυνατή η επιβεβαίωση της αλλαγής. Ελέγξτε την αποσφαλμάτωση USB στις επιλογές προγραμματιστή.</string>
     <string name="unstar_title">Αφαίρεση αστεριού από αυτή την εγγραφή;</string>
     <string name="unstar_body_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε αυτή την εγγραφή. Αν ναι, θα διαγραφεί στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s). Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
-    <string name="unstar_body_ask">Ο αυτόματος καθαρισμός είναι ενεργός. Ηλικία αυτής της κλήσης σε ημέρες: %1$d. Ξεπερνά τις ρυθμίσεις καθαρισμού σας (%2$s), οπότε μετά την αφαίρεση του αστεριού ο επόμενος καθαρισμός (περίπου %3$s) μπορεί να την διαγράψει %4$s. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
-    <string name="unstar_past_device">διατήρηση στο τηλέφωνο σε ημέρες: %1$d</string>
-    <string name="unstar_past_drive">διατήρηση στο Drive σε ημέρες: %1$d</string>
-    <string name="unstar_past_cap">όριο μεγέθους</string>
+    <string name="unstar_body_ask">Ο αυτόματος καθαρισμός είναι ενεργός. Η κλήση αυτή ταιριάζει με τις ρυθμίσεις καθαρισμού σας (%1$s), οπότε μετά την αφαίρεση του αστεριού ένας καθαρισμός μέσα στην επόμενη εβδομάδα (ο επόμενος περίπου %2$s) μπορεί να την διαγράψει %3$s. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Η κλήση αυτή είναι %1$d ημέρα παλιά.</item>
+        <item quantity="other">Η κλήση αυτή είναι %1$d ημέρες παλιά.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">διατήρηση στο τηλέφωνο: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο τηλέφωνο: %1$d ημέρες</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">διατήρηση στο Drive: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο Drive: %1$d ημέρες</item>
+    </plurals>
+    <string name="unstar_past_cap">κοντά ή πάνω από το όριο μεγέθους</string>
+    <string name="unstar_only_copy">Αυτό μπορεί να είναι το μοναδικό αντίγραφο.</string>
     <string name="unstar_join_two">%1$s και %2$s</string>
     <string name="unstar_join_three">%1$s, %2$s και %3$s</string>
     <string name="unstar_from_phone">από αυτό το τηλέφωνο</string>

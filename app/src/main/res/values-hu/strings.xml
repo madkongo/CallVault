@@ -1043,10 +1043,21 @@
     <string name="settings_usb_debugging_unknown">A változtatást nem sikerült megerősíteni. Ellenőrizze az USB-hibakeresést a fejlesztői beállításokban.</string>
     <string name="unstar_title">Eltávolítja a csillagot erről a felvételről?</string>
     <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott felvételeket soha nem törli.</string>
-    <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. A hívás kora napokban: %1$d. Túllépi a tisztítási beállításait (%2$s), ezért a csillag eltávolítása után a következő tisztítás (kb. %3$s) törölheti %4$s. A csillagozott felvételeket soha nem törli.</string>
-    <string name="unstar_past_device">megőrzés a telefonon napokban: %1$d</string>
-    <string name="unstar_past_drive">megőrzés a Drive-on napokban: %1$d</string>
-    <string name="unstar_past_cap">méretkorlát</string>
+    <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. Ez a hívás megfelel a tisztítási beállításainak (%1$s), ezért a csillag eltávolítása után a következő héten belüli tisztítás (a következő kb. %2$s) törölheti %3$s. A csillagozott felvételeket soha nem törli.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">A hívás kora: %1$d nap.</item>
+        <item quantity="other">A hívás kora: %1$d nap.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">megőrzés a telefonon: %1$d nap</item>
+        <item quantity="other">megőrzés a telefonon: %1$d nap</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">megőrzés a Drive-on: %1$d nap</item>
+        <item quantity="other">megőrzés a Drive-on: %1$d nap</item>
+    </plurals>
+    <string name="unstar_past_cap">a méretkorlát közelében vagy felette</string>
+    <string name="unstar_only_copy">Ez lehet az egyetlen másolata.</string>
     <string name="unstar_join_two">%1$s és %2$s</string>
     <string name="unstar_join_three">%1$s, %2$s és %3$s</string>
     <string name="unstar_from_phone">erről a telefonról</string>

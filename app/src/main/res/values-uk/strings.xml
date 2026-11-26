@@ -1057,10 +1057,27 @@
     <string name="settings_usb_debugging_unknown">Не вдалося підтвердити зміну. Перевірте налагодження через USB у параметрах розробника.</string>
     <string name="unstar_title">Зняти зірочку з цього запису?</string>
     <string name="unstar_body_unknown">CallVault не зміг перевірити, чи видалить автоочищення цей запис. Якщо видалить, це станеться під час найближчого щоденного очищення (близько %1$s). Записи із зірочкою ніколи не видаляються.</string>
-    <string name="unstar_body_ask">Автоочищення увімкнено. Вік цього дзвінка в днях: %1$d. Він виходить за ваші налаштування очищення (%2$s), тож після зняття зірочки найближче очищення (близько %3$s) може видалити його %4$s. Записи із зірочкою ніколи не видаляються.</string>
-    <string name="unstar_past_device">термін зберігання на телефоні в днях: %1$d</string>
-    <string name="unstar_past_drive">термін зберігання на Drive в днях: %1$d</string>
-    <string name="unstar_past_cap">ліміт розміру</string>
+    <string name="unstar_body_ask">Автоочищення увімкнено. Цей дзвінок підпадає під ваші налаштування очищення (%1$s), тож після зняття зірочки очищення протягом найближчого тижня (найближче близько %2$s) може видалити його %3$s. Записи із зірочкою ніколи не видаляються.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Вік цього дзвінка: %1$d день.</item>
+        <item quantity="few">Вік цього дзвінка: %1$d дні.</item>
+        <item quantity="many">Вік цього дзвінка: %1$d днів.</item>
+        <item quantity="other">Вік цього дзвінка: %1$d дня.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">термін зберігання на телефоні: %1$d день</item>
+        <item quantity="few">термін зберігання на телефоні: %1$d дні</item>
+        <item quantity="many">термін зберігання на телефоні: %1$d днів</item>
+        <item quantity="other">термін зберігання на телефоні: %1$d дня</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">термін зберігання на Drive: %1$d день</item>
+        <item quantity="few">термін зберігання на Drive: %1$d дні</item>
+        <item quantity="many">термін зберігання на Drive: %1$d днів</item>
+        <item quantity="other">термін зберігання на Drive: %1$d дня</item>
+    </plurals>
+    <string name="unstar_past_cap">близько до ліміту розміру або вище</string>
+    <string name="unstar_only_copy">Це може бути його єдина копія.</string>
     <string name="unstar_join_two">%1$s і %2$s</string>
     <string name="unstar_join_three">%1$s, %2$s і %3$s</string>
     <string name="unstar_from_phone">з цього телефона</string>
