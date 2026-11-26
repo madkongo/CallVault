@@ -8,6 +8,8 @@
 
 package com.baba.callvault.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.baba.callvault.system.storage.UnstarGuard
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material.icons.filled.ContentCut
@@ -483,7 +485,9 @@ private fun CallHeaderCard(
             // Third from the right, so adding it left the two controls that were already here on the
             // exact pixels people had learned. Explicitly tinted in both states: an un-tinted M3 icon
             // resolves to CoralDeep in this scheme, which would read as an error rather than a star.
-            IconButton(onClick = onToggleFavourite, modifier = Modifier.size(ACTION_TARGET)) {
+            // Disabled while an unstar check runs, so a tap never looks dead (BabApps #426).
+            val starBusy = UnstarGuard.checkingCount.collectAsStateWithLifecycle().value > 0
+            IconButton(onClick = onToggleFavourite, enabled = !starBusy, modifier = Modifier.size(ACTION_TARGET)) {
                 Icon(
                     imageVector = if (isFavourite) Icons.Filled.Star else Icons.Filled.StarBorder,
                     contentDescription = stringResource(

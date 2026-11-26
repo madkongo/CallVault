@@ -33,6 +33,25 @@ class UnstarGuardTest {
     private val reach = Regex("""favouriteDao\s*\(|RecordingFavouriteDao|recording_favourites|FavouriteRepository\s*\.\s*(remove|toggle)\b|FavouriteRepository\s*::\s*(remove|toggle)|\bwith\s*\(\s*FavouriteRepository""")
     private val deleteQuery = Regex("""DELETE\s+FROM\s+`?recording_favourites""", RegexOption.IGNORE_CASE)
 
+    /** Allowed entries that may only READ the stars; one of them calling a write fails the scan. */
+    private val readOnly = setOf("services/recording/aftercall/AfterCallEngagement.kt", "data/transcripts/db/RecordingRekeyDao.kt")
+
+    private val readMethods = setOf("isFavourite", "observeIsFavourite", "observeAll", "allFavourites")
+
+    /** Violations of the read-only promise in [src]: any write, any alias of the DAO, any DELETE. */
+    internal fun readOnlyViolations(src: String): List<String> {
+        val out = mutableListOf<String>()
+        if (Regex("""FavouriteRepository\s*\.\s*(remove|toggle|add)\b""").containsMatchIn(src)) out += "writes through FavouriteRepository"
+        if (deleteQuery.containsMatchIn(src)) out += "a DELETE on the favourites table"
+        // Every use of the DAO must be an immediate call of a read method: no alias, no `with`, no write.
+        for (m in Regex("""favouriteDao\s*\(\s*\)(\s*\.\s*(\w+))?""").findAll(src)) {
+            val method = m.groupValues[2]
+            if (method.isEmpty()) out += "keeps the DAO in a variable or scope"
+            else if (method !in readMethods) out += "calls $method"
+        }
+        return out
+    }
+
     private fun stripped(src: String) = src.replace(Regex("""/\*[\s\S]*?\*/"""), "").replace(Regex("""//[^\n]*"""), "")
 
     private fun files() = roots.flatMap { r -> r.walkTopDown().filter { it.isFile && it.extension == "kt" }.map { r to it }.toList() }
@@ -66,5 +85,26 @@ class UnstarGuardTest {
         val home = stripped(f.readText())
         assertTrue("HomeScreen must call UnstarGuard", home.contains("UnstarGuard."))
         assertTrue(!Regex("""FavouriteRepository\s*\.\s*(toggle|remove)""").containsMatchIn(home))
+    }
+
+    @Test fun `read-only entries stay read-only`() {
+        val bad = files().filter { (r, f) -> f.relativeTo(r).path in readOnly }
+            .flatMap { (r, f) -> readOnlyViolations(stripped(f.readText())).map { "${f.relativeTo(r).path}: $it" } }
+        assertEquals(emptyList<String>(), bad)
+    }
+
+    @Test fun `a read-only file calling a write is caught`() {
+        assertTrue(readOnlyViolations("db.favouriteDao().deleteFor(n)").isNotEmpty())
+        assertTrue(readOnlyViolations("db.favouriteDao().add(n)").isNotEmpty())
+        assertTrue(readOnlyViolations("FavouriteRepository.remove(c, n)").isNotEmpty())
+        assertTrue(readOnlyViolations("FavouriteRepository.toggle(c, n, true)").isNotEmpty())
+        assertTrue(readOnlyViolations("val dao = db.favouriteDao()\ndao.deleteFor(n)").isNotEmpty())
+        assertTrue(readOnlyViolations("with(db.favouriteDao()) { deleteFor(n) }").isNotEmpty())
+        assertTrue(readOnlyViolations("""@Query("DELETE FROM recording_favourites") fun x()""").isNotEmpty())
+    }
+
+    @Test fun `a read-only file that only reads is accepted`() {
+        assertTrue(readOnlyViolations("db.favouriteDao().isFavourite(n)").isEmpty())
+        assertTrue(readOnlyViolations("TranscriptDatabase.get(c).favouriteDao().observeAll()").isEmpty())
     }
 }

@@ -132,6 +132,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -519,6 +520,12 @@ fun HomeScreen(
     var showTranscribingSheet by rememberSaveable { mutableStateOf(false) }
 
     val transcriptScope = rememberCoroutineScope()
+    // One question at a time: a tap while a dialog is open is ignored, and an ask that lands while another is open
+    // (two checks racing) is answered "kept starred" and logged, so no star changes without the user's answer.
+    val offerUnstarAsk: (UnstarGuard.Ask) -> Unit = { ask ->
+        if (unstarAsk == null) unstarAsk = ask
+        else transcriptScope.launch { UnstarGuard.keepStarred(context, ask) }
+    }
     val mergeScope = rememberCoroutineScope()
     val listScope = rememberCoroutineScope()
 
@@ -1007,7 +1014,7 @@ fun HomeScreen(
                 },
                 isFavourite = isFavourite,
                 onToggleFavourite = {
-                    transcriptScope.launch { UnstarGuard.toggle(context, openItem, isFavourite)?.let { unstarAsk = it } }
+                    if (unstarAsk == null) transcriptScope.launch { UnstarGuard.toggle(context, openItem, isFavourite)?.let { offerUnstarAsk(it) } }
                 },
                 tags = tags,
                 knownTags = knownTags.map { it.tag },
@@ -1541,7 +1548,7 @@ fun HomeScreen(
                 isFavourite = item.displayName in uiState.favourites,
                 onToggleFavourite = {
                     val starred = item.displayName in uiState.favourites
-                    transcriptScope.launch { UnstarGuard.toggle(context, item, starred)?.let { unstarAsk = it } }
+                    if (unstarAsk == null) transcriptScope.launch { UnstarGuard.toggle(context, item, starred)?.let { offerUnstarAsk(it) } }
                 },
                 onSharePart = {
                     clipFromMs = -1L
@@ -3630,9 +3637,11 @@ private fun EmptyRecordings() {
  */
 @Composable
 private fun RowStarButton(isFavourite: Boolean, gold: Color, onToggle: () -> Unit) {
+    val busy = UnstarGuard.checkingCount.collectAsStateWithLifecycle().value > 0
     // Design L: the star is the top-right control of the card, a full-height 44dp button now that
     // the details line no longer has to stay one line tall. Gold when starred.
-    IconButton(onClick = onToggle, modifier = Modifier.roundOutlined()) {
+    // Disabled and dimmed while an unstar check runs, so a tap never looks dead (BabApps #426).
+    IconButton(onClick = onToggle, enabled = !busy, modifier = Modifier.roundOutlined().alpha(if (busy) 0.5f else 1f)) {
         Icon(
             imageVector = if (isFavourite) Icons.Filled.Star else Icons.Filled.StarBorder,
             contentDescription = stringResource(
