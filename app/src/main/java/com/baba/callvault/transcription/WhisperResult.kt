@@ -21,8 +21,11 @@ object WhisperResult {
     class PassFailedException(val code: Int, message: String) : RuntimeException(message)
 
     /** Throws [PassFailedException] when pass [pass] of [passes] failed and nobody asked it to stop. */
-    fun check(rc: Int, aborted: Boolean, pass: Int, passes: Int) {
-        if (rc == 0 || aborted) return
+    fun check(rc: Int, aborted: Boolean, pass: Int, passes: Int) = check(rc, { aborted }, pass, passes)
+
+    /** As above, but [aborted] is asked only when the pass failed: a pass that returned 0 is never read as an abort. */
+    fun check(rc: Int, aborted: () -> Boolean, pass: Int, passes: Int) {
+        if (rc == 0 || aborted()) return
         throw PassFailedException(rc, "whisper failed on pass $pass/$passes (code $rc)")
     }
 
@@ -46,12 +49,13 @@ object WhisperResult {
         decode: (String?) -> Int,
     ): String? {
         val rc = decode(vadModelPath)
+        // aborted() is read before the retry, so an interrupted run never makes the VAD-off native call (N2-118).
         if (rc == VAD_FAILED && vadModelPath != null && !aborted()) {
             log("whisper pass $pass/$passes failed with the VAD (code $rc); decoding it again without VAD")
-            check(decode(null), aborted(), pass, passes)
+            check(decode(null), aborted, pass, passes)
             return null
         }
-        check(rc, aborted(), pass, passes)
+        check(rc, aborted, pass, passes)
         return vadModelPath
     }
 }

@@ -27,8 +27,11 @@ internal object TranscriptionRunGate {
     private var active = 0
     private var afterCallActive = false
 
+    /** The work ids of the runs inside the gate: the "decoding run" the pill's Stop reaches (G10 §2.0, r2 M2). */
+    private val decoding = mutableSetOf<java.util.UUID>()
+
     /** True when [kind] may run now; the caller must then call [leave] exactly once. */
-    fun tryEnter(kind: Kind): Boolean = synchronized(lock) {
+    fun tryEnter(kind: Kind, workId: java.util.UUID? = null): Boolean = synchronized(lock) {
         val allowed = when (kind) {
             Kind.AFTER_CALL -> active == 0
             Kind.TAP -> !afterCallActive
@@ -37,18 +40,23 @@ internal object TranscriptionRunGate {
         if (allowed) {
             active++
             if (kind == Kind.AFTER_CALL) afterCallActive = true
+            if (workId != null) decoding += workId
         }
         allowed
     }
 
-    fun leave(kind: Kind) = synchronized(lock) {
+    fun leave(kind: Kind, workId: java.util.UUID? = null) = synchronized(lock) {
         if (active > 0) active--
         if (kind == Kind.AFTER_CALL) afterCallActive = false
+        if (workId != null) decoding -= workId
     }
+
+    /** One snapshot of the work ids inside the gate. */
+    fun decodingWorkIds(): Set<java.util.UUID> = synchronized(lock) { decoding.toSet() }
 
     /** Whether this is the only run in the process, i.e. the one that owns the engine (review C179). */
     fun isOnlyRun(): Boolean = synchronized(lock) { active <= 1 }
 
     /** Test seam. */
-    fun reset() = synchronized(lock) { active = 0; afterCallActive = false }
+    fun reset() = synchronized(lock) { active = 0; afterCallActive = false; decoding.clear() }
 }
