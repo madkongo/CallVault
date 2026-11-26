@@ -16,7 +16,6 @@ import androidx.work.WorkerParameters
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.DriveCatalogRepair
-import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingSidecars
 import com.baba.callvault.data.recordings.RecordingsRepository
@@ -247,24 +246,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         }
         val uriByName = entries.mapNotNull { e -> e.localUri?.let { e.displayName to it } }.toMap()
         val candidates = entries.mapNotNull { entry ->
-            // No device copy, or a size we never measured: not something this cap can act on. A
-            // recording is never deleted on the strength of a size we do not have.
-            if (entry.localUri == null) return@mapNotNull null
-            val size = entry.localSizeBytes ?: return@mapNotNull null
-            StorageCapPolicy.Candidate(
-                displayName = entry.displayName,
-                sizeBytes = size,
-                lastModified = entry.lastModified,
-                isFavourite = entry.displayName in favourites,
-                // For a call the cap deletes the device copy and the Drive copy survives. An import
-                // has no Drive copy by design, so the same delete would destroy the only copy of
-                // something the user handed us, plus its transcript.
-                isImported = ImportedRecording.isImported(entry.displayName),
-                // Counted toward the total, never evicted: until Drive holds it, this is the only copy (C7).
-                isOnlyCopy = !RetentionPolicy.deviceCopyMayGo(target, entry),
-                // Counted, never evicted: catalogued is not authored (review C10).
-                isForeign = !RetentionPolicy.isOursToSweep(entry.displayName, template, mergedNames),
-            )
+            StorageCapPolicy.candidateFor(entry, entry.displayName in favourites, target, template, mergedNames)
         }
 
         keptForDrive += RetentionDriveNotice.keptByCap(candidates, capBytes)
