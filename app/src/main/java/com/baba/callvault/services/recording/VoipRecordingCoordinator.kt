@@ -420,7 +420,9 @@ object VoipRecordingCoordinator {
         OrphanRecorderSession.noteSessionStarted(context, saf.stagingFile, isAppCall = true)
         val started = runCatching {
             DaemonStereo.request(service, prefs.getRecordStereo()) { AppLogger.w(TAG, it) }
-            service.startVoipRecording(codec.cliKey, bitRate, saf.descriptor)
+            com.baba.callvault.server.RecorderStart.voip(service, codec.cliKey, bitRate, saf.descriptor, saf.journalFd) {
+                CallEndLog.record(context, "app call: $it")
+            }
         }.onFailure { AppLogger.e(TAG, "startVoipRecording threw: ${it.message}", it) }.getOrDefault(false)
 
         if (!started) {
@@ -1308,6 +1310,7 @@ object VoipRecordingCoordinator {
             CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.NOT_STOPPED, wallRecordedMs, saf?.stagingFile?.length()))
             AppLogger.w(TAG, "App-call recording did not confirm it stopped; not publishing a file still being written")
             runCatching { saf?.descriptor?.close() }
+        runCatching { saf?.journalFd?.close() } // idempotent: the start already closed it when it ran
             CutOffRescueWorker.schedule(context)
             return false
         }
@@ -1914,6 +1917,7 @@ object VoipRecordingCoordinator {
     private fun discardStarted(context: Context, saf: SafHelper.SafResult?, reason: VoipOutcome.Reason, recordedMs: Long?, what: String, app: String? = null) {
         logOutcome(context, reason, recordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length(), app)
         runCatching { saf?.descriptor?.close() }
+        runCatching { saf?.journalFd?.close() } // idempotent: the start already closed it when it ran
         saf?.stagingFile?.let { deleteStaged(it, what) }
         // Written straight to the folder on a build without staging: the document exists and must go.
         saf?.uri?.let { uri ->

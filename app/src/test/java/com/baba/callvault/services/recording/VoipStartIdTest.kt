@@ -10,7 +10,8 @@ class VoipStartIdTest {
 
     @Test
     fun `the start reads its id right after startVoipRecording`() {
-        val after = src.substringAfter("startVoipRecording(")
+        // G02-E: the start goes through RecorderStart.voip (the method chosen up front); the id is still read right after it.
+        val after = src.substringAfter("RecorderStart.voip(")
         assertTrue(after.substringBefore("\n    }\n").contains("RecorderFinish.startedId("))
     }
 

@@ -130,6 +130,7 @@ object WaitingRecordings {
             fileName = fileName,
             mimeType = mimeType,
             waiting = true,
+            journalFd = com.baba.callvault.media.journal.JournalFiles.open(context, file, mimeType),
         )
     }
 

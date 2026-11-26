@@ -140,6 +140,15 @@ class AudioRecordingEngine {
     var outputPfd: ParcelFileDescriptor? = null
 
     /**
+     * The AAC journal's fd (G02-E §2b) until a recorder start takes it (the app's copy is then closed). The resilient (handoff) and the
+     * local-ADB paths run without a journal in this round: their raws fall to the parser repair, raw kept.
+     */
+    private var journalPfd: ParcelFileDescriptor? = null
+
+    /** Hands the journal fd to one start; null after (each start gets it at most once). */
+    private fun takeJournal(): ParcelFileDescriptor? = journalPfd.also { journalPfd = null }
+
+    /**
      * URI of the current recording file (the FINAL destination in the user's SAF folder).
      * Used to delete the file if recording fails to start mid-initialization.
      */
@@ -469,6 +478,7 @@ class AudioRecordingEngine {
     /** Closes the output and publishes a late file, or keeps it raw when it is unconfirmed and does not open. */
     private fun publishLate(confirmed: Boolean): Boolean {
         runCatching { outputPfd?.close() }
+        runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
         // A confirmed encoder wrote its trailer. One that did not may have left a file that does not open: that must not be
         // published as a recording (or counted as one), but it must never be deleted either.
         // The staged file stays registered as live through the check and the move or publish, so the cut-off rescue cannot
@@ -863,6 +873,7 @@ class AudioRecordingEngine {
         appContext = context.applicationContext
         currentRecordingUri = safResult.uri
         outputPfd = safResult.descriptor
+        journalPfd = safResult.journalFd
         stagingFile = safResult.stagingFile
         pendingFolderUri = safResult.folderUri
         pendingFileName = safResult.fileName
@@ -1030,6 +1041,7 @@ class AudioRecordingEngine {
         if (isCancelled()) {
             AppLogger.w(TAG, "Call ended before the daemon was ready; aborting app-call capture start")
             runCatching { outputPfd?.close() }
+            runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
             discardStaging()
             throw CancellationException("Recording aborted before start (call ended during daemon cold-start)")
         }
@@ -1045,7 +1057,9 @@ class AudioRecordingEngine {
             return true
         }
         claimSession(context)
-        val call = runCatching { service.startVoipRecording(codecEnum.cliKey, bitRate, outputPfd) }
+        val call = runCatching {
+            com.baba.callvault.server.RecorderStart.voip(service, codecEnum.cliKey, bitRate, outputPfd, takeJournal()) { CallEndLog.record(context, "app-call mix: $it") }
+        }
             .onFailure { AppLogger.w(WifiCallRoute.TAG, "startVoipRecording threw: ${it.message}") }
         val started = call.getOrDefault(false)
         AppLogger.i(WifiCallRoute.TAG, "startVoipRecording -> $started")
@@ -1082,6 +1096,7 @@ class AudioRecordingEngine {
         AppLogger.e(TAG, "A recorder daemon is already recording this call and cannot be reached; NOT starting a second capture " +
             "(no local fallback, no handoff). The daemon's own recording is the call's recording")
         runCatching { outputPfd?.close() }
+        runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
         discardStaging()
         // Not a failure and not a cancellation: the daemon's own recording is the call's recording. The service stands
         // down without an error notice, as for a session kept after an app kill (Q25).
@@ -1115,6 +1130,7 @@ class AudioRecordingEngine {
         if (isCancelled()) {
             AppLogger.w(TAG, "Call ended before the daemon was ready; aborting start so the mic stays off")
             runCatching { outputPfd?.close() }
+            runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
             discardStaging()
             throw CancellationException("Recording aborted before start (call ended during daemon cold-start)")
         }
@@ -1133,7 +1149,9 @@ class AudioRecordingEngine {
         claimSession(context)
         return try {
             DaemonStereo.request(service, recordStereo) { AppLogger.w(TAG, it) }
-            service.startRecording(audioSourceEnum.cliKey, codecEnum.cliKey, bitRate, outputPfd)
+            com.baba.callvault.server.RecorderStart.recording(
+                service, audioSourceEnum.cliKey, codecEnum.cliKey, bitRate, outputPfd, takeJournal(),
+            ) { CallEndLog.record(context, "phone call: $it") }
             daemonRecording = true
             // The recorder says this capture's id as soon as it accepts the start (round 2, B1-2). One cheap read; null from an
             // older recorder (then the "newer than last" rule applies at release).
@@ -1201,6 +1219,7 @@ class AudioRecordingEngine {
         if (isCancelled()) {
             AppLogger.w(TAG, "Call ended before the daemon was ready; aborting handoff start")
             runCatching { outputPfd?.close() }
+            runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
             discardStaging()
             throw CancellationException("Recording aborted before start (call ended during daemon cold-start)")
         }
@@ -1377,6 +1396,7 @@ class AudioRecordingEngine {
                 return true
             }
             runCatching { outputPfd?.close() }
+            runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
             return finishRelease(discard)
         }
 
@@ -1456,6 +1476,7 @@ class AudioRecordingEngine {
                 return true
             }
             runCatching { outputPfd?.close() }
+            runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
             daemonRecording = false
             startBinder = null
             return finishRelease(discard)
@@ -1488,6 +1509,7 @@ class AudioRecordingEngine {
             else -> FinishState.UNFINALISED
         }
         runCatching { outputPfd?.close() }
+        runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
         return finishRelease(discard)
     }
 

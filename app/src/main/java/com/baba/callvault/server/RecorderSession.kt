@@ -46,6 +46,8 @@ internal class RecorderSession(
     private val scrcpyJarPath: String,
     /** This capture's number in the recorder, carried by its finish line (BabApps #432). */
     private val finishId: Long = 0L,
+    /** The AAC sample journal (G02-E §2b); None for Opus, an old app or no journal file. */
+    private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
 ) : RecordingSession {
 
     /** Set by [stop] once it has decided (BabApps #432, §2e): null while not stopped or still undecided. */
@@ -112,7 +114,7 @@ internal class RecorderSession(
 
         // 1. Output muxer over the APP-provided fd (the app made the SAF file + pfd and passed it over
         // binder; the privileged daemon writes through it). "recording" is just the log display name.
-        val audioMuxer = ScrcpyAudioMuxer(outFd.fileDescriptor, "recording")
+        val audioMuxer = ScrcpyAudioMuxer(outFd.fileDescriptor, "recording", journal = journal)
         muxer = audioMuxer
 
         // 2. Launch scrcpy-server child (shell→shell, NOT over ADB). CLASSPATH = the extracted scrcpy bin.

@@ -11,8 +11,18 @@ package com.baba.callvault.server.encoder
 import android.media.MediaCodec
 import android.media.MediaMuxer
 
-/** [EncoderIo] over a real [MediaCodec] and [MediaMuxer]. One encoder thread uses it. */
-class MediaEncoderIo(private val enc: MediaCodec, private val mux: MediaMuxer) : EncoderIo {
+/**
+ * [EncoderIo] over a real [MediaCodec] and [MediaMuxer]. One encoder thread uses it.
+ *
+ * [journal] (G02-E §2b, E8): for AAC, the format block once the muxer starts; then for each sample the muxer ACCEPTED, a clock stamp
+ * just before `writeSampleData` (at most once a second) and the size record only after it returned. Never for config, empty,
+ * refused or dropped buffers. The journal never throws into the encoder; it is closed with the muxer.
+ */
+class MediaEncoderIo(
+    private val enc: MediaCodec,
+    private val mux: MediaMuxer,
+    private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
+) : EncoderIo {
     private val info = MediaCodec.BufferInfo()
     private var track = -1
 
@@ -42,8 +52,20 @@ class MediaEncoderIo(private val enc: MediaCodec, private val mux: MediaMuxer) :
     }
 
     override fun startMuxer() {
-        track = mux.addTrack(enc.outputFormat) // the format carries the codec-specific data (CSD)
+        val format = enc.outputFormat
+        track = mux.addTrack(format) // the format carries the codec-specific data (CSD)
         mux.start()
+        journalFormat(format)
+    }
+
+    private fun journalFormat(format: android.media.MediaFormat) {
+        runCatching {
+            if (format.getString(android.media.MediaFormat.KEY_MIME) != android.media.MediaFormat.MIMETYPE_AUDIO_AAC) return
+            val rate = format.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE)
+            val channels = format.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT)
+            val csd = format.getByteBuffer("csd-0")?.let { b -> ByteArray(b.remaining()).also { b.duplicate().get(it) } } ?: return
+            if (rate > 0) journal.format(rate, channels, csd, (1024L * 1_000_000L / rate).toInt())
+        }
     }
 
     override fun writeAndRelease(index: Int, size: Int, config: Boolean, toMuxer: Boolean) {
@@ -52,7 +74,9 @@ class MediaEncoderIo(private val enc: MediaCodec, private val mux: MediaMuxer) :
             if (out != null) {
                 out.position(info.offset)
                 out.limit(info.offset + size)
+                journal.beforeSample()
                 mux.writeSampleData(track, out, info)
+                journal.afterSample(size, info.presentationTimeUs) // only after the muxer accepted it
             }
         }
         enc.releaseOutputBuffer(index, false)
@@ -61,5 +85,7 @@ class MediaEncoderIo(private val enc: MediaCodec, private val mux: MediaMuxer) :
     override fun stopCodec() = enc.stop()
     override fun releaseCodec() = enc.release()
     override fun stopMuxer() = mux.stop()
-    override fun releaseMuxer() = mux.release()
+    override fun releaseMuxer() {
+        try { mux.release() } finally { journal.close() }
+    }
 }

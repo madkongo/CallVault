@@ -56,6 +56,9 @@ class StreamJournalSink(
 ) : JournalSink {
     @Volatile var broken: Boolean = false
         private set
+
+    /** True once the format block was written: from then on the journal belongs to the writer that wrote it. */
+    val started: Boolean get() = formatWritten
     private var formatWritten = false
     private var lastStamp = Long.MIN_VALUE
     private var frameUs = 0L

@@ -59,6 +59,8 @@ internal class DirectAudioRecorderSession(
     private val keepStereo: Boolean = false,
     /** This capture's number in the recorder, carried by its finish line so the app never reads another capture's (BabApps #432). */
     private val finishId: Long = 0L,
+    /** The AAC sample journal (G02-E §2b); None for Opus, an old app or no journal file. */
+    private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
 ) : RecordingSession {
 
     /**
@@ -188,7 +190,7 @@ internal class DirectAudioRecorderSession(
         chunks = queue
 
         val finalEncodeChannels = encodeChannels
-        val pump = EncoderPump(MediaEncoderIo(enc, mux))
+        val pump = EncoderPump(MediaEncoderIo(enc, mux, journal))
         encodeThread = Thread {
             runCatching { encodeLoop(queue, pump, captureChannels, finalEncodeChannels) }
                 .onFailure {

@@ -150,17 +150,49 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         codec: String?,
         bitRate: Int,
         outFd: ParcelFileDescriptor?
+    ) = startRecordingWith(source, codec, bitRate, outFd, null)
+
+    /** G02-E §2c: [startRecording] with the AAC journal fd. Chosen by the app before the start (never a retry). */
+    override fun startRecording2(source: String?, codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?) =
+        startRecordingWith(source, codec, bitRate, outFd, journalFd)
+
+    /** G02-E §2c: [startVoipRecording] with the AAC journal fd. A false is a real refusal, as from [startVoipRecording]. */
+    override fun startVoipRecording2(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?): Boolean =
+        startVoipRecordingWith(codec, bitRate, outFd, journalFd)
+
+    /** G02-E §2c: this recorder knows the `…2` start methods. An older recorder answers 0 (unknown transaction, empty reply). */
+    override fun recorderApiLevel(): Int = RECORDER_API_LEVEL
+
+    /** The journal sink over the received fd, or None. Owning: closing the sink closes the fd once. Never throws. */
+    private fun journalSink(journalFd: ParcelFileDescriptor?): com.baba.callvault.media.journal.JournalSink {
+        if (journalFd == null) return com.baba.callvault.media.journal.JournalSink.None
+        return runCatching {
+            com.baba.callvault.media.journal.StreamJournalSink(ParcelFileDescriptor.AutoCloseOutputStream(journalFd), android.os.SystemClock::elapsedRealtime) { line ->
+                AppLogger.w(TAG, line)
+            }
+        }.getOrElse { runCatching { journalFd.close() }; com.baba.callvault.media.journal.JournalSink.None }
+    }
+
+    private fun startRecordingWith(
+        source: String?,
+        codec: String?,
+        bitRate: Int,
+        outFd: ParcelFileDescriptor?,
+        journalFd: ParcelFileDescriptor?,
     ) {
+        val journal = journalSink(journalFd)
         interruptIfOverdue() // a previous stop wedged past its budget must not hold this call's start behind it
         // Taken first, so even a start that is refused below leaves no stereo request behind.
         val stereo = consumeEncodeStereo()
         if (outFd == null || source == null || codec == null) {
             AppLogger.e(TAG, "startRecording: null arg (source=$source codec=$codec fd=${outFd != null})")
+            journal.close()
             return
         }
         // Reject if already recording; only the winner of the CAS proceeds.
         if (!synchronized(captureGate) { recordingActive.compareAndSet(false, true) }) {
             AppLogger.w(TAG, "startRecording ignored: already recording")
+            journal.close()
             return
         }
         AppStartBinderSender.noteOwnerCall() // only a start that won the latch owns the session (see ClientSignals)
@@ -172,6 +204,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (sourceEnum == null || codecEnum == null) {
             AppLogger.e(TAG, "startRecording: bad keys source=$source codec=$codec")
             recordingActive.set(false)
+            journal.close()
             return
         }
 
@@ -185,7 +218,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
         // Heavy work (AudioRecord/encoder init or scrcpy launch) OFF the binder thread.
         postJob {
-            val active = runCatching { startWithFallback(sourceEnum, codecEnum, bitRate, outFd, stereo, finishId) }
+            val active = runCatching { startWithFallback(sourceEnum, codecEnum, bitRate, outFd, stereo, finishId, journal) }
                 .onFailure { AppLogger.e(TAG, "startRecording failed (all paths): ${it.message}", it) }
                 .getOrNull()
             if (active != null) {
@@ -194,6 +227,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                 // Both paths failed and neither owns the fd now — close it so it isn't leaked, and
                 // release the recording latch so a later attempt can run.
                 runCatching { outFd.close() }
+                journal.close()
                 session = null
                 // Its final line (round 3, B2-2): FAILED, nothing written; the app takes the empty-capture path at once.
                 captureHealth.captureFailed(finishId)
@@ -375,18 +409,23 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             .onFailure { AppLogger.w(TAG, "disarmVoipCapture error: ${it.message}") }
     }
 
-    override fun startVoipRecording(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?): Boolean {
+    override fun startVoipRecording(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?): Boolean =
+        startVoipRecordingWith(codec, bitRate, outFd, null)
+
+    private fun startVoipRecordingWith(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?, journalFd: ParcelFileDescriptor?): Boolean {
+        val journal = journalSink(journalFd)
         val stereo = consumeEncodeStereo() // first, for the same reason as startRecording
         // A new attempt: an earlier refusal's reason is gone before anything can refuse this one (Kotlin M1, A2-2).
         val attempt = startRefusals.begin()
         if (outFd == null || codec == null) {
             AppLogger.e(TAG, "startVoipRecording: null arg (codec=$codec fd=${outFd != null})")
+            journal.close()
             return false
         }
         if (!VoipAudioPolicy.isArmed) {
             // Arming now would not help this call: routing was fixed when its track was created.
             AppLogger.e(TAG, "startVoipRecording refused: policy was not armed before the call")
-            runCatching { outFd.close() }
+            runCatching { outFd.close() }; journal.close()
             return false
         }
         // G03 §5.1 (#249, M8): a start whose every live call-voice track predates the arm would capture the near side only.
@@ -403,7 +442,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         }
         if (!synchronized(captureGate) { recordingActive.compareAndSet(false, true) }) {
             AppLogger.w(TAG, "startVoipRecording ignored: already recording")
-            runCatching { outFd.close() }
+            runCatching { outFd.close() }; journal.close()
             return false
         }
         AppStartBinderSender.noteOwnerCall()
@@ -413,7 +452,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (codecEnum == null) {
             AppLogger.e(TAG, "startVoipRecording: bad codec key $codec")
             recordingActive.set(false)
-            runCatching { outFd.close() }
+            runCatching { outFd.close() }; journal.close()
             return false
         }
         AppLogger.i(TAG, "startVoipRecording codec=$codec bitRate=$bitRate stereo=$stereo")
@@ -428,7 +467,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         postJob {
             val started = runCatching {
                 // Published with any queued pause applied before it starts (review C49).
-                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo, finishId = voipFinishId)) { it.start() }
+                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo, journal = journal, finishId = voipFinishId)) { it.start() }
             }.onFailure { AppLogger.e(TAG, "startVoipRecording failed: ${it.message}", it) }
             val active = started.getOrNull()
             if (active != null) {
@@ -441,7 +480,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                 )
                 // Also when the session could not even be built: no pause stays queued for it.
                 voipSlot.withdraw()
-                runCatching { outFd.close() }
+                runCatching { outFd.close() }; journal.close()
                 session = null
                 recordingActive.set(false)
             }
@@ -744,10 +783,11 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         outFd: ParcelFileDescriptor,
         stereo: Boolean,
         finishId: Long,
+        journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
     ): RecordingSession {
         captureRoute = CaptureRoute.scrcpyDirectUnsupported()
         if (DirectAudioRecorderSession.supports(source, codec)) {
-            val direct = DirectAudioRecorderSession(source, codec, bitRate, outFd, keepStereo = stereo, finishId = finishId)
+            val direct = DirectAudioRecorderSession(source, codec, bitRate, outFd, keepStereo = stereo, finishId = finishId, journal = journal)
             val directStart = runCatching { direct.start() }
                 .onFailure { AppLogger.w(TAG, "Direct capture unavailable, falling back to scrcpy: ${it.message}") }
             if (directStart.isSuccess) {
@@ -773,7 +813,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // scrcpy always writes stereo. When the user asked for stereo, give it the stereo floor so the
         // fallback is not the starved file #74 exists to avoid; otherwise leave it exactly as it was.
         val scrcpyRate = StereoBitRate.requestedRate(codec, bitRate, if (stereo) StereoBitRate.STEREO else StereoBitRate.MONO)
-        val scrcpy = RecorderSession(source, codec, scrcpyRate, outFd, freshJar, finishId = finishId)
+        // The scrcpy fallback gets the journal only if the direct attempt wrote nothing into it; otherwise its records would not match.
+        val scrcpyJournal = if ((journal as? com.baba.callvault.media.journal.StreamJournalSink)?.started == true) { journal.close(); com.baba.callvault.media.journal.JournalSink.None } else journal
+        val scrcpy = RecorderSession(source, codec, scrcpyRate, outFd, freshJar, finishId = finishId, journal = scrcpyJournal)
         try {
             scrcpy.start()
         } catch (t: Throwable) {
@@ -789,6 +831,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     private val LATE_START_READ_MS = 300L
 
     companion object {
+        /** What [recorderApiLevel] answers (G02-E §2c): 1 = startRecording2 / startVoipRecording2 exist. */
+        const val RECORDER_API_LEVEL = 1
+
         private const val TAG = "CV:RecorderServer"
 
         /**

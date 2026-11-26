@@ -452,4 +452,19 @@ interface IRecorderService {
      * lacks it; the proxy then reads an empty reply, which the app treats as every source unread (record, never skip).
      */
     String voipCallCandidates(in int[] excludedUids, boolean readTelecom);
+
+    /**
+     * G02-E (BabApps #432): startRecording with the AAC sample journal's fd (opened by the app, append-only, preamble written).
+     * The app calls it only when recorderApiLevel() >= 1, chosen before the start; never as a retry.
+     */
+    void startRecording2(String source, String codec, int bitRate, in ParcelFileDescriptor outFd, in ParcelFileDescriptor journalFd);
+
+    /** G02-E: startVoipRecording with the journal fd. A false is a real refusal, never "old recorder". */
+    boolean startVoipRecording2(String codec, int bitRate, in ParcelFileDescriptor outFd, in ParcelFileDescriptor journalFd);
+
+    /**
+     * G02-E: 1 for a recorder that knows the two methods above. A recorder built before them does not know this transaction:
+     * its onTransact returns false and the proxy reads 0 from the empty reply, so 0 means "old recorder". Appended last of all.
+     */
+    int recorderApiLevel();
 }
