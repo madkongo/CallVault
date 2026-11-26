@@ -96,6 +96,17 @@ internal class CaptureDiagnosticsSlot(
         recovery.reset()
     }
 
+    /**
+     * The start of capture [id] failed on every path (round 3, B2-2): its final line is FAILED with nothing written (mux=none),
+     * so the app does not wait for it and takes the empty-capture path. Only when the answer is still that capture's start line.
+     */
+    @Synchronized
+    fun captureFailed(id: Long) {
+        if (live != null) return
+        if (com.baba.callvault.server.encoder.FinishLine.parse(stored)?.id != id) return
+        stored = com.baba.callvault.server.encoder.FinishLine.line(id, com.baba.callvault.server.encoder.FinishLine.State.FAILED, null, null)
+    }
+
     fun startAccepted() {
         live = null
         stored = ""

@@ -27,7 +27,11 @@ import com.baba.callvault.services.recording.verdict.FinishState
  * than the last one read from the same recorder is UNKNOWN; a new recorder binder resets that (its counter starts again at 1).
  */
 object RecorderFinish {
-    data class AtRelease(val state: FinishState, val waitLate: Boolean, val id: Long?)
+    /**
+     * [finalNow]: the line is final (FAILED): the late step probes at once, no polling. [neverStarted]: FAILED with nothing written
+     * (the start failed on every path, round 3 B2-2): the ordinary empty-capture path, never "raw audio kept".
+     */
+    data class AtRelease(val state: FinishState, val waitLate: Boolean, val id: Long?, val finalNow: Boolean = false, val neverStarted: Boolean = false)
 
     /** The last id read per recorder binder, for captures whose own id is not known. */
     class IdMemo {
@@ -64,6 +68,8 @@ object RecorderFinish {
     private fun map(r: FinishLine.Reading): AtRelease = when {
         r.confirmed -> AtRelease(FinishState.FINALISED, false, r.id)
         r.state == FinishLine.State.FINALISED -> AtRelease(FinishState.UNFINALISED, false, r.id)
+        r.state == FinishLine.State.FAILED && r.muxOk == null -> AtRelease(FinishState.UNFINALISED, false, r.id, finalNow = true, neverStarted = true)
+        r.state == FinishLine.State.FAILED -> AtRelease(FinishState.UNFINALISED, true, r.id, finalNow = true)
         else -> AtRelease(FinishState.UNFINALISED, true, r.id)
     }
 

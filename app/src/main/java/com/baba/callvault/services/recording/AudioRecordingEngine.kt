@@ -328,7 +328,7 @@ class AudioRecordingEngine {
      * The recorder session whose file was still being finished at release (BabApps #432, §2c): its finish-line id, and the
      * recorder that answers for it. Null when there is none.
      */
-    private class LateRecorderFinish(val id: Long, val recorder: com.baba.callvault.server.IRecorderService)
+    private class LateRecorderFinish(val id: Long, val recorder: com.baba.callvault.server.IRecorderService, val finalNow: Boolean = false, val firstAnswer: String? = null)
 
     @Volatile private var lateRecorder: LateRecorderFinish? = null
 
@@ -402,9 +402,12 @@ class AudioRecordingEngine {
     private fun completeLateRecorderFinish(late: LateRecorderFinish, waitMs: Long): Boolean {
         // A monotonic clock that always runs (System.nanoTime), so the bound holds wherever this runs.
         val deadlineNanos = System.nanoTime() + waitMs * 1_000_000L
-        var last: String? = null
+        var last: String? = late.firstAnswer
         var lost = false
-        while (System.nanoTime() < deadlineNanos) {
+        // A FAILED line is final (round 3, B2-2): nothing to poll for, the probe decides at once.
+        while (!late.finalNow && System.nanoTime() < deadlineNanos) {
+            // A recorder replaced meanwhile will never write this capture's line (round 3): final at once, the probe decides.
+            if (RecorderConnection.service?.asBinder() !== late.recorder.asBinder()) { lost = true; break }
             // Bounded (round 2, M1): a recorder that is alive but does not answer must not hold this thread past the deadline.
             val answer = com.baba.callvault.integrations.adb.BoundedCall.run("cv-late-finish-read", latePollReadCapMs) {
                 late.recorder.captureDiagnostics() ?: ""
@@ -1359,8 +1362,11 @@ class AudioRecordingEngine {
             if (discard && (!stopped || finish.waitLate)) return keepForCallEnd()
             finishState = finish.state
             lateLevels = null
+            if (finish.neverStarted) {
+                appContext?.let { CallEndLog.record(it, "recorder stop: the capture never started on any path; nothing was written") }
+            }
             if (finish.waitLate && finish.id != null && daemon != null) {
-                lateRecorder = LateRecorderFinish(finish.id, daemon)
+                lateRecorder = LateRecorderFinish(finish.id, daemon, finish.finalNow, lastDiagnostics)
                 AppLogger.w(TAG, "The recorder was still finishing the file at release; it is published when it is done")
                 appContext?.let { CallEndLog.record(it, "recorder stop: the file was still being finished at the end of the call; it is finished in the background, then saved as usual") }
                 lateStaging = stagingFile?.takeIf { !isWaitingOutput }?.also { LiveStagingFiles.register(it) }

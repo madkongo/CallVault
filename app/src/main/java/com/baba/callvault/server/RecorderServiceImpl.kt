@@ -192,6 +192,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
                 // release the recording latch so a later attempt can run.
                 runCatching { outFd.close() }
                 session = null
+                // Its final line (round 3, B2-2): FAILED, nothing written; the app takes the empty-capture path at once.
+                captureHealth.captureFailed(finishId)
                 recordingActive.set(false)
             }
         }

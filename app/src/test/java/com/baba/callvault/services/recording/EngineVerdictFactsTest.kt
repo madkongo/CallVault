@@ -190,6 +190,33 @@ class EngineVerdictFactsTest {
     }
 
     @Test
+    fun `a capture whose start failed on both paths is final at once, and an empty file is not kept as raw audio`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(b, "finish: id=5 state=FAILED mux=none eos=none"))
+        val staged = java.io.File.createTempFile("rec_stage_", ".tmp")
+        val e = engine().also { it.rememberStartBinderForTest(b); it.setStartFinishIdForTest(5L); it.setStagingFileForTest(staged) }
+        e.release()
+        val t0 = System.nanoTime()
+        e.completeLateFinish(waitMs = 60_000L)
+        assertTrue("no 60 s poll", (System.nanoTime() - t0) / 1_000_000L < 5_000L)
+        assertTrue(e.lateOutcome != AudioRecordingEngine.LateOutcome.FAILED_RAW_KEPT)
+        staged.delete()
+    }
+
+    @Test
+    fun `a recorder replaced during the late wait ends the wait at once`() {
+        val old = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(old, finishLine(UNFINALISED, null, null)))
+        val e = engine().also { it.rememberStartBinderForTest(old); it.latePollMsForTest = 1L; it.lateFileProbe = { true } }
+        e.release()
+        RecorderConnection.onBinderReceived(recorderSaying(binder(), finishLine(UNFINALISED, null, null, id = 1)))
+        val t0 = System.nanoTime()
+        e.completeLateFinish(waitMs = 30_000L)
+        assertTrue((System.nanoTime() - t0) / 1_000_000L < 5_000L)
+        assertEquals(FinishState.UNFINALISED, e.finishState)
+    }
+
+    @Test
     fun `a release that never ran has no finish to report`() {
         assertEquals(FinishState.UNKNOWN, engine().finishState)
     }
