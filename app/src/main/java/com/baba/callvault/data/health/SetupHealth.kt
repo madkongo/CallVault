@@ -16,7 +16,7 @@ sealed interface SetupHealth {
     data class Verified(val atMillis: Long) : SetupHealth
 
     /** Calls are recorded and finished, but this phone's recording method cannot be checked automatically yet (BabApps #432). */
-    data class RecordedUnchecked(val atMillis: Long) : SetupHealth
+    data class RecordedUnchecked(val atMillis: Long, val phoneLevel: Boolean = false) : SetupHealth
 
     /** It worked, but the setup has changed since; the next call will confirm it still does. */
     data object StaleAfterChange : SetupHealth
@@ -58,6 +58,9 @@ val SetupHealth.isProblem: Boolean
 
 object SetupHealthDeriver {
 
+    /** This many recorded calls in a row that could not be measured at all make the card about the phone, not the last call. */
+    const val PHONE_LEVEL_STREAK = 3
+
     /**
      * First match wins, most urgent first: a call that vanished entirely (whether unexplained or
      * because a prerequisite was missing at the time), then a call that failed, then a setup change
@@ -87,7 +90,7 @@ object SetupHealthDeriver {
         }
 
         val reason = facts.lastFailureReason
-        if (reason != null && facts.lastFailureAt > maxOf(facts.lastVerifiedAt, facts.lastRecordedAt)) {
+        if (reason != null && facts.lastFailureAt > facts.lastVerifiedAt) {
             return SetupHealth.LastCallFailed(
                 facts.lastFailureAt,
                 reason,
@@ -96,7 +99,7 @@ object SetupHealthDeriver {
             )
         }
         // A finished call that could not be measured is recorded: say so truthfully, until a call that CAN be measured verifies it.
-        if (facts.lastRecordedAt > facts.lastVerifiedAt) return SetupHealth.RecordedUnchecked(facts.lastRecordedAt)
+        if (facts.lastRecordedAt > facts.lastVerifiedAt) return SetupHealth.RecordedUnchecked(facts.lastRecordedAt, phoneLevel = facts.unmeasuredStreak >= PHONE_LEVEL_STREAK)
         if (facts.lastVerifiedAt <= 0L) return SetupHealth.Unverified
         if (facts.verifiedFingerprint != currentFingerprint) return SetupHealth.StaleAfterChange
         return SetupHealth.Verified(facts.lastVerifiedAt)

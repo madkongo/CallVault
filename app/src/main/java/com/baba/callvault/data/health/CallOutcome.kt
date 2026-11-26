@@ -63,8 +63,12 @@ fun SetupHealthStore.record(outcome: CallOutcome, atMillis: Long, label: String?
     when (outcome) {
         is CallOutcome.Verified -> recordVerified(atMillis, fingerprint)
         is CallOutcome.Failed -> recordFailure(atMillis, outcome.reason, label, callAt)
-        // Finished and of real size but not measurable: recorded, not verified. Every other unknown leaves the card as it was.
-        is CallOutcome.Unverified -> if (outcome.reason == UnverifiedReason.NOT_MEASURED) recordRecorded(atMillis)
+        // Finished and of real size but not checked: recorded, not verified, and it clears no failure. Every other unknown leaves the card as it was.
+        is CallOutcome.Unverified -> when (outcome.reason) {
+            UnverifiedReason.NOT_MEASURED -> recordRecorded(atMillis, unmeasurable = true)
+            UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED -> recordRecorded(atMillis, unmeasurable = false)
+            else -> Unit
+        }
         is CallOutcome.NotConnected -> Unit
     }
 }

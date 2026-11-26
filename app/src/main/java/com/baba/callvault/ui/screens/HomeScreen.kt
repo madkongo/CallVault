@@ -3068,7 +3068,8 @@ private fun healthMessage(health: SetupHealth): String {
                 stringResource(R.string.home_health_verified, relativeTime(health.atMillis))
             }
         is SetupHealth.Unverified -> stringResource(R.string.home_health_unverified)
-        is SetupHealth.RecordedUnchecked -> stringResource(R.string.home_health_recorded_unchecked)
+        is SetupHealth.RecordedUnchecked ->
+            stringResource(if (health.phoneLevel) R.string.home_health_recorded_unchecked_phone else R.string.home_health_recorded_unchecked)
         is SetupHealth.StaleAfterChange -> stringResource(R.string.home_health_setup_changed)
         is SetupHealth.CallNotRecorded -> {
             val missed = health.label?.let {

@@ -50,7 +50,7 @@ class SetupHealthRecordedTest {
 
     @Test
     fun `the other unverified reasons and a call that never connected do not count as recorded`() {
-        for (reason in UnverifiedReason.entries.filter { it != UnverifiedReason.NOT_MEASURED }) {
+        for (reason in UnverifiedReason.entries.filter { it !in setOf(UnverifiedReason.NOT_MEASURED, UnverifiedReason.CONNECTION_UNKNOWN, UnverifiedReason.TRUNCATED) }) {
             store.record(CallOutcome.Unverified(reason), 7_000L, "Dana", "fp")
         }
         store.record(CallOutcome.NotConnected, 7_100L, "Dana", "fp")
@@ -59,11 +59,42 @@ class SetupHealthRecordedTest {
     }
 
     @Test
-    fun `a recorded call clears a failure an earlier call raised`() {
+    fun `an unchecked call does NOT clear an earlier failure, only a verified call does`() {
         store.record(CallOutcome.Failed(FailureReason.PART_SILENT), 5_000L, "Dana", "fp", callAt = 4_900L)
         assertTrue(derive() is SetupHealth.LastCallFailed)
         store.record(CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED), 8_000L, "Dana", "fp")
-        assertEquals(SetupHealth.RecordedUnchecked(8_000L), derive())
+        assertTrue(derive() is SetupHealth.LastCallFailed)
+        store.record(CallOutcome.Verified, 9_000L, "Dana", "fp")
+        assertEquals(SetupHealth.Verified(9_000L), derive())
+    }
+
+    @Test
+    fun `an unchecked call clears the missed-call warnings, which a recorded call does answer`() {
+        store.recordGap(5_000L, "Eli")
+        store.record(CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED), 8_000L, "Dana", "fp")
+        assertEquals(0L, store.read().lastGapAt)
+    }
+
+    @Test
+    fun `a finished real-size file judged connection-unknown or cut also counts as recorded and still clears no failure`() {
+        store.record(CallOutcome.Failed(FailureReason.SIDE_LOST), 5_000L, "Dana", "fp", callAt = 4_900L)
+        store.record(CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN), 6_000L, "Dana", "fp")
+        assertEquals(6_000L, store.read().lastRecordedAt)
+        store.record(CallOutcome.Unverified(UnverifiedReason.TRUNCATED), 7_000L, "Dana", "fp")
+        assertEquals(7_000L, store.read().lastRecordedAt)
+        assertTrue(derive() is SetupHealth.LastCallFailed)
+        assertTrue(store.read().everRecorded)
+    }
+
+    @Test
+    fun `the card line describes the last call, and the phone-level line needs every recent call unmeasurable`() {
+        store.record(CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED), 5_000L, "Dana", "fp")
+        assertEquals(SetupHealth.RecordedUnchecked(5_000L, phoneLevel = false), derive())
+        store.record(CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED), 6_000L, "Dana", "fp")
+        store.record(CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED), 7_000L, "Dana", "fp")
+        assertEquals(SetupHealth.RecordedUnchecked(7_000L, phoneLevel = true), derive())
+        store.record(CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN), 8_000L, "Dana", "fp")
+        assertEquals(SetupHealth.RecordedUnchecked(8_000L, phoneLevel = false), derive())
     }
 
     @Test
@@ -105,8 +136,12 @@ class SetupHealthRecordedTest {
     @Test
     fun `the card line is true and not the never-ending next-call promise`() {
         assertEquals(
-            "Calls are being recorded. This phone's recording method can't be checked automatically yet.",
+            "Your last call was recorded, but it couldn't be checked automatically.",
             context.getString(R.string.home_health_recorded_unchecked),
+        )
+        assertEquals(
+            "Calls are being recorded. This phone's recording method can't be checked automatically yet.",
+            context.getString(R.string.home_health_recorded_unchecked_phone),
         )
     }
 }
