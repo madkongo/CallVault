@@ -25,7 +25,8 @@ class CallEndLogTest {
         assertEquals("a b", CallEndLog.singleLine("a\r\nb"))
         val root = listOf(java.io.File("src/main/java"), java.io.File("app/src/main/java")).first { it.isDirectory }
         val source = java.io.File(root, "com/baba/callvault/system/diagnostics/CallEndLog.kt").readText()
-        assertTrue(source.contains("AppLogger.redactForReport(singleLine(line))"))
+        // The redaction itself (numbers, names, LAN addresses, content links) is pinned by AlwaysOnLogPrivacyTest; here only that record() uses it.
+        assertTrue(source.contains("AlwaysOnRedactor.clean(singleLine(line))"))
     }
 
     @Test
