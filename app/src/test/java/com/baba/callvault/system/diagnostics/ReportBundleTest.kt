@@ -53,4 +53,19 @@ class ReportBundleTest {
             ReportBundle.suggestedFileName(year = 2026, month = 9, day = 11, hour = 14, minute = 30),
         )
     }
+
+    @Test
+    fun the_suggested_file_name_keeps_ASCII_digits_in_a_language_that_writes_other_digits() {
+        // Persian (and Arabic in some regions) format %d with their own digits; a file name must not change with the phone's language (N2-142).
+        val before = java.util.Locale.getDefault()
+        try {
+            java.util.Locale.setDefault(java.util.Locale.forLanguageTag("fa-IR-u-nu-arabext"))
+            assertEquals(
+                "callvault_report_2026-09-11_14-30.txt",
+                ReportBundle.suggestedFileName(year = 2026, month = 9, day = 11, hour = 14, minute = 30),
+            )
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
 }
