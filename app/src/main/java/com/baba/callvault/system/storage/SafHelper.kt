@@ -80,6 +80,7 @@ object SafHelper {
         StagingNote.writeAtomically(
             StagingNote.fileFor(tempFile),
             StagingNote(folderUri, fileName, mimeType, nowMs, startedElapsedMs = startedElapsedMs, bootCount = bootCount).encode(),
+            durable = false, // the call-start path: no fsync (G16 review H2)
         )
 
     /**
@@ -132,7 +133,7 @@ object SafHelper {
         if (recoverable) {
             // The elapsed start and boot (G02-E §3c.3): taken here, before any audio, so it is the earliest possible start.
             val elapsed = com.baba.callvault.system.storage.repair.CaptureClock.elapsedMs()
-            val boot = com.baba.callvault.system.storage.repair.CaptureClock.bootCount(context)
+            val boot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
             runCatching { check(writeStagingNote(tempFile, folderUri.toString(), fileName, mimeType, startedElapsedMs = elapsed, bootCount = boot)) { "write failed" } }
                 .onFailure { AppLogger.w(TAG, "Could not write the staging note for ${tempFile.name}: ${it.message}") }
         }

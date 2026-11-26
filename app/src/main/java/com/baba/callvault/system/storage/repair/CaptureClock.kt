@@ -21,5 +21,19 @@ object CaptureClock {
     fun bootCount(context: Context): Int =
         runCatching { Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
 
+    @Volatile private var cached: Int? = null
+
+    /**
+     * The boot count read once per process, off the call path ([prime], at app start on a background thread). A process never
+     * outlives its boot, so the value cannot go stale. Null until primed: the call-start path never does a provider read (G16 H2),
+     * and a recording that starts before the prime simply has no elapsed reading (the wall-clock fallback applies).
+     */
+    fun cachedBootCount(): Int? = cached
+
+    /** Reads and caches the boot count. Blocking (a Settings read): background threads only. */
+    fun prime(context: Context) {
+        if (cached == null) cached = bootCount(context)
+    }
+
     fun elapsedMs(): Long = SystemClock.elapsedRealtime()
 }

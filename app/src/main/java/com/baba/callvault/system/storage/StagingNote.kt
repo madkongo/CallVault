@@ -82,14 +82,24 @@ data class StagingNote(
         /** Test hook: replaces the final rename, to inject a crash between the temp write and the rename. */
         @Volatile internal var renameForTest: ((File, File) -> Boolean)? = null
 
+        /** Test hook: counts fsyncs, so a test can prove the call-start path does none. */
+        @Volatile internal var onSyncForTest: (() -> Unit)? = null
+
         /**
-         * Writes [note] to [noteFile] through a temp file, an fsync and a rename (G02-E §5d, G16 §6.3), so a kill or a power loss
-         * mid-write leaves the old note (or none), never an empty or half one. Returns false on failure; the temp is removed.
+         * Writes [note] to [noteFile] through a temp file and a rename, so a kill mid-write leaves the old note (or none), never an
+         * empty or half one. Returns false on failure; the temp is removed.
+         *
+         * [durable] adds an fsync before the rename (G02-E §5d, G16 §6.3), so a power loss cannot leave a renamed but empty note.
+         * It is for the LATER updates, off the call path (the finish, the repair, the publish). The note written at recording start
+         * passes `durable = false`: nothing new may block the call path (G16 review H2).
          */
-        fun writeAtomically(noteFile: File, text: String): Boolean {
+        fun writeAtomically(noteFile: File, text: String, durable: Boolean = true): Boolean {
             val tmp = File(noteFile.parentFile, noteFile.name + TMP_SUFFIX)
             val ok = runCatching {
-                java.io.FileOutputStream(tmp).use { out -> out.write(text.toByteArray()); out.fd.sync() }
+                java.io.FileOutputStream(tmp).use { out ->
+                    out.write(text.toByteArray())
+                    if (durable) { onSyncForTest?.invoke(); out.fd.sync() }
+                }
                 (renameForTest ?: { a, b -> a.renameTo(b) })(tmp, noteFile)
             }
                 .onFailure { com.baba.callvault.utils.AppLogger.w("CV:StagingNote", "Could not write ${noteFile.name}: ${it.message}") }

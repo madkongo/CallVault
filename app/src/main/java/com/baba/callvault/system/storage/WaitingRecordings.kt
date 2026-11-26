@@ -101,10 +101,11 @@ object WaitingRecordings {
                     StagingNote(
                         folderUri?.toString() ?: "none", fileName, mimeType, System.currentTimeMillis(),
                         startedElapsedMs = com.baba.callvault.system.storage.repair.CaptureClock.elapsedMs(),
-                        bootCount = com.baba.callvault.system.storage.repair.CaptureClock.bootCount(context),
+                        bootCount = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount(),
                     ),
                     null,
                 ),
+                durable = false, // the call-start path: no fsync (G16 review H2)
             )
         }.onFailure { AppLogger.w(TAG, "Could not write the note of ${file.name}: ${it.message}") }
         val fd = runCatching {

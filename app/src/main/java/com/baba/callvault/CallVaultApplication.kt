@@ -303,6 +303,8 @@ class CallVaultApplication : Application() {
         // start raced an unbound recorder.
         if (AppPreferences(applicationContext).isPrivilegedTransportSetUp()) {
             Thread {
+                // The boot count, once per process, for the cut-off repair's elapsed reading (G02-E §3c.3), off the call path.
+                com.baba.callvault.system.storage.repair.CaptureClock.prime(applicationContext)
                 // Warm the persistent daemon in the background so the app is recording-ready over binder.
                 // Readiness ("starting up… → ready to record") is surfaced by the SINGLE persistent
                 // DaemonKeepAliveService notification — no separate notifier here, which previously

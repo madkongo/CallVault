@@ -16,7 +16,31 @@ import java.io.File
 class NoteAtomicWriteTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    @After fun reset() { StagingNote.renameForTest = null }
+    @After fun reset() { StagingNote.renameForTest = null; StagingNote.onSyncForTest = null }
+
+    @Test
+    fun `the note written at recording start does no fsync (call path, G16 H2), and a later update does`() {
+        var syncs = 0
+        StagingNote.onSyncForTest = { syncs++ }
+        val staged = tmp.newFile("rec_stage_9.tmp")
+        assertTrue(SafHelper.writeStagingNote(staged, "content://f", "a.m4a", "audio/mp4a-latm", startedElapsedMs = 1L, bootCount = 2))
+        assertEquals("createAudioFile's note write", 0, syncs)
+        assertTrue(StagingNote.markOrphanStop(staged, OrphanStop.STOPPED))
+        assertEquals(1, syncs)
+    }
+
+    @Test
+    fun `the call-start writers pass durable = false (source guard)`() {
+        val root = File(System.getProperty("user.dir")!!).let { if (File(it, "app").isDirectory) File(it, "app") else it }
+        val saf = File(root, "src/main/java/com/baba/callvault/system/storage/SafHelper.kt").readText()
+        val waiting = File(root, "src/main/java/com/baba/callvault/system/storage/WaitingRecordings.kt").readText()
+        val createBody = waiting.substringAfter("fun create(").substringBefore("fun end(")
+        assertTrue("WaitingRecordings.create must write its note with durable = false", createBody.contains("durable = false"))
+        val noteWriter = saf.substringAfter("internal fun writeStagingNote(").substringBefore("fun createAudioFile(")
+        assertTrue("SafHelper.writeStagingNote must pass durable = false", noteWriter.contains("durable = false"))
+        assertFalse("no provider read on the call path", createBody.contains("CaptureClock.bootCount("))
+        assertFalse("no provider read on the call path", saf.substringAfter("fun createAudioFile(").substringBefore("private fun stagingDir").contains("CaptureClock.bootCount("))
+    }
 
     @Test
     fun `a crash between the temp write and the rename leaves the old note intact`() {
