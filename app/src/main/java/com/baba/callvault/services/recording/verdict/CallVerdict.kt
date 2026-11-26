@@ -58,7 +58,12 @@ object CallVerdict {
         if (f.connection == Connection.No) return CallOutcome.NotConnected
 
         val track = f.track
-        val audio = if (track != null) audioVerdict(f, track) else legacyVerdict(f)
+        val audio = when {
+            // A record decoded from a lossy file (§2e, correction 6): only "heard" or "no sound" is read from it.
+            track != null && f.trackLossy -> lossyVerdict(f, track)
+            track != null -> audioVerdict(f, track)
+            else -> legacyVerdict(f)
+        }
         if (audio != null) return audio
 
         // Round 2 (B1-3): a tail the drain had to drop is lost audio, never "recorded": above the threshold a failure, below it unverified.
@@ -74,6 +79,8 @@ object CallVerdict {
             f.finish == FinishState.UNFINALISED -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNFINALISED)
             f.finish == FinishState.UNKNOWN -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNKNOWN)
             track == null -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
+            // Heard, but the exact-zero rules (a side lost, Microphone access, a silent tail) cannot run on a decoded file.
+            f.trackLossy -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
             track.truncated -> CallOutcome.Unverified(UnverifiedReason.TRUNCATED)
             f.connection !is Connection.Yes -> CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN)
             else -> CallOutcome.Verified
@@ -92,6 +99,18 @@ object CallVerdict {
         } else {
             null
         }
+
+    /**
+     * Rule 6 only, for a record decoded from a lossy file (BabApps #432 §2e, brief correction 6): a codec can turn digital silence
+     * into faint noise and adds priming, so rules 5, 7 and 9 (exact zeros) never run on it. A cut record is not judged silent.
+     */
+    private fun lossyVerdict(f: CallFacts, track: CaptureLevelTrack): CallOutcome? {
+        val fromWindow = windowFrom(f)
+        val toWindow = track.windows
+        val spanMs = (toWindow - fromWindow).coerceAtLeast(0) * WINDOW.toLong()
+        val judgeable = f.connection is Connection.Yes && !track.truncated
+        return if (judgeable && spanMs >= MIN_JUDGED_MS && !heard(track, fromWindow, toWindow)) CallOutcome.Failed(f.noSoundReason) else null
+    }
 
     /** Rules 5 to 9, which read the level record. Null when none of them fires. */
     private fun audioVerdict(f: CallFacts, track: CaptureLevelTrack): CallOutcome? {

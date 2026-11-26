@@ -131,7 +131,12 @@ class CaptureLevelMeter(
 data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, val peak1: Int,
     val trailingZeroMs: Long = NOT_MEASURED, val recoveredZeroMs: Long = NOT_MEASURED,
     /** What every 100 ms window of every channel sounded like; null from a recorder that does not send it. */
-    val track: com.baba.callvault.services.recording.verdict.CaptureLevelTrack? = null) {
+    val track: com.baba.callvault.services.recording.verdict.CaptureLevelTrack? = null,
+    /**
+     * Measured from a DECODED lossy file (the scrcpy fallback's post-call decode, BabApps #432 §2e), not from the captured PCM: a
+     * codec may turn digital silence into faint noise and adds priming, so only "heard" or "no sound" may be read from it.
+     */
+    val lossy: Boolean = false) {
 
     /** The loudest sample on any channel. */
     val loudest: Int get() = maxOf(peak0, peak1)

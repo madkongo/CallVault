@@ -350,7 +350,7 @@ class AudioRecordingEngine {
      * recorder's (BabApps #432). The caller must run [completeLateFinish] off the main thread and only then read
      * [currentRecordingUri] and the other results.
      */
-    val isFinishingLate: Boolean get() = lateEncoder != null || lateEncoderResult != null || lateRecorder != null
+    val isFinishingLate: Boolean get() = lateEncoder != null || lateEncoderResult != null || lateRecorder != null || decodeWanted
 
     /**
      * Waits for the encoder a release gave up on, at most [waitMs], then closes the output and publishes the file as a normal
@@ -360,6 +360,16 @@ class AudioRecordingEngine {
      * not open is kept raw (never deleted) as FAILED_RAW_KEPT. Blocks; never call it on the main thread.
      */
     fun completeLateFinish(waitMs: Long = LATE_FINISH_MS): Boolean {
+        val finished = completeLateWork(waitMs)
+        if (decodeWanted) {
+            decodeWanted = false
+            // Only a file that exists as a recording is decoded; one kept raw or left to the rescue is not judged here.
+            if (lateOutcome != LateOutcome.FAILED_RAW_KEPT && lateOutcome != LateOutcome.INTERRUPTED && lateLevels == null) decodeLevels()
+        }
+        return finished
+    }
+
+    private fun completeLateWork(waitMs: Long): Boolean {
         lateRecorder?.let { return completeLateRecorderFinish(it, waitMs) }
         val encoder = lateEncoder
         if (encoder == null && lateEncoderResult == null) return true
@@ -549,6 +559,38 @@ class AudioRecordingEngine {
     @Volatile private var startFinishId: Long? = null
 
     internal fun setStartFinishIdForTest(id: Long?) { startFinishId = id }
+
+    /** Test hook: replaces the post-call decode of the file. */
+    internal var levelDecoderForTest: (() -> ScrcpyLevelDecode.Outcome)? = null
+
+    /**
+     * The file came back with no level record (the scrcpy fallback: daemon or local) and is decoded once after the call, in the
+     * late step, off main (§2e). Its record is lossy: "heard" or "no sound" only.
+     */
+    @Volatile private var decodeWanted = false
+
+    private fun decodeLevels() {
+        val outcome = runCatching { (levelDecoderForTest ?: ::decodeFile)() }
+            .getOrElse { ScrcpyLevelDecode.Outcome(null, false, "the decode failed (${it.javaClass.simpleName})") }
+        lateLevels = outcome.levels
+        appContext?.let {
+            CallEndLog.record(it, "fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" +
+                "${if (outcome.levels == null) ", not measured" else ""}); lossy, so only heard or no sound is judged")
+        }
+    }
+
+    private fun decodeFile(): ScrcpyLevelDecode.Outcome = ScrcpyLevelDecode.measure({
+        val waiting = waitingRecording
+        val uri = currentRecordingUri
+        val staged = stagingFile
+        val ctx = appContext
+        when {
+            waiting != null && waiting.exists() -> ScrcpyLevelDecode.openFile(waiting)
+            ctx != null && uri != null -> ScrcpyLevelDecode.openUri(ctx, uri)
+            staged != null && staged.exists() -> ScrcpyLevelDecode.openFile(staged)
+            else -> throw java.io.IOException("no file to decode")
+        }
+    })
 
     /** Audio at the end of the call that the handoff drain had to drop (round 2, B1-3), in ms; 0 when none. Read after release. */
     @Volatile var droppedTailMs: Long = 0L
@@ -1375,6 +1417,8 @@ class AudioRecordingEngine {
             if (discard && (!stopped || finish.waitLate)) return keepForCallEnd()
             finishState = finish.state
             lateLevels = null
+            // No level record came back (the recorder fell back to scrcpy, or an older recorder): decode the file after the call.
+            decodeWanted = !discard && !isAppCallMix && !finish.neverStarted && CaptureLevels.parse(lastDiagnostics) == null
             if (finish.neverStarted) {
                 appContext?.let { CallEndLog.record(it, "recorder stop: the capture never started on any path; nothing was written") }
             }
@@ -1410,6 +1454,9 @@ class AudioRecordingEngine {
         runCatching { audioPipeReadScope?.cancel() }
         val localMuxer = scrcpyAudioMuxer
         runCatching { localMuxer?.close() }
+        lateLevels = null
+        // The local scrcpy path measures nothing live: its file is decoded after the call (§2e).
+        decodeWanted = !discard && localMuxer != null
         // The muxer's own word (correction 3): FINALISED only when its stop (the trailer) returned and the read job had ended.
         val readEnded = audioPipeReadJob?.isCompleted != false
         finishState = when {

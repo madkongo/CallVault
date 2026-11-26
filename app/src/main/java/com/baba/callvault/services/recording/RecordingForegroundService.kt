@@ -1182,7 +1182,8 @@ class RecordingForegroundService : Service() {
                 finish = activeSession.finishState.takeIf { activeSession.lateOutcome != AudioRecordingEngine.LateOutcome.NONE } ?: mix.finish,
                 // A file finished late brings its own levels (the late handoff encoder's result, or the recorder's re-read line):
                 // the ones taken at release were absent or not final (BabApps #432, #388 hole 3).
-                levels = activeSession.lateLevels.takeIf { activeSession.lateOutcome == AudioRecordingEngine.LateOutcome.PUBLISHED },
+                // Also the scrcpy file's post-call decode (§2e), which runs with no late finish (lateOutcome NONE).
+                levels = activeSession.lateLevels,
                 droppedTailMs = activeSession.droppedTailMs,
                 connection = if (connectionNeedsCallLog) {
                     runCatching { readConnectionFromCallLog(mix, startedAtMsForLog, originalMetadata?.getBestNumber()) }
@@ -2075,6 +2076,7 @@ internal data class MixResult(
             sizeBytes = sizeBytes,
             daemonLost = lost(liveDaemonLoss),
             track = levels?.track,
+            trackLossy = levels?.lossy == true,
             connection = connection,
             muteSpans = spans(guard.muteSpans),
             holdSpans = spans(guard.holdSpans),

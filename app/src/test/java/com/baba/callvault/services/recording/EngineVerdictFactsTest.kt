@@ -91,6 +91,12 @@ class EngineVerdictFactsTest {
     private fun finishLine(state: com.baba.callvault.server.encoder.FinishLine.State, mux: Boolean?, eos: Boolean?, id: Long = 9) =
         "route=direct\n" + com.baba.callvault.server.encoder.FinishLine.line(id, state, mux, eos)
 
+    /** A levels line, so a test about the finish is not also a post-call decode (§2e decodes a file that came back unmeasured). */
+    private fun measured(): String = com.baba.callvault.server.CaptureLevels.wireText(
+        com.baba.callvault.server.CaptureLevels(2, 10_000L, 3000, 3000,
+            track = com.baba.callvault.services.recording.verdict.CaptureLevelTrack.Builder(2).also { t -> repeat(100) { t.add(intArrayOf(3000, 3000)) } }.build()),
+    )
+
     private fun recorderSaying(binder: IBinder, vararg answers: String): IRecorderService = mockk(relaxed = true) {
         every { asBinder() } returns binder
         every { isRecording() } returns false
@@ -100,7 +106,7 @@ class EngineVerdictFactsTest {
     @Test
     fun `a stop the recorder confirmed with mux ok and EOS is a finished container`() {
         val b = binder()
-        RecorderConnection.onBinderReceived(recorderSaying(b, finishLine(FINALISED, true, true)))
+        RecorderConnection.onBinderReceived(recorderSaying(b, measured() + "\n" + finishLine(FINALISED, true, true)))
         val ok = engine().also { it.rememberStartBinderForTest(b) }
         ok.release()
         assertEquals(FinishState.FINALISED, ok.finishState)
@@ -144,7 +150,7 @@ class EngineVerdictFactsTest {
     @Test
     fun `a finished file without its tail is UNFINALISED and nothing is waited for`() {
         val b = binder()
-        RecorderConnection.onBinderReceived(recorderSaying(b, finishLine(FINALISED, true, false)))
+        RecorderConnection.onBinderReceived(recorderSaying(b, measured() + "\n" + finishLine(FINALISED, true, false)))
         val e = engine().also { it.rememberStartBinderForTest(b) }
         e.release()
         assertEquals(FinishState.UNFINALISED, e.finishState)
@@ -214,6 +220,38 @@ class EngineVerdictFactsTest {
         e.completeLateFinish(waitMs = 30_000L)
         assertTrue((System.nanoTime() - t0) / 1_000_000L < 5_000L)
         assertEquals(FinishState.UNFINALISED, e.finishState)
+    }
+
+    @Test
+    fun `a recorder file that came back with no levels is decoded after the call, lossy, off the release`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(b, finishLine(FINALISED, true, true)))
+        val e = engine().also { it.rememberStartBinderForTest(b) }
+        val track = com.baba.callvault.services.recording.verdict.CaptureLevelTrack.Builder(2).also { t -> repeat(100) { t.add(intArrayOf(3000, 3000)) } }.build()
+        var decoded = 0
+        e.levelDecoderForTest = {
+            decoded++
+            ScrcpyLevelDecode.Outcome(com.baba.callvault.server.CaptureLevels(2, 10_000L, 3000, 3000, track = track, lossy = true), false, "whole file")
+        }
+        e.release()
+        assertEquals("nothing decoded on the release", 0, decoded)
+        assertTrue("the decode runs in the late step", e.isFinishingLate)
+        e.completeLateFinish(waitMs = 1_000L)
+        assertEquals(1, decoded)
+        assertTrue(e.lateLevels!!.lossy)
+        assertEquals(FinishState.FINALISED, e.finishState)
+    }
+
+    @Test
+    fun `a recorder file that sent its levels is not decoded`() {
+        val b = binder()
+        val track = com.baba.callvault.services.recording.verdict.CaptureLevelTrack.Builder(2).also { t -> repeat(100) { t.add(intArrayOf(3000, 3000)) } }.build()
+        val levels = com.baba.callvault.server.CaptureLevels.wireText(com.baba.callvault.server.CaptureLevels(2, 10_000L, 3000, 3000, track = track))
+        RecorderConnection.onBinderReceived(recorderSaying(b, levels + "\n" + finishLine(FINALISED, true, true)))
+        val e = engine().also { it.rememberStartBinderForTest(b) }
+        e.levelDecoderForTest = { throw AssertionError("must not decode a measured file") }
+        e.release()
+        assertFalse(e.isFinishingLate)
     }
 
     @Test

@@ -88,6 +88,11 @@ data class CallFacts(
      * B1-3). Not G02-A's TRUNCATED (a capped level record over complete audio). 0 when nothing was dropped.
      */
     val droppedTailMs: Long = 0L,
+    /**
+     * The [track] was measured from a decoded lossy file (the scrcpy fallback, §2e), not from the captured samples: it supports
+     * "heard" or "no sound" only, never the exact-zero rules (brief correction 6).
+     */
+    val trackLossy: Boolean = false,
 ) {
     /** The first moment worth judging: after the ringing, or 0. */
     companion object {
