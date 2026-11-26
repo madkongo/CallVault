@@ -38,10 +38,13 @@ object UserDataStore {
         db.withTransaction {
             if (starred) db.favouriteDao().add(name) else db.favouriteDao().deleteFor(name)
             bump(db, listOf(name))
+            // The unstar is written down as an INTENT: only this lets a sidecar's star be cleared (round 2, H1).
+            db.userSyncDao().setUnstarIntent(name, !starred)
         }
         if (!starred) {
-            // The sidecar must stop protecting the file now, not in half a minute: write it before anything else can sweep.
-            runCatchingSuspend { UserSidecar(context).writeFor(name) }
+            // The device folder's sidecar stops protecting the file now, not in half a minute; Drive's is the worker's (one listing and
+            // one write on a tap, not one per folder). The intent keeps the database winning over Drive's stale star meanwhile.
+            runCatchingSuspend { UserSidecar(context).writeFor(name, UserSidecar.Scope.DEVICE_ONLY) }
                 .onFailure { AppLogger.w(TAG, "The unstar is saved; its sidecar will be written later: ${it.javaClass.simpleName}") }
         }
         requestWrite(context)
@@ -96,23 +99,33 @@ object UserDataStore {
     suspend fun onRenamed(context: Context, from: String, to: String) {
         if (from == to || !TranscriptDatabase.exists(context)) return
         val db = TranscriptDatabase.get(context)
-        db.withTransaction {
-            val dao = db.userSyncDao()
-            val old = dao.find(from)
-            if (to.startsWith(PARKED_PREFIX)) {
-                dao.deleteFor(from)
-                return@withTransaction
-            }
-            dao.deleteFor(to)
-            if (old != null) {
-                dao.rename(from, to)
-                dao.bump(to, System.currentTimeMillis())
-                if (old.contentKey != null) dao.setContentKey(to, old.contentKey)
-            } else {
-                // Data arrived under [to] from a name the ledger never knew (an attach): the ledger starts here.
-                bump(db, listOf(to))
-            }
+        db.withTransaction { renameLedgerIn(db, from, to) }
+        requestWrite(context)
+    }
+
+    /** The ledger half of [onRenamed], for a caller's own transaction (the data move and the ledger move are then one step). */
+    internal suspend fun renameLedgerIn(db: TranscriptDatabase, from: String, to: String) {
+        val dao = db.userSyncDao()
+        val old = dao.find(from)
+        if (to.startsWith(PARKED_PREFIX)) {
+            dao.deleteFor(from)
+            return
         }
+        dao.deleteFor(to)
+        if (old != null) {
+            dao.rename(from, to)
+            dao.bump(to, System.currentTimeMillis())
+            if (old.contentKey != null) dao.setContentKey(to, old.contentKey)
+        } else {
+            // Data arrived under [to] from a name the ledger never knew (an attach): the ledger starts here.
+            bump(db, listOf(to))
+        }
+    }
+
+    /** Marks [name] as changed without a star or tag change (a write was not possible): the writer revisits it. */
+    suspend fun markDirty(context: Context, name: String) {
+        val db = TranscriptDatabase.get(context)
+        db.withTransaction { bump(db, listOf(name)) }
         requestWrite(context)
     }
 
@@ -131,7 +144,9 @@ object UserDataStore {
             val request = OneTimeWorkRequestBuilder<UserSidecarWorker>()
                 .setInitialDelay(DEBOUNCE_SECONDS, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(SIDECAR_WORK, ExistingWorkPolicy.KEEP, request)
+            // APPEND_OR_REPLACE, not KEEP: a change made while the worker is RUNNING is not dropped (the worker may already
+            // have read its list); it queues behind it.
+            WorkManager.getInstance(context).enqueueUniqueWork(SIDECAR_WORK, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
         }.onFailure { AppLogger.w(TAG, "Could not queue the sidecar writer: ${it.javaClass.simpleName}") }
     }
 }

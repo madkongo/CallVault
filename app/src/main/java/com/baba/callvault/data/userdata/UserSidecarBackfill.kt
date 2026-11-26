@@ -13,6 +13,7 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.storage.DriveCopyJournal
@@ -60,6 +61,10 @@ object UserSidecarBackfill {
         val db = TranscriptDatabase.get(context)
         db.userSyncDao().seedFromMarked(now)
         RecordingDatabase.get(context).mergePartDao().allMergedNames().forEach { db.userSyncDao().ensureDirty(it, now) }
+        // A parked call's data and a hidden merge part have no file to put a block beside: no ledger row for them (round 2, M2).
+        val hidden = HiddenMergeParts.now(context)
+        db.userSyncDao().all().filter { it.displayName.startsWith(UserDataStore.PARKED_PREFIX) || it.displayName in hidden }
+            .filter { it.isDirty }.forEach { db.userSyncDao().deleteFor(it.displayName) }
         return db.userSyncDao().dirtyCount()
     }
 
@@ -78,17 +83,31 @@ object UserSidecarBackfill {
         var written = 0
         var failed = 0
         val failedNames = HashSet<String>()
+        // One listing per folder for the whole run, not one per call (round 2, M3).
+        val session = UserSidecar.Session()
         while (true) {
             currentCoroutineContext().ensureActive()
             val dirty = tdb.userSyncDao().dirtyNames().filterNot { it in failedNames }
-            if (dirty.isEmpty()) return Report(written, failed, false)
+            if (dirty.isEmpty()) {
+                // The persisted reconcile queue: drained to the end, a pass of reads at a time (round 2, H1).
+                while (UserDataReconciler.hasPending(context)) {
+                    currentCoroutineContext().ensureActive()
+                    if (now() - started >= budgetMs) return Report(written, failed, true)
+                    val before = tdb.userSyncDao().reconcilePendingCount()
+                    UserDataReconciler.drain(context)
+                    if (tdb.userSyncDao().reconcilePendingCount() >= before) break // no progress: do not spin
+                }
+                // The drain can have dirtied rows (a star adopted, a block to rewrite): write those too.
+                if (tdb.userSyncDao().dirtyNames().any { it !in failedNames }) continue
+                return Report(written, failed, false) // anything still queued waits for the next run (see the worker)
+            }
             val starred = tdb.favouriteDao().allFavourites().toSet()
             val tagged = runCatchingSuspend { tdb.tagDao().allTagged() }.getOrDefault(emptyList()).toSet()
             val ordered = dirty.sortedBy { if (it in starred) 0 else if (it in tagged) 1 else 2 }.take(batch)
             for (name in ordered) {
                 currentCoroutineContext().ensureActive()
                 if (now() - started >= budgetMs) return Report(written, failed, true)
-                if (writer.writeFor(name) == UserSidecar.Outcome.FAILED) { failed++; failedNames += name } else written++
+                if (writer.writeFor(name, session = session) == UserSidecar.Outcome.FAILED) { failed++; failedNames += name } else written++
             }
         }
     }
@@ -115,6 +134,7 @@ class UserSidecarBackfillWorker(context: Context, params: WorkerParameters) : Co
         when {
             report.moreWaiting -> UserSidecarBackfill.scheduleContinuation(applicationContext, 0L) // out of time: carry on at once
             report.failed > 0 -> UserSidecarBackfill.scheduleContinuation(applicationContext, UserSidecarBackfill.retryDelayHours())
+            UserDataReconciler.hasPending(applicationContext) -> UserSidecarBackfill.scheduleContinuation(applicationContext, UserSidecarBackfill.retryDelayHours())
         }
         return Result.success()
     }

@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.data.transcripts.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.PrimaryKey
@@ -31,6 +32,10 @@ data class RecordingUserSyncEntry(
     /** Class name of the last failure, never a message (it could carry a name or a path). */
     val lastError: String?,
     val updatedMs: Long,
+    /** The user's own unstar is waiting to reach the sidecars. Only this lets a sidecar's star be cleared (BabApps #431 round 2). */
+    @ColumnInfo(defaultValue = "0") val unstarIntent: Boolean = false,
+    /** The sidecar beside this call has not been compared with the database yet: the persisted reconcile queue. */
+    @ColumnInfo(defaultValue = "0") val needsReconcile: Boolean = false,
 ) {
     val isDirty: Boolean get() = sidecarRev < rev
 }
@@ -65,9 +70,42 @@ interface RecordingUserSyncDao {
     @Query("UPDATE recording_user_sync SET rev = rev + 1, updatedMs = :nowMs WHERE displayName = :displayName")
     suspend fun bump(displayName: String, nowMs: Long)
 
-    /** The sidecar now says what the DB says at [rev]. Only moves forward, so a later change stays dirty. */
-    @Query("UPDATE recording_user_sync SET sidecarRev = :rev, lastError = NULL WHERE displayName = :displayName AND sidecarRev < :rev")
+    /**
+     * The sidecar now says what the DB says at [rev]. Only moves forward, so a later change stays dirty; an unstar intent is
+     * cleared only when this write carried the revision it was made at.
+     */
+    @Query(
+        "UPDATE recording_user_sync SET sidecarRev = :rev, lastError = NULL, " +
+            "unstarIntent = CASE WHEN rev <= :rev THEN 0 ELSE unstarIntent END WHERE displayName = :displayName AND sidecarRev < :rev"
+    )
     suspend fun markWritten(displayName: String, rev: Long)
+
+    @Query("UPDATE recording_user_sync SET unstarIntent = :intent WHERE displayName = :displayName")
+    suspend fun setUnstarIntent(displayName: String, intent: Boolean)
+
+    /** Names whose unstar has not reached every sidecar yet: for them the database wins over a sidecar that still says starred. */
+    @Query("SELECT displayName FROM recording_user_sync WHERE unstarIntent = 1")
+    suspend fun intentNames(): List<String>
+
+    // ---- the persisted reconcile queue
+
+    @Query("INSERT OR IGNORE INTO recording_user_sync (displayName, contentKey, rev, sidecarRev, lastError, updatedMs, unstarIntent, needsReconcile) VALUES (:displayName, NULL, 0, 0, NULL, :nowMs, 0, 1)")
+    suspend fun enqueueNew(displayName: String, nowMs: Long)
+
+    @Query("UPDATE recording_user_sync SET needsReconcile = 1 WHERE displayName = :displayName")
+    suspend fun flagReconcile(displayName: String)
+
+    @Query("SELECT displayName FROM recording_user_sync WHERE needsReconcile = 1 ORDER BY displayName LIMIT :limit")
+    suspend fun reconcilePending(limit: Int): List<String>
+
+    @Query("SELECT displayName FROM recording_user_sync WHERE needsReconcile = 1")
+    suspend fun reconcilePendingNames(): List<String>
+
+    @Query("SELECT COUNT(*) FROM recording_user_sync WHERE needsReconcile = 1")
+    suspend fun reconcilePendingCount(): Int
+
+    @Query("UPDATE recording_user_sync SET needsReconcile = 0 WHERE displayName IN (:names)")
+    suspend fun clearReconcile(names: List<String>)
 
     @Query("UPDATE recording_user_sync SET lastError = :error WHERE displayName = :displayName")
     suspend fun markError(displayName: String, error: String)
@@ -76,7 +114,7 @@ interface RecordingUserSyncDao {
     suspend fun setContentKey(displayName: String, contentKey: String)
 
     /** The sidecar was adopted as it is: the ledger takes its revision and is clean. */
-    @Query("INSERT OR REPLACE INTO recording_user_sync (displayName, contentKey, rev, sidecarRev, lastError, updatedMs) VALUES (:displayName, :contentKey, :rev, :rev, NULL, :nowMs)")
+    @Query("INSERT OR REPLACE INTO recording_user_sync (displayName, contentKey, rev, sidecarRev, lastError, updatedMs, unstarIntent, needsReconcile) VALUES (:displayName, :contentKey, :rev, :rev, NULL, :nowMs, 0, 0)")
     suspend fun adopt(displayName: String, contentKey: String?, rev: Long, nowMs: Long)
 
     /** Every name starred, tagged or merged that has no ledger row yet, as dirty rows (the backfill's one statement). */

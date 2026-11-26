@@ -9,6 +9,7 @@
 package com.baba.callvault.data.transcripts
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.userdata.UserDataStore
 import com.baba.callvault.utils.AppLogger
@@ -30,14 +31,22 @@ object TranscriptRekey {
         if (from == to) return true
         // Before the first transcription there is no database, and creating one just to find it empty is wasteful.
         if (!TranscriptDatabase.exists(context)) return true
-        return runCatchingSuspend { TranscriptDatabase.get(context).rekeyDao().rekey(from, to) }
+        // The data move and the ledger move are ONE transaction: a ledger that failed to follow rolls the rename back.
+        return runCatchingSuspend {
+            val db = TranscriptDatabase.get(context)
+            db.withTransaction {
+                val moved = db.rekeyDao().rekey(from, to)
+                if (moved) UserDataStore.renameLedgerIn(db, from, to)
+                moved
+            }
+        }
             .onFailure { AppLogger.w(TAG, "Could not move the data of a renamed recording: ${it.message}") }
             .getOrDefault(false)
             .also { moved ->
                 if (moved) {
-                    // What else is keyed by the name: the transcribe-again backup, and the sidecar ledger.
+                    // What else is keyed by the name: the transcribe-again backup, and the sidecar write for the new name.
                     TranscribeAgainBackup.rename(context, from, to)
-                    UserDataStore.onRenamed(context, from, to)
+                    UserDataStore.requestWrite(context)
                 }
                 if (!moved) {
                     AppLogger.w(TAG, "The data of a renamed recording was not moved; kept under its old name")

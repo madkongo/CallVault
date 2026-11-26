@@ -14,6 +14,7 @@ import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.userdata.UserDataStore
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
@@ -60,7 +61,7 @@ object FavouriteRepository {
 
     /** Stars [displayName]. Creating the database for this is correct — the user asked to keep it. */
     suspend fun add(context: Context, displayName: String) {
-        runCatching { UserDataStore.setStar(context, displayName, true) }
+        runCatchingSuspend { UserDataStore.setStar(context, displayName, true) }
             .onFailure { AppLogger.w(TAG, "Failed to star '$displayName': ${it.message}") }
     }
 

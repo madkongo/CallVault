@@ -51,7 +51,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RecordingLabelEntry::class,
         RecordingUserSyncEntry::class
     ],
-    version = 10,
+    version = 11,
     exportSchema = true
 )
 @TypeConverters(TranscriptStateConverter::class)
@@ -317,13 +317,26 @@ abstract class TranscriptDatabase : RoomDatabase() {
         }
 
         /**
+         * v10 → v11 (BabApps #431 round 2): an explicit unstar intent and a persisted "not reconciled yet" flag on the ledger.
+         * Additive columns with a default; no existing row changes meaning. NO DOWNGRADE below v10 exists (see RollbackFloorTest).
+         */
+        internal val MIGRATION_10_11_SQL = listOf(
+            "ALTER TABLE `recording_user_sync` ADD COLUMN `unstarIntent` INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE `recording_user_sync` ADD COLUMN `needsReconcile` INTEGER NOT NULL DEFAULT 0"
+        )
+
+        private val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_10_11_SQL.forEach(db::execSQL)
+        }
+
+        /**
          * Every migration, in one place, used by both [get] and the migration test.
          *
          * One list rather than two so a migration that is written but never registered cannot
          * happen — that mistake would look exactly like a correct build until an upgrading user
          * opened the app, and this database has no destructive fallback to catch them.
          */
-        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
+        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
 
         @Volatile
         private var INSTANCE: TranscriptDatabase? = null

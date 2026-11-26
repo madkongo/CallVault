@@ -232,7 +232,7 @@ class TranscriptSchemaMigrationTest {
     private fun sqlIn(sql: String): String = sql.replace(Regex("\\s+"), " ").trim()
 
     private companion object {
-        const val LATEST_VERSION = 10
+        const val LATEST_VERSION = 11
         const val SCHEMA_DIR = "schemas/com.baba.callvault.data.transcripts.db.TranscriptDatabase"
     }
 }

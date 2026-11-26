@@ -12,8 +12,9 @@ import com.baba.callvault.data.transcripts.db.RecordingUserSyncEntry
 /**
  * The database against the sidecar, for one recording (BabApps #431). Pure: no IO.
  *
- * 1. A dirty ledger row (`sidecarRev < rev`) means the DB holds a change the sidecar has not received: the DB wins and the
- *    sidecar is rewritten. This is what stops a pending unstar from being undone.
+ * 1. A ledger row with an UNSTAR INTENT (the user's own in-app unstar, not yet in every sidecar) means the DB wins and the
+ *    sidecar is rewritten: a pending unstar is not undone. A merely dirty row (a tag change, say) is not enough: only an
+ *    explicit unstar may clear a star, so a sidecar's star is adopted even when the row is dirty.
  * 2. No DB knowledge of the name (reinstall, new phone, a renamed file) means the sidecar wins: its star and tags are adopted.
  * 3. Both present, ledger clean, and they disagree: whichever side says starred wins (the only way to clear a star is an
  *    in-app unstar, which writes both sides under rule 1); tags are the union; whichever side lacks something is rewritten.
@@ -25,7 +26,8 @@ object ReconcileRules {
 
     /** What the database holds for the name. [known] is false when it has no ledger row and no star or tag. */
     data class Db(val starred: Boolean, val tags: Set<String>, val ledger: RecordingUserSyncEntry?) {
-        val known: Boolean get() = ledger != null || starred || tags.isNotEmpty()
+        /** A queue row (rev 0) holds no knowledge: it only says the sidecar has not been compared yet. */
+        val known: Boolean get() = (ledger != null && ledger.rev > 0) || starred || tags.isNotEmpty()
     }
 
     data class Decision(
@@ -46,11 +48,12 @@ object ReconcileRules {
     /** @param fileKey the content key of the file under this name, when known (its fingerprint), else null. */
     fun decide(read: UserRead, db: Db, fileKey: String?): Decision {
         val ledger = db.ledger
-        if (ledger != null && ledger.isDirty) return Decision(rewriteSidecar = true)
+        if (ledger != null && ledger.isDirty && ledger.unstarIntent) return Decision(rewriteSidecar = true)
+        val dirty = ledger?.isDirty == true
         return when (read) {
             is UserRead.Unreadable -> if (db.known) Decision(rewriteSidecar = true) else Decision()
             UserRead.NoInfo -> if (db.known && (db.starred || db.tags.isNotEmpty() || ledger != null)) Decision(rewriteSidecar = true) else Decision()
-            is UserRead.Present -> decidePresent(read.block, db, fileKey)
+            is UserRead.Present -> decidePresent(read.block, db, fileKey).let { if (dirty && !it.ignored) it.copy(rewriteSidecar = true) else it }
         }
     }
 

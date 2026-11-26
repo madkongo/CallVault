@@ -109,7 +109,7 @@ class ReinstallRestoresStarTest {
         assertEquals(listOf("lawyer"), tdb.tagDao().tagsFor(tagged))
         assertFalse(tdb.favouriteDao().isFavourite(tagged))
         assertFalse("an unmarked call stays unmarked", tdb.favouriteDao().isFavourite(plain))
-        assertFalse("no ledger row for it either", tdb.userSyncDao().find(plain) != null)
+        assertEquals("no user data on its ledger row (it was only queued, then checked)", 0L, tdb.userSyncDao().find(plain)?.rev ?: 0L)
     }
 
     @Test

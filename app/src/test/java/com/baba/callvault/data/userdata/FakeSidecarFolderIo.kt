@@ -22,8 +22,12 @@ class FakeSidecarFolderIo : SidecarFolderIo {
     var listCalls = 0
     var reads = 0
 
+    private var clock = 1L
+    private val stamps = HashMap<String, Long>()
+
     fun put(folder: String, name: String, text: String? = "") {
         folders.getOrPut(folder) { linkedMapOf() }[name] = text
+        stamps["$folder|$name"] = ++clock
     }
 
     fun text(folder: String, name: String): String? = folders[folder]?.get(name)
@@ -41,7 +45,7 @@ class FakeSidecarFolderIo : SidecarFolderIo {
         listCalls++
         if (failList) return null
         val files = folders.getOrPut(folder.toString()) { linkedMapOf() }
-        return DriveCopyProtocol.Listing(files.keys.toList(), files.keys.map { uriOf(folder.toString(), it) }, files.values.map { (it?.length ?: 0).toLong() })
+        return DriveCopyProtocol.Listing(files.keys.toList(), files.keys.map { uriOf(folder.toString(), it) }, files.values.map { (it?.length ?: 0).toLong() }, files.keys.map { stamps["$folder|$it"] ?: 1L })
     }
 
     override fun read(uri: Uri): String? {
@@ -54,6 +58,7 @@ class FakeSidecarFolderIo : SidecarFolderIo {
         if (failWrite) return false
         val target = existing?.let { split(it).second } ?: name
         folders.getOrPut(folder.toString()) { linkedMapOf() }[target] = text
+        stamps["$folder|$target"] = ++clock
         return true
     }
 
@@ -70,6 +75,7 @@ class FakeSidecarFolderIo : SidecarFolderIo {
         if (name !in files || newName in files) return false
         val text = files.remove(name)
         files[newName] = text
+        stamps["$folder|$newName"] = ++clock
         return true
     }
 }

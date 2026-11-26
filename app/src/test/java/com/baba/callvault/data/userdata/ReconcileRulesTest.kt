@@ -17,17 +17,33 @@ import org.junit.Test
 /** BabApps #431 section 3: the database against the sidecar. */
 class ReconcileRulesTest {
 
-    private fun ledger(rev: Long, sidecarRev: Long) = RecordingUserSyncEntry("x.ogg", null, rev, sidecarRev, null, 0L)
+    private fun ledger(rev: Long, sidecarRev: Long, intent: Boolean = false) = RecordingUserSyncEntry("x.ogg", null, rev, sidecarRev, null, 0L, intent)
     private fun present(starred: Boolean, tags: List<String> = emptyList(), key: String? = null, rev: Long = 3) =
         UserRead.Present(UserBlock(key, starred, tags, rev, 0L))
 
     @Test
     fun `rule 1 - a dirty unstar is not resurrected by a starred sidecar`() {
         // The user unstarred (DB not starred, ledger dirty); the sidecar still says starred.
-        val d = ReconcileRules.decide(present(starred = true), ReconcileRules.Db(false, emptySet(), ledger(rev = 5, sidecarRev = 4)), null)
+        val d = ReconcileRules.decide(present(starred = true), ReconcileRules.Db(false, emptySet(), ledger(rev = 5, sidecarRev = 4, intent = true)), null)
 
         assertFalse("the star is not adopted back", d.adoptStar)
         assertTrue("the DB wins: the sidecar is rewritten", d.rewriteSidecar)
+    }
+
+    @Test
+    fun `a merely dirty row is not an unstar - the sidecar's star is adopted and the file rewritten`() {
+        val d = ReconcileRules.decide(present(starred = true), ReconcileRules.Db(false, setOf("t"), ledger(rev = 5, sidecarRev = 4)), null)
+
+        assertTrue(d.adoptStar)
+        assertTrue(d.rewriteSidecar)
+    }
+
+    @Test
+    fun `a queue row with no revision holds no knowledge, so the sidecar wins`() {
+        val d = ReconcileRules.decide(present(starred = true, rev = 9), ReconcileRules.Db(false, emptySet(), ledger(rev = 0, sidecarRev = 0)), null)
+
+        assertTrue(d.adoptStar)
+        assertEquals(9L, d.adoptedRev)
     }
 
     @Test
