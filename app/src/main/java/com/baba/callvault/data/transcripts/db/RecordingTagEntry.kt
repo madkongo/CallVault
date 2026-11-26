@@ -81,6 +81,10 @@ interface RecordingTagDao {
     @Query("SELECT DISTINCT tag FROM recording_tags")
     suspend fun allTags(): List<String>
 
+    /** The recordings carrying [tag], once (the sidecar ledger needs them before a rename or delete everywhere). */
+    @Query("SELECT displayName FROM recording_tags WHERE tag = :tag")
+    suspend fun namesTaggedWith(tag: String): List<String>
+
     @Upsert
     suspend fun add(entry: RecordingTagEntry)
 

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">Birleştirilen aramadan</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">Yıldız, etiketler ve not parçalarda kalır.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">Bu kayıt şu anda yazıya dökülüyor. Bittiğinde tekrar deneyin.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">Önceki kaydın yazıya dökümü ve notları artık yok.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">Bu kaydın zaten kendi yazıya dökümü veya notları var, bu yüzden hiçbir şey eklenmedi.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">Drive kopyası silinemedi. Kayıt ve notları korundu.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">Bu telefondaki veya SD karttaki kopya silinemedi. Kayıt ve notları korundu.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">Tekrar dene</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">Yıldızlı veya etiketli aramalar yanlarında her zaman küçük bir dosya tutar; böylece yıldız yeniden kurulumdan sonra da kalır.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">Eski telefonunuzdaki ayarlar bulundu. Kullanılsın mı?</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">Kullan</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">Hayır</string>
+</resources>

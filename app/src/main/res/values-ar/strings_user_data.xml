@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">من المكالمة المدمجة</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">تبقى النجمة والوسوم والملاحظة مع الأجزاء.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">يجري تفريغ هذا التسجيل حاليًا. حاول مجددًا عند اكتماله.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">لم يعد نص التسجيل السابق وملاحظاته موجودًا.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">لهذا التسجيل نص أو ملاحظات خاصة به بالفعل، لذا لم يُرفق شيء.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">تعذّر حذف نسخة Drive. تم الاحتفاظ بالتسجيل وملاحظاته.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">تعذّر حذف النسخة الموجودة على هذا الهاتف أو بطاقة SD. تم الاحتفاظ بالتسجيل وملاحظاته.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">إعادة المحاولة</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">تحتفظ المكالمات ذات النجمة أو الوسوم دائمًا بملف صغير بجانبها كي تبقى النجمة بعد إعادة التثبيت.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">تم العثور على إعدادات من هاتفك القديم. هل تريد استخدامها؟</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">استخدمها</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">لا</string>
+</resources>

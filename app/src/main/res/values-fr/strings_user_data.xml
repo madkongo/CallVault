@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">De l\'appel fusionné</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">L\'étoile, les étiquettes et la note restent avec les parties.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">Cet enregistrement est en cours de transcription. Réessayez quand ce sera terminé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">La transcription et les notes de l\'enregistrement précédent n\'existent plus.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">Cet enregistrement a déjà sa propre transcription ou ses propres notes, donc rien n\'a été joint.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">La copie Drive n\'a pas pu être supprimée. L\'enregistrement et ses notes sont conservés.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">La copie sur ce téléphone ou la carte SD n\'a pas pu être supprimée. L\'enregistrement et ses notes sont conservés.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">Réessayer</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">Les appels favoris ou étiquetés gardent toujours un petit fichier à côté pour que l\'étoile survive à une réinstallation.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">Des réglages de votre ancien téléphone ont été trouvés. Les utiliser ?</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">Les utiliser</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">Non</string>
+</resources>

@@ -16,6 +16,9 @@ import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.merge.MergeFormat
 import com.baba.callvault.data.merge.MergeFormat.optInt
+import com.baba.callvault.data.userdata.SafSidecarFolderIo
+import com.baba.callvault.data.userdata.SidecarFolderIo
+import com.baba.callvault.data.userdata.UserBlockFormat
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.server.StereoBitRate
@@ -133,16 +136,25 @@ object MetadataSidecar {
             )
 
             val name = sidecarNameFor(audioName)
-            // Replace rather than accumulate "name (1).json": a re-run for the same recording should
-            // correct the details file, not litter the user's folder with rivals to it.
-            folder.findFile(name)?.delete()
-            val doc = folder.createFile(MIME_JSON, name) ?: error("could not create $name")
-            context.contentResolver.openOutputStream(doc.uri)?.use { it.write(json.toByteArray()) }
-                ?: error("could not open $name for writing")
+            // Replace rather than accumulate "name (1).json": a re-run for the same recording should correct the details file,
+            // not litter the user's folder with rivals to it. In place, keeping the user block (star, tags, merge manifest):
+            // deleting the file and creating it again wiped the star on a re-run (BabApps #431).
+            if (!writeFile(SafSidecarFolderIo(context), folderUri, name, json)) error("could not write $name")
             AppLogger.i(TAG, "Wrote details file '$name'.")
         }.onFailure {
             AppLogger.w(TAG, "Could not write the details file for '$audioName': ${it.message}")
         }
+    }
+
+    /**
+     * Writes the details [json] as [jsonName] in [folder], over the existing file in place and with its user block carried
+     * across. An existing file that cannot be read is replaced (a torn file protects nothing worth keeping).
+     */
+    internal fun writeFile(io: SidecarFolderIo, folder: Uri, jsonName: String, json: String): Boolean {
+        val listing = io.list(folder)
+        val existing = listing?.let { l -> l.names.indexOf(jsonName).takeIf { it >= 0 }?.let { l.uris[it] } }
+        val merged = UserBlockFormat.carryUserBlock(json, existing?.let { io.read(it) })
+        return io.write(folder, jsonName, existing, merged)
     }
 
     /** Channel count and sample rate as recorded; nulls when the file cannot be read. */

@@ -20,7 +20,10 @@ class UnstarGuardTest {
 
     /** Files allowed to touch the favourites table or DAO, and why. */
     private val allowed = mapOf(
-        "data/transcripts/FavouriteRepository.kt" to "defines the star reads and writes",
+        "data/transcripts/FavouriteRepository.kt" to "defines the star reads; its writes go through UserDataStore",
+        "data/userdata/UserSidecar.kt" to "read only (isFavourite): writes the star into the sidecar file",
+        "data/userdata/UserDataReconciler.kt" to "adopts a star found in a sidecar (an add; never a delete), for a reinstall or a new phone",
+        "data/userdata/UserDataStore.kt" to "the one door for a star or tag change: writes the DB, the ledger and the sidecar together (an unstar is only ever reached through UnstarGuard)",
         "system/storage/UnstarGuard.kt" to "the checked entry point: asks first, then removes",
         "data/transcripts/db/RecordingFavouriteEntry.kt" to "defines the DAO and its one DELETE",
         "data/transcripts/db/RecordingRekeyDao.kt" to "renames a star when a recording is renamed (UPDATE/SELECT, no delete)",
@@ -35,7 +38,7 @@ class UnstarGuardTest {
     private val deleteQuery = Regex("""DELETE\s+FROM\s+`?recording_favourites""", RegexOption.IGNORE_CASE)
 
     /** Allowed entries that may only READ the stars; one of them calling a write fails the scan. */
-    private val readOnly = setOf("services/recording/aftercall/AfterCallEngagement.kt", "data/transcripts/db/RecordingRekeyDao.kt")
+    private val readOnly = setOf("services/recording/aftercall/AfterCallEngagement.kt", "data/transcripts/db/RecordingRekeyDao.kt", "data/userdata/UserSidecar.kt")
 
     private val readMethods = setOf("isFavourite", "observeIsFavourite", "observeAll", "allFavourites")
 

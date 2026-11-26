@@ -27,6 +27,13 @@ data class FileFingerprint(val size: Long, val modifiedMs: Long, val hash: Strin
     /** Text for the catalog column. */
     fun encode(): String = "$VERSION:$size:$modifiedMs:$hash"
 
+    /**
+     * The file's identity by its bytes alone (BabApps #431): size and the hash of its first and last 64 KB, WITHOUT the
+     * modification time, which a copy to a new phone resets. What a sidecar carries so a renamed or copied file is
+     * still recognised. [isSameFile] keeps using the time for the rescan's rename pairing.
+     */
+    fun contentKey(): String = "$VERSION:$size:$hash"
+
     companion object {
         private const val TAG = "CV:Fingerprint"
         private const val VERSION = "v1"

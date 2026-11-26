@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="merge_note_heading">From the merged call</string>
+    <string name="unmerge_keeps_user_data">Star, tags and note stay with the parts.</string>
+    <string name="attach_refused_transcribing">This recording is being transcribed. Try again when it has finished.</string>
+    <string name="attach_refused_record_gone">The earlier recording\'s transcript and notes are no longer there.</string>
+    <string name="attach_refused_has_data">This recording already has a transcript or notes of its own, so nothing was attached.</string>
+    <string name="delete_drive_copy_failed">The Drive copy could not be deleted. The recording and its notes are kept.</string>
+    <string name="delete_device_copy_failed">The copy on this phone or SD card could not be deleted. The recording and its notes are kept.</string>
+    <string name="delete_retry">Retry</string>
+    <string name="settings_details_file_user_block">Starred and tagged calls always keep a small file beside them so the star survives a reinstall.</string>
+    <string name="transfer_card_text">Settings from your old phone were found. Use them?</string>
+    <string name="transfer_card_use">Use them</string>
+    <string name="transfer_card_dismiss">No</string>
+</resources>

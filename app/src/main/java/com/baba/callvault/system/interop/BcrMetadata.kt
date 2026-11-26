@@ -70,7 +70,7 @@ object BcrMetadata {
     )
 
     /** The `callvault` block's schema version, so a reader can tell what to expect of it. */
-    private const val CALLVAULT_BLOCK_VERSION = 1
+    private const val CALLVAULT_BLOCK_VERSION = 2
 
     /** ISO8601 with a numeric offset, matching BCR's `2023-07-19T21:53:08.931-04:00`. */
     private const val ISO_8601 = "yyyy-MM-dd'T'HH:mm:ss.SSSXXX"

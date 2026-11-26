@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">একীভূত কল থেকে</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">তারা, ট্যাগ ও নোট অংশগুলির সঙ্গেই থাকে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">এই রেকর্ডিংটি এখন ট্রান্সক্রাইব হচ্ছে। শেষ হলে আবার চেষ্টা করুন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">আগের রেকর্ডিংয়ের ট্রান্সক্রিপ্ট ও নোট আর নেই।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">এই রেকর্ডিংয়ের নিজস্ব ট্রান্সক্রিপ্ট বা নোট আগে থেকেই আছে, তাই কিছু সংযুক্ত করা হয়নি।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">Drive-এর কপিটি মুছে ফেলা যায়নি। রেকর্ডিং ও তার নোট রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">এই ফোন বা SD কার্ডের কপিটি মুছে ফেলা যায়নি। রেকর্ডিং ও তার নোট রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">আবার চেষ্টা করুন</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">তারা বা ট্যাগ দেওয়া কলের পাশে সবসময় একটি ছোট ফাইল থাকে, যাতে পুনরায় ইনস্টলের পরও তারা থেকে যায়।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">আপনার পুরনো ফোনের সেটিংস পাওয়া গেছে। ব্যবহার করবেন?</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">ব্যবহার করুন</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">না</string>
+</resources>

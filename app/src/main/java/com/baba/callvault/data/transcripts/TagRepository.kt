@@ -15,6 +15,7 @@ import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.RecordingTagEntry
 import com.baba.callvault.data.transcripts.db.TagCount
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import com.baba.callvault.data.userdata.UserDataStore
 import com.baba.callvault.summary.CallSummary
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.flow.Flow
@@ -87,7 +88,7 @@ object TagRepository {
         val tag = TagName.canonical(input, existing) ?: return null
 
         return runCatching {
-            dao(context).add(RecordingTagEntry(displayName = displayName, tag = tag))
+            UserDataStore.addTag(context, displayName, tag)
             tag
         }.getOrElse {
             // The tag itself is never logged: it is the user's word for what a private call was about.
@@ -116,7 +117,7 @@ object TagRepository {
         if (renamed == tag) return null
 
         return runCatching {
-            dao(context).renameEverywhere(tag, renamed)
+            UserDataStore.renameTagEverywhere(context, tag, renamed)
             renamed
         }.getOrElse {
             AppLogger.w(TAG, "Could not rename a tag: ${it.message}")
@@ -145,13 +146,13 @@ object TagRepository {
 
     /** Removes [tag] from every recording carrying it. */
     suspend fun deleteEverywhere(context: Context, tag: String) {
-        runCatching { dao(context).deleteEverywhere(tag) }
+        runCatching { UserDataStore.deleteTagEverywhere(context, tag) }
             .onFailure { AppLogger.w(TAG, "Could not delete a tag: ${it.message}") }
     }
 
     /** Takes [tag] off [displayName]. Leaves it on every other recording that carries it. */
     suspend fun remove(context: Context, displayName: String, tag: String) {
-        runCatching { dao(context).remove(displayName, tag) }
+        runCatching { UserDataStore.removeTag(context, displayName, tag) }
             .onFailure { AppLogger.w(TAG, "Could not remove a tag: ${it.message}") }
     }
 }

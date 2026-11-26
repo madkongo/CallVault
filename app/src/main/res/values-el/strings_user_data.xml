@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">Από τη συγχωνευμένη κλήση</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">Το αστέρι, οι ετικέτες και η σημείωση μένουν με τα μέρη.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">Αυτή η εγγραφή μεταγράφεται τώρα. Δοκιμάστε ξανά όταν τελειώσει.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">Η μεταγραφή και οι σημειώσεις της προηγούμενης εγγραφής δεν υπάρχουν πια.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">Αυτή η εγγραφή έχει ήδη δική της μεταγραφή ή σημειώσεις, οπότε δεν επισυνάφθηκε τίποτα.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">Το αντίγραφο στο Drive δεν διαγράφηκε. Η εγγραφή και οι σημειώσεις της διατηρούνται.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">Το αντίγραφο σε αυτό το τηλέφωνο ή την κάρτα SD δεν διαγράφηκε. Η εγγραφή και οι σημειώσεις της διατηρούνται.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">Επανάληψη</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">Οι κλήσεις με αστέρι ή ετικέτες κρατούν πάντα ένα μικρό αρχείο δίπλα τους, ώστε το αστέρι να επιβιώνει μετά από επανεγκατάσταση.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">Βρέθηκαν ρυθμίσεις από το παλιό σας τηλέφωνο. Να χρησιμοποιηθούν;</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">Χρήση</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">Όχι</string>
+</resources>

@@ -171,7 +171,7 @@ class BcrMetadataTest {
         // turns and the near-side mapping the app already measured, under its own namespaced key.
         val callvault = JSONObject(BcrMetadata.build(input())).getJSONObject("callvault")
 
-        assertEquals(1, callvault.getInt("version"))
+        assertEquals(2, callvault.getInt("version"))
         assertEquals("0:A;1200:+;3400:-", callvault.getString("speaker_turns"))
         assertEquals("B", callvault.getString("near_channel"))
     }
@@ -193,7 +193,7 @@ class BcrMetadataTest {
 
         assertTrue("speaker_turns should be absent when there are none", !callvault.has("speaker_turns"))
         // The block still exists and still names its version.
-        assertEquals(1, callvault.getInt("version"))
+        assertEquals(2, callvault.getInt("version"))
     }
 
     @Test
