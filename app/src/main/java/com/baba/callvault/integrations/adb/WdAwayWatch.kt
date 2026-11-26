@@ -11,7 +11,7 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import android.database.ContentObserver
 import android.os.Handler
-import android.os.HandlerThread
+import android.os.Looper
 import android.provider.Settings
 
 /**
@@ -21,7 +21,14 @@ import android.provider.Settings
  */
 object WdAwayWatch {
     private var observer: ContentObserver? = null
-    private var thread: HandlerThread? = null
+
+    /** Set by the observer (in memory, no I/O on the main looper) and taken by the watch start's reconcile; a process death is covered by [onProcessStart]. */
+    @Volatile private var sawChange = false
+
+    /** True once if a change was seen since the last take. */
+    fun takeSawChange(): Boolean { val saw = sawChange; sawChange = false; return saw }
+
+    val hasSeenChange: Boolean get() = sawChange
 
     /** The application started: if the ledger says another mode has the switch, the time since the last process was unwatched, and the watch resumes. */
     fun onProcessStart(context: Context) {
@@ -38,13 +45,12 @@ object WdAwayWatch {
         val app = context.applicationContext
         val ledger = WdLedger.of(app)
         if (!ledger.isAway) return
-        val t = HandlerThread("cv-wd-away").apply { start() }
-        val o = object : ContentObserver(Handler(t.looper)) {
-            override fun onChange(selfChange: Boolean) { ledger.noteChangedWhileAway() }
+        sawChange = false
+        val o = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { sawChange = true }
         }
         runCatching { app.contentResolver.registerContentObserver(Settings.Global.getUriFor("adb_wifi_enabled"), false, o) }
-            .onFailure { t.quit(); ledger.noteChangedWhileAway(); return }
-        thread = t
+            .onFailure { ledger.noteChangedWhileAway(); return }
         observer = o
     }
 
@@ -52,8 +58,6 @@ object WdAwayWatch {
     @Synchronized
     fun stop(context: Context) {
         observer?.let { runCatching { context.applicationContext.contentResolver.unregisterContentObserver(it) } }
-        thread?.quit()
         observer = null
-        thread = null
     }
 }

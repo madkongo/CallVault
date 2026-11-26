@@ -51,6 +51,7 @@ class WirelessDebuggingActionReceiverTest {
     fun `the receiver's ledger write is on its own thread, not on the main looper`() {
         val src = java.io.File("src/main/java/com/baba/callvault/services/recording/WirelessDebuggingActionReceiver.kt").readText()
         val keepOff = src.substringAfter("ACTION_KEEP_OFF) {").substringBefore("return\n")
-        assertTrue(keepOff.indexOf("Thread {") in 0 until keepOff.indexOf("setWish("))
+        assertTrue(keepOff.indexOf("runOffMain(") in 0 until keepOff.indexOf("setWish("))
+        assertEquals("one raw thread in the receiver", 1, Regex("""\bThread \{""").findAll(src).count())
     }
 }

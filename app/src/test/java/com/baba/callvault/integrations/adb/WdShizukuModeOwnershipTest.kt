@@ -91,7 +91,7 @@ class WdShizukuModeOwnershipTest {
         val uri = Settings.Global.getUriFor("adb_wifi_enabled")
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0); cr.notifyChange(uri, null)
         Settings.Global.putInt(cr, "adb_wifi_enabled", 1); cr.notifyChange(uri, null)
-        assertTrue("the away watch noted the change", waitFor(10_000) { WdLedger.of(app).changeNotedWhileAway })
+        assertTrue("the away watch noted the change", waitFor(10_000) { WdAwayWatch.hasSeenChange })
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         baseline()
         assertEquals(WdActor.UNKNOWN, WdLedger.of(app).onOwner)

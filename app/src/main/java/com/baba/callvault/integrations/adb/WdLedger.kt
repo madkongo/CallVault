@@ -243,12 +243,12 @@ class WdLedger internal constructor(
      * ours: it becomes UNKNOWN and is never switched off by us (only undo switches we set). A different value is recorded as an unknown actor's change;
      * a known read ends "unknown since". True when ownership was dropped.
      */
-    fun reconcileAtWatchStart(readNow: Int?): Boolean {
+    fun reconcileAtWatchStart(readNow: Int?, awayChangeSeen: Boolean = false): Boolean {
         var dropped = false
         update { s ->
             val last = s.change?.value
             val differs = readNow != null && last != null && readNow != last
-            val awayChanged = s.leftBuiltIn && s.changedWhileAway
+            val awayChanged = s.leftBuiltIn && (s.changedWhileAway || awayChangeSeen)
             dropped = s.onOwner == WdActor.OURS && (readNow == null || differs || awayChanged)
             var next = s.copy(leftBuiltIn = false, changedWhileAway = false, valueUnknown = readNow == null)
             if (dropped) next = next.copy(onOwner = WdActor.UNKNOWN)
@@ -342,8 +342,13 @@ class WdLedger internal constructor(
         fun of(context: Context): WdLedger {
             val app = context.applicationContext
             attached?.takeIf { it.app === app }?.let { return it.ledger }
-            return if (onMainLooper()) onWorker { create(app) } else create(app)
+            if (!onMainLooper()) return create(app)
+            // On the main looper the creation (it reads, and the first run commits) runs on BoundedCall's worker, which the main thread waits for with a deadline.
+            val made = BoundedCall.run("cv-wd-ledger-init", INIT_CAP_MS) { create(app) }
+            return (made as? BoundedResult.Done)?.value ?: create(app)
         }
+
+        private const val INIT_CAP_MS = 5_000L
 
         /** The thread that last made a ledger: a test checks the first creation never runs on the main looper. */
         @Volatile internal var lastCreatedOnThreadForTest: String? = null
@@ -365,6 +370,8 @@ class WdLedger internal constructor(
                 )
             }
             attached = Attached(app, ledger)
+            // A process that starts while another mode holds the switch has an unwatched stretch behind it; its watch resumes here (off the main looper).
+            runCatching { WdAwayWatch.onProcessStart(app) }
             ledger
         }
 
@@ -380,21 +387,13 @@ class WdLedger internal constructor(
 
         private fun onMainLooper(): Boolean = runCatching { android.os.Looper.myLooper() == android.os.Looper.getMainLooper() }.getOrDefault(false)
 
-        private fun <T> onWorker(block: () -> T): T {
-            var result: Result<T>? = null
-            val t = Thread({ result = runCatching(block) }, "cv-wd-ledger-init").apply { isDaemon = true; start() }
-            t.join()
-            return result!!.getOrThrow()
-        }
-
         @Volatile private var pendingApp: Context? = null
 
-        /** Application.onCreate: makes the process-wide ledger on a worker thread, before anything marks a write ([current] waits for it if one does). */
-        fun attach(context: Context) {
-            val app = context.applicationContext
-            pendingApp = app
-            Thread({ runCatching { of(app); WdAwayWatch.onProcessStart(app) } }, "cv-wd-ledger-attach").apply { isDaemon = true; start() }
-        }
+        /**
+         * Application.onCreate: remembers which application the ledger belongs to. Nothing is read or written here (the main looper is busy starting the app):
+         * the ledger is made by the first caller that needs it, on a worker when that caller is the main looper ([of]).
+         */
+        fun attach(context: Context) { pendingApp = context.applicationContext }
 
         /** Tests only: a process start, which has no ledger yet. */
         internal fun forgetForTest() { attached = null }
