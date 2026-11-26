@@ -500,7 +500,7 @@ class CallSessionManager private constructor(context: Context) {
         val evidence = session.numberEvidence ?: NumberEvidence.Unknown(NumberEvidence.Why.NOT_YET)
         CallEndLog.record(appContext, "number: ${evidence.label}")
         val autoRecord = ruled ?: shouldAutoRecord(sessionMetadata, evidence).also {
-            CallEndLog.record(appContext, "rules: worked out on the call thread (the session's details changed meanwhile)")
+            CallEndLog.record(appContext, "rules: fallback on main (the session's details changed meanwhile)")
         }
         // Written once per call: only this evaluation acts (the start-intent flag above stops a second one).
         autoRecord.lines.forEach { CallEndLog.record(appContext, it) }
