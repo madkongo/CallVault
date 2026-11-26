@@ -198,6 +198,9 @@ class CallVaultApplication : Application() {
         // *finished*, while the cadence pref is written the moment it is tapped — so backing out of the
         // wizard (or being killed in it) could leave a scheduled sweep behind for a cadence the app no
         // longer uses, batch-uploading alongside the per-recording copy.
+        // The settings snapshot for a phone move: note an old phone's offer BEFORE anything writes a setting, then keep it current.
+        runCatching { com.baba.callvault.system.settings.TransferSnapshot.noteFirstLaunch(applicationContext) }
+        runCatching { com.baba.callvault.system.settings.TransferSnapshot.install(applicationContext) }
         // A delete the user made that a process death interrupted is finished now (BabApps #258, #431).
         RecordingDeleter.scheduleDrain(applicationContext)
         runCatching { SyncScheduler.apply(applicationContext) }

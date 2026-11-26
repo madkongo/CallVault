@@ -1293,6 +1293,8 @@ fun HomeScreen(
                             onDismiss = { viewModel.dismissUpdatedBanner() }
                         )
                     }
+                    // Settings from an old phone (a device-to-device move): asked once, applied only on a yes (BabApps #431).
+                    TransferCard()
                     uiState.availableUpdateTag?.let { tag ->
                         UpdateBannerCard(
                             tag = tag,

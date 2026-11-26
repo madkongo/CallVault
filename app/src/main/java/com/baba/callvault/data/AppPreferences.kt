@@ -37,6 +37,9 @@ class AppPreferences(context: Context) {
     companion object {
         private const val PREFS_NAME = "callvault_prefs"
 
+        /** The preferences file, for the settings snapshot's change listener (BabApps #431). */
+        const val PREFS_FILE = PREFS_NAME
+
         /** How many approved access points are remembered; a home mesh has a handful. */
         private const val MAX_APPROVED_ACCESS_POINTS = 64
 
