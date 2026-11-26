@@ -54,4 +54,12 @@ class WirelessDebuggingActionReceiverTest {
         assertTrue(keepOff.indexOf("runOffMain(") in 0 until keepOff.indexOf("setWish("))
         assertEquals("one raw thread in the receiver", 1, Regex("""\bThread \{""").findAll(src).count())
     }
+
+    @Test
+    fun `the question is taken down only after the answer is stored, and an error in the worker is caught and said`() {
+        val src = java.io.File("src/main/java/com/baba/callvault/services/recording/WirelessDebuggingActionReceiver.kt").readText()
+        val keepOff = src.substringAfter("ACTION_KEEP_OFF) {").substringBefore("return\n")
+        assertTrue(keepOff.indexOf("setWish(") in 0 until keepOff.indexOf("clearWirelessDebuggingQuestion("))
+        assertTrue("an exception in the worker is caught", src.contains("catch (t: Throwable)"))
+    }
 }

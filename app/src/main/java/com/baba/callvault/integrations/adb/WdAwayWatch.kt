@@ -39,11 +39,16 @@ object WdAwayWatch {
     }
 
     /** Starts watching if the ledger says the switch is held by another mode. Safe to call twice. */
-    @Synchronized
     fun ensure(context: Context) {
-        if (observer != null) return
+        // Lock order, always: the ledger (its creation lock) is taken BEFORE this object's monitor, never inside it ([WdLedger] creation calls onProcessStart).
         val app = context.applicationContext
         val ledger = WdLedger.of(app)
+        ensureLocked(app, ledger)
+    }
+
+    @Synchronized
+    private fun ensureLocked(app: Context, ledger: WdLedger) {
+        if (observer != null) return
         if (!ledger.isAway) return
         sawChange = false
         val o = object : ContentObserver(Handler(Looper.getMainLooper())) {

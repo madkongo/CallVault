@@ -119,4 +119,12 @@ class WdEvidenceTest {
         assertEquals(pub.modulus, BigInteger(1, mod))
         assertEquals(65537, java.nio.ByteBuffer.wrap(bytes, 520, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt())
     }
+
+    @Test
+    fun `a key that is not 2048 bits gives no hash, not a wrong one`() {
+        val small = KeyPairGenerator.getInstance("RSA").apply { initialize(1024) }.generateKeyPair().public as RSAPublicKey
+        val ok = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair().public as RSAPublicKey
+        org.junit.Assert.assertNull(OwnAdbTraffic.keyHashOf(small))
+        org.junit.Assert.assertNotNull(OwnAdbTraffic.keyHashOf(ok))
+    }
 }

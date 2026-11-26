@@ -66,8 +66,11 @@ object OwnAdbTraffic {
 
     /** The hash of our own adb public key, as the system logs it in a "key message", or null when the key cannot be read. */
     fun ownKeyHash(context: Context): String? = runCatching {
-        hashOf(adbKeyToken(AdbConnectionManager.getInstance(context).ownPublicKey() as RSAPublicKey))
+        keyHashOf(AdbConnectionManager.getInstance(context).ownPublicKey() as RSAPublicKey)
     }.getOrNull()
+
+    /** The hash of [key]'s adb word, or null when it is not a 2048-bit key (the encoder writes 64 words, so any other size would be a wrong word, not a hash). */
+    fun keyHashOf(key: RSAPublicKey): String? = if (key.modulus.bitLength() != 2048) null else hashOf(adbKeyToken(key))
 
     /** The base64 word of an adb public key (the Android RSA struct), which is what comes before the "user@host" in a key message. */
     fun adbKeyToken(key: RSAPublicKey): String = Base64.getEncoder().encodeToString(androidRsaStruct(key.modulus, key.publicExponent.toInt()))

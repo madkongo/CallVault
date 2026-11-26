@@ -122,4 +122,18 @@ class WdShizukuModeOwnershipTest {
         baseline()
         assertFalse(WdLedger.of(app).isAway)
     }
+
+    @Test
+    fun `creating the ledger and arming the away watch from two threads at once never deadlocks (lock order: the ledger first, then the watch)`() {
+        AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
+        repeat(20) {
+            WdLedger.forgetForTest()
+            val a = Thread { WdLedger.of(app) }
+            val b = Thread { WdAwayWatch.ensure(app) }
+            a.start(); b.start()
+            a.join(5_000); b.join(5_000)
+            assertFalse("a deadlock between the ledger's creation and the away watch", a.isAlive || b.isAlive)
+        }
+        WdAwayWatch.stop(app)
+    }
 }
