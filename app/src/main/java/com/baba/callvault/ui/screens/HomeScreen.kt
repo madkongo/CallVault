@@ -19,6 +19,7 @@ import com.baba.callvault.data.transcripts.TranscribeAgain
 import com.baba.callvault.transcription.TranscriptionRouting
 import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.system.openDeveloperSettings
+import com.baba.callvault.system.storage.UnstarGuard
 import com.baba.callvault.ui.common.CvPullToRefresh
 import com.baba.callvault.ui.common.bodyFor
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -496,6 +497,8 @@ fun HomeScreen(
     // Leaving them to reset is the honest behaviour until the merge itself outlives the Activity.
     var mergeFor by remember { mutableStateOf<RecordingItem?>(null) }
     var unMergeFor by remember { mutableStateOf<RecordingItem?>(null) }
+    // An unstar the next clean-up would turn into a deletion waits here for the user's answer (BabApps #426).
+    var unstarAsk by remember { mutableStateOf<UnstarGuard.Ask?>(null) }
     var unMergeLabels by remember { mutableStateOf<List<String>>(emptyList()) }
     // Non-null while a merge or un-merge is running or has just finished.
     var mergeProgress by remember { mutableStateOf<MergeProgressState?>(null) }
@@ -650,6 +653,16 @@ fun HomeScreen(
         val tag = uiState.updatePopupTag ?: return@LaunchedEffect
         updatePrompt = tag
         viewModel.markUpdatePopupSeen(tag)
+    }
+    unstarAsk?.let { ask ->
+        UnstarDialog(
+            ask = ask,
+            onKeep = { unstarAsk = null },
+            onUnstar = {
+                unstarAsk = null
+                transcriptScope.launch { UnstarGuard.confirmUnstar(context, ask.displayName) }
+            },
+        )
     }
     updatePrompt?.let { tag ->
         AlertDialog(
@@ -991,9 +1004,7 @@ fun HomeScreen(
                 },
                 isFavourite = isFavourite,
                 onToggleFavourite = {
-                    transcriptScope.launch {
-                        FavouriteRepository.toggle(context, displayName, isFavourite)
-                    }
+                    transcriptScope.launch { unstarAsk = UnstarGuard.toggle(context, openItem, isFavourite) }
                 },
                 tags = tags,
                 knownTags = knownTags.map { it.tag },
@@ -1527,7 +1538,7 @@ fun HomeScreen(
                 isFavourite = item.displayName in uiState.favourites,
                 onToggleFavourite = {
                     val starred = item.displayName in uiState.favourites
-                    transcriptScope.launch { FavouriteRepository.toggle(context, item.displayName, starred) }
+                    transcriptScope.launch { unstarAsk = UnstarGuard.toggle(context, item, starred) }
                 },
                 onSharePart = {
                     clipFromMs = -1L
