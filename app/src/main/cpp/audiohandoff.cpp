@@ -25,6 +25,7 @@
 #include <csignal>
 #include <cerrno>
 #include <vector>
+#include <mutex>
 
 #define TAG "CV:AudioHandoff"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, TAG, __VA_ARGS__)
@@ -100,10 +101,73 @@ static void *manualResolve(const char *suffix, const char *fullPath, const char 
 }
 
 // Guarded pointer reads (scanning object memory for candidate pointers can't crash).
-static sigjmp_buf g_hf;
-static void hfHandler(int) { siglongjmp(g_hf, 1); }
+//
+// BabApps #432 (N2-055): the jump buffer and the "probing now" flag are per thread, and the handlers are swapped under one
+// lock. A fault on a thread that is NOT probing is not ours: the previous handlers are put back and the handler returns, so
+// the faulting instruction runs again under them (the normal crash, with its normal report), instead of jumping onto this
+// thread's stack.
+static thread_local sigjmp_buf g_hf;
+static thread_local volatile bool g_inProbe = false;
+static std::mutex g_probeLock;
+static struct sigaction g_oldSegv{}, g_oldBus{};
+static void hfHandler(int sig) {
+    if (g_inProbe) siglongjmp(g_hf, 1);
+    sigaction(sig, sig == SIGSEGV ? &g_oldSegv : &g_oldBus, nullptr);
+}
 static bool hfPlaus(void *p) { uintptr_t v = (uintptr_t) p; return (v & 7) == 0 && (v & 0x00FFFFFFFFFFFFFFull) >= 0x10000; }
-static bool hfRead(void *a, void **o) { if (!hfPlaus(a)) return false; if (sigsetjmp(g_hf, 1)) return false; *o = *reinterpret_cast<void **>(a); return true; }
+static bool hfRead(void *a, void **o) {
+    if (!hfPlaus(a)) return false;
+    if (sigsetjmp(g_hf, 1)) { g_inProbe = false; return false; }
+    g_inProbe = true;
+    *o = *reinterpret_cast<void **>(a);
+    g_inProbe = false;
+    return true;
+}
+// Installs the guard handlers for one probe and puts the previous ones back on every exit (RAII), under one lock.
+struct ProbeGuard {
+    std::lock_guard<std::mutex> lock{g_probeLock};
+    ProbeGuard() {
+        struct sigaction sa{}; sa.sa_handler = hfHandler; sigemptyset(&sa.sa_mask);
+        sigaction(SIGSEGV, &sa, &g_oldSegv); sigaction(SIGBUS, &sa, &g_oldBus);
+    }
+    ~ProbeGuard() { sigaction(SIGSEGV, &g_oldSegv, nullptr); sigaction(SIGBUS, &g_oldBus, nullptr); }
+};
+
+// True when [addr] lies inside a mapping of a library whose path ends in [suffix]; with [exec], only an r-x mapping counts.
+static bool inLibMapping(uintptr_t addr, const char *suffix, bool exec) {
+    FILE *f = fopen("/proc/self/maps", "r");
+    if (!f) return false;
+    char line[512];
+    size_t sl = strlen(suffix);
+    bool found = false;
+    while (!found && fgets(line, sizeof(line), f)) {
+        uintptr_t start = 0, end = 0; char perms[5] = {0};
+        if (sscanf(line, "%lx-%lx %4s", (unsigned long *) &start, (unsigned long *) &end, perms) != 3) continue;
+        if (addr < start || addr >= end) continue;
+        char *path = strchr(line, '/');
+        if (!path) break;
+        size_t pl = strlen(path);
+        if (pl && path[pl - 1] == '\n') path[--pl] = 0;
+        if (pl < sl || strcmp(path + pl - sl, suffix) != 0) break;
+        found = !exec || (perms[0] == 'r' && perms[2] == 'x');
+        break;
+    }
+    fclose(f);
+    return found;
+}
+
+// N2-055: a candidate BpBinder is wrapped (which calls into it) only when its vtable pointer lies in libbinder.so (vtables
+// live in its read-only data, so any libbinder mapping) AND the vtable's first slot points into libbinder's code (r-x). A
+// plausible pointer to something else, on a vendor build where AudioRecord is laid out differently, is refused here.
+static bool vtableInLibbinder(void *bp) {
+    void *vptr = nullptr, *slot0 = nullptr;
+    {
+        ProbeGuard g;
+        if (!hfRead(bp, &vptr) || !hfPlaus(vptr) || !hfRead(vptr, &slot0)) return false;
+    }
+    return inLibMapping(reinterpret_cast<uintptr_t>(vptr), "libbinder.so", false) &&
+           inLibMapping(reinterpret_cast<uintptr_t>(slot0), "libbinder.so", true);
+}
 
 // javaObjectForIBinder(JNIEnv*, const sp<IBinder>&) -> jobject (Java BinderProxy), manually resolved.
 typedef jobject (*JavaObjForIBinderFn)(JNIEnv *, const void *);
@@ -113,13 +177,11 @@ static JavaObjForIBinderFn g_javaObjForIBinder = nullptr;
 // (plausible object with a plausible vptr). Used to pick the right long field from the Java AudioRecord.
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeValidateArPtr(JNIEnv *, jclass, jlong ptr) {
-    struct sigaction sa{}, o1{}, o2{}; sa.sa_handler = hfHandler; sigemptyset(&sa.sa_mask);
-    sigaction(SIGSEGV, &sa, &o1); sigaction(SIGBUS, &sa, &o2);
+    ProbeGuard g;
     void *ar = reinterpret_cast<void *>(ptr), *bpAR = nullptr, *bp = nullptr, *vptr = nullptr;
     bool ok = hfRead(reinterpret_cast<uint8_t *>(ar) + 0x190, &bpAR) && hfPlaus(bpAR) &&
               hfRead(reinterpret_cast<uint8_t *>(bpAR) + 0x10, &bp) && hfPlaus(bp) &&
               hfRead(bp, &vptr) && hfPlaus(vptr);
-    sigaction(SIGSEGV, &o1, nullptr); sigaction(SIGBUS, &o2, nullptr);
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
@@ -135,13 +197,15 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeExtr
     }
     if (!g_javaObjForIBinder) { LOGI("extractBinder: javaObjectForIBinder unresolved"); return nullptr; }
 
-    struct sigaction sa{}, o1{}, o2{}; sa.sa_handler = hfHandler; sigemptyset(&sa.sa_mask);
-    sigaction(SIGSEGV, &sa, &o1); sigaction(SIGBUS, &sa, &o2);
     void *ar = reinterpret_cast<void *>(ptr), *bpAR = nullptr, *bp = nullptr;
-    bool ok = hfRead(reinterpret_cast<uint8_t *>(ar) + 0x190, &bpAR) && hfPlaus(bpAR) &&
-              hfRead(reinterpret_cast<uint8_t *>(bpAR) + 0x10, &bp) && hfPlaus(bp);
-    sigaction(SIGSEGV, &o1, nullptr); sigaction(SIGBUS, &o2, nullptr);
+    bool ok;
+    {
+        ProbeGuard g;
+        ok = hfRead(reinterpret_cast<uint8_t *>(ar) + 0x190, &bpAR) && hfPlaus(bpAR) &&
+             hfRead(reinterpret_cast<uint8_t *>(bpAR) + 0x10, &bp) && hfPlaus(bp);
+    }
     if (!ok) { LOGI("extractBinder: couldn't read BpBinder at ar+0x190/+0x10"); return nullptr; }
+    if (!vtableInLibbinder(bp)) { LOGI("extractBinder: candidate %p is not a libbinder object; handoff refused", bp); return nullptr; }
 
     const void *spRef = bp;   // sp<IBinder> = { IBinder* }
     jobject jb = g_javaObjForIBinder(env, &spRef);
