@@ -313,7 +313,7 @@ object AdbShell {
     fun usbDebuggingState(context: Context): UsbDebuggingState = UsbDebuggingPolicy.of(
         settingSaysOn = usbDebuggingSettingSaysOn(context),
         adbd = adbdState(),
-        wirelessDebuggingOn = isWirelessDebuggingEnabled(context),
+        wirelessDebuggingOn = WirelessDebuggingReading.isOnWithoutBlocking(context),
         shellSaysOn = UsbDebuggingShellRead.current(),
     )
 
@@ -321,7 +321,7 @@ object AdbShell {
     fun usbDebuggingShellReadNeed(context: Context): ShellReadNeed = UsbDebuggingPolicy.shellReadNeed(
         settingSaysOn = usbDebuggingSettingSaysOn(context),
         adbd = adbdState(),
-        wirelessDebuggingOn = isWirelessDebuggingEnabled(context),
+        wirelessDebuggingOn = WirelessDebuggingReading.isOnWithoutBlocking(context),
     )
 
     /** The app's own `adb_enabled` read. A 1 is the truth; a 0 may be Android 17's redaction. */
@@ -467,7 +467,10 @@ object AdbShell {
                 !prefs.isWirelessDebuggingEnforced() &&
                 !mayBorrowWirelessDebugging(context)
             val usbOn = isUsbDebuggingEnabled(context)
-            val wdOn = isWirelessDebuggingEnabled(context)
+            // The shell's read where the app's is redacted (QPR3): a hidden ON is not an off. With nothing to ask it is UNKNOWN, a separate input.
+            val wdState = WirelessDebuggingReading.state(context)
+            val wdOn = wdState == WdState.ON
+            val wdUnknown = wdState == WdState.UNKNOWN || wdState == WdState.NO_INFO
             val wifi = WifiState.of(context)
             val grant = hasWriteSecureSettings(context)
             // Asked every time, not cached: the point of the check is to catch a `init.svc.adbd`
@@ -482,6 +485,7 @@ object AdbShell {
                     usbOn = usbOn,
                     usbSource = usbDebuggingSource(context),
                     wirelessDebuggingOn = wdOn,
+                    wdUnknown = wdUnknown,
                     wifi = wifi,
                     hasGrant = grant,
                     callerMayEnable = mayEnable,
@@ -662,7 +666,7 @@ object AdbShell {
         val ours = AppPreferences(context).wasWirelessDebuggingEnabledByUs()
         // It reads on right now, so a saved "the user turned it off" is stale; left set, the enable below
         // is refused and the cycle ends with adbd stopped (C99).
-        if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), isWirelessDebuggingEnabled(context))) {
+        if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), WirelessDebuggingReading.state(context) == WdState.ON)) {
             AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
             AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
         }
@@ -670,7 +674,7 @@ object AdbShell {
         if (!off.proceed) return WdCycle(false, off.text, TraceText.readBack(null), false)
         if (offWaitMs > 0) Thread.sleep(offWaitMs)
         // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
-        val readBack = TraceText.readBack(runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull())
+        val readBack = TraceText.readBack(WirelessDebuggingReading.rawApp(context))
         val enabledOk = asOwnCycle { enableWirelessDebugging(context) }
         if (!enabledOk) AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on; adbd stays stopped")
         // enableWirelessDebugging records the switch as ours; it was not necessarily.
@@ -782,7 +786,7 @@ object AdbShell {
     /** The typed refusal ([BaseConnect.WIRELESS_DEBUGGING_REFUSED]) is reported to whoever asked for the capture on this thread ([RefusalCapture]). */
     private fun noteWirelessDebuggingRefused() { RefusalCapture.note() }
 
-    private fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
+    internal fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
         connectLock.withLockOrElse(onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY }) {
             connectViaWirelessDebuggingLocked(context)
         }.also { noteBaseConnect(context, it) }
@@ -808,7 +812,7 @@ object AdbShell {
         val mgr = AdbConnectionManager.getInstance(context)
         if (mgr.isConnected) return BaseConnect.CONNECTED
         // Re-enable Wireless debugging if the OEM turned it off on reboot (needs WRITE_SECURE_SETTINGS).
-        if (!isWirelessDebuggingEnabled(context)) {
+        if (WirelessDebuggingReading.state(context) != WdState.ON) {
             // A 0 is not proof: Android 17 can hide the switch from apps while it is on, and the enable below
             // needs a grant that only a first connect brings (C115, GitHub #40). Look for a port first, writing
             // nothing. If WD is really off nothing answers and we fall through to the rules below, unchanged.
@@ -826,14 +830,15 @@ object AdbShell {
             // shows its own "Allow on this network?" prompt instead. Waiting 12 s for an mDNS service that
             // cannot exist is how #39 spent three minutes before giving up. We cannot read
             // service.adb.tls.port instead: SELinux gives it only to adbd and system_server.
-            val readBack = runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull()
-            if (WirelessDebuggingRefusal.isRefusal(readBack)) {
+            // Through the shell where the app's read is redacted: a hidden 0 after our own ON is not Android putting it back off.
+            val readBack = WirelessDebuggingReading.stateWithRetry(context, attempts = 2, pauseMs = 500)
+            if (readBack == WdState.OFF) {
                 AppLogger.w(TAG, "Android switched Wireless debugging back off after we turned it on (untrusted network or no Wi-Fi)")
                 noteWirelessDebuggingRefused()
                 return BaseConnect.WIRELESS_DEBUGGING_REFUSED
             }
             // Unreadable (Android 17 hides it, Q04) is not a refusal: carry on to look for the port, as for a switch that reads on.
-            if (readBack == null) trace(context, "wd-readback-hidden", "Wireless debugging reads back unreadable after our write (hidden on Android 17?); not treating it as a refusal")
+            if (readBack != WdState.ON) trace(context, "wd-readback-hidden", "Wireless debugging reads back unreadable after our write (hidden on Android 17?); not treating it as a refusal")
         }
         // Last good port → mDNS → loopback search (#65: some ROMs never advertise the connect service).
         // The search runs under whatever locks the caller holds — heavyOperationLock on the launcher and
@@ -1343,9 +1348,7 @@ object AdbShell {
     /** Reads the adb_wifi_enabled global setting (Wireless debugging). */
     fun isWirelessDebuggingEnabled(context: Context): Boolean =
         // The debug fault redacts this read as Android 17 QPR3 does; decisions use [WirelessDebuggingReading.state].
-        !AdbSettingsFault.isInjected(context) && runCatching {
-            android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
-        }.getOrDefault(false)
+        !AdbSettingsFault.isInjected(context) && WirelessDebuggingReading.rawApp(context) == 1
 
     /**
      * Turns Wireless debugging on by writing adb_wifi_enabled=1. Requires WRITE_SECURE_SETTINGS.

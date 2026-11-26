@@ -72,6 +72,36 @@ object WirelessDebuggingReading {
     private fun realRaw(context: Context): Int? =
         runCatching { Settings.Global.getInt(context.contentResolver, SETTING) }.getOrNull()
 
+    /**
+     * The app's own, raw read of the switch (null = the key is absent). The ONE place the setting is read raw (WdRawReadGuardTest): a 0 here may be
+     * Android 17 QPR3's redaction, so a decision that rests on "it is off" asks [state] instead. For a log line or "is it a 1", this is enough.
+     */
+    fun rawApp(context: Context): Int? = realRaw(context)
+
+    /** [rawApp] with [absent] in place of a missing key (the logs print -1). */
+    fun rawAppOr(context: Context, absent: Int): Int = realRaw(context) ?: absent
+
+    /** The last answer [state] got from the shell, so a caller that must not block (a screen, a policy input) can still see through a redacted read. */
+    private class Resolved(val state: WdState, val atElapsed: Long, val boot: Int)
+    @Volatile private var lastResolved: Resolved? = null
+
+    /**
+     * [state] without waiting: an app read of 1 is ON, a truthful build's read is believed, and on a build that hides the switch the
+     * last shell answer of this boot counts for [RESOLVED_FRESH_MS]. With none, UNKNOWN (never "off"). Safe on the main thread.
+     */
+    fun stateWithoutBlocking(context: Context): WdState {
+        val raw = appRaw(context)
+        if (raw == 1 || !mayBeRedacted(context)) return resolve(raw, mayBeRedacted(context), null)
+        val r = lastResolved ?: return WdState.UNKNOWN
+        val fresh = r.boot == bootCount(context) && android.os.SystemClock.elapsedRealtime() - r.atElapsed in 0..RESOLVED_FRESH_MS
+        return if (fresh) r.state else WdState.UNKNOWN
+    }
+
+    /** [stateWithoutBlocking] as "proven on": what the policy inputs that cannot wait for the shell take as "Wireless debugging is on". */
+    fun isOnWithoutBlocking(context: Context): Boolean = stateWithoutBlocking(context) == WdState.ON
+
+    private const val RESOLVED_FRESH_MS = 120_000L
+
     /** The app's read as the app sees it: the debug fault redacts it as QPR3 does. */
     private fun appRaw(context: Context): Int? = if (AdbSettingsFault.isInjected(context)) 0 else realRaw(context)
 
@@ -118,7 +148,9 @@ object WirelessDebuggingReading {
         val redactable = mayBeRedacted(context)
         if (raw == 1 || !redactable) return resolve(raw, redactable, null)
         return when (val read = AdbSettingsWriter.readShell(WD_DUMP)) {
-            is ShellRead.Value -> resolve(raw, true, read.value)
+            is ShellRead.Value -> resolve(raw, true, read.value).also {
+                lastResolved = Resolved(it, android.os.SystemClock.elapsedRealtime(), bootCount(context))
+            }
             ShellRead.NoRecorder, ShellRead.Unreadable -> WdState.UNKNOWN
             ShellRead.NoInfo -> WdState.NO_INFO
         }

@@ -10,7 +10,6 @@ package com.baba.callvault.utils
 
 import android.content.Context
 import android.os.Build
-import android.provider.Settings
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.WifiState
 import com.baba.callvault.server.RecorderBackend
@@ -63,9 +62,7 @@ object SetupSnapshot {
         return Facts(
             screen = screen,
             mode = read { AppPreferences(context).getPrivilegedMode().name },
-            wirelessDebuggingRaw = read {
-                Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", -1)
-            },
+            wirelessDebuggingRaw = read { com.baba.callvault.integrations.adb.WirelessDebuggingReading.rawAppOr(context, -1) },
             wifi = read { WifiState.of(context).name },
             romDisplay = read { safeBuild(Build.DISPLAY) },
             romId = read { safeBuild(Build.ID) },

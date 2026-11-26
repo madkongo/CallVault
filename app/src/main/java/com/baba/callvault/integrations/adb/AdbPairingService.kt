@@ -134,9 +134,7 @@ class AdbPairingService : Service() {
      * (-1 = the key is absent), the two corroborating facts and the platform are all printed. Never throws.
      */
     private fun wdReadForLog(): String {
-        val raw = runCatching {
-            Settings.Global.getInt(applicationContext.contentResolver, "adb_wifi_enabled", -1).toString()
-        }.getOrElse { "threw ${it.javaClass.simpleName}" }
+        val raw = runCatching { WirelessDebuggingReading.rawAppOr(applicationContext, -1).toString() }.getOrElse { "threw ${it.javaClass.simpleName}" }
         val adbd = runCatching { AdbShell.adbdState().name }.getOrDefault("?")
         val grant = runCatching { AdbShell.hasWriteSecureSettings(applicationContext) }.getOrDefault("?")
         return "adb_wifi_enabled=$raw (-1 = key absent), init.svc.adbd=$adbd, WRITE_SECURE_SETTINGS=$grant, " +
@@ -145,9 +143,7 @@ class AdbPairingService : Service() {
 
     /** Whether this phone's Wireless debugging read is untrustworthy, so every mDNS callback goes to the journal. */
     private fun reportsNsd(): Boolean {
-        val raw = runCatching {
-            Settings.Global.getInt(applicationContext.contentResolver, "adb_wifi_enabled", -1)
-        }.getOrDefault(-1)
+        val raw = runCatching { WirelessDebuggingReading.rawAppOr(applicationContext, -1) }.getOrDefault(-1)
         return PairingWaitPolicy.settingMayBeHidden(Build.VERSION.SDK_INT, raw)
     }
 

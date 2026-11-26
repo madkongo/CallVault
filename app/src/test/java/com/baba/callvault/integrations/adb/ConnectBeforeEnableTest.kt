@@ -108,7 +108,7 @@ class ConnectBeforeEnableTest {
         assertTrue("no quick look", look >= 0)
         assertTrue("the look must come first", enable > look)
         // and only when the read says off or absent
-        assertTrue(b.substring(0, enable).contains("!isWirelessDebuggingEnabled(context)"))
+        assertTrue(b.substring(0, enable).contains("WirelessDebuggingReading.state(context) != WdState.ON"))
     }
 
     @Test

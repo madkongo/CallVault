@@ -785,7 +785,7 @@ class DaemonKeepAliveService : Service() {
             wirelessDebuggingOffByUser = prefs.wasWirelessDebuggingTurnedOffByUser(),
             hasGrant = AdbShell.hasWriteSecureSettings(applicationContext),
             loopbackArmed = AdbShell.isLoopbackArmed(applicationContext),
-            wirelessDebuggingReadable = runCatching { android.provider.Settings.Global.getInt(contentResolver, "adb_wifi_enabled") }.isSuccess,
+            wirelessDebuggingReadable = WirelessDebuggingReading.rawApp(applicationContext) != null,
             adbMode = usesAdb(),
             callInProgress = isCallInProgressNow(),
             refusalStands = refusalLatch.blocks(WifiIdentity.of(applicationContext), linkChanges.generation),
