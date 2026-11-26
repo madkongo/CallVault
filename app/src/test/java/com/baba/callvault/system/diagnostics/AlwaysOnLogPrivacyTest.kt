@@ -82,13 +82,30 @@ class AlwaysOnLogPrivacyTest {
     fun buildAndVersionStringsAreNotAddresses() {
         val lines = listOf(
             "rom=CPH2581_16.0.9.400(EX01)",
+            "rom=CPH2581_16.0.9.40(EX01)",
             "BVL-N49 8.0.0.168(EX01) boot",
             "installed 2.5.2.0-a17 over 2.5.1",
-            "build 14.0.0.123(SP1A) ok",
+            "installed 2.5.2.0-vivo17b over 2.5.1",
             "version 256.300.1.1 unknown",
-            "1.2.3.4.5 is not an address",
         )
         lines.forEach { assertEquals(it, cleaned(it)) }
+    }
+
+    @Test
+    fun anAddressIsHiddenWhateverIsGluedToIt() {
+        val lines = listOf(
+            "host_192.168.1.23", "ip=192.168.1.23(wlan0)", "192.168.1.23-dhcp", "192.168.1.23.5555", "wlan0192.168.1.23",
+            "192.168.1.23-eth0", "from 10.0.0.7(x)", "lo ABC 192.168.1.23(x)",
+        )
+        lines.forEach { assertFalse("$it -> ${cleaned(it)}", cleaned(it).contains("192.168.1.23") || cleaned(it).contains("10.0.0.7")) }
+    }
+
+    @Test
+    fun theVersionShapesAreNarrowNotWide() {
+        // A shape is only protected when it looks like a version: other words in front of the same numbers are an address.
+        assertFalse(cleaned("MagicOS 8.0.0.168(C432E5R4P2)").contains("8.0.0.168"))
+        assertFalse(cleaned("host_8.0.0.168(x)").contains("8.0.0.168"))
+        assertFalse(cleaned("12.0.0.168-a17").contains("12.0.0.168"))
     }
 
     @Test
@@ -107,6 +124,23 @@ class AlwaysOnLogPrivacyTest {
             "startedAt=1700000000000", "disarmedAt: 1700000000000", "elapsed=123456789ms",
         )
         lines.forEach { assertEquals(it, cleaned(it)) }
+    }
+
+    @Test
+    fun theWholeNumberKeysExemptOnlyAWholeNumber() {
+        assertFalse(cleaned("ppid=0541234567").contains("0541234567"))
+        assertFalse(cleaned("uptime=541-234-5678").contains("234-5678"))
+        assertFalse(cleaned("gap0=0123456789").contains("0123456789"))
+        assertFalse(cleaned("tail0: 054 123 4567").contains("123 4567"))
+        assertEquals("ppid=7654321 uptime=1234567890", cleaned("ppid=7654321 uptime=1234567890"))
+    }
+
+    @Test
+    fun theAtKeysExemptOnlyAThirteenDigitEpoch() {
+        assertEquals("startedAt=1700000000123", cleaned("startedAt=1700000000123"))
+        assertFalse(cleaned("startedAt=170000000012").contains("170000000012"))
+        assertFalse(cleaned("startedAt=17000000001234").contains("17000000001234"))
+        assertFalse(cleaned("callerAt=0541234567").contains("0541234567"))
     }
 
     @Test

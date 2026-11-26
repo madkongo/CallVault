@@ -28,10 +28,23 @@ object TraceText {
     /** Placeholder for a LAN address in an always-on line (these lines end up in reports people attach to public issues). */
     const val LAN_PLACEHOLDER = "<lan-ip>"
 
-    // Every octet 0..255; not glued to a letter, digit, "_" or "." in front, and not followed by "(" or "-<letter>": a build or
-    // version string is not an address ("rom=CPH2581_16.0.9.400(EX01)", "BVL-N49 8.0.0.168(...)", "2.5.2.0-a17").
+    // Strict: four octets 0..255 anywhere in the text, whatever is glued to either side ("host_192.168.1.23", "ip=192.168.1.23(wlan0)",
+    // "192.168.1.23-dhcp", "192.168.1.23.5555", "wlan0192.168.1.23" are all addresses). Only a digit right after the last octet
+    // stops a match, so a longer number is not cut in the middle.
     private const val OCTET = "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])"
-    private val IPV4 = Regex("(?<![0-9A-Za-z_.])(?:$OCTET\\.){3}$OCTET(?![0-9A-Za-z]|\\(|-[A-Za-z]|\\.[0-9])")
+    private const val QUAD = "$OCTET(?:\\.$OCTET){3}"
+    private val IPV4 = Regex("$QUAD(?![0-9])")
+
+    // The three exact shapes of a version or build string that is not an address, and nothing wider. The dotted number is group 1.
+    //   ROM:     CPH2581_16.0.9.40(EX01)   an upper-case build token, "_", the number, "("
+    //   Honor:   BVL-N49 8.0.0.168(EX01)   an upper-case "XXX-Xnn" model, a space, the number, "("
+    //   App:     2.5.2.0-a17, 2.5.2.0-vivo17b   a ONE-digit first number (no LAN address has one) and a suffix that carries a digit
+    private val VERSION_SHAPES = listOf(
+        Regex("(?<![A-Za-z0-9])[A-Z][A-Z0-9]*[0-9][A-Z0-9]*_($QUAD)\\("),
+        Regex("(?<![A-Za-z0-9-])[A-Z]{2,}-[A-Z]*[0-9][A-Z0-9]* ($QUAD)\\("),
+        Regex("(?<![0-9A-Za-z_.])([0-9]\\.[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3})-[a-z]+[0-9]+[a-z0-9-]*"),
+    )
+
     private val IPV6 = Regex("(?<![0-9A-Za-z:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%[0-9A-Za-z_.-]+)?(?![0-9A-Za-z:])")
 
     /**
@@ -40,7 +53,10 @@ object TraceText {
      * with "::" or all eight groups, so clock times such as 12:34:56 are left alone.
      */
     fun scrubHosts(text: String): String {
-        val v4 = IPV4.replace(text) { if (it.value == "127.0.0.1") it.value else LAN_PLACEHOLDER }
+        val versions = VERSION_SHAPES.flatMap { shape -> shape.findAll(text).mapNotNull { it.groups[1]?.range }.toList() }
+        val v4 = IPV4.replace(text) { m ->
+            if (m.value == "127.0.0.1" || versions.any { m.range.first >= it.first && m.range.last <= it.last }) m.value else LAN_PLACEHOLDER
+        }
         return IPV6.replace(v4) {
             val v = it.value
             val looksV6 = v.contains("::") || v.count { c -> c == ':' } == 7
