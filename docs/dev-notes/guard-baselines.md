@@ -17,3 +17,9 @@ and UnboundedWaitGuardTest) count hits per source file and compare them with a b
 
 Guards with no baseline (the target is 0): UserVisibleTextGuardTest, DurablePrefsCommitGuardTest, MainThreadIoGuardTest
 (`allowMainThreadQueries`), LicenceNoticeGuardTest, LintConfigReasonTest.
+
+## Limits worth knowing
+- DaemonAlwaysOnSinkGuardTest sees only direct references to CallEndLog / TransportTimeline / UsbDebuggingEvents / SetupJournal in
+  files under `server/`. A daemon-side class that reaches a sink through a helper, or from another package, is not seen.
+- CancellationSwallowGuardTest recognises a cancellation rethrow only in the forms the code really uses: a `catch (e: CancellationException)`
+  before it in the same try, `.onFailure { ... CancellationException ... }`, `.getOrThrow()`, or a catch body that names CancellationException.

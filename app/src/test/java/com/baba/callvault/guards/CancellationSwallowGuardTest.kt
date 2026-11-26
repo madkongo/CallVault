@@ -24,7 +24,6 @@ class CancellationSwallowGuardTest {
         private val catchAll = Regex("""\bcatch\s*\(\s*\w+\s*:\s*((?:java\.lang\.|kotlin\.)?(?:Exception|Throwable))\s*\)\s*\{""")
         private val catchClause = Regex("""\bcatch\s*\(\s*\w+\s*:\s*([\w.]+)\s*\)\s*\{""")
         private val cancellation = Regex("""\bCancellationException\b""")
-        private val rethrowHelpers = Regex("""\b(?:rethrowCancellation|throwIfCancellation|throwIfCancelled|rethrowIfCancelled|ensureNotCancelled)\b""")
 
         private class Clause(val start: Int, val type: String, val bodyStart: Int, val bodyEnd: Int)
 
@@ -55,12 +54,11 @@ class CancellationSwallowGuardTest {
             while (k < m.length && m[k].isWhitespace()) k++
             val rest = m.substring(k, minOf(m.length, k + 400))
             if (rest.startsWith(".getOrThrow()")) return true
-            if (rethrowHelpers.find(rest.take(60)) != null && rest.startsWith(".")) return true
             if (!rest.startsWith(".onFailure")) return false
             val open = rest.indexOf('{').takeIf { it >= 0 } ?: return false
             val end = GuardKit.matching(rest, open).takeIf { it >= 0 } ?: return false
             val body = rest.substring(open, end)
-            return cancellation.containsMatchIn(body) || rethrowHelpers.containsMatchIn(body)
+            return cancellation.containsMatchIn(body)
         }
 
         fun scan(src: String): List<Hit> {
@@ -84,7 +82,7 @@ class CancellationSwallowGuardTest {
                 val mine = siblings.firstOrNull { it.start == at }
                 val earlierCancellation = siblings.takeWhile { it.start != at }.any { cancellation.containsMatchIn(it.type) }
                 val body = mine?.let { m.substring(it.bodyStart, it.bodyEnd) }.orEmpty()
-                val rethrowsInBody = cancellation.containsMatchIn(body) || rethrowHelpers.containsMatchIn(body)
+                val rethrowsInBody = cancellation.containsMatchIn(body)
                 if (earlierCancellation || rethrowsInBody) continue
                 hits += at
             }
@@ -137,11 +135,8 @@ class CancellationSwallowGuardTest {
     fun acceptsTheRethrowFormsTheCodeUses() {
         val src = """
             suspend fun a() { runCatching { work() }.onFailure { if (it is CancellationException) throw it } }
-            suspend fun b() { runCatching { work() }.onFailure { it.rethrowCancellation() }.getOrNull() }
-            suspend fun c() { runCatching { work() }.rethrowCancellation() }
             suspend fun d() { runCatching { work() }.getOrThrow() }
             suspend fun e() { try { work() } catch (t: Throwable) { if (t is CancellationException) throw t; log(t) } }
-            suspend fun f() { try { work() } catch (t: Throwable) { t.rethrowCancellation() } }
         """.trimIndent()
         assertEquals(emptyList<Hit>(), Scanner.scan(src))
     }
@@ -156,6 +151,20 @@ class CancellationSwallowGuardTest {
             }
         """.trimIndent()
         assertEquals(listOf(3, 4), Scanner.scan(src).map { it.line })
+    }
+
+    @Test
+    fun anIncrementOrDecrementEndsTheStatement() {
+        val src = """
+            suspend fun a(): Int = counter++
+            fun b() = runCatching { 1 }
+            suspend fun c(): Int = counter--
+            fun d() = runCatching { 2 }
+        """.trimIndent()
+        assertEquals(emptyList<Hit>(), Scanner.scan(src))
+        assertEquals(true, GuardKit.continuesOnNextLine("x ?:"))
+        assertEquals(false, GuardKit.continuesOnNextLine("n++"))
+        assertEquals(false, GuardKit.continuesOnNextLine("n--  "))
     }
 
     @Test

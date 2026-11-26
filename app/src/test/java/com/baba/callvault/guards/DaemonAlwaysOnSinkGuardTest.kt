@@ -9,6 +9,9 @@ import org.junit.Test
  * say travels to the app over the binder (diagnosticDump / captureDiagnostics) and is written there, where the app's salt turns
  * one contact into one token. A file under server/ that calls an always-on sink must therefore be app-side code, and is listed in
  * guards/DaemonAlwaysOnSink.txt with the reason. A new file there means someone wired a sink into code that may run in the daemon.
+ *
+ * Limit: it sees only DIRECT references to the four sink objects in files under server/. A daemon-side class that reaches a sink
+ * through another helper, or from outside server/, is not seen; a helper that wraps a sink belongs in the allow list too.
  */
 class DaemonAlwaysOnSinkGuardTest {
 

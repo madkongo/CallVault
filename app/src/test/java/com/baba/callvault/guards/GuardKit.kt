@@ -165,21 +165,27 @@ object GuardKit {
         return out
     }
 
+    /**
+     * Where the modifiers of the `fun` at [funAt] start: its own line, plus any annotation lines directly above it
+     * (`@Composable` sits on a line of its own). The previous statement is never part of it: an expression-bodied
+     * `suspend fun a() = ...` on the line above must not make the next function suspend.
+     */
     private fun precedingDeclarationStart(m: String, funAt: Int): Int {
-        var i = funAt - 1
-        var seen = 0
-        while (i >= 0 && seen < 200) {
-            val ch = m[i]
-            if (ch == '}' || ch == '{' || ch == ';') return i + 1
-            if (ch == '\n') {
-                // A blank line ends the previous declaration; a plain line keeps going (annotations sit on lines of their own).
-                var k = i - 1
-                while (k >= 0 && m[k] == ' ') k--
-                if (k >= 0 && m[k] == '\n') return i + 1
-            }
-            i--; seen++
+        var start = m.lastIndexOf('\n', funAt - 1) + 1
+        while (start > 0) {
+            val prevStart = m.lastIndexOf('\n', start - 2) + 1
+            val prev = m.substring(prevStart, start - 1).trim()
+            if (!prev.startsWith("@")) break
+            start = prevStart
         }
-        return maxOf(0, i + 1)
+        return start
+    }
+
+    /** A line ending in an operator continues; `i++` and `i--` end a statement, they are not a dangling + or -. */
+    internal fun continuesOnNextLine(lineBefore: String): Boolean {
+        val line = lineBefore.trimEnd()
+        if (line.endsWith("++") || line.endsWith("--")) return false
+        return CONTINUING_ENDS.any { line.endsWith(it) }
     }
 
     private val CONTINUING_ENDS = listOf("?:", "&&", "||", "+", "-", "*", "/", "=", ",", ".", "?.")
@@ -197,7 +203,7 @@ object GuardKit {
                 '\n' -> if (depth == 0) {
                     // A line that ends in an operator continues on the next one.
                     val before = m.substring(m.lastIndexOf('\n', i - 1) + 1, i).trimEnd()
-                    if (CONTINUING_ENDS.any { before.endsWith(it) }) { i++; continue }
+                    if (continuesOnNextLine(before)) { i++; continue }
                     var k = i + 1
                     while (k < m.length && m[k] == ' ') k++
                     val next = m.substring(k, minOf(m.length, k + 3))
