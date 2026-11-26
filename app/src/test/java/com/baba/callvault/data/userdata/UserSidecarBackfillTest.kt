@@ -92,7 +92,7 @@ class UserSidecarBackfillTest {
     fun `starred calls are written first`() = runBlocking {
         val order = mutableListOf<String>()
         val recording = object : SidecarFolderIo by io {
-            override fun write(folder: Uri, name: String, existing: Uri?, text: String): Boolean = io.write(folder, name, existing, text).also { order += name }
+            override fun put(folder: Uri, name: String, existing: Uri?, text: String): Uri? = io.put(folder, name, existing, text).also { order += name }
         }
 
         UserSidecarBackfill.runBatches(context, writer = UserSidecar(context, recording))
@@ -120,8 +120,8 @@ class UserSidecarBackfillTest {
     @Test
     fun `a row that fails is recorded and passed over, and the rest are written`() = runBlocking {
         val failing = object : SidecarFolderIo by io {
-            override fun write(folder: Uri, name: String, existing: Uri?, text: String): Boolean =
-                if (name == jsonOf(tagged)) false else io.write(folder, name, existing, text)
+            override fun put(folder: Uri, name: String, existing: Uri?, text: String): Uri? =
+                if (name == jsonOf(tagged)) null else io.put(folder, name, existing, text)
         }
 
         val report = UserSidecarBackfill.runBatches(context, writer = UserSidecar(context, failing))

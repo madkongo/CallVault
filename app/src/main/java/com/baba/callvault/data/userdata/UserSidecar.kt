@@ -128,6 +128,7 @@ class UserSidecar(
             tags = tdb.tagDao().tagsFor(name),
             rev = ledger.rev,
             updatedMs = now(),
+            origin = UserOrigin.id(context),
             mergedFrom = manifest.map {
                 MergedFrom(
                     name = it.partName,
@@ -178,23 +179,31 @@ class UserSidecar(
     }
 
     /**
-     * Rule 3 at the moment of a write: for a block that is for these bytes, starred, and not the revision this phone last wrote,
-     * the star (and its tags) are taken into the database, unless the user's own unstar is waiting to be written.
+     * Rule 3 at the moment of a write: what ANOTHER writer's block holds (a star, tags) is taken into the database before this phone
+     * writes over it. A block is another writer's by its origin, not by its revision: this install's own block is never adopted
+     * (the database is newer by definition, so a tag removed while Drive was offline stays removed), and another phone's block with
+     * the same revision number still is. A block is adopted once ([RecordingUserSyncEntry.adoptedBlocks]), so what the user removes
+     * here after adopting it does not come back from the same block. The user's own unstar waiting to be written holds back only
+     * the star; tags are still taken.
      */
     private suspend fun adoptFromFiles(tdb: TranscriptDatabase, name: String, ledger: RecordingUserSyncEntry, key: String?, seen: List<Seen>): Boolean {
-        if (ledger.unstarIntent) return false
+        val own = UserOrigin.id(context)
+        val taken = ledger.adoptedBlocks.split(' ').filter { it.isNotEmpty() }
         val theirs = seen.mapNotNull { (it.read as? UserRead.Present)?.block }
-            .filter { it.rev != ledger.sidecarRev && (it.contentKey == null || key == null || it.contentKey == key) }
+            .filter { it.origin != own && (it.contentKey == null || key == null || it.contentKey == key) }
+            .filter { UserOrigin.keyOf(it) !in taken }
         if (theirs.isEmpty()) return false
-        val star = theirs.any { it.starred } && !tdb.favouriteDao().isFavourite(name)
+        val star = !ledger.unstarIntent && theirs.any { it.starred } && !tdb.favouriteDao().isFavourite(name)
         val have = tdb.tagDao().tagsFor(name).toSet()
         val tags = theirs.flatMap { it.tags }.toSet() - have
-        if (!star && tags.isEmpty()) return false
+        val remembered = (taken + theirs.map { UserOrigin.keyOf(it) }).distinct().takeLast(ADOPTED_KEYS_KEPT).joinToString(" ")
         tdb.withTransaction {
             if (star) tdb.favouriteDao().add(name)
             tags.forEach { tdb.tagDao().add(RecordingTagEntry(name, it)) }
-            UserDataStore.bump(tdb, listOf(name))
+            if (star || tags.isNotEmpty()) UserDataStore.bump(tdb, listOf(name))
+            tdb.userSyncDao().setAdoptedBlocks(name, remembered)
         }
+        if (!star && tags.isEmpty()) return false
         AppLogger.i(TAG, "Adopted what a sidecar held before writing over it")
         return true
     }
@@ -208,26 +217,30 @@ class UserSidecar(
             // The file was replaced under this name: the old block describes other bytes and stays, as an orphan found by key.
             if (!read.block.isEmpty && !keepAsOrphan(existing!!, jsonName, read.block.contentKey)) return Step.FAILED
             session.folders[s.folder]?.json?.remove(jsonName)
-            return writeNew(s.folder, jsonName, null, block)
+            return writeNew(s.folder, jsonName, null, block, session = session)
         }
         if (block.isEmpty) {
             if (existing == null) return Step.SKIPPED
             if (UserBlockFormat.isUserOnly(s.text)) {
                 // Ours to delete only when our own unstar says so, or the file is the one this phone wrote last. A user-only file
                 // another phone wrote (a shared Drive folder) stays.
-                val ours = ledger.unstarIntent || (read as? UserRead.Present)?.block?.rev == ledger.sidecarRev
+                val ours = ledger.unstarIntent || (read as? UserRead.Present)?.block?.origin == UserOrigin.id(context)
                 if (!ours) return Step.SKIPPED
                 val gone = io.delete(existing)
                 if (gone) session.folders[s.folder]?.json?.remove(jsonName)
                 return if (gone) Step.WROTE else Step.FAILED
             }
         }
-        return writeNew(s.folder, jsonName, existing, block, s.text)
+        return writeNew(s.folder, jsonName, existing, block, s.text, session)
     }
 
-    private fun writeNew(folder: Uri, jsonName: String, existing: Uri?, block: UserBlock, existingText: String? = null): Step {
+    private fun writeNew(folder: Uri, jsonName: String, existing: Uri?, block: UserBlock, existingText: String? = null, session: Session): Step {
         val text = UserBlockFormat.write(existingText?.takeIf { UserBlockFormat.read(it) !is UserRead.Unreadable }, block)
-        return if (io.write(folder, jsonName, existing, text)) Step.WROTE else Step.FAILED
+        val written = io.put(folder, jsonName, existing, text) ?: return Step.FAILED
+        // A file this run just made is known to the run's listing: a second write of the same call finds it and writes IN it,
+        // instead of asking the provider for the name again and getting "name (1).json" (round 3, N4).
+        session.folders[folder]?.json?.put(jsonName, written)
+        return Step.WROTE
     }
 
     private fun keepAsOrphan(uri: Uri, jsonName: String, key: String): Boolean {
@@ -249,6 +262,7 @@ class UserSidecar(
         private const val TAG = "CV:UserSidecar"
         private const val ORPHAN_KEY_CHARS = 12
         private const val STRIPES = 64
+        private const val ADOPTED_KEYS_KEPT = 8
 
         /** A fixed set of locks chosen by name: bounded memory (no map to trim); two names sharing a stripe only wait for each other. */
         private val stripes = Array(STRIPES) { Mutex() }

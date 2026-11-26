@@ -27,8 +27,14 @@ interface SidecarFolderIo {
     /** The file's text, or null on any IO error. */
     fun read(uri: Uri): String?
 
-    /** Writes [text] into the existing document [existing] (truncating it, no window with no file), or creates [name] in [folder]. */
-    fun write(folder: Uri, name: String, existing: Uri?, text: String): Boolean
+    /**
+     * Writes [text] into the existing document [existing] (truncating it, no window with no file), or creates [name] in [folder].
+     * Answers the document written (the new one when it was created), or null when it failed.
+     */
+    fun put(folder: Uri, name: String, existing: Uri?, text: String): Uri?
+
+    /** [put] for a caller that only needs to know it worked. */
+    fun write(folder: Uri, name: String, existing: Uri?, text: String): Boolean = put(folder, name, existing, text) != null
 
     fun delete(uri: Uri): Boolean
 
@@ -45,14 +51,14 @@ class SafSidecarFolderIo(private val context: Context) : SidecarFolderIo {
         context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
     }.onFailure { AppLogger.w(TAG, "Could not read a sidecar: ${it.javaClass.simpleName}") }.getOrNull()
 
-    override fun write(folder: Uri, name: String, existing: Uri?, text: String): Boolean = runCatching {
+    override fun put(folder: Uri, name: String, existing: Uri?, text: String): Uri? = runCatching {
         val target = existing ?: DocumentFile.fromTreeUri(context, folder)?.createFile(MIME_JSON, name)?.uri
             ?: error("could not create the sidecar")
         // "wt" truncates in place: the file is never missing, and a torn write reads as unreadable (which protects).
         val out = context.contentResolver.openOutputStream(target, "wt") ?: error("could not open the sidecar")
         out.use { it.write(text.toByteArray(Charsets.UTF_8)) }
-        true
-    }.onFailure { AppLogger.w(TAG, "Could not write a sidecar: ${it.javaClass.simpleName}") }.getOrDefault(false)
+        target
+    }.onFailure { AppLogger.w(TAG, "Could not write a sidecar: ${it.javaClass.simpleName}") }.getOrNull()
 
     override fun delete(uri: Uri): Boolean = runCatching {
         val doc = DocumentFile.fromSingleUri(context, uri)

@@ -18,6 +18,7 @@ import com.baba.callvault.data.transcripts.db.RecordingUserSyncEntry
  * 2. No DB knowledge of the name (reinstall, new phone, a renamed file) means the sidecar wins: its star and tags are adopted.
  * 3. Both present, ledger clean, and they disagree: whichever side says starred wins (the only way to clear a star is an
  *    in-app unstar, which writes both sides under rule 1); tags are the union; whichever side lacks something is rewritten.
+ *    A block this install wrote itself (its origin) is never adopted: the database is newer by definition (round 3, N2).
  * 4. A `content_key` that does not match the file's: that sidecar describes other bytes and is ignored for this name.
  *
  * A missing user block, or a sidecar that could not be read, never means "unstarred".
@@ -46,19 +47,25 @@ object ReconcileRules {
     }
 
     /** @param fileKey the content key of the file under this name, when known (its fingerprint), else null. */
-    fun decide(read: UserRead, db: Db, fileKey: String?): Decision {
+    fun decide(read: UserRead, db: Db, fileKey: String?, ownOrigin: String? = null): Decision {
         val ledger = db.ledger
         if (ledger != null && ledger.isDirty && ledger.unstarIntent) return Decision(rewriteSidecar = true)
         val dirty = ledger?.isDirty == true
         return when (read) {
             is UserRead.Unreadable -> if (db.known) Decision(rewriteSidecar = true) else Decision()
             UserRead.NoInfo -> if (db.known && (db.starred || db.tags.isNotEmpty() || ledger != null)) Decision(rewriteSidecar = true) else Decision()
-            is UserRead.Present -> decidePresent(read.block, db, fileKey).let { if (dirty && !it.ignored) it.copy(rewriteSidecar = true) else it }
+            is UserRead.Present -> decidePresent(read.block, db, fileKey, ownOrigin).let { if (dirty && !it.ignored) it.copy(rewriteSidecar = true) else it }
         }
     }
 
-    private fun decidePresent(block: UserBlock, db: Db, fileKey: String?): Decision {
+    private fun decidePresent(block: UserBlock, db: Db, fileKey: String?, ownOrigin: String?): Decision {
         if (block.contentKey != null && fileKey != null && block.contentKey != fileKey) return Decision(ignored = true)
+        // A block this install wrote says what the database said then; the database knows better now (a tag removed while a
+        // folder could not be written must not come back). It is rewritten when it differs.
+        if (db.known && ownOrigin != null && block.origin == ownOrigin) {
+            val differs = block.starred != db.starred || block.tags.toSet() != db.tags
+            return if (differs) Decision(rewriteSidecar = true) else Decision()
+        }
         if (!db.known) {
             if (block.isEmpty) return Decision()
             return Decision(adoptStar = block.starred, adoptTags = block.tags.toSet(), adoptedRev = block.rev)

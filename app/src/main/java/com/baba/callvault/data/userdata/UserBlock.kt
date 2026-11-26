@@ -37,6 +37,8 @@ data class UserBlock(
     val rev: Long,
     val updatedMs: Long,
     val mergedFrom: List<MergedFrom> = emptyList(),
+    /** Which install wrote this block ([UserOrigin]); null for a file from before origins or a BCR-made one. Compared, never shown. */
+    val origin: String? = null,
 ) {
     /** True when there is nothing in this block worth a file of its own. */
     val isEmpty: Boolean get() = !starred && tags.isEmpty() && mergedFrom.isEmpty()
@@ -91,6 +93,7 @@ object UserBlockFormat {
                     tags = user.optJSONArray("tags")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } } } ?: emptyList(),
                     rev = user.optLong("rev", 0L),
                     updatedMs = user.optLong("updated_unix_ms", 0L),
+                    origin = if (user.isNull("origin")) null else user.optString("origin", "").takeIf { it.isNotEmpty() },
                     mergedFrom = user.optJSONArray("merged_from")?.let { a ->
                         (0 until a.length()).mapNotNull { i ->
                             val o = a.optJSONObject(i) ?: return@mapNotNull null
@@ -132,6 +135,7 @@ object UserBlockFormat {
         put("tags", JSONArray(b.tags))
         put("rev", b.rev)
         put("updated_unix_ms", b.updatedMs)
+        b.origin?.let { put("origin", it) }
         if (b.mergedFrom.isNotEmpty()) {
             put(
                 "merged_from",

@@ -36,6 +36,12 @@ data class RecordingUserSyncEntry(
     @ColumnInfo(defaultValue = "0") val unstarIntent: Boolean = false,
     /** The sidecar beside this call has not been compared with the database yet: the persisted reconcile queue. */
     @ColumnInfo(defaultValue = "0") val needsReconcile: Boolean = false,
+    /**
+     * Other writers' blocks already taken into the database, as `origin:rev:time` keys separated by spaces (the newest few). A
+     * block listed here is never adopted again, so a tag removed here stays removed while another phone's older block is still on
+     * a Drive this phone cannot write yet (round 3, N2).
+     */
+    @ColumnInfo(defaultValue = "''") val adoptedBlocks: String = "",
 ) {
     val isDirty: Boolean get() = sidecarRev < rev
 }
@@ -79,6 +85,9 @@ interface RecordingUserSyncDao {
             "unstarIntent = CASE WHEN rev <= :rev THEN 0 ELSE unstarIntent END WHERE displayName = :displayName AND sidecarRev < :rev"
     )
     suspend fun markWritten(displayName: String, rev: Long)
+
+    @Query("UPDATE recording_user_sync SET adoptedBlocks = :keys WHERE displayName = :displayName")
+    suspend fun setAdoptedBlocks(displayName: String, keys: String)
 
     @Query("UPDATE recording_user_sync SET unstarIntent = :intent WHERE displayName = :displayName")
     suspend fun setUnstarIntent(displayName: String, intent: Boolean)

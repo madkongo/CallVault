@@ -16,6 +16,10 @@ class FakeSidecarFolderIo : SidecarFolderIo {
     /** folder uri text -> (name -> text). A null text is a file that cannot be read. */
     val folders = linkedMapOf<String, LinkedHashMap<String, String?>>()
     var failList = false
+    /** Folders (uri text) that cannot be listed: an offline Drive. */
+    val failFolders = mutableSetOf<String>()
+    /** Folders (uri text) whose writes fail. */
+    val failWriteFolders = mutableSetOf<String>()
     var failWrite = false
     var failRename = false
     var failDelete = false
@@ -43,7 +47,7 @@ class FakeSidecarFolderIo : SidecarFolderIo {
 
     override fun list(folder: Uri): DriveCopyProtocol.Listing? {
         listCalls++
-        if (failList) return null
+        if (failList || folder.toString() in failFolders) return null
         val files = folders.getOrPut(folder.toString()) { linkedMapOf() }
         return DriveCopyProtocol.Listing(files.keys.toList(), files.keys.map { uriOf(folder.toString(), it) }, files.values.map { (it?.length ?: 0).toLong() }, files.keys.map { stamps["$folder|$it"] ?: 1L })
     }
@@ -54,12 +58,14 @@ class FakeSidecarFolderIo : SidecarFolderIo {
         return folders[folder]?.get(name)
     }
 
-    override fun write(folder: Uri, name: String, existing: Uri?, text: String): Boolean {
-        if (failWrite) return false
-        val target = existing?.let { split(it).second } ?: name
+    override fun put(folder: Uri, name: String, existing: Uri?, text: String): Uri? {
+        if (failWrite || folder.toString() in failWriteFolders) return null
+        val files0 = folders.getOrPut(folder.toString()) { linkedMapOf() }
+        // A real provider asked to create a name that exists makes "name (1).json": the fake does the same.
+        val target = existing?.let { split(it).second } ?: if (name in files0) name.substringBeforeLast('.') + " (1)." + name.substringAfterLast('.') else name
         folders.getOrPut(folder.toString()) { linkedMapOf() }[target] = text
         stamps["$folder|$target"] = ++clock
-        return true
+        return uriOf(folder.toString(), target)
     }
 
     override fun delete(uri: Uri): Boolean {

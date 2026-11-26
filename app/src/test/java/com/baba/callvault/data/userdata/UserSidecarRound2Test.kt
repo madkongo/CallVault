@@ -155,7 +155,7 @@ class UserSidecarRound2Test {
         failing.forEach { x -> tdb.userSyncDao().bump(x, 1L) }
         tdb.userSyncDao().bump(good, 9L)
         val flaky = object : SidecarFolderIo by io {
-            override fun write(folder: Uri, name: String, existing: Uri?, text: String) = if (name.startsWith("fail-")) false else io.write(folder, name, existing, text)
+            override fun put(folder: Uri, name: String, existing: Uri?, text: String): Uri? = if (name.startsWith("fail-")) null else io.put(folder, name, existing, text)
         }
         UserSidecar.ioFactory = { flaky }
 

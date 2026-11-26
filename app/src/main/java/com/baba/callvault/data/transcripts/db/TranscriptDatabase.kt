@@ -51,7 +51,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RecordingLabelEntry::class,
         RecordingUserSyncEntry::class
     ],
-    version = 11,
+    version = 12,
     exportSchema = true
 )
 @TypeConverters(TranscriptStateConverter::class)
@@ -330,13 +330,25 @@ abstract class TranscriptDatabase : RoomDatabase() {
         }
 
         /**
+         * v11 → v12 (BabApps #431 round 3): the other writers' blocks already adopted, on the ledger. An additive column with a
+         * default; no existing row changes meaning. NO DOWNGRADE below v12 exists (see RollbackFloorTest).
+         */
+        internal val MIGRATION_11_12_SQL = listOf(
+            "ALTER TABLE `recording_user_sync` ADD COLUMN `adoptedBlocks` TEXT NOT NULL DEFAULT ''"
+        )
+
+        private val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_11_12_SQL.forEach(db::execSQL)
+        }
+
+        /**
          * Every migration, in one place, used by both [get] and the migration test.
          *
          * One list rather than two so a migration that is written but never registered cannot
          * happen — that mistake would look exactly like a correct build until an upgrading user
          * opened the app, and this database has no destructive fallback to catch them.
          */
-        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
 
         @Volatile
         private var INSTANCE: TranscriptDatabase? = null
