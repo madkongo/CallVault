@@ -562,7 +562,7 @@
     <string name="settings_theme_mode">Modalità tema</string>
     <string name="settings_start_page">Pagina iniziale</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444 round 2), needs a native-speaker check -->
-    <string name="settings_start_page_hub">Centro (home)</string>
+    <string name="settings_start_page_hub">Centro (pagina iniziale)</string>
     <string name="settings_theme_mode_dark">Scuro</string>
     <string name="settings_theme_mode_light">Chiaro</string>
     <string name="settings_theme_mode_system">Predefinita di sistema</string>
