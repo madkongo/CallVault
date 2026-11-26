@@ -665,4 +665,48 @@ class WdAttributionWiringTest {
         handle(s); settle(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)
     }
+
+    private fun ourOnSeenAt(s: DaemonKeepAliveService, msAgo: Long?) {
+        ledger.recordChange(1, WdActor.OURS, "our own on")
+        AdbShell.markOwnWirelessDebuggingWrite(1)
+        if (msAgo != null) lastOnAt(s, android.os.SystemClock.elapsedRealtime() - msAgo)
+    }
+
+    @Test
+    fun `our on was seen and the user switched it off 5 s later with no recorder, it is asked about and never re-enabled`() {
+        RecorderConnection.forceClear("no recorder yet: WD is the only transport")
+        AdbSettingsFault.set(app, false)
+        val s = service()
+        ourOnSeenAt(s, msAgo = 5_000)
+        handle(s); settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertTrue(AppPreferences(app).wasWirelessDebuggingTurnedOffByUser())
+        assertEquals(WdActor.UNKNOWN, ledger.lastChange?.by)
+        shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+        assertFalse("CallVault does not switch it on", AdbShell.enableWirelessDebugging(app))
+        assertEquals(0, Settings.Global.getInt(cr, "adb_wifi_enabled"))
+    }
+
+    @Test
+    fun `an off inside the revert window after our on that was seen is still Android's refusal`() {
+        RecorderConnection.forceClear("no recorder")
+        AdbSettingsFault.set(app, false)
+        val s = service()
+        ourOnSeenAt(s, msAgo = 1_000)
+        handle(s)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        assertEquals(WdActor.ANDROID, ledger.lastChange?.by)
+    }
+
+    @Test
+    fun `an off after our on that the observer never saw is Android's refusal`() {
+        RecorderConnection.forceClear("no recorder")
+        AdbSettingsFault.set(app, false)
+        val s = service() // the observer has seen nothing yet
+        ledger.recordChange(1, WdActor.OURS, "our own on")
+        AdbShell.markOwnWirelessDebuggingWrite(1)
+        handle(s)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        assertEquals(WdActor.ANDROID, ledger.lastChange?.by)
+    }
 }

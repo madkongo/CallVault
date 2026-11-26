@@ -156,7 +156,10 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                 value = 0,
                 // While our own join toggle is in flight an off is ours, however late the shell read delivered it.
                 weJustSetIt = weTurnedItOff,
-                weJustTurnedItOn = AdbShell.didWeJustSetWirelessDebugging(enabled = true),
+                // Android's refusal only when the observer never saw our ON (it came and went before it was read) or the off is inside the revert window after it. An ON the
+                // observer saw, and then an off seconds later, is the user's to explain, not a refusal.
+                weJustTurnedItOn = AdbShell.didWeJustSetWirelessDebugging(enabled = true) &&
+                    (previouslySeenOn != true || (msSinceLastOn != null && msSinceLastOn in 0 until WirelessDebuggingOffCause.ANDROID_REVERT_WINDOW_MS)),
                 wifi = WifiState.of(applicationContext),
                 wifiJustLost = wifiLostRecently(),
                 // Our own logged restart command within the tight window, not just "an adbd restart some time ago" (the record is in-process; a process death asks).
