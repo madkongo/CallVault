@@ -13,13 +13,19 @@ import android.media.MediaFormat
 import java.io.File
 
 /**
- * "Playable" for the app-call publish gate (BabApps #432 round 2, B1-1; brief correction 1): MediaExtractor opens the file and
- * finds at least one track with a duration above zero. Together with a FINALISED finish line (mux=ok) it is the only file the
+ * "Playable" for the app-call publish gate and the cut-off rescue (BabApps #432 rounds 2-3): MediaExtractor opens the file, finds at
+ * least one track, and either a duration above zero or a first sample that reads (some containers report no duration). Together with a FINALISED finish line (mux=ok) it is the only file the
  * coordinator publishes and then deletes from staging. Never throws; anything it cannot read is not playable.
  */
 object PlayableFile {
+    private const val FIRST_SAMPLE_BUFFER = 256 * 1024
+
     /** Test hook. */
     @Volatile internal var checkForTest: ((File) -> Boolean)? = null
+
+    /** Pure: at least one track, and a duration above zero or a first sample that reads (round 3: some containers report no duration). */
+    fun decide(trackCount: Int, durationUs: Long?, firstSampleBytes: Int): Boolean =
+        trackCount >= 1 && ((durationUs ?: 0L) > 0L || firstSampleBytes > 0)
 
     fun check(file: File): Boolean {
         checkForTest?.let { return it(file) }
@@ -27,10 +33,16 @@ object PlayableFile {
             val ex = MediaExtractor()
             try {
                 ex.setDataSource(file.path)
-                ex.trackCount >= 1 && (0 until ex.trackCount).any { i ->
-                    val f = ex.getTrackFormat(i)
-                    f.containsKey(MediaFormat.KEY_DURATION) && f.getLong(MediaFormat.KEY_DURATION) > 0L
+                val tracks = ex.trackCount
+                if (tracks < 1) return@runCatching false
+                val f = ex.getTrackFormat(0)
+                val duration = if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) else null
+                // The track is selected before its first sample is read.
+                val sample = if ((duration ?: 0L) > 0L) -1 else {
+                    ex.selectTrack(0)
+                    ex.readSampleData(java.nio.ByteBuffer.allocate(FIRST_SAMPLE_BUFFER), 0)
                 }
+                decide(tracks, duration, sample)
             } finally {
                 runCatching { ex.release() }
             }
