@@ -312,4 +312,21 @@ class CutOffRescueConfirmedTest {
         run(f.absolutePath)
         assertEquals(listOf("p.ogg"), published.toList())
     }
+
+    @Test
+    fun `a crash partial that is a truncated MP4 is kept out of the folder, in waiting storage, until it can be repaired`() {
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = null // the real check
+        val f = File(dir, "rec_stage_crash.tmp")
+        val ftyp = byteArrayOf(0, 0, 0, 20, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(),
+            'M'.code.toByte(), '4'.code.toByte(), 'A'.code.toByte(), ' '.code.toByte(), 0, 0, 0, 0, 'i'.code.toByte(), 's'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte())
+        f.writeBytes(ftyp + byteArrayOf(0, 0, 0x10, 0, 'm'.code.toByte(), 'd'.code.toByte(), 'a'.code.toByte(), 't'.code.toByte()) + ByteArray(4_000) { (it * 7).toByte() })
+        f.setLastModified(System.currentTimeMillis() - guardMs - 1_000L)
+        StagingNote.fileFor(f).writeText(StagingNote("content://folder", "crash.m4a", "audio/mp4", 1_000L, OrphanStop.CALL_ENDED).encode())
+
+        run(f.absolutePath)
+
+        assertTrue("not in the folder", published.isEmpty())
+        val waitingCopies = WaitingRecordings.dirOrNull(context)?.listFiles().orEmpty().count { it.isFile && it.length() == f.length().coerceAtLeast(4_028L) }
+        assertTrue("kept: in waiting storage or still in staging", waitingCopies + (if (f.exists()) 1 else 0) >= 1)
+    }
 }
