@@ -217,13 +217,8 @@ fun ContactSelectionContent(
                 Row(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(
-                        onClick = onDismiss,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.error,
-                            contentColor = MaterialTheme.colorScheme.onError
-                        )
-                    ) {
+                    // Cancel is the plain, safe choice, as in ConfirmDialog (N2-140).
+                    TextButton(onClick = onDismiss) {
                         Text(stringResource(R.string.general_cancel))
                     }
                     Spacer(modifier = Modifier.width(8.dp))
