@@ -86,7 +86,8 @@ internal class VoipStartEffects(
         cache.put(run.episode, read)
         if (purpose == StartSkipFlow.Purpose.R1) {
             readStartedAt = t0
-            noteReadability(read)
+            // Once per app call: a recorder-reconnect start of the same call does not count it again.
+            if (call.trigger == TRIGGER_START) noteReadability(read)
         }
         val decision = if (read.isSkipCandidate) "SKIP_CANDIDATE(${read.skipCandidate})" else "RECORD"
         val stage = when (purpose) {
@@ -124,6 +125,11 @@ internal class VoipStartEffects(
         notedSkip?.let { (pkg, at) -> SkippedAppCalls.retract(context, pkg, at) }
         notedSkip = null
         act(run, read, 0L, TRIGGER_REVERSED)
+    }
+
+    override fun endedUndecided(run: VoipStartRun) {
+        CallEndLog.record(context, "app call identity #${run.episode}: the call ended before its ${if (call.ask) "prompt" else "start"} was decided; nothing was captured")
+        CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.ENDED_BEFORE_START, null, null))
     }
 
     /** Record now, or for "Ask me" post the prompt (named only after CONFIRMED or the capture owner). */

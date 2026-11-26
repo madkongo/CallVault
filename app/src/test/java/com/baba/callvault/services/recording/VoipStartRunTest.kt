@@ -58,6 +58,7 @@ class VoipStartRunTest {
             events += "skip $pkg $trigger"
         }
         override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) { events += "reverse ${read.identity.label?.pkg}" }
+        override fun endedUndecided(run: VoipStartRun) { events += "ended undecided" }
     }
 
     @Test fun `the #450 shape records at once, attributed to Devyce, although Teams is switched off`() {
@@ -116,5 +117,24 @@ class VoipStartRunTest {
         val q = Queue().apply { running = false }
         val run = VoipStartRun(1, q, Effects(ArrayDeque())) { clock }
         assertFalse(run.begin())
+    }
+
+    @Test fun `a call that ends while its skip is being confirmed gets one outcome, and nothing else runs`() {
+        val q = Queue()
+        val fx = Effects(ArrayDeque(listOf(verdict(teamsCall), verdict(teamsCall))))
+        val run = VoipStartRun(1, q, fx) { clock }
+        run.begin(); q.drain()
+        run.end(); run.end()
+        q.drain(); q.fireDelayed()
+        assertEquals(listOf("read R1", "ended undecided"), fx.events)
+    }
+
+    @Test fun `a call that ends after its start was decided gets no extra outcome from the run`() {
+        val q = Queue()
+        val fx = Effects(ArrayDeque(listOf(verdict(devyceUnderTeamsMode))))
+        val run = VoipStartRun(1, q, fx) { clock }
+        run.begin(); q.drain()
+        run.end(); q.drain()
+        assertEquals(listOf("read R1", "proceed DISAGREE io.devyce.client null"), fx.events)
     }
 }

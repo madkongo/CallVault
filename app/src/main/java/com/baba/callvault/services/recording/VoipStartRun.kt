@@ -45,6 +45,9 @@ internal class VoipStartRun(
 
         /** The skip-watch saw the skip was wrong: record (or prompt) from now. */
         fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict)
+
+        /** The call ended before its start was decided (a read or the skip confirmation still running): one outcome line. */
+        fun endedUndecided(run: VoipStartRun)
     }
 
     private val flow = StartSkipFlow<CallAppIdentity.Verdict>(now)
@@ -69,12 +72,22 @@ internal class VoipStartRun(
         if (!scheduler.post(change)) changeQueued.set(false)
     }
 
-    /** Any thread: the episode is over. Queued steps are dropped; a step already running finds [ended] and stops. */
+    /**
+     * Any thread: the episode is over. Queued steps are dropped; a step already running finds [ended] and stops. A call that
+     * ended before its start was decided (a read or the skip confirmation still running) gets one outcome line, written on
+     * the worker, where the flow's state lives.
+     */
     fun end() {
+        if (ended) return
         ended = true
         scheduler.remove(timer)
         scheduler.remove(heartbeat)
         scheduler.remove(change)
+        scheduler.post { if (flow.phase in UNDECIDED) effects.endedUndecided(this) }
+    }
+
+    private companion object {
+        val UNDECIDED = setOf(StartSkipFlow.Phase.IDLE, StartSkipFlow.Phase.READING_R1, StartSkipFlow.Phase.CONFIRMING, StartSkipFlow.Phase.READING_R2)
     }
 
     private fun exec(steps: List<Step<CallAppIdentity.Verdict>>) {
