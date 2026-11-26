@@ -111,17 +111,19 @@ object UsbDebuggingEvents {
     private val stamp = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     private val lock = Any()
 
-    fun record(context: Context, line: String) = synchronized(lock) {
-        runCatching {
-            val file = File(context.filesDir, FILE_NAME)
-            // Every always-on line is cleaned in this one place (G-4): numbers, names in file names, LAN addresses, content:// addresses.
-            file.appendText("${stamp.format(Date())} ${AlwaysOnRedactor.clean(line)}\n")
-            if (file.length() > MAX_BYTES) {
-                val text = file.readText()
-                file.writeText(text.substring(text.length / 2).substringAfter('\n'))
+    fun record(context: Context, line: String) {
+        // Cleaned once, here, and before the lock is taken: the pattern work must not run while other writers wait.
+        val safe = AlwaysOnRedactor.clean(line)
+        synchronized(lock) {
+            runCatching {
+                val file = File(context.filesDir, FILE_NAME)
+                file.appendText("${stamp.format(Date())} $safe\n")
+                if (file.length() > MAX_BYTES) {
+                    val text = file.readText()
+                    file.writeText(text.substring(text.length / 2).substringAfter('\n'))
+                }
             }
         }
-        Unit
     }
 
     fun readForReport(context: Context): String? = runCatching {

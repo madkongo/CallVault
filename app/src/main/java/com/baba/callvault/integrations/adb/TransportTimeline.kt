@@ -13,7 +13,6 @@ import android.app.KeyguardManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.os.PowerManager
-import com.baba.callvault.system.diagnostics.AlwaysOnRedactor
 
 /**
  * An always-on timeline of what the recorder depends on, one line per change — written whether or not debug logging
@@ -87,7 +86,7 @@ object TransportTimeline {
     )
 
     /** A one-off event: a death, a relaunch and its outcome, a decision not to try. */
-    fun event(context: Context, text: String) = UsbDebuggingEvents.record(context, "event: ${AlwaysOnRedactor.clean(text)}")
+    fun event(context: Context, text: String) = UsbDebuggingEvents.record(context, "event: $text")
 
     /**
      * What decides whether a new line is written. The screen is left out (review R51): each lock or unlock used to add

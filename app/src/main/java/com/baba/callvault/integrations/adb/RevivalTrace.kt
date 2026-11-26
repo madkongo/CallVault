@@ -28,8 +28,11 @@ object TraceText {
     /** Placeholder for a LAN address in an always-on line (these lines end up in reports people attach to public issues). */
     const val LAN_PLACEHOLDER = "<lan-ip>"
 
-    private val IPV4 = Regex("(?<![0-9A-Za-z.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![0-9A-Za-z])")
-    private val IPV6 = Regex("(?<![0-9A-Za-z:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![0-9A-Za-z:])")
+    // Every octet 0..255; not glued to a letter, digit, "_" or "." in front, and not followed by "(" or "-<letter>": a build or
+    // version string is not an address ("rom=CPH2581_16.0.9.400(EX01)", "BVL-N49 8.0.0.168(...)", "2.5.2.0-a17").
+    private const val OCTET = "(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])"
+    private val IPV4 = Regex("(?<![0-9A-Za-z_.])(?:$OCTET\\.){3}$OCTET(?![0-9A-Za-z]|\\(|-[A-Za-z]|\\.[0-9])")
+    private val IPV6 = Regex("(?<![0-9A-Za-z:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%[0-9A-Za-z_.-]+)?(?![0-9A-Za-z:])")
 
     /**
      * Replaces IPv4 and IPv6 literals with [LAN_PLACEHOLDER]; loopback (127.0.0.1, ::1) is kept because "loopback or

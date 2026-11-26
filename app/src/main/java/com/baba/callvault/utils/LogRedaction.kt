@@ -83,8 +83,8 @@ object LogRedaction {
      * Deliberately short: `number`, `phone`, `from`, `to`, `id` are not here, and an unknown key still redacts.
      */
     private const val MEASUREMENT_KEYS =
-        "(?:(?:(?<![A-Za-z0-9])|(?<=_))(?i:ms|millis|bytes|size|elapsed|pid|uid|version|length|duration|delay|timeout|count|frames|samples)" +
-            "|(?<=[a-z0-9])(?:Ms|Millis|Bytes|Size|Elapsed|Pid|Uid|Version|Length|Duration|Delay|Timeout|Count|Frames|Samples))"
+        "(?:(?:(?<![A-Za-z0-9])|(?<=_))(?i:ms|millis|bytes|size|elapsed|pid|ppid|uid|version|length|duration|delay|timeout|count|frames|samples|uptime|tail0|gap0)" +
+            "|(?<=[a-z0-9])(?:Ms|Millis|Bytes|Size|Elapsed|Pid|Ppid|Uid|Version|Length|Duration|Delay|Timeout|Count|Frames|Samples|Uptime|At))"
 
     private val PHONE_REGEX = Regex(
         "(?<!\\d)" +                      // Negative Lookbehind: Don't start in the middle of another number
