@@ -28,7 +28,7 @@ class UnstarGuardTest {
         "data/transcripts/db/RecordingFavouriteEntry.kt" to "defines the DAO and its one DELETE",
         "data/transcripts/db/RecordingRekeyDao.kt" to "renames a star when a recording is renamed (UPDATE/SELECT, no delete)",
         "data/transcripts/db/TranscriptDatabase.kt" to "declares the DAO and creates the table",
-        "data/merge/MergeMetadata.kt" to "dissolving a merge removes the merge output's star, not a user unstar",
+        "data/userdata/UserDataCarrier.kt" to "moves, never drops: a star leaves a call only after every target holds it (proven by UserDataCarrierTest)",
         "data/transcripts/TranscriptCascade.kt" to "the recording itself was deleted, so its star goes with it",
         "services/recording/aftercall/AfterCallEngagement.kt" to "read only (isFavourite)",
         "data/transcripts/db/RecordingUserSyncEntry.kt" to "the sidecar ledger's backfill reads the star table to seed its rows (INSERT ... SELECT, never a delete)",

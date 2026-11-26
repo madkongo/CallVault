@@ -68,6 +68,22 @@ class CascadeReasonGuardTest {
         assertEquals("These calls cascade without a literal CascadeReason: $bad", emptyList<String>(), bad)
     }
 
+    @Test fun `a merge or drive repair cascades only after a carry or a park`() {
+        val bad = mutableListOf<String>()
+        for ((r, f) in files()) {
+            val path = f.relativeTo(r).path
+            if (!(path.startsWith("data/merge/") || path == "data/recordings/DriveCatalogRepair.kt")) continue
+            val src = stripped(f.readText())
+            val first = cascadingCall.findAll(src).firstOrNull { m ->
+                // reason = null forgets the row and keeps the data
+                !Regex("""reason\s*=\s*null""").containsMatchIn(argsOf(src, m))
+            } ?: continue
+            val before = src.substring(0, first.range.first)
+            if (!Regex("""UserDataCarrier\s*\.\s*carry\s*\(|ForgottenRecordings\s*\.\s*park\s*\(""").containsMatchIn(before)) bad += path
+        }
+        assertEquals("Cascading with no carry or park before it: $bad", emptyList<String>(), bad)
+    }
+
     @Test fun `the checker rejects a call with no reason and accepts the literal forms`() {
         val call = { text: String -> cascadingCall.find(text)!!.let { hasLiteralReason(argsOf(text, it)) } }
         assertEquals(false, call("RecordingCatalog.removeName(context, name)"))

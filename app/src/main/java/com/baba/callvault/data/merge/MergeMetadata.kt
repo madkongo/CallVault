@@ -11,11 +11,12 @@ package com.baba.callvault.data.merge
 import android.content.Context
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.transcripts.db.RecordingFlagEntry
-import com.baba.callvault.data.transcripts.db.RecordingNoteEntry
-import com.baba.callvault.data.transcripts.db.RecordingTagEntry
 import com.baba.callvault.data.transcripts.db.SpeakerTurnsEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
+import com.baba.callvault.data.userdata.CarryPlan
+import com.baba.callvault.data.userdata.CarrySide
+import com.baba.callvault.data.userdata.UserDataCarrier
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -87,35 +88,22 @@ object MergeMetadata {
             db.flagDao().upsertAll(marks.distinct().sorted().map { RecordingFlagEntry(mergedName, it) })
         }
 
-        // --- tags: the union, since every part's labels describe the same conversation ----------
-        parts.flatMap { db.tagDao().tagsFor(it.partName) }.distinct().forEach { tag ->
-            db.tagDao().add(RecordingTagEntry(mergedName, tag))
-        }
-
-        // --- star: if any part was worth keeping, so is the whole call -------------------------
-        if (parts.any { db.favouriteDao().isFavourite(it.partName) }) {
-            db.favouriteDao().add(mergedName)
-        }
-
-        // --- note: joined, labelled, in playback order -----------------------------------------
-        val notes = parts.mapNotNull { part ->
-            db.noteDao().note(part.partName)?.text?.takeIf { it.isNotBlank() }
-        }
-        if (notes.isNotEmpty()) {
-            db.noteDao().upsertNote(
-                RecordingNoteEntry(mergedName, notes.joinToString("\n\n"), System.currentTimeMillis())
-            )
-        }
+        // --- star, tags and note: carried (never lost), through the one step every owner change of user data goes through ---
+        // The star if any part was worth keeping, the union of the tags (every part's labels describe the same
+        // conversation), the notes joined in playback order.
+        val carried = UserDataCarrier.carry(
+            context,
+            from = parts.map { CarrySide(it.partName, it.startTimeUs / 1000, it.durationUs / 1000) },
+            to = listOf(CarrySide(mergedName)),
+            plan = CarryPlan.MERGE,
+        )
+        if (!carried) AppLogger.w(TAG, "The star, tags and note of the parts were not carried onto the merged call")
 
         carrySpeakerTurns(context, mergedName, parts)
 
         // Deliberately NOT carried: the summary, which described half a conversation and would be
         // worse than none; and the waveform, which is a cache the playback screen redraws anyway.
-        AppLogger.i(
-            TAG,
-            "Merged metadata onto $mergedName: ${segments.size} segments, ${marks.size} marks, " +
-                "${notes.size} note(s)"
-        )
+        AppLogger.i(TAG, "Merged metadata onto $mergedName: ${segments.size} segments, ${marks.size} marks")
     }
 
     /**
@@ -169,8 +157,9 @@ object MergeMetadata {
         val db = TranscriptDatabase.get(context)
         db.transcriptDao().deleteFor(mergedName)
         db.flagDao().deleteFor(mergedName)
+        // The merged call's star, tags and note were moved to the parts by the carrier before this runs
+        // (MergeService.unMerge); what is left here is what the merge itself made.
         db.tagDao().deleteFor(mergedName)
-        db.favouriteDao().deleteFor(mergedName)
         db.noteDao().deleteNote(mergedName)
         db.noteDao().deleteWaveform(mergedName)
         db.speakerTurnsDao().deleteFor(mergedName)

@@ -164,7 +164,13 @@ class MergeMetadataTest {
         MergeMetadata.onMerge(context, merged, parts)
         assertNotNull(db().transcriptDao().findTranscript(merged))
 
-        // Act
+        // Act — un-merge's two steps: the merged call's star, tags and note are carried to the parts, then what the merge made goes
+        com.baba.callvault.data.userdata.UserDataCarrier.carry(
+            context,
+            from = listOf(com.baba.callvault.data.userdata.CarrySide(merged)),
+            to = parts.map { com.baba.callvault.data.userdata.CarrySide(it.partName, it.startTimeUs / 1000, it.durationUs / 1000) },
+            plan = com.baba.callvault.data.userdata.CarryPlan.UNMERGE,
+        )
         MergeMetadata.onUnMerge(context, merged)
 
         // Assert — the merged rows are gone
