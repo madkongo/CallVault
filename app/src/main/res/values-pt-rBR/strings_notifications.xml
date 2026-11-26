@@ -48,6 +48,8 @@
     <string name="home_status_mic_off_suggestion">O acesso ao microfone está desativado nas configurações rápidas, então o microfone está desligado para os apps e o CallVault não consegue gravar sua voz. Ative-o novamente.</string>
     <string name="notif_readiness_needs_wifi_restart_text">O gravador parou e precisa de Wi-Fi para iniciar de novo. Ative “Continuar gravando sem Wi-Fi” enquanto estiver no Wi-Fi para evitar isso.</string>
     <string name="notif_readiness_wd_off_by_user_text">Você desativou a depuração por Wi-Fi, e o CallVault não tem outro jeito de reiniciar o gravador. Ative-a de novo ou ative a depuração USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">A depuração sem fio foi desativada e o CallVault não conseguiu saber por quem, então não mexeu nela. Se não foi você, ative-a novamente; se foi, responda à notificação.</string>
     <string name="notif_readiness_offline_paused_text">A gravação sem Wi-Fi está pausada: ela precisa da depuração USB. Chamadas no Wi-Fi continuam sendo gravadas.</string>
     <string name="notif_action_turn_wd_on">Ativar a depuração por Wi-Fi</string>
     <string name="notif_action_turn_usb_on">Ativar a depuração USB</string>

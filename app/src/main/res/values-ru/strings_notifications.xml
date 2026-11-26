@@ -48,6 +48,8 @@
     <string name="home_status_mic_off_suggestion">Доступ к микрофону отключён в быстрых настройках, поэтому микрофон выключен для приложений, и CallVault не может записать ваш голос. Включите его снова.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Рекордер остановился, и для перезапуска нужен Wi-Fi. Чтобы этого избежать, включите «Записывать без Wi-Fi», пока вы подключены к Wi-Fi.</string>
     <string name="notif_readiness_wd_off_by_user_text">Вы выключили отладку по Wi-Fi, и у CallVault нет другого способа перезапустить рекордер. Включите её снова или включите отладку по USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Отладка по Wi-Fi была выключена, и CallVault не смог определить, кем, поэтому не стал ничего менять. Если это были не вы, включите её снова; если вы — ответьте на уведомление.</string>
     <string name="notif_readiness_offline_paused_text">Запись без Wi-Fi приостановлена: для неё нужна отладка по USB. Звонки через Wi-Fi по-прежнему записываются.</string>
     <string name="notif_action_turn_wd_on">Включить отладку по Wi-Fi</string>
     <string name="notif_action_turn_usb_on">Включить отладку по USB</string>

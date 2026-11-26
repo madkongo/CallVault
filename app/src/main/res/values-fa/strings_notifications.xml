@@ -48,6 +48,8 @@
     <string name="home_status_mic_off_suggestion">دسترسی به میکروفون در تنظیمات سریع خاموش است، بنابراین میکروفون برای برنامه‌ها خاموش شده است و CallVault نمی‌تواند صدای شما را ضبط کند. آن را دوباره روشن کنید.</string>
     <string name="notif_readiness_needs_wifi_restart_text">ضبط‌کننده متوقف شد و برای راه‌اندازی دوباره به Wi-Fi نیاز دارد. روشن کردن «ادامه ضبط بدون Wi-Fi» در زمان اتصال به Wi-Fi از این مشکل جلوگیری می‌کند.</string>
     <string name="notif_readiness_wd_off_by_user_text">شما اشکال‌زدایی بی‌سیم را خاموش کرده‌اید و راه دیگری برای راه‌اندازی مجدد ضبط‌کننده توسط CallVault وجود ندارد. آن را دوباره روشن کنید یا اشکال‌زدایی USB را روشن کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">اشکال‌زدایی بی‌سیم خاموش شد و CallVault نتوانست تشخیص دهد چه کسی این کار را کرده است، بنابراین آن را دست‌نخورده گذاشت. اگر شما نبودید، دوباره روشنش کنید؛ اگر شما بودید، به اعلان پاسخ دهید.</string>
     <string name="notif_readiness_offline_paused_text">ضبط بدون Wi-Fi متوقف شده است: به اشکال‌زدایی USB نیاز دارد. تماس‌ها در حالت اتصال به Wi-Fi همچنان ضبط می‌شوند.</string>
     <string name="notif_action_turn_wd_on">روشن کردن اشکال‌زدایی بی‌سیم</string>
     <string name="notif_action_turn_usb_on">روشن کردن اشکال‌زدایی USB</string>

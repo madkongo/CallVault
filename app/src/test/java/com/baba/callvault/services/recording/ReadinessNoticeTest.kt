@@ -290,4 +290,16 @@ class ReadinessNoticeTest {
         assertEquals(ReadinessNotice.NEEDS_WIFI, of(ready = false, micOff = true, usbOn = false, wifi = WifiState.NOT_CONNECTED))
         assertEquals(ReadinessNotice.READY, of(ready = true, micOff = false))
     }
+
+    @Test
+    fun `while nobody knows who switched it off the words ask, they do not say you turned it off`() {
+        assertEquals(
+            com.baba.callvault.R.string.notif_readiness_wd_off_asking_text,
+            ReadinessNoticeText.text(ReadinessNotice.WD_OFF_BY_USER, usbDebuggingOn = false, askingWho = true),
+        )
+        assertEquals(
+            com.baba.callvault.R.string.notif_readiness_wd_off_asking_text,
+            ReadinessNoticeText.text(ReadinessNotice.WD_OFF_BY_USER, usbDebuggingOn = true, askingWho = true),
+        )
+    }
 }

@@ -48,6 +48,8 @@
     <string name="home_status_mic_off_suggestion">Der Mikrofonzugriff ist in den Schnelleinstellungen ausgeschaltet, daher ist das Mikrofon für Apps abgeschaltet und CallVault kann Ihre Stimme nicht aufnehmen. Schalten Sie ihn wieder ein.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Der Rekorder wurde beendet und braucht WLAN, um neu zu starten. Schalte „Ohne WLAN weiter aufnehmen“ ein, während du im WLAN bist, um das zu vermeiden.</string>
     <string name="notif_readiness_wd_off_by_user_text">Du hast WLAN-Debugging ausgeschaltet, und CallVault kann den Rekorder sonst nicht neu starten. Schalte es wieder ein oder schalte USB-Debugging ein.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Das drahtlose Debugging wurde ausgeschaltet, und CallVault konnte nicht erkennen, wer es war, und hat es deshalb nicht angefasst. Falls du es nicht warst, schalte es wieder ein; falls doch, beantworte die Benachrichtigung.</string>
     <string name="notif_readiness_offline_paused_text">Die Aufnahme ohne WLAN ist pausiert: Sie benötigt USB-Debugging. Anrufe im WLAN werden weiter aufgenommen.</string>
     <string name="notif_action_turn_wd_on">WLAN-Debugging einschalten</string>
     <string name="notif_action_turn_usb_on">USB-Debugging einschalten</string>

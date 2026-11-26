@@ -153,6 +153,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
          * (review C97). Same words as the notification, so the card and the notification say one thing.
          */
         WD_OFF_BY_USER(R.string.notif_readiness_down_title, R.string.notif_readiness_wd_off_by_user_text),
+        /** [WD_OFF_BY_USER] while nothing proves who switched it off (BabApps #434): the words ask, they do not say "you turned it off". */
+        WD_OFF_ASKING(R.string.notif_readiness_down_title, R.string.notif_readiness_wd_off_asking_text),
         /** [WD_OFF_BY_USER] while USB debugging is already on: the advice must not be "turn on USB debugging". */
         WD_OFF_BY_USER_USB_ON(R.string.notif_readiness_down_title, R.string.notif_readiness_wd_off_by_user_usb_on_text),
         /**
@@ -1442,6 +1444,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             notice,
             usbDebuggingOn = notice == ReadinessNotice.WD_OFF_BY_USER && AdbShell.usbDebuggingState(appContext).isOn,
             autoBlockerInferred = com.baba.callvault.integrations.adb.AutoBlocker.cachedVerdict() != com.baba.callvault.integrations.adb.AutoBlockerVerdict.CONFIRMED,
+            askingWho = com.baba.callvault.integrations.adb.WdLedger.of(appContext).wish == com.baba.callvault.integrations.adb.UserWdWish.ASKING,
         )
     }.getOrNull()
 
@@ -1767,11 +1770,12 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             notice: ReadinessNotice,
             usbDebuggingOn: Boolean = false,
             autoBlockerInferred: Boolean = false,
+            askingWho: Boolean = false,
         ): HomeStatus? = when (notice) {
             ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_TO_RESTART -> HomeStatus.NEEDS_WIFI
             ReadinessNotice.AUTO_BLOCKER -> if (autoBlockerInferred) HomeStatus.AUTO_BLOCKER_MAYBE else HomeStatus.AUTO_BLOCKER
             ReadinessNotice.WD_OFF_BY_USER ->
-                if (usbDebuggingOn) HomeStatus.WD_OFF_BY_USER_USB_ON else HomeStatus.WD_OFF_BY_USER
+                if (askingWho) HomeStatus.WD_OFF_ASKING else if (usbDebuggingOn) HomeStatus.WD_OFF_BY_USER_USB_ON else HomeStatus.WD_OFF_BY_USER
             else -> null
         }
 
