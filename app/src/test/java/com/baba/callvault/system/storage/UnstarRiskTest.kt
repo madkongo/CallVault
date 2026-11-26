@@ -56,7 +56,8 @@ class UnstarRiskTest {
         assertEquals(30, v.devicePeriodDays)
         assertEquals(0, v.drivePeriodDays)
         assertEquals(false, v.capApplies)
-        assertEquals(90L, v.ageDays)
+        assertEquals(97L, v.ageDays) // judged a week ahead
+        assertEquals(true, v.localMode)
     }
 
     // ---- the H1 regression: the sync sweep uploads it, then retention deletes both copies
@@ -69,14 +70,17 @@ class UnstarRiskTest {
 
     // ---- target x period
 
-    @Test fun `LOCAL asks on the device period only`() {
-        assertEquals(Kind.ASK, judge(90.0, rules(local = 30, target = StorageTarget.LOCAL)).kind)
-        assertEquals(Kind.SAFE, judge(90.0, rules(drive = 30, target = StorageTarget.LOCAL)).kind)
+    @Test fun `every active period is judged whatever the storage target`() {
+        for (target in StorageTarget.entries) {
+            assertEquals(Kind.ASK, judge(90.0, rules(local = 30, target = target)).kind)
+            assertEquals(Kind.ASK, judge(90.0, rules(drive = 30, target = target)).kind)
+        }
     }
 
-    @Test fun `DRIVE asks on the Drive period only`() {
-        assertEquals(Kind.ASK, judge(90.0, rules(drive = 30, target = StorageTarget.DRIVE)).kind)
-        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30, target = StorageTarget.DRIVE)).kind)
+    @Test fun `moved from DRIVE to LOCAL with a Drive-only row and a 365-day Drive period, a 400-day call asks`() {
+        val v = judge(400.0, rules(local = 0, drive = 365, target = StorageTarget.LOCAL))
+        assertEquals(Kind.ASK, v.kind)
+        assertEquals(365, v.drivePeriodDays)
     }
 
     @Test fun `BOTH asks on either period, and carries each that is passed`() {
@@ -93,21 +97,38 @@ class UnstarRiskTest {
         assertEquals(30 to 0, v.devicePeriodDays to v.drivePeriodDays)
     }
 
-    // ---- judged at the sweep's time plus a day
+    // ---- judged over the next week of clean-ups
 
     @Test fun `29 and a half days old, 30-day period, sweep in 12 hours asks`() =
         assertEquals(Kind.ASK, judge(29.5, rules(local = 30), sweepAt = now + 12 * hour).kind)
 
-    @Test fun `28 days old, 30-day period, sweep in 12 hours is safe`() =
-        assertEquals(Kind.SAFE, judge(28.0, rules(local = 30), sweepAt = now + 12 * hour).kind)
+    @Test fun `a call two days short of the period asks, it would be deleted within the week`() =
+        assertEquals(Kind.ASK, judge(28.0, rules(local = 30)).kind)
+
+    @Test fun `a call eight days short of the period is safe`() =
+        assertEquals(Kind.SAFE, judge(22.0, rules(local = 30)).kind)
+
+    @Test fun `the week starts at the next scheduled run`() {
+        assertEquals(Kind.SAFE, judge(22.0, rules(local = 30), sweepAt = now + 12 * hour).kind)
+        assertEquals(Kind.ASK, judge(23.0, rules(local = 30), sweepAt = now + 12 * hour).kind)
+    }
 
     // ---- the date: call start from the name, else the oldest row date
 
     @Test fun `a name-parsed start older than the row date is judged by the start`() =
         assertEquals(Kind.ASK, judge(1.0, rules(local = 30), started = ago(90.0), rowDates = listOf(ago(1.0))).kind)
 
-    @Test fun `a young start with an old row date is judged by the start`() =
-        assertEquals(Kind.SAFE, judge(90.0, rules(local = 30), started = ago(1.0), rowDates = listOf(ago(90.0))).kind)
+    @Test fun `a clock moved back, file date older than the call start, is judged by the older date`() =
+        assertEquals(Kind.ASK, judge(1.0, rules(local = 30), started = ago(1.0), rowDates = listOf(ago(90.0))).kind)
+
+    @Test fun `a FAT 1980 file date is the oldest date and asks`() =
+        assertEquals(Kind.ASK, judge(1.0, rules(local = 30), started = ago(1.0), rowDates = listOf(315_532_800_000L)).kind)
+
+    @Test fun `a timezone-shifted parse later than the row date is judged by the row date`() {
+        val r = rules(local = 36)
+        assertEquals(Kind.SAFE, judge(28.5, r, started = ago(28.5), rowDates = emptyList()).kind)
+        assertEquals(Kind.ASK, judge(28.5, r, started = ago(28.5), rowDates = listOf(ago(29.5))).kind)
+    }
 
     @Test fun `no parsable start falls back to the oldest row date`() =
         assertEquals(Kind.ASK, judge(1.0, rules(local = 30), started = null, rowDates = listOf(ago(1.0), ago(90.0), 0L)).kind)
@@ -117,8 +138,8 @@ class UnstarRiskTest {
         assertEquals(Kind.UNKNOWN, judge(1.0, rules(local = 30), started = null, rowDates = emptyList()).kind)
     }
 
-    @Test fun `an unknown date matters only for a period that applies to the target`() =
-        assertEquals(Kind.SAFE, judge(1.0, rules(drive = 30, target = StorageTarget.LOCAL), started = null, rowDates = emptyList()).kind)
+    @Test fun `an unknown date under only a Drive period in LOCAL mode is unknown, every period is judged`() =
+        assertEquals(Kind.UNKNOWN, judge(1.0, rules(drive = 30, target = StorageTarget.LOCAL), started = null, rowDates = emptyList()).kind)
 
     // ---- imports, strangers, merges
 
@@ -178,5 +199,10 @@ class UnstarRiskTest {
         val v = judge(1.0, rules(local = 30, cap = 100L), started = null, rowDates = listOf(0L), catalogue = listOf(e))
         assertEquals(Kind.ASK, v.kind)
         assertEquals(true, v.capApplies)
+    }
+
+    @Test fun `a corrupt negative size cannot raise the effective cap`() {
+        val e = entry(ageDays = 2.0, size = -500L)
+        assertEquals(Kind.SAFE, judge(2.0, rules(cap = 100L), catalogue = listOf(e)).kind)
     }
 }

@@ -20,28 +20,32 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
  * **It reads settings and the call's date, never copy state.** Predicting which copy exists, is uploaded or is proven
  * means simulating sync, retention and the catalogue together, and kept missing cases (a Both-mode row with no Drive
  * copy yet is uploaded by the sync sweep and then deleted whole). So: ask when the call's age passes ANY active period
- * that applies to the storage target (LOCAL: the device period; DRIVE: the Drive period; BOTH: either), or the cap
- * would pick it. It may over-ask; it must never answer [Kind.SAFE] wrongly.
+ * that applies to the storage target (the device period or the Drive period), or the cap
+ * would pick it. Every active period is judged whatever the storage target: the sweep enforces the Drive period on Drive
+ * copies, and the device period on device copies, in every mode (a user who moved from Drive to device-only mode can
+ * still hold Drive-only rows). It may over-ask; it must never answer [Kind.SAFE] wrongly.
  *
- * **The date** is a lower bound every copy shares: the call start parsed from the file name, else the oldest date the
- * row knows. A copy's last-modified cannot be earlier than the call start, so judging by it is never later than the
- * sweep's own judgement.
+ * **The date** is the OLDEST date known: the call start parsed from the file name and every row date above zero. A
+ * copy's last-modified normally cannot be earlier than the call start, but clocks move back, FAT files carry 1980, and
+ * a timezone parse can land late; the minimum is never later than what the sweep itself uses.
  *
- * **When it judges.** Not at the tap: age is judged at the next scheduled run plus [SWEEP_SLACK_MS] (WorkManager may
- * run later than its anchor). Asking a day early is the intended safe direction.
+ * **The window.** Not the tap, and not only the next run: age is judged [LOOKAHEAD_MS] (a week, which holds the 24 h
+ * slack for WorkManager running late) after the next scheduled run, because a call two days short of the period would
+ * otherwise be unstarred silently and deleted two days later. Asking early is the intended safe direction.
  *
  * **Size cap headroom.** One more call may land before the sweep, so the cap is lowered by the size of the largest
- * recording in the catalogue (one call, not a day of calls). The check runs on the full catalogue, before the age
- * pass, so it may ask about a recording the age pass would have removed first. Over-asking is intended.
+ * recording in the catalogue (one call, not a day of calls; never below zero). The check runs on the full catalogue,
+ * before the age pass, so it may ask about a recording the age pass would have removed first. Over-asking is intended.
  *
  * Built from the sweep's own helpers ([RetentionPolicy.cutoffFor], [RetentionPolicy.isExpired],
  * [RetentionPolicy.agesOut], [RetentionPolicy.isOursToSweep], [StorageCapPolicy]); no cut-off arithmetic is copied.
  */
 object UnstarRisk {
 
-    /** Slack after the scheduled run: WorkManager may run the periodic job later than its anchor. */
-    const val SWEEP_SLACK_MS = 24L * 60L * 60L * 1000L
     private const val DAY_MS = 24L * 60L * 60L * 1000L
+
+    /** How far past the next scheduled run the check looks: a week of clean-ups, which includes the 24 h slack. */
+    const val LOOKAHEAD_MS = 7L * DAY_MS
 
     enum class Kind {
         /** The next clean-up cannot delete it: unstar at once. */
@@ -62,6 +66,8 @@ object UnstarRisk {
         val drivePeriodDays: Int = 0,
         val capApplies: Boolean = false,
         val ageDays: Long = 0L,
+        /** The storage target is device-only, so a device copy may be the only one. */
+        val localMode: Boolean = false,
     ) {
         companion object {
             val SAFE = Verdict(Kind.SAFE)
@@ -97,10 +103,10 @@ object UnstarRisk {
         starred: Set<String>, rules: Rules, sweepAt: Long,
     ): Verdict {
         if (rules.isOff || !isSweepable(displayName, rules)) return Verdict.SAFE
-        val judgeAt = sweepAt + SWEEP_SLACK_MS
-        val date = startedAtMillis?.takeIf { it > 0L } ?: rowDates.filter { it > 0L }.minOrNull()
-        val deviceDays = if (rules.target == StorageTarget.DRIVE) 0 else rules.localDays.coerceAtLeast(0)
-        val driveDays = if (rules.target == StorageTarget.LOCAL) 0 else rules.driveDays.coerceAtLeast(0)
+        val judgeAt = sweepAt + LOOKAHEAD_MS
+        val date = (listOfNotNull(startedAtMillis) + rowDates).filter { it > 0L }.minOrNull()
+        val deviceDays = rules.localDays.coerceAtLeast(0)
+        val driveDays = rules.driveDays.coerceAtLeast(0)
         fun passes(days: Int) = days > 0 && date != null && RetentionPolicy.isExpired(date, RetentionPolicy.cutoffFor(days, judgeAt))
         val devicePassed = passes(deviceDays)
         val drivePassed = passes(driveDays)
@@ -111,7 +117,8 @@ object UnstarRisk {
                 devicePeriodDays = if (devicePassed) deviceDays else 0,
                 drivePeriodDays = if (drivePassed) driveDays else 0,
                 capApplies = capPicked,
-                ageDays = date?.let { ((sweepAt - it) / DAY_MS).coerceAtLeast(0L) } ?: 0L,
+                ageDays = date?.let { ((judgeAt - it) / DAY_MS).coerceAtLeast(0L) } ?: 0L,
+                localMode = rules.target == StorageTarget.LOCAL,
             )
         }
         val dateNeeded = (deviceDays > 0 || driveDays > 0) && date == null
@@ -125,7 +132,7 @@ object UnstarRisk {
      */
     private fun capPicks(displayName: String, catalogue: List<RecordingEntry>, starredAfter: Set<String>, rules: Rules): Boolean {
         if (rules.capBytes <= 0L) return false
-        val headroom = catalogue.maxOfOrNull { it.localSizeBytes ?: 0L } ?: 0L
+        val headroom = (catalogue.maxOfOrNull { it.localSizeBytes ?: 0L } ?: 0L).coerceAtLeast(0L)
         val candidates = catalogue.mapNotNull {
             StorageCapPolicy.candidateFor(it, it.displayName in starredAfter, rules.target, rules.template, rules.mergedNames)
                 ?.let { c -> if (it.displayName == displayName) c.copy(isOnlyCopy = false) else c }
