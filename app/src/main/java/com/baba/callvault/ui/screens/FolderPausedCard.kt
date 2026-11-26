@@ -44,9 +44,10 @@ internal fun FolderPausedCard(model: FolderPausedCardViewModel = viewModel()) {
     val refused by model.refused.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.refresh() }
-    LaunchedEffect(refused) {
-        refused?.let {
-            Toast.makeText(context, context.getString(it), Toast.LENGTH_LONG).show()
+    val refusalText = refused?.let { stringResource(it) }
+    LaunchedEffect(refusalText) {
+        refusalText?.let {
+            Toast.makeText(context, it, Toast.LENGTH_LONG).show()
             model.refusalShown()
         }
     }
