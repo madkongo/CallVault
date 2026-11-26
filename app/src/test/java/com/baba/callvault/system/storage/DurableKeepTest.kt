@@ -151,12 +151,30 @@ class DurableKeepTest {
         sidecar(unstarred, starredBlock("v1:10:k1")) // stale: the user has unstarred since
         sidecar(starred, UserBlock("v1:10:k2", false, emptyList(), 1, 0L)) // stale the other way
         tdb.userSyncDao().ensure(unstarred, 0L); tdb.userSyncDao().bump(unstarred, 1L)
+        tdb.userSyncDao().setUnstarIntent(unstarred, true) // the user's own unstar: only this lets the database win over a starred file
         tdb.userSyncDao().ensure(starred, 0L); tdb.userSyncDao().bump(starred, 1L)
         tdb.favouriteDao().add(starred)
 
         val k = keep()
         assertFalse("the pending unstar is not undone by the old file", k.protects(unstarred, 10L) { "v1:10:k1" })
         assertTrue("a pending star is protected", k.protects(starred, 10L) { "v1:10:k2" })
+    }
+
+    @Test
+    fun `a merely dirty row is not an unstar - the starred sidecar still protects`() = runBlocking {
+        val n = name(1)
+        sidecar(n, starredBlock("v1:10:k1"))
+        tdb.userSyncDao().ensure(n, 0L); tdb.userSyncDao().bump(n, 1L) // a tag change, say; no unstar intent
+
+        assertTrue(keep().protects(n, 10L) { "v1:10:k1" })
+    }
+
+    @Test
+    fun `g - a call whose sidecar has not been compared with the database yet is protected`() = runBlocking {
+        val n = name(1)
+        tdb.userSyncDao().enqueueNew(n, 0L)
+
+        assertTrue(keep().protects(n, 10L) { null })
     }
 
     @Test

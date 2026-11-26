@@ -37,10 +37,16 @@ import com.baba.callvault.utils.runCatchingSuspend
  *  - **(d)** its size equals the size of a parked forgotten record that is starred;
  *  - **(e)** a sidecar of the same base name exists but is unreadable (IO error, torn JSON, a newer schema), or was not
  *    read yet this run;
- *  - **(f)** its ledger row is dirty and the database says starred.
+ *  - **(f)** its ledger row is dirty and the database says starred (part of (a): the star set holds it);
+ *  - **(g)** its sidecar has not been compared with the database yet (the persisted reconcile queue), or an orphan sidecar
+ *    could not be read this run (it may hold this file's key).
  *
- * A name whose ledger row is dirty has its sidecar ignored for (b) and (c): the database holds a change the sidecar has
- * not got yet, and the database wins (an unstar must not be undone by a stale file).
+ * A name with an UNSTAR INTENT in the ledger (the user's own unstar, not yet in every sidecar) has its sidecar ignored for
+ * (b) and (c): the database wins. A merely dirty row does not: only an explicit unstar clears a star (round 2, H1).
+ *
+ * **What is read.** Only the sidecars of the bases the caller names as candidates this run ([load]'s `readBases`), plus orphans;
+ * everything else comes from the cache, keyed by document, size and last-modified, kept per folder. A candidate whose sidecar
+ * is not cached and over the read budget is protected; it stays uncached, so the next run reads it first.
  *
  * Fail-safe: [load] returns **null** when the folder's `.json` listing fails or is still loading, or the database cannot be
  * read. The caller then deletes NOTHING in that folder this run. A file whose content key cannot be read is protected.
@@ -52,6 +58,10 @@ class DurableKeep internal constructor(
     private val parkedStarredSizes: Set<Long>,
     /** Bases of sidecars not read this run (budget), protected like unreadable ones. */
     private val unreadBases: Set<String> = emptySet(),
+    /** Names whose sidecar has not been compared with the database yet (the reconcile queue): protected until it has. */
+    private val reconcilePending: Set<String> = emptySet(),
+    /** Some orphan sidecar (no audio of its name) could not be read: it may hold the key of any file here, so every file is kept this run. */
+    private val blanket: Boolean = false,
 ) {
 
     /** One sidecar in the folder, by the base name of the audio it sits beside. */
@@ -75,6 +85,7 @@ class DurableKeep internal constructor(
     /** [contentKeyOf] reads the file's key; it is called only when a size match or a same-name sidecar makes it matter. */
     fun protects(name: String, sizeBytes: Long?, contentKeyOf: () -> String?): Boolean {
         if (name in dbStarred) return true // (a), and (f): a dirty row that is starred is in the same set
+        if (blanket || name in reconcilePending) return true // (g)
         val base = baseOf(name)
         if (base in unreadableBases) return true // (e)
         starredByBase[base]?.let { keys -> // (b)
@@ -96,7 +107,6 @@ class DurableKeep internal constructor(
     companion object {
 
         private const val TAG = "CV:DurableKeep"
-        private const val DAY_MS = 24L * 60 * 60 * 1000
 
         /** Sidecar reads per sweep that were not cached; the rest are protected until a later sweep has read them. */
         const val MAX_READS_PER_RUN = 1500
@@ -120,23 +130,38 @@ class DurableKeep internal constructor(
             return FileFingerprint.of(context, Uri.parse(uri), sizeBytes, 0L)?.contentKey()
         }
 
+        /** Marks a cached entry for a sidecar whose content cannot be parsed (same bytes: still unreadable, so not read again). */
+        private const val UNREADABLE_MARK = -1
+
         /**
          * The keep for one [folder] (null = no folder set, so no sidecars to read), or null when it cannot be built safely:
          * the caller must then delete nothing in that folder this run. The reason is logged always-on, counts only.
+         *
+         * @param readBases the audio bases (name without extension) that are deletion candidates this run, or null for every
+         *   base. Their uncached sidecars are read, up to [maxReads]; an empty set reads nothing (a tap on a star: cache only).
          */
-        suspend fun load(context: Context, folder: Uri?, now: Long = System.currentTimeMillis()): DurableKeep? {
+        suspend fun load(
+            context: Context,
+            folder: Uri?,
+            now: Long = System.currentTimeMillis(),
+            readBases: Set<String>? = null,
+            maxReads: Int = MAX_READS_PER_RUN,
+        ): DurableKeep? {
             val tdb = if (TranscriptDatabase.exists(context)) TranscriptDatabase.get(context) else null
             val starred = runCatchingSuspend { FavouriteRepository.snapshot(context).toSet() }.getOrElse {
                 AppLogger.w(TAG, "Could not read the starred recordings: ${it.javaClass.simpleName}")
                 UsbDebuggingEvents.record(context, "keep: the star list could not be read; nothing is deleted this run")
                 return null
             }
-            val dirty = runCatchingSuspend { tdb?.userSyncDao()?.dirtyNames().orEmpty().toSet() }.getOrElse {
+            val ledger = runCatchingSuspend {
+                val dao = tdb?.userSyncDao()
+                (dao?.intentNames().orEmpty().toSet()) to (dao?.reconcilePendingNames().orEmpty().toSet())
+            }.getOrElse {
                 UsbDebuggingEvents.record(context, "keep: the sidecar ledger could not be read; nothing is deleted this run")
                 return null
             }
             val parked = parkedStarredSizes(context, starred)
-            val empty = DurableKeep(starred, dirty, emptyList(), parked)
+            val empty = DurableKeep(starred, ledger.first, emptyList(), parked, emptySet(), ledger.second)
             if (folder == null) return empty
 
             val io = ioFactory(context)
@@ -145,36 +170,67 @@ class DurableKeep internal constructor(
                 return null
             }
             val cacheDao = RecordingDatabase.get(context).sidecarCacheDao()
-            val cached = runCatchingSuspend { cacheDao.all().associateBy { it.docId } }.getOrDefault(emptyMap())
+            val prefix = folder.toString()
+            val cached = runCatchingSuspend { cacheDao.all().filter { it.docId.startsWith(prefix) }.associateBy { it.docId } }.getOrDefault(emptyMap())
+            val audioBases = HashSet<String>()
+            listing.names.forEach { if (!it.endsWith(".json", ignoreCase = true)) audioBases += baseOf(it) }
             val facts = mutableListOf<SidecarFact>()
             val unread = HashSet<String>()
+            val seenIds = HashSet<String>()
             val fresh = mutableListOf<SidecarCacheEntry>()
             var reads = 0
+            var orphanUnread = false
             listing.names.forEachIndexed { i, fileName ->
                 if (!fileName.endsWith(".json", ignoreCase = true)) return@forEachIndexed
                 val base = baseOf(fileName)
                 val size = listing.sizes.getOrNull(i) ?: -1L
                 if (size > MAX_SIDECAR_BYTES) return@forEachIndexed
                 val docId = listing.uris[i].toString()
-                val hit = cached[docId]?.takeIf { it.size == size && now - it.lastModified in 0..DAY_MS }
+                seenIds += docId
+                val modified = listing.lastModified.getOrNull(i) ?: -1L
+                // Valid only for the same size AND the same last-modified: a provider that gives no time never gets a hit.
+                val hit = cached[docId]?.takeIf { modified >= 0L && it.size == size && it.lastModified == modified }
                 if (hit != null) {
-                    facts += SidecarFact(base, if (hit.starred) UserRead.Present(com.baba.callvault.data.userdata.UserBlock(hit.contentKey, true, emptyList(), 0L, 0L)) else UserRead.NoInfo)
-                    fresh += hit
+                    facts += SidecarFact(
+                        base,
+                        when {
+                            hit.tagsHash == UNREADABLE_MARK -> UserRead.Unreadable("cached")
+                            hit.starred -> UserRead.Present(com.baba.callvault.data.userdata.UserBlock(hit.contentKey, true, emptyList(), 0L, 0L))
+                            else -> UserRead.NoInfo
+                        },
+                    )
                     return@forEachIndexed
                 }
-                if (reads >= MAX_READS_PER_RUN) { unread += base; return@forEachIndexed }
+                val isOrphan = base !in audioBases
+                // Not a candidate and not cached: not this run's business.
+                if (readBases != null && base !in readBases && (!isOrphan || readBases.isEmpty())) return@forEachIndexed
+                if (reads >= maxReads) {
+                    if (isOrphan) orphanUnread = true else unread += base
+                    return@forEachIndexed
+                }
                 reads++
-                val read = UserBlockFormat.read(io.read(listing.uris[i]))
+                val text = io.read(listing.uris[i])
+                val read = UserBlockFormat.read(text)
                 facts += SidecarFact(base, read)
-                if (read !is UserRead.Unreadable) {
-                    val block = (read as? UserRead.Present)?.block
-                    fresh += SidecarCacheEntry(docId, now, size, block?.starred == true, block?.contentKey, block?.tags.hashCode())
+                when {
+                    // An IO failure is not cached: it may be gone next time. Content that cannot be parsed is the same until the file changes.
+                    read is UserRead.Unreadable && text == null -> Unit
+                    read is UserRead.Unreadable -> if (modified >= 0L) fresh += SidecarCacheEntry(docId, modified, size, false, null, UNREADABLE_MARK)
+                    modified >= 0L -> {
+                        val block = (read as? UserRead.Present)?.block
+                        fresh += SidecarCacheEntry(docId, modified, size, block?.starred == true, block?.contentKey, block?.tags.hashCode())
+                    }
                 }
             }
-            runCatchingSuspend { cacheDao.clear(); cacheDao.upsertAll(fresh) }
-                .onFailure { AppLogger.w(TAG, "Could not save the sidecar cache: ${it.javaClass.simpleName}") }
-            if (unread.isNotEmpty()) UsbDebuggingEvents.record(context, "keep: ${unread.size} sidecar(s) not read this run; their calls are kept until they are")
-            return DurableKeep(starred, dirty, facts, parked, unread)
+            // Kept per folder: this folder's rows that are gone from its listing go, every other folder's rows stay.
+            runCatchingSuspend {
+                (cached.keys - seenIds).chunked(500).forEach { cacheDao.deleteIds(it) }
+                if (fresh.isNotEmpty()) cacheDao.upsertAll(fresh)
+            }.onFailure { AppLogger.w(TAG, "Could not save the sidecar cache: ${it.javaClass.simpleName}") }
+            if (unread.isNotEmpty() || orphanUnread) {
+                UsbDebuggingEvents.record(context, "keep: ${unread.size} sidecar(s) not read this run; their calls are kept until they are")
+            }
+            return DurableKeep(starred, ledger.first, facts, parked, unread, ledger.second, blanket = orphanUnread)
         }
 
         /** Sizes of parked (forgotten) records that are starred: a renamed starred call must be kept even if nothing found it again. */

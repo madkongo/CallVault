@@ -37,8 +37,8 @@ interface SidecarCacheDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(entries: List<SidecarCacheEntry>)
 
-    @Query("DELETE FROM sidecar_cache WHERE docId NOT IN (:keep)")
-    suspend fun retainOnly(keep: List<String>)
+    @Query("DELETE FROM sidecar_cache WHERE docId IN (:ids)")
+    suspend fun deleteIds(ids: List<String>)
 
     @Query("DELETE FROM sidecar_cache")
     suspend fun clear()

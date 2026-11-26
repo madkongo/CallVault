@@ -149,13 +149,15 @@ object UnstarGuard {
         )
         override suspend fun catalogue() = RecordingCatalog.allOrNull(context)
         /**
-         * The names the clean-up would spare as marked: the database stars, plus whatever [DurableKeep] protects (a starred sidecar by
-         * name or by content key, an unreadable one, a parked starred call), so the question and the sweep agree (BabApps #426, #431).
-         * With no keep rule (a folder that cannot be listed) the database stars are the floor.
+         * The names the clean-up would spare as marked: the database stars, plus what [DurableKeep] protects by the sidecars it
+         * ALREADY knows (the cache the sweep keeps), so the question and the sweep agree (BabApps #426, #431). Nothing is read from
+         * storage on a tap: the keep is asked for with no candidate bases, so it lists the folder once and reads no sidecar. A
+         * call whose sidecar is not cached yet counts as unprotected, which only makes the question ask more often. With no keep
+         * rule (a folder that cannot be listed) the database stars are the floor.
          */
         override suspend fun starred(): Set<String> {
             val stars = FavouriteRepository.snapshot(context).toSet()
-            val keep = DurableKeep.load(context, prefs.getRecordingFolderUri()) ?: return stars
+            val keep = DurableKeep.load(context, prefs.getRecordingFolderUri(), readBases = emptySet()) ?: return stars
             val catalogue = RecordingCatalog.allOrNull(context) ?: return stars
             return stars + catalogue.filter { keep.protectsEntry(context, it, it.localUri, it.localSizeBytes) }.map { it.displayName }
         }

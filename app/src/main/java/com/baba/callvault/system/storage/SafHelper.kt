@@ -607,6 +607,7 @@ object SafHelper {
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID,
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_SIZE,
+                DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             ),
             null, null, null,
         ) ?: return null
@@ -614,11 +615,15 @@ object SafHelper {
             val names = ArrayList<String>()
             val uris = ArrayList<Uri>()
             val sizes = ArrayList<Long>()
+            val modified = ArrayList<Long>()
+            // By name, not position: a provider (or a test cursor) may answer fewer columns than were asked for.
+            val modifiedAt = c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
             while (c.moveToNext()) {
                 val name = c.getString(1) ?: continue
                 names += name
                 uris += DocumentsContract.buildDocumentUriUsingTree(folderUri, c.getString(0))
                 sizes += if (c.isNull(2)) -1L else c.getLong(2)
+                modified += if (modifiedAt < 0 || c.isNull(modifiedAt)) -1L else c.getLong(modifiedAt)
             }
             val loading = isLoading(c)
             // Registered before the wait, on the cursor itself: the provider notifies whatever URI it set on it.
@@ -629,7 +634,7 @@ object SafHelper {
                 })
             }
             return ChildrenRead(
-                DriveCopyProtocol.Listing(names, uris, sizes), loading,
+                DriveCopyProtocol.Listing(names, uris, sizes, modified), loading,
                 awaitChange = { left -> changed.await(left, TimeUnit.MILLISECONDS) },
                 close = { c.close() },
             )

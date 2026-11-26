@@ -88,11 +88,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // What the user marked, as ONE rule (BabApps #431): the star in the database, a starred sidecar by name or by the
         // file's content key, an unreadable sidecar, a parked starred call's size. A folder whose sidecars cannot be
         // listed yields null, and nothing in that folder is deleted this run.
-        val keepDevice = DurableKeep.load(applicationContext, prefs.getRecordingFolderUri())
-        val keepDrive = DurableKeep.load(applicationContext, prefs.getDriveFolderUri())
-        if (keepDevice == null || keepDrive == null) {
-            AppLogger.w(TAG, "Could not build the keep rule for a storage folder; nothing is deleted in it this run")
-        }
         val target = prefs.getStorageTarget()
         val template = prefs.getFileNameTemplate()
         val mergedNames = mergedNames() ?: run {
@@ -111,6 +106,25 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             // "kept for Drive" notice as it was (review N3).
             AppLogger.w(TAG, "The catalog could not be read; skipping retention this run")
             return Result.success()
+        }
+        // Only the sidecars of THIS run's deletion candidates are read (the rest come from the cache), so a night's reads follow the
+        // candidates, not the library (round 2, H2). The cap may take any device copy, so with a cap every device call is a candidate.
+        val untracked = UntrackedRecordings.find(applicationContext)
+        fun base(name: String) = name.substringBeforeLast('.', name)
+        val deviceCandidates = HashSet<String>().apply {
+            catalogue.filter { it.localUri != null && (capBytes > 0L || RetentionPolicy.isExpired(it.lastModified, localCutoff)) }.forEach { add(base(it.displayName)) }
+            untracked.device.filter { RetentionPolicy.isExpired(it.lastModified, localCutoff) }.forEach { add(base(it.displayName)) }
+        }
+        val driveCandidates = HashSet<String>().apply {
+            catalogue.filter { it.driveUri != null && RetentionPolicy.isExpired(it.lastModified, driveCutoff) }.forEach { add(base(it.displayName)) }
+            untracked.drive.filter { RetentionPolicy.isExpired(it.lastModified, driveCutoff) }.forEach { add(base(it.displayName)) }
+        }
+        val keepDevice = DurableKeep.load(applicationContext, prefs.getRecordingFolderUri(), readBases = deviceCandidates)
+        val keepDrive = DurableKeep.load(applicationContext, prefs.getDriveFolderUri(), readBases = driveCandidates)
+        // A folder with no keep rule (its sidecars could not be listed) is treated as "everything in it is kept" by isKept(), the
+        // untracked pass and the size cap below: nothing is deleted there this run.
+        if (keepDevice == null || keepDrive == null) {
+            AppLogger.w(TAG, "Could not build the keep rule for a storage folder; nothing is deleted in it this run")
         }
         var stoppedEarly = false
         for (entry in catalogue) {
@@ -160,7 +174,6 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // The folders, not just our record of them. A recording the catalog has lost is exactly as old as
         // one it remembers, and the setting promises a daily check of the folder — so a bookkeeping gap
         // must not quietly become an exemption that lasts forever.
-        val untracked = UntrackedRecordings.find(applicationContext)
         // An untracked device file has no catalogued Drive copy, so in Both/Drive mode nothing proves it reached
         // Drive: it may be the only copy, and it stays (review C7). Device-only mode is unchanged.
         val untrackedDevice = if (keepDevice == null) emptyList()

@@ -61,7 +61,13 @@ object DriveCopyProtocol {
     const val KIND_FAILED = 2
 
     /** What one folder listing returned, in the order the provider gave it. */
-    class Listing(val names: List<String>, val uris: List<Uri>, val sizes: List<Long>)
+    class Listing(
+        val names: List<String>,
+        val uris: List<Uri>,
+        val sizes: List<Long>,
+        /** Each file's last-modified time, or -1 when the provider did not say. Empty from the copier protocol (additive, BabApps #431). */
+        val lastModified: List<Long> = emptyList(),
+    )
 
     /**
      * An empty reply to [request]: the same message kind, and the request's sequence number (`arg1`) echoed so
