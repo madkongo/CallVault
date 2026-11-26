@@ -41,18 +41,24 @@ class UnstarWordingTest {
 
     @Test fun `the age is shown when a period applies`() = assertEquals(12L, parts(ask(dev = 30, age = 12)).ageDays)
 
-    @Test fun `it may be the only copy for a device period or the cap in device-only mode`() {
+    @Test fun `a Drive period on a Drive-only row in device-only mode shows the only-copy line`() =
+        assertTrue(parts(ask(drv = 365, local = true)).mayBeOnlyCopy)
+
+    @Test fun `a Drive period in Drive mode shows the only-copy line`() = assertTrue(parts(ask(drv = 60, local = false)).mayBeOnlyCopy)
+
+    @Test fun `a device period shows the only-copy line in every mode`() {
         assertTrue(parts(ask(dev = 30, local = true)).mayBeOnlyCopy)
+        assertTrue(parts(ask(dev = 30, local = false)).mayBeOnlyCopy)
+    }
+
+    @Test fun `the cap alone in device-only mode may be the only copy`() =
         assertTrue(parts(ask(cap = true, local = true)).mayBeOnlyCopy)
-    }
 
-    @Test fun `it may be the only copy when the question names both places`() =
-        assertTrue(parts(ask(dev = 30, drv = 60)).mayBeOnlyCopy)
+    @Test fun `the cap alone outside device-only mode leaves a proven Drive copy, so no line`() =
+        assertFalse(parts(ask(cap = true, local = false)).mayBeOnlyCopy)
 
-    @Test fun `a Drive-only question or a device period outside device-only mode does not claim it`() {
-        assertFalse(parts(ask(drv = 60)).mayBeOnlyCopy)
-        assertFalse(parts(ask(dev = 30, local = false)).mayBeOnlyCopy)
-    }
+    @Test fun `the cap together with a period still may be the only copy`() =
+        assertTrue(parts(ask(dev = 30, cap = true, local = false)).mayBeOnlyCopy)
 
     @Test fun `the quantity is clamped into an Int`() {
         assertEquals(0, UnstarWording.clampQuantity(-5L))

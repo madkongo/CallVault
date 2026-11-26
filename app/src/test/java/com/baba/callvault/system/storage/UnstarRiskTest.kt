@@ -13,6 +13,7 @@ import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.storage.UnstarRisk.Kind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /**
@@ -41,7 +42,7 @@ class UnstarRiskTest {
     private fun judge(
         ageDays: Double, r: UnstarRisk.Rules, n: String = name, started: Long? = ago(ageDays), rowDates: List<Long> = listOf(ago(ageDays)),
         catalogue: List<RecordingEntry>? = emptyList(), starred: Set<String> = emptySet(), sweepAt: Long = now,
-    ) = UnstarRisk.judge(n, started, rowDates, catalogue, starred, r, sweepAt)
+    ) = UnstarRisk.judge(n, started, rowDates, catalogue, starred, r, sweepAt, now)
 
     // ---- off / inside / past
 
@@ -56,7 +57,7 @@ class UnstarRiskTest {
         assertEquals(30, v.devicePeriodDays)
         assertEquals(0, v.drivePeriodDays)
         assertEquals(false, v.capApplies)
-        assertEquals(97L, v.ageDays) // judged a week ahead
+        assertEquals(90L, v.ageDays) // today's age, although judging looks a week ahead
         assertEquals(true, v.localMode)
     }
 
@@ -205,4 +206,30 @@ class UnstarRiskTest {
         val e = entry(ageDays = 2.0, size = -500L)
         assertEquals(Kind.SAFE, judge(2.0, rules(cap = 100L), catalogue = listOf(e)).kind)
     }
+
+    // ---- the displayed age is today's, from the call start, else a plausible row date
+
+    @Test fun `the age shown is from now, not from the judged moment`() =
+        assertEquals(40L, judge(40.0, rules(local = 30), sweepAt = now + 12 * hour).ageDays)
+
+    @Test fun `with no start a plausible row date gives the age`() =
+        assertEquals(40L, judge(40.0, rules(local = 30), started = null, rowDates = listOf(ago(40.0))).ageDays)
+
+    @Test fun `a FAT 1980 date is judged but never shown as an age`() {
+        val v = judge(1.0, rules(local = 30), started = null, rowDates = listOf(315_532_800_000L))
+        assertEquals(Kind.ASK, v.kind)
+        assertNull(v.ageDays)
+    }
+
+    @Test fun `the oldest plausible row date is shown, a future one is ignored`() {
+        val v = judge(1.0, rules(local = 30), started = null, rowDates = listOf(now + 5 * day, ago(90.0), 315_532_800_000L))
+        assertEquals(Kind.ASK, v.kind)
+        assertEquals(90L, v.ageDays)
+    }
+
+    @Test fun `a name-parsed start is shown even when the row date is implausible`() =
+        assertEquals(10L, judge(10.0, rules(local = 5), started = ago(10.0), rowDates = listOf(315_532_800_000L)).ageDays)
+
+    @Test fun `a start in the future shows as today`() =
+        assertEquals(0L, judge(1.0, rules(local = 30), started = now + day, rowDates = listOf(ago(90.0))).ageDays)
 }

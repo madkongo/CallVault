@@ -57,4 +57,34 @@ class UnstarPluralsResourceTest {
         }
         assertTrue(missing.toString(), missing.isEmpty())
     }
+
+    private fun items(xml: String, plural: String): Map<String, String> {
+        val block = Regex("""<plurals name="$plural">([\s\S]*?)</plurals>""").find(xml)?.groupValues?.get(1) ?: return emptyMap()
+        return Regex("""<item quantity="(\w+)">(.*?)</item>""").findAll(block).associate { it.groupValues[1] to it.groupValues[2] }
+    }
+
+    /** Arabic's dual is the one place a numeral is dropped on purpose: "two days" is a single word, يومان. */
+    private fun mayOmitArgument(folder: String, quantity: String) = folder == "values-ar" && quantity == "two"
+
+    @Test fun `every plural item is non-empty and carries its day count`() {
+        val bad = mutableListOf<String>()
+        for (folder in required.keys) {
+            val xml = File(res, "$folder/strings.xml").readText()
+            for (n in names) for ((q, text) in items(xml, n)) {
+                if (text.isBlank()) bad += "$folder/$n/$q is empty"
+                else if (!text.contains("%1\$d") && !mayOmitArgument(folder, q)) bad += "$folder/$n/$q lacks %1\$d"
+            }
+        }
+        assertTrue(bad.toString(), bad.isEmpty())
+    }
+
+    @Test fun `every locale has the from-today string, non-empty and without a number`() {
+        val bad = mutableListOf<String>()
+        for (folder in required.keys) {
+            val xml = File(res, "$folder/strings.xml").readText()
+            val text = Regex("""<string name="unstar_age_today">(.*?)</string>""").find(xml)?.groupValues?.get(1)
+            if (text.isNullOrBlank()) bad += "$folder lacks unstar_age_today" else if (text.contains("%")) bad += "$folder/unstar_age_today has a format"
+        }
+        assertTrue(bad.toString(), bad.isEmpty())
+    }
 }

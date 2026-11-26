@@ -39,7 +39,10 @@ object UnstarWording {
         val periodNamed = verdict.devicePeriodDays > 0 || verdict.drivePeriodDays > 0
         // From settings, not copy state: a device-only setup keeps no other copy, and a question naming both places
         // covers the case where both go.
-        val onlyCopy = (phone && verdict.localMode) || where == Where.BOTH
+        // The cap is the one reason guaranteed to leave a copy (it evicts a device copy only when a proven Drive copy
+        // exists, and in device-only mode there is none). Any other reason can be the last copy.
+        val capOnly = verdict.capApplies && !periodNamed
+        val onlyCopy = !(capOnly && !verdict.localMode)
         return Parts(
             verdict.devicePeriodDays, verdict.drivePeriodDays, verdict.capApplies, where,
             ageDays = verdict.ageDays.takeIf { periodNamed },

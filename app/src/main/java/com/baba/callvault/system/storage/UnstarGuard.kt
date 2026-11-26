@@ -132,7 +132,7 @@ object UnstarGuard {
             val rowDates = listOf(subject.lastModified) +
                 listOfNotNull(catalogue?.firstOrNull { it.displayName == subject.displayName }?.lastModified)
             val starred = if (rules.capBytes > 0L) env.starred() else emptySet()
-            return UnstarRisk.judge(subject.displayName, subject.startedAtMillis, rowDates, catalogue, starred, rules, sweepAt)
+            return UnstarRisk.judge(subject.displayName, subject.startedAtMillis, rowDates, catalogue, starred, rules, sweepAt, env.now())
         }
     }
 

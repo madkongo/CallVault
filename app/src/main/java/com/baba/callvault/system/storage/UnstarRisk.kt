@@ -44,6 +44,9 @@ object UnstarRisk {
 
     private const val DAY_MS = 24L * 60L * 60L * 1000L
 
+    /** 2000-01-01 UTC: an earlier file date is a reset clock or a FAT epoch, not a call date. */
+    private const val PLAUSIBLE_AFTER_MS = 946_684_800_000L
+
     /** How far past the next scheduled run the check looks: a week of clean-ups, which includes the 24 h slack. */
     const val LOOKAHEAD_MS = 7L * DAY_MS
 
@@ -65,7 +68,7 @@ object UnstarRisk {
         val devicePeriodDays: Int = 0,
         val drivePeriodDays: Int = 0,
         val capApplies: Boolean = false,
-        val ageDays: Long = 0L,
+        val ageDays: Long? = null,
         /** The storage target is device-only, so a device copy may be the only one. */
         val localMode: Boolean = false,
     ) {
@@ -97,10 +100,11 @@ object UnstarRisk {
      * @param catalogue the full catalogue for the cap, or null when it could not be read.
      * @param starred the starred names; other starred recordings keep protecting themselves from the cap.
      * @param sweepAt the next scheduled run ([RetentionScheduler.nextRunMillis]).
+     * @param now the present, for the age the dialog shows.
      */
     fun judge(
         displayName: String, startedAtMillis: Long?, rowDates: List<Long>, catalogue: List<RecordingEntry>?,
-        starred: Set<String>, rules: Rules, sweepAt: Long,
+        starred: Set<String>, rules: Rules, sweepAt: Long, now: Long,
     ): Verdict {
         if (rules.isOff || !isSweepable(displayName, rules)) return Verdict.SAFE
         val judgeAt = sweepAt + LOOKAHEAD_MS
@@ -117,7 +121,7 @@ object UnstarRisk {
                 devicePeriodDays = if (devicePassed) deviceDays else 0,
                 drivePeriodDays = if (drivePassed) driveDays else 0,
                 capApplies = capPicked,
-                ageDays = date?.let { ((judgeAt - it) / DAY_MS).coerceAtLeast(0L) } ?: 0L,
+                ageDays = shownDate(startedAtMillis, rowDates, now)?.let { ((now - it) / DAY_MS).coerceAtLeast(0L) },
                 localMode = rules.target == StorageTarget.LOCAL,
             )
         }
@@ -125,6 +129,14 @@ object UnstarRisk {
         val capNeeded = rules.capBytes > 0L && catalogue == null
         return if (dateNeeded || capNeeded) Verdict.UNKNOWN else Verdict.SAFE
     }
+
+    /**
+     * The date the dialog shows an age from, always against NOW (the judging looks a week ahead, the age must not).
+     * The parsed call start when there is one; otherwise the oldest row date that is plausible (after 2000, not in the
+     * future), so a FAT 1980 date is judged but never shown as "16,800 days"; otherwise null (no age shown).
+     */
+    private fun shownDate(startedAtMillis: Long?, rowDates: List<Long>, now: Long): Long? =
+        startedAtMillis?.takeIf { it > 0L } ?: rowDates.filter { it in PLAUSIBLE_AFTER_MS..now }.minOrNull()
 
     /**
      * Whether the cap would pick [displayName] once unstarred. Its "Drive copy not proven" flag is cleared (copy state is
