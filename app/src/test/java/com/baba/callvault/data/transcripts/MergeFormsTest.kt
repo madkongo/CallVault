@@ -1,7 +1,11 @@
 package com.baba.callvault.data.transcripts
 
 import com.baba.callvault.data.transcripts.db.TranscriptSearchHit
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import kotlin.coroutines.cancellation.CancellationException
 import org.junit.Test
 
 class MergeFormsTest {
@@ -24,5 +28,38 @@ class MergeFormsTest {
     @Test
     fun noFormsGiveNoRows() {
         assertEquals(emptyList<TranscriptSearchHit>(), TranscriptRepository.mergeForms(emptyList()))
+    }
+
+    @Test
+    fun oneFormThatThrowsDoesNotDiscardTheOtherFormsRows() = runBlocking {
+        val rows = TranscriptRepository.searchForms("transcripts", listOf("a", "boom", "c")) { expression ->
+            if (expression == "boom") throw IllegalStateException("fts syntax error") else listOf(hit(expression, 1))
+        }
+
+        assertEquals(listOf("a", "c"), rows.map { it.displayName })
+    }
+
+    @Test
+    fun aCancelPropagatesInsteadOfBeingSwallowed() {
+        var secondRan = false
+        val outcome = runCatching {
+            runBlocking {
+                TranscriptRepository.searchForms("transcripts", listOf("a", "b")) { expression ->
+                    if (expression == "a") throw CancellationException("cancelled")
+                    secondRan = true
+                    emptyList()
+                }
+            }
+        }
+
+        assertTrue(outcome.exceptionOrNull() is CancellationException)
+        assertFalse("a cancelled search must stop, not go on to the next form", secondRan)
+    }
+
+    @Test
+    fun allFormsFailingGivesNoRowsNotACrash() = runBlocking {
+        val rows = TranscriptRepository.searchForms("notes", listOf("x", "y")) { throw IllegalArgumentException("bad") }
+
+        assertEquals(emptyList<TranscriptSearchHit>(), rows)
     }
 }

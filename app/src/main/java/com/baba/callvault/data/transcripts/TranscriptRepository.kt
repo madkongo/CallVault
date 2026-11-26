@@ -22,6 +22,7 @@ import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import com.baba.callvault.utils.runCatchingSuspend
 
 /**
  * What a recording row shows about its transcript.
@@ -202,9 +203,9 @@ object TranscriptRepository {
         backfillSummarySearchText(context)
 
         val db = TranscriptDatabase.get(context)
-        val segments = attempt("transcripts") { mergeForms(prepared.map { db.transcriptDao().search(it) }) }
-        val summaries = attempt("summaries") { mergeForms(prepared.map { db.summaryDao().search(it) }) }
-        val notes = attempt("notes") { mergeForms(prepared.map { db.noteDao().searchNotes(it) }) }
+        val segments = searchForms("transcripts", prepared) { db.transcriptDao().search(it) }
+        val summaries = searchForms("summaries", prepared) { db.summaryDao().search(it) }
+        val notes = searchForms("notes", prepared) { db.noteDao().searchNotes(it) }
         val hidden = HiddenMergeParts.now(context)
         return mergeHits(segments, summaries, notes).filterNot { it.displayName in hidden }
     }
@@ -227,10 +228,10 @@ object TranscriptRepository {
 
         val db = TranscriptDatabase.get(context)
         val hits = when (index) {
-            PageIndex.TRANSCRIPTS -> attempt("transcripts") { mergeForms(prepared.map { db.transcriptDao().search(it) }) }
+            PageIndex.TRANSCRIPTS -> searchForms("transcripts", prepared) { db.transcriptDao().search(it) }
             PageIndex.SUMMARIES -> {
                 backfillSummarySearchText(context)
-                attempt("summaries") { mergeForms(prepared.map { db.summaryDao().search(it) }) }
+                searchForms("summaries", prepared) { db.summaryDao().search(it) }
             }
         }
         val hidden = HiddenMergeParts.now(context)
@@ -262,10 +263,10 @@ object TranscriptRepository {
     internal suspend fun searchContent(db: TranscriptDatabase, query: String): Map<String, RecordingSearch.ContentHit> {
         val prepared = PageSearch.matchExpressions(query, prefixLast = true)
         if (prepared.isEmpty()) return emptyMap()
-        val summaries = attempt("summaries") { mergeForms(prepared.map { db.summaryDao().search(it) }) }
+        val summaries = searchForms("summaries", prepared) { db.summaryDao().search(it) }
             .mapNotNull { hit -> PageSearch.excerpt(hit.snippet, query)?.let { hit.displayName to it } }
             .toMap()
-        val transcripts = attempt("transcripts") { mergeForms(prepared.map { db.transcriptDao().search(it) }) }
+        val transcripts = searchForms("transcripts", prepared) { db.transcriptDao().search(it) }
             .mapNotNull { hit -> PageSearch.excerpt(hit.snippet, query)?.let { hit.displayName to it } }
             .toMap()
         return (summaries.keys + transcripts.keys).associateWith {
@@ -316,7 +317,7 @@ object TranscriptRepository {
      * is not the place to discover it.
      */
     private suspend fun backfillSummarySearchText(context: Context) {
-        runCatching {
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).summaryDao()
             val pending = dao.needingSearchText()
             if (pending.isEmpty()) return
@@ -333,12 +334,25 @@ object TranscriptRepository {
         }.onFailure { AppLogger.w(TAG, "Summary search backfill failed: ${it.message}") }
     }
 
-    private inline fun attempt(
+    /**
+     * One index searched for every way of writing the query ([PageSearch.matchExpressions]), each form as a MATCH of its own: a form
+     * that fails (a syntax error from an odd character, say) is logged and the other forms' rows are still returned; a search term
+     * never takes the screen down. A cancellation is not a failure and always propagates. The rows are merged by [mergeForms].
+     */
+    internal suspend fun searchForms(
         what: String,
-        block: () -> List<TranscriptSearchHit>
-    ): List<TranscriptSearchHit> = runCatching(block).getOrElse {
-        // Never let a search term take the screen down; report nothing found for this index.
-        AppLogger.w(TAG, "Search over $what failed: ${it.message}")
-        emptyList()
-    }
+        expressions: List<String>,
+        run: suspend (String) -> List<TranscriptSearchHit>,
+    ): List<TranscriptSearchHit> = mergeForms(
+        expressions.map { expression ->
+            try {
+                run(expression)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.w(TAG, "Search over $what failed for one form: ${e.message}")
+                emptyList()
+            }
+        }
+    )
 }
