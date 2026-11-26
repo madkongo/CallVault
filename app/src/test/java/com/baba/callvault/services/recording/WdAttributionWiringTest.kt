@@ -652,15 +652,15 @@ class WdAttributionWiringTest {
     fun `an awake locked screen is unknown to the probe and a sleeping one is known, a foreign tool at a locked screen is asked about`() {
         val s = service()
         val km = shadowOf(app.getSystemService(android.app.KeyguardManager::class.java))
-        km.setIsKeyguardLocked(true)
+        km.setKeyguardLocked(true)
         val m = DaemonKeepAliveService::class.java.getDeclaredMethod("screenAsleepKnown").apply { isAccessible = true }
         assertNull("awake and locked: a lock-screen tile may toggle it", m.invoke(s))
-        km.setIsKeyguardLocked(false)
+        km.setKeyguardLocked(false)
         assertEquals(false, m.invoke(s))
         shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(false)
         assertEquals(true, m.invoke(s))
         wire = "v2;adbmgr=none;conn=none;cmd=none;proc=foreign;shizuku=none;focus=locked"
-        km.setIsKeyguardLocked(true)
+        km.setKeyguardLocked(true)
         shadowOf(app.getSystemService(android.os.PowerManager::class.java)).turnScreenOn(true)
         handle(s); settle(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)

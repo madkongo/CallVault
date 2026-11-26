@@ -136,4 +136,18 @@ class WdEvidenceTest {
         assertEquals(Probe.UNAVAILABLE, WdEvidence.parse("v2;focus=locked", false, emptySet()).userSurface)
         assertEquals(Probe.NO, WdEvidence.parse("v2;focus=asleep", false, emptySet()).userSurface)
     }
+
+    @Test
+    fun `our own adbd restart command is on record only for the tight window after it`() {
+        OwnAdbTraffic.forgetForTest()
+        OwnAdbTraffic.noteCommand("tcpip:5555", wallMs = 1_000_000)
+        assertTrue(OwnAdbTraffic.restartCommandWithin(nowMs = 1_000_000 + 1_500))
+        assertTrue(OwnAdbTraffic.restartCommandWithin(nowMs = 1_000_000 + OwnAdbTraffic.RESTART_WINDOW_MS))
+        assertFalse("past the window timing alone proves nothing", OwnAdbTraffic.restartCommandWithin(nowMs = 1_000_000 + OwnAdbTraffic.RESTART_WINDOW_MS + 1))
+        OwnAdbTraffic.forgetForTest()
+        assertFalse("a command that is not a restart is not one", OwnAdbTraffic.run { noteCommand("shell:ls", wallMs = 1_000_000); restartCommandWithin(nowMs = 1_000_500) })
+        OwnAdbTraffic.noteCommand("usb:", wallMs = 2_000_000)
+        assertTrue(OwnAdbTraffic.restartCommandWithin(nowMs = 2_000_100))
+        OwnAdbTraffic.forgetForTest()
+    }
 }
