@@ -243,33 +243,38 @@ object ShutdownWdHook {
         val ledger = WdLedger.of(app)
         val last = ledger.lastChange ?: return
         if (last.value != 1 || last.bootCount == bootCount(app) || bootCount(app) < 0) return
+        // The recorder's own records, which outlive the app and the reboot (BabApps #454). Nothing readable (no recorder up, the copy unreadable): wait, neither writing nor asking.
+        val fetched = WdDaemonRecords.readAll(app) ?: run {
+            val line = "after the reboot: Wireless debugging off decision WAITING: no shutdown record and the recorder's records cannot be read yet; nothing is written or asked until they can"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(app, line) }
+            return
+        }
         synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) }
-        // What was vouched for at the start of this process (before the registration's gap handling marked it unknown), not the value as it is now.
-        val vouched = ledger.bootSnapshot?.takeIf { it.value == 1 }
+        // The newest record of an earlier boot that is not a shutdown-time one (the #408 off at shutdown is never "the last record before the reboot").
+        val before = fetched.records.filter { it.boot != bootCount(app) && !it.shutdown }.maxByOrNull { it.seq }
         // The same checks as the shutdown-record path: no user event on record, and nothing seen this boot that could have been the user.
         val userEvent = AppPreferences(app).wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending()
-        val alive = WirelessDebuggingReading.lastWatchAlive(app)
         val bootStartWall = System.currentTimeMillis() - SystemClock.elapsedRealtime()
-        val gapMs = alive?.takeIf { it.second in 0 until bootCount(app) }?.let { bootStartWall - it.first }
-        if (vouched != null && !userEvent && WirelessDebuggingReading.shutdownProofAllowed(app) && gapMs != null && gapMs in 0..HEARTBEAT_GAP_MS) {
+        val ageMs = before?.let { bootStartWall - it.wallAt }
+        val appMark = WirelessDebuggingReading.lastWatchAlive(app)?.let { bootStartWall - it.first }
+        if (before != null && before.value == 1 && !userEvent && WirelessDebuggingReading.shutdownProofAllowed(app) && ageMs != null && ageMs in 0..WdDaemonRecords.STALE_COPY_MS) {
             WirelessDebuggingReading.recordShutdownProof(app)
-            val line = "after the reboot: Wireless debugging off decision BOOT_RESET_HEARTBEAT: no shutdown record, the ledger saw it on and the watch was alive just before the reboot; Android's boot reset, not the user's"
+            val line = "after the reboot: Wireless debugging off decision BOOT_RESET_DAEMON_RECORD: no shutdown record, the recorder's last record before the reboot says on and was written within ${WdDaemonRecords.STALE_COPY_MS / 60000} min of it " +
+                "(the app's own mark was ${appMark?.let { "${it / 60000} min" } ?: "absent"} before); Android's boot reset, not the user's"
             AppLogger.i(TAG, line)
             runCatching { TransportTimeline.event(app, line) }
         } else {
-            val line = "after the reboot: Wireless debugging off decision ASKED_GAP: no shutdown record and no recent proof that the watch was alive before the reboot, so the user may have switched it off unseen"
+            val line = "after the reboot: Wireless debugging off decision ASKED_GAP: no shutdown record and the recorder's records do not show it on and alive just before the reboot, so the user may have switched it off unseen"
             AppLogger.i(TAG, line)
             runCatching { TransportTimeline.event(app, line) }
-            askBecauseUnexplainedOff(app, "off at the first look after a reboot, with no shutdown record and a gap")
+            askBecauseUnexplainedOff(app, "off at the first look after a reboot, with no shutdown record and no recorder record of it alive")
         }
     }
 
-    /** The longest unwatched stretch before a reboot that still counts as "the watch was alive": two heartbeat marks. */
-    internal const val HEARTBEAT_GAP_MS = 10 * 60 * 1000L
-
     /** An off found after a process restart in the same boot, with the ledger's last value ON: asked about at once. Nothing is written. */
     internal fun askForGapOff(app: Context, why: String) {
-        val line = "Wireless debugging off found after a process restart in this boot, where the ledger last saw it on: nothing explains it, so the user is asked"
+        val line = "Wireless debugging off that nothing explains ($why): the user is asked, nothing is written"
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(app, line) }
         askBecauseUnexplainedOff(app, why)

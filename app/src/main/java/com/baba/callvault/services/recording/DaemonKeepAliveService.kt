@@ -999,20 +999,26 @@ class DaemonKeepAliveService : Service() {
     /** Runs on the watch thread when the watchers have just been registered. */
     private fun baselineWirelessDebugging() {
         if (!usesAdb() || wdWatch.stopped) return
-        // BEFORE the registration: it marks the ledger's value unknown when the earlier watch died (a crash, a reboot), and the first look needs what was vouched for.
-        runCatching { com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).captureBootSnapshot() }
+        // BEFORE the registration: it marks the ledger's value unknown when the earlier watch died (a crash, a reboot).
+        val snapshot = runCatching { com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).also { it.captureBootSnapshot() }.bootSnapshot }.getOrNull()
         WirelessDebuggingReading.onWatchersRegistered(applicationContext)
         WirelessDebuggingReading.learnRedaction(applicationContext)
         val first = WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)
+        // What the recorder saw while this app was not watching, read in order and BEFORE any gap decision (BabApps #454): through the same rule table as a live change.
+        val daemon = runCatching {
+            com.baba.callvault.integrations.adb.WdDaemonRecords.consume(applicationContext).also {
+                com.baba.callvault.integrations.adb.WdDaemonReplay.apply(applicationContext, it.unseenChanges)
+            }
+        }.onFailure { AppLogger.w(TAG, "Could not read the recorder's Wireless debugging records: ${it.javaClass.simpleName}") }.getOrNull()
         // The first look after a boot (BabApps #408): needs no recorder where the app's own read can be trusted.
         runCatching { ShutdownWdHook.firstLookAfterBoot(applicationContext, first) }
             .onFailure { AppLogger.w(TAG, "Could not take the first look after the boot: ${it.message}") }
-        // The process died earlier in THIS boot and the switch now reads off where the ledger last saw it on: an off nothing explains, asked about NOW, before a later crash
-        // could hide it behind "the watch was alive just before the reboot".
+        // The process died earlier in THIS boot and the switch reads off where the ledger last saw it on: a gap. Asked about unless the recorder's records PROVE what happened
+        // in it (covered, and the replay above settled it); a recorder that cannot be read, that restarted, or whose copy went stale proves nothing.
         runCatching {
-            val snap = com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).bootSnapshot
-            if (WirelessDebuggingReading.lastRegistrationGapThisBoot && first == WdState.OFF && snap?.value == 1) {
-                ShutdownWdHook.askForGapOff(applicationContext, "the process died earlier in this boot and the switch now reads off")
+            val covered = daemon?.coverage == com.baba.callvault.integrations.adb.WdDaemonRecords.Coverage.COVERED
+            if (WirelessDebuggingReading.lastRegistrationGapThisBoot && first == WdState.OFF && snapshot?.value == 1 && !covered) {
+                ShutdownWdHook.askForGapOff(applicationContext, "the process died earlier in this boot, the switch reads off and the recorder's records do not cover the gap")
             }
         }.onFailure { AppLogger.w(TAG, "Could not judge an off found after a process restart: ${it.javaClass.simpleName}") }
         // Back from another mode (Shizuku): an on we owned is only ours while it still reads the same; otherwise it is never released (BabApps #434).

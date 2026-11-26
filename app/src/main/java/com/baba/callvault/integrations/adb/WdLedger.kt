@@ -434,6 +434,9 @@ class WdLedger internal constructor(
         /** Tests only: a process start, which has no ledger yet. */
         internal fun forgetForTest() { attached = null }
 
+        /** The application the ledger is attached to, for the places that have no Context. */
+        internal fun attachedContext(): Context? = pendingApp
+
         /** The attached ledger, for the places that have no Context (our own write marks). */
         fun current(): WdLedger {
             val app = pendingApp

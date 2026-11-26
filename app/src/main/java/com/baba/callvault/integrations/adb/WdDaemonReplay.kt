@@ -1,0 +1,50 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.integrations.adb
+
+import android.content.Context
+import com.baba.callvault.server.WdWatchRecord
+
+/**
+ * Applies the recorder's records of changes made while the app was dead, through the SAME rule table as a live change ([WdAttribution.decide]), to the ledger.
+ * Android's line beats "user seen" only through that table; a tool plus the user is asked; an ON with no third-party facts never ends a question.
+ * Never writes the switch: the only effects are the ledger, the proof flags and the question.
+ */
+object WdDaemonReplay {
+
+    fun apply(app: Context, changes: List<WdWatchRecord>, settingsHashes: Set<String> = settingsHashes(app)): Int {
+        val ledger = WdLedger.of(app)
+        for (r in changes) {
+            val verdict = WdAttribution.decide(WdDaemonRecords.eventOf(app, r), WdDaemonRecords.evidenceOf(r, settingsHashes))
+            if (r.value == 1) {
+                ledger.recordChange(1, verdict.actor, "switched on (the recorder's record)")
+                WirelessDebuggingReading.recordOff(app, nonUser = false) // on again: the next off starts unaccounted for
+                val wish = WdAttribution.wishAfterOn(verdict.actor, ledger.wish)
+                if (wish != ledger.wish) ledger.setWish(wish, "the user switched it on (the recorder's record)")
+                continue
+            }
+            val cause = verdict.offCause ?: WirelessDebuggingOffCause.UNKNOWN
+            ledger.recordChange(0, verdict.actor, "off, ${cause.name} (the recorder's record)")
+            WirelessDebuggingReading.recordOff(app, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(cause))
+            when (cause) {
+                WirelessDebuggingOffCause.USER -> {
+                    val wish = WdAttribution.wishAfterSettle(cause, WirelessDebuggingSettledVerdict.USER, ledger.wish)
+                    if (wish != ledger.wish) ledger.setWish(wish, "the user switched it off (the recorder's record)")
+                }
+                WirelessDebuggingOffCause.UNKNOWN, WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, WirelessDebuggingOffCause.THIRD_PARTY ->
+                    ShutdownWdHook.askForGapOff(app, "an off in the recorder's records that nothing explains")
+                else -> Unit // ours, or Android's by its own logged line
+            }
+        }
+        return changes.size
+    }
+
+    /** The hashes of the packages that answer the developer-settings intent: where the user switches it by hand. */
+    fun settingsHashes(app: Context): Set<String> = RecorderWdEvidence.settingsPackages(app).map { WdWatchRecord.focusPackage(it) }.toSet()
+}

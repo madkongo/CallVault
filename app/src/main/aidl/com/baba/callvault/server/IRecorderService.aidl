@@ -479,9 +479,10 @@ interface IRecorderService {
     String wdEvidence(long atEpochMs);
 
     /**
-     * DEBUG BUILDS ONLY, measurement probe for BabApps #454 (G04-A round 6, step 0): runs one probe action (`observer`, `external`, `sigterm`, `all`,
-     * `status`) in the recorder and answers one line. A release build answers "release build: no probe". Appended last; to be removed before the
-     * real daemon-side watch (wdWatchSince) is added.
+     * What the recorder saw of Wireless debugging while the app may have been dead (BabApps #454, G04-A round 6): FACTS only, as versioned lines, at most 64.
+     * The first line is a header `v1;H;<boot>;<lastSeq>;<mode>`, then every record after the cursor ([bootId], [seq]); another boot's records are all returned.
+     * Null, empty or another version means "unknown" to the app, never "nothing happened". Present in both recorder hosts, as RecorderServiceImpl is shared.
+     * Appended last: transaction codes are positional.
      */
-    String wdProbe(String action);
+    String[] wdWatchSince(int bootId, long seq);
 }

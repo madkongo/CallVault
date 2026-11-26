@@ -111,7 +111,15 @@ internal object AppStartBinderSender {
     fun selfStopFact(): String = selfStopAtMillis.takeIf { it > 0L }?.let { "self_stop_at=$it" } ?: "none"
 
     /** Called for every transaction an app process makes on this daemon's binder: the app holds the binder. */
-    fun noteClientCall() = clientSignals.noteHold(android.os.SystemClock.elapsedRealtime())
+    fun noteClientCall() {
+        lastClientCallElapsed = android.os.SystemClock.elapsedRealtime()
+        clientSignals.noteHold(lastClientCallElapsed)
+    }
+
+    @Volatile private var lastClientCallElapsed = 0L
+
+    /** Milliseconds since the app last called this recorder; null when it never has (in this process). */
+    fun sinceLastClientCallMs(): Long? = lastClientCallElapsed.takeIf { it != 0L }?.let { android.os.SystemClock.elapsedRealtime() - it }
 
     /** Called by a start that won the recording latch or a stop that tore a session down (never by a refused call, nor by the handoff calls: they never touch the daemon's session): the app owns it. */
     fun noteOwnerCall() = clientSignals.noteOwner(android.os.SystemClock.elapsedRealtime())

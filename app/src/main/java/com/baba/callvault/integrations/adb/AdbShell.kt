@@ -1986,6 +1986,7 @@ object AdbShell {
 
     internal fun markOwnWirelessDebuggingWrite(value: Int) {
         noteOwnOnWrite(value)
+        WdLedger.attachedContext()?.let { runCatching { WdOwnWriteLog.note(it, value) } }
         WdLedger.current().markOwn(value)
         // A new Wireless-debugging session means a new adbd port: a failed port search no longer holds.
         ConnectPortFinder.onWirelessDebuggingChanged()
@@ -1994,6 +1995,7 @@ object AdbShell {
     /** Marked before a write that may fail or take long; [confirmOwnWirelessDebuggingWrite] once it returned WRITTEN, [unmarkOwnWirelessDebuggingWrite] if not. */
     internal fun markOwnWirelessDebuggingWritePending(value: Int) {
         noteOwnOnWrite(value)
+        WdLedger.attachedContext()?.let { runCatching { WdOwnWriteLog.note(it, value) } }
         WdLedger.current().markOwnPending(value)
         ConnectPortFinder.onWirelessDebuggingChanged()
     }
