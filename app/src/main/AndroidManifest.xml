@@ -246,6 +246,14 @@
                 android:value="Call recording: captures audio during phone calls." />
         </service>
 
+        <!-- G02-E (BabApps #432): logs wall-clock changes for the cut-off repair's length reading; never touches a recording. -->
+        <receiver
+            android:name=".system.storage.repair.TimeChangedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".services.call.PhoneStateReceiver"
             android:enabled="true"

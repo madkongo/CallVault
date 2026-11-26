@@ -20,6 +20,8 @@ object ClockChangeLog {
     const val DIR = "repair"
     const val NAME = "clock_changes.log"
     const val OLD = "clock_changes.log.old"
+    /** Left by the receiver when an append failed: from then on the log cannot rule a change out. */
+    const val UNKNOWN = "clock_changes.unknown"
     const val ROTATE_BYTES = 64L * 1024
 
     data class Line(val elapsedMs: Long, val wallMs: Long, val bootCount: Int)
@@ -35,6 +37,7 @@ object ClockChangeLog {
      * foreign line: unknown, so a change is possible). Missing files are no lines.
      */
     fun read(dir: File): List<Line>? {
+        if (File(dir, UNKNOWN).exists()) return null
         val out = ArrayList<Line>()
         for (name in listOf(OLD, NAME)) {
             val f = File(dir, name)
