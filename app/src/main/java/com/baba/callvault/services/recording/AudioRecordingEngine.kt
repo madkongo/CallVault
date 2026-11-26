@@ -390,7 +390,7 @@ class AudioRecordingEngine {
             appContext?.let { CallEndLog.record(it, "handoff stop: the encoder ${if (ended) "ended without confirming its file" else "had not finished its file ${waitMs / 1000} s after the call ended"}; checking whether it opens") }
         }
         lateEncoder = null
-        takeDroppedTail() // the drain has returned by now (the encoder saw end of file): a tail it dropped is known
+        takeDroppedTail(waitForDrainMs = 1_000L) // the drain reports just after the encoder's end of file: waited for, bounded
         return publishLate(confirmed)
     }
 
@@ -556,12 +556,24 @@ class AudioRecordingEngine {
 
     internal fun setDroppedTailMsForTest(ms: Long) { droppedTailMs = ms }
 
-    /** Takes the receiver's dropped tail into [droppedTailMs] and says it once in the always-on log (counts only). */
-    private fun takeDroppedTail() {
-        val ms = HandoffReceiver.takeDroppedTailMs()
-        if (ms <= 0L) return
-        droppedTailMs += ms
-        appContext?.let { CallEndLog.record(it, "resilient recording: the last $ms ms of the call could not be written (the encoder had fallen behind at the end); the file is short by that much") }
+    /** The handoff session this engine's capture is (round 3, N2): its dropped tail is the only one it takes. */
+    @Volatile private var handoffSession: Long = -1L
+
+    /**
+     * Takes this session's dropped tail into [droppedTailMs] and says it once in the always-on log (counts only). Unknown (the
+     * drain had not reported) is kept as [HandoffReceiver.DROPPED_TAIL_UNKNOWN], never read as 0.
+     */
+    private fun takeDroppedTail(waitForDrainMs: Long = 0L) {
+        if (handoffSession < 0L) return
+        val ms = HandoffReceiver.takeDroppedTailMs(handoffSession, waitForDrainMs)
+        if (ms == 0L) return
+        if (ms < 0L) {
+            if (droppedTailMs == 0L) droppedTailMs = HandoffReceiver.DROPPED_TAIL_UNKNOWN
+            appContext?.let { CallEndLog.record(it, "resilient recording: whether the end of the call was saved is unknown (the capture drain had not reported)") }
+            return
+        }
+        droppedTailMs = droppedTailMs.coerceAtLeast(0L) + ms
+        appContext?.let { CallEndLog.record(it, "resilient recording: the end of the call was not saved ($ms ms; the encoder had fallen behind)") }
     }
 
     /** How long one late-poll read of the recorder may take (round 2, M1). TIMEOUT MEANING: no answer this poll; keep polling. */
@@ -1174,6 +1186,7 @@ class AudioRecordingEngine {
             onCaptureEnded = { line -> handoffCaptureEnded(line) },
             callUp = { appContext?.let { CallActivity.deviceCallStillUp(it) } },
         )
+        handoffSession = HandoffReceiver.currentSession
         AppLogger.i(TAG, "Handoff: calling daemon startHandoff(${audioSourceEnum.cliKey}, $HANDOFF_SAMPLE_RATE, $preferredChannels)")
         val t1 = System.currentTimeMillis()
         val delivered = try {

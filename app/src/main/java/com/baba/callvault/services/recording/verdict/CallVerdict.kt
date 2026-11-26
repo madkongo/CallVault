@@ -69,7 +69,8 @@ object CallVerdict {
 
         // 11: nothing failed, but is there proof it worked?
         return when {
-            f.droppedTailMs > 0L -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNFINALISED)
+            // A dropped end of the call (> 0), or one that could not be known (< 0): never Verified (round 3, N2).
+            f.droppedTailMs != 0L -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNFINALISED)
             f.finish == FinishState.UNFINALISED -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNFINALISED)
             f.finish == FinishState.UNKNOWN -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNKNOWN)
             track == null -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)

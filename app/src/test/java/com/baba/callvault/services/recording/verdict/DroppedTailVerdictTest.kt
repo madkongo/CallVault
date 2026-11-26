@@ -34,3 +34,14 @@ class DroppedTailVerdictTest {
         assertEquals(CallOutcome.Verified, CallVerdict.judge(facts(0L)))
     }
 }
+
+class DroppedTailUnknownVerdictTest {
+    @Test
+    fun `an unknown dropped tail is not verified, and never read as nothing dropped`() {
+        val b = CaptureLevelTrack.Builder(2)
+        repeat(600) { b.add(intArrayOf(5000, 5000)) }
+        val f = CallFacts(path = CapturePath.HANDOFF, finish = FinishState.FINALISED, sizeBytes = 100_000L, track = b.build(),
+            connection = Connection.Yes(0L), droppedTailMs = -1L)
+        assertEquals(com.baba.callvault.data.health.CallOutcome.Unverified(com.baba.callvault.data.health.UnverifiedReason.FINISH_UNFINALISED), CallVerdict.judge(f))
+    }
+}

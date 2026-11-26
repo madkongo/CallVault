@@ -263,6 +263,9 @@ object HandoffReceiver {
     ) {
         synchronized(stateLock) {
             sessionId++
+            // Keep only the last few sessions' dropped-tail records (a late finish of the previous call may still take its own).
+            tailBySession.keys.removeIf { it < sessionId - 2 }
+            drainReported.removeIf { it < sessionId - 2 }
             // The session's own file, kept with its id: whoever stops this session later hands over exactly this file.
             sessionFile = stagingFile
             sessionFileOwner = sessionId
@@ -487,6 +490,7 @@ object HandoffReceiver {
      */
     private fun stopInternal(only: Long?, joinMs: Long, graceMs: Long): Boolean? {
         AppLogger.i(T, "stop requested")
+        val stopStartedNanos = System.nanoTime()
         synchronized(stateLock) {
             if (only != null && sessionId != only) return null
             stoppedUpTo = sessionId
@@ -514,6 +518,16 @@ object HandoffReceiver {
                 runCatching { activeTeardown?.invoke() }.onFailure { AppLogger.w(T, "closing the pipes at stop failed: ${it.message}") }
             }
             runCatching { enc.join(graceMs) }
+        }
+        // The drain reports its stats (a dropped end of call) just after it closes the pipe: wait for it, bounded at 3 s and never
+        // past this stop's main-thread bound (round 3, N2). TIMEOUT MEANING: the dropped tail is UNKNOWN (never 0) for this session.
+        val stoppedSession = sessionId
+        val drain = drainThread
+        if (drain != null && drain.isAlive) {
+            val spentMs = (System.nanoTime() - stopStartedNanos) / 1_000_000L
+            val budget = minOf(drainJoinMsForTest ?: DRAIN_REPORT_JOIN_MS, (STOP_MAIN_BOUND_MS - spentMs).coerceAtLeast(0L))
+            runCatching { drain.join(budget) }
+            if (drain.isAlive) tailBySession.putIfAbsent(stoppedSession, DROPPED_TAIL_UNKNOWN)
         }
         val finalised = enc?.isAlive != true
         if (!finalised) encoderRef?.publishOutputs = false // a late encoder must not publish into a newer call's holders
@@ -622,13 +636,41 @@ object HandoffReceiver {
      */
     private const val PREPARE_BOUND_MS = 3_000L
 
-    /** The audio the native drain had to drop at the end of the last session (B1-3), in ms; taken once by the engine. */
-    @Volatile private var droppedTailMs: Long = 0L
-    @Volatile private var droppedTailSession: Long = -1L
+    /** A dropped tail that could not be known (the drain had not reported): never read as 0 (round 3, N2). */
+    const val DROPPED_TAIL_UNKNOWN = -1L
 
-    /** The dropped tail of session [session] (or the current one), once; 0 when nothing was dropped. */
-    @Synchronized
-    fun takeDroppedTailMs(): Long = droppedTailMs.also { droppedTailMs = 0L; droppedTailSession = -1L }
+    /** How long stop() waits for the drain to report, at most (and never past [STOP_MAIN_BOUND_MS] in all). */
+    private const val DRAIN_REPORT_JOIN_MS = 3_000L
+    @Volatile internal var drainJoinMsForTest: Long? = null
+
+    /** Per session: the dropped tail in ms, or [DROPPED_TAIL_UNKNOWN]; and whether that session's drain has reported. */
+    private val tailBySession = java.util.concurrent.ConcurrentHashMap<Long, Long>()
+    private val drainReported = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    internal fun noteDroppedTailForTest(session: Long, ms: Long) { addTail(session, ms); drainReported += session }
+
+    private fun addTail(session: Long, ms: Long) { tailBySession.compute(session) { _, old -> if (old == null || old < 0L) ms else old + ms } }
+
+    private fun noteDrainReported(session: Long) { drainReported += session }
+
+    /**
+     * Session [session]'s dropped tail, once: ms, 0 when none, or [DROPPED_TAIL_UNKNOWN] when its drain has not reported within
+     * [waitForDrainMs] (bounded; off main only when > 0). Another session's value is never returned.
+     */
+    fun takeDroppedTailMs(session: Long, waitForDrainMs: Long = 0L): Long {
+        val deadline = System.nanoTime() + waitForDrainMs * 1_000_000L
+        while (session !in drainReported && tailBySession[session] == null && System.nanoTime() < deadline) {
+            try { Thread.sleep(20L) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); break }
+        }
+        val v = tailBySession.remove(session)
+        val reported = drainReported.remove(session)
+        return when {
+            v != null -> v
+            reported -> 0L
+            else -> DROPPED_TAIL_UNKNOWN
+        }
+    }
+
     internal fun setEncodeTaskForTest(task: java.util.concurrent.FutureTask<HandoffEncoder.Result>?) { encodeTask = task }
     internal fun setStopFlagForTest(flag: ByteBuffer?) { stopFlag = flag }
 
@@ -803,6 +845,7 @@ object HandoffReceiver {
         } finally {
             // The single close of the write end (review C116), whichever way the loop ended, an exception included.
             pipe.close()
+            noteDrainReported(session) // the stats of every segment are in by now (round 3, N2)
         }
     }
 
@@ -854,11 +897,12 @@ object HandoffReceiver {
                 // outer finally closes the same descriptor number again.
                 if (exit.isClean) (segment?.pipe ?: pipe).nativeClosedIt()
                 val s = AudioHandoffNative.DrainStats.read(stats)
-                // An abandoned final flush dropped the call's last audio (round 2, B1-3): kept for the engine's verdict and line.
-                if (s.flushAbandoned && s.unwrittenBytes > 0L) {
+                // The final flush (only at a stop: exit STOPPED) left bytes unwritten, abandoned or on a broken pipe: the end of the call
+                // was not saved (round 2 B1-3, round 3 N2/L3). Kept for THIS session only.
+                if (exit.isClean && s.unwrittenBytes > 0L) {
                     val ms = s.droppedTailMs(geometry.sampleRate, geometry.frameSize)
-                    synchronized(this) { droppedTailMs += ms; droppedTailSession = session }
-                    AppLogger.e(T, "handoff final flush abandoned: ${s.unwrittenBytes} bytes (${ms} ms) of the call's end were not written")
+                    addTail(session, ms)
+                    AppLogger.e(T, "handoff final flush: ${s.unwrittenBytes} bytes (${ms} ms) of the end of the call were not saved")
                 }
                 // Everything the native side knows, in the log that survives an export. Ring overrun is
                 // called out separately because it loses audio WITHOUT ending the drain: the encoder

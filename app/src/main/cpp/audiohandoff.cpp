@@ -419,7 +419,8 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
             // BabApps #432 round 2 (B1-3): the tail dropped by an abandoned final flush reaches Kotlin, not only logcat.
             if (env->GetDirectBufferCapacity(statsOut) >= 48) {
                 s[4] = flushAbandoned ? 1 : 0;
-                s[5] = flushAbandoned ? (int64_t) (stage.size() - drainOff) : 0;
+                // Unwritten bytes whether the flush was abandoned or ended on a broken pipe (round 3, L3).
+                s[5] = (int64_t) (stage.size() - drainOff);
             }
         }
     }
