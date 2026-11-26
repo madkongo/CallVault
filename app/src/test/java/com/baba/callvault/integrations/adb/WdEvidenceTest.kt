@@ -127,4 +127,12 @@ class WdEvidenceTest {
         org.junit.Assert.assertNull(OwnAdbTraffic.keyHashOf(small))
         org.junit.Assert.assertNotNull(OwnAdbTraffic.keyHashOf(ok))
     }
+
+    @Test
+    fun `when no package answers the developer-settings intent an app window is unknown, never "not Settings"`() {
+        assertEquals(Probe.UNAVAILABLE, WdEvidence.parse("v2;focus=pkg:com.android.settings", false, emptySet()).userSurface)
+        assertEquals(Probe.UNAVAILABLE, WdEvidence.parse("v2;focus=pkg:com.some.launcher", false, emptySet()).userSurface)
+        assertEquals("the shade and a locked screen do not depend on it", Probe.YES, WdEvidence.parse("v2;focus=shade", false, emptySet()).userSurface)
+        assertEquals(Probe.NO, WdEvidence.parse("v2;focus=locked", false, emptySet()).userSurface)
+    }
 }

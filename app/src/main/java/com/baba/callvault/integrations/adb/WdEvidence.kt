@@ -70,6 +70,8 @@ data class WdEvidence(val networkChange: Probe, val thirdParty: Probe, val userS
             val surface = when {
                 screenOffOrLocked == true || focus == "asleep" || focus == "locked" -> Probe.NO
                 screenOffOrLocked == null || focus == null || focus == "na" -> Probe.UNAVAILABLE
+                // No package answers the developer-settings intent (the query failed or found nothing): "not Settings" cannot be said, so it is unknown, not "no".
+                focus.startsWith("pkg:") && settingsPackages.isEmpty() -> Probe.UNAVAILABLE
                 focus == "shade" || (focus.startsWith("pkg:") && focus.removePrefix("pkg:") in settingsPackages) -> Probe.YES
                 else -> Probe.NO
             }
