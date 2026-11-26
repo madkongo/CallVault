@@ -24,6 +24,8 @@ data class AppCallEvidence(
     val endedAtElapsedMs: Long = 0L,
     /** The end-of-call read, started at the stop; its result joins the verdict, never blocks publishing. */
     val micRead: EndMicRead? = null,
+    /** The longer of the two sides' failed-read stretches the capture reported, in ms (§2d); 0 when none or an older recorder. */
+    val readFaultMs: Long = 0L,
 ) {
     /**
      * This evidence with the Microphone-access reading taken after the call. [reading] is what the read returned, null when it failed or
@@ -69,6 +71,7 @@ object AppCallVerdict {
         legacyLoudest = e.levels?.loudest ?: -1,
         legacyMillis = e.levels?.millis ?: 0L,
         offsetSource = "app-call",
+        readFaultMs = e.readFaultMs,
         nearChannel = 0, // by construction: the app-call capture builds its stereo with the near party on the left
         nearSource = CallFacts.NEAR_CERTAIN,
     )

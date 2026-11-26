@@ -1403,7 +1403,10 @@ class AudioRecordingEngine {
                     ?.let { CaptureLevels.strip(it) }
                     ?.takeIf { it.isNotBlank() }
                     ?.let { AppLogger.w(TAG, "Capture health for the recording just ended: $it") }
-                lastReadFaultMs = com.baba.callvault.server.ReadFaultTally.longestRunMsIn(diagnostics)
+                lastReadFaultMs = maxOf(
+                    com.baba.callvault.server.ReadFaultTally.longestRunMsIn(diagnostics),
+                    com.baba.callvault.server.VoipReadFaults.longestMsIn(diagnostics), // an app-call mix reports each side (§2d)
+                )
                 // Asked after stopRecording, as the app-call path does: the session measured it.
                 if (isAppCallMix) {
                     farPartyHeard = runCatching { daemon.voipFarPartyHeard() }.getOrNull()

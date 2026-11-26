@@ -69,6 +69,13 @@ internal class VoipCaptureSession(
     private val finishId: Long = 0L,
 ) : RecordingSession {
 
+    /** When each side's read failed for good, in ms from the start (-1 never): the per-side read faults of §2d. */
+    @Volatile private var nearFailedAtMs = -1L
+    @Volatile private var farFailedAtMs = -1L
+
+    /** The per-side read-fault line, set as the capture loop ends; "" when neither side failed. */
+    @Volatile private var readFaultsLine: String = ""
+
     /** How the capture thread ended the file (BabApps #432, §2d); null while it is still finishing. */
     @Volatile private var finishEnd: com.baba.callvault.server.encoder.EncoderPump.End? = null
 
@@ -126,7 +133,7 @@ internal class VoipCaptureSession(
     @Volatile private var captureLevelsLine: String = ""
 
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, quietStreak.diagnostics(), finishLine())).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, quietStreak.diagnostics(), readFaultsLine, finishLine())).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the
@@ -534,6 +541,7 @@ internal class VoipCaptureSession(
             }
 
             captureLevelsLine = runCatching { CaptureLevels.wireText(levelMeter.levels()) }.getOrDefault("")
+            readFaultsLine = VoipReadFaults.line(nearFailedAtMs, farFailedAtMs, (System.nanoTime() - startedNanos) / 1_000_000L).orEmpty()
             AppLogger.i(TAG, "VoIP capture finished: ${totalFrames / SAMPLE_RATE}s, $substituted silence-filled chunks, farPartyHeard=$farPartyHeard")
             syncSummary = ledger.summary(totalFrames, System.nanoTime() - startedNanos) +
                 " firstSecondPeak near=${peaks.firstSecondNear} far=${peaks.firstSecondFar} nearSpeechMs=${peaks.nearSpeechMs}"
@@ -606,7 +614,9 @@ internal class VoipCaptureSession(
                     if (suspended.get() || stopRequested.get() || yielded.get()) { interrupted = true; break }
                     // Said in the capture health and the always-on summary, not only at debug level: from here to the end
                     // of the call this side is silence in the file, and a report must be able to say why.
-                    reportFault(CaptureFaultLines.voipSideEnded(tag, r, (System.nanoTime() - startedNanos) / 1_000_000L))
+                    val failedAt = (System.nanoTime() - startedNanos) / 1_000_000L
+                    if (tag == "near") nearFailedAtMs = failedAt else farFailedAtMs = failedAt
+                    reportFault(CaptureFaultLines.voipSideEnded(tag, r, failedAt))
                     return@Thread
                 }
                 off += r
