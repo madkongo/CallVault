@@ -65,7 +65,7 @@ class CaptureDiagnosticsSlotTest {
         val source = java.io.File(root, "com/baba/callvault/server/RecorderServiceImpl.kt").readText()
         assertEquals(false, source.contains("lastCaptureDiagnostics ="))
         assertEquals(true, source.contains("captureHealth.sessionEnded("))
-        assertEquals(true, source.contains("captureHealth.startAccepted()"))
+        assertEquals(true, source.contains("captureHealth.startAccepted("))
         assertEquals(true, source.contains("captureHealth.startFailed("))
     }
 }

@@ -35,8 +35,27 @@ internal class CaptureDiagnosticsSlot(
     @Volatile private var live: Live? = null
     @Volatile private var stored: String = ""
 
+    /**
+     * The previous capture, when a new start was accepted while it was still finishing its file (round 2, L3): its finish line
+     * is still answered (read live, then frozen), so the app's late poll for THAT capture finds its own line and never reads
+     * the new capture's as its end.
+     */
+    @Volatile private var previous: RecordingSession? = null
+    @Volatile private var previousLine: String = ""
+
     val value: String
-        get() {
+        get() = listOf(current(), previousFinishLine()).filter { it.isNotEmpty() }.joinToString("\n")
+
+    private fun previousFinishLine(): String {
+        val p = previous ?: return previousLine
+        val line = runCatching { p.finishLine() }.getOrDefault("")
+        if (com.baba.callvault.server.encoder.FinishLine.parse(line)?.state != com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED) {
+            synchronized(this) { if (previous === p) { previousLine = line; previous = null } }
+        }
+        return line
+    }
+
+    private fun current(): String {
             val l = live ?: return stored
             val health = runCatching { l.session.captureDiagnostics() }.getOrElse {
                 AppLogger.w(TAG, "Could not read the capture's health: ${it.message}")
@@ -48,7 +67,7 @@ internal class CaptureDiagnosticsSlot(
                 synchronized(this) { if (live === l) { stored = text; live = null } }
             }
             return text
-        }
+    }
 
     /**
      * A stop has begun on [session] (BabApps #432): from now on the answer is that session's own, read live, so an answer
@@ -60,6 +79,23 @@ internal class CaptureDiagnosticsSlot(
     }
 
     /** A new app-call start was accepted: nothing from an earlier call may be read as this one's. */
+    /**
+     * A start was accepted as capture [id] (round 2, B1-2): nothing an earlier call left is answered as this one's. The answer is
+     * this capture's "started" line until its stop, which the app reads right after its start to learn its own id. A previous
+     * capture still finishing its file keeps only its finish line (see [previous]).
+     */
+    @Synchronized
+    fun startAccepted(id: Long) {
+        val l = live
+        val stillFinishing = l != null && com.baba.callvault.server.encoder.FinishLine.parse(runCatching { l.session.finishLine() }.getOrDefault(""))
+            ?.state == com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED
+        previous = if (stillFinishing) l?.session else null
+        previousLine = ""
+        live = null
+        stored = com.baba.callvault.server.encoder.FinishLine.line(id, com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED, null, null)
+        recovery.reset()
+    }
+
     fun startAccepted() {
         live = null
         stored = ""

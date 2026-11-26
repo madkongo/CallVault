@@ -37,12 +37,17 @@ object FinishLine {
     private val pattern = Regex("""^finish: id=(\d+) state=(FINALISED|UNFINALISED|FAILED) mux=(ok|threw|none) eos=(ok|no|none)\s*$""")
 
     /** The last finish line in [text]; null when there is none or it does not parse (read as an older recorder). */
-    fun parse(text: String?): Reading? {
-        if (text.isNullOrBlank()) return null
-        val m = text.lineSequence().map { it.trim() }.filter { it.startsWith(PREFIX) }.lastOrNull()?.let { pattern.find(it) }
-            ?: return null
-        val id = m.groupValues[1].toLongOrNull() ?: return null
-        return Reading(id, State.valueOf(m.groupValues[2]), flag(m.groupValues[3]), flag(m.groupValues[4]))
+    fun parse(text: String?): Reading? = all(text).lastOrNull()
+
+    /** The last finish line of capture [id] in [text] (a recorder answers with the previous capture's line too while it finishes). */
+    fun parse(text: String?, id: Long): Reading? = all(text).lastOrNull { it.id == id }
+
+    private fun all(text: String?): List<Reading> {
+        if (text.isNullOrBlank()) return emptyList()
+        return text.lineSequence().map { it.trim() }.filter { it.startsWith(PREFIX) }.mapNotNull { pattern.find(it) }.mapNotNull { m ->
+            val id = m.groupValues[1].toLongOrNull() ?: return@mapNotNull null
+            Reading(id, State.valueOf(m.groupValues[2]), flag(m.groupValues[3]), flag(m.groupValues[4]))
+        }.toList()
     }
 
     private fun flag(w: String): Boolean? = when (w) { "ok" -> true; "none" -> null; else -> false }

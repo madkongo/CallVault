@@ -530,6 +530,31 @@ class AudioRecordingEngine {
 
     internal fun rememberStartBinderForTest(binder: android.os.IBinder) { startBinder = binder }
 
+    /**
+     * The id the recorder gave this call's capture when it accepted the start (round 2, B1-2), read right after the start; null
+     * when it could not be read (an older recorder). Only a finish line with this id is this call's.
+     */
+    @Volatile private var startFinishId: Long? = null
+
+    internal fun setStartFinishIdForTest(id: Long?) { startFinishId = id }
+
+    /** Audio at the end of the call that the handoff drain had to drop (round 2, B1-3), in ms; 0 when none. Read after release. */
+    @Volatile var droppedTailMs: Long = 0L
+        private set
+
+    internal fun setDroppedTailMsForTest(ms: Long) { droppedTailMs = ms }
+
+    /** Takes the receiver's dropped tail into [droppedTailMs] and says it once in the always-on log (counts only). */
+    private fun takeDroppedTail() {
+        val ms = HandoffReceiver.takeDroppedTailMs()
+        if (ms <= 0L) return
+        droppedTailMs += ms
+        appContext?.let { CallEndLog.record(it, "resilient recording: the last $ms ms of the call could not be written (the encoder had fallen behind at the end); the file is short by that much") }
+    }
+
+    /** How long one late-poll read of the recorder may take (round 2, M1). TIMEOUT MEANING: no answer this poll; keep polling. */
+    private val latePollReadCapMs = 2_000L
+
     /** True when neither the daemon nor the handoff carries this recording (local scrcpy over ADB). */
     val isLocalFallback: Boolean
         get() = !daemonMode && !handoffMode
@@ -1024,6 +1049,9 @@ class AudioRecordingEngine {
             DaemonStereo.request(service, recordStereo) { AppLogger.w(TAG, it) }
             service.startRecording(audioSourceEnum.cliKey, codecEnum.cliKey, bitRate, outputPfd)
             daemonRecording = true
+            // The recorder says this capture's id as soon as it accepts the start (round 2, B1-2). One cheap read; null from an
+            // older recorder (then the "newer than last" rule applies at release).
+            startFinishId = RecorderFinish.startedId(runCatching { service.captureDiagnostics() }.getOrNull())
             // Name the capture path the daemon is expected to take. This line used to assert "scrcpy"
             // unconditionally, which predates the direct AudioRecord path and sends whoever reads a bug
             // report to the wrong component — a VOICE_CALL/AAC recording goes direct, not through scrcpy.
@@ -1314,7 +1342,9 @@ class AudioRecordingEngine {
             }
             // The recorder's own finish line (BabApps #432, §2c): FINALISED only with mux=ok and eos=ok for this session; no line
             // (an older recorder, or no answer) is UNKNOWN; a file still being finished is waited for off the main thread.
-            val finish = RecorderFinish.atRelease(lastDiagnostics)
+            // Only this call's own line (round 2, B1-2): the id read at the start, or, from an older recorder, a line newer than any
+            // read before from this recorder. Anything else is UNKNOWN, never the previous call's FINALISED.
+            val finish = RecorderFinish.atRelease(lastDiagnostics, startFinishId, RecorderFinish.sharedMemo, daemon?.asBinder())
             if (discard && (!stopped || finish.waitLate)) return keepForCallEnd()
             finishState = finish.state
             lateLevels = null

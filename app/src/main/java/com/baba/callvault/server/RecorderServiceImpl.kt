@@ -173,12 +173,16 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         }
 
         AppLogger.i(TAG, "startRecording source=$source codec=$codec bitRate=$bitRate stereo=$stereo")
+        // This capture's id, said at once (round 2, B1-2): the app reads it right after this call returns, and a finish line with
+        // any other id is never this call's. Nothing the previous call left is answered from here.
+        val finishId = finishIds.incrementAndGet()
+        captureHealth.startAccepted(finishId)
         // Nothing the previous call left may be read as this call's turns (review C60).
         speakerTurnsHold.beginCall()
 
         // Heavy work (AudioRecord/encoder init or scrcpy launch) OFF the binder thread.
         postJob {
-            val active = runCatching { startWithFallback(sourceEnum, codecEnum, bitRate, outFd, stereo) }
+            val active = runCatching { startWithFallback(sourceEnum, codecEnum, bitRate, outFd, stereo, finishId) }
                 .onFailure { AppLogger.e(TAG, "startRecording failed (all paths): ${it.message}", it) }
                 .getOrNull()
             if (active != null) {
@@ -383,13 +387,14 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // So voipFarPartyHeard can never answer for a previous call if this one fails to open, and so a pause the
         // app sends before the worker has built the session is queued for it (C49).
         voipSlot.beginStart()
-        // Nothing an earlier call left may be read as this call's (review N21).
-        captureHealth.startAccepted()
+        // Nothing an earlier call left may be read as this call's (review N21), and this capture's id is said at once (round 2).
+        val voipFinishId = finishIds.incrementAndGet()
+        captureHealth.startAccepted(voipFinishId)
         // Heavy setup off the binder thread, matching startRecording.
         postJob {
             val started = runCatching {
                 // Published with any queued pause applied before it starts (review C49).
-                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo, finishId = finishIds.incrementAndGet())) { it.start() }
+                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo, finishId = voipFinishId)) { it.start() }
             }.onFailure { AppLogger.e(TAG, "startVoipRecording failed: ${it.message}", it) }
             val active = started.getOrNull()
             if (active != null) {
@@ -702,9 +707,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         bitRate: Int,
         outFd: ParcelFileDescriptor,
         stereo: Boolean,
+        finishId: Long,
     ): RecordingSession {
         captureRoute = CaptureRoute.scrcpyDirectUnsupported()
-        val finishId = finishIds.incrementAndGet()
         if (DirectAudioRecorderSession.supports(source, codec)) {
             val direct = DirectAudioRecorderSession(source, codec, bitRate, outFd, keepStereo = stereo, finishId = finishId)
             val directStart = runCatching { direct.start() }

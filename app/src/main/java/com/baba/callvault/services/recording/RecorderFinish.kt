@@ -21,32 +21,66 @@ import com.baba.callvault.services.recording.verdict.FinishState
  * - UNFINALISED (the encoder is still at it) or FAILED (mux threw): the late path, off the main thread, waits and re-reads.
  * - After the wait, only a confirmed line of the SAME session is FINALISED; otherwise the file is probed, and a file that merely
  *   opens is still UNFINALISED (published, never Verified); one that does not open is FAILED_RAW_KEPT (kept, never deleted).
+ *
+ * Round 2 (B1-2): a line from an earlier capture is never read as this one's. The recorder says each capture's id when its start
+ * is accepted ([startedId]); a line with another id is UNKNOWN. Without a known id (an older recorder), a line whose id is not newer
+ * than the last one read from the same recorder is UNKNOWN; a new recorder binder resets that (its counter starts again at 1).
  */
 object RecorderFinish {
     data class AtRelease(val state: FinishState, val waitLate: Boolean, val id: Long?)
 
-    fun atRelease(diagnostics: String?): AtRelease {
-        val r = read(diagnostics) ?: return AtRelease(FinishState.UNKNOWN, waitLate = false, id = null)
-        return when {
-            r.confirmed -> AtRelease(FinishState.FINALISED, false, r.id)
-            r.state == FinishLine.State.FINALISED -> AtRelease(FinishState.UNFINALISED, false, r.id)
-            else -> AtRelease(FinishState.UNFINALISED, true, r.id)
+    /** The last id read per recorder binder, for captures whose own id is not known. */
+    class IdMemo {
+        private var binder: Any? = null
+        private var last = 0L
+
+        @Synchronized
+        fun acceptNewer(id: Long, from: Any?): Boolean {
+            if (from == null || from !== binder) { binder = from; last = 0L }
+            if (id <= last) return false
+            last = id
+            return true
         }
+    }
+
+    /** One per app process: the engine and the app-call coordinator ask the same recorder. */
+    val sharedMemo = IdMemo()
+
+    /** The id the recorder gave the capture it just accepted (its "started" line), or null (an older recorder, or no answer). */
+    fun startedId(diagnostics: String?): Long? {
+        val r = read(diagnostics) ?: return null
+        return r.id.takeIf { r.state == FinishLine.State.UNFINALISED && r.muxOk == null && r.eosOk == null }
+    }
+
+    fun atRelease(diagnostics: String?, expectedId: Long?, memo: IdMemo? = null, binder: Any? = null): AtRelease {
+        val r = if (expectedId != null) read(diagnostics, expectedId) else read(diagnostics)
+        if (r == null) return AtRelease(FinishState.UNKNOWN, waitLate = false, id = null)
+        if (expectedId == null && memo != null && !memo.acceptNewer(r.id, binder)) return AtRelease(FinishState.UNKNOWN, false, null)
+        return map(r)
+    }
+
+    fun atRelease(diagnostics: String?): AtRelease = read(diagnostics)?.let(::map) ?: AtRelease(FinishState.UNKNOWN, waitLate = false, id = null)
+
+    private fun map(r: FinishLine.Reading): AtRelease = when {
+        r.confirmed -> AtRelease(FinishState.FINALISED, false, r.id)
+        r.state == FinishLine.State.FINALISED -> AtRelease(FinishState.UNFINALISED, false, r.id)
+        else -> AtRelease(FinishState.UNFINALISED, true, r.id)
     }
 
     /** True while session [id]'s file is still being finished, or no line for it can be read yet. */
     fun stillFinishing(diagnostics: String?, id: Long): Boolean {
-        val r = read(diagnostics) ?: return true
-        return r.id != id || r.state == FinishLine.State.UNFINALISED
+        val r = read(diagnostics, id) ?: return true
+        return r.state == FinishLine.State.UNFINALISED
     }
 
     /** The state after the late wait. [fileOpens] is asked only when the recorder did not confirm the finish. */
     fun afterLate(diagnostics: String?, id: Long, fileOpens: () -> Boolean): FinishState {
-        val r = read(diagnostics)?.takeIf { it.id == id }
+        val r = read(diagnostics, id)
         if (r != null && r.confirmed) return FinishState.FINALISED
         return if (fileOpens()) FinishState.UNFINALISED else FinishState.FAILED_RAW_KEPT
     }
 
     /** The finish line of the capture's own health only: the recovery summary after its marker is free text and is never read. */
     private fun read(diagnostics: String?): FinishLine.Reading? = FinishLine.parse(CaptureRecoveryLog.split(diagnostics).first)
+    private fun read(diagnostics: String?, id: Long): FinishLine.Reading? = FinishLine.parse(CaptureRecoveryLog.split(diagnostics).first, id)
 }
