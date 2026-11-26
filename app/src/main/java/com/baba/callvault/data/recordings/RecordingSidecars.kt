@@ -121,6 +121,33 @@ object RecordingSidecars {
     }
 
     /**
+     * The sidecars of [finished] recordings (every copy gone), deleted using folder listings the caller ALREADY holds, so a batch
+     * delete lists each folder once, not once for the audio and again for the sidecars (N2-121, BabApps #431). Each listing was
+     * taken before the audio went, so the [finished] audio names are taken out of it first; a sidecar goes only when no audio of
+     * its base is left in that folder ([orphanedSidecarsIn]). Never throws; returns how many were deleted.
+     */
+    suspend fun deleteOrphanedIn(
+        context: Context, listings: List<com.baba.callvault.system.storage.DriveCopyProtocol.Listing>, finished: Collection<String>,
+    ): Int = withContext(Dispatchers.IO) {
+        if (finished.isEmpty()) return@withContext 0
+        val gone = finished.toHashSet()
+        var deleted = 0
+        for (listing in listings) {
+            runCatching {
+                val remaining = listing.names.filter { it !in gone }
+                val doomed = orphanedSidecarsIn(remaining, finished)
+                listing.names.forEachIndexed { i, name ->
+                    if (name !in doomed) return@forEachIndexed
+                    val ok = runCatching { DocumentFile.fromSingleUri(context, listing.uris[i])?.takeIf { it.isFile }?.delete() == true }
+                        .getOrElse { e -> AppLogger.w(TAG, "Deleting a sidecar threw: ${e.javaClass.simpleName}"); false }
+                    if (ok) deleted++ else AppLogger.w(TAG, "A sidecar was not deleted; it stays")
+                }
+            }.onFailure { AppLogger.w(TAG, "Could not clean up sidecars from a folder listing: ${it.javaClass.simpleName}") }
+        }
+        deleted
+    }
+
+    /**
      * Deletes the sidecars of recordings whose LAST copy has just been deleted (C41), from the device and Drive folders.
      * One listing per folder for the whole set, and a sidecar goes only when no audio of its base is left in that
      * folder ([orphanedSidecarsIn]). A folder that cannot be listed is skipped and logged; the sidecars stay. Never throws.

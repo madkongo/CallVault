@@ -1,0 +1,69 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.data.recordings
+
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.data.recordings.db.PendingUserDeleteEntry
+import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.data.transcripts.TranscriptCascade
+import com.baba.callvault.data.transcripts.db.RecordingNoteEntry
+import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** BabApps #258 (#431): the drain finishes a recent pending delete and drops an old one. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RecordingDeleterDrainTest {
+
+    private val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+    private val dao get() = RecordingDatabase.get(context).recordingDao()
+    private val tdb get() = TranscriptDatabase.get(context)
+    private val lost = "20240102_101010.000+0200_in_0502222222.ogg"
+
+    @After
+    fun tearDown(): Unit = runBlocking {
+        TranscriptCascade.deleteFor(context, listOf(lost), CascadeReason.USER_DELETE)
+        RecordingDatabase.get(context).pendingUserDeleteDao().clear(listOf(lost))
+        dao.getAll().forEach { dao.deleteByName(it.displayName) }
+    }
+
+    @Test
+    fun `the drain drops an old tap without deleting anything`() = runBlocking {
+        val old = System.currentTimeMillis() - 3L * 24 * 60 * 60 * 1000
+        dao.upsert(RecordingEntry(lost, localUri = "content://dev/$lost", localSizeBytes = 100L, lastModified = 1_000L))
+        tdb.noteDao().upsertNote(RecordingNoteEntry(lost, "kept", 1L))
+        RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(listOf(PendingUserDeleteEntry(lost, old)))
+
+        RecordingDeleter.drain(context)
+
+        assertEquals("an old tap is only dropped from the list", "kept", tdb.noteDao().note(lost)?.text)
+        assertEquals(emptySet<String>(), RecordingDeleter.pendingNames(context))
+    }
+
+    @Test
+    fun `the drain completes a recent tap whose file is already gone`() = runBlocking {
+        dao.upsert(RecordingEntry(lost, localUri = "content://dev/$lost", localSizeBytes = 100L, lastModified = 1_000L))
+        tdb.noteDao().upsertNote(RecordingNoteEntry(lost, "kept", 1L))
+        RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(listOf(PendingUserDeleteEntry(lost, System.currentTimeMillis())))
+
+        RecordingDeleter.drain(context)
+
+        assertEquals(null, tdb.noteDao().note(lost))
+        assertEquals(null, dao.findByName(lost))
+        assertEquals(emptySet<String>(), RecordingDeleter.pendingNames(context))
+    }
+}

@@ -15,6 +15,7 @@ import androidx.core.net.toUri
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.transcription.TranscriptionInFlight
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.data.transcripts.TranscriptRekey
@@ -178,8 +179,14 @@ object DeviceFolderRescan {
      */
     internal suspend fun forgetRows(context: Context, catalog: List<RecordingEntry>, uris: Set<String>) {
         val byUri = catalog.filter { it.localUri != null }.associateBy { it.localUri!! }
+        // A name the user deleted whose clean-up a process death interrupted is finished as a USER delete, never parked (#258).
+        val pending = RecordingDeleter.pendingNames(context)
         uris.forEach { uri ->
             val entry = byUri[uri]
+            if (entry != null && entry.displayName in pending) {
+                RecordingCatalog.removeCopyByUri(context, uri.toUri(), CascadeReason.USER_DELETE)?.let { RecordingSidecars.deleteOrphanedFor(context, listOf(it)) }
+                return@forEach
+            }
             if (entry != null && ForgottenRecordings.park(context, entry) == null && TranscriptRekey.hasData(context, entry.displayName)) {
                 // The data is still under the name and could not be set aside: forgetting the row now would leave it where a new
                 // file of that name could pick it up. The row stays; the next rescan tries again.

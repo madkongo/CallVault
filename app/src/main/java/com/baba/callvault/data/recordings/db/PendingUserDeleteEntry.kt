@@ -34,6 +34,9 @@ interface PendingUserDeleteDao {
     @Query("SELECT displayName FROM pending_user_deletes")
     suspend fun names(): List<String>
 
+    @Query("SELECT * FROM pending_user_deletes")
+    suspend fun all(): List<PendingUserDeleteEntry>
+
     @Query("DELETE FROM pending_user_deletes WHERE displayName IN (:names)")
     suspend fun clear(names: List<String>)
 }

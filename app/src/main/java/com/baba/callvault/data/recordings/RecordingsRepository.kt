@@ -413,37 +413,8 @@ object RecordingsRepository {
      *
      * @return true if at least one underlying file was deleted.
      */
-    suspend fun deleteRecording(context: Context, item: RecordingItem): Boolean = withContext(Dispatchers.IO) {
-        var deletedAny = false
-
-        // 1. Delete the exact file this row points at.
-        var localRefused = false
-        val rowCopy = if (item.uri == item.driveUri) DeleteLog.DRIVE else DeleteLog.LOCAL
-        val rowOutcome = deleteOne(context, item.uri, rowCopy)
-        if (rowOutcome == DeleteLog.Outcome.DELETED) deletedAny = true
-
-        // 2. Delete any same-named copy in the configured folders: the audio copy, the transcript/notes sidecar AND
-        // the .json details file beside it, so neither the text nor the details outlive the recording they belong to
-        // (the .json used to be missed here, orphaning it on delete, issue #49).
-        val prefs = AppPreferences(context)
-        val names = RecordingSidecars.namesToDelete(listOf(item.displayName))
-        for ((folderUri, copy) in folderCopies(prefs)) {
-            if (deleteNamedIn(context, folderUri, names, copy, onRefused = { if (copy == DeleteLog.LOCAL) localRefused = true })) deletedAny = true
-        }
-        // Warn only if it is really still there: the row's own delete may have been refused and the name pass then got it.
-        val rowStillThere = rowCopy == DeleteLog.LOCAL && rowOutcome != DeleteLog.Outcome.DELETED && runCatching {
-            DocumentFile.fromSingleUri(context, item.uri)?.exists() == true
-        }.getOrDefault(false)
-        if (localRefused || rowStillThere) {
-            AppLogger.w(TAG, "Local copy of '${item.displayName}' survives: the provider refused the delete, so the recording is still on the device")
-        }
-
-        // Drop the recording from the catalog (all copies are gone) so Home reflects the deletion. Not cancellable: the
-        // files above are already gone, and a screen closed meanwhile must not leave the row, transcript and notes of
-        // a recording that no longer exists (C111).
-        withContext(NonCancellable) { RecordingCatalog.removeName(context, item.displayName, CascadeReason.USER_DELETE) }
-        deletedAny
-    }
+    suspend fun deleteRecording(context: Context, item: RecordingItem): Boolean =
+        RecordingDeleter.deleteRecordings(context, listOf(item)).deleted
 
     /**
      * Deletes a whole set of recordings as thoroughly as [deleteRecording] does one — every copy in
@@ -457,86 +428,8 @@ object RecordingsRepository {
      * not delete" after a Select-all. The name walk is what [deleteRecording] already leans on, and the
      * reason a single-row delete gets that same row where the bulk path missed it.
      */
-    suspend fun deleteRecordings(context: Context, items: List<RecordingItem>): Unit =
-        withContext(Dispatchers.IO) {
-            if (items.isEmpty()) return@withContext
-
-            // The exact file each row points at — the fast path, and the only one that reaches a copy
-            // sitting outside the configured folders.
-            for (item in items) {
-                deleteOne(context, item.uri, if (item.uri == item.driveUri) DeleteLog.DRIVE else DeleteLog.LOCAL)
-            }
-
-            // One pass over each folder for the WHOLE set, deleting any audio copy whose name is one
-            // of the selected recordings and the transcript/notes sidecar beside it — so the text does
-            // not outlive the recording. One listing per folder, not one per recording.
-            // The audio, the .md and the .json of each (C41: the .json holds the number and contact name).
-            val names = RecordingSidecars.namesToDelete(items.map { it.displayName })
-            val prefs = AppPreferences(context)
-            for ((folderUri, copy) in folderCopies(prefs)) {
-                deleteNamedIn(context, folderUri, names, copy)
-            }
-
-            // Drop every one from the catalog by name, so Home reflects the deletion even for a row
-            // whose URI delete no-op'd above. Not cancellable, as in [deleteRecording] (C111).
-            withContext(NonCancellable) {
-                for (item in items) RecordingCatalog.removeName(context, item.displayName, CascadeReason.USER_DELETE)
-            }
-        }
-
-    /**
-     * Deletes every FILE in [folderUri] whose name is in [names], and says whether any went (R44).
-     *
-     * The folder is read in ONE provider query ([SafHelper.listChildren]) and each match is deleted by its own document,
-     * where `DocumentFile.listFiles()` plus a name and a type read per child cost several queries per file. A match is
-     * still checked to be a file before it is deleted. If the one-query listing is not available the old walk runs, so a
-     * provider that cannot be listed this way deletes exactly as before. Logs the reason for any failure; never throws.
-     */
-    private fun deleteNamedIn(
-        context: Context,
-        folderUri: Uri,
-        names: Set<String>,
-        copy: String,
-        onRefused: () -> Unit = {},
-    ): Boolean {
-        var deletedAny = false
-        val listing = runCatching { SafHelper.listChildren(context, folderUri) }.getOrNull()
-        if (listing != null) {
-            listing.names.forEachIndexed { i, name ->
-                if (name !in names) return@forEachIndexed
-                runCatching {
-                    val doc = DocumentFile.fromSingleUri(context, listing.uris[i])
-                    if (doc != null && doc.isFile) {
-                        if (doc.delete()) {
-                            deletedAny = true
-                            DeleteLog.log(TAG, copy, name, DeleteLog.Outcome.DELETED)
-                        } else {
-                            onRefused()
-                            DeleteLog.log(TAG, copy, name, DeleteLog.Outcome.REFUSED)
-                        }
-                    }
-                }.onFailure { e ->
-                    onRefused()
-                    DeleteLog.log(TAG, copy, name, DeleteLog.Outcome.THREW, e.message)
-                }
-            }
-            return deletedAny
-        }
-        AppLogger.i(TAG, "Folder $folderUri not listed in one query; walking it the slow way to delete ${names.size} name(s)")
-        runCatching {
-            val tree = DocumentFile.fromTreeUri(context, folderUri) ?: return@runCatching
-            for (doc in tree.listFiles()) {
-                if (!doc.isFile || doc.name !in names) continue
-                if (doc.delete()) {
-                    deletedAny = true
-                    DeleteLog.log(TAG, copy, doc.name, DeleteLog.Outcome.DELETED)
-                } else {
-                    onRefused()
-                    DeleteLog.log(TAG, copy, doc.name, DeleteLog.Outcome.REFUSED)
-                }
-            }
-        }.onFailure { e -> AppLogger.w(TAG, "Failed to delete copies in $folderUri: ${e.message}") }
-        return deletedAny
+    suspend fun deleteRecordings(context: Context, items: List<RecordingItem>) {
+        RecordingDeleter.deleteRecordings(context, items)
     }
 
     /**
@@ -547,13 +440,8 @@ object RecordingsRepository {
      *
      * @return true if the file was deleted, false otherwise (missing, no permission, or error).
      */
-    suspend fun deleteFile(context: Context, uri: Uri): Boolean {
-        val orphans = mutableListOf<String>()
-        val deleted = deleteCopyFor(context, uri, orphans, CascadeReason.USER_DELETE)
-        // The sidecars follow the last copy, so neither the number nor the transcript text outlives the call (C41).
-        withContext(NonCancellable) { RecordingSidecars.deleteOrphanedFor(context, orphans) }
-        return deleted
-    }
+    suspend fun deleteFile(context: Context, uri: Uri): Boolean =
+        RecordingDeleter.deleteCopies(context, listOf(uri)).deleted
 
     /**
      * [deleteFile] without the sidecar cleanup: the recordings whose last copy this took are added to [orphanedNames]
@@ -583,21 +471,16 @@ object RecordingsRepository {
         deleted
     }
 
-    /** The folders a recording can sit in, each tagged with which copy it holds. */
-    private fun folderCopies(prefs: AppPreferences): List<Pair<Uri, String>> =
-        listOfNotNull(
-            prefs.getRecordingFolderUri()?.let { it to DeleteLog.LOCAL },
-            prefs.getDriveFolderUri()?.let { it to DeleteLog.DRIVE },
-        )
-
     /** Which copy [uri] is, by the folder it is under; "local" when it cannot be told. */
+    internal fun copyLabelOf(context: Context, uri: Uri): String = copyOf(context, uri)
+
     private fun copyOf(context: Context, uri: Uri): String {
         val drive = AppPreferences(context).getDriveFolderUri()?.toString() ?: return DeleteLog.LOCAL
         return if (uri.toString().startsWith(drive.substringBefore("/document/"))) DeleteLog.DRIVE else DeleteLog.LOCAL
     }
 
     /** Deletes the single document at [uri] and logs the outcome (deleted, refused or threw); never throws. */
-    private fun deleteOne(context: Context, uri: Uri, copy: String): DeleteLog.Outcome {
+    internal fun deleteOne(context: Context, uri: Uri, copy: String): DeleteLog.Outcome {
         var name: String? = null
         return try {
             val doc = DocumentFile.fromSingleUri(context, uri)

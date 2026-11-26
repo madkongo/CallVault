@@ -52,6 +52,7 @@ import com.baba.callvault.data.merge.MergeCandidates
 import com.baba.callvault.data.recordings.AudioImport
 import com.baba.callvault.data.recordings.ContactsChanges
 import com.baba.callvault.data.recordings.DeleteScope
+import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingSelection
 import com.baba.callvault.system.openKofi
 import com.baba.callvault.system.openTelegramGroup
@@ -674,6 +675,21 @@ fun HomeScreen(
                 unstarAsk = null
                 transcriptScope.launch { UnstarGuard.confirmUnstar(context, ask) }
             },
+        )
+    }
+    val deleteOutcome by viewModel.deleteOutcome.collectAsStateWithLifecycle()
+    deleteOutcome?.let { outcome ->
+        // A copy the provider refused to delete: the recording and its notes are kept, and Retry tries that copy again.
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDeleteOutcome,
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (outcome.survivors.any { it.kind == RecordingDeleter.CopyKind.DRIVE }) Text(stringResource(R.string.delete_drive_copy_failed))
+                    if (outcome.survivors.any { it.kind == RecordingDeleter.CopyKind.DEVICE }) Text(stringResource(R.string.delete_device_copy_failed))
+                }
+            },
+            confirmButton = { TextButton(onClick = viewModel::retryDelete) { Text(stringResource(R.string.delete_retry)) } },
+            dismissButton = { TextButton(onClick = viewModel::dismissDeleteOutcome) { Text(stringResource(R.string.general_ok)) } },
         )
     }
     updatePrompt?.let { tag ->
