@@ -134,6 +134,13 @@ class EncoderPump(private val io: EncoderIo, private val now: () -> Long = { Sys
         /** The drain to EOS runs at most this long ([StopBudget.EOS_DRAIN_MS]). */
         const val EOS_DRAIN_MS = StopBudget.EOS_DRAIN_MS
 
+        /**
+         * The worst case of [finish] in its bounded steps (📐 from the constants): EOS queue 1 s (+ one 1 s drain step) and the
+         * EOS drain 3 s. The framework calls after it (codec stop/release, muxer stop/release) have no deadline of their own: a
+         * wedged codec there cannot be cancelled from Java, and the caller's wait (the app's late bound) is the real deadline.
+         */
+        const val FINISH_WORST_MS = EOS_QUEUE_MS + 1_000L + StopBudget.EOS_DRAIN_MS
+
         /** A non-waiting drain gives up after this long even if the codec keeps producing (it never should). */
         private const val DRAIN_STEP_MS = 1_000L
 
