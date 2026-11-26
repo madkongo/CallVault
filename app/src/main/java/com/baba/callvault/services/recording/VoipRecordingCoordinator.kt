@@ -1663,7 +1663,9 @@ object VoipRecordingCoordinator {
             levels = levels,
             muteSpans = MicMuteWatch.spansIn(health, endMs),
             connection = if (neverConnected) Connection.No else Connection.Yes(0L),
-            finish = FinishState.FINALISED,
+            // The recorder's own finish line (BabApps #432, §2d): FINALISED only with mux=ok and eos=ok; none (an older
+            // recorder) is UNKNOWN, so the call is Unverified rather than Verified on a guess.
+            finish = RecorderFinish.atRelease(health).state,
             endedAtElapsedMs = endedAtElapsed,
             micRead = micRead,
         )
