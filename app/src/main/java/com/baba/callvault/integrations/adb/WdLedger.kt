@@ -249,7 +249,8 @@ class WdLedger internal constructor(
             val last = s.change?.value
             val differs = readNow != null && last != null && readNow != last
             val awayChanged = s.leftBuiltIn && (s.changedWhileAway || awayChangeSeen)
-            dropped = s.onOwner == WdActor.OURS && (readNow == null || differs || awayChanged)
+            // A migrated owner has no recorded change to compare with: a truthful off read still means the on we "owned" is gone.
+            dropped = s.onOwner == WdActor.OURS && (readNow == null || differs || awayChanged || (last == null && readNow == 0))
             var next = s.copy(leftBuiltIn = false, changedWhileAway = false, valueUnknown = readNow == null)
             if (dropped) next = next.copy(onOwner = WdActor.UNKNOWN)
             if (readNow != null && (differs || awayChanged)) {
@@ -342,10 +343,8 @@ class WdLedger internal constructor(
         fun of(context: Context): WdLedger {
             val app = context.applicationContext
             attached?.takeIf { it.app === app }?.let { return it.ledger }
-            if (!onMainLooper()) return create(app)
             // On the main looper the creation (it reads, and the first run commits) runs on BoundedCall's worker, which the main thread waits for with a deadline.
-            val made = BoundedCall.run("cv-wd-ledger-init", INIT_CAP_MS) { create(app) }
-            return (made as? BoundedResult.Done)?.value ?: create(app)
+            return OffMainInit.run("cv-wd-ledger-init", INIT_CAP_MS) { create(app) }
         }
 
         private const val INIT_CAP_MS = 5_000L
@@ -384,8 +383,6 @@ class WdLedger internal constructor(
                 else -> null
             }
         }.getOrNull()
-
-        private fun onMainLooper(): Boolean = runCatching { android.os.Looper.myLooper() == android.os.Looper.getMainLooper() }.getOrDefault(false)
 
         @Volatile private var pendingApp: Context? = null
 

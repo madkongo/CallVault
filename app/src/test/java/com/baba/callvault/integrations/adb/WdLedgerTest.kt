@@ -319,4 +319,19 @@ class WdLedgerTest {
         boot = 8
         assertNull(ledger().lastKnownValueThisBoot())
     }
+
+    @Test
+    fun `a migrated owner with no recorded change is dropped when the first truthful read is off`() {
+        val l = ledger().apply { migrate(false, true, wdReadsOn = true) }
+        assertEquals(WdActor.OURS, l.onOwner)
+        assertTrue(l.reconcileAtWatchStart(readNow = 0))
+        assertEquals(WdActor.UNKNOWN, l.onOwner)
+    }
+
+    @Test
+    fun `a migrated owner with no recorded change stays while the switch reads on`() {
+        val l = ledger().apply { migrate(false, true, wdReadsOn = true) }
+        assertFalse(l.reconcileAtWatchStart(readNow = 1))
+        assertEquals(WdActor.OURS, l.onOwner)
+    }
 }

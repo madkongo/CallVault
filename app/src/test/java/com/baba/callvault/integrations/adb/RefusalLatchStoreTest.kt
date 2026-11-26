@@ -115,4 +115,24 @@ class RefusalLatchStoreTest {
         assertTrue(WirelessDebuggingRefusalLatch.shared.blocks("netX|ee", 0))
         WirelessDebuggingRefusalLatch.shared.clear()
     }
+
+    @Test
+    fun `the link signature ignores IPv6 privacy addresses that rotate, and changes with the IPv4 address`() {
+        fun v4(s: String) = java.net.InetAddress.getByName(s) to 24
+        fun v6(s: String) = java.net.InetAddress.getByName(s) to 64
+        val a = RefusalLatchStore.signatureOf(listOf(v4("192.168.1.81"), v6("2001:db8::1")), emptyList())
+        val rotated = RefusalLatchStore.signatureOf(listOf(v4("192.168.1.81"), v6("2001:db8::2")), emptyList())
+        val moved = RefusalLatchStore.signatureOf(listOf(v4("192.168.2.7"), v6("2001:db8::1")), emptyList())
+        assertEquals("a rotating IPv6 address is not a link change", a, rotated)
+        assertFalse("a new IPv4 address is", a == moved)
+        assertEquals("", RefusalLatchStore.signatureOf(listOf(v6("2001:db8::1")), emptyList()))
+    }
+
+    @Test
+    fun `the shared latch is first made off the main looper, and attach reads nothing`() {
+        WirelessDebuggingRefusalLatch.attach(app)
+        assertNull("attach alone made nothing", WirelessDebuggingRefusalLatch.lastCreatedOnThreadForTestAfterAttach())
+        WirelessDebuggingRefusalLatch.shared // the test thread is the main looper in Robolectric
+        assertEquals("cv-wd-latch-init", WirelessDebuggingRefusalLatch.lastCreatedOnThreadForTest)
+    }
 }

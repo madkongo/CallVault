@@ -47,9 +47,20 @@ class RefusalLatchStore(context: Context) {
         fun linkSignatureOf(context: Context): String = runCatching {
             val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
             val lp = cm.getLinkProperties(cm.activeNetwork) ?: return@runCatching ""
-            val parts = lp.linkAddresses.map { it.address.hostAddress.orEmpty() } + lp.routes.map { it.toString() }
-            if (parts.isEmpty()) "" else hashOf(parts.sorted().joinToString("|"))
+            signatureOf(
+                lp.linkAddresses.map { it.address to it.prefixLength },
+                lp.routes.map { it.destination.address to it.destination.prefixLength },
+            )
         }.getOrDefault("")
+
+        /**
+         * IPv4 addresses and routes only: IPv6 privacy addresses rotate on their own, and a signature that changed with them would drop the refusal for no
+         * reason (and bring back the approval prompt the latch exists to avoid).
+         */
+        fun signatureOf(addresses: List<Pair<java.net.InetAddress, Int>>, routes: List<Pair<java.net.InetAddress, Int>>): String {
+            val parts = (addresses + routes).filter { it.first is java.net.Inet4Address }.map { "${it.first.hostAddress}/${it.second}" }
+            return if (parts.isEmpty()) "" else hashOf(parts.sorted().joinToString("|"))
+        }
 
         /** A short stable digest of the identity ("" for no identity), so the file holds no BSSID. */
         fun hashOf(identity: String?): String {

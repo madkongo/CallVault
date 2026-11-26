@@ -81,19 +81,40 @@ class WirelessDebuggingRefusalLatch(
     }
 
     companion object {
-        /** One per process, so the connect paths (a user's button, an approval) can end it without going through the service. */
-        @Volatile var shared = WirelessDebuggingRefusalLatch()
-            private set
+        @Volatile private var instance: WirelessDebuggingRefusalLatch? = null
+        @Volatile private var appContext: android.content.Context? = null
 
-        /** Application.onCreate: the shared latch is backed by the durable store, so a process death does not forget a refusal (N2-129). */
-        fun attach(context: android.content.Context) {
-            val app = context.applicationContext
-            shared = WirelessDebuggingRefusalLatch(
+        /** The thread that last made the shared latch: a test checks the first creation never runs on the main looper. */
+        @Volatile internal var lastCreatedOnThreadForTest: String? = null
+
+        /**
+         * One per process, so the connect paths (a user's button, an approval) can end it without going through the service. Made by its first user, not by
+         * Application.onCreate: the creation reads storage, so on the main looper it runs on a worker ([OffMainInit]).
+         */
+        val shared: WirelessDebuggingRefusalLatch
+            get() = instance ?: synchronized(this) {
+                instance ?: OffMainInit.run("cv-wd-latch-init", 5_000L) { build() }.also { instance = it }
+            }
+
+        private fun build(): WirelessDebuggingRefusalLatch {
+            lastCreatedOnThreadForTest = Thread.currentThread().name
+            val app = appContext ?: return WirelessDebuggingRefusalLatch()
+            return WirelessDebuggingRefusalLatch(
                 RefusalLatchStore(app),
                 { runCatching { android.provider.Settings.Global.getInt(app.contentResolver, "boot_count", -1) }.getOrDefault(-1) },
                 { RefusalLatchStore.linkSignatureOf(app) },
             )
         }
+
+        /** Application.onCreate (and a test's new "process"): remembers the app so the shared latch is backed by the durable store, without reading it here (N2-129). */
+        fun attach(context: android.content.Context) {
+            appContext = context.applicationContext
+            instance = null
+            lastCreatedOnThreadForTest = null
+        }
+
+        /** Tests only: null until the shared latch is first made after an [attach]. */
+        internal fun lastCreatedOnThreadForTestAfterAttach(): String? = lastCreatedOnThreadForTest
     }
 
     /** Forgets the refusal; returns whether there was one. */
