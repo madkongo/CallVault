@@ -69,12 +69,19 @@
     <string name="notif_stopped_by_user_title">Detuviste CallVault</string>
     <string name="notif_stopped_by_user_text">Las llamadas no se grabaron mientras estuvo detenido. CallVault vuelve a estar abierto y graba las llamadas nuevas.</string>
     <string name="home_stopped_by_user_text">Detuviste CallVault: las llamadas no se grabaron mientras estuvo detenido.</string>
-    <string name="home_status_battery_title">Allow unrestricted battery use</string>
-    <string name="home_status_battery_suggestion">In this set-up Android only lets CallVault start recording a call in the background when it has unrestricted battery use. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="recording_error_start_refused">This call wasn’t recorded because Android blocked CallVault from starting the recorder in the background. Tap to open the setting, then choose “Allow CallVault unrestricted battery use”.</string>
-    <string name="recording_error_start_refused_title">Call not recorded</string>
-    <string name="recording_error_start_refused_action">Allow unrestricted battery use</string>
-    <string name="home_status_battery_advised_suggestion">Without unrestricted battery use, Android may stop CallVault from starting the recorder when a call comes in. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="home_hero_pill_battery_setting">Battery setting needed</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">Permitir uso de batería sin restricciones</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">En esta configuración, Android solo deja que CallVault empiece a grabar una llamada en segundo plano si tiene uso de batería sin restricciones. Toca y elige «Permitir». En algunos teléfonos el ajuste se llama «Sin restricciones» o «No optimizar».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">Esta llamada no se grabó porque Android impidió que CallVault iniciara el grabador en segundo plano. Toca para abrir el ajuste y elige «Permitir a CallVault el uso de batería sin restricciones».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">Llamada no grabada</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">Permitir uso de batería sin restricciones</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">Sin uso de batería sin restricciones, Android puede impedir que CallVault inicie el grabador cuando entra una llamada. Toca y elige «Permitir». En algunos teléfonos el ajuste se llama «Sin restricciones» o «No optimizar».</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">Hace falta un ajuste de batería</string>
     <string name="notif_readiness_wifi_allow_text">El Wi-Fi está conectado pero la grabadora está detenida. Toca Permitir si Android pregunta por la depuración inalámbrica en esta red.</string>
 </resources>

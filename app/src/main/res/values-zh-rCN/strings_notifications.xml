@@ -69,12 +69,19 @@
     <string name="notif_stopped_by_user_title">你已停止 CallVault</string>
     <string name="notif_stopped_by_user_text">应用停止期间的通话没有被录音。CallVault 现已重新打开，会录制新的通话。</string>
     <string name="home_stopped_by_user_text">你已停止 CallVault——应用停止期间的通话没有被录音。</string>
-    <string name="home_status_battery_title">Allow unrestricted battery use</string>
-    <string name="home_status_battery_suggestion">In this set-up Android only lets CallVault start recording a call in the background when it has unrestricted battery use. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="recording_error_start_refused">This call wasn’t recorded because Android blocked CallVault from starting the recorder in the background. Tap to open the setting, then choose “Allow CallVault unrestricted battery use”.</string>
-    <string name="recording_error_start_refused_title">Call not recorded</string>
-    <string name="recording_error_start_refused_action">Allow unrestricted battery use</string>
-    <string name="home_status_battery_advised_suggestion">Without unrestricted battery use, Android may stop CallVault from starting the recorder when a call comes in. Tap, then choose “Allow”. On some phones the setting is called “Unrestricted” or “Don’t optimise”.</string>
-    <string name="home_hero_pill_battery_setting">Battery setting needed</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_title">允许不受限制的电池使用</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_suggestion">在此配置下，只有 CallVault 拥有不受限制的电池使用权限时，Android 才允许它在后台开始录制通话。点按，然后选择“允许”。在某些手机上，该设置叫“不受限制”或“不优化”。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused">这通电话没有被录音，因为 Android 阻止了 CallVault 在后台启动录音器。点按以打开设置，然后选择“允许 CallVault 不受限制地使用电池”。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_title">通话未录音</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_error_start_refused_action">允许不受限制的电池使用</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_status_battery_advised_suggestion">如果不允许不受限制的电池使用，来电时 Android 可能会阻止 CallVault 启动录音器。点按，然后选择“允许”。在某些手机上，该设置叫“不受限制”或“不优化”。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_hero_pill_battery_setting">需要调整电池设置</string>
     <string name="notif_readiness_wifi_allow_text">Wi-Fi 已连接，但录音程序未运行。如果 Android 询问是否在此网络使用无线调试，请点按“允许”。</string>
 </resources>

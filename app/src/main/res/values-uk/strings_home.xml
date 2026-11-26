@@ -369,7 +369,8 @@
     <string name="whatsnew_241_where">Налаштування ▸ Запис ▸ Вихідні дзвінки ▸ Починати після відповіді</string>
     <string name="whatsnew_240_where">Головна ▸ Транскрипції ▸ Імпорт аудіо</string>
     <string name="whatsnew_230_where">Меню ⋮ запису ▸ Обʼєднати з іншим дзвінком</string>
-    <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">В останньому дзвінку не записано звук. Файл збережено.</string>
     <string name="home_health_failed_daemon_at">Служба запису зупинилася під час дзвінка (%1$s).</string>
     <string name="home_health_failed_empty_at">Дзвінок (%1$s) дав порожній файл (0 байтів).</string>
     <string name="home_health_failed_no_audio_at">Запис дзвінка (%1$s) збережено, але в ньому немає звуку.</string>

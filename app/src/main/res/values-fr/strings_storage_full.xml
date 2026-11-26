@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Full phone during calls: review R2. -->
 <resources>
-    <string name="storage_low_title">Phone storage is almost full</string>
-    <string name="storage_low_text">Only %1$d MB is left. Calls can stop recording when it runs out. Free some space.</string>
-    <string name="storage_full_title">Phone storage is full</string>
-    <string name="storage_full_not_recorded_text">There is no room left on the phone, so new calls cannot be kept. Free some space.</string>
-    <string name="storage_full_empty_text">The recording is empty because the phone\'s storage is full. Free some space and calls will record again.</string>
-    <string name="storage_full_cut_short_text">Phone storage is almost full. If this call sounds cut short, free some space.</string>
-    <string name="waiting_calls_storage_full_text">Phone storage is full, so these calls are kept inside CallVault for now. Free some space and they are saved to your folder. They are lost if you uninstall CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">Le stockage du téléphone est presque plein</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">Il ne reste que %1$d Mo. Les appels peuvent ne plus être enregistrés quand il n’y en aura plus. Libérez de l’espace.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">Le stockage du téléphone est plein</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">Il ne reste plus de place sur le téléphone, donc les nouveaux appels ne peuvent pas être conservés. Libérez de l’espace.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">L’enregistrement est vide car le stockage du téléphone est plein. Libérez de l’espace et les appels seront de nouveau enregistrés.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">Le stockage du téléphone est presque plein. Si cet appel semble coupé, libérez de l’espace.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">Le stockage du téléphone est plein, donc ces appels restent pour l’instant dans CallVault. Libérez de l’espace et ils seront enregistrés dans votre dossier. Ils sont perdus si vous désinstallez CallVault.</string>
 </resources>

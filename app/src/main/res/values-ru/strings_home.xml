@@ -105,12 +105,18 @@
     <string name="whatsnew_210_where">Любой звонок, записанный начиная с этого момента, в его расшифровке</string>
     <string name="whatsnew_211_body">Расшифровка теперь пропускает тишину, прежде чем модель прочитает звонок, и взвешивает несколько возможных вариантов вместо того, чтобы брать первое пришедшее слово. Работы стало больше, а получилось при этом немного быстрее, чем раньше; на пробном звонке расшифровка вернула целое предложение, которое прошлая версия потеряла.\n\nСводки больше не повторяются — так выходило потому, что у списка пунктов не было настоящего предела. И они могут сказать больше: пунктов было не более пяти, и каждый должен был уместиться в одну короткую строку, а модель соблюдала оба требования в ущерб содержанию. Длинную сводку на языке, которому нужно больше слов — а русскому нужно, — больше не выбрасывают из-за нехватки места.\n\nКроме того, записи незаметно ухудшались по дороге: приведение их к частоте дискретизации, которую ожидает модель, добавляло к речи шум вместо того, чтобы его отфильтровать. Сильнее всего страдали исходящие звонки, потому что в них больше всего вашего собственного голоса.</string>
     <string name="whatsnew_211_title">Расшифровки точнее, сводки полнее</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="merge_row_badge">
         <item quantity="one">Звонков: %1$d</item>
+        <item quantity="few">Звонков: %1$d</item>
+        <item quantity="many">Звонков: %1$d</item>
         <item quantity="other">Звонков: %1$d</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="merge_summary">
         <item quantity="one">Звонков: %1$d · %2$s</item>
+        <item quantity="few">Звонков: %1$d · %2$s</item>
+        <item quantity="many">Звонков: %1$d · %2$s</item>
         <item quantity="other">Звонков: %1$d · %2$s</item>
     </plurals>
     <string name="merge_confirm">Объединить</string>
@@ -370,7 +376,8 @@
     <string name="share_import_kept_body">Файл среди ваших записей. Расшифровку можно запустить оттуда в любой момент.</string>
     <string name="share_import_kept_only_body">Файл ждёт в разделе «Расшифровки». Запустите его там когда угодно или удалите там же.</string>
     <string name="share_import_no_model">Модель расшифровки ещё не установлена, поэтому CallVault не может это прочитать. Аудио сохранено — установите модель в настройках и запустите расшифровку из раздела «Расшифровки».</string>
-    <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">В последнем звонке не записан звук. Файл сохранён.</string>
     <string name="home_health_failed_daemon_at">Запись остановилась во время вашего звонка (%1$s).</string>
     <string name="home_health_failed_empty_at">Ваш звонок (%1$s) дал пустую запись (0 байт).</string>
     <string name="home_health_failed_no_audio_at">Звонок (%1$s) сохранён, но не содержит звука.</string>

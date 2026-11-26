@@ -231,8 +231,10 @@
     <string name="notif_health_recorder_text">在本机连接一次 Wi-Fi 网络之前，通话不会被录制。任何网络都可以，也不需要联网——几秒钟即可，之后即使离开 Wi-Fi 也能继续工作。</string>
     <string name="notif_health_recorder_text_shizuku">在 Shizuku 重新运行之前，通话不会被录制。重启会停止它，因此手机重启后需要再启动一次。</string>
     <string name="notif_health_recorder_title">CallVault 目前无法录音</string>
-    <string name="notif_health_down_title">Calls are not being recorded</string>
-    <string name="notif_health_down_generic_text">CallVault could not bring the recorder back up. Open the app to see why and what to do.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_title">通话没有被录音</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_health_down_generic_text">CallVault 无法重新启动录音器。请打开应用查看原因和处理方法。</string>
     <string name="notif_health_shizuku_restart_failed_text">CallVault 需要重启 Android 的调试服务，这会停止 Shizuku。尝试重新启动 Shizuku 未成功——请打开 Shizuku 自行启动。</string>
     <string name="notif_health_shizuku_restart_failed_title">Shizuku 已停止</string>
     <string name="notif_health_shizuku_restarted_text">CallVault 需要重启 Android 的调试服务，这会停止 Shizuku，因此已替你重新启动了 Shizuku。无需操作。</string>
@@ -261,7 +263,8 @@
     <string name="oem_gate_open_dev_options">打开开发者选项</string>
     <string name="oem_gate_title">手机正在阻止这一步</string>
     <string name="offline_recording_warning_continue">仍然继续</string>
-    <string name="offline_recording_warning_message">此操作会在您的手机上开启一个本地调试端口，以便在没有 Wi-Fi 的情况下录制通话。它受设备密钥保护，但会带来轻微的安全权衡。仅在您需要在没有 Wi-Fi 的情况下录制通话时才启用。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="offline_recording_warning_message">这会在手机上打开一个调试端口，使通话无需 Wi-Fi 也能录音。在手机重启前，该端口在手机加入的每个网络上都保持开放。只有手机的调试密钥才能让任何连接进入，但这仍是一个小小的安全折衷。仅在需要无 Wi-Fi 录音时才开启。</string>
     <string name="offline_recording_warning_shizuku">Shizuku 正在运行。开启此项会重启 Android 的调试服务，从而停止 Shizuku——CallVault 会随后立即重新启动它，若无法启动会通知你。</string>
     <string name="offline_recording_warning_title">启用离线录音？</string>
     <string name="permission_adb_description">设置和启动录音器时需要，且仅在连接 Wi-Fi 时可用。通过通知配对一次，之后会自动连接。</string>
@@ -961,8 +964,10 @@
     </plurals>
     <string name="notif_retention_waiting_for_drive_text">你的清理设置本会把它们从这部手机删除，但 Google Drive 中还没有经过确认的副本，所以它们会保留在这里。打开 CallVault 检查 Drive 设置。</string>
     <!-- batch B10 -->
-    <string name="retention_link_confirm_message">Linking the periods sets Google Drive to the same period as this device. Recordings on Drive older than that will be permanently deleted from Drive, and a Drive copy may be the only copy. This can\'t be undone.</string>
-    <string name="carrier_call_silent">No sound was captured on this call. The file is kept in case you want to check it. If it keeps happening on calls that connected, tell us your phone model.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="retention_link_confirm_message">关联保留期限会把 Google Drive 设为与此设备相同的期限。Drive 上比该期限更早的录音将从 Drive 永久删除，而 Drive 上的副本可能是唯一的副本。此操作无法撤销。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="carrier_call_silent">这通电话没有录到声音。文件已保留，方便你检查。如果在已接通的通话中反复出现，请告诉我们你的手机型号。</string>
     <string name="carrier_call_silent_other_app">这通通话没有录到任何声音。这通通话期间可能有其他应用在使用麦克风，例如来电筛选、通话助手或语音助手。请为通话关闭这些功能后重试。文件已保留，以便你查看。</string>
     <string name="carrier_call_silent_bluetooth">这通通话没有录到任何声音。声音可能进入了蓝牙设备，而手机通常无法录制蓝牙设备的声音。请改用听筒或扬声器试试。文件已保留，以便你查看。</string>
     <string name="carrier_call_part_silent">这通通话变为静音后再未恢复：结尾部分没有声音。文件已保留，以便你查看。</string>
@@ -970,44 +975,76 @@
     <string name="offline_failed_recording">目前正在录制通话。开启此项会重启 Android 的调试服务，并会中断通话。请在通话结束后再试。</string>
     <string name="offline_left_open_recording">正在录制通话，因此非 Wi-Fi 连接会一直保持开启，直到通话结束。之后 CallVault 会自动将其关闭。其他所有内容均已关闭。</string>
     <!-- batch B22: English fallback, pending translation -->
-    <string name="permission_battery_hint_xiaomi">Battery exemption set. On this App info page, open \"Battery saver\" and choose \"No restrictions\". Also turn on \"Autostart\" for CallVault (Security app > Permissions > Autostart) so it can start in the background. More: dontkillmyapp.com/xiaomi</string>
-    <string name="permission_battery_hint_samsung">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Unrestricted\". Also remove CallVault from \"Sleeping apps\" and \"Deep sleeping apps\" (Settings > Battery > Background usage limits). More: dontkillmyapp.com/samsung</string>
-    <string name="permission_battery_hint_huawei_honor">Battery exemption set. Open Settings > Apps > App launch, find CallVault, switch it to \"Manage manually\" and allow Auto-launch, Secondary launch and Run in background. Do not open Developer options while doing this. More: dontkillmyapp.com/huawei</string>
-    <string name="permission_battery_hint_vivo">Battery exemption set. On this App info page, tap \"Battery\" and choose \"Allow background activity\" (or \"No restriction\"). Also allow CallVault under \"Autostart\" and \"High background power consumption\". More: dontkillmyapp.com/vivo</string>
-    <string name="permission_battery_hint_oppo_realme">Battery exemption set. On this App info page, tap \"Battery usage\" and choose \"Allow background activity\", then also turn on \"Allow auto launch\". More: dontkillmyapp.com/oppo</string>
-    <string name="permission_battery_hint_other">Battery exemption set. On this App info page, open the battery setting and choose \"Unrestricted\" or \"Allow background activity\". If your phone has \"Autostart\" or \"Sleeping apps\", allow CallVault there too. More: dontkillmyapp.com</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_xiaomi">已设置电池豁免。在此应用信息页打开“省电策略”，选择“无限制”。同时为 CallVault 开启“自启动”（安全中心 › 权限 › 自启动），使其能在后台启动。更多信息：dontkillmyapp.com/xiaomi</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_samsung">已设置电池豁免。在此应用信息页点按“电池”，选择“不受限制”。同时请将 CallVault 从“休眠应用”和“深度休眠应用”中移除（设置 › 电池 › 后台使用限制）。更多信息：dontkillmyapp.com/samsung</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_huawei_honor">已设置电池豁免。打开 设置 › 应用 › 应用启动管理，找到 CallVault，切换为“手动管理”，并允许自启动、关联启动和后台活动。操作期间请勿打开开发者选项。更多信息：dontkillmyapp.com/huawei</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_vivo">已设置电池豁免。在此应用信息页点按“电池”，选择“允许后台活动”（或“无限制”）。同时在“自启动”和“后台高耗电”中允许 CallVault。更多信息：dontkillmyapp.com/vivo</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_oppo_realme">已设置电池豁免。在此应用信息页点按“耗电管理”，选择“允许后台活动”，然后再开启“允许自动启动”。更多信息：dontkillmyapp.com/oppo</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="permission_battery_hint_other">已设置电池豁免。在此应用信息页打开电池设置，选择“不受限制”或“允许后台活动”。如果手机有“自启动”或“休眠应用”，也请在那里允许 CallVault。更多信息：dontkillmyapp.com</string>
     <!-- batch B26: English fallback, pending translation -->
-    <string name="recording_notification_recording">This call is being recorded</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_notification_recording">正在录制这通电话</string>
     <!-- batch B30 (pending translation: English fallback) -->
-    <string name="notif_cut_off_saved_text_public">Open CallVault to see what was saved.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_cut_off_saved_text_public">打开 CallVault 查看已保存的内容。</string>
     <!-- R5 home risk card + notice (pending translation: English fallback) -->
-    <string name="risk_card_title">Ready, but at risk</string>
-    <string name="risk_pill">At risk</string>
-    <string name="risk_short_battery">Battery limits are on</string>
-    <string name="risk_short_restricted">Android set CallVault to \"Restricted\"</string>
-    <string name="risk_short_hibernation">Android may pause CallVault when unused</string>
-    <string name="risk_short_notifications">Notifications are off</string>
-    <string name="risk_line_battery">Battery limits are on, so Android may stop CallVault in the background.</string>
-    <string name="risk_line_restricted">Android set CallVault to \"Restricted\", so it cannot run in the background.</string>
-    <string name="risk_line_hibernation">Android may pause CallVault when you do not open it for a while.</string>
-    <string name="risk_line_notifications">Notifications are off, so CallVault cannot tell you about problems.</string>
-    <string name="risk_fix_battery">Allow unrestricted battery use</string>
-    <string name="risk_fix_restricted">Open app settings</string>
-    <string name="risk_fix_hibernation">Stop pausing CallVault</string>
-    <string name="risk_fix_notifications">Turn on notifications</string>
-    <string name="risk_more_one">1 more: %1$s</string>
-    <string name="risk_more_many">%1$d more: %2$s and others</string>
-    <string name="risk_show">Show</string>
-    <string name="risk_hide">Hide</string>
-    <string name="risk_notice_title">Calls may not be recorded</string>
-    <string name="risk_notice_action">Fix</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_card_title">已就绪，但有风险</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_pill">有风险</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_battery">电池限制已开启</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_restricted">Android 已将 CallVault 设为“受限”</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_hibernation">不使用时 Android 可能会暂停 CallVault</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_short_notifications">通知已关闭</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_battery">电池限制已开启，Android 可能会在后台停止 CallVault。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_restricted">Android 已将 CallVault 设为“受限”，因此它无法在后台运行。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_hibernation">如果你一段时间不打开 CallVault，Android 可能会将其暂停。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_line_notifications">通知已关闭，CallVault 无法告诉你出现的问题。</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_battery">允许不受限制的电池使用</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_restricted">打开应用设置</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_hibernation">不再暂停 CallVault</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_fix_notifications">开启通知</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_one">还有 1 项：%1$s</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_more_many">还有 %1$d 项：%2$s 等</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_show">显示</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_hide">隐藏</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_title">通话可能不会被录音</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="risk_notice_action">修复</string>
     <!-- op9 fixes (pending translation: English fallback) -->
-    <string name="notif_readiness_wd_off_by_user_usb_on_text">You turned Wireless debugging off, and nothing else lets CallVault restart the recorder. Turn Wireless debugging back on, or turn on \"Keep recording off Wi-Fi\" in CallVault settings.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_by_user_usb_on_text">你关闭了无线调试，而没有其他方式能让 CallVault 重新启动录音器。请重新开启无线调试，或在 CallVault 设置中开启“无 Wi-Fi 时继续录音”。</string>
     <!-- emu fixes -->
-    <string name="storage_low_none_text">No space is left. Calls can stop recording. Free some space.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_none_text">没有剩余空间。通话录音可能会停止。请释放一些空间。</string>
     <!-- update tap -->
-    <string name="update_notif_ready_title">Update ready: v%1$s, tap to open and install</string>
-    <string name="update_notif_ready_text">Your call is over. Tap to open CallVault and install.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_title">更新已就绪：v%1$s，点按以打开并安装</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="update_notif_ready_text">你的通话已结束。点按以打开 CallVault 并安装。</string>
     <!-- PR #85 (issue #81): after-call transcription for one SIM -->
     <string name="transcription_sim_all">全部 SIM</string>
     <string name="transcription_sim_info">每次通话后转写全部 SIM 或一张 SIM。其余可在列表中转写。不会删除录音。</string>

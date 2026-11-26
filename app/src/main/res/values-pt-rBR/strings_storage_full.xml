@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Full phone during calls: review R2. -->
 <resources>
-    <string name="storage_low_title">Phone storage is almost full</string>
-    <string name="storage_low_text">Only %1$d MB is left. Calls can stop recording when it runs out. Free some space.</string>
-    <string name="storage_full_title">Phone storage is full</string>
-    <string name="storage_full_not_recorded_text">There is no room left on the phone, so new calls cannot be kept. Free some space.</string>
-    <string name="storage_full_empty_text">The recording is empty because the phone\'s storage is full. Free some space and calls will record again.</string>
-    <string name="storage_full_cut_short_text">Phone storage is almost full. If this call sounds cut short, free some space.</string>
-    <string name="waiting_calls_storage_full_text">Phone storage is full, so these calls are kept inside CallVault for now. Free some space and they are saved to your folder. They are lost if you uninstall CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">O armazenamento do celular está quase cheio</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">Restam apenas %1$d MB. As chamadas podem parar de ser gravadas quando acabar. Libere espaço.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">O armazenamento do celular está cheio</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">Não há mais espaço no celular, então as novas chamadas não podem ser mantidas. Libere espaço.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">A gravação está vazia porque o armazenamento do celular está cheio. Libere espaço e as chamadas voltarão a ser gravadas.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">O armazenamento do celular está quase cheio. Se esta chamada parecer cortada, libere espaço.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">O armazenamento do celular está cheio, então estas chamadas ficam guardadas dentro do CallVault por enquanto. Libere espaço e elas serão salvas na sua pasta. Elas se perdem se você desinstalar o CallVault.</string>
 </resources>

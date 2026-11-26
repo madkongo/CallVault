@@ -105,12 +105,18 @@
     <string name="whatsnew_210_where">Każda rozmowa nagrana od teraz, w jej transkrypcji</string>
     <string name="whatsnew_211_body">Transkrypcja pomija teraz ciszę, zanim model przeczyta rozmowę, i waży kilka możliwych transkrypcji zamiast brać pierwsze słowo, jakie przyjdzie jej do głowy. Mimo że robi więcej, wyszła nieco szybsza niż wcześniej, a w rozmowie testowej odzyskała całe zdanie, które poprzednia wersja zgubiła.\n\nPodsumowania już się nie powtarzają — brało się to stąd, że lista punktów nie miała prawdziwego limitu. Mogą też powiedzieć więcej: punktów mogło być najwyżej pięć, a każdy miał zmieścić się w jednym krótkim wierszu, i model trzymał się obu tych rzeczy kosztem treści. Długie podsumowanie w języku, który potrzebuje więcej słów — a polski do takich należy — nie jest już wyrzucane z powodu braku miejsca.\n\nNagrania były też po cichu pogarszane po drodze: sprowadzanie ich do częstotliwości próbkowania, jakiej oczekuje model, dodawało szum do mowy zamiast go odfiltrowywać. Najbardziej cierpiały na tym rozmowy wychodzące, bo to w nich jest najwięcej twojego własnego głosu.</string>
     <string name="whatsnew_211_title">Lepsze transkrypcje, lepsze podsumowania</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="merge_row_badge">
         <item quantity="one">%1$d rozmowa</item>
+        <item quantity="few">%1$d rozmowy</item>
+        <item quantity="many">%1$d rozmów</item>
         <item quantity="other">%1$d rozmowy</item>
     </plurals>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <plurals name="merge_summary">
         <item quantity="one">%1$d rozmowa · %2$s</item>
+        <item quantity="few">%1$d rozmowy · %2$s</item>
+        <item quantity="many">%1$d rozmów · %2$s</item>
         <item quantity="other">%1$d rozmowy · %2$s</item>
     </plurals>
     <string name="merge_confirm">Połącz</string>
@@ -370,7 +376,8 @@
     <string name="share_import_kept_body">Jest wśród Twoich nagrań. Transkrypcję możesz stamtąd uruchomić, kiedy zechcesz.</string>
     <string name="share_import_kept_only_body">Czeka w Transkrypcjach. Uruchom ją tam, kiedy zechcesz, albo usuń plik w tym samym miejscu.</string>
     <string name="share_import_no_model">Nie zainstalowano jeszcze żadnego modelu transkrypcji, więc CallVault nie może tego odczytać. Dźwięk został zapisany — zainstaluj model w Ustawieniach, a potem uruchom go w Transkrypcjach.</string>
-    <string name="home_health_failed_no_sound">No sound was captured on your last call. The file is kept.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="home_health_failed_no_sound">W ostatniej rozmowie nie zarejestrowano dźwięku. Plik został zachowany.</string>
     <string name="home_health_failed_daemon_at">Nagrywanie zatrzymało się podczas twojego połączenia (%1$s).</string>
     <string name="home_health_failed_empty_at">Twoje połączenie (%1$s) dało puste nagranie (0 bajtów).</string>
     <string name="home_health_failed_no_audio_at">Połączenie (%1$s) zostało zapisane, ale nie zawiera dźwięku.</string>

@@ -1,11 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Full phone during calls: review R2. -->
 <resources>
-    <string name="storage_low_title">Phone storage is almost full</string>
-    <string name="storage_low_text">Only %1$d MB is left. Calls can stop recording when it runs out. Free some space.</string>
-    <string name="storage_full_title">Phone storage is full</string>
-    <string name="storage_full_not_recorded_text">There is no room left on the phone, so new calls cannot be kept. Free some space.</string>
-    <string name="storage_full_empty_text">The recording is empty because the phone\'s storage is full. Free some space and calls will record again.</string>
-    <string name="storage_full_cut_short_text">Phone storage is almost full. If this call sounds cut short, free some space.</string>
-    <string name="waiting_calls_storage_full_text">Phone storage is full, so these calls are kept inside CallVault for now. Free some space and they are saved to your folder. They are lost if you uninstall CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_title">Bộ nhớ điện thoại gần đầy</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_low_text">Chỉ còn %1$d MB. Các cuộc gọi có thể ngừng được ghi âm khi hết chỗ. Hãy giải phóng dung lượng.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_title">Bộ nhớ điện thoại đã đầy</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_not_recorded_text">Điện thoại không còn chỗ, nên các cuộc gọi mới không thể được giữ lại. Hãy giải phóng dung lượng.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_empty_text">Bản ghi trống vì bộ nhớ điện thoại đã đầy. Hãy giải phóng dung lượng để cuộc gọi được ghi âm lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="storage_full_cut_short_text">Bộ nhớ điện thoại gần đầy. Nếu cuộc gọi này nghe bị cắt, hãy giải phóng dung lượng.</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="waiting_calls_storage_full_text">Bộ nhớ điện thoại đã đầy, nên các cuộc gọi này tạm được giữ bên trong CallVault. Hãy giải phóng dung lượng để chúng được lưu vào thư mục của bạn. Chúng sẽ mất nếu bạn gỡ cài đặt CallVault.</string>
 </resources>
