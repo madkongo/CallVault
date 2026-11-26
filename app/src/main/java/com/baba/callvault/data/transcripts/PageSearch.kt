@@ -35,12 +35,16 @@ object PageSearch {
     fun matchExpression(query: String, prefixLast: Boolean): String {
         val words = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty()) return ""
-        return words.mapIndexed { index, word ->
+        return words.map(::asciiIfAllDigits).mapIndexed { index, word ->
             val isLast = index == words.lastIndex
             if (prefixLast && isLast && word.all { it.isLetterOrDigit() }) "$word*"
             else "\"${word.replace("\"", "\"\"")}\""
         }.joinToString(" ")
     }
+
+    /** A word made only of decimal digits, in any script, as ASCII digits (the transcript text holds ASCII); else as typed. */
+    private fun asciiIfAllDigits(word: String): String =
+        if (word.all { Character.digit(it, 10) >= 0 }) com.baba.callvault.utils.PhoneNumberManager.asciiDigits(word) else word
 
     /**
      * [text] cut to [radius] characters either side of the first typed word found in it, with an

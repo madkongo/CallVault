@@ -405,9 +405,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         private fun numberMatches(number: String?, typed: String): Boolean {
             if (number.isNullOrBlank()) return false
             if (number.contains(typed, ignoreCase = true)) return true
-            val typedDigits = typed.filter { it.isDigit() }
+            // Both sides as ASCII digits, so a number typed or stored in Persian or Arabic-Indic digits still matches (N2-138).
+            val typedDigits = com.baba.callvault.utils.PhoneNumberManager.asciiDigits(typed)
             return typedDigits.isNotEmpty() && typed.all { it.isDigit() || it in "+-() ." } &&
-                number.filter { it.isDigit() }.contains(typedDigits)
+                com.baba.callvault.utils.PhoneNumberManager.asciiDigits(number).contains(typedDigits)
         }
 
         /**

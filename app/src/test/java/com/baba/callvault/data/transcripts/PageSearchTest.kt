@@ -40,6 +40,17 @@ class PageSearchTest {
     }
 
     @Test
+    fun `digits typed in another script are searched as ASCII digits`() {
+        assertEquals("\"054\"", PageSearch.matchExpression("\u06F0\u06F5\u06F4", prefixLast = false))
+        assertEquals("054*", PageSearch.matchExpression("\u0660\u0665\u0664", prefixLast = true))
+    }
+
+    @Test
+    fun `a word that is not all digits is left as typed`() {
+        assertEquals("\"a\u06F5b\"", PageSearch.matchExpression("a\u06F5b", prefixLast = false))
+    }
+
+    @Test
     fun `blank input is no expression at all`() {
         assertEquals("", PageSearch.matchExpression("   ", prefixLast = true))
     }
