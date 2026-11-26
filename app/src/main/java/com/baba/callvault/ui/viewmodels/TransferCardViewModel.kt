@@ -23,8 +23,13 @@ import kotlinx.coroutines.launch
  */
 class TransferCardViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val _offered = MutableStateFlow(TransferSnapshot.isOfferPending(application))
+    // Starts hidden and reads the state off the main thread: the check touches a preferences file and a snapshot file.
+    private val _offered = MutableStateFlow(false)
     val offered: StateFlow<Boolean> = _offered.asStateFlow()
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) { _offered.value = TransferSnapshot.isOfferPending(application) }
+    }
 
     fun use() {
         _offered.value = false

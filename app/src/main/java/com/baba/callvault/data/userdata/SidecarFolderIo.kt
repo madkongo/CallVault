@@ -60,9 +60,8 @@ class SafSidecarFolderIo(private val context: Context) : SidecarFolderIo {
     }.getOrDefault(false)
 
     override fun rename(uri: Uri, newName: String): Boolean = runCatching {
-        // null means the document kept its URI; the rename still happened (as in RecordingSidecars.renameFor).
-        DocumentsContract.renameDocument(context.contentResolver, uri, newName)
-        true
+        // renameDocument answers null when the provider refused (it hands back the document's URI when it did it).
+        DocumentsContract.renameDocument(context.contentResolver, uri, newName) != null
     }.getOrDefault(false)
 
     private companion object {

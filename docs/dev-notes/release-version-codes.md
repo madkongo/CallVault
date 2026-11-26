@@ -24,3 +24,9 @@ Two files and one default hold the version code. Their meaning:
 4. In a follow-up commit set `versioncode-last-release.txt` to the published code and `versioncode-highest-issued.txt` to
    `<published code> <published versionName>` (it stays higher if a later test build already raised it). Test builds update it from
    the BabApps ledger with their own code and versionName.
+
+## Database floors (no downgrade)
+
+- transcripts.db v10 has no downgrade; never ship a build below it to a user who ran 2.5.2. (BabApps #431. The database has no destructive
+  fallback, so an older build that opens a newer file crashes on launch for everyone who ever transcribed a call. v11 adds two ledger
+  columns and keeps that floor. `RollbackFloorTest` fails the build if the schema version is below 10 or this line is missing.)

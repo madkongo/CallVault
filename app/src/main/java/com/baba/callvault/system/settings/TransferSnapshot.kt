@@ -44,8 +44,12 @@ object TransferSnapshot {
     private const val KEY_PENDING = "offer_pending"
     private const val DEBOUNCE_MS = 2_000L
 
-    /** Settings that make the app delete recordings automatically; never applied by the snapshot card. */
-    val DELETING_KEYS: Set<String> = setOf("retention_linked", "retention_local_days", "retention_drive_days", "storage_cap_bytes")
+    /** Settings that make the app delete or drop recordings on its own; never applied by the snapshot card. */
+    val DELETING_KEYS: Set<String> = setOf(
+        "retention_linked", "retention_local_days", "retention_drive_days", "storage_cap_bytes",
+        // Not deleting by age, but a call that is silently never kept: a short minimum drops calls, and the after-call mode can discard them.
+        "min_duration_seconds", "after_call_mode",
+    )
 
     private const val WORK_NAME = "cv_transfer_snapshot"
     @Volatile private var listener: SharedPreferences.OnSharedPreferenceChangeListener? = null
