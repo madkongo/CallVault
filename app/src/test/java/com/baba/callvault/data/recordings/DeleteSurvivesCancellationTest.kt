@@ -55,7 +55,11 @@ class DeleteSurvivesCancellationTest {
 
     @Test
     fun `deleteFile drops the row even when the caller is cancelled during the file delete`(): Unit = runBlocking {
-        val uri = "content://com.example.dev/tree/r/document/c111.ogg".toUri()
+        // The provider answers that the document is there (delete asks it directly now; an unknown authority would be UNKNOWN).
+        TwoFoldersProvider.reset()
+        TwoFoldersProvider.files += "r/c111.ogg"
+        org.robolectric.Robolectric.setupContentProvider(TwoFoldersProvider::class.java, "com.example.dev")
+        val uri = "content://com.example.dev/tree/r/document/r%2Fc111.ogg".toUri()
         RecordingCatalog.recordLocal(context, "c111.ogg", uri, 10L, 0L)
         lateinit var job: Job
         mockkStatic(DocumentFile::class)
