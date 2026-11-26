@@ -16,6 +16,13 @@ import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.merge.MergeFormat
 import com.baba.callvault.data.merge.MergeFormat.optInt
+import com.baba.callvault.data.userdata.SafSidecarFolderIo
+import com.baba.callvault.data.userdata.SidecarFolderIo
+import com.baba.callvault.data.userdata.UserBlockFormat
+import com.baba.callvault.data.userdata.UserDataStore
+import com.baba.callvault.data.userdata.UserRead
+import com.baba.callvault.data.userdata.UserSidecar
+import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.server.StereoBitRate
@@ -133,17 +140,42 @@ object MetadataSidecar {
             )
 
             val name = sidecarNameFor(audioName)
-            // Replace rather than accumulate "name (1).json": a re-run for the same recording should
-            // correct the details file, not litter the user's folder with rivals to it.
-            folder.findFile(name)?.delete()
-            val doc = folder.createFile(MIME_JSON, name) ?: error("could not create $name")
-            context.contentResolver.openOutputStream(doc.uri)?.use { it.write(json.toByteArray()) }
-                ?: error("could not open $name for writing")
-            AppLogger.i(TAG, "Wrote details file '$name'.")
+            // Replace rather than accumulate "name (1).json": a re-run for the same recording should correct the details file,
+            // not litter the user's folder with rivals to it. In place, keeping the user block (star, tags, merge manifest):
+            // deleting the file and creating it again wiped the star on a re-run (BabApps #431).
+            // Under the same per-name lock as the user-block writer, so the two cannot interleave on one file.
+            when (UserSidecar.withNameLock(audioName) { writeFile(SafSidecarFolderIo(context), folderUri, name, json) }) {
+                WriteResult.WRITTEN -> AppLogger.i(TAG, "Wrote details file '$name'.")
+                WriteResult.KEPT_UNREADABLE -> {
+                    // A file is there but cannot be read now (or is from a newer schema): it is NOT overwritten. The call is marked dirty,
+                    // so the writer revisits it, and one counts-only line says so.
+                    UserDataStore.markDirty(context, audioName)
+                    DriveCopyJournal.record(context, "details file: an existing sidecar could not be read; it was kept and the call is queued to be revisited")
+                    AppLogger.w(TAG, "Kept the existing details file of '$audioName': it could not be read.")
+                }
+                WriteResult.FAILED -> error("could not write $name")
+            }
         }.onFailure {
             AppLogger.w(TAG, "Could not write the details file for '$audioName': ${it.message}")
         }
     }
+
+    /**
+     * Writes the details [json] as [jsonName] in [folder], over the existing file in place and with its user block carried
+     * across. An existing file that cannot be read right now is NOT touched ([WriteResult.KEPT_UNREADABLE]): never overwritten blind.
+     */
+    internal fun writeFile(io: SidecarFolderIo, folder: Uri, jsonName: String, json: String): WriteResult {
+        val listing = io.list(folder)
+        val existing = listing?.let { l -> l.names.indexOf(jsonName).takeIf { it >= 0 }?.let { l.uris[it] } }
+        val text = existing?.let { io.read(it) }
+        // Listed but unreadable right now: never overwrite blind. A newer schema's block is not ours to drop either.
+        if (existing != null && (text == null || (UserBlockFormat.read(text) as? UserRead.Unreadable)?.why == "schema")) return WriteResult.KEPT_UNREADABLE
+        val merged = UserBlockFormat.carryUserBlock(json, text)
+        return if (io.write(folder, jsonName, existing, merged)) WriteResult.WRITTEN else WriteResult.FAILED
+    }
+
+    /** What the call-end rewrite of the details file did. */
+    internal enum class WriteResult { WRITTEN, KEPT_UNREADABLE, FAILED }
 
     /** Channel count and sample rate as recorded; nulls when the file cannot be read. */
     private data class AudioShape(val channels: Int?, val sampleRate: Int?)

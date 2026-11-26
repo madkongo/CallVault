@@ -41,21 +41,26 @@ import kotlinx.coroutines.withContext
 internal fun ForgottenAttachCard(displayName: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var offer by remember(displayName) { mutableStateOf<ForgottenMatcher.Match?>(null) }
+    var state by remember(displayName) { mutableStateOf(AttachCardState()) }
     LaunchedEffect(displayName) {
-        offer = withContext(Dispatchers.IO) { com.baba.callvault.utils.runCatchingSuspend { ForgottenRecordings.pendingFor(context, displayName) }.getOrNull() }
+        val found = withContext(Dispatchers.IO) { com.baba.callvault.utils.runCatchingSuspend { ForgottenRecordings.pendingFor(context, displayName) }.getOrNull() }
+        state = AttachCardModel.found(found)
     }
-    val match = offer ?: return
+    val match = state.offer ?: return
     CvCard(contentPadding = PaddingValues(16.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.forgotten_attach_card), style = MaterialTheme.typography.bodyMedium)
+            state.refusalText?.let { Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
-                    offer = null
-                    scope.launch(Dispatchers.IO) { ForgottenRecordings.attach(context, match.forgotten.key, match.to.name) }
+                    scope.launch {
+                        // The card goes only when the attach really happened; a refusal keeps it, with the reason (N2-065).
+                        val result = withContext(Dispatchers.IO) { ForgottenRecordings.attach(context, match.forgotten.key, match.to.name) }
+                        state = AttachCardModel.afterAttach(state, result)
+                    }
                 }) { Text(stringResource(R.string.forgotten_attach_action)) }
                 TextButton(onClick = {
-                    offer = null
+                    state = AttachCardState()
                     scope.launch(Dispatchers.IO) { ForgottenRecordings.decline(context, match.forgotten.key, match.to.name) }
                 }) { Text(stringResource(R.string.forgotten_attach_decline)) }
             }

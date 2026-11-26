@@ -69,9 +69,11 @@ internal fun MetadataFileRow(preferences: AppPreferences, updateTrigger: Int, ac
         description = stringResource(R.string.settings_metadata_file_desc),
         checked = remember(updateTrigger) { preferences.isWriteMetadataFileEnabled() },
         onCheckedChange = { actions.setWriteMetadataFileEnabled(it) },
-        infoExtra = stringResource(R.string.settings_metadata_file_hint),
+        // Starred and tagged calls keep a small file even with this off, so the star survives a reinstall (BabApps #431).
+        infoExtra = stringResource(R.string.settings_metadata_file_hint) + "\n\n" + stringResource(R.string.settings_details_file_user_block),
     )
     SettingsExplanation(stringResource(R.string.settings_metadata_file_hint))
+    SettingsExplanation(stringResource(R.string.settings_details_file_user_block))
 }
 
 /** A text copy of the transcript and notes beside each recording, for PC backup. */

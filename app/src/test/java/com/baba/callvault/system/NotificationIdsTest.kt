@@ -37,6 +37,7 @@ class NotificationIdsTest {
             "RecordingNotificationHelper.BATTERY_EXEMPTION" to RecordingNotificationHelper.BATTERY_EXEMPTION_NOTIFICATION_ID,
             "FolderNotice" to FolderNotice.NOTIFICATION_ID,
             "FreeSpaceMonitor" to FreeSpaceMonitor.NOTIFICATION_ID,
+            "FolderPausedNotice" to com.baba.callvault.data.userdata.FolderPausedNotice.NOTIFICATION_ID,
         )
         val all = named.entries.map { it.key to it.value } +
             SilentFailureNotifier.ALL_IDS.map { "SilentFailureNotifier" to it } +

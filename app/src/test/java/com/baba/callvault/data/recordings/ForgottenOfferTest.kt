@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -38,7 +40,7 @@ class ForgottenOfferTest {
 
     @Before
     fun clean() = runBlocking {
-        listOf(old, fresh).forEach { RecordingCatalog.removeName(context, it) }
+        listOf(old, fresh).forEach { RecordingCatalog.removeName(context, it, CascadeReason.USER_DELETE) }
         ForgottenRecordings.all(context).forEach { ForgottenRecordings.remove(context, it.key) }
         context.getSharedPreferences("cv_forgotten_suggested", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         notes().upsertNote(RecordingNoteEntry(old, "mine", 1L))

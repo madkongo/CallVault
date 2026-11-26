@@ -12,7 +12,9 @@ import android.content.Context
 import kotlinx.coroutines.flow.combine
 import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import com.baba.callvault.data.userdata.UserDataStore
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 
@@ -59,7 +61,7 @@ object FavouriteRepository {
 
     /** Stars [displayName]. Creating the database for this is correct — the user asked to keep it. */
     suspend fun add(context: Context, displayName: String) {
-        runCatching { dao(context).add(displayName) }
+        runCatchingSuspend { UserDataStore.setStar(context, displayName, true) }
             .onFailure { AppLogger.w(TAG, "Failed to star '$displayName': ${it.message}") }
     }
 
@@ -70,7 +72,7 @@ object FavouriteRepository {
     suspend fun remove(context: Context, displayName: String) {
         if (!TranscriptDatabase.exists(context)) return
         try {
-            dao(context).deleteFor(displayName)
+            UserDataStore.setStar(context, displayName, false)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

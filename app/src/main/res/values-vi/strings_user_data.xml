@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">Từ cuộc gọi đã gộp</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">Dấu sao, thẻ và ghi chú được giữ lại ở các phần.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">Bản ghi này đang được chép lời. Hãy thử lại khi xong.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">Bản chép lời và ghi chú của bản ghi trước đó không còn nữa.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">Bản ghi này đã có bản chép lời hoặc ghi chú riêng, nên không đính kèm gì.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">Không xóa được bản sao trên Drive. Bản ghi và ghi chú của nó vẫn được giữ.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">Không xóa được bản sao trên điện thoại hoặc thẻ SD. Bản ghi và ghi chú của nó vẫn được giữ.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">Thử lại</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">Cuộc gọi có dấu sao hoặc thẻ luôn giữ một tệp nhỏ bên cạnh để dấu sao còn sau khi cài lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">Đã tìm thấy cài đặt từ điện thoại cũ của bạn. Dùng chúng?</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">Dùng</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">Không</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Việc dọn dẹp đang tạm dừng để bảo vệ các cuộc gọi gắn dấu sao của bạn. Không đọc được thư mục Drive. Cuộc gọi đang chờ: %1$d. Hãy kết nối lại thư mục hoặc gỡ bỏ nó.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Việc dọn dẹp đang tạm dừng để bảo vệ các cuộc gọi gắn dấu sao của bạn. Không đọc được thư mục bản ghi. Cuộc gọi đang chờ: %1$d. Hãy chọn lại thư mục.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Chọn lại thư mục</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Gỡ bỏ thư mục</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Đã tạm dừng dọn dẹp</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Việc dọn dẹp đang tạm dừng</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Không đọc được một thư mục nên các cuộc gọi gắn dấu sao vẫn được bảo vệ. Mở CallVault để kết nối lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Không thể xóa hoàn toàn bản ghi. Một phần có thể còn lại. Ứng dụng sẽ thử lại vào lần khởi động tiếp theo.</string>
+</resources>

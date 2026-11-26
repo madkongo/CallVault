@@ -55,7 +55,7 @@ class TranscriptRepositoryTest {
                 .setExecutor(SynchronousExecutor())
                 .build()
         )
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
     }
 
     @Test

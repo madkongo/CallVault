@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">از تماس ادغام‌شده</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">ستاره، برچسب‌ها و یادداشت نزد بخش‌ها می‌مانند.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">این ضبط در حال رونویسی است. پس از پایان دوباره تلاش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">رونویسی و یادداشت‌های ضبط قبلی دیگر وجود ندارد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">این ضبط از قبل رونویسی یا یادداشت خودش را دارد، پس چیزی پیوست نشد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">نسخهٔ Drive حذف نشد. ضبط و یادداشت‌هایش نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">نسخهٔ روی این تلفن یا کارت SD حذف نشد. ضبط و یادداشت‌هایش نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">تلاش دوباره</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">تماس‌های ستاره‌دار یا برچسب‌دار همیشه یک فایل کوچک کنار خود نگه می‌دارند تا ستاره پس از نصب مجدد بماند.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">تنظیمات تلفن قبلی شما پیدا شد. از آن‌ها استفاده شود؟</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">استفاده</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">نه</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">پاک‌سازی برای محافظت از تماس‌های ستاره‌دار شما متوقف شده است. پوشه Drive خوانده نمی‌شود. تماس‌های در انتظار: %1$d. پوشه را دوباره وصل کنید یا حذفش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">پاک‌سازی برای محافظت از تماس‌های ستاره‌دار شما متوقف شده است. پوشه ضبط‌ها خوانده نمی‌شود. تماس‌های در انتظار: %1$d. پوشه را دوباره انتخاب کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">انتخاب دوباره پوشه</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">حذف پوشه</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">پاک‌سازی متوقف شد</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">پاک‌سازی متوقف شده است</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">یک پوشه خوانده نمی‌شود، بنابراین تماس‌های ستاره‌دار محافظت‌شده می‌مانند. CallVault را باز کنید تا دوباره وصلش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">ضبط به‌طور کامل حذف نشد. ممکن است بخشی از آن باقی مانده باشد. برنامه دفعهٔ بعد که اجرا شود دوباره تلاش می‌کند.</string>
+</resources>

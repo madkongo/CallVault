@@ -58,6 +58,7 @@ import com.baba.callvault.data.recordings.AudioImport
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.data.merge.MergeCandidates
 import com.baba.callvault.data.merge.MergePhase
@@ -566,6 +567,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Observable Home UI state (status + recordings). */
     val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
+
+    /**
+     * What the last delete could not remove (a copy the provider refused), or null when it was complete (N2-064, BabApps
+     * #431). The recording, its transcript, notes and star are kept while a copy survives; the screen says which copy and
+     * offers Retry.
+     */
+    private val _deleteOutcome = MutableStateFlow<RecordingDeleter.DeleteOutcome?>(null)
+    val deleteOutcome: StateFlow<RecordingDeleter.DeleteOutcome?> = _deleteOutcome.asStateFlow()
 
     /** Convenience pass-through of the inline player's state for the UI. */
     val playback: StateFlow<RecordingPlaybackController.PlaybackState> = playbackController.state
@@ -1594,6 +1603,26 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun dismissDeleteOutcome() {
+        _deleteOutcome.value = null
+    }
+
+    /** Tries the copies that survived again. */
+    fun retryDelete() {
+        val left = _deleteOutcome.value?.survivors?.map { it.uri } ?: return
+        _deleteOutcome.value = null
+        _uiState.update { it.copy(deletingUris = it.deletingUris + left) }
+        viewModelScope.launch { finishDelete(RecordingDeleter.deleteCopies(appContext, left), left.toSet()) }
+    }
+
+    /** Shows what survived (if anything), reloads the list and clears the rows' spinners. */
+    private suspend fun finishDelete(outcome: RecordingDeleter.DeleteOutcome, uris: Set<Uri>) {
+        // Merged with a dialog still open: a second delete must not hide the first one's surviving copies.
+        _deleteOutcome.update { earlier -> (if (outcome.isComplete) earlier else outcome.mergedWith(earlier)) }
+        refresh()
+        _uiState.update { it.copy(deletingUris = it.deletingUris - uris) }
+    }
+
     fun deleteRecording(item: RecordingItem) {
         // Stop the inline player if ANY of this item's copies (primary, device, or Drive) is loaded,
         // since delete removes every same-named copy across the configured folders.
@@ -1602,56 +1631,31 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             playbackController.stop()
         }
         _uiState.update { it.copy(deletingUris = it.deletingUris + item.uri) }
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { RecordingsRepository.deleteRecording(appContext, item) }
-            refresh()
-            _uiState.update { it.copy(deletingUris = it.deletingUris - item.uri) }
-        }
+        // The deleter is not cancellable and records the tap first, so leaving the screen (or the process dying) cannot leave a
+        // half-delete that the rescan would read as a lost file (#258).
+        viewModelScope.launch { finishDelete(RecordingDeleter.deleteRecordings(appContext, listOf(item)), setOf(item.uri)) }
     }
 
     /**
-     * Deletes ONLY the single file at [uri] (one physical copy — e.g. just the Device or just the
-     * Drive copy of a BOTH recording) off the main thread, then reloads the list. If that exact
-     * [uri] is the track currently loaded in the inline player, playback is stopped first.
+     * Deletes ONLY the single file at [uri] (one physical copy, e.g. just the Device or just the Drive copy of a BOTH
+     * recording), then reloads the list. If that exact [uri] is the track loaded in the inline player, playback is stopped first.
      */
-    fun deleteUri(uri: Uri) {
-        if (playback.value.activeUri == uri) playbackController.stop()
-        _uiState.update { it.copy(deletingUris = it.deletingUris + uri) }
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) { RecordingsRepository.deleteFile(appContext, uri) }
-            refresh()
-            _uiState.update { it.copy(deletingUris = it.deletingUris - uri) }
-        }
-    }
+    fun deleteUri(uri: Uri) = deleteUris(listOf(uri))
 
     /**
-     * Deletes every file in [uris] — a bulk delete from a multi-selection — then reloads the list
-     * once at the end rather than after each file.
-     *
-     * The whole set is marked as deleting up front so every affected row shows its spinner together;
-     * refreshing per file would make the list jump under the user's finger while the rest run.
+     * Deletes every file in [uris] (a bulk delete from a multi-selection) and reloads the list once at the end. The whole
+     * set is marked as deleting up front so every row shows its spinner together.
      */
     fun deleteUris(uris: List<Uri>) {
         if (uris.isEmpty()) return
         if (playback.value.activeUri in uris) playbackController.stop()
         _uiState.update { it.copy(deletingUris = it.deletingUris + uris) }
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                uris.forEach { RecordingsRepository.deleteFile(appContext, it) }
-            }
-            refresh()
-            _uiState.update { it.copy(deletingUris = it.deletingUris - uris.toSet()) }
-        }
+        viewModelScope.launch { finishDelete(RecordingDeleter.deleteCopies(appContext, uris), uris.toSet()) }
     }
 
     /**
-     * Deletes a whole multi-selection thoroughly — every copy of each recording, matched by name,
-     * plus sidecars — the way a single-row delete does, but batched. This is the "delete both copies"
-     * bulk path; the per-URI [deleteUris] is kept for a narrowed Device-only / Drive-only bulk delete.
-     *
-     * It is here, rather than reusing [deleteUris], because that path missed a recording whose stored
-     * URI no longer resolves: its file delete quietly failed and the row stayed. The name-based delete
-     * gets it, which is why a single-row delete always could.
+     * Deletes a whole multi-selection thoroughly (every copy of each recording, matched by name, plus sidecars), batched:
+     * the "delete both copies" bulk path. The per-URI [deleteUris] stays for a narrowed Device-only / Drive-only bulk delete.
      */
     fun deleteRecordings(items: List<RecordingItem>) {
         if (items.isEmpty()) return
@@ -1662,11 +1666,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             playbackController.stop()
         }
         _uiState.update { it.copy(deletingUris = it.deletingUris + uris) }
-        viewModelScope.launch {
-            RecordingsRepository.deleteRecordings(appContext, items)
-            refresh()
-            _uiState.update { it.copy(deletingUris = it.deletingUris - uris.toSet()) }
-        }
+        viewModelScope.launch { finishDelete(RecordingDeleter.deleteRecordings(appContext, items), uris.toSet()) }
     }
 
     /** Starts inline playback of [item]'s primary copy. */

@@ -30,12 +30,16 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * every recording, so a drop turns the first launch after an update into the slowest one — the exact
  * complaint [MIGRATION_1_2] exists to end.
  */
-@Database(entities = [RecordingEntry::class, MergePartEntry::class], version = RecordingDatabase.SCHEMA_VERSION, exportSchema = true)
+@Database(entities = [RecordingEntry::class, MergePartEntry::class, PendingUserDeleteEntry::class, SidecarCacheEntry::class], version = RecordingDatabase.SCHEMA_VERSION, exportSchema = true)
 abstract class RecordingDatabase : RoomDatabase() {
 
     abstract fun recordingDao(): RecordingDao
 
     abstract fun mergePartDao(): MergePartDao
+
+    abstract fun pendingUserDeleteDao(): PendingUserDeleteDao
+
+    abstract fun sidecarCacheDao(): SidecarCacheDao
 
     companion object {
 
@@ -44,7 +48,7 @@ abstract class RecordingDatabase : RoomDatabase() {
          * [ALL_MIGRATIONS]; RecordingDatabaseMigrationChainTest fails otherwise, because the
          * destructive fallback below would drop the merge manifests (C136).
          */
-        const val SCHEMA_VERSION = 4
+        const val SCHEMA_VERSION = 6
 
         /**
          * Adds the remembered length. Additive and nullable, so every existing row keeps its URIs,
@@ -97,8 +101,30 @@ abstract class RecordingDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * BabApps #431: the pending user deletes (#258), the sidecar read cache, and the stale-Drive-name flag (N2-003).
+         * Additive; every row keeps everything.
+         */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS `pending_user_deletes` (`displayName` TEXT NOT NULL, `createdMs` INTEGER NOT NULL, PRIMARY KEY(`displayName`))")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sidecar_cache` (`docId` TEXT NOT NULL, `lastModified` INTEGER NOT NULL, " +
+                        "`size` INTEGER NOT NULL, `starred` INTEGER NOT NULL, `contentKey` TEXT, `tagsHash` INTEGER NOT NULL, PRIMARY KEY(`docId`))"
+                )
+                db.execSQL("ALTER TABLE recordings ADD COLUMN driveNameStale INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         /** Every migration the builder registers, in one place so the chain test can read it. */
-        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        /** What a pending user delete covers (round 3): a column with a default, so every old row keeps its meaning (the whole recording). */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE pending_user_deletes ADD COLUMN copyUris TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
 
         @Volatile
         private var INSTANCE: RecordingDatabase? = null

@@ -109,6 +109,19 @@ object TranscribeAgainBackup {
     fun peek(context: Context, displayName: String): TranscriptEntry? =
         prefs(context).getString(displayName, null)?.let { decode(displayName, it) }
 
+    /** A renamed recording keeps its kept-aside transcript row and its "delete the summary" choice (N2-005, BabApps #431). */
+    fun rename(context: Context, from: String, to: String) {
+        val p = prefs(context)
+        val kept = p.getString(from, null)
+        val wanted = p.getBoolean(SUMMARY_PREFIX + from, false)
+        if (kept == null && !wanted) return
+        p.edit().apply {
+            remove(from).remove(SUMMARY_PREFIX + from)
+            if (kept != null) putString(to, kept)
+            if (wanted) putBoolean(SUMMARY_PREFIX + to, true)
+        }.commit()
+    }
+
     fun clear(context: Context, displayName: String) {
         prefs(context).edit().remove(displayName).remove(SUMMARY_PREFIX + displayName).apply()
     }

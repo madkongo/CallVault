@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">De la llamada combinada</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">La estrella, las etiquetas y la nota se quedan con las partes.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">Esta grabación se está transcribiendo. Inténtalo de nuevo cuando termine.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">La transcripción y las notas de la grabación anterior ya no están.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">Esta grabación ya tiene su propia transcripción o notas, así que no se adjuntó nada.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">No se pudo eliminar la copia de Drive. La grabación y sus notas se conservan.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">No se pudo eliminar la copia de este teléfono o de la tarjeta SD. La grabación y sus notas se conservan.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">Reintentar</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">Las llamadas con estrella o etiquetas siempre conservan un archivo pequeño a su lado para que la estrella sobreviva a una reinstalación.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">Se encontraron ajustes de tu teléfono anterior. ¿Usarlos?</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">Usarlos</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">No</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">La limpieza está en pausa para proteger tus llamadas destacadas. No se puede leer la carpeta de Drive. Llamadas en espera: %1$d. Vuelve a conectar la carpeta o quítala.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">La limpieza está en pausa para proteger tus llamadas destacadas. No se puede leer la carpeta de grabaciones. Llamadas en espera: %1$d. Elige la carpeta de nuevo.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Elegir la carpeta de nuevo</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Quitar carpeta</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Limpieza en pausa</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">La limpieza está en pausa</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">No se puede leer una carpeta, así que las llamadas destacadas siguen protegidas. Abre CallVault para volver a conectarla.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">No se pudo eliminar la grabación por completo. Puede que quede una parte. La aplicación lo intentará de nuevo la próxima vez que se inicie.</string>
+</resources>

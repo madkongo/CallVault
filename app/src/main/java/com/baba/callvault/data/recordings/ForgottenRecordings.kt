@@ -42,7 +42,19 @@ object ForgottenRecordings {
     private const val KEY_PREFIX = "forgotten:"
     private const val NAME_LOG_CHARS = 60
 
-    enum class AttachResult { ATTACHED, REFUSED }
+    /** What a tap on Attach did. A refusal says which of the three reasons, so the card can tell the user what to do (N2-065). */
+    enum class AttachResult(val isRefused: Boolean) {
+        ATTACHED(false),
+
+        /** The file is being transcribed: try again when it has finished. */
+        REFUSED_TRANSCRIBING(true),
+
+        /** The earlier recording's data, or the file it was to go to, is no longer there. */
+        REFUSED_RECORD_GONE(true),
+
+        /** The file already has a transcript or notes of its own: two calls' text is never merged by a guess. */
+        REFUSED_HAS_DATA(true),
+    }
 
     /** The data move. A seam so a test can make it fail. */
     @androidx.annotation.VisibleForTesting
@@ -165,22 +177,25 @@ object ForgottenRecordings {
      * the file is catalogued, not being transcribed, and has no data of its own, and the record still has its data.
      */
     suspend fun attach(context: Context, key: String, to: String): AttachResult {
-        if (all(context).none { it.key == key }) return refuse(context, "the record is gone")
-        if (RecordingCatalog.contains(context, to) != true) return refuse(context, "the file is not catalogued")
-        if (TranscriptionInFlight.isAmong(listOf(to))) return refuse(context, "the file is being transcribed")
+        if (all(context).none { it.key == key }) return refuse(context, "the record is gone", AttachResult.REFUSED_RECORD_GONE)
+        if (RecordingCatalog.contains(context, to) != true) return refuse(context, "the file is not catalogued", AttachResult.REFUSED_RECORD_GONE)
+        if (TranscriptionInFlight.isAmong(listOf(to))) return refuse(context, "the file is being transcribed", AttachResult.REFUSED_TRANSCRIBING)
         if (!TranscriptRekey.hasData(context, key)) {
             remove(context, key)
-            return refuse(context, "the data is no longer there")
+            return refuse(context, "the data is no longer there", AttachResult.REFUSED_RECORD_GONE)
         }
-        if (!TranscriptRekey.rename(context, key, to)) return refuse(context, "the file already has data of its own")
+        if (!TranscriptRekey.rename(context, key, to)) {
+            return if (TranscriptRekey.hasData(context, to)) refuse(context, "the file already has data of its own", AttachResult.REFUSED_HAS_DATA)
+            else refuse(context, "the data could not be moved", AttachResult.REFUSED_RECORD_GONE)
+        }
         remove(context, key)
         journal(context, "the user attached a forgotten call's data to '${to.take(NAME_LOG_CHARS)}'")
         return AttachResult.ATTACHED
     }
 
-    private fun refuse(context: Context, why: String): AttachResult {
+    private fun refuse(context: Context, why: String, result: AttachResult): AttachResult {
         journal(context, "attach refused: $why")
-        return AttachResult.REFUSED
+        return result
     }
 }
 

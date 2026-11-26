@@ -132,9 +132,9 @@ class RetentionDriveNoticeTest {
         prefs.setStorageTarget(StorageTarget.BOTH)
         prefs.setStorageCapBytes(100L)
         dao.upsert(RecordingEntry(unsynced, localUri = "content://dev/$unsynced", localSizeBytes = 500L, lastModified = 1_000L))
-        // The age pass reads the stars; the size cap then cannot, and sits this run out.
+        // The keep rule for the device folder cannot read the stars (its first read), so the age pass and the size cap sit this run out.
         mockkObject(FavouriteRepository)
-        coEvery { FavouriteRepository.snapshot(any()) } returns emptyList<String>() andThenThrows IllegalStateException("db locked")
+        coEvery { FavouriteRepository.snapshot(any()) } throws IllegalStateException("db locked") andThen emptyList<String>()
 
         sweep()
 

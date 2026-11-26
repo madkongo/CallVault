@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">من المكالمة المدمجة</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">تبقى النجمة والوسوم والملاحظة مع الأجزاء.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">يجري تفريغ هذا التسجيل حاليًا. حاول مجددًا عند اكتماله.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">لم يعد نص التسجيل السابق وملاحظاته موجودًا.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">لهذا التسجيل نص أو ملاحظات خاصة به بالفعل، لذا لم يُرفق شيء.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">تعذّر حذف نسخة Drive. تم الاحتفاظ بالتسجيل وملاحظاته.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">تعذّر حذف النسخة الموجودة على هذا الهاتف أو بطاقة SD. تم الاحتفاظ بالتسجيل وملاحظاته.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">إعادة المحاولة</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">تحتفظ المكالمات ذات النجمة أو الوسوم دائمًا بملف صغير بجانبها كي تبقى النجمة بعد إعادة التثبيت.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">تم العثور على إعدادات من هاتفك القديم. هل تريد استخدامها؟</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">استخدمها</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">لا</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">تم إيقاف التنظيف مؤقتًا لحماية مكالماتك المميزة. تعذّرت قراءة مجلد Drive. المكالمات المنتظرة: %1$d. أعد ربط المجلد أو أزله.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">تم إيقاف التنظيف مؤقتًا لحماية مكالماتك المميزة. تعذّرت قراءة مجلد التسجيلات. المكالمات المنتظرة: %1$d. اختر المجلد مرة أخرى.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">اختيار المجلد مرة أخرى</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">إزالة المجلد</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">التنظيف متوقف مؤقتًا</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">التنظيف متوقف مؤقتًا</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">تعذّرت قراءة مجلد، لذا تبقى المكالمات المميزة محمية. افتح CallVault لإعادة ربطه.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">تعذّر حذف التسجيل بالكامل. قد يبقى جزء منه. سيحاول التطبيق مرة أخرى عند التشغيل التالي.</string>
+</resources>

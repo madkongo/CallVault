@@ -14,8 +14,8 @@ import org.junit.Test
 
 /**
  * allowBackup=false does not keep an app out of a device-to-device transfer on Android 12+ (review C87): the
- * rules file decides. Everything must be excluded, or the ADB private key and the recordings' database ride
- * along to a phone where they mean nothing.
+ * rules file decides. The cloud backup and the Android 11 rules exclude everything; the device transfer is an include
+ * list ([DataExtractionRulesTest]).
  */
 class BackupRulesTest {
 
@@ -37,11 +37,7 @@ class BackupRulesTest {
         }
     }
 
-    @Test
-    fun `device transfer excludes every domain`() {
-        val rules = xml("data_extraction_rules.xml")
-        assertExcludesEverything(section(rules, "device-transfer"), "device-transfer")
-    }
+    // The device-transfer rules are an explicit include list since BabApps #431 (F4-4); DataExtractionRulesTest pins them.
 
     @Test
     fun `cloud backup excludes every domain`() {

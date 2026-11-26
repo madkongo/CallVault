@@ -13,6 +13,12 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.R
+import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.data.userdata.CarryPlan
+import com.baba.callvault.data.userdata.CarrySide
+import com.baba.callvault.data.userdata.UserDataCarrier
+import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.recordings.RecordingSidecars
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
@@ -214,13 +220,18 @@ object MergeService {
         RecordingCatalog.setDuration(context, mergedName, boundaries.sumOf { it.durationUs } / 1_000_000L)
         val stamped = manifest.map { it.copy(mergedName = mergedName) }
         db.mergePartDao().insertAll(stamped)
-        MergeMetadata.onMerge(context, mergedName, stamped)
+        val partsCarried = MergeMetadata.onMerge(context, mergedName, stamped)
+        // A merged INPUT (a call that was itself a merge) has marks of its own that its original parts never held: the
+        // star, tags and note the user put on it, and a transcript made of the merged file. Carry them BEFORE it is retired
+        // (N2-002, BabApps #431); if that fails the inputs are kept, never retired over data that did not arrive.
+        val inputsCarried = carryMergedInputs(context, db, entries, boundaries, mergedName)
 
         // 6. Only now is it safe to remove what the user had. removeEverywhere drops both the local
         //    and the Drive copy of each consumed part — a Drive-only part's Drive original is
         //    replaced by the merged file, same as a local merge replaces the local originals.
         val keepOriginals = AppPreferences(context).isKeepOriginalsAfterMerge()
-        if (!keepOriginals) entries.forEach { retireMergedInput(context, it) }
+        if (!keepOriginals && inputsCarried && partsCarried) entries.forEach { retireMergedInput(context, it) }
+        else if (!keepOriginals) AppLogger.w(TAG, "The inputs' data was not carried; the inputs are kept this time")
 
         // Same reason as on the way back: the merged recording is a new file, and the parts' Drive
         // copies were just deleted, so without this a library kept in Drive loses the conversation.
@@ -236,6 +247,22 @@ object MergeService {
 
         AppLogger.i(TAG, "Merged ${names.size} calls into $mergedName (${manifest.size} parts, $actual frames)")
         return Outcome.Merged(mergedName, manifest.size)
+    }
+
+    /** Carries each merged input's own user data onto [mergedName]. True when there was nothing to carry or it all arrived. */
+    private suspend fun carryMergedInputs(
+        context: Context,
+        db: RecordingDatabase,
+        entries: List<RecordingEntry>,
+        boundaries: List<AudioConcat.PartBoundary>,
+        mergedName: String,
+    ): Boolean {
+        val sides = entries.mapIndexedNotNull { i, entry ->
+            if (db.mergePartDao().partsOf(entry.displayName).isEmpty()) null
+            else CarrySide(entry.displayName, boundaries[i].startTimeUs / 1000, boundaries[i].durationUs / 1000)
+        }
+        if (sides.isEmpty()) return true
+        return UserDataCarrier.carry(context, from = sides, to = listOf(CarrySide(mergedName)), plan = CarryPlan.MERGE)
     }
 
     /**
@@ -360,6 +387,20 @@ object MergeService {
             // user actually relies on is silently missing. Routed rather than copied directly, so it
             // follows the current target and schedule instead of replaying an old state.
             StorageRouter.route(context, uri, part.partName, mime)
+        }
+        // The merged call's own star, tags, note, transcript, marks and summary are the user's too: they go to the parts BEFORE the
+        // merged call is removed (N2-001, BabApps #431). If they cannot, the merged call stays.
+        val carried = UserDataCarrier.carry(
+            context,
+            from = listOf(CarrySide(mergedName)),
+            to = allParts.map { CarrySide(it.partName, it.startTimeUs / 1000, it.durationUs / 1000) },
+            plan = CarryPlan.UNMERGE,
+            noteHeading = LocalizedContext.of(context).getString(R.string.merge_note_heading),
+        )
+        if (!carried) {
+            AppLogger.e(TAG, "Could not carry the merged call's star, tags and note onto its parts; $mergedName kept")
+            staging.deleteRecursively()
+            return Outcome.Failed(MergeFailure.CATALOGUE_FAILED_PARTIAL, "The merged call's star, tags and note could not be moved to its calls, so it was kept")
         }
         removeEverywhere(context, entry)
         db.mergePartDao().deleteParts(mergedName)
@@ -517,7 +558,7 @@ object MergeService {
         val dao = RecordingDatabase.get(context).mergePartDao()
         if (dao.partsOf(entry.displayName).isNotEmpty()) {
             dao.deleteParts(entry.displayName)
-            RecordingCatalog.removeName(context, entry.displayName)
+            RecordingCatalog.removeName(context, entry.displayName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
             // Nothing will ever restore this merged input itself, so its own sidecars go with its data.
             RecordingSidecars.deleteFor(context, listOf(entry.displayName))
         } else {
@@ -535,7 +576,7 @@ object MergeService {
     /** Deletes every copy of a recording and drops its catalog row. */
     private suspend fun removeEverywhere(context: Context, entry: RecordingEntry) {
         deleteFiles(context, entry)
-        RecordingCatalog.removeName(context, entry.displayName)
+        RecordingCatalog.removeName(context, entry.displayName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
     }
 
     /**

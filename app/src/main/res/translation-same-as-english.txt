@@ -107,3 +107,5 @@ values-tr  audio_channels_stereo  # same word or abbreviation in this language (
 values-vi  general_ok  # same word or abbreviation in this language ("OK")
 values-vi  audio_channels_mono  # same word or abbreviation in this language ("Mono")
 values-vi  audio_channels_stereo  # same word or abbreviation in this language ("Stereo")
+values-es  transfer_card_dismiss  # same word or abbreviation in this language ("No")
+values-it  transfer_card_dismiss  # same word or abbreviation in this language ("No")

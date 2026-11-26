@@ -15,6 +15,7 @@ import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -48,14 +49,21 @@ object RecordingSidecars {
 
     /** Renames the sidecars of a renamed recording in the device folder; returns how many. Never throws. */
     suspend fun renameFor(context: Context, fromAudio: String, toAudio: String): Int = withContext(Dispatchers.IO) {
-        val folder = AppPreferences(context).getRecordingFolderUri() ?: return@withContext 0
-        runCatching {
+        // Both folders: a Both-mode call renamed in the device folder has its Drive copy renamed with it, and the Drive `.json` follows
+        // (renamePlan leaves a folder alone while an audio file of the old name is still in it, so a Drive copy that could not be
+        // renamed keeps its sidecar).
+        val prefs = AppPreferences(context)
+        listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri()).sumOf { folder -> renameIn(context, folder, fromAudio, toAudio) }
+    }
+
+    private fun renameIn(context: Context, folder: android.net.Uri, fromAudio: String, toAudio: String): Int {
+        return runCatching {
             val listing = SafHelper.listChildren(context, folder) ?: return@runCatching 0
             var renamed = 0
             renamePlan(listing.names, fromAudio, toAudio).forEach { (old, new) ->
                 val uri = listing.uris[listing.names.indexOf(old)]
-                // renameDocument returns null when the document keeps its URI: the rename still happened (as in SafHelper).
-                val ok = runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, uri, new) }.isSuccess
+                // renameDocument answers null when the provider refused (it hands back the same URI when the document kept it).
+                val ok = runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, uri, new) }.getOrNull() != null
                 if (ok) renamed++ else com.baba.callvault.system.storage.DriveCopyJournal.record(context, "rename re-link: a sidecar of a renamed recording was not renamed; it stays under its old name")
             }
             renamed
@@ -118,6 +126,33 @@ object RecordingSidecars {
             .filter { it.substringBeforeLast('.', it) !in audioBases }
             .flatMap { listOf(TranscriptSidecar.sidecarNameFor(it), MetadataSidecar.sidecarNameFor(it)) }
             .filterTo(HashSet()) { it in present && !RecordingsRepository.isAudioName(it) }
+    }
+
+    /**
+     * The sidecars of [finished] recordings (every copy gone), deleted using folder listings the caller ALREADY holds, so a batch
+     * delete lists each folder once, not once for the audio and again for the sidecars (N2-121, BabApps #431). Each listing was
+     * taken before the audio went, so the [finished] audio names are taken out of it first; a sidecar goes only when no audio of
+     * its base is left in that folder ([orphanedSidecarsIn]). Never throws; returns how many were deleted.
+     */
+    suspend fun deleteOrphanedIn(
+        context: Context, listings: List<com.baba.callvault.system.storage.DriveCopyProtocol.Listing>, finished: Collection<String>,
+    ): Int = withContext(Dispatchers.IO) {
+        if (finished.isEmpty()) return@withContext 0
+        val gone = finished.toHashSet()
+        var deleted = 0
+        for (listing in listings) {
+            runCatchingSuspend {
+                val remaining = listing.names.filter { it !in gone }
+                val doomed = orphanedSidecarsIn(remaining, finished)
+                listing.names.forEachIndexed { i, name ->
+                    if (name !in doomed) return@forEachIndexed
+                    val ok = runCatchingSuspend { DocumentFile.fromSingleUri(context, listing.uris[i])?.takeIf { it.isFile }?.delete() == true }
+                        .getOrElse { e -> AppLogger.w(TAG, "Deleting a sidecar threw: ${e.javaClass.simpleName}"); false }
+                    if (ok) deleted++ else AppLogger.w(TAG, "A sidecar was not deleted; it stays")
+                }
+            }.onFailure { AppLogger.w(TAG, "Could not clean up sidecars from a folder listing: ${it.javaClass.simpleName}") }
+        }
+        deleted
     }
 
     /**

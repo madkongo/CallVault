@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -37,7 +39,7 @@ class MarkDriveNonCancellableTest {
     private val name = "20261103_101010.000+0200_in_[C:abcd].ogg"
 
     @After
-    fun tearDown() = runBlocking { RecordingCatalog.removeName(context, name) }
+    fun tearDown() = runBlocking { RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE) }
 
     @Test
     fun `a job that is being stopped still records the Drive copy`() = runBlocking {

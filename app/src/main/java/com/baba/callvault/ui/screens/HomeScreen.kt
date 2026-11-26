@@ -52,6 +52,7 @@ import com.baba.callvault.data.merge.MergeCandidates
 import com.baba.callvault.data.recordings.AudioImport
 import com.baba.callvault.data.recordings.ContactsChanges
 import com.baba.callvault.data.recordings.DeleteScope
+import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingSelection
 import com.baba.callvault.system.openKofi
 import com.baba.callvault.system.openTelegramGroup
@@ -676,6 +677,28 @@ fun HomeScreen(
             },
         )
     }
+    val deleteOutcome by viewModel.deleteOutcome.collectAsStateWithLifecycle()
+    deleteOutcome?.let { outcome ->
+        // A copy the provider refused to delete: the recording and its notes are kept, and Retry tries that copy again.
+        AlertDialog(
+            onDismissRequest = viewModel::dismissDeleteOutcome,
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (outcome.survivors.any { it.kind == RecordingDeleter.CopyKind.DRIVE }) Text(stringResource(R.string.delete_drive_copy_failed))
+                    if (outcome.survivors.any { it.kind == RecordingDeleter.CopyKind.DEVICE }) Text(stringResource(R.string.delete_device_copy_failed))
+                    if (outcome.failed) Text(stringResource(R.string.delete_failed_generic))
+                }
+            },
+            // Retry only where a copy is left to retry; a failed clean-up is finished by the app itself at its next start.
+            confirmButton = {
+                if (outcome.survivors.isNotEmpty()) TextButton(onClick = viewModel::retryDelete) { Text(stringResource(R.string.delete_retry)) }
+                else TextButton(onClick = viewModel::dismissDeleteOutcome) { Text(stringResource(R.string.general_ok)) }
+            },
+            dismissButton = if (outcome.survivors.isNotEmpty()) {
+                { TextButton(onClick = viewModel::dismissDeleteOutcome) { Text(stringResource(R.string.general_ok)) } }
+            } else null,
+        )
+    }
     updatePrompt?.let { tag ->
         AlertDialog(
             onDismissRequest = { updatePrompt = null },
@@ -1277,6 +1300,10 @@ fun HomeScreen(
                             onDismiss = { viewModel.dismissUpdatedBanner() }
                         )
                     }
+                    // Settings from an old phone (a device-to-device move): asked once, applied only on a yes (BabApps #431).
+                    TransferCard()
+                    // A configured folder that cannot be read holds clean-up back for starred calls (BabApps #431 round 4).
+                    FolderPausedCard()
                     uiState.availableUpdateTag?.let { tag ->
                         UpdateBannerCard(
                             tag = tag,

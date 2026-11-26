@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -39,7 +41,7 @@ class RemoveCopyReportsOrphanTest {
         val uri = "content://local/c41-a".toUri()
         RecordingCatalog.recordLocal(context, "c41-a.ogg", uri, 10L, 0L)
 
-        val orphan = RecordingCatalog.removeCopyByUri(context, uri)
+        val orphan = RecordingCatalog.removeCopyByUri(context, uri, CascadeReason.USER_DELETE)
 
         assertEquals("c41-a.ogg", orphan)
     }
@@ -50,13 +52,13 @@ class RemoveCopyReportsOrphanTest {
         RecordingCatalog.recordLocal(context, "c41-b.ogg", local, 10L, 0L)
         RecordingCatalog.markDrive(context, "c41-b.ogg", "content://drive/c41-b".toUri(), 10L, deleteLocalAfter = false)
 
-        val orphan = RecordingCatalog.removeCopyByUri(context, local)
+        val orphan = RecordingCatalog.removeCopyByUri(context, local, CascadeReason.USER_DELETE)
 
         assertNull(orphan)
     }
 
     @Test
     fun `an unknown uri reports nothing`() = runBlocking {
-        assertNull(RecordingCatalog.removeCopyByUri(context, "content://local/none".toUri()))
+        assertNull(RecordingCatalog.removeCopyByUri(context, "content://local/none".toUri(), CascadeReason.USER_DELETE))
     }
 }

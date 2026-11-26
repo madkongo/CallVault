@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
@@ -61,7 +63,7 @@ class TranscriptSidecarFolderListingTest {
     fun tearDown() = runBlocking {
         unmockkStatic(DocumentFile::class)
         AppPreferences(context).setWriteTranscriptSidecarEnabled(false)
-        names.forEach { RecordingCatalog.removeName(context, it) }
+        names.forEach { RecordingCatalog.removeName(context, it, CascadeReason.USER_DELETE) }
     }
 
     @Test

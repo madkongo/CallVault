@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
@@ -51,7 +53,7 @@ class AfterCallUnansweredWorkerTest {
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         AfterCallDecisions.pendingNames(context).forEach { AfterCallDecisions.release(context, it) }
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
         if (TranscriptDatabase.exists(context)) TranscriptDatabase.get(context).favouriteDao().deleteFor(name)
         prefs.setAfterCallUnanswered(AfterCallUnanswered.DELETE_AFTER_24H)
     }

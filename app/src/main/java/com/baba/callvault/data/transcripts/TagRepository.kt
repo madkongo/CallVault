@@ -15,8 +15,10 @@ import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.RecordingTagEntry
 import com.baba.callvault.data.transcripts.db.TagCount
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import com.baba.callvault.data.userdata.UserDataStore
 import com.baba.callvault.summary.CallSummary
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.flow.Flow
 
 /**
@@ -83,11 +85,11 @@ object TagRepository {
      * Null means the input was not a tag at all — empty, or only whitespace.
      */
     suspend fun add(context: Context, displayName: String, input: String): String? {
-        val existing = runCatching { dao(context).allTags() }.getOrDefault(emptyList())
+        val existing = runCatchingSuspend { dao(context).allTags() }.getOrDefault(emptyList())
         val tag = TagName.canonical(input, existing) ?: return null
 
-        return runCatching {
-            dao(context).add(RecordingTagEntry(displayName = displayName, tag = tag))
+        return runCatchingSuspend {
+            UserDataStore.addTag(context, displayName, tag)
             tag
         }.getOrElse {
             // The tag itself is never logged: it is the user's word for what a private call was about.
@@ -110,13 +112,13 @@ object TagRepository {
      * Null means the new name was not a tag at all, or was the same one back again.
      */
     suspend fun rename(context: Context, tag: String, input: String): String? {
-        val others = runCatching { dao(context).allTags() }.getOrDefault(emptyList())
+        val others = runCatchingSuspend { dao(context).allTags() }.getOrDefault(emptyList())
             .filterNot { it == tag }
         val renamed = TagName.canonical(input, others) ?: return null
         if (renamed == tag) return null
 
-        return runCatching {
-            dao(context).renameEverywhere(tag, renamed)
+        return runCatchingSuspend {
+            UserDataStore.renameTagEverywhere(context, tag, renamed)
             renamed
         }.getOrElse {
             AppLogger.w(TAG, "Could not rename a tag: ${it.message}")
@@ -130,7 +132,7 @@ object TagRepository {
      * `recording_tags`, and the summary's search text is untouched.
      */
     suspend fun dismissSuggestion(context: Context, displayName: String, tag: String) {
-        runCatching {
+        runCatchingSuspend {
             val db = TranscriptDatabase.get(context)
             val summaries = db.summaryDao()
             // Read, change and write as one step: two quick dismissals otherwise both read the same old
@@ -145,13 +147,13 @@ object TagRepository {
 
     /** Removes [tag] from every recording carrying it. */
     suspend fun deleteEverywhere(context: Context, tag: String) {
-        runCatching { dao(context).deleteEverywhere(tag) }
+        runCatchingSuspend { UserDataStore.deleteTagEverywhere(context, tag) }
             .onFailure { AppLogger.w(TAG, "Could not delete a tag: ${it.message}") }
     }
 
     /** Takes [tag] off [displayName]. Leaves it on every other recording that carries it. */
     suspend fun remove(context: Context, displayName: String, tag: String) {
-        runCatching { dao(context).remove(displayName, tag) }
+        runCatchingSuspend { UserDataStore.removeTag(context, displayName, tag) }
             .onFailure { AppLogger.w(TAG, "Could not remove a tag: ${it.message}") }
     }
 }

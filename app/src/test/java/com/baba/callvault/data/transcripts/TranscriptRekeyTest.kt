@@ -103,7 +103,7 @@ class TranscriptRekeyTest {
     }
 
     @Test
-    fun `a catalog row moves to the new name WITHOUT its Drive proof, and without a cascade`() = runBlocking {
+    fun `a catalog row moves to the new name keeping its Drive copy only as a flagged, unproven reference, and without a cascade`() = runBlocking {
         val from = "rekey-cat-old.ogg"
         val to = "rekey-cat-new.ogg"
         RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L)
@@ -116,9 +116,11 @@ class TranscriptRekeyTest {
         assertTrue(moved)
         assertNull("the old row is gone", rows[from])
         assertEquals("content://dev/$to", rows[to]?.localUri)
-        // The Drive copy is proof for the OLD file only: carried over, a wrong pair would let retention delete the new
-        // file's only copy on the old one's proof. The sweep proves the copy again under the new name.
-        assertNull(rows[to]?.driveUri)
+        // N2-003 (BabApps #431): the Drive copy is renamed with the call; here Drive's size cannot be proven, so it is not renamed. The row
+        // keeps tracking it under the old name, flagged, but it is NO proof of a backup for the new name (no size), so the sweep cannot
+        // delete the device copy on it; the upload of the new name proves it.
+        assertEquals("content://drive/1", rows[to]?.driveUri)
+        assertTrue(rows[to]?.driveNameStale == true)
         assertNull(rows[to]?.driveSizeBytes)
         assertNotNull("and the transcript was not cascaded away", TranscriptDatabase.get(context).transcriptDao().observe(from).first())
     }
@@ -129,7 +131,7 @@ class TranscriptRekeyTest {
         RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
         seed(name)
 
-        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri(), cascade = false)
+        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri(), reason = null)
 
         assertNull("the row is gone", RecordingCatalog.all(context).firstOrNull { it.displayName == name })
         val db = TranscriptDatabase.get(context)
@@ -144,7 +146,7 @@ class TranscriptRekeyTest {
         RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
         seed(name)
 
-        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri())
+        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri(), CascadeReason.USER_DELETE)
 
         assertNull(TranscriptDatabase.get(context).transcriptDao().observe(name).first())
     }

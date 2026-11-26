@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="merge_note_heading">Aus dem zusammengeführten Anruf</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="unmerge_keeps_user_data">Stern, Tags und Notiz bleiben bei den Teilen.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_transcribing">Diese Aufnahme wird gerade transkribiert. Versuche es erneut, wenn sie fertig ist.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_record_gone">Transkript und Notizen der früheren Aufnahme sind nicht mehr vorhanden.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="attach_refused_has_data">Diese Aufnahme hat bereits ein eigenes Transkript oder eigene Notizen, daher wurde nichts angehängt.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_drive_copy_failed">Die Drive-Kopie konnte nicht gelöscht werden. Die Aufnahme und ihre Notizen bleiben erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_device_copy_failed">Die Kopie auf diesem Telefon oder der SD-Karte konnte nicht gelöscht werden. Die Aufnahme und ihre Notizen bleiben erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_retry">Erneut versuchen</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="settings_details_file_user_block">Markierte und getaggte Anrufe behalten immer eine kleine Datei daneben, damit der Stern eine Neuinstallation übersteht.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_text">Einstellungen von deinem alten Telefon wurden gefunden. Verwenden?</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_use">Verwenden</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="transfer_card_dismiss">Nein</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Die Bereinigung ist pausiert, um deine markierten Anrufe zu schützen. Der Drive-Ordner kann nicht gelesen werden. Wartende Anrufe: %1$d. Verbinde den Ordner neu oder entferne ihn.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Die Bereinigung ist pausiert, um deine markierten Anrufe zu schützen. Der Aufnahmeordner kann nicht gelesen werden. Wartende Anrufe: %1$d. Wähle den Ordner erneut aus.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Ordner erneut wählen</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Ordner entfernen</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Bereinigung pausiert</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Die Bereinigung ist pausiert</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Ein Ordner kann nicht gelesen werden, daher bleiben markierte Anrufe geschützt. Öffne CallVault, um ihn neu zu verbinden.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Die Aufnahme konnte nicht vollständig gelöscht werden. Ein Teil davon kann noch vorhanden sein. Die App versucht es beim nächsten Start erneut.</string>
+</resources>

@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.util.Log
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -38,7 +40,7 @@ class FingerprintBackfillTest {
             context,
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
         FingerprintBackfill.forgetUnreadableForTest()
         repeat(3) { RecordingCatalog.recordLocal(context, "bf-$it.ogg", "content://nowhere/bf-$it".toUri(), 900L, 5L) }
     }

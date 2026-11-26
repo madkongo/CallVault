@@ -20,21 +20,26 @@ class UnstarGuardTest {
 
     /** Files allowed to touch the favourites table or DAO, and why. */
     private val allowed = mapOf(
-        "data/transcripts/FavouriteRepository.kt" to "defines the star reads and writes",
+        "data/transcripts/FavouriteRepository.kt" to "defines the star reads; its writes go through UserDataStore",
+        "data/userdata/UserSidecar.kt" to "reads the star to write it into the sidecar, and ADDS a star a file holds that the database lacks (never a delete)",
+        "data/userdata/UserSidecarBackfill.kt" to "read only (allFavourites): decides which dirty rows are written first",
+        "data/userdata/UserDataReconciler.kt" to "adopts a star found in a sidecar (an add; never a delete), for a reinstall or a new phone",
+        "data/userdata/UserDataStore.kt" to "the one door for a star or tag change: writes the DB, the ledger and the sidecar together (an unstar is only ever reached through UnstarGuard)",
         "system/storage/UnstarGuard.kt" to "the checked entry point: asks first, then removes",
         "data/transcripts/db/RecordingFavouriteEntry.kt" to "defines the DAO and its one DELETE",
         "data/transcripts/db/RecordingRekeyDao.kt" to "renames a star when a recording is renamed (UPDATE/SELECT, no delete)",
         "data/transcripts/db/TranscriptDatabase.kt" to "declares the DAO and creates the table",
-        "data/merge/MergeMetadata.kt" to "dissolving a merge removes the merge output's star, not a user unstar",
+        "data/userdata/UserDataCarrier.kt" to "moves, never drops: a star leaves a call only after every target holds it (proven by UserDataCarrierTest)",
         "data/transcripts/TranscriptCascade.kt" to "the recording itself was deleted, so its star goes with it",
         "services/recording/aftercall/AfterCallEngagement.kt" to "read only (isFavourite)",
+        "data/transcripts/db/RecordingUserSyncEntry.kt" to "the sidecar ledger's backfill reads the star table to seed its rows (INSERT ... SELECT, never a delete)",
     )
 
     private val reach = Regex("""favouriteDao\s*\(|RecordingFavouriteDao|recording_favourites|FavouriteRepository\s*\.\s*(remove|toggle)\b|FavouriteRepository\s*::\s*(remove|toggle)|\bwith\s*\(\s*FavouriteRepository""")
     private val deleteQuery = Regex("""DELETE\s+FROM\s+`?recording_favourites""", RegexOption.IGNORE_CASE)
 
     /** Allowed entries that may only READ the stars; one of them calling a write fails the scan. */
-    private val readOnly = setOf("services/recording/aftercall/AfterCallEngagement.kt", "data/transcripts/db/RecordingRekeyDao.kt")
+    private val readOnly = setOf("services/recording/aftercall/AfterCallEngagement.kt", "data/transcripts/db/RecordingRekeyDao.kt", "data/userdata/UserSidecarBackfill.kt")
 
     private val readMethods = setOf("isFavourite", "observeIsFavourite", "observeAll", "allFavourites")
 
