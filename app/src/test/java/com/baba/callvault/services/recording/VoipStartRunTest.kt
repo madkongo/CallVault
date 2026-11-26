@@ -109,7 +109,8 @@ class VoipStartRunTest {
         run.end()
         q.fireDelayed()
         run.onAudioChange(); q.drain()
-        assertEquals(listOf("read R1"), fx.events)
+        // The one thing an ended episode still does: say once that it ended undecided (aeca5ab5f).
+        assertEquals(listOf("read R1", "ended undecided"), fx.events)
         assertTrue(run.ended)
     }
 
@@ -136,5 +137,33 @@ class VoipStartRunTest {
         run.begin(); q.drain()
         run.end(); q.drain()
         assertEquals(listOf("read R1", "proceed DISAGREE io.devyce.client null"), fx.events)
+    }
+
+    @Test fun `a read that throws is UNKNOWN and records, and never kills the worker thread`() {
+        val q = Queue()
+        val fx = object : VoipStartRun.Effects {
+            val events = mutableListOf<String>()
+            override fun read(run: VoipStartRun, purpose: StartSkipFlow.Purpose): CallAppIdentity.Verdict = throw IllegalStateException("boom")
+            override fun proceed(run: VoipStartRun, read: CallAppIdentity.Verdict, confirmTookMs: Long?, trigger: String?) { events += "proceed ${read.identity.kind}" }
+            override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) { events += "skip" }
+            override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) { events += "reverse" }
+            override fun endedUndecided(run: VoipStartRun) { events += "ended" }
+        }
+        VoipStartRun(1, q, fx) { clock }.begin()
+        q.drain()
+        assertEquals(listOf("proceed UNKNOWN"), fx.events)
+    }
+
+    @Test fun `an action that throws is contained`() {
+        val q = Queue()
+        val fx = object : VoipStartRun.Effects {
+            override fun read(run: VoipStartRun, purpose: StartSkipFlow.Purpose) = verdict(devyceUnderTeamsMode)
+            override fun proceed(run: VoipStartRun, read: CallAppIdentity.Verdict, confirmTookMs: Long?, trigger: String?) = throw IllegalStateException("boom")
+            override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) = Unit
+            override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) = Unit
+            override fun endedUndecided(run: VoipStartRun) = Unit
+        }
+        VoipStartRun(1, q, fx) { clock }.begin()
+        q.drain()   // must not throw
     }
 }

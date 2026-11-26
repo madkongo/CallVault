@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.services.recording.StartSkipFlow.Step
+import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -83,11 +84,17 @@ internal class VoipStartRun(
         scheduler.remove(timer)
         scheduler.remove(heartbeat)
         scheduler.remove(change)
-        scheduler.post { if (flow.phase in UNDECIDED) effects.endedUndecided(this) }
+        scheduler.post { if (flow.phase in UNDECIDED) contained("end") { effects.endedUndecided(this) } }
     }
 
     private companion object {
+        const val TAG = "CV:VoipStartRun"
         val UNDECIDED = setOf(StartSkipFlow.Phase.IDLE, StartSkipFlow.Phase.READING_R1, StartSkipFlow.Phase.CONFIRMING, StartSkipFlow.Phase.READING_R2)
+    }
+
+    /** An action that throws is logged and contained: the worker thread is the process's, and a throw there ends it. */
+    private fun contained(what: String, action: () -> Unit) {
+        runCatching(action).onFailure { AppLogger.e(TAG, "app call #$episode $what threw: ${it.javaClass.simpleName}", it) }
     }
 
     private fun exec(steps: List<Step<CallAppIdentity.Verdict>>) {
@@ -95,13 +102,16 @@ internal class VoipStartRun(
             if (ended) return
             when (step) {
                 is Step.Read -> {
-                    val read = effects.read(this, step.purpose)
+                    // A read that throws is UNKNOWN (record, never skip): an uncaught throw here would end the process.
+                    val read = runCatching { effects.read(this, step.purpose) }
+                        .onFailure { AppLogger.e(TAG, "app call #$episode identity read threw; treated as unknown", it) }
+                        .getOrDefault(CallAppIdentity.UNKNOWN_VERDICT)
                     if (ended) return
                     exec(flow.onRead(read, read.skipCandidate))
                 }
-                is Step.Proceed -> effects.proceed(this, step.read, step.confirmTookMs, step.trigger)
-                is Step.Skip -> effects.skip(this, step.pkg, step.read, step.confirmTookMs, step.trigger)
-                is Step.Reverse -> effects.reverse(this, step.read)
+                is Step.Proceed -> contained("start") { effects.proceed(this, step.read, step.confirmTookMs, step.trigger) }
+                is Step.Skip -> contained("skip") { effects.skip(this, step.pkg, step.read, step.confirmTookMs, step.trigger) }
+                is Step.Reverse -> contained("reversal") { effects.reverse(this, step.read) }
                 is Step.ScheduleTimer -> scheduler.postDelayed(timer, step.ms)
                 Step.CancelTimer -> scheduler.remove(timer)
                 is Step.ScheduleHeartbeat -> scheduler.postDelayed(heartbeat, step.ms)
