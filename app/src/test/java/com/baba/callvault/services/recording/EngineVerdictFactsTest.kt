@@ -152,6 +152,44 @@ class EngineVerdictFactsTest {
     }
 
     @Test
+    fun `a late poll of a recorder that is alive but does not answer ends at the deadline, probes, and is never FINALISED`() {
+        val b = binder()
+        var calls = 0
+        val r: IRecorderService = mockk(relaxed = true) {
+            every { asBinder() } returns b
+            every { isRecording() } returns false
+            every { captureDiagnostics() } answers {
+                calls++
+                if (calls == 1) finishLine(UNFINALISED, null, null) else { Thread.sleep(20_000L); finishLine(FINALISED, true, true) }
+            }
+        }
+        RecorderConnection.onBinderReceived(r)
+        val e = engine().also { it.rememberStartBinderForTest(b); it.latePollMsForTest = 1L; it.lateFileProbe = { true } }
+        e.release()
+        val t0 = System.nanoTime()
+        e.completeLateFinish(waitMs = 3_000L)
+        val ms = (System.nanoTime() - t0) / 1_000_000L
+        assertTrue("the poll is bounded: $ms ms", ms < 7_000L)
+        assertEquals(FinishState.UNFINALISED, e.finishState)
+    }
+
+    @Test
+    fun `a stop that never really began does not take the previous call's finished line`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(b, finishLine(FINALISED, true, true, id = 4)))
+        val e = engine().also { it.rememberStartBinderForTest(b); it.setStartFinishIdForTest(5L) }
+        e.release()
+        assertEquals(FinishState.UNKNOWN, e.finishState)
+    }
+
+    @Test
+    fun `a dropped handoff tail reaches the facts`() {
+        val e = engine()
+        e.setDroppedTailMsForTest(2_500L)
+        assertEquals(2_500L, e.droppedTailMs)
+    }
+
+    @Test
     fun `a release that never ran has no finish to report`() {
         assertEquals(FinishState.UNKNOWN, engine().finishState)
     }

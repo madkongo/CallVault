@@ -405,10 +405,18 @@ class AudioRecordingEngine {
         var last: String? = null
         var lost = false
         while (System.nanoTime() < deadlineNanos) {
-            val read = runCatching { late.recorder.captureDiagnostics() }
-            if (read.isFailure) { lost = true; break } // the recorder is gone: nothing more will come; the probe decides
-            last = read.getOrNull()
-            if (!RecorderFinish.stillFinishing(last, late.id)) break
+            // Bounded (round 2, M1): a recorder that is alive but does not answer must not hold this thread past the deadline.
+            val answer = com.baba.callvault.integrations.adb.BoundedCall.run("cv-late-finish-read", latePollReadCapMs) {
+                late.recorder.captureDiagnostics() ?: ""
+            }
+            when (answer) {
+                is com.baba.callvault.integrations.adb.BoundedResult.Done -> last = answer.value
+                is com.baba.callvault.integrations.adb.BoundedResult.Threw ->
+                    // A dead recorder will say nothing more: the probe decides. Any other throw is "no answer this poll".
+                    if (answer.error is android.os.DeadObjectException) { lost = true; break }
+                else -> Unit // TimedOut / Busy: no answer this poll
+            }
+            if (last != null && !RecorderFinish.stillFinishing(last, late.id)) break
             try {
                 Thread.sleep(latePollMsForTest)
             } catch (e: InterruptedException) {
