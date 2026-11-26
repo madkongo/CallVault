@@ -1655,7 +1655,7 @@ object VoipRecordingCoordinator {
                 // deleted one is not.
                 // The folder was lost during the call (review 2026-11-20): moved into waiting storage, to be saved into
                 // whichever folder is usable later. If the move fails it stays in staging for the rescue, as before.
-                val adopted = WaitingRecordings.adopt(context, staging, outName, mime, kind = "app call", finished = false)
+                val adopted = WaitingRecordings.adopt(context, staging, outName, mime, kind = "app call", finished = false, durable = false)
                 if (adopted != null) {
                     AppLogger.e(TAG, "Could not publish the VoIP recording; moved into waiting storage to save later")
                     keepWaiting(context, adopted, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence)

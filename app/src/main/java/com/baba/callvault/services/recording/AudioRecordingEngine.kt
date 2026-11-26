@@ -1718,7 +1718,7 @@ class AudioRecordingEngine {
             // The folder was lost during the call (review 2026-11-20): move it into waiting storage, to be saved into
             // whichever folder is usable later, instead of the rescue retrying the lost folder for ever. If the move
             // fails it stays in staging, as before.
-            WaitingRecordings.adopt(ctx, temp, name, mime, kind = "phone call", finished = false)?.let { adopted ->
+            WaitingRecordings.adopt(ctx, temp, name, mime, kind = "phone call", finished = false, durable = false)?.let { adopted ->
                 waitingRecording = adopted
                 lastCapturedByteCount = bytes
             }

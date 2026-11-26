@@ -237,7 +237,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         if (!com.baba.callvault.services.recording.PlayableFile.check(file)) {
             val kept = WaitingRecordings.adopt(
                 applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = false, live = false,
-                why = "it does not play (not finished)",
+                why = "it does not play (not finished)", durable = true,
             )
             CallEndLog.record(applicationContext, "cut-off rescue: ${CallEndLog.safeName(file.name)} does not play (not finished); ${if (kept != null) "moved into waiting storage for repair" else "kept in staging"}, not published")
             if (kept != null) com.baba.callvault.system.storage.repair.CutOffRepairWorker.enqueue(applicationContext, kept)
@@ -249,7 +249,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             // of reach. Moved into waiting storage instead, it is saved into whichever folder is usable later, counted on
             // Home and in the alert. If the move fails it stays here for the next try, as before. The note, with its
             // saved-in-full mark, moves along (WaitingRecordings.adopt copies it).
-            if (WaitingRecordings.adopt(applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = true) != null) {
+            if (WaitingRecordings.adopt(applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = true, durable = true) != null) {
                 AppLogger.w(TAG, "Could not save the cut-off recording ${file.name} as '$fileName'; moved into waiting storage")
                 return null
             }

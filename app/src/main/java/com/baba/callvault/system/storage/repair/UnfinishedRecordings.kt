@@ -39,7 +39,7 @@ object UnfinishedRecordings {
             }
             val moved = WaitingRecordings.adopt(
                 context, raw, note.fileName, note.mimeType, "unfinished recording", finished = false, live = false,
-                why = "its encoder never finished",
+                why = "its encoder never finished", durable = true, // the repair worker: no call waits on it
             ) ?: return@forEach
             RepairState.update(moved, mapOf(RepairState.KEY to RepairState.PENDING))
         }

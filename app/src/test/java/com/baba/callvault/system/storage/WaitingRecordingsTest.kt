@@ -188,7 +188,7 @@ class WaitingRecordingsTest {
         val staging = File(context.filesDir, "staging").apply { mkdirs() }
         val staged = File(staging, "rec_stage_1.tmp").apply { writeBytes(ByteArray(300)) }
         StagingNote.fileFor(staged).writeText(StagingNote("content://gone", "call.ogg", "audio/ogg", 1_000L).encode())
-        val moved = WaitingRecordings.adopt(context, staged, "call.ogg", "audio/ogg", "phone call", finished = false)!!
+        val moved = WaitingRecordings.adopt(context, staged, "call.ogg", "audio/ogg", "phone call", finished = false, durable = false)!!
         assertFalse(staged.exists())
         assertFalse(StagingNote.fileFor(staged).exists())
         assertTrue(WaitingRecordings.isWaitingRecording(moved))
@@ -204,7 +204,7 @@ class WaitingRecordingsTest {
     fun `a cut-off recording the rescue could not save is adopted ready to go`() {
         val staging = File(context.filesDir, "staging").apply { mkdirs() }
         val staged = File(staging, "rec_stage_2.tmp").apply { writeBytes(ByteArray(300)) }
-        val moved = WaitingRecordings.adopt(context, staged, "cut.ogg", "audio/ogg", "cut-off recording", finished = true)!!
+        val moved = WaitingRecordings.adopt(context, staged, "cut.ogg", "audio/ogg", "cut-off recording", finished = true, durable = true)!!
         assertNotNull(WaitingNote.read(moved)!!.finishedAt)
         // Second review S5: a cut-off may be an app call; it carries no call identity, so saving it skips the details
         // file and the keep-or-delete question, exactly like the rescue's own successful save.
@@ -238,7 +238,7 @@ class WaitingRecordingsTest {
         first.writeBytes(ByteArray(10))
         val staging = File(context.filesDir, "staging").apply { mkdirs() }
         val staged = File(staging, "rec_stage_3.tmp").apply { writeBytes(ByteArray(20)) }
-        val moved = WaitingRecordings.adopt(context, staged, "call.ogg", "audio/ogg", "phone call", finished = false)!!
+        val moved = WaitingRecordings.adopt(context, staged, "call.ogg", "audio/ogg", "phone call", finished = false, durable = false)!!
         assertEquals("call (1).ogg", WaitingNote.read(moved)!!.note.fileName)
     }
 }

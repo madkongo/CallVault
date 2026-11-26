@@ -48,14 +48,9 @@ object RepairState {
      * Applies [changes] (null removes a key) to the note beside [raw], keeping every other line in order. False when there is no
      * readable note, or it could not be written (nothing changed then).
      */
-    fun update(raw: File, changes: Map<String, String?>): Boolean {
-        val noteFile = StagingNote.fileFor(raw)
-        val current = noteFile.takeIf { it.exists() }?.let { runCatching { StagingNote.fields(it.readText()) }.getOrNull() } ?: return false
-        if (current["name"].isNullOrBlank()) return false
-        changes.forEach { (k, v) -> if (v == null) current.remove(k) else current[k] = v }
-        // The repair worker only, off the call path: durable (fsync), as §5d's crash-safety needs.
-        return StagingNote.writeAtomically(noteFile, current.entries.joinToString("\n") { "${it.key}=${it.value}" }, durable = true)
-    }
+    fun update(raw: File, changes: Map<String, String?>): Boolean =
+        // The repair worker (and the card): never on a call path, so durable; under the note's lock (G16 §6.3.1).
+        com.baba.callvault.system.storage.WaitingNoteStore.updateFields(raw, durable = true, changes = changes)
 
     fun isAwaitingUser(state: String?): Boolean =
         state != null && (state.startsWith(FAILED_PREFIX) || state == UNVERIFIED || state == PARTIAL || state == SAVED_RAW)

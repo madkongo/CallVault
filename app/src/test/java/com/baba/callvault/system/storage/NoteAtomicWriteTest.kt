@@ -96,7 +96,9 @@ class NoteAtomicWriteTest {
         assertTrue("call-path note writes without durable = false: $offenders", offenders.isEmpty())
         // The waiting-storage writers used at call start and call end.
         val waiting = File(main, "system/storage/WaitingRecordings.kt").readText()
-        assertTrue(waiting.substringAfter("private fun renameLocked(").substringBefore("private fun otherWaitingNames").contains("durable = false"))
-        assertTrue(waiting.substringAfter("fun ready(").substringBefore("fun finish(").contains("durable = false"))
+        // G16 §2.2: the writers take the caller's durable, defaulting to false; end() (the stop path) passes false explicitly.
+        assertTrue(waiting.substringAfter("fun rename(").substringBefore("\n").contains("durable: Boolean = false"))
+        assertTrue(waiting.substringAfter("fun ready(").substringBefore("\n").contains("durable: Boolean = false"))
+        assertTrue(waiting.substringAfter("fun end(").substringBefore("fun rename(").contains("durable = false"))
     }
 }

@@ -108,20 +108,18 @@ object WaitingRecordings {
         }
         val file = runCatching { File.createTempFile(PREFIX, SUFFIX, dir(context)) }
             .getOrElse { e -> CallEndLog.record(context, "$kind: could not create a waiting recording: ${CallEndLog.describe(e)}"); return null }
-        runCatching {
-            WaitingNote.write(
-                file,
-                WaitingNote(
-                    StagingNote(
-                        folderUri?.toString() ?: "none", fileName, mimeType, System.currentTimeMillis(),
-                        startedElapsedMs = com.baba.callvault.system.storage.repair.CaptureClock.elapsedMs(),
-                        bootCount = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount(),
-                    ),
-                    null,
-                ),
-                durable = false, // the call-start path: no fsync (G16 review H2)
-            )
-        }.onFailure { AppLogger.w(TAG, "Could not write the note of ${file.name}: ${it.message}") }
+        val note = WaitingNote(
+            StagingNote(
+                folderUri?.toString() ?: "none", fileName, mimeType, System.currentTimeMillis(),
+                startedElapsedMs = com.baba.callvault.system.storage.repair.CaptureClock.elapsedMs(),
+                bootCount = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount(),
+            ),
+            null,
+        )
+        // The call-start path: atomic, no fsync; the fsync follows after capture start on NoteSync's thread (G16 H2).
+        if (!WaitingNoteStore.update(file, durable = false, syncDelayMs = NoteSync.START_DELAY_MS) { note.encode() }) {
+            AppLogger.w(TAG, "Could not write the note of ${file.name}")
+        }
         val fd = runCatching {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE)
         }.getOrElse { e ->
@@ -163,29 +161,34 @@ object WaitingRecordings {
             return@runCatching false
         }
         LiveStagingFiles.register(file)
-        rename(file, name, mimeType)
+        rename(file, name, mimeType, durable = false) // the stop path: no inline fsync (G16 r3 N8)
         true
     }.getOrElse { e ->
         AppLogger.e(TAG, "Ending the waiting recording ${file.name} failed; it stays where it is", e)
         true
     }
 
-    /** Gives a waiting recording the name it will be saved under (the call-log rename). Never throws. */
-    fun rename(file: File, name: String, mimeType: String? = null): Boolean = synchronized(namesLock) { renameLocked(file, name, mimeType) }
+    /**
+     * Gives a waiting recording the name it will be saved under (the call-log rename). Never throws. [durable] is false on the stop
+     * path (the default: RFS's call-log rename), true only from a worker.
+     */
+    fun rename(file: File, name: String, mimeType: String? = null, durable: Boolean = false): Boolean =
+        synchronized(namesLock) { renameLocked(file, name, mimeType, durable) }
 
     /** Choosing a free name and writing it is one step, so two calls ending together cannot pick the same name. */
     private val namesLock = Any()
 
-    private fun renameLocked(file: File, name: String, mimeType: String?): Boolean = runCatching {
-        val old = WaitingNote.read(file)
+    // Lock order: namesLock, then the note's own lock inside WaitingNoteStore (G16 §2.2).
+    private fun renameLocked(file: File, name: String, mimeType: String?, durable: Boolean): Boolean = runCatching {
         // Never the name of another waiting call (second review 2026-11-20): two calls named alike (a template with
         // minute precision, or no time) must stay two files.
         val unique = WaitingPublisher.freeName(name) { it in otherWaitingNames(file) }
-        val note = old?.note?.copy(fileName = unique, mimeType = mimeType ?: old.note.mimeType)
-            ?: StagingNote("none", unique, mimeType ?: "audio/ogg", file.lastModified())
-        // The call-end rename (stop path): no fsync (G16 H2); the rename keeps it atomic.
-        WaitingNote.write(file, WaitingNote(note, old?.finishedAt, old?.extras), durable = false)
-        true
+        WaitingNoteStore.update(file, durable) { text ->
+            val old = text?.let { WaitingNote.decode(it) }
+            val note = old?.note?.copy(fileName = unique, mimeType = mimeType ?: old.note.mimeType)
+                ?: StagingNote("none", unique, mimeType ?: "audio/ogg", file.lastModified())
+            WaitingNote(note, old?.finishedAt, old?.extras).encode()
+        }
     }.onFailure { AppLogger.w(TAG, "Could not rename the waiting recording ${file.name}: ${it.message}") }.getOrDefault(false)
 
     /** The names the other waiting recordings beside [file] will be saved under. */
@@ -199,13 +202,16 @@ object WaitingRecordings {
      * The after-call steps of a waiting recording are done: mark it finished with what saving needs ([extras]), so the
      * publisher may take it, and tell the user. Never throws.
      */
-    fun ready(context: Context, file: File, mimeType: String, kind: String, extras: WaitingNote.Extras?) {
+    fun ready(context: Context, file: File, mimeType: String, kind: String, extras: WaitingNote.Extras?, durable: Boolean = false) {
         runCatching {
             LiveStagingFiles.release(file)
-            val old = WaitingNote.read(file)
-            val note = old?.note?.copy(mimeType = mimeType) ?: StagingNote("none", file.name, mimeType, file.lastModified())
-            runCatching { WaitingNote.write(file, WaitingNote(note, System.currentTimeMillis(), extras), durable = false) } // the finish path
-                .onFailure { AppLogger.w(TAG, "Could not mark ${file.name} finished; it will be saved as a cut-off: ${it.message}") }
+            var note = StagingNote("none", file.name, mimeType, file.lastModified())
+            val written = WaitingNoteStore.update(file, durable) { text ->
+                val old = text?.let { WaitingNote.decode(it) }
+                note = old?.note?.copy(mimeType = mimeType) ?: note
+                WaitingNote(note, System.currentTimeMillis(), extras).encode()
+            }
+            if (!written) AppLogger.w(TAG, "Could not mark ${file.name} finished; it will be saved as a cut-off")
             CallEndLog.record(
                 context,
                 "$kind kept in CallVault until a recording folder is usable: ${CallEndLog.safeName(note.fileName)} " +
@@ -240,6 +246,8 @@ object WaitingRecordings {
         live: Boolean = !finished,
         /** What happened, for the always-on line; null for today's "saving into the folder failed". */
         why: String? = null,
+        /** The caller's: false on the stop path (the engine, VRC: the fsync follows on NoteSync), true from a worker (the rescue). */
+        durable: Boolean,
     ): File? {
         val stagingNoteFile = StagingNote.fileFor(staged)
         val stagingNote = stagingNoteFile.takeIf { it.exists() }?.let { runCatching { StagingNote.decode(it.readText()) }.getOrNull() }
@@ -260,10 +268,10 @@ object WaitingRecordings {
         // The waiting note is written BEFORE the staging note is removed, so a kill in between leaves a named recording.
         val noteWritten = runCatching {
             val base = (stagingNote ?: StagingNote("none", name, mimeType, target.lastModified())).copy(fileName = name, mimeType = mimeType)
-            // Durable only off the call path (the rescue, the repair); the call-end flow (live) never waits on an fsync.
-            WaitingNote.write(target, WaitingNote(base, null), durable = !live)
-            rename(target, name, mimeType) // never the name of a call already waiting
-        }.onFailure { AppLogger.w(TAG, "Could not write the note of the moved recording ${target.name}: ${it.message}") }.isSuccess
+            WaitingNoteStore.update(target, durable) { WaitingNote(base, null).encode() } &&
+                rename(target, name, mimeType, durable) // never the name of a call already waiting
+        }.onFailure { AppLogger.w(TAG, "Could not write the note of the moved recording ${target.name}: ${it.javaClass.simpleName}") }
+            .getOrDefault(false)
         // Removed only once the new note exists: otherwise the staging note is the one left that names the recording.
         if (noteWritten) runCatching { stagingNoteFile.delete() }
         CallEndLog.record(
@@ -272,7 +280,7 @@ object WaitingRecordings {
                 "size=${target.length()} bytes" + (if (noteWritten) "" else " (its note could not be written: the staging note is kept, and the publisher leaves an unnamed recording in place, never deleting it)"),
         )
         // A cut-off carries no call identity (S5): saved like the rescue saves one, without details file or question.
-        if (finished) ready(context, target, mimeType, kind, extras = null) else if (live) LiveStagingFiles.register(target)
+        if (finished) ready(context, target, mimeType, kind, extras = null, durable = durable) else if (live) LiveStagingFiles.register(target)
         return target
     }
 

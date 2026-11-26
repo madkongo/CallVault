@@ -142,6 +142,8 @@ object SafHelper {
             val boot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
             runCatching { check(writeStagingNote(tempFile, folderUri.toString(), fileName, mimeType, startedElapsedMs = elapsed, bootCount = boot)) { "write failed" } }
                 .onFailure { AppLogger.w(TAG, "Could not write the staging note for ${tempFile.name}: ${it.message}") }
+            // Its fsync after capture start, on NoteSync's thread: nothing here waits on a disk flush (G16 H2).
+            NoteSync.later(StagingNote.fileFor(tempFile), NoteSync.START_DELAY_MS)
         }
         val tempFd = runCatching {
             ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE)

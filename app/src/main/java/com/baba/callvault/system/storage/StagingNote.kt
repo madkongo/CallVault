@@ -153,11 +153,11 @@ data class StagingNote(
          * Writes [stop] into the note beside [staged]. Returns false when there is no readable note (nothing is written).
          * The mark travels with the file, whichever worker publishes it, even after it moved into waiting storage.
          */
-        fun markOrphanStop(staged: File, stop: OrphanStop, ranOnSeconds: Int = 0, appCall: Boolean = false, durable: Boolean): Boolean {
-            val noteFile = fileFor(staged)
-            val note = noteFile.takeIf { it.exists() }?.let { runCatching { decode(it.readText()) }.getOrNull() } ?: return false
-            return writeAtomically(noteFile, note.copy(orphanStop = stop, ranOnSeconds = ranOnSeconds, appCall = appCall).encode(), durable)
-        }
+        fun markOrphanStop(staged: File, stop: OrphanStop, ranOnSeconds: Int = 0, appCall: Boolean = false, durable: Boolean): Boolean =
+            // Under the note's lock (G16 §2.2); the mic-heal and start callers pass durable = false, and the fsync follows on NoteSync.
+            WaitingNoteStore.update(staged, durable) { text ->
+                text?.let { runCatching { decode(it) }.getOrNull() }?.copy(orphanStop = stop, ranOnSeconds = ranOnSeconds, appCall = appCall)?.encode()
+            }
 
         /**
          * Replaces the file name in the note beside [staged], keeping every other field (review N16: an app call's
@@ -167,10 +167,13 @@ data class StagingNote(
          */
         fun updateFileName(staged: File, fileName: String, durable: Boolean): Boolean {
             if (fileName.isBlank() || !staged.exists()) return false
-            val noteFile = fileFor(staged)
-            val note = noteFile.takeIf { it.exists() }?.let { runCatching { decode(it.readText()) }.getOrNull() } ?: return false
-            if (note.fileName == fileName) return true
-            return writeAtomically(noteFile, note.copy(fileName = fileName).encode(), durable)
+            var same = false
+            // Under the note's lock (G16 §2.2); the in-call lookup passes durable = false, and the fsync follows on NoteSync.
+            val written = WaitingNoteStore.update(staged, durable) { text ->
+                val note = text?.let { runCatching { decode(it) }.getOrNull() } ?: return@update null
+                if (note.fileName == fileName) { same = true; null } else note.copy(fileName = fileName).encode()
+            }
+            return written || same
         }
     }
 }
