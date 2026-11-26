@@ -93,9 +93,16 @@ class HandoffStopFinalisedTest {
     }
 
     @Test
-    fun a_stop_that_threw_keeps_the_old_behaviour_publish_or_wait_for_the_call_end() {
-        assertEquals(HandoffStopPlan.Action.PUBLISH, HandoffStopPlan.of(finalised = false, discard = false, daemonStopped = true, stopFailed = true))
-        assertEquals(HandoffStopPlan.Action.KEEP_FOR_CALL_END, HandoffStopPlan.of(finalised = false, discard = true, daemonStopped = true, stopFailed = true))
+    fun a_stop_that_threw_with_the_encoder_still_alive_waits_for_it_and_closes_nothing_N2_056() {
+        val plan = HandoffStopPlan.of(finalised = false, discard = false, daemonStopped = true, stopFailed = true, encoderAlive = true)
+        assertEquals(HandoffStopPlan.Action.WAIT_FOR_ENCODER, plan)
+        assertFalse(plan.closesOutput)
+    }
+
+    @Test
+    fun a_stop_that_threw_after_the_encoder_ended_publishes_and_a_discard_waits_for_the_call_end() {
+        assertEquals(HandoffStopPlan.Action.PUBLISH, HandoffStopPlan.of(finalised = false, discard = false, daemonStopped = true, stopFailed = true, encoderAlive = false))
+        assertEquals(HandoffStopPlan.Action.KEEP_FOR_CALL_END, HandoffStopPlan.of(finalised = false, discard = true, daemonStopped = true, stopFailed = true, encoderAlive = true))
     }
 
     @Test
