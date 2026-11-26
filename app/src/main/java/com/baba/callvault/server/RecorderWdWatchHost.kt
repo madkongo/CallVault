@@ -14,10 +14,6 @@ import android.os.SystemClock
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.utils.AppLogger
 import java.io.File
-import java.util.concurrent.Callable
-import java.util.concurrent.Executors
-import java.util.concurrent.TimeUnit
-import java.util.concurrent.TimeoutException
 
 /**
  * The real phone behind [RecorderWdWatch], and the one watch per recorder process, on its OWN thread (never the shared recorder-worker looper, which serialises capture
@@ -57,15 +53,13 @@ internal object RecorderWdWatchHost {
 
     private class Phone(private val handler: Handler) : WdWatchPhone {
         private val settings = InProcessSettings()
-        private val reader = Executors.newSingleThreadExecutor { r -> Thread(r, "cv-wd-read").apply { isDaemon = true } }
+        private val reader = BoundedReader(READ_CAP_MS)
         private var bootKnown: Int? = null
         private val allowance = SpawnAllowance(SPAWN_FALLBACKS_PER_DAY)
         private var fallbackSaid = false
 
         /** One in-process read, bounded: null on any failure (a thrown call, a timeout, a busy reader). */
-        private fun readSetting(key: String): String? = try {
-            reader.submit(Callable { settings.getGlobal(key) }).get(READ_CAP_MS, TimeUnit.MILLISECONDS)
-        } catch (t: TimeoutException) { null } catch (t: Throwable) { null }
+        private fun readSetting(key: String): String? = reader.read { settings.getGlobal(key) }
 
         override fun readValue(): WdRead {
             val inProcess = readSetting(KEY)?.trim()?.toIntOrNull()
@@ -76,6 +70,9 @@ internal object RecorderWdWatchHost {
             val spawned = WirelessDebuggingApproval.getGlobalSetting(KEY)?.toIntOrNull()
             return if (spawned == 0 || spawned == 1) WdRead.Value(spawned) else WdRead.Failed
         }
+
+        /** What is already known, never a read: the answer to the app must not wait on a binder thread. */
+        override fun bootCountIfKnown(): Int? = bootKnown
 
         /** Never cached while invalid: re-read until valid. */
         override fun bootCount(): Int? {

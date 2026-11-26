@@ -92,6 +92,8 @@ object WdDaemonRecords {
             }
             val header = WdWatchRecord.parseHeader(answer?.firstOrNull()) ?: return null // null or empty: an older recorder
             lastSeq = header.lastSeq
+            // A recorder that does not know its boot yet cannot vouch for what it holds: a break, never covered.
+            if (header.boot < 0) return Fetched(all, lastSeq, viaFile = false, truncated = true, unparseable = bad)
             val page = answer!!.drop(1).map { WdWatchRecord.parse(it) }
             bad += page.count { it == null }
             val rows = page.filterNotNull()

@@ -22,6 +22,8 @@ interface WdWatchPhone {
     fun readValue(): WdRead
     /** The boot count, or null while it cannot be read (an unknown boot is never written into a record). */
     fun bootCount(): Int?
+    /** The boot count only if it is already known: never a read, so it is safe on a binder thread. */
+    fun bootCountIfKnown(): Int?
     fun wallMs(): Long
     fun elapsedMs(): Long
     /** The focus and the system-log line around [atEpochMs]: `focus` as [WdWatchRecord.focus], `adbmgr` as [WdWatchRecord.adbmgr]. May spawn: once per CHANGE only. */
@@ -120,7 +122,8 @@ class RecorderWdWatch(private val phone: WdWatchPhone, private val log: WdWatchL
 
     /** The answer to the app, from the in-memory mirror: a header line, then the records after the cursor (a page of at most 64). */
     fun since(bootId: Int, seq: Long): Array<String> {
-        val boot = phone.bootCount() ?: return emptyArray() // an unknown boot answers nothing: the app reads that as "unknown"
+        // Never a read here (a binder thread): with the boot count still unknown the header says -1, which the app reads as a break.
+        val boot = phone.bootCountIfKnown() ?: -1
         return (listOf(WdWatchRecord.header(boot, log.lastSeq(), mode)) + log.since(bootId, seq).map { it.encode() }).toTypedArray()
     }
 

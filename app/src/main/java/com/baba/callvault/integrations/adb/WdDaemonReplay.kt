@@ -17,16 +17,25 @@ import com.baba.callvault.server.WdWatchRecord
  * Never writes the switch: the only effects are the ledger, the proof flags and the question.
  */
 object WdDaemonReplay {
+    /** The recorder stamps a change when its poll sees it, up to one poll (5 s) after it happened. */
+    private const val SEEN_LIVE_SLACK_MS = 6_000L
 
     fun apply(app: Context, changes: List<WdWatchRecord>, settingsHashes: Set<String> = settingsHashes(app)): Int {
         val ledger = WdLedger.of(app)
+        // What the ledger knew BEFORE this batch (a change applied below must not make the next record look old).
+        val lastChange = ledger.lastChange
+        val wishAt = ledger.wishChangedAt()
         for (r in changes) {
+            // A change the app already saw live (same boot, same clock, within one poll of it) is not new: the live handler did it.
+            if (lastChange != null && lastChange.bootCount == r.boot && r.elapsed <= lastChange.atElapsed + SEEN_LIVE_SLACK_MS) continue
+            // The user's own answer (or any later move of the wish) is newer than this record: the record may add a fact but never move the wish back over it.
+            val wishIsNewer = wishAt != null && wishAt.first == r.boot && r.elapsed <= wishAt.second
             val verdict = WdAttribution.decide(WdDaemonRecords.eventOf(app, r), WdDaemonRecords.evidenceOf(r, settingsHashes))
             if (r.value == 1) {
                 ledger.recordChange(1, verdict.actor, "switched on (the recorder's record)")
                 WirelessDebuggingReading.recordOff(app, nonUser = false) // on again: the next off starts unaccounted for
                 val wish = WdAttribution.wishAfterOn(verdict.actor, ledger.wish)
-                if (wish != ledger.wish) ledger.setWish(wish, "the user switched it on (the recorder's record)")
+                if (wish != ledger.wish && !wishIsNewer) ledger.setWish(wish, "the user switched it on (the recorder's record)")
                 continue
             }
             val cause = verdict.offCause ?: WirelessDebuggingOffCause.UNKNOWN
@@ -35,10 +44,10 @@ object WdDaemonReplay {
             when (cause) {
                 WirelessDebuggingOffCause.USER -> {
                     val wish = WdAttribution.wishAfterSettle(cause, WirelessDebuggingSettledVerdict.USER, ledger.wish)
-                    if (wish != ledger.wish) ledger.setWish(wish, "the user switched it off (the recorder's record)")
+                    if (wish != ledger.wish && !wishIsNewer) ledger.setWish(wish, "the user switched it off (the recorder's record)")
                 }
                 WirelessDebuggingOffCause.UNKNOWN, WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, WirelessDebuggingOffCause.THIRD_PARTY ->
-                    ShutdownWdHook.askForGapOff(app, "an off in the recorder's records that nothing explains")
+                    if (!wishIsNewer) ShutdownWdHook.askForGapOff(app, "an off in the recorder's records that nothing explains")
                 else -> Unit // ours, or Android's by its own logged line
             }
         }

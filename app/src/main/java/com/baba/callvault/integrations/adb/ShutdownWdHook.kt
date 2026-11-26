@@ -265,7 +265,17 @@ object ShutdownWdHook {
         // (WdWaiting is read by the enable gate) until they can decide; no question either.
         val fetched = WdDaemonRecords.readAll(app) ?: run {
             WdWaiting.set(app, true)
-            val line = "after the reboot: Wireless debugging off decision WAITING: no shutdown record and the recorder's records cannot be read yet; nothing is written or asked until they can"
+            if ((WdWaiting.waitedMs(app) ?: 0L) >= WdWaiting.BOUND_MS) {
+                // Never held silently: the user is told and asked, and "turn it back on" works with no recorder (the app writes the switch itself).
+                WdWaiting.set(app, false)
+                synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) }
+                val line = "after the reboot: Wireless debugging off decision ASKED_UNREADABLE: the recorder's records could not be read for ${WdWaiting.BOUND_MS / 60000} min; the user is asked, nothing is written"
+                AppLogger.i(TAG, line)
+                runCatching { TransportTimeline.event(app, line) }
+                askBecauseUnexplainedOff(app, "off after a reboot, and nothing could explain it within ${WdWaiting.BOUND_MS / 60000} min")
+                return
+            }
+            val line = "after the reboot: Wireless debugging off decision WAITING: no shutdown record and the recorder's records cannot be read yet; nothing is written, and the user is asked after ${WdWaiting.BOUND_MS / 60000} min"
             AppLogger.i(TAG, line)
             runCatching { TransportTimeline.event(app, line) }
             return

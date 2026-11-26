@@ -21,11 +21,23 @@ object WdWaiting {
 
     private fun boot(context: Context): Int = runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "boot_count", -1) }.getOrDefault(-1)
 
+    /** The longest the hold lasts with nothing readable: then the user is asked (and told), never held silently. Two minutes after the first look of the boot. */
+    const val BOUND_MS = 2 * 60 * 1000L
+    private const val KEY_SINCE = "wd_waiting_since"
+
     fun set(context: Context, waiting: Boolean) {
         val p = AdbWriteBlockStore.prefs(context)
-        if (waiting) p.edit().putBoolean(KEY, true).putInt(KEY_BOOT, boot(context)).commit()
+        if (waiting) {
+            // The clock starts once: a retry that is still waiting keeps the first moment.
+            val since = if (isWaiting(context)) p.getLong(KEY_SINCE, android.os.SystemClock.elapsedRealtime()) else android.os.SystemClock.elapsedRealtime()
+            p.edit().putBoolean(KEY, true).putInt(KEY_BOOT, boot(context)).putLong(KEY_SINCE, since).commit()
+        }
         else if (p.getBoolean(KEY, false)) p.edit().putBoolean(KEY, false).commit()
     }
+
+    /** How long this boot's hold has lasted, or null when not waiting. */
+    fun waitedMs(context: Context): Long? =
+        if (!isWaiting(context)) null else android.os.SystemClock.elapsedRealtime() - AdbWriteBlockStore.prefs(context).getLong(KEY_SINCE, android.os.SystemClock.elapsedRealtime())
 
     /** True only in the boot it was set in: a flag from an earlier boot is stale and holds nothing. */
     fun isWaiting(context: Context): Boolean {

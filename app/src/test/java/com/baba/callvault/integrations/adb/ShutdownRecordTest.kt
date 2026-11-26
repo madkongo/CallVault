@@ -61,10 +61,16 @@ class ShutdownRecordTest {
     /** What the stand-in recorder (or its copy) holds; null = nothing can be read. */
     private var daemon: WdDaemonRecords.Fetched? = null
 
+    /** The elapsed clock at the moment the ledger saw the switch on (appWasWatching): a record "N minutes ago" is (20 - N) minutes AFTER it, as in the real order of events. */
+    private var anchorElapsed = 0L
+
     private fun rec(
         seq: Long, boot: Int, kind: WdWatchRecord.Kind, value: Int, minutesAgo: Long = 0, focus: String = "na", adbmgr: String = "na",
         ours: Boolean = false, appAlive: Boolean = false, shutdown: Boolean = false,
-    ) = WdWatchRecord(seq, boot, kind, value, System.currentTimeMillis() - minutesAgo * 60_000L, 0L, focus, adbmgr, ours, appAlive, shutdown)
+    ) = WdWatchRecord(
+        seq, boot, kind, value, System.currentTimeMillis() - minutesAgo * 60_000L, anchorElapsed + (20 - minutesAgo).coerceAtLeast(0) * 60_000L + 1_000L,
+        focus, adbmgr, ours, appAlive, shutdown,
+    )
 
     private fun holds(vararg r: WdWatchRecord, viaFile: Boolean = false) { daemon = WdDaemonRecords.Fetched(r.toList(), r.maxOf { it.seq }, viaFile) }
 
@@ -243,6 +249,7 @@ class ShutdownRecordTest {
     private fun appWasWatching() {
         WirelessDebuggingReading.onWatchersRegistered(app)                    // the app's watch was registered and running
         WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")          // the ledger saw it on
+        anchorElapsed = android.os.SystemClock.elapsedRealtime()
         holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20))         // the recorder started watching
         WdDaemonRecords.consume(app, 1).also { WdDaemonRecords.commit(app, it) } // the app's cursor is at the recorder's START
         // the app is killed: no stop, no shutdown broadcast, no record
@@ -628,6 +635,93 @@ class ShutdownRecordTest {
         shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
         val on = AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(app) }
         assertTrue(on)
+        assertEquals(1, Settings.Global.getInt(cr, "adb_wifi_enabled"))
+    }
+
+    // ---- round 8 ----
+
+    @Test
+    fun `an off handled live, then the user answers turn it back on, then the process is killed, the replay leaves WANTS_ON`() {
+        appWasWatching()
+        // Live: the off at +15 min is attributed and asked about; at +16 min the user answers "turn it back on" (the wish is WANTS_ON, the write may have failed).
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(15))
+        WdLedger.of(app).recordChange(0, WdActor.UNKNOWN, "off, seen live")
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(1))
+        WdLedger.of(app).setWish(UserWdWish.WANTS_ON, "the user answered: turn it on")
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        // The recorder's poll stamped the same off 3 s after it happened; the app's watch interval ended at its last mark before it (nothing marks it as seen).
+        holds(
+            rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20),
+            rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 5, focus = "shade").copy(elapsed = anchorElapsed + 15 * 60_000L + 3_000L),
+        )
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.WANTS_ON, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `a record older than the last wish change never moves the wish, even when the live change left no trace`() {
+        appWasWatching()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(16))
+        WdLedger.of(app).setWish(UserWdWish.WANTS_ON, "the user answered: turn it on") // the live handler never recorded the off
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        holds(
+            rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20),
+            rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 5, focus = "shade").copy(elapsed = anchorElapsed + 15 * 60_000L),
+        )
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.WANTS_ON, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `an off newer than the user's answer is still replayed`() {
+        appWasWatching()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(10))
+        WdLedger.of(app).setWish(UserWdWish.WANTS_ON, "the user answered: turn it on")
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        holds(
+            rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20),
+            rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 5, focus = "shade").copy(elapsed = anchorElapsed + 15 * 60_000L),
+        )
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.WANTS_OFF, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `the wish's change time survives a process restart`() {
+        appWasWatching()
+        WdLedger.of(app).setWish(UserWdWish.WANTS_ON, "answer")
+        val at = WdLedger.of(app).wishChangedAt()
+        WdLedger.forgetForTest()
+        assertEquals(at, WdLedger.of(app).wishChangedAt())
+    }
+
+    @Test
+    fun `waiting with nothing readable for the bound becomes a question, the user is told, never held silently`() {
+        appWasWatching()
+        daemon = null
+        newProcessBaseline(boot = 6)
+        assertTrue(WdWaiting.isWaiting(app))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(WdWaiting.BOUND_MS - 10_000L))
+        ShutdownWdHook.retryWaiting(app, WdState.OFF)
+        assertTrue("still waiting just inside the bound", WdWaiting.isWaiting(app))
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofSeconds(20))
+        ShutdownWdHook.retryWaiting(app, WdState.OFF)
+        assertFalse(WdWaiting.isWaiting(app))
+        assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
+        assertTrue(events(), events().contains("ASKED_UNREADABLE"))
+        assertEquals("nothing was written", 0, Settings.Global.getInt(cr, "adb_wifi_enabled"))
+    }
+
+    @Test
+    fun `after the bound the user's answer turn it back on works with no recorder`() {
+        appWasWatching()
+        daemon = null
+        newProcessBaseline(boot = 6)
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMillis(WdWaiting.BOUND_MS + 1_000L))
+        ShutdownWdHook.retryWaiting(app, WdState.OFF)
+        RecorderConnection.forceClear("no recorder")
+        shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+        assertTrue(AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(app) })
         assertEquals(1, Settings.Global.getInt(cr, "adb_wifi_enabled"))
     }
 }

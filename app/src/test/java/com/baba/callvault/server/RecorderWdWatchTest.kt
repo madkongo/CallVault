@@ -34,6 +34,8 @@ class RecorderWdWatchTest {
         val queue = ArrayList<Pair<Long, () -> Unit>>()
         override fun readValue() = read
         override fun bootCount() = boot
+        var bootReads = 0
+        override fun bootCountIfKnown() = boot.also { bootReads += 0 }
         override fun wallMs() = wall
         override fun elapsedMs() = wall - 999_000_000_000L
         override fun lookAround(atEpochMs: Long): Pair<String, String> { lookArounds++; return focus to adbmgr }
@@ -72,7 +74,7 @@ class RecorderWdWatchTest {
         val said = ArrayList<String>()
         val w = RecorderWdWatch(phone, log()) { said.add(it) }
         w.start(); phone.tick(0L)
-        assertEquals(0, w.since(5, 0).size) // an unknown boot answers nothing
+        assertEquals("an unknown boot answers the header only, with boot -1", 1, w.since(5, 0).size)
         repeat(RecorderWdWatch.BOOT_ATTEMPTS - 1) { phone.tick(RecorderWdWatch.BOOT_RETRY_MS) }
         assertTrue(said.toString(), said.single().contains("could not read the boot count"))
         phone.boot = 5; phone.read = WdRead.Failed
@@ -246,5 +248,15 @@ class RecorderWdWatchTest {
         assertEquals(1, l.since(5, 0).size)
         assertTrue("answered within 100 ms while a fact read is in flight", (System.nanoTime() - t0) / 1_000_000 < 100)
         release.countDown(); t.join(5000)
+    }
+
+    @Test
+    fun `an answer with the boot count still unknown never reads, and says minus one, which the app reads as a break`() {
+        val phone = FakePhone(); phone.boot = null
+        var reads = 0
+        val w = RecorderWdWatch(object : WdWatchPhone by phone { override fun bootCount(): Int? { reads++; return null } }, log())
+        val answer = w.since(5, 0)
+        assertEquals(0, reads)
+        assertEquals(-1, WdWatchRecord.parseHeader(answer[0])!!.boot)
     }
 }

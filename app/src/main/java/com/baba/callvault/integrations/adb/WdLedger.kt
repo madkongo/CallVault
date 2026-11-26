@@ -65,6 +65,9 @@ class WdLedger internal constructor(
         val askedAtWall: Long = 0L,
         /** The "could not be posted" line was said for this question (not persisted: one line per question, per process). */
         val postFailureSaid: Boolean = false,
+        /** When the wish last moved (this boot's elapsed clock and boot count): a replay of an older record must never move it back over a newer answer. */
+        val wishAtElapsed: Long = 0L,
+        val wishAtBoot: Int = -1,
     )
 
     private val lock = Any()
@@ -91,6 +94,9 @@ class WdLedger internal constructor(
     val askedForCurrent: Boolean get() = state.asked
 
     val wishBeforeAsking: UserWdWish get() = state.wishBeforeAsking
+
+    /** (boot count, elapsed) of the last move of the wish, or null when it never moved. */
+    fun wishChangedAt(): Pair<Int, Long>? = state.takeIf { it.wishAtBoot >= 0 }?.let { it.wishAtBoot to it.wishAtElapsed }
 
     val migrated: Boolean get() = state.migrated
 
@@ -120,8 +126,8 @@ class WdLedger internal constructor(
         if (wish == s.wish) return s
         log("Wireless debugging: what the user wants moves from ${s.wish} to $wish ($why)")
         // Entering ASKING remembers what the wish was, so evidence that arrives later can put it back.
-        return if (wish == UserWdWish.ASKING) s.copy(wish = wish, wishBeforeAsking = s.wish, asked = false, postFailureSaid = false)
-        else s.copy(wish = wish, asked = false, postFailureSaid = false)
+        return if (wish == UserWdWish.ASKING) s.copy(wish = wish, wishBeforeAsking = s.wish, asked = false, postFailureSaid = false, wishAtElapsed = clock(), wishAtBoot = bootCount())
+        else s.copy(wish = wish, asked = false, postFailureSaid = false, wishAtElapsed = clock(), wishAtBoot = bootCount())
     }
 
     /** The question for [UserWdWish.ASKING] has been posted: not again for the same off. */
@@ -315,7 +321,7 @@ class WdLedger internal constructor(
             .putString(K_WISH, s.wish.name).putString(K_WISH_BEFORE, s.wishBeforeAsking.name).putBoolean(K_ASKED, s.asked)
             .putString(K_OWNER, s.onOwner?.name).putBoolean(K_LEFT, s.leftBuiltIn).putBoolean(K_MIGRATED, s.migrated)
             .putLong(K_RETRO_AT, s.retroAt).putInt(K_RETRO_BOOT, s.retroBoot)
-            .putBoolean(K_VALUE_UNKNOWN, s.valueUnknown).putBoolean(K_AWAY_CHANGED, s.changedWhileAway).putLong(K_ASKED_AT, s.askedAtWall)
+            .putBoolean(K_VALUE_UNKNOWN, s.valueUnknown).putBoolean(K_AWAY_CHANGED, s.changedWhileAway).putLong(K_ASKED_AT, s.askedAtWall).putLong(K_WISH_AT, s.wishAtElapsed).putInt(K_WISH_BOOT, s.wishAtBoot)
         val c = s.change
         if (c == null) e.remove(K_CH_VALUE) else e.putInt(K_CH_VALUE, c.value).putString(K_CH_BY, c.by.name)
             .putLong(K_CH_AT, c.atElapsed).putInt(K_CH_BOOT, c.bootCount).putString(K_CH_EVIDENCE, c.evidence)
@@ -339,6 +345,8 @@ class WdLedger internal constructor(
         valueUnknown = p.getBoolean(K_VALUE_UNKNOWN, false),
         changedWhileAway = p.getBoolean(K_AWAY_CHANGED, false),
         askedAtWall = p.getLong(K_ASKED_AT, 0L),
+        wishAtElapsed = p.getLong(K_WISH_AT, 0L),
+        wishAtBoot = p.getInt(K_WISH_BOOT, -1),
     )
 
     private inline fun <reified E : Enum<E>> enumOf(name: String?): E? = name?.let { n -> enumValues<E>().firstOrNull { it.name == n } }
@@ -356,6 +364,8 @@ class WdLedger internal constructor(
         private const val K_VALUE_UNKNOWN = "value_unknown"
         private const val K_AWAY_CHANGED = "away_changed"
         private const val K_ASKED_AT = "asked_at_wall"
+        private const val K_WISH_AT = "wish_at_elapsed"
+        private const val K_WISH_BOOT = "wish_at_boot"
         private const val K_CH_VALUE = "ch_value"
         private const val K_CH_BY = "ch_by"
         private const val K_CH_AT = "ch_at"
