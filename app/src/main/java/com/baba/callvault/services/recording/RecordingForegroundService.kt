@@ -1165,7 +1165,7 @@ class RecordingForegroundService : Service() {
         val connectionNeedsCallLog = connectionAtStart == null
         // The end-of-call Microphone read starts NOW, at stop, in parallel; the after-call step joins it, after the late finish's wait.
         val endMicRead: EndMicRead? = if (mix.endMicReadWantedAtStop(activeSession.isFinishingLate)) {
-            EndMicRead.start({ MicPrivacy.readNow(applicationContext, "call end") }, android.os.SystemClock::elapsedRealtime)
+            EndMicRead.start({ block -> lateFinishScope.launch(block = block) }, { MicPrivacy.readNow(applicationContext, "call end") }, android.os.SystemClock::elapsedRealtime)
         } else null
         val startedAtMsForLog = captureStartedWallMs.takeIf { it > 0L }
         startedAtAnswerThisCall = false

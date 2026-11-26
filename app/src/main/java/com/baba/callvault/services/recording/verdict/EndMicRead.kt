@@ -15,35 +15,50 @@ data class TakenReading(val state: MicPrivacy.State?, val takenAtElapsedMs: Long
 
 /**
  * A Microphone-access read started AT the end of a call, in parallel, whose result joins the verdict later (BabApps #432, round 6).
- * Runs on one short-lived daemon thread (the read itself is bounded by MicPrivacy's own caps) and is never joined on main.
- * [await] returns null for "no reading": not finished in time, failed, cancelled. Never an "allowed". The time is when the read
- * RETURNED, which is when it was taken.
+ * It runs as a coroutine on the caller's own scope (the service's late-finish scope, the coordinator's IO launcher), so it adds no thread
+ * and no scope of its own; the read itself is bounded by MicPrivacy's caps. It is never joined on main. [await] returns null for "no
+ * reading": not finished in time, failed, cancelled. Never an "allowed". The time is when the read RETURNED, which is when it was taken.
  */
-class EndMicRead private constructor(private val task: java.util.concurrent.FutureTask<TakenReading>) {
+class EndMicRead private constructor() {
+    @Volatile private var result: TakenReading? = null
+    private val done = java.util.concurrent.CountDownLatch(1)
+    @Volatile private var job: kotlinx.coroutines.Job? = null
 
     /** The reading, or null when it did not finish within [timeoutMs], threw, or was cancelled. */
-    fun await(timeoutMs: Long): TakenReading? = try {
-        task.get(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
-    } catch (e: InterruptedException) {
-        Thread.currentThread().interrupt()
-        null
-    } catch (e: java.util.concurrent.TimeoutException) {
-        task.cancel(true)
-        null
-    } catch (e: java.util.concurrent.ExecutionException) {
-        null
-    } catch (e: java.util.concurrent.CancellationException) {
-        null
+    fun await(timeoutMs: Long): TakenReading? {
+        val finished = try {
+            done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (!finished) job?.cancel()
+        return if (finished) result else null
     }
 
     companion object {
         /** A reading taken later than this after the capture ended is not evidence about the call. */
         const val MAX_AGE_AFTER_END_MS = 3_000L
 
-        fun start(read: () -> MicPrivacy.State?, now: () -> Long): EndMicRead {
-            val task = java.util.concurrent.FutureTask { TakenReading(read(), now()) }
-            Thread(task, "cv-end-mic-read").apply { isDaemon = true }.start()
-            return EndMicRead(task)
+        /** Starts [read] with [launcher] (a launch on the caller's scope). */
+        fun start(
+            launcher: (suspend kotlinx.coroutines.CoroutineScope.() -> Unit) -> kotlinx.coroutines.Job,
+            read: () -> MicPrivacy.State?,
+            now: () -> Long,
+        ): EndMicRead {
+            val r = EndMicRead()
+            r.job = launcher {
+                try {
+                    r.result = TakenReading(read(), now())
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    // A failed read is no reading: the result stays null.
+                } finally {
+                    r.done.countDown()
+                }
+            }
+            return r
         }
 
         /** One always-on line fragment (counts only): none, unreadable, ok or dropped, with the age after the capture end. */

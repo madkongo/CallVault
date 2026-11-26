@@ -492,6 +492,9 @@ object VoipRecordingCoordinator {
     /** The route/latency report of the call in flight — see [reportAudioRoute]. */
     private var routeJob: Job? = null
 
+    /** One IO launch for every short job here: the same `CoroutineScope(Dispatchers.IO).launch` each site used, written once. */
+    private fun ioLaunch(block: suspend CoroutineScope.() -> Unit): Job = CoroutineScope(Dispatchers.IO).launch(block = block)
+
     /**
      * Writes, a few seconds into the call, what the capture's sync ledger cannot see from inside the
      * host: where the far party is being played (earpiece, speaker, Bluetooth — a Bluetooth route
@@ -499,7 +502,7 @@ object VoipRecordingCoordinator {
      * calling app's version. Issue #41 is read from these lines together with the host's
      * `VoIP sync` lines. Diagnostics only; nothing here may touch the recording.
      */
-    private fun reportAudioRoute(context: Context, callPackage: String?): Job = CoroutineScope(Dispatchers.IO).launch {
+    private fun reportAudioRoute(context: Context, callPackage: String?): Job = ioLaunch {
         runCatching {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             val appVersion = callPackage?.let { pkg ->
@@ -508,7 +511,7 @@ object VoipRecordingCoordinator {
             AppLogger.i(TAG, "App-call route at start: ${describeRoute(am)} app=$callPackage/$appVersion")
         }.onFailure { AppLogger.d(TAG, "route report failed: ${it.message}") }
         delay(ROUTE_REPORT_DELAY_MS)
-        if (!recording) return@launch
+        if (!recording) return@ioLaunch
         runCatching {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
             AppLogger.i(TAG, "App-call route at ${ROUTE_REPORT_DELAY_MS / 1000}s: ${describeRoute(am)}")
@@ -561,7 +564,7 @@ object VoipRecordingCoordinator {
      * Logs, always on and with no names or numbers, what the app's notification looked like at the
      * first read and again at the first answered read, so real calls show what each app does.
      */
-    private fun readDirection(callPackage: String): Job = CoroutineScope(Dispatchers.IO).launch {
+    private fun readDirection(callPackage: String): Job = ioLaunch {
         val startedAt = System.currentTimeMillis()
         // What the ring listener heard BEFORE the pickup, asked once and at once: an incoming call's
         // ringing notification is gone by the time the audio mode flips. A recording that starts late into its
@@ -606,12 +609,12 @@ object VoipRecordingCoordinator {
                 " listenerConnected=$listening absenceMeansOutgoing=$absence late=$late -> ${direction.get()?.token ?: "not decided yet"}"
         )
         while (isActive && recording) {
-            val service = RecorderConnection.service ?: return@launch
+            val service = RecorderConnection.service ?: return@ioLaunch
             val line = try {
                 service.voipCallFacts(callPackage)
             } catch (e: Throwable) {
                 AppLogger.i(TAG, "App-call direction: the host cannot read call notifications (older daemon?): ${e.javaClass.simpleName}")
-                return@launch
+                return@ioLaunch
             }
             val facts = VoipCallFacts.parse(line)
             val elapsed = System.currentTimeMillis() - startedAt
@@ -625,11 +628,11 @@ object VoipRecordingCoordinator {
                     "App-call direction at the first read ($callPackage, ${elapsed}ms in): ${facts.describe()} " +
                         "-> ${direction.get()?.token ?: "unknown"}"
                 )
-                return@launch
+                return@ioLaunch
             }
             if (!VoipDirection.readAgain(hasFirstRead = false, elapsedMs = elapsed)) {
                 AppLogger.i(TAG, "App-call direction: $callPackage has no call-like notification (no call category, CallStyle type or timer flag) after ${elapsed}ms; direction ${direction.get()?.token ?: "unknown"}")
-                return@launch
+                return@ioLaunch
             }
             delay(VoipAnswerHold.POLL_MS)
         }
@@ -664,7 +667,7 @@ object VoipRecordingCoordinator {
     }
 
     /** The answer-hold loop of this call; see [VoipAnswerHoldLoop] for why every step asks [isHoldLive] (N17). */
-    private fun holdUntilAnswered(context: Context, callPackage: String): Job = CoroutineScope(Dispatchers.IO).launch {
+    private fun holdUntilAnswered(context: Context, callPackage: String): Job = ioLaunch {
         val owner = coroutineContext[Job]
         val normalMode = startedViaNormalMode
         val host = object : VoipAnswerHoldLoop.Host {
@@ -720,21 +723,21 @@ object VoipRecordingCoordinator {
      * notification, gets the same per-app and ignore-list checks the start path makes, and then
      * looks for the caller in that app's notification.
      */
-    private fun askAgainForApp(context: Context, manual: Boolean): Job = CoroutineScope(Dispatchers.IO).launch {
+    private fun askAgainForApp(context: Context, manual: Boolean): Job = ioLaunch {
         var elapsed = 0L
         for (at in VoipLateCaller.RETRY_DELAYS_MS) {
             delay(at - elapsed)
             elapsed = at
-            if (!recording) return@launch
-            val service = RecorderConnection.service ?: return@launch
+            if (!recording) return@ioLaunch
+            val service = RecorderConnection.service ?: return@ioLaunch
             val pkg = runCatching { resolveCallPackage(context, service, "late") }.getOrNull() ?: continue
-            if (!recording) return@launch
+            if (!recording) return@ioLaunch
             val excluded = AppPreferences(context).getVoipExcludedPackages()
             // A switched-off app costs the whole call, so it is looked up a second time first.
             val second = if (VoipAppPolicy.shouldRecord(pkg, excluded)) null else {
                 delay(VoipLateCaller.CONFIRM_DELAY_MS)
                 elapsed += VoipLateCaller.CONFIRM_DELAY_MS
-                if (!recording) return@launch
+                if (!recording) return@ioLaunch
                 runCatching { resolveCallPackage(context, service, "late") }.getOrNull()
             }
             when (VoipLateCaller.verdict(pkg, second, excluded)) {
@@ -745,7 +748,7 @@ object VoipRecordingCoordinator {
                 VoipLateCaller.LateAppVerdict.DISCARD -> onSwitchedOffAppFoundLate(context, pkg, at)
                 VoipLateCaller.LateAppVerdict.RECORD -> onAppFoundLate(context, service, pkg, at, manual)
             }
-            return@launch
+            return@ioLaunch
         }
         AppLogger.i(TAG, "No app found for this call after ${elapsed / 1000} s; the recording stays unnamed")
     }
@@ -824,13 +827,13 @@ object VoipRecordingCoordinator {
         onCallEnded(context)
     }
 
-    private fun askAgainForCaller(context: Context, callPackage: String, manual: Boolean): Job = CoroutineScope(Dispatchers.IO).launch {
+        private fun askAgainForCaller(context: Context, callPackage: String, manual: Boolean): Job = ioLaunch {
         var elapsed = 0L
         for (at in VoipLateCaller.RETRY_DELAYS_MS) {
             delay(at - elapsed)
             elapsed = at
-            if (!recording) return@launch
-            val service = RecorderConnection.service ?: return@launch
+            if (!recording) return@ioLaunch
+            val service = RecorderConnection.service ?: return@ioLaunch
             val found = runCatching { service.voipCallerName(callPackage) }.getOrNull()
             if (found != null) {
                 lateCaller = found
@@ -844,7 +847,7 @@ object VoipRecordingCoordinator {
                     discardLate = VoipOutcome.Reason.IGNORED_LATE
                     onCallEnded(context)
                 }
-                return@launch
+                return@ioLaunch
             }
         }
         AppLogger.i(TAG, "No caller name on the call notification after ${elapsed / 1000} s; the recording stays nameless")
@@ -1243,7 +1246,7 @@ object VoipRecordingCoordinator {
         // The stop is confirmed and the call is kept: the end-of-call Microphone read starts NOW, in parallel. Publishing never waits for it;
         // the verdict joins it later, bounded, and a reading that did not finish, failed, or came back more than 3 s after this moment is none.
         val endedAtElapsed = android.os.SystemClock.elapsedRealtime()
-        val endMicRead = EndMicRead.start({ MicPrivacy.readNow(context, "app call end") }, android.os.SystemClock::elapsedRealtime)
+        val endMicRead = EndMicRead.start(::ioLaunch, { MicPrivacy.readNow(context, "app call end") }, android.os.SystemClock::elapsedRealtime)
         // The capture's own account of how its two sides lined up (read above), written to the APP's log — the
         // same route the carrier path uses — so a report carries it even when the host's ring was
         // not on for the whole call. Issue #41 is diagnosed from this line. Empty from an older host.
@@ -1475,7 +1478,7 @@ object VoipRecordingCoordinator {
             val safUri = published
             val name = finalName(saf.displayName.substringAfterLast('/'))
             val outcomeLogged = java.util.concurrent.atomic.AtomicBoolean(false)
-            CoroutineScope(Dispatchers.IO).launch {
+            ioLaunch {
                 runCatching {
                     val size = SafHelper.fileSize(context, safUri)
                     // The same too-short check the carrier path makes, through the same policy, before
@@ -1624,13 +1627,13 @@ object VoipRecordingCoordinator {
      */
     private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?, daemonDied: Boolean, evidence: AppCallEvidence) {
         val size = file.length()
-        CoroutineScope(Dispatchers.IO).launch {
+        ioLaunch {
             val kept = runCatching { WaitingCallSteps.atCallEnd(context, file, name, "VoIP", outgoingForTurns = false) }
                 .onFailure { AppLogger.e(TAG, "After-call steps of the waiting app call failed; keeping it: ${it.message}", it) }
                 .getOrDefault(true)
             if (!kept) {
                 logOutcome(context, VoipOutcome.Reason.TOO_SHORT, recordedMs, size)
-                return@launch
+                return@ioLaunch
             }
             logOutcome(context, VoipOutcome.Reason.WAITING_FOR_FOLDER, recordedMs, size)
             runCatching {

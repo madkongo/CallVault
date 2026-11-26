@@ -16,6 +16,7 @@ import java.util.concurrent.atomic.AtomicLong
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import kotlinx.coroutines.launch
 import org.junit.Test
 
 /**
@@ -23,6 +24,9 @@ import org.junit.Test
  * Not finished, failed or cancelled is NO reading (never "allowed"); a reading is stamped when it returns.
  */
 class EndMicReadTest {
+
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default)
+    private val launcher: (suspend kotlinx.coroutines.CoroutineScope.() -> Unit) -> kotlinx.coroutines.Job = { block -> scope.launch(block = block) }
 
     private val loud = 3_000
 
@@ -36,7 +40,7 @@ class EndMicReadTest {
     @Test
     fun `a read that finishes is returned with the time it was taken`() {
         val clock = AtomicLong(1_000L)
-        val job = EndMicRead.start({ clock.addAndGet(300L); MicPrivacy.State.BLOCKED }, { clock.get() })
+        val job = EndMicRead.start(launcher, { clock.addAndGet(300L); MicPrivacy.State.BLOCKED }, { clock.get() })
         val taken = job.await(2_000L)
         assertNotNull(taken)
         assertEquals(MicPrivacy.State.BLOCKED, taken!!.state)
@@ -46,15 +50,15 @@ class EndMicReadTest {
     @Test
     fun `a read that has not finished in time is no reading, never allowed`() {
         val gate = CountDownLatch(1)
-        val job = EndMicRead.start({ gate.await(); MicPrivacy.State.ALLOWED }, { 0L })
+        val job = EndMicRead.start(launcher, { gate.await(); MicPrivacy.State.ALLOWED }, { 0L })
         assertNull(job.await(100L))
         gate.countDown()
     }
 
     @Test
     fun `a read that failed or threw is no reading`() {
-        assertNull(EndMicRead.start({ null }, { 0L }).await(1_000L)?.state)
-        assertNull(EndMicRead.start({ throw IllegalStateException("shell") }, { 0L }).await(1_000L))
+        assertNull(EndMicRead.start(launcher, { null }, { 0L }).await(1_000L)?.state)
+        assertNull(EndMicRead.start(launcher, { throw IllegalStateException("shell") }, { 0L }).await(1_000L))
     }
 
     @Test
@@ -63,7 +67,7 @@ class EndMicReadTest {
         val clock = AtomicLong(500_000L)
         val endedAt = clock.get()
         val taken400 = CountDownLatch(1)
-        val job = EndMicRead.start({ clock.addAndGet(400L); taken400.countDown(); MicPrivacy.State.BLOCKED }, { clock.get() })
+        val job = EndMicRead.start(launcher, { clock.addAndGet(400L); taken400.countDown(); MicPrivacy.State.BLOCKED }, { clock.get() })
         taken400.await()
         Thread.sleep(50)
         clock.addAndGet(7_000L) // the publish and the catalogue step, long after the read was taken
@@ -76,7 +80,7 @@ class EndMicReadTest {
     @Test
     fun `a reading that returns more than 3 s after the capture end is dropped, and the drop is described`() {
         val clock = AtomicLong(0L)
-        val job = EndMicRead.start({ clock.addAndGet(5_000L); MicPrivacy.State.BLOCKED }, { clock.get() })
+        val job = EndMicRead.start(launcher, { clock.addAndGet(5_000L); MicPrivacy.State.BLOCKED }, { clock.get() })
         val taken = job.await(2_000L)!!
         assertEquals(5_000L, taken.takenAtElapsedMs)
         val dropped = AppCallEvidence(levels(Triple(300, 0, loud)), connection = Connection.Yes(0L), finish = FinishState.FINALISED)
