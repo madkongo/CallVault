@@ -120,6 +120,7 @@ object WirelessDebuggingReading {
         val last = p.getLong(KEY_ALIVE_WALL, 0L)
         if (last != 0L && wallMs - last in 0 until ALIVE_EVERY_MS && p.getInt(KEY_ALIVE_BOOT, Int.MIN_VALUE) == bootCount(context)) return
         p.edit().putLong(KEY_ALIVE_WALL, wallMs).putInt(KEY_ALIVE_BOOT, bootCount(context)).commit()
+        runCatching { WdWatchIntervals.mark(context, wallMs) } // the interval the app's watch was running in (BabApps #454)
     }
 
     /** The last "the watch is alive" mark (wall time, boot count), or null when none was ever written. */
@@ -268,6 +269,7 @@ object WirelessDebuggingReading {
         // A proof taken before an unwatched stretch cannot vouch for it.
         if (gapThisBoot) edit.putInt(KEY_GAP_BOOT, boot).remove(KEY_SHUTDOWN_PROOF_BOOT)
         edit.commit()
+        runCatching { WdWatchIntervals.start(context) }
         if (gap) JoinToggleMarker(context).noteWatchGap() // changes in the gap were not seen
         // The last value the ledger holds cannot be vouched for across a gap: the baseline read that follows makes it known again.
         if (gap) runCatching { WdLedger.of(context).markValueUnknown() }
@@ -281,6 +283,7 @@ object WirelessDebuggingReading {
 
     fun onWatchersUnregistered(context: Context) {
         JoinToggleMarker(context).noteWatchGap() // from here nothing is watched
+        runCatching { WdWatchIntervals.end(context) }
         prefs(context).edit().putBoolean(KEY_WATCHING, false).putBoolean(KEY_NON_USER_OFF, false).remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
     }
 

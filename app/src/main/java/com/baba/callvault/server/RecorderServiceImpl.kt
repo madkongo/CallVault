@@ -119,7 +119,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // the answer and its first frame (BabApps #432, #327). Only a warm-up: the capture start's order is unchanged.
         postJob { com.baba.callvault.server.encoder.EncoderPrewarm.run() }
         // The recorder keeps watching Wireless debugging while the app is dead (BabApps #454).
-        RecorderWdWatchHost.start(workerHandler)
+        RecorderWdWatchHost.start()
     }
 
     /**

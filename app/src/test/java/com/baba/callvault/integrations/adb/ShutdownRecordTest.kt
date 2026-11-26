@@ -18,6 +18,7 @@ import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.WdWatchRecord
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -51,7 +52,7 @@ class ShutdownRecordTest {
         Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
         RecorderConnection.forceClear("no recorder at shutdown")
         daemon = null
-        WdDaemonRecords.override = WdDaemonRecords.Source { daemon }
+        WdDaemonRecords.override = WdDaemonRecords.Source { _, _, _ -> daemon }
     }
 
     @After
@@ -243,7 +244,7 @@ class ShutdownRecordTest {
         WirelessDebuggingReading.onWatchersRegistered(app)                    // the app's watch was registered and running
         WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")          // the ledger saw it on
         holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20))         // the recorder started watching
-        WdDaemonRecords.consume(app)                                           // the app's cursor is at the recorder's START
+        WdDaemonRecords.consume(app, 1).also { WdDaemonRecords.commit(app, it) } // the app's cursor is at the recorder's START
         // the app is killed: no stop, no shutdown broadcast, no record
     }
 
@@ -328,10 +329,12 @@ class ShutdownRecordTest {
     }
 
     @Test
-    fun `a change made while the app was alive was seen live and is not replayed`() {
+    fun `a change made inside the app's own watch interval was seen live and is not replayed`() {
         appWasWatching()
-        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 5, focus = "shade", appAlive = true))
-        WdDaemonRecords.consume(app).let { assertTrue(it.unseenChanges.isEmpty()) }
+        // The app's watch ran from 10 minutes ago until now (its marks), so a change 5 minutes ago was seen live.
+        WdWatchIntervals.start(app, System.currentTimeMillis() - 10 * 60_000L); WdWatchIntervals.mark(app, System.currentTimeMillis())
+        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 5, focus = "shade"))
+        WdDaemonRecords.consume(app, 0).let { assertEquals(WdDaemonRecords.Coverage.COVERED, it.coverage); assertTrue(it.unseenChanges.isEmpty()) }
     }
 
     @Test
@@ -386,7 +389,7 @@ class ShutdownRecordTest {
     @Test
     fun `a crash reboot with the recorder's last record before it saying on and fresh, is Android's boot reset and nothing is asked`() {
         appWasWatching()
-        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 60), rec(2, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 3), rec(3, 6, WdWatchRecord.Kind.START, 0))
+        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 60), rec(2, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 1), rec(3, 6, WdWatchRecord.Kind.START, 0))
         newProcessBaseline(boot = 6)
         assertTrue(events(), events().contains("BOOT_RESET_DAEMON_RECORD"))
         assertEquals(UserWdWish.NONE, WdLedger.of(app).wish)
@@ -405,7 +408,7 @@ class ShutdownRecordTest {
     fun `a shutdown-time off is never the last record before the reboot`() {
         appWasWatching()
         holds(
-            rec(1, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 3), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 1, shutdown = true),
+            rec(1, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 1), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 0, shutdown = true),
             rec(3, 6, WdWatchRecord.Kind.START, 0),
         )
         newProcessBaseline(boot = 6)
@@ -416,7 +419,7 @@ class ShutdownRecordTest {
     fun `a user off on record stops the reboot branch, as it does for the shutdown record`() {
         appWasWatching()
         AppPreferences(app).setWirelessDebuggingTurnedOffByUser(true)
-        holds(rec(1, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 2), rec(2, 6, WdWatchRecord.Kind.START, 0))
+        holds(rec(1, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 1), rec(2, 6, WdWatchRecord.Kind.START, 0))
         newProcessBaseline(boot = 6)
         assertFalse(events(), events().contains("BOOT_RESET_DAEMON_RECORD"))
         assertTrue(events(), events().contains("ASKED_GAP"))
@@ -425,7 +428,7 @@ class ShutdownRecordTest {
     @Test
     fun `a change seen this boot before the first look stops the reboot branch`() {
         appWasWatching()
-        holds(rec(1, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 2), rec(2, 6, WdWatchRecord.Kind.START, 0))
+        holds(rec(1, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 1), rec(2, 6, WdWatchRecord.Kind.START, 0))
         // The production order: the watch registers, the observer then hears an unexplained off, and the first look follows (the pieces of the baseline, with the change between).
         Settings.Global.putInt(cr, "boot_count", 6)
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
@@ -445,5 +448,174 @@ class ShutdownRecordTest {
         assertTrue(events(), events().contains("WAITING"))
         assertEquals(UserWdWish.NONE, WdLedger.of(app).wish)
         assertEquals(0, Settings.Global.getInt(cr, "adb_wifi_enabled"))
+    }
+
+    // ---- round 7: gaps, sentinels, agreement, intervals, the hold, and the answer path ----
+
+    @Test
+    fun `the last recorded value ON and the value now OFF, with no START, is a break and is asked about`() {
+        appWasWatching()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 1))
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `a crash five minutes after the last ON record, with a fifteen minute heartbeat, is asked about`() {
+        appWasWatching()
+        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 60), rec(2, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 5), rec(3, 6, WdWatchRecord.Kind.START, 0))
+        newProcessBaseline(boot = 6)
+        assertTrue(events(), events().contains("ASKED_GAP"))
+        assertFalse(events(), events().contains("BOOT_RESET_DAEMON_RECORD"))
+    }
+
+    @Test
+    fun `a missing sequence number in the stretch is a gap and is asked about`() {
+        appWasWatching()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(3, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 4, focus = "shade"))
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `records that start long after the cursor, the range between rotated away, are a gap and are asked about`() {
+        appWasWatching()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        holds(rec(50, 5, WdWatchRecord.Kind.HEARTBEAT, 0, minutesAgo = 4), rec(51, 5, WdWatchRecord.Kind.HEARTBEAT, 0, minutesAgo = 1))
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `an unparseable line in the copy is a break and is asked about`() {
+        appWasWatching()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        daemon = WdDaemonRecords.Fetched(
+            listOf(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(3, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 4, focus = "shade")), 3, viaFile = true, unparseable = 1,
+        )
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `a page that could not be completed is a break and is asked about, never covered`() {
+        appWasWatching()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        daemon = WdDaemonRecords.Fetched(listOf(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 4, focus = "shade")), 90, viaFile = false, truncated = true)
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `the answer ends before the recorder's newest record is a break`() {
+        appWasWatching()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        daemon = WdDaemonRecords.Fetched(listOf(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 4, focus = "shade")), 9, viaFile = false)
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `a record with no valid value is a break, it is never replayed as an off`() {
+        appWasWatching()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, -1, minutesAgo = 4, focus = "shade"))
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
+        assertTrue(WdDaemonRecords.consume(app, 0).coverage == WdDaemonRecords.Coverage.BREAK)
+    }
+
+    @Test
+    fun `a BREAK record in the stretch is a break and is asked about`() {
+        appWasWatching()
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.BREAK, 1, minutesAgo = 6), rec(3, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 4, focus = "shade"))
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `no cursor and this boot's START rotated out of the ring is unknown, never counted as covered from sequence zero`() {
+        WirelessDebuggingReading.onWatchersRegistered(app) // no earlier consume: no cursor
+        holds(rec(50, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 4), rec(51, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 1))
+        assertEquals(WdDaemonRecords.Coverage.UNKNOWN, WdDaemonRecords.consume(app, 1).coverage)
+    }
+
+    @Test
+    fun `the cursor moves only after the replay is committed, a death in between replays the change again`() {
+        appWasWatching()
+        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 4, focus = "shade"))
+        val first = WdDaemonRecords.consume(app, 0)
+        assertEquals(1, first.unseenChanges.size)
+        val again = WdDaemonRecords.consume(app, 0) // the process died before commit
+        assertEquals("replayed again, never lost", 1, again.unseenChanges.size)
+        WdDaemonRecords.commit(app, again)
+        assertEquals(0, WdDaemonRecords.consume(app, 0).unseenChanges.size)
+    }
+
+    @Test
+    fun `a change in a stretch where the app's process lived but its watch was stopped is replayed`() {
+        appWasWatching()
+        WdWatchIntervals.end(app, System.currentTimeMillis() - 12 * 60_000L) // the watch stopped 12 minutes ago, the process lived on
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 5, focus = "shade", appAlive = true))
+        newProcessBaseline()
+        assertEquals(events(), UserWdWish.WANTS_OFF, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `an interval that never got an end mark is closed at its last mark, never left open`() {
+        val now = System.currentTimeMillis()
+        WdWatchIntervals.start(app, now - 60 * 60_000L); WdWatchIntervals.mark(app, now - 50 * 60_000L)
+        WdWatchIntervals.start(app, now - 5 * 60_000L)
+        assertTrue(WdWatchIntervals.watchedAt(app, now - 55 * 60_000L))
+        assertFalse("after the last mark of the dead watch and before the next start", WdWatchIntervals.watchedAt(app, now - 30 * 60_000L))
+        assertTrue(WdWatchIntervals.watchedAt(app, now - 5 * 60_000L)) // the open one, at its start
+    }
+
+    @Test
+    fun `waiting is a hold the enable gate respects on a phone whose switch read is not redacted`() {
+        appWasWatching()
+        daemon = null
+        newProcessBaseline(boot = 6)
+        assertTrue(WdWaiting.isWaiting(app))
+        assertFalse("not redacted: the app's own read is the truth", WirelessDebuggingReading.mayBeRedacted(app))
+        shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+        assertFalse("the switch is not written on while waiting", AdbShell.enableWirelessDebugging(app))
+        assertEquals(0, Settings.Global.getInt(cr, "adb_wifi_enabled"))
+    }
+
+    @Test
+    fun `waiting ends in the next boot, a stale flag holds nothing`() {
+        appWasWatching()
+        daemon = null
+        newProcessBaseline(boot = 6)
+        assertTrue(WdWaiting.isWaiting(app))
+        Settings.Global.putInt(cr, "boot_count", 7)
+        assertFalse(WdWaiting.isWaiting(app))
+    }
+
+    @Test
+    fun `waiting ends when the records can decide`() {
+        appWasWatching()
+        daemon = null
+        newProcessBaseline(boot = 6)
+        holds(rec(1, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 1), rec(2, 6, WdWatchRecord.Kind.START, 0))
+        ShutdownWdHook.retryWaiting(app, WdState.OFF) // the keep-alive tick
+        assertFalse(WdWaiting.isWaiting(app))
+        assertTrue(events(), events().contains("BOOT_RESET_DAEMON_RECORD"))
+    }
+
+    @Test
+    fun `the user's answer turn it back on works with no recorder up, the app writes the switch itself`() {
+        WdLedger.of(app).setWish(UserWdWish.ASKING, "asked")
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        RecorderConnection.forceClear("no recorder")
+        shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+        val on = AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(app) }
+        assertTrue(on)
+        assertEquals(1, Settings.Global.getInt(cr, "adb_wifi_enabled"))
     }
 }

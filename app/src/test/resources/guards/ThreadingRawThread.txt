@@ -52,3 +52,4 @@ system/storage/RecordingFolderCheck.kt 2 # 2 raw Thread/HandlerThread/Executor s
 system/storage/SyncScheduler.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/updates/UpdatePackageReplacedReceiver.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 transcription/TranscriptionEngine.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+server/RecorderWdWatchHost.kt 3 # the Wireless debugging watch's own looper thread and its single in-process reader thread (BabApps #454, G04-A r7): never the shared recorder-worker

@@ -12,8 +12,9 @@ package com.baba.callvault.server
  * One record of the recorder's own watch of Wireless debugging (BabApps #454, G04-A round 6): FACTS only, no verdict. No names, numbers or SSIDs.
  * Versioned line: `v1;seq;boot;kind;value;wallAt=<ms>;el=<ms>;focus;adbmgr;ours;app;shutdown;mode`. The key `wallAt=` is one the app's log redactor leaves alone.
  *
- *  - [kind]: START (the recorder began watching: any earlier stretch is a coverage break), HEARTBEAT (still watching), CHANGE (the value changed);
- *  - [value]: Wireless debugging as read at that moment (1, 0), or -1 when unreadable;
+ *  - [kind]: START (the recorder began watching: any earlier stretch is a coverage break), HEARTBEAT (still watching), CHANGE (the value changed),
+ *    BREAK (reads failed for a while; unknown, never a change);
+ *  - [value]: Wireless debugging as last read successfully (1, 0). A "could not read" is never written as a value: a value outside 0..1 is read as a break;
  *  - [focus]: `shade`, `asleep`, `locked`, `na`, or `pkg:<8 hex of a hash>` (the app compares it with the hashes of the packages that answer the developer-settings intent);
  *  - [adbmgr]: `net` when AdbDebuggingManager's own "Network disconnected" line was logged near the change, `none`, or `na`;
  *  - [ours]: the recorder wrote this value itself a moment ago; [appAlive]: the app's process was running; [shutdown]: `sys.shutdown.requested` was set;
@@ -33,7 +34,8 @@ data class WdWatchRecord(
     val shutdown: Boolean = false,
     val mode: String = "observer",
 ) {
-    enum class Kind { START, HEARTBEAT, CHANGE }
+    /** BREAK: the recorder could not read the switch for a while (or its read allowance ran out): whatever happened then is unknown. Never a change. */
+    enum class Kind { START, HEARTBEAT, CHANGE, BREAK }
 
     fun encode(): String = listOf(
         VERSION, seq, boot, kind.name, value, "wallAt=$wallAt", "el=$elapsed", focus, adbmgr, flag(ours), flag(appAlive), flag(shutdown), mode,

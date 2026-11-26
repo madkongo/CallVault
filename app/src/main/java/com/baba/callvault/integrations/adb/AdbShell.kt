@@ -463,7 +463,7 @@ object AdbShell {
             // A switch we may borrow is not a switch that blocks revival: after a reboot the listener is
             // always gone, and refusing here was the second of the three gates that deadlocked a phone on
             // 2026-09-19. See [LoopbackBorrowPolicy].
-            val userOff = (prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()) &&
+            val userOff = (prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || WdWaiting.isWaiting(context)) &&
                 !prefs.isWirelessDebuggingEnforced() &&
                 !mayBorrowWirelessDebugging(context)
             val usbOn = isUsbDebuggingEnabled(context)
@@ -1464,7 +1464,8 @@ object AdbShell {
         val hasGrant = hasWriteSecureSettings(context)
         val wifi = WifiState.of(context)
         // Where the read can be redacted, an off nothing proves was Android's or ours is treated as the user's.
-        val userTurnedOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() ||
+        // WAITING (a crash reboot whose off cannot yet be explained) is a hold on every phone shape, redacted or not.
+        val userTurnedOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || WdWaiting.isWaiting(context) ||
             (!WirelessDebuggingReading.userStateProven(context) && ownCycle.get() != true)
         val enforced = prefs.isWirelessDebuggingEnforced()
         val userRequested = userRequest.get() == true
@@ -1651,7 +1652,7 @@ object AdbShell {
 
     /** True when the user has switched it off (a flag, or a verdict still settling): not ours to switch on again. */
     private fun userSwitchedItOff(context: Context): Boolean =
-        AppPreferences(context).wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()
+        AppPreferences(context).wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || WdWaiting.isWaiting(context)
 
     /**
      * What the switch reads a moment after a restore write: the success line comes from this, not from the write's answer
@@ -1810,7 +1811,7 @@ object AdbShell {
         }
         val now = System.currentTimeMillis()
         // While the switch was unreadable a change may have gone unseen: the user may have acted, which is not ours to undo.
-        val userOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || marker.changeSeen() || (marker.isUnreadable() && marker.watchGapSeen())
+        val userOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || WdWaiting.isWaiting(context) || marker.changeSeen() || (marker.isUnreadable() && marker.watchGapSeen())
         val age = marker.ageMs(now)
         val stale = age == null || age !in 0..JoinToggleRecovery.MAX_FRESH_MS
         // Nothing could read the switch: it is never switched on blind (it may be on, or the user's off), and the marker is

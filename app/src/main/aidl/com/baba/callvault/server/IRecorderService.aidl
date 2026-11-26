@@ -480,7 +480,8 @@ interface IRecorderService {
 
     /**
      * What the recorder saw of Wireless debugging while the app may have been dead (BabApps #454, G04-A round 6): FACTS only, as versioned lines, at most 64.
-     * The first line is a header `v1;H;<boot>;<lastSeq>;<mode>`, then every record after the cursor ([bootId], [seq]); another boot's records are all returned.
+     * The first line is a header `v1;H;<boot>;<lastSeq>;<mode>`, then this boot's records after the cursor ([bootId], [seq]), oldest first, a PAGE of at most 64 (the caller pages
+     * with the last seq it got, until it reaches the header's lastSeq); with a negative [bootId], the newest 64 records of any boot. Answered from memory, never from a file.
      * Null, empty or another version means "unknown" to the app, never "nothing happened". Present in both recorder hosts, as RecorderServiceImpl is shared.
      * Appended last: transaction codes are positional.
      */

@@ -586,6 +586,10 @@ class DaemonKeepAliveService : Service() {
             if (why == "tick") runCatching { recoverInterruptedToggle("tick") }
             // The watch of the switch is alive (a throttled mark): what a reboot with no shutdown record is judged against (BabApps #434).
             if (why == "tick" && watchersForAdb) runCatching { WirelessDebuggingReading.noteWatchAlive(applicationContext) }
+            // A reboot decision waiting for the recorder's records tries again (cheap: nothing runs unless it is waiting).
+            if (why == "tick" && watchersForAdb && com.baba.callvault.integrations.adb.WdWaiting.isWaiting(applicationContext)) {
+                runCatching { ShutdownWdHook.retryWaiting(applicationContext, WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 1, pauseMs = 0)) }
+            }
         }.apply { isDaemon = true; name = "cv-timeline" }.start()
     }
 
@@ -1006,8 +1010,11 @@ class DaemonKeepAliveService : Service() {
         val first = WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)
         // What the recorder saw while this app was not watching, read in order and BEFORE any gap decision (BabApps #454): through the same rule table as a live change.
         val daemon = runCatching {
-            com.baba.callvault.integrations.adb.WdDaemonRecords.consume(applicationContext).also {
+            val value = when (first) { WdState.ON -> 1; WdState.OFF -> 0; WdState.UNKNOWN, WdState.NO_INFO -> null }
+            com.baba.callvault.integrations.adb.WdDaemonRecords.consume(applicationContext, value).also {
                 com.baba.callvault.integrations.adb.WdDaemonReplay.apply(applicationContext, it.unseenChanges)
+                // AFTER the replay is applied: a death in between replays it again instead of losing it.
+                com.baba.callvault.integrations.adb.WdDaemonRecords.commit(applicationContext, it)
             }
         }.onFailure { AppLogger.w(TAG, "Could not read the recorder's Wireless debugging records: ${it.javaClass.simpleName}") }.getOrNull()
         // The first look after a boot (BabApps #408): needs no recorder where the app's own read can be trusted.

@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.server.WdWatchRecord
 import com.baba.callvault.data.ModeCapability
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.WirelessDebuggingApproval
@@ -218,7 +219,7 @@ object ShutdownWdHook {
         val record = ShutdownWdRecord.load(app) ?: run { decideOffWithNoRecord(app, state); return }
         if (!rebootedSince(app, record) || WirelessDebuggingReading.firstLookDone(app)) return
         when (state) {
-            WdState.ON -> synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) } // nothing to prove, and a later off is not the shutdown's
+            WdState.ON -> { WdWaiting.set(app, false); synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) } } // nothing to prove, and a later off is not the shutdown's
             WdState.OFF -> noteOffAtShutdown(app, record, 0)
             WdState.UNKNOWN, WdState.NO_INFO -> {
                 val line = "after the reboot: Wireless debugging off decision NOT_PROVEN: the state could not be read at the first look ($state); no proof, it stays unaccounted for until a recorder can read it"
@@ -239,36 +240,59 @@ object ShutdownWdHook {
      * to switch it off unseen. Only a real gap (no mark, an older mark, a value the ledger does not vouch for) is asked about. The branch that decided is logged.
      */
     private fun decideOffWithNoRecord(app: Context, state: WdState) {
+        if (state == WdState.ON) WdWaiting.set(app, false) // it is on: nothing is waiting to be explained
         if (state != WdState.OFF || WirelessDebuggingReading.firstLookDone(app) || !WirelessDebuggingReading.watchStartedThisBoot(app)) return
         val ledger = WdLedger.of(app)
         val last = ledger.lastChange ?: return
         if (last.value != 1 || last.bootCount == bootCount(app) || bootCount(app) < 0) return
-        // The recorder's own records, which outlive the app and the reboot (BabApps #454). Nothing readable (no recorder up, the copy unreadable): wait, neither writing nor asking.
+        decideFromRecords(app)
+    }
+
+    /**
+     * Called at every keep-alive tick while the decision is WAITING: the recorder's records may be readable now. The gate that started the wait (the ledger's last value was ON
+     * in an earlier boot) was already passed and is not asked again, because later changes in this boot would otherwise leave the wait with no way out.
+     */
+    fun retryWaiting(context: Context, state: WdState) {
+        val app = context.applicationContext
+        if (!WdWaiting.isWaiting(app)) return
+        if (state == WdState.ON) { WdWaiting.set(app, false); return }
+        if (state != WdState.OFF || WirelessDebuggingReading.firstLookDone(app)) return
+        decideFromRecords(app)
+    }
+
+    private fun decideFromRecords(app: Context) {
+        // The recorder's own records, which outlive the app and the reboot (BabApps #454). Nothing readable (no recorder up, the copy unreadable): WAIT, and hold every write
+        // (WdWaiting is read by the enable gate) until they can decide; no question either.
         val fetched = WdDaemonRecords.readAll(app) ?: run {
+            WdWaiting.set(app, true)
             val line = "after the reboot: Wireless debugging off decision WAITING: no shutdown record and the recorder's records cannot be read yet; nothing is written or asked until they can"
             AppLogger.i(TAG, line)
             runCatching { TransportTimeline.event(app, line) }
             return
         }
+        WdWaiting.set(app, false)
         synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) }
         // The newest record of an earlier boot that is not a shutdown-time one (the #408 off at shutdown is never "the last record before the reboot").
         val before = fetched.records.filter { it.boot != bootCount(app) && !it.shutdown }.maxByOrNull { it.seq }
         // The same checks as the shutdown-record path: no user event on record, and nothing seen this boot that could have been the user.
         val userEvent = AppPreferences(app).wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending()
+        // Boot start = now minus the time since boot; the proof is the newest record's WALL time to that boot start, two minutes at most: a long window cannot vouch for an off
+        // whose cause (the user's tap) may itself have killed the recorder before it recorded.
         val bootStartWall = System.currentTimeMillis() - SystemClock.elapsedRealtime()
         val ageMs = before?.let { bootStartWall - it.wallAt }
         val appMark = WirelessDebuggingReading.lastWatchAlive(app)?.let { bootStartWall - it.first }
-        if (before != null && before.value == 1 && !userEvent && WirelessDebuggingReading.shutdownProofAllowed(app) && ageMs != null && ageMs in 0..WdDaemonRecords.STALE_COPY_MS) {
+        val newestIsUsable = before != null && before.kind != WdWatchRecord.Kind.BREAK && before.value == 1
+        if (newestIsUsable && !userEvent && WirelessDebuggingReading.shutdownProofAllowed(app) && ageMs != null && ageMs in 0..WdDaemonRecords.REBOOT_PROOF_MS) {
             WirelessDebuggingReading.recordShutdownProof(app)
-            val line = "after the reboot: Wireless debugging off decision BOOT_RESET_DAEMON_RECORD: no shutdown record, the recorder's last record before the reboot says on and was written within ${WdDaemonRecords.STALE_COPY_MS / 60000} min of it " +
+            val line = "after the reboot: Wireless debugging off decision BOOT_RESET_DAEMON_RECORD: no shutdown record, the recorder's newest record before the reboot says on and was written within ${WdDaemonRecords.REBOOT_PROOF_MS / 60000} min of it " +
                 "(the app's own mark was ${appMark?.let { "${it / 60000} min" } ?: "absent"} before); Android's boot reset, not the user's"
             AppLogger.i(TAG, line)
             runCatching { TransportTimeline.event(app, line) }
         } else {
-            val line = "after the reboot: Wireless debugging off decision ASKED_GAP: no shutdown record and the recorder's records do not show it on and alive just before the reboot, so the user may have switched it off unseen"
+            val line = "after the reboot: Wireless debugging off decision ASKED_GAP: no shutdown record and the recorder's records do not show it on within ${WdDaemonRecords.REBOOT_PROOF_MS / 60000} min of the reboot, so the user may have switched it off unseen"
             AppLogger.i(TAG, line)
             runCatching { TransportTimeline.event(app, line) }
-            askBecauseUnexplainedOff(app, "off at the first look after a reboot, with no shutdown record and no recorder record of it alive")
+            askBecauseUnexplainedOff(app, "off at the first look after a reboot, with no shutdown record and no recorder record of it alive just before")
         }
     }
 

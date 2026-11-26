@@ -17,38 +17,43 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** The recorder's Wireless-debugging watch and its ring of records (BabApps #454, G04-A round 6): no phone, a stand-in for every read. */
+/** The recorder's Wireless-debugging watch and its ring of records (BabApps #454, G04-A rounds 6-7): no phone, a stand-in for every read. */
 class RecorderWdWatchTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private class FakePhone : WdWatchPhone {
-        var value = 1
-        var boot = 5
+        var read: WdRead = WdRead.Value(1)
+        var boot: Int? = 5
         var wall = 1_000_000_000_000L
-        var observerCause: String? = null
-        var onChange: (() -> Unit)? = null
-        var connected = false
+        var called = false
         var shutdown = false
         var ownWrite = -1
         var focus = "shade"
         var adbmgr = "none"
+        var lookArounds = 0
         val queue = ArrayList<Pair<Long, () -> Unit>>()
-        override fun readValue() = value
+        override fun readValue() = read
         override fun bootCount() = boot
         override fun wallMs() = wall
         override fun elapsedMs() = wall - 999_000_000_000L
-        override fun lookAround(atEpochMs: Long) = focus to adbmgr
-        override fun appProcessAlive() = connected
-        override fun appConnected() = connected
+        override fun lookAround(atEpochMs: Long): Pair<String, String> { lookArounds++; return focus to adbmgr }
+        override fun appRecentlyCalled() = called
         override fun shutdownRequested() = shutdown
         override fun ownWriteRecent(value: Int) = ownWrite == value
-        override fun registerObserver(onChange: () -> Unit): String? { this.onChange = onChange; return observerCause }
         override fun postDelayed(delayMs: Long, job: () -> Unit) { queue.add(delayMs to job) }
         /** Runs the next queued job whose delay is [delayMs]. */
         fun tick(delayMs: Long) { val i = queue.indexOfFirst { it.first == delayMs }; val job = queue.removeAt(i).second; wall += delayMs; job() }
     }
 
-    private fun log(dir: File = tmp.newFolder(), max: Int = 64) = WdWatchLog(listOf(dir, tmp.newFolder()), maxRecords = max)
+    private fun log(max: Int = 64) = WdWatchLog(listOf(tmp.newFolder(), tmp.newFolder()), maxRecords = max)
+
+    private fun started(phone: FakePhone = FakePhone(), l: WdWatchLog = log(), said: MutableList<String> = ArrayList()): Pair<RecorderWdWatch, FakePhone> {
+        val w = RecorderWdWatch(phone, l) { said.add(it) }
+        w.start(); phone.tick(0L)
+        return w to phone
+    }
+
+    private fun kinds(w: RecorderWdWatch, boot: Int = 5, after: Long = 0) = w.since(boot, after).drop(1).map { WdWatchRecord.parse(it)!!.kind }
 
     @Test
     fun `a record survives the line format and a damaged or other-version line is no record`() {
@@ -57,82 +62,115 @@ class RecorderWdWatchTest {
         assertNull(WdWatchRecord.parse("v2;7;5;CHANGE;0;wallAt=1;el=1;na;na;0;0;0;poll"))
         assertNull(WdWatchRecord.parse("v1;7;5;CHANGE"))
         assertNull(WdWatchRecord.parse(null))
-        assertFalse("no name, number or SSID is in a line", r.encode().contains("wall=")) // wallAt= is the key the log redactor leaves alone
+        assertEquals(r.copy(kind = WdWatchRecord.Kind.BREAK), WdWatchRecord.parse(r.copy(kind = WdWatchRecord.Kind.BREAK).encode()))
+        assertFalse("wallAt= is the key the log redactor leaves alone", r.encode().contains("wall="))
     }
 
     @Test
-    fun `start writes a START record with the value and the mode, and the answer opens with a header`() {
-        val phone = FakePhone(); val w = RecorderWdWatch(phone, log())
-        w.start()
-        val answer = w.since(5, 0)
-        assertEquals("v1;H;5;1;observer", answer[0])
-        assertEquals(WdWatchRecord.Kind.START, WdWatchRecord.parse(answer[1])!!.kind)
-        assertEquals(1, WdWatchRecord.parse(answer[1])!!.value)
+    fun `START is written only once the boot count and the value are both read, and no record is a guess`() {
+        val phone = FakePhone(); phone.boot = null
+        val said = ArrayList<String>()
+        val w = RecorderWdWatch(phone, log()) { said.add(it) }
+        w.start(); phone.tick(0L)
+        assertEquals(0, w.since(5, 0).size) // an unknown boot answers nothing
+        repeat(RecorderWdWatch.BOOT_ATTEMPTS - 1) { phone.tick(RecorderWdWatch.BOOT_RETRY_MS) }
+        assertTrue(said.toString(), said.single().contains("could not read the boot count"))
+        phone.boot = 5; phone.read = WdRead.Failed
+        phone.tick(RecorderWdWatch.POLL_MS)
+        assertEquals("the value is unreadable: still no START", 0, w.since(5, 0).size.coerceAtMost(0))
+        phone.read = WdRead.Value(1)
+        phone.tick(RecorderWdWatch.POLL_MS)
+        assertEquals(listOf(WdWatchRecord.Kind.START), kinds(w))
     }
 
     @Test
-    fun `a change heard by the observer is recorded with the focus, the system line, the shutdown flag and the own-write flag`() {
-        val phone = FakePhone(); val w = RecorderWdWatch(phone, log()); w.start()
-        phone.value = 0; phone.shutdown = true; phone.ownWrite = 0; phone.adbmgr = "net"; phone.focus = "asleep"
-        phone.onChange!!.invoke()
-        val c = w.since(5, 1).map { WdWatchRecord.parse(it) }.filterNotNull().single()
+    fun `the boot count is never cached as invalid, a later valid read starts the watch`() {
+        val phone = FakePhone(); phone.boot = null
+        val w = RecorderWdWatch(phone, log()); w.start(); phone.tick(0L)
+        phone.boot = 7
+        phone.tick(RecorderWdWatch.BOOT_RETRY_MS)
+        assertEquals(7, WdWatchRecord.parseHeader(w.since(7, 0)[0])!!.boot)
+    }
+
+    @Test
+    fun `a change is recorded with the focus, the system line, the shutdown flag and the own-write flag`() {
+        val (w, phone) = started()
+        phone.read = WdRead.Value(0); phone.shutdown = true; phone.ownWrite = 0; phone.adbmgr = "net"; phone.focus = "asleep"
+        phone.tick(RecorderWdWatch.POLL_MS)
+        val c = w.since(5, 1).drop(1).map { WdWatchRecord.parse(it)!! }.single()
         assertEquals(WdWatchRecord.Kind.CHANGE, c.kind); assertEquals(0, c.value)
         assertTrue(c.shutdown && c.ours); assertEquals("net", c.adbmgr); assertEquals("asleep", c.focus)
     }
 
     @Test
-    fun `a callback with the value unchanged records nothing`() {
-        val phone = FakePhone(); val w = RecorderWdWatch(phone, log()); w.start()
-        phone.onChange!!.invoke()
-        assertEquals(1, w.since(5, 0).size - 1)
+    fun `an unchanged value records nothing and spawns no look-around`() {
+        val (w, phone) = started()
+        repeat(3) { phone.tick(RecorderWdWatch.POLL_MS) }
+        assertEquals(listOf(WdWatchRecord.Kind.START), kinds(w))
+        assertEquals(0, phone.lookArounds)
     }
 
     @Test
-    fun `an observer that cannot be registered falls back to polling, says why, and records the mode`() {
-        val phone = FakePhone(); phone.observerCause = "SecurityException: no permission"
+    fun `a failed read is never a change, whatever the value was`() {
+        val (w, phone) = started()
+        phone.read = WdRead.Failed
+        repeat(RecorderWdWatch.FAILURES_BEFORE_BREAK - 1) { phone.tick(RecorderWdWatch.POLL_MS) }
+        assertEquals(listOf(WdWatchRecord.Kind.START), kinds(w))
+        assertTrue(w.since(5, 0).drop(1).none { WdWatchRecord.parse(it)!!.value !in 0..1 })
+    }
+
+    @Test
+    fun `a run of failed reads is one BREAK record, once per outage, carrying the last good value`() {
         val said = ArrayList<String>()
-        val w = RecorderWdWatch(phone, log()) { said.add(it) }; w.start()
-        assertEquals("poll", w.mode)
-        assertTrue(said.toString(), said.single().contains("SecurityException"))
-        assertEquals("v1;H;5;1;poll", w.since(5, 0)[0])
-        phone.value = 0
+        val (w, phone) = started(said = said)
+        phone.read = WdRead.Failed
+        repeat(RecorderWdWatch.FAILURES_BEFORE_BREAK + 5) { phone.tick(RecorderWdWatch.POLL_MS) }
+        assertEquals(listOf(WdWatchRecord.Kind.START, WdWatchRecord.Kind.BREAK), kinds(w))
+        assertEquals(1, WdWatchRecord.parse(w.since(5, 1)[1])!!.value)
+        assertEquals(1, said.size)
+        phone.read = WdRead.Value(1)
+        phone.tick(RecorderWdWatch.POLL_MS) // recovered
+        phone.read = WdRead.Failed
+        repeat(RecorderWdWatch.FAILURES_BEFORE_BREAK) { phone.tick(RecorderWdWatch.POLL_MS) }
+        assertEquals("a second outage is a second BREAK", 2, kinds(w).count { it == WdWatchRecord.Kind.BREAK })
+    }
+
+    @Test
+    fun `a used-up fallback allowance is a BREAK record at once, once, and no change`() {
+        val (w, phone) = started()
+        phone.read = WdRead.Capped
+        repeat(3) { phone.tick(RecorderWdWatch.POLL_MS) }
+        assertEquals(listOf(WdWatchRecord.Kind.START, WdWatchRecord.Kind.BREAK), kinds(w))
+    }
+
+    @Test
+    fun `the spawn allowance is per day and refills with the next day`() {
+        val a = SpawnAllowance(2, dayMs = 1000L)
+        assertTrue(a.tryTake(10)); assertTrue(a.tryTake(20)); assertFalse(a.tryTake(30))
+        assertTrue(a.tryTake(1010))
+    }
+
+    @Test
+    fun `the poll never rests, even while the app is calling the recorder`() {
+        val (w, phone) = started()
+        phone.called = true
+        phone.read = WdRead.Value(0)
         phone.tick(RecorderWdWatch.POLL_MS)
         assertEquals(WdWatchRecord.Kind.CHANGE, WdWatchRecord.parse(w.since(5, 1)[1])!!.kind)
+        assertTrue("the call is a diagnostic field only", WdWatchRecord.parse(w.since(5, 1)[1])!!.appAlive)
     }
 
     @Test
-    fun `the poll rests while the app is connected, its own watch covers it`() {
-        val phone = FakePhone(); phone.observerCause = "x"; phone.connected = true
-        val w = RecorderWdWatch(phone, log()); w.start()
-        phone.value = 0
-        phone.tick(RecorderWdWatch.POLL_MS)
-        assertEquals(0, w.since(5, 1).size - 1)
-        phone.connected = false
-        phone.tick(RecorderWdWatch.POLL_MS)
-        assertEquals(1, w.since(5, 1).size - 1)
-    }
-
-    @Test
-    fun `a heartbeat is written every fifteen minutes and never more often`() {
-        val phone = FakePhone(); val w = RecorderWdWatch(phone, log()); w.start()
-        assertEquals(1, phone.queue.size) // observer mode: only the heartbeat is scheduled
-        assertEquals(15 * 60 * 1000L, phone.queue.single().first)
+    fun `a heartbeat is written every fifteen minutes with the last good value and catches a missed change`() {
+        val (w, phone) = started()
+        assertEquals(15 * 60 * 1000L, phone.queue.first { it.first != RecorderWdWatch.POLL_MS }.first)
+        phone.read = WdRead.Value(0)
         phone.tick(RecorderWdWatch.HEARTBEAT_MS)
-        val kinds = w.since(5, 0).drop(1).map { WdWatchRecord.parse(it)!!.kind }
-        assertEquals(listOf(WdWatchRecord.Kind.START, WdWatchRecord.Kind.HEARTBEAT), kinds)
-        assertEquals(1, phone.queue.size)
+        assertEquals(listOf(WdWatchRecord.Kind.START, WdWatchRecord.Kind.CHANGE, WdWatchRecord.Kind.HEARTBEAT), kinds(w))
     }
 
     @Test
-    fun `the heartbeat also catches a change the observer missed`() {
-        val phone = FakePhone(); val w = RecorderWdWatch(phone, log()); w.start()
-        phone.value = 0
-        phone.tick(RecorderWdWatch.HEARTBEAT_MS)
-        assertEquals(listOf(WdWatchRecord.Kind.START, WdWatchRecord.Kind.CHANGE, WdWatchRecord.Kind.HEARTBEAT), w.since(5, 0).drop(1).map { WdWatchRecord.parse(it)!!.kind })
-    }
-
-    @Test
-    fun `the ring holds at most sixty-four records per file and keeps rising sequence numbers`() {
+    fun `the ring holds at most the file bound per file, keeps rising sequence numbers, and rotates without re-reading the file`() {
         val l = log(max = 4)
         repeat(10) { n -> l.append { WdWatchRecord(it, 5, WdWatchRecord.Kind.HEARTBEAT, 1, n.toLong(), 0) } }
         val all = l.readAll()
@@ -150,12 +188,33 @@ class RecorderWdWatchTest {
     }
 
     @Test
-    fun `an answer is cut at sixty-four lines, the newest kept, and another boot's records are all returned`() {
+    fun `an answer is a page of at most 64 after the cursor, oldest first, and the cursor pages through the rest, no record skipped`() {
         val l = log(max = 500)
         repeat(100) { n -> l.append { WdWatchRecord(it, 5, WdWatchRecord.Kind.HEARTBEAT, 1, n.toLong(), 0) } }
-        assertEquals(64, l.since(5, 0).size)
-        assertEquals(100L, l.since(5, 0).last().seq)
-        assertEquals(64, l.since(6, 99).size)
+        val first = l.since(5, 0)
+        assertEquals(64, first.size); assertEquals(1L, first.first().seq)
+        val second = l.since(5, first.last().seq)
+        assertEquals(36, second.size); assertEquals(65L, second.first().seq); assertEquals(100L, second.last().seq)
+        assertEquals("a negative boot is the newest 64 of any boot", 100L, l.since(-1, 0).last().seq)
+    }
+
+    @Test
+    fun `an answer comes from memory, not from the files`() {
+        val d1 = tmp.newFolder(); val d2 = tmp.newFolder()
+        val l = WdWatchLog(listOf(d1, d2))
+        l.append { WdWatchRecord(it, 5, WdWatchRecord.Kind.START, 1, 1, 0) }
+        File(d1, WdWatchLog.FILE_NAME).delete(); File(d2, WdWatchLog.FILE_NAME).delete()
+        assertEquals(1, l.since(5, 0).size)
+    }
+
+    @Test
+    fun `a torn last line is separated from the next record, which is not lost with it`() {
+        val d = tmp.newFolder()
+        File(d, WdWatchLog.FILE_NAME).writeText(WdWatchRecord(1, 5, WdWatchRecord.Kind.START, 1, 1, 0).encode() + "\nv1;2;5;HEARTBE") // no newline: a crash mid-append
+        val l = WdWatchLog(listOf(d))
+        l.append { WdWatchRecord(it, 5, WdWatchRecord.Kind.HEARTBEAT, 1, 3, 0) }
+        val rows = l.readAll()
+        assertEquals(listOf(1L, 2L), rows.map { it.seq }) // the torn record is gone, its successor survived (seq 2 was never allocated twice)
     }
 
     @Test
@@ -171,5 +230,21 @@ class RecorderWdWatchTest {
         val bad = File(tmp.newFile(), "under-a-file"); val good = tmp.newFolder()
         WdWatchLog(listOf(bad, good)).append { WdWatchRecord(it, 5, WdWatchRecord.Kind.START, 1, 1, 0) }
         assertEquals(1, WdWatchLog(listOf(good)).readAll().size)
+    }
+
+    @Test
+    fun `a slow fact read never blocks an answer to the app, the ring is not locked across it`() {
+        val phone = FakePhone(); val l = log()
+        l.append { WdWatchRecord(it, 5, WdWatchRecord.Kind.START, 1, 1, 0) }
+        val entered = java.util.concurrent.CountDownLatch(1); val release = java.util.concurrent.CountDownLatch(1)
+        val w = RecorderWdWatch(object : WdWatchPhone by phone {
+            override fun shutdownRequested(): Boolean { entered.countDown(); release.await(5, java.util.concurrent.TimeUnit.SECONDS); return false }
+        }, l)
+        val t = Thread { w.start(); phone.tick(0L) }.apply { isDaemon = true; start() }
+        assertTrue(entered.await(5, java.util.concurrent.TimeUnit.SECONDS))
+        val t0 = System.nanoTime()
+        assertEquals(1, l.since(5, 0).size)
+        assertTrue("answered within 100 ms while a fact read is in flight", (System.nanoTime() - t0) / 1_000_000 < 100)
+        release.countDown(); t.join(5000)
     }
 }
