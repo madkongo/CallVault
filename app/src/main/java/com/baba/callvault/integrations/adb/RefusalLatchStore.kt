@@ -20,15 +20,16 @@ import com.baba.callvault.utils.DurablePrefs
 class RefusalLatchStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
-    data class Saved(val identityHash: String, val generation: Long, val boot: Int)
+    /** [linkSignature] is a hash of the link's addresses and routes when the refusal was seen: a link change while the process was dead shows as a different one. */
+    data class Saved(val identityHash: String, val generation: Long, val boot: Int, val linkSignature: String)
 
     fun load(): Saved? {
         val hash = prefs.getString(KEY_HASH, null) ?: return null
-        return Saved(hash, prefs.getLong(KEY_GENERATION, 0L), prefs.getInt(KEY_BOOT, -1))
+        return Saved(hash, prefs.getLong(KEY_GENERATION, 0L), prefs.getInt(KEY_BOOT, -1), prefs.getString(KEY_SIGNATURE, "").orEmpty())
     }
 
-    fun save(identityHash: String, generation: Long, boot: Int) {
-        prefs.edit().putString(KEY_HASH, identityHash).putLong(KEY_GENERATION, generation).putInt(KEY_BOOT, boot).commit()
+    fun save(identityHash: String, generation: Long, boot: Int, linkSignature: String) {
+        prefs.edit().putString(KEY_HASH, identityHash).putLong(KEY_GENERATION, generation).putInt(KEY_BOOT, boot).putString(KEY_SIGNATURE, linkSignature).commit()
     }
 
     fun clear() {
@@ -40,6 +41,15 @@ class RefusalLatchStore(context: Context) {
         private const val KEY_HASH = "identity_hash"
         private const val KEY_GENERATION = "generation"
         private const val KEY_BOOT = "boot"
+        private const val KEY_SIGNATURE = "link_signature"
+
+        /** A hash of the active network's addresses and routes ("" when unreadable): what a link change (a new IP, a roam to another router) alters. */
+        fun linkSignatureOf(context: Context): String = runCatching {
+            val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+            val lp = cm.getLinkProperties(cm.activeNetwork) ?: return@runCatching ""
+            val parts = lp.linkAddresses.map { it.address.hostAddress.orEmpty() } + lp.routes.map { it.toString() }
+            if (parts.isEmpty()) "" else hashOf(parts.sorted().joinToString("|"))
+        }.getOrDefault("")
 
         /** A short stable digest of the identity ("" for no identity), so the file holds no BSSID. */
         fun hashOf(identity: String?): String {

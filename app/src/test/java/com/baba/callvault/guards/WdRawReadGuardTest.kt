@@ -12,7 +12,7 @@ import org.junit.Test
 class WdRawReadGuardTest {
 
     object Scanner {
-        private val rawRead = Regex("""Settings\.Global\.get(?:Int|Long|Float|String)\s*\([^)]*"adb_wifi_enabled"""", RegexOption.DOT_MATCHES_ALL)
+        private val rawRead = Regex("""Settings\.Global\.get(?:Int|Long|Float|String)\s*\([^)]*(?:"adb_wifi_enabled"|AdbSettingsWriter\.WD\b|ADB_WIFI_ENABLED)""", RegexOption.DOT_MATCHES_ALL)
 
         fun scan(src: String): List<Hit> {
             val cl = GuardKit.clean(src)
@@ -39,5 +39,7 @@ class WdRawReadGuardTest {
         assertEquals(1, Scanner.scan(wrapped).size)
         assertEquals(0, Scanner.scan(other).size)
         assertEquals("an observer registration is not a read", 0, Scanner.scan(uri).size)
+        assertEquals(1, Scanner.scan("val a = Settings.Global.getInt(cr, AdbSettingsWriter.WD, 0)").size)
+        assertEquals(1, Scanner.scan("val a = android.provider.Settings.Global.getInt(cr, Settings.Global.ADB_WIFI_ENABLED)").size)
     }
 }

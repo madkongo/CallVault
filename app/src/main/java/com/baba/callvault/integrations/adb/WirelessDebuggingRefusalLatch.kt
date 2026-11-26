@@ -20,6 +20,8 @@ package com.baba.callvault.integrations.adb
 class WirelessDebuggingRefusalLatch(
     private val store: RefusalLatchStore? = null,
     private val bootCount: () -> Int = { -1 },
+    /** The link's signature now (see [RefusalLatchStore.linkSignatureOf]). */
+    private val linkSignature: () -> String = { "" },
 ) {
     private var latched = false
     private var identity: String? = null
@@ -28,6 +30,7 @@ class WirelessDebuggingRefusalLatch(
     /** Set by a restore: the refusal stands for the network with this hash, but the link generation of the dead process means nothing now. */
     private var restoredHash: String? = null
     private var restoredPending = false
+    private var restoredSignature = ""
 
     init {
         val saved = store?.load()
@@ -36,6 +39,7 @@ class WirelessDebuggingRefusalLatch(
         if (saved != null && boot >= 0 && saved.boot == boot) {
             latched = true
             restoredHash = saved.identityHash
+            restoredSignature = saved.linkSignature
             restoredPending = true
         } else if (saved != null) {
             store?.clear()
@@ -52,7 +56,7 @@ class WirelessDebuggingRefusalLatch(
         this.generation = linkGeneration
         restoredPending = false
         restoredHash = null
-        store?.save(RefusalLatchStore.hashOf(identity), linkGeneration, bootCount())
+        store?.save(RefusalLatchStore.hashOf(identity), linkGeneration, bootCount(), linkSignature())
     }
 
     /** True while the refusal still stands on the network it was seen on. */
@@ -61,7 +65,8 @@ class WirelessDebuggingRefusalLatch(
         if (!latched) return false
         if (restoredPending) {
             // First look after a process death: the same network keeps the refusal, and from here its link generation counts as before.
-            if (RefusalLatchStore.hashOf(identity) != restoredHash) {
+            // Another network, or the same one whose link changed while the process was dead (a new IP, a roam): the refusal does not carry over.
+            if (RefusalLatchStore.hashOf(identity) != restoredHash || linkSignature() != restoredSignature) {
                 clearLocked()
                 return false
             }
@@ -69,7 +74,7 @@ class WirelessDebuggingRefusalLatch(
             this.generation = linkGeneration
             restoredPending = false
             restoredHash = null
-            store?.save(RefusalLatchStore.hashOf(identity), linkGeneration, bootCount())
+            store?.save(RefusalLatchStore.hashOf(identity), linkGeneration, bootCount(), linkSignature())
             return true
         }
         return this.identity == identity && this.generation == linkGeneration
@@ -86,6 +91,7 @@ class WirelessDebuggingRefusalLatch(
             shared = WirelessDebuggingRefusalLatch(
                 RefusalLatchStore(app),
                 { runCatching { android.provider.Settings.Global.getInt(app.contentResolver, "boot_count", -1) }.getOrDefault(-1) },
+                { RefusalLatchStore.linkSignatureOf(app) },
             )
         }
     }

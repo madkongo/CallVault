@@ -33,7 +33,9 @@ class RefusalLatchStoreTest {
         app.getSharedPreferences("cv_wd_refusal_latch", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    private fun latch() = WirelessDebuggingRefusalLatch(RefusalLatchStore(app)) { boot }
+    private var link = "link-a"
+
+    private fun latch() = WirelessDebuggingRefusalLatch(RefusalLatchStore(app), { boot }, { link })
 
     @Test
     fun `a refusal is still there after the process died, on the same network`() {
@@ -58,6 +60,22 @@ class RefusalLatchStoreTest {
         assertFalse(restarted.blocks("net2|cc:dd", 0))
         assertFalse(restarted.isLatched)
         assertNull(RefusalLatchStore(app).load())
+    }
+
+    @Test
+    fun `a link change while the process was dead drops the refusal`() {
+        latch().onRefused("net1|aa:bb", 3)
+        link = "link-b" // a new IP or a roam while nothing was watching
+        val restarted = latch()
+        assertFalse(restarted.blocks("net1|aa:bb", 0))
+        assertFalse(restarted.isLatched)
+        assertNull(RefusalLatchStore(app).load())
+    }
+
+    @Test
+    fun `the same link after the restart keeps it`() {
+        latch().onRefused("net1|aa:bb", 3)
+        assertTrue(latch().blocks("net1|aa:bb", 0))
     }
 
     @Test
