@@ -60,6 +60,7 @@ class UnMergeCarriesUserDataTest : MergeHarness() {
         val first = tdb.noteDao().note(partA)!!.text
         assertTrue(first, "part A's own note" in first)
         assertTrue(first, "my note on the merged call" in first)
+        assertTrue("under the localized heading", first.contains(context.getString(com.baba.callvault.R.string.merge_note_heading)))
         assertFalse("not on the second part", "my note on the merged call" in (tdb.noteDao().note(partB)?.text ?: ""))
     }
 

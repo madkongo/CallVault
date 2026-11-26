@@ -30,6 +30,16 @@ class UserSidecarFormatTest {
     )
 
     @Test
+    fun `a block with no content key reads back with none, not with the text null`() {
+        val withoutKey = UserBlock(null, true, listOf("a"), 1, 5L, mergedFrom = listOf(MergedFrom("x.ogg", null, 0, 1_000)))
+
+        val read = UserBlockFormat.read(UserBlockFormat.write(null, withoutKey)) as UserRead.Present
+
+        assertEquals(withoutKey, read.block)
+        assertNull(read.block.contentKey)
+    }
+
+    @Test
     fun `a v1 callvault block parses as no information, never as unstarred`() {
         val v1 = """{"timestamp_unix_ms":1,"callvault":{"version":1,"near_channel":"A"}}"""
 
