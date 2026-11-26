@@ -83,7 +83,7 @@ class PhoneStateReceiver : BroadcastReceiver() {
             when (val verdict = BroadcastEpisodes.process.onBroadcast(stateInt, number, SystemClock.elapsedRealtime())) {
                 is BroadcastEpisodes.Verdict.Attach -> {
                     CallEndLog.record(context, "number: broadcast proven for this call ($state)")
-                    CallSessionManager.getInstance(context).handlePhoneState(state, verdict.number)
+                    CallSessionManager.getInstance(context).handlePhoneState(state, verdict.number, numberProven = true)
                 }
                 is BroadcastEpisodes.Verdict.Ignore -> verdict.failedCheck?.let {
                     CallEndLog.record(context, "number: broadcast not proven for this call ($it)")

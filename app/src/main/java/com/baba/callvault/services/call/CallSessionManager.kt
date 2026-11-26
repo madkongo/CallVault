@@ -142,6 +142,15 @@ class CallSessionManager private constructor(context: Context) {
          */
         var numberEvidence: NumberEvidence? = null
 
+        /** The RECORD intent was sent (auto-record); a standby, even one the user later recorded from, is not. */
+        var wasAutoRecorded: Boolean = false
+
+        /** A number proven for this call after the start intent (#265, H4); the locked metadata keeps its blank number. */
+        var lateNumber: String? = null
+
+        /** The rule that would have skipped this auto-recorded call, from [lateNumber]; carried by the STOP intent. */
+        var lateRuleSkip: String? = null
+
         /**
          * Indicates whether we are currently in an active call session (i.e., we've seen a non-IDLE state and haven't reset yet).
          * This also means that the [currentMetadata] field is locked until [clear] is called.
@@ -158,6 +167,9 @@ class CallSessionManager private constructor(context: Context) {
             wasRecordingServiceStartIntentSend = false
             wasDeliberatelySkipped = false
             numberEvidence = null
+            wasAutoRecorded = false
+            lateNumber = null
+            lateRuleSkip = null
             // We clear the temporary cache to prevent any stale data from being used in future sessions
             temporaryCache.clear()
         }
@@ -235,8 +247,12 @@ class CallSessionManager private constructor(context: Context) {
      * @param stateString The telephony state string (e.g., [TelephonyManager.EXTRA_STATE_RINGING]).
      * @param phoneNumber The phone number associated with the state change. Could be null, blank, or an OEM anonymous string.
      */
+    /**
+     * @param numberProven the number came from a broadcast proven to belong to the call the post-boot listener follows
+     *   ([BroadcastEpisodes]); only such a number may be attached after the start intent (#265, H3/H4).
+     */
     @Synchronized
-    fun handlePhoneState(stateString: String, phoneNumber: String?) {
+    fun handlePhoneState(stateString: String, phoneNumber: String?, numberProven: Boolean = false) {
         val receivedCallState = when (stateString) {
             TelephonyManager.EXTRA_STATE_RINGING  -> TelephonyManager.CALL_STATE_RINGING
             TelephonyManager.EXTRA_STATE_OFFHOOK  -> TelephonyManager.CALL_STATE_OFFHOOK
@@ -284,7 +300,10 @@ class CallSessionManager private constructor(context: Context) {
             // Only trigger stop logic if we were previously in an active session. Prevents redundant stop commands on possible repeated IDLE broadcasts.
             if (session.isSessionActive) {
                 AppLogger.d(TAG, "Phone state is now idle (call ended). Sending stop INTENT for ${session.currentMetadata?.direction} call to RecordingForegroundService.")
-                sendServiceCommand(RecordingForegroundService.ACTION_STOP_RECORDING)
+                // A snapshot of the late number and rule skip rides with the stop (H4); nothing reads the session later.
+                val lateNumber = session.lateNumber
+                val lateRuleSkip = session.lateRuleSkip
+                sendServiceCommand(RecordingForegroundService.ACTION_STOP_RECORDING) { LateRuleSkip.putStopExtras(it, lateNumber, lateRuleSkip) }
                 if (session.wasDeliberatelySkipped) noteSkippedCallSeen()
                 session.clear()
             }
@@ -341,14 +360,14 @@ class CallSessionManager private constructor(context: Context) {
         // Canceling the previous job for the verification window logic
         sessionJob?.cancel()
         sessionJob = managerScope.launch {
-            processSessionUpdate(receivedCallState, phoneNumber)
+            processSessionUpdate(receivedCallState, phoneNumber, numberProven)
         }
     }
 
     /**
      * Processes the session update logic for RINGING and OFFHOOK states, including metadata parsing, session locking, and handling the verification window for anonymous numbers.
      */
-    private suspend fun processSessionUpdate(state: Int, phoneNumber: String?) {
+    private suspend fun processSessionUpdate(state: Int, phoneNumber: String?, numberProven: Boolean = false) {
         // 1. Parse the metadata we received by the OS broadcast.
         // A call redirection app (e.g. Google Voice) makes the system report a proxy number for an outgoing call; the
         // number the user dialled came earlier with NEW_OUTGOING_CALL. See [RedirectedCall].
@@ -360,6 +379,12 @@ class CallSessionManager private constructor(context: Context) {
         // #265: a missing extra is not a withheld number. The listener of the post-boot window and a phone without the
         // call-log permission never deliver one, and that call was judged as withheld.
         val evidence = NumberEvidence.of(phoneNumber, rawNumber, hasCallLogPermission())
+
+        // After the start intent the call's details are locked (H4): a proven number is kept apart, for the rules.
+        if (session.wasRecordingServiceStartIntentSend) {
+            if (numberProven && evidence is NumberEvidence.Known) noteLateNumber(evidence)
+            return
+        }
 
         // 2. Previous metadata Restoration Logic (survive process death)
         // If the event is OFFHOOK, and we do not have any metadata in the session yet, it might be because the OS killed our process in the RINGING state,
@@ -413,6 +438,34 @@ class CallSessionManager private constructor(context: Context) {
         }
     }
 
+    /**
+     * #265 / H4: a number proven for this call after its start intent. It never rewrites the locked metadata; it is kept
+     * in [CallSessionState.lateNumber], and when a rule would have skipped this auto-recorded call, the rule goes to
+     * [CallSessionState.lateRuleSkip] for the STOP intent. Runs in the session job, so IDLE cancels it: a number that
+     * comes too late for this call never acts.
+     */
+    private suspend fun noteLateNumber(evidence: NumberEvidence.Known) {
+        val base = session.currentMetadata ?: return
+        // The same number again (the ring's broadcast, then the answer's) is the same proof: nothing new.
+        if (session.lateNumber == evidence.number || base.rawPhoneNumber == evidence.number) return
+        if (!base.rawPhoneNumber.isNullOrBlank() || session.lateNumber != null) {
+            CallEndLog.record(appContext, "number: proven after the start, but the call already has one; ignored")
+            return
+        }
+        val lateMetadata = RecordingMetadata.enrichMetadata(
+            appContext, base.copy(rawPhoneNumber = evidence.number, standardizedNumber = null, isCrossCountry = false, isEnriched = false),
+        )
+        val late = withContext(Dispatchers.Default) { shouldAutoRecord(lateMetadata, evidence) }
+        withContext(Dispatchers.Main) {
+            if (session.currentMetadata != base) return@withContext
+            session.lateNumber = evidence.number
+            CallEndLog.record(appContext, "number: proven after the start; kept apart from the call's details")
+            val skip = LateRuleSkip.ruleSkip(session.wasAutoRecorded, late) ?: return@withContext
+            session.lateRuleSkip = skip
+            CallEndLog.record(appContext, LateRuleSkip.waitingLine(skip))
+        }
+    }
+
     /** Keeps the most informative number evidence of this call; never changed after the start intent (like the metadata). */
     private fun noteEvidence(evidence: NumberEvidence) {
         if (session.wasRecordingServiceStartIntentSend) return
@@ -463,6 +516,7 @@ class CallSessionManager private constructor(context: Context) {
                 AppLogger.i(TAG, "Phone-call recording is off — ignoring this ${sessionMetadata.direction} call entirely.")
 
             RecordingPolicy.CarrierAction.RECORD -> {
+                session.wasAutoRecorded = true
                 reportGapIfPrerequisiteMissing(sessionMetadata)
                 if (sessionMetadata.direction == RecordingDirection.OUTGOING && preferences.isRecordFromAnswerEnabled()) {
                     // Standby warms the daemon at the dial, exactly as it does for a call that is
@@ -558,8 +612,8 @@ class CallSessionManager private constructor(context: Context) {
         }
     }
 
-    private fun sendServiceCommand(action: String, metadata: RecordingMetadata? = null) =
-        RecordingServiceCommander(appContext).send(action, metadata)
+    private fun sendServiceCommand(action: String, metadata: RecordingMetadata? = null, extras: (Intent) -> Unit = {}) =
+        RecordingServiceCommander(appContext).send(action, metadata, extras)
 
     /**
      * Determines whether the current call session should be automatically recorded based on user preferences.
