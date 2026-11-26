@@ -36,15 +36,26 @@ object FinishLine {
 
     private val pattern = Regex("""^finish: id=(\d+) state=(FINALISED|UNFINALISED|FAILED) mux=(ok|threw|none) eos=(ok|no|none)\s*$""")
 
-    /** The last finish line in [text]; null when there is none or it does not parse (read as an older recorder). */
-    fun parse(text: String?): Reading? = all(text).lastOrNull()
+    /**
+     * The recorder marks a PREVIOUS capture's line (still answered while it finishes) with this prefix (round 3, N1): only a read
+     * for that capture's own id sees it; the current capture's line is the only unmarked one.
+     */
+    const val PREVIOUS_PREFIX = "prev "
 
-    /** The last finish line of capture [id] in [text] (a recorder answers with the previous capture's line too while it finishes). */
-    fun parse(text: String?, id: Long): Reading? = all(text).lastOrNull { it.id == id }
+    /** The current capture's finish line in [text]; null when there is none or it does not parse (read as an older recorder). */
+    fun parse(text: String?): Reading? = all(text, withPrevious = false).lastOrNull()
 
-    private fun all(text: String?): List<Reading> {
+    /** The finish line of capture [id] in [text], the current capture's or a previous one's. */
+    fun parse(text: String?, id: Long): Reading? = all(text, withPrevious = true).lastOrNull { it.id == id }
+
+    /** A previous capture's line, as the recorder answers it beside the current one. */
+    fun previous(line: String): String = if (line.isEmpty()) "" else PREVIOUS_PREFIX + line
+
+    private fun all(text: String?, withPrevious: Boolean): List<Reading> {
         if (text.isNullOrBlank()) return emptyList()
-        return text.lineSequence().map { it.trim() }.filter { it.startsWith(PREFIX) }.mapNotNull { pattern.find(it) }.mapNotNull { m ->
+        return text.lineSequence().map { it.trim() }
+            .mapNotNull { l -> when { l.startsWith(PREFIX) -> l; withPrevious && l.startsWith(PREVIOUS_PREFIX + PREFIX) -> l.removePrefix(PREVIOUS_PREFIX); else -> null } }
+            .mapNotNull { pattern.find(it) }.mapNotNull { m ->
             val id = m.groupValues[1].toLongOrNull() ?: return@mapNotNull null
             Reading(id, State.valueOf(m.groupValues[2]), flag(m.groupValues[3]), flag(m.groupValues[4]))
         }.toList()

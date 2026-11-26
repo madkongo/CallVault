@@ -44,7 +44,7 @@ internal class CaptureDiagnosticsSlot(
     @Volatile private var previousLine: String = ""
 
     val value: String
-        get() = listOf(current(), previousFinishLine()).filter { it.isNotEmpty() }.joinToString("\n")
+        get() = listOf(current(), com.baba.callvault.server.encoder.FinishLine.previous(previousFinishLine())).filter { it.isNotEmpty() }.joinToString("\n")
 
     private fun previousFinishLine(): String {
         val p = previous ?: return previousLine
