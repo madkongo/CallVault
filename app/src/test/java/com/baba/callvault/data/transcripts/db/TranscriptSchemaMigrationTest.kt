@@ -97,7 +97,8 @@ class TranscriptSchemaMigrationTest {
                 TranscriptDatabase.MIGRATION_5_6_SQL +
                 TranscriptDatabase.MIGRATION_6_7_SQL +
                 TranscriptDatabase.MIGRATION_7_8_SQL +
-                TranscriptDatabase.MIGRATION_8_9_SQL
+                TranscriptDatabase.MIGRATION_8_9_SQL +
+                TranscriptDatabase.MIGRATION_9_10_SQL
             ).map(::sqlIn)
         val original = tablesAt(version = 1)
 
@@ -186,6 +187,13 @@ class TranscriptSchemaMigrationTest {
         )
     }
 
+    @Test
+    fun `the user-data ledger migration creates exactly the table Room expects at v10`() {
+        val statements = TranscriptDatabase.MIGRATION_9_10_SQL.map(::sqlIn)
+
+        assertTrue(createSqlFor(version = 10, table = "recording_user_sync") in statements)
+    }
+
     /** Room's own content-sync triggers for an external-content FTS [table] at [version]. */
     private fun triggersFor(version: Int, table: String): List<String> {
         val entities = schema(version).getJSONObject("database").getJSONArray("entities")
@@ -224,7 +232,7 @@ class TranscriptSchemaMigrationTest {
     private fun sqlIn(sql: String): String = sql.replace(Regex("\\s+"), " ").trim()
 
     private companion object {
-        const val LATEST_VERSION = 9
+        const val LATEST_VERSION = 10
         const val SCHEMA_DIR = "schemas/com.baba.callvault.data.transcripts.db.TranscriptDatabase"
     }
 }

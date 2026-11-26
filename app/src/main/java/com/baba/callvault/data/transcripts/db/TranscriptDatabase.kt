@@ -48,9 +48,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RecordingTagEntry::class,
         RecordingFavouriteEntry::class,
         RecordingFlagEntry::class,
-        RecordingLabelEntry::class
+        RecordingLabelEntry::class,
+        RecordingUserSyncEntry::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 @TypeConverters(TranscriptStateConverter::class)
@@ -73,6 +74,8 @@ abstract class TranscriptDatabase : RoomDatabase() {
     abstract fun labelDao(): RecordingLabelDao
 
     abstract fun rekeyDao(): RecordingRekeyDao
+
+    abstract fun userSyncDao(): RecordingUserSyncDao
 
     companion object {
 
@@ -295,13 +298,32 @@ abstract class TranscriptDatabase : RoomDatabase() {
         }
 
         /**
+         * v9 → v10: the user-data ledger (BabApps #431). Additive: no existing row is touched. The backfill that fills
+         * it (UserSidecarBackfill) runs after the upgrade, from the stars and tags already in this database.
+         */
+        internal val MIGRATION_9_10_SQL = listOf(
+            "CREATE TABLE IF NOT EXISTS `recording_user_sync` (" +
+                "`displayName` TEXT NOT NULL, " +
+                "`contentKey` TEXT, " +
+                "`rev` INTEGER NOT NULL, " +
+                "`sidecarRev` INTEGER NOT NULL, " +
+                "`lastError` TEXT, " +
+                "`updatedMs` INTEGER NOT NULL, " +
+                "PRIMARY KEY(`displayName`))"
+        )
+
+        private val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_9_10_SQL.forEach(db::execSQL)
+        }
+
+        /**
          * Every migration, in one place, used by both [get] and the migration test.
          *
          * One list rather than two so a migration that is written but never registered cannot
          * happen — that mistake would look exactly like a correct build until an upgrading user
          * opened the app, and this database has no destructive fallback to catch them.
          */
-        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
+        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10)
 
         @Volatile
         private var INSTANCE: TranscriptDatabase? = null

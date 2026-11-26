@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -50,4 +51,10 @@ data class RecordingEntry(
     val durationSeconds: Long? = null,
     /** [FileFingerprint.encode] of the device copy, or null until it has been read (C100). */
     val fingerprint: String? = null,
+    /**
+     * The Drive copy still carries the recording's OLD name because it could not be renamed with the device copy (N2-003,
+     * BabApps #431). The row keeps tracking that copy so it stays starred and is not forgotten; the next Drive sync
+     * uploads the new name and removes the stale copy once the upload is proven.
+     */
+    @ColumnInfo(defaultValue = "0") val driveNameStale: Boolean = false,
 )

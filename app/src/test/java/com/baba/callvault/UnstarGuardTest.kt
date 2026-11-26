@@ -28,6 +28,7 @@ class UnstarGuardTest {
         "data/merge/MergeMetadata.kt" to "dissolving a merge removes the merge output's star, not a user unstar",
         "data/transcripts/TranscriptCascade.kt" to "the recording itself was deleted, so its star goes with it",
         "services/recording/aftercall/AfterCallEngagement.kt" to "read only (isFavourite)",
+        "data/transcripts/db/RecordingUserSyncEntry.kt" to "the sidecar ledger's backfill reads the star table to seed its rows (INSERT ... SELECT, never a delete)",
     )
 
     private val reach = Regex("""favouriteDao\s*\(|RecordingFavouriteDao|recording_favourites|FavouriteRepository\s*\.\s*(remove|toggle)\b|FavouriteRepository\s*::\s*(remove|toggle)|\bwith\s*\(\s*FavouriteRepository""")
