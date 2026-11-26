@@ -8,85 +8,163 @@
 
 package com.baba.callvault.server
 
-import java.security.MessageDigest
+import com.baba.callvault.integrations.adb.OwnAdbTraffic
+import java.io.BufferedReader
+import java.io.InputStream
 import java.util.Calendar
 
 /**
  * The recorder's probes around a change of Wireless debugging (BabApps #434, G04-A). It runs as the shell user, so it can read what the app
- * cannot: the access point, the system log, the other shell-uid processes and the focused window. It answers one short line of verdicts
- * ([collect]); the app turns it into evidence and attributes the change. Fixed commands, absolute paths, no caller-supplied text on a
- * command line (the one number, a timestamp, is formatted here from a long).
+ * cannot: the system log, the other shell-uid processes and the focused window. It answers one short line of verdicts ([collect]); the app turns it
+ * into evidence and attributes the change. Fixed commands, absolute paths, no `sh -c`; the one number on a command line is a timestamp formatted
+ * here from a long.
  *
- * 📐 The formats parsed here are assumed from AOSP and toybox, NOT measured on a phone: BabApps #434 step D1 measures the exact strings on
- * the OnePlus 9 Pro. Until then a probe that finds nothing it recognises says `na` or "none", and the app never takes that for a "no" without
- * a probe that did answer: a verdict missing evidence is UNKNOWN and is asked about, never acted on.
+ * Formats are MEASURED on the OnePlus 9 Pro (OxygenOS, 2026-11-26, BabApps #434 step D1; captures in the review archive) except where a comment says
+ * "unmeasured". A probe that finds nothing it recognises says "none" only when its read worked, and "na" when it did not: the app never takes "na" for "no".
  */
 object WdEvidenceProbe {
     private const val WINDOW_MS = 15_000L
     private const val READ_CAP_MS = 1_500L
     private const val TOTAL_CAP_MS = 3_000L
-    private const val SH = "/system/bin/sh"
 
-    /** The one-line answer for a change at [atEpochMs]. Bounded as a whole; a read that does not answer is `na`. */
+    /** [BoundedProcess] gives a killed process up to two 500 ms graces; a read is only started when its cap plus that still fits the total. */
+    private const val GRACE_RESERVE_MS = 1_000L
+    private const val MAX_CHARS = 400_000
+    private const val WIRE = "v2"
+
+    /** The one-line answer for a change at [atEpochMs]. The whole call, graces included, stays inside [TOTAL_CAP_MS]. */
     fun collect(atEpochMs: Long, ownPackage: String, nowMs: Long = System.currentTimeMillis()): String {
         val deadline = System.nanoTime() + TOTAL_CAP_MS * 1_000_000L
-        fun read(command: Array<String>): String? {
-            val left = (deadline - System.nanoTime()) / 1_000_000L
-            if (left <= 0) return null
-            return runCatching { BoundedProcess.run(command, minOf(READ_CAP_MS, left)) { it.bufferedReader().readText().take(MAX_CHARS) } }
-                .getOrNull()?.takeIf { !it.timedOut }?.value
+        fun <T> read(command: Array<String>, parse: (InputStream) -> T): T? {
+            val cap = minOf(READ_CAP_MS, (deadline - System.nanoTime()) / 1_000_000L - GRACE_RESERVE_MS)
+            if (cap <= 0) return null
+            return runCatching { BoundedProcess.run(command, cap, parse) }.getOrNull()?.takeIf { !it.timedOut }?.value
         }
-        val wifi = read(arrayOf("/system/bin/cmd", "wifi", "status"))
-        val log = read(arrayOf("/system/bin/logcat", "-b", "system", "-d", "-T", epochArg(atEpochMs - WINDOW_MS), "-s", "AdbDebuggingManager:*", "adbd:*"))
-        val ps = read(arrayOf("/system/bin/ps", "-A", "-o", "USER,PID,STIME,ARGS"))
-        val window = read(arrayOf(SH, "-c", "/system/bin/dumpsys window | grep -E 'mCurrentFocus'"))
-        val bssid = wifi?.let { bssidHash(it) }
+        // adbd logs to the MAIN buffer only; AdbDebuggingManager to the system buffer. Filtered by tag, then by time here.
+        val log = read(arrayOf("/system/bin/logcat", "-b", "main", "-b", "system", "-d", "-T", epochArg(atEpochMs - WINDOW_MS), "-s", "AdbDebuggingManager:*", "adbd:*")) { readLines(it) }
+            ?.let { inWindow(it, atEpochMs, nowMs) }
+        val ps = read(arrayOf("/system/bin/ps", "-A", "-o", "USER,PID,STIME,ARGS")) { it.bufferedReader().readText().take(MAX_CHARS) }
+        val window = read(arrayOf("/system/bin/dumpsys", "window")) { readFocusLines(it) }
         return listOf(
-            "v1",
-            "bssid=${bssid ?: "na"}",
-            "adbmgr=${log?.let { if (networkChangeLogged(it)) "net" else "none" } ?: "na"}",
-            "tls=${log?.let { if (foreignTlsConnect(it)) "foreign" else "none" } ?: "na"}",
-            "proc=${ps?.let { rows -> foreignShellProcessStarted(rows, atEpochMs, ownPackage, nowMs)?.let { if (it) "foreign" else "none" } } ?: "na"}",
-            "shizuku=${ps?.let { rows -> shizukuServerStarted(rows, atEpochMs, nowMs)?.let { if (it) "changed" else "none" } } ?: "na"}",
+            WIRE,
+            "adbmgr=${log?.let { if (networkChangeLogged(it.map { l -> l.second })) "net" else "none" } ?: "na"}",
+            "conn=${log?.let { encodeEvents(tlsConnects(it)) } ?: "na"}",
+            "cmd=${log?.let { encodeEvents(wifiCommands(it)) } ?: "na"}",
+            "proc=${ps?.let { foreignShellProcessStarted(it, atEpochMs, ownPackage)?.let { v -> if (v) "foreign" else "none" } } ?: "na"}",
+            "shizuku=${ps?.let { shizukuServerStarted(it, atEpochMs)?.let { v -> if (v) "changed" else "none" } } ?: "na"}",
             "focus=${window?.let { focusOf(it) } ?: "na"}",
         ).joinToString(";")
     }
 
-    private const val MAX_CHARS = 200_000
-
-    /** logcat accepts `-T <seconds>.<millis>` since the epoch. Only digits and a dot ever reach the command line. */
+    /** logcat accepts `-T <seconds>.<millis>` since the epoch (📐 unmeasured: the OP9 captures were read whole). Only digits and a dot reach the command line. */
     internal fun epochArg(epochMs: Long): String {
         val ms = maxOf(0L, epochMs)
         return "${ms / 1000}.${(ms % 1000).toString().padStart(3, '0')}"
     }
 
-    private val BSSID = Regex("""BSSID:\s*((?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2})""")
+    // ---- bounded readers: stop at what is needed, filter in code ----
 
-    /** A short hash of the access point from `cmd wifi status`, or null (not connected, or hidden as 02:00:00:00:00:00). Never the BSSID itself. */
-    internal fun bssidHash(status: String): String? {
-        val bssid = BSSID.find(status)?.groupValues?.get(1)?.lowercase() ?: return null
-        if (bssid == "02:00:00:00:00:00") return null
-        return MessageDigest.getInstance("SHA-256").digest(bssid.toByteArray()).take(6).joinToString("") { "%02x".format(it) }
+    /** The log lines, up to [MAX_CHARS] of them: the read stops there and the caller destroys the process. */
+    private fun readLines(stream: InputStream): List<String> {
+        val out = ArrayList<String>()
+        var chars = 0
+        val r: BufferedReader = stream.bufferedReader()
+        while (chars < MAX_CHARS) {
+            val line = r.readLine() ?: break
+            chars += line.length + 1
+            if (line.contains("adbd") || line.contains("AdbDebuggingManager")) out += line
+        }
+        return out
     }
 
-    private val NETWORK_CHANGE = Regex(
-        """(?i)(network|wi-?fi|bssid|\bap\b).{0,80}(chang|disconnect|lost|disabl)|(disabl|stopp).{0,80}(wi-?fi|network|adbwifi)""",
-    )
+    /** `dumpsys window` is long; only three lines matter, and the read ends as soon as all three are seen (or after [MAX_CHARS]). */
+    private fun readFocusLines(stream: InputStream): String {
+        val keep = ArrayList<String>()
+        var chars = 0
+        var sawFocus = false; var sawAwake = false; var sawKeyguard = false
+        val r = stream.bufferedReader()
+        while (chars < MAX_CHARS * 4 && !(sawFocus && sawAwake && sawKeyguard)) {
+            val line = r.readLine() ?: break
+            chars += line.length + 1
+            if (!sawFocus && line.contains("mCurrentFocus=")) { sawFocus = true; keep += line }
+            if (!sawAwake && line.contains("mAwake=")) { sawAwake = true; keep += line }
+            if (!sawKeyguard && line.contains("isKeyguardShowing=")) { sawKeyguard = true; keep += line }
+        }
+        return keep.joinToString("\n")
+    }
 
-    /** The system's own AdbDebuggingManager logged that the network changed or that it is disabling wireless debugging for that. */
-    internal fun networkChangeLogged(log: String): Boolean =
-        log.lineSequence().any { it.contains("AdbDebuggingManager") && NETWORK_CHANGE.containsMatchIn(it) }
+    // ---- log lines with their time ----
 
-    private val TLS_CONNECT = Regex("""(?i)(tls|wireless|wifi).{0,80}(connect|authenticat|accept)""")
+    private val STAMP = Regex("""^(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\.(\d{3})""")
+
+    /** The epoch of a threadtime line (`MM-DD HH:MM:SS.mmm ...`, no year): the year nearest [aroundMs]. Null when it has no stamp. */
+    internal fun lineEpoch(line: String, aroundMs: Long): Long? {
+        val m = STAMP.find(line) ?: return null
+        val (mo, d, h, mi, s, ms) = m.destructured
+        val cal = Calendar.getInstance().apply { timeInMillis = aroundMs }
+        val year = cal.get(Calendar.YEAR)
+        fun at(y: Int) = Calendar.getInstance().apply { clear(); set(y, mo.toInt() - 1, d.toInt(), h.toInt(), mi.toInt(), s.toInt()); set(Calendar.MILLISECOND, ms.toInt()) }.timeInMillis
+        return listOf(at(year - 1), at(year), at(year + 1)).minByOrNull { kotlin.math.abs(it - aroundMs) }
+    }
+
+    /** The lines within [WINDOW_MS] of [atEpochMs], each with its epoch; a line with no readable time is dropped. */
+    internal fun inWindow(lines: List<String>, atEpochMs: Long, nowMs: Long): List<Pair<Long, String>> =
+        lines.mapNotNull { l -> lineEpoch(l, atEpochMs)?.let { it to l } }.filter { kotlin.math.abs(it.first - atEpochMs) <= WINDOW_MS }
+
+    // ---- the system log (MEASURED strings) ----
 
     /**
-     * An ADB TLS connect in the window. The recorder is alive while it is asked, and the app opens its own connection only to launch one, so a
-     * connect seen now is another tool's (Shizuku, a PC). 📐 Unmeasured; see D1.
+     * The only measured network-change line: `I AdbDebuggingManager: Network disconnected. Disabling adbwifi.` (Wi-Fi dropped with Wireless debugging on).
+     * `Detected wifi network change` is AOSP's own wording and 📐 unmeasured. A key message ("Received WIFI TLS disconnect key message: <key>", measured when
+     * the switch is turned off with a TLS client connected) is NOT a network change, and neither is a bare "Read failed with count -1".
      */
-    internal fun foreignTlsConnect(log: String): Boolean =
-        log.lineSequence().any { (it.contains("adbd") || it.contains("AdbDebuggingManager")) && TLS_CONNECT.containsMatchIn(it) }
+    private val NETWORK_CHANGE = Regex("""AdbDebuggingManager\s*:\s*(?:Network disconnected\. Disabling adbwifi|Detected wifi network change)""")
 
-    private val SHELL_TOOLS = setOf("ps", "sh", "logcat", "cmd", "dumpsys", "settings", "grep", "sed", "head", "tail", "toybox", "toolbox", "awk")
+    internal fun networkChangeLogged(lines: List<String>): Boolean =
+        lines.any { !it.contains("key message") && NETWORK_CHANGE.containsMatchIn(it) }
+
+    private val KEY_CONNECTED = Regex("""AdbDebuggingManager\s*:\s*Received WIFI TLS connected key message:\s*(\S+)""")
+    private val SECURE_CONNECT = Regex("""adbd\s*:\s*adbd_wifi_secure_connect: connected host-""")
+    private val NEW_TLS = Regex("""adbd\s*:\s*New TLS connection \[fd=""")
+
+    /**
+     * A TLS client connecting, as (hash of its key word or "-" when the line has none, epoch seconds). Measured forms: the system's connected key message,
+     * and adbd's `adbd_wifi_secure_connect: connected host-N` and `New TLS connection [fd=N]`. "Starting/Stopping TLS service", "ADB wifi device
+     * disconnected", "Initializing adbwifi TlsConnection", the _adb-tls-connect._tcp registrations and the disconnect key message are NOT connects.
+     */
+    internal fun tlsConnects(lines: List<Pair<Long, String>>): List<Pair<String, Long>> = lines.mapNotNull { (at, l) ->
+        when {
+            KEY_CONNECTED.containsMatchIn(l) -> OwnAdbTraffic.hashOf(KEY_CONNECTED.find(l)!!.groupValues[1]) to at / 1000
+            SECURE_CONNECT.containsMatchIn(l) || NEW_TLS.containsMatchIn(l) -> "-" to at / 1000
+            else -> null
+        }
+    }
+
+    private val SERVICE_REQUESTED = Regex("""adbd\s*:\s*adbd service requested '(.*)'""")
+
+    /** What a command that touches Wireless debugging or Wi-Fi switches. */
+    private val WIFI_COMMAND = Regex("""adb_wifi_enabled|svc wifi|cmd wifi""")
+
+    /**
+     * The strongest foreign evidence (measured): `adbd service requested '<cmd>'` in the MAIN buffer. Only commands that touch `adb_wifi_enabled`, `svc wifi`
+     * or `cmd wifi` count, as (hash of the command text, epoch seconds); the app drops the ones it sent itself.
+     */
+    internal fun wifiCommands(lines: List<Pair<Long, String>>): List<Pair<String, Long>> = lines.mapNotNull { (at, l) ->
+        val dest = SERVICE_REQUESTED.find(l)?.groupValues?.get(1) ?: return@mapNotNull null
+        val body = OwnAdbTraffic.bodyOf(dest)
+        if (WIFI_COMMAND.containsMatchIn(body)) OwnAdbTraffic.hashOf(body) to at / 1000 else null
+    }
+
+    internal fun encodeEvents(events: List<Pair<String, Long>>): String =
+        if (events.isEmpty()) "none" else events.take(8).joinToString(",") { "${it.first}@${it.second}" }
+
+    // ---- processes (MEASURED: STIME is HH:MM:SS; a date form is unmeasured) ----
+
+    /** adbd runs as shell; the Shizuku server is judged on its own field; the rest are our own helpers and the shell's tools. */
+    private val NOT_A_TOOL = setOf(
+        "adbd", "shizuku_server", "ps", "sh", "logcat", "cmd", "dumpsys", "settings", "grep", "sed", "head", "tail", "toybox", "toolbox", "awk",
+        "getprop", "setprop", "pgrep", "pidof", "pkill",
+    )
 
     private class Row(val user: String, val stime: String, val args: String)
 
@@ -95,11 +173,11 @@ object WdEvidenceProbe {
         if (parts.size < 4) null else Row(parts[0], parts[2], parts[3])
     }.toList()
 
-    /** Seconds since local midnight from a toybox STIME of `HH:MM:SS` or `HH:MM`; null for any other form (an older process shows a date). */
+    /** Seconds since local midnight from a toybox STIME of `HH:MM:SS`; null for any other form (a date form is unmeasured). */
     internal fun secondsOfDay(stime: String): Int? {
-        val m = Regex("""^(\d{1,2}):(\d{2})(?::(\d{2}))?$""").find(stime) ?: return null
+        val m = Regex("""^(\d{1,2}):(\d{2}):(\d{2})$""").find(stime) ?: return null
         val (h, mi, s) = m.destructured
-        return h.toInt() * 3600 + mi.toInt() * 60 + (s.takeIf { it.isNotEmpty() }?.toInt() ?: 0)
+        return h.toInt() * 3600 + mi.toInt() * 60 + s.toInt()
     }
 
     private fun secondsOfDayAt(epochMs: Long): Int {
@@ -111,38 +189,46 @@ object WdEvidenceProbe {
         val started = secondsOfDay(stime) ?: return null
         val at = secondsOfDayAt(atEpochMs)
         val diff = minOf(Math.floorMod(started - at, 86_400), Math.floorMod(at - started, 86_400))
-        val sloppy = if (stime.count { it == ':' } == 1) 60 else 0 // HH:MM has no seconds
-        return diff <= WINDOW_MS / 1000 + sloppy
+        return diff <= WINDOW_MS / 1000
     }
 
     /**
-     * True when a shell-uid process that is not ours began within the window; false when none did; null when the list cannot be read in a form
-     * that has start times ([nowMs] is unused today and kept for the day the list shows dates).
+     * True when a shell-uid process that is not ours and not one of the shell's own tools began within the window; false when none did; null when no
+     * shell process shows a time of day.
      */
-    internal fun foreignShellProcessStarted(ps: String, atEpochMs: Long, ownPackage: String, @Suppress("UNUSED_PARAMETER") nowMs: Long): Boolean? {
+    internal fun foreignShellProcessStarted(ps: String, atEpochMs: Long, ownPackage: String): Boolean? {
         val shellRows = rows(ps).filter { it.user == "shell" }
-        // A list that shows no time of day for any shell process (every one prints a date) cannot say what began just now.
         if (shellRows.isEmpty() || shellRows.none { secondsOfDay(it.stime) != null }) return null
         return shellRows.any { row ->
             val exe = row.args.substringBefore(' ').substringAfterLast('/')
-            exe !in SHELL_TOOLS && !row.args.contains(ownPackage) && startedWithin(row.stime, atEpochMs) == true
+            exe !in NOT_A_TOOL && !row.args.contains(ownPackage) && startedWithin(row.stime, atEpochMs) == true
         }
     }
 
-    /** A Shizuku server (it names itself `shizuku_server`) that began within the window. */
-    internal fun shizukuServerStarted(ps: String, atEpochMs: Long, @Suppress("UNUSED_PARAMETER") nowMs: Long): Boolean? {
+    /** A Shizuku server (it names itself `shizuku_server`) that began within the window. Null when the list has no rows. */
+    internal fun shizukuServerStarted(ps: String, atEpochMs: Long): Boolean? {
         val all = rows(ps)
         if (all.isEmpty()) return null
         return all.any { it.args.contains("shizuku_server") && startedWithin(it.stime, atEpochMs) == true }
     }
 
+    // ---- the focused window (MEASURED when locked or asleep; shade-open and Developer options while unlocked are unmeasured) ----
+
     private val FOCUS = Regex("""mCurrentFocus=Window\{[^ ]+ u\d+ ([^ /}]+)""")
 
-    /** `shade` for the notification shade (the Quick Settings tile), `pkg:<package>` for an app window, `na` when nothing says. */
+    /**
+     * `asleep` when `mAwake=false`, `locked` when `isKeyguardShowing=true` (a locked or asleep phone's focus is the NotificationShade, which is the lock
+     * screen and says nothing about the user), `shade` for the shade only when awake and unlocked (📐 unmeasured), `pkg:<package>` for an app window,
+     * `na` when nothing says.
+     */
     internal fun focusOf(dump: String): String {
-        val line = dump.lineSequence().firstOrNull { it.contains("mCurrentFocus") } ?: return "na"
+        val lines = dump.lines()
+        if (lines.any { Regex("""mAwake=false""").containsMatchIn(it) }) return "asleep"
+        if (lines.any { it.contains("isKeyguardShowing=true") }) return "locked"
+        val line = lines.firstOrNull { it.contains("mCurrentFocus") } ?: return "na"
         if (line.contains("NotificationShade") || line.contains("StatusBar")) return "shade"
         val pkg = FOCUS.find(line)?.groupValues?.get(1) ?: return "na"
         return "pkg:$pkg"
     }
+
 }

@@ -1,70 +1,122 @@
 package com.baba.callvault.integrations.adb
 
+import java.math.BigInteger
+import java.security.KeyPairGenerator
+import java.security.interfaces.RSAPublicKey
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** G04-A (BabApps #434): the recorder's one-line answer becomes three verdicts; no answer is never "no". */
+/** G04-A (BabApps #434): the recorder's one-line answer becomes three verdicts; no answer is never "no"; what CallVault itself sent is never foreign. */
 class WdEvidenceTest {
     private val settings = setOf("com.android.settings")
+    private val ownKey = OwnAdbTraffic.hashOf("OWNKEYWORD")
 
-    private fun parse(wire: String?, previous: String? = null, screenOffOrLocked: Boolean? = false) =
-        WdEvidence.parse(wire, previous, screenOffOrLocked, settings)
+    private fun parse(wire: String?, screenOffOrLocked: Boolean? = false, own: OwnAdbView = OwnAdbView.NONE) =
+        WdEvidence.parse(wire, screenOffOrLocked, settings, own)
+
+    private fun own(connectAtSec: Long? = null, cmdHash: String? = null, cmdAtSec: Long? = null) = OwnAdbView(
+        ownKey,
+        { at -> connectAtSec != null && kotlin.math.abs(connectAtSec * 1000 - at) <= OwnAdbTraffic.CONNECT_WINDOW_MS },
+        { h, at -> cmdHash == h && cmdAtSec != null && kotlin.math.abs(cmdAtSec * 1000 - at) <= OwnAdbTraffic.COMMAND_WINDOW_MS },
+    )
 
     @Test
-    fun `no answer, a blank answer or another version is absent, never no`() {
-        for (w in listOf(null, "", "   ", "v2;focus=shade", "garbage")) assertTrue(w.toString(), parse(w).isAbsent)
+    fun `no answer, a blank answer or an older version is absent, never no`() {
+        for (w in listOf(null, "", "   ", "v1;focus=shade;proc=none", "garbage")) assertTrue(w.toString(), parse(w).isAbsent)
     }
 
     @Test
-    fun `a system log line about a network change is a network change`() {
-        assertEquals(Probe.YES, parse("v1;adbmgr=net;bssid=na").networkChange)
+    fun `only the measured system-log line is a network change`() {
+        assertEquals(Probe.YES, parse("v2;adbmgr=net").networkChange)
+        assertEquals(Probe.NO, parse("v2;adbmgr=none").networkChange)
+        assertEquals(Probe.UNAVAILABLE, parse("v2;adbmgr=na").networkChange)
+        assertEquals("the access point is not evidence", Probe.UNAVAILABLE, parse("v2;bssid=abc").networkChange)
     }
 
     @Test
-    fun `a different access point since the last look is a roam, the same one is not`() {
-        assertEquals(Probe.YES, parse("v1;bssid=bbbb;adbmgr=none", previous = "aaaa").networkChange)
-        assertEquals(Probe.NO, parse("v1;bssid=aaaa;adbmgr=none", previous = "aaaa").networkChange)
-        assertEquals("with nothing to compare it with, nothing is known", Probe.UNAVAILABLE, parse("v1;bssid=aaaa;adbmgr=none", previous = null).networkChange)
+    fun `a connect with a key that is not ours is foreign, ours is not`() {
+        val foreignKey = OwnAdbTraffic.hashOf("SOMEONEELSE")
+        assertEquals(Probe.YES, parse("v2;conn=$foreignKey@100;cmd=none;proc=none;shizuku=none").thirdParty)
+        assertEquals(Probe.NO, parse("v2;conn=$ownKey@100;cmd=none;proc=none;shizuku=none", own = own()).thirdParty)
     }
 
     @Test
-    fun `a foreign connect, process or Shizuku server is a third party`() {
-        assertEquals(Probe.YES, parse("v1;tls=foreign;proc=none;shizuku=none").thirdParty)
-        assertEquals(Probe.YES, parse("v1;tls=none;proc=foreign;shizuku=none").thirdParty)
-        assertEquals(Probe.YES, parse("v1;tls=none;proc=none;shizuku=changed").thirdParty)
+    fun `a connect line with no key is ours only near one of our own connects`() {
+        assertEquals(Probe.YES, parse("v2;conn=-@100;cmd=none;proc=none;shizuku=none", own = own()).thirdParty)
+        assertEquals(Probe.NO, parse("v2;conn=-@100;cmd=none;proc=none;shizuku=none", own = own(connectAtSec = 95)).thirdParty)
+        assertEquals("far from ours", Probe.YES, parse("v2;conn=-@100;cmd=none;proc=none;shizuku=none", own = own(connectAtSec = 200)).thirdParty)
+    }
+
+    @Test
+    fun `a Wi-Fi command we did not send is foreign, one we sent is not`() {
+        val h = OwnAdbTraffic.hashOf("settings put global adb_wifi_enabled 1")
+        assertEquals(Probe.YES, parse("v2;conn=none;cmd=$h@100;proc=none;shizuku=none").thirdParty)
+        assertEquals(Probe.NO, parse("v2;conn=none;cmd=$h@100;proc=none;shizuku=none", own = own(cmdHash = h, cmdAtSec = 99)).thirdParty)
+        assertEquals("the same text long before is not this one", Probe.YES, parse("v2;conn=none;cmd=$h@100;proc=none;shizuku=none", own = own(cmdHash = h, cmdAtSec = 10)).thirdParty)
+    }
+
+    @Test
+    fun `a foreign process or a new Shizuku server is a third party`() {
+        assertEquals(Probe.YES, parse("v2;conn=none;cmd=none;proc=foreign;shizuku=none").thirdParty)
+        assertEquals(Probe.YES, parse("v2;conn=none;cmd=none;proc=none;shizuku=changed").thirdParty)
     }
 
     @Test
     fun `no third party is only known when every probe said none`() {
-        assertEquals(Probe.NO, parse("v1;tls=none;proc=none;shizuku=none").thirdParty)
-        assertEquals(Probe.UNAVAILABLE, parse("v1;tls=none;proc=na;shizuku=none").thirdParty)
+        assertEquals(Probe.NO, parse("v2;conn=none;cmd=none;proc=none;shizuku=none").thirdParty)
+        assertEquals(Probe.UNAVAILABLE, parse("v2;conn=none;cmd=na;proc=none;shizuku=none").thirdParty)
+        assertEquals(Probe.UNAVAILABLE, parse("v2;adbmgr=none").thirdParty)
     }
 
     @Test
     fun `the user is in front of Settings or the shade, with the screen on and unlocked`() {
-        assertEquals(Probe.YES, parse("v1;focus=pkg:com.android.settings").userSurface)
-        assertEquals(Probe.YES, parse("v1;focus=shade").userSurface)
-        assertEquals(Probe.NO, parse("v1;focus=pkg:com.some.launcher").userSurface)
+        assertEquals(Probe.YES, parse("v2;focus=pkg:com.android.settings").userSurface)
+        assertEquals(Probe.YES, parse("v2;focus=shade").userSurface)
+        assertEquals(Probe.NO, parse("v2;focus=pkg:com.some.launcher").userSurface)
     }
 
     @Test
-    fun `a screen that is off or locked is never the user, whatever the window says`() {
-        assertEquals(Probe.NO, parse("v1;focus=pkg:com.android.settings", screenOffOrLocked = true).userSurface)
+    fun `an asleep or locked phone is never the user, whatever else the answer says`() {
+        assertEquals(Probe.NO, parse("v2;focus=asleep").userSurface)
+        assertEquals("the lock screen is the NotificationShade; it is not the shade", Probe.NO, parse("v2;focus=locked").userSurface)
+        assertEquals(Probe.NO, parse("v2;focus=pkg:com.android.settings", screenOffOrLocked = true).userSurface)
     }
 
     @Test
     fun `an unknown screen or an unreadable window is no answer`() {
-        assertEquals(Probe.UNAVAILABLE, parse("v1;focus=pkg:com.android.settings", screenOffOrLocked = null).userSurface)
-        assertEquals(Probe.UNAVAILABLE, parse("v1;focus=na").userSurface)
-        assertEquals(Probe.UNAVAILABLE, parse("v1;adbmgr=none").userSurface)
+        assertEquals(Probe.UNAVAILABLE, parse("v2;focus=pkg:com.android.settings", screenOffOrLocked = null).userSurface)
+        assertEquals(Probe.UNAVAILABLE, parse("v2;focus=na").userSurface)
+        assertEquals(Probe.UNAVAILABLE, parse("v2;adbmgr=none").userSurface)
     }
 
     @Test
-    fun `the access point hash is read from the answer, never the raw value`() {
-        assertEquals("abc123", WdEvidence.bssidHashOf("v1;bssid=abc123;focus=shade"))
-        assertNull(WdEvidence.bssidHashOf("v1;bssid=na"))
-        assertNull(WdEvidence.bssidHashOf(null))
+    fun `our own traffic record remembers connects and commands for a while and says what is ours`() {
+        OwnAdbTraffic.forgetForTest()
+        OwnAdbTraffic.noteConnect(wallMs = 1_000_000)
+        OwnAdbTraffic.noteCommand("shell:settings put global adb_wifi_enabled 1", wallMs = 1_000_000)
+        assertTrue(OwnAdbTraffic.isOwnConnectNear(1_005_000))
+        assertFalse(OwnAdbTraffic.isOwnConnectNear(1_020_000))
+        val h = OwnAdbTraffic.hashOf(OwnAdbTraffic.bodyOf("shell,v2,TERM=xterm-256color,raw:settings put global adb_wifi_enabled 1"))
+        assertTrue("the v2 form the log shows is the same command", OwnAdbTraffic.isOwnCommand(h, 1_010_000))
+        assertFalse(OwnAdbTraffic.isOwnCommand(h, 1_100_000))
+        OwnAdbTraffic.forgetForTest()
+    }
+
+    @Test
+    fun `our adb key is encoded as the Android RSA struct`() {
+        val kp = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val pub = kp.public as RSAPublicKey
+        val bytes = OwnAdbTraffic.androidRsaStruct(pub.modulus, pub.publicExponent.toInt())
+        assertEquals(524, bytes.size)
+        val bb = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        assertEquals(64, bb.getInt())
+        val n0inv = bb.getInt().toLong() and 0xFFFFFFFFL
+        val n0 = pub.modulus.mod(BigInteger.ONE.shiftLeft(32)).toLong()
+        assertEquals("n0inv * n[0] = -1 mod 2^32", 0xFFFFFFFFL, (n0inv * n0) and 0xFFFFFFFFL)
+        val mod = ByteArray(256) { bytes[8 + 255 - it] }
+        assertEquals(pub.modulus, BigInteger(1, mod))
+        assertEquals(65537, java.nio.ByteBuffer.wrap(bytes, 520, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt())
     }
 }

@@ -12,7 +12,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.DeadObjectException
-import android.os.SystemClock
 import android.provider.Settings
 import com.baba.callvault.server.RecorderConnection
 
@@ -26,32 +25,24 @@ object RecorderWdEvidence {
     /** Every read inside the recorder is bounded at 1.5 s and the whole answer at 3 s; the app waits a little longer than that. */
     private const val CAP_MS = 3_500L
 
-    /** The access point seen at the last look, to tell a roam: only trusted for [BSSID_FRESH_MS]. */
-    private class LastBssid(val hash: String, val atElapsed: Long)
-    @Volatile private var lastBssid: LastBssid? = null
-    private const val BSSID_FRESH_MS = 10 * 60 * 1000L
-
     /** Why the last read had no answer, for the timeline: a word. */
     @Volatile var lastUnavailableReason: String? = null
         private set
 
     fun read(context: Context, atEpochMs: Long, screenOffOrLocked: Boolean?): WdEvidence {
-        val wire = ask(atEpochMs)
-        if (wire == null) return WdEvidence.ABSENT
-        val now = SystemClock.elapsedRealtime()
-        val previous = lastBssid?.takeIf { now - it.atElapsed in 0..BSSID_FRESH_MS }?.hash
-        WdEvidence.bssidHashOf(wire)?.let { lastBssid = LastBssid(it, now) }
-        return WdEvidence.parse(wire, previous, screenOffOrLocked, settingsPackages(context))
+        val wire = ask(atEpochMs) ?: return WdEvidence.ABSENT
+        return WdEvidence.parse(wire, screenOffOrLocked, settingsPackages(context), OwnAdbView.live(context))
     }
 
     private fun ask(atEpochMs: Long): String? {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
         if (recorder == null) { lastUnavailableReason = "no recorder"; return null }
         return when (val r = BoundedCall.run("cv-wd-evidence", CAP_MS) { recorder.wdEvidence(atEpochMs) }) {
-            is BoundedResult.Done -> r.value.also { lastUnavailableReason = null }
+            // An older recorder answers null or "" (or another version's line, which parses as no answer): never a "no".
+            is BoundedResult.Done -> r.value.takeIf { it.isNotBlank() }.also { lastUnavailableReason = if (it == null) "older recorder or no answer" else null }
             is BoundedResult.Threw -> { lastUnavailableReason = if (r.error is DeadObjectException) "recorder died" else "older recorder"; null }
             BoundedResult.TimedOut, BoundedResult.Busy -> { lastUnavailableReason = "timed out"; null }
-            BoundedResult.NoValue -> { lastUnavailableReason = "no answer"; null }
+            BoundedResult.NoValue -> { lastUnavailableReason = "older recorder or no answer"; null }
         }
     }
 
@@ -61,5 +52,5 @@ object RecorderWdEvidence {
             .mapNotNull { it.activityInfo?.packageName }.toSet()
     }.getOrDefault(emptySet())
 
-    fun forgetForTest() { lastBssid = null; lastUnavailableReason = null }
+    fun forgetForTest() { lastUnavailableReason = null }
 }

@@ -97,13 +97,29 @@ class AdbConnectionManager private constructor(context: Context) : AbsAdbConnect
      */
     override fun getCertificate(): Certificate = certificate
 
+    /** Our own public key (BabApps #434: a TLS connect carrying it is ours, not another tool's). */
+    internal fun ownPublicKey(): java.security.PublicKey = certificate.publicKey
+
     /** Human-readable device name shown in the ADB authorisation dialog on the target device. */
     override fun getDeviceName(): String = DEVICE_NAME
 
     // ---- Bounded stream opens ----
 
-    override fun openStream(destination: String): AdbStream =
-        openBounded(destination) { super.openStream(destination) }
+    override fun openStream(destination: String): AdbStream {
+        // What we send is remembered, so a command line in the system log that is not ours is evidence of another tool (BabApps #434).
+        OwnAdbTraffic.noteCommand(destination)
+        return openBounded(destination) { super.openStream(destination) }
+    }
+
+    override fun connect(host: String, port: Int): Boolean {
+        OwnAdbTraffic.noteConnect()
+        try { return super.connect(host, port) } finally { OwnAdbTraffic.noteConnect() }
+    }
+
+    override fun connect(port: Int): Boolean {
+        OwnAdbTraffic.noteConnect()
+        try { return super.connect(port) } finally { OwnAdbTraffic.noteConnect() }
+    }
 
     override fun openStream(service: Int, vararg args: String): AdbStream =
         openBounded("service $service") { super.openStream(service, *args) }

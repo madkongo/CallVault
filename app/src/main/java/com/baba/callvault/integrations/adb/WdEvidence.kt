@@ -27,8 +27,8 @@ data class WdEvidence(val networkChange: Probe, val thirdParty: Probe, val userS
     companion object {
         val ABSENT = WdEvidence(Probe.UNAVAILABLE, Probe.UNAVAILABLE, Probe.UNAVAILABLE)
 
-        /** The first word of the recorder's answer. A different version is read as no answer. */
-        const val WIRE_VERSION = "v1"
+        /** The first word of the recorder's answer. A different version (an older recorder's) is read as no answer. */
+        const val WIRE_VERSION = "v2"
 
         private fun fields(wire: String?): Map<String, String>? {
             if (wire.isNullOrBlank()) return null
@@ -37,36 +37,40 @@ data class WdEvidence(val networkChange: Probe, val thirdParty: Probe, val userS
             return parts.drop(1).mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
         }
 
-        /** The access point's hash as the recorder read it, or null; kept by the caller to see a change at the next look. */
-        fun bssidHashOf(wire: String?): String? = fields(wire)?.get("bssid")?.takeIf { it.isNotEmpty() && it != "na" }
+        /** "h@sec,h@sec" as (hash, seconds) pairs; empty for "none"; null for "na" or a missing field. */
+        private fun events(value: String?): List<Pair<String, Long>>? {
+            if (value == null || value == "na") return null
+            if (value == "none") return emptyList()
+            return value.split(',').mapNotNull { e -> e.split('@').takeIf { it.size == 2 }?.let { p -> p[1].toLongOrNull()?.let { p[0] to it } } }
+        }
 
         /**
-         * The recorder's one-line answer as three verdicts. [previousBssidHash] is the access point of the last look (null if none or too old);
-         * a different one now is a roam. [screenOffOrLocked] is the app's own read at the change (null = not known); [settingsPackages] are the
-         * packages that answer the developer-settings intent, so "Settings in front" is a probe and not a brand list. A field that is missing
-         * or "na" is [Probe.UNAVAILABLE].
+         * The recorder's one-line answer as three verdicts. [screenOffOrLocked] is the app's own read at the change (null = not known); [settingsPackages] are the
+         * packages that answer the developer-settings intent, so "Settings in front" is a probe and not a brand list; [own] says which connects and commands
+         * were CallVault's own. A field that is missing or "na" is [Probe.UNAVAILABLE]: network evidence comes only from the measured system-log line.
          */
-        fun parse(wire: String?, previousBssidHash: String?, screenOffOrLocked: Boolean?, settingsPackages: Set<String>): WdEvidence {
+        fun parse(wire: String?, screenOffOrLocked: Boolean?, settingsPackages: Set<String>, own: OwnAdbView = OwnAdbView.NONE): WdEvidence {
             val f = fields(wire) ?: return ABSENT
-            val bssid = bssidHashOf(wire)
-            val network = when {
-                f["adbmgr"] == "net" -> Probe.YES
-                previousBssidHash != null && bssid != null && bssid != previousBssidHash -> Probe.YES
-                f["adbmgr"] == "none" && bssid != null && previousBssidHash != null -> Probe.NO
+            val network = when (f["adbmgr"]) {
+                "net" -> Probe.YES
+                "none" -> Probe.NO
                 else -> Probe.UNAVAILABLE
             }
-            val third = listOf(f["tls"] to "foreign", f["proc"] to "foreign", f["shizuku"] to "changed")
+            val conn = events(f["conn"])?.let { list -> list.any { (h, sec) -> !(h != "-" && h == own.keyHash) && !own.connectNear(sec * 1000) } }
+            val cmd = events(f["cmd"])?.let { list -> list.any { (h, sec) -> !own.command(h, sec * 1000) } }
+            val proc = when (f["proc"]) { "foreign" -> true; "none" -> false; else -> null }
+            val shizuku = when (f["shizuku"]) { "changed" -> true; "none" -> false; else -> null }
+            val facts = listOf(conn, cmd, proc, shizuku)
             val thirdParty = when {
-                third.any { (v, yes) -> v == yes } -> Probe.YES
-                third.all { (v, _) -> v == "none" } -> Probe.NO
+                facts.any { it == true } -> Probe.YES
+                facts.all { it == false } -> Probe.NO
                 else -> Probe.UNAVAILABLE
             }
             val focus = f["focus"]
-            val onSettingsOrShade = focus == "shade" || (focus != null && focus.startsWith("pkg:") && focus.removePrefix("pkg:") in settingsPackages)
             val surface = when {
-                screenOffOrLocked == true -> Probe.NO
+                screenOffOrLocked == true || focus == "asleep" || focus == "locked" -> Probe.NO
                 screenOffOrLocked == null || focus == null || focus == "na" -> Probe.UNAVAILABLE
-                onSettingsOrShade -> Probe.YES
+                focus == "shade" || (focus.startsWith("pkg:") && focus.removePrefix("pkg:") in settingsPackages) -> Probe.YES
                 else -> Probe.NO
             }
             return WdEvidence(network, thirdParty, surface)
@@ -74,5 +78,16 @@ data class WdEvidence(val networkChange: Probe, val thirdParty: Probe, val userS
 
         /** The verdicts as words for the always-on line (enum names only). */
         fun describe(e: WdEvidence): String = "network=${e.networkChange} thirdParty=${e.thirdParty} userSurface=${e.userSurface}"
+    }
+}
+
+/** What CallVault itself sent, as the evidence parser needs it (a seam so the parser is tested without the live record). */
+class OwnAdbView(val keyHash: String?, val connectNear: (Long) -> Boolean, val command: (String, Long) -> Boolean) {
+    companion object {
+        /** Nothing is ours: every connect and command in the answer is foreign. */
+        val NONE = OwnAdbView(null, { false }, { _, _ -> false })
+
+        /** The live record of our own connects and commands, and our key. */
+        fun live(context: android.content.Context) = OwnAdbView(OwnAdbTraffic.ownKeyHash(context), OwnAdbTraffic::isOwnConnectNear, OwnAdbTraffic::isOwnCommand)
     }
 }
