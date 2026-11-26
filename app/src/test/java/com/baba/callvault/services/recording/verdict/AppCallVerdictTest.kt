@@ -52,7 +52,7 @@ class AppCallVerdictTest {
     @Test
     fun `the toggle off for the whole call with the far side heard is the near-side mic-off failure too`() {
         val l = levels(Triple(300, 0, loud))
-        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT_MIC_OFF), judge(l, micBlockedAt = listOf(30_000L)))
+        assertEquals(CallOutcome.Failed(FailureReason.OWN_SIDE_MIC_OFF), judge(l, micBlockedAt = listOf(30_000L)))
     }
 
     @Test
@@ -80,5 +80,12 @@ class AppCallVerdictTest {
     @Test
     fun `an app call that never connected is not connected`() {
         assertEquals(CallOutcome.NotConnected, judge(levels(Triple(300, 0, 0)), connection = Connection.No, size = 98L))
+    }
+
+    @Test
+    fun `an app call that lost your side is a lost side, and the call app's mute covering it excuses it`() {
+        val l = levels(Triple(300, 0, loud))
+        assertEquals(CallOutcome.Failed(FailureReason.SIDE_LOST), judge(l))
+        assertEquals(CallOutcome.Verified, judge(l, mute = listOf(Span(0L, 30_000L))))
     }
 }

@@ -28,6 +28,9 @@ object VerdictNotice {
             FailureReason.PART_SILENT -> R.string.carrier_call_part_silent
             FailureReason.PART_SILENT_MIC_OFF -> R.string.carrier_call_part_silent_mic_off
             FailureReason.SIDE_LOST -> R.string.carrier_call_side_lost
+            FailureReason.ONE_SIDE_LOST -> R.string.carrier_call_one_side_lost
+            FailureReason.OTHER_SIDE_LOST -> R.string.carrier_call_other_side_lost
+            FailureReason.OWN_SIDE_MIC_OFF -> R.string.carrier_call_own_side_mic_off
             else -> NoSoundCause.entries.firstOrNull { it.reason == reason }?.noticeRes
         }
     }

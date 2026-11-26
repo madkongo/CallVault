@@ -975,7 +975,13 @@
     <string name="carrier_call_silent_bluetooth">Aucun son n’a été capté lors de cet appel. Le son est peut-être passé par un appareil Bluetooth, que les téléphones ne peuvent souvent pas enregistrer. Essayez plutôt l’écouteur ou le haut-parleur. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
     <string name="carrier_call_part_silent">Cet appel est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé au cas où vous voudriez le vérifier.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">Un seul côté de cet appel a été enregistré. L’autre côté est silencieux pendant tout l’appel.</string>
+    <string name="carrier_call_side_lost">Votre côté de cet appel est silencieux pendant tout l’appel. Seule l’autre personne a été enregistrée.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Votre côté est silencieux, car l’accès au microphone était désactivé dans les réglages rapides.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Un seul côté de cet appel a été enregistré. L’autre côté est silencieux pendant tout l’appel.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Le côté de l’autre personne est silencieux pendant tout l’appel. Seul votre côté a été enregistré.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Une partie de cet appel est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides.</string>
     <!-- batch B4: English fallback, pending translation -->

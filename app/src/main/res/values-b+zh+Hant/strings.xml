@@ -966,7 +966,13 @@
     <string name="carrier_call_silent_bluetooth">這通通話沒有錄到任何聲音。聲音可能進入了藍牙裝置，而手機通常無法錄製藍牙裝置的聲音。請改用聽筒或喇叭試試。檔案已保留，以便你查看。</string>
     <string name="carrier_call_part_silent">這通通話變為靜音後再未恢復：結尾部分沒有聲音。檔案已保留，以便你查看。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">這通通話只錄到一方的聲音，另一方在整通通話中都是靜音。</string>
+    <string name="carrier_call_side_lost">這通通話中你這一方在整通通話中都是靜音，只錄到了對方。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">你這一方是靜音，因為快速設定中的麥克風權限已關閉。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">這通通話只錄到一方的聲音，另一方在整通通話中都是靜音。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">對方在整通通話中都是靜音，只錄到了你這一方。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">這通通話有一部分是靜音，因為快速設定中的麥克風權限已關閉。</string>
     <string name="permission_battery_hint_xiaomi">電池最佳化豁免已設定。在此 App 資訊頁面，開啟「省電策略」並選擇「無限制」。另外請為 CallVault 開啟「自啟動」（安全中心 ▸ 權限 ▸ 自啟動），讓它能在背景啟動。更多資訊：dontkillmyapp.com/xiaomi</string>

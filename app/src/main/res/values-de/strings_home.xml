@@ -23,7 +23,9 @@
     <string name="home_health_setup_changed">Die Einrichtung hat sich seit Ihrem letzten Anruf geändert — Ihr nächster Anruf bestätigt, ob sie weiterhin funktioniert.</string>
     <string name="home_health_unverified">Ihr nächster Anruf bestätigt, dass die Aufnahme funktioniert.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_recorded_unchecked">Anrufe werden aufgezeichnet. Die Aufnahmemethode dieses Telefons lässt sich noch nicht automatisch prüfen.</string>
+    <string name="home_health_recorded_unchecked">Ihr letzter Anruf wurde aufgezeichnet, ließ sich aber nicht automatisch prüfen.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Anrufe werden aufgezeichnet. Die Aufnahmemethode dieses Telefons lässt sich noch nicht automatisch prüfen.</string>
     <string name="home_health_verified">Zuletzt bestätigt %1$s.</string>
     <string name="home_health_verified_just_now">Gerade eben bestätigt.</string>
     <string name="home_hero_pill_dev_options_off">Aufnahme nicht möglich</string>
@@ -387,9 +389,21 @@
     <string name="home_health_failed_part_silent">Ihr letzter Anruf wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten.</string>
     <string name="home_health_failed_part_silent_at">Ihr Anruf (%1$s) wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost">Von Ihrem letzten Anruf wurde nur eine Seite aufgenommen: Die andere Seite ist den ganzen Anruf über still. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_side_lost">Ihre Seite Ihres letzten Anrufs ist den ganzen Anruf über still. Nur die andere Person wurde aufgenommen. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost_at">Von Ihrem Anruf (%1$s) wurde nur eine Seite aufgenommen: Die andere Seite ist den ganzen Anruf über still. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_side_lost_at">Ihre Seite Ihres Anrufs (%1$s) ist den ganzen Anruf über still. Nur die andere Person wurde aufgenommen. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Ihre Seite Ihres Anrufs (%1$s) ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Ihre Seite Ihres letzten Anrufs ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Die Seite der anderen Person Ihres Anrufs (%1$s) ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Von Ihrem letzten Anruf wurde nur eine Seite aufgenommen: Die andere Seite ist den ganzen Anruf über still. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Von Ihrem Anruf (%1$s) wurde nur eine Seite aufgenommen: Die andere Seite ist den ganzen Anruf über still. Die Datei bleibt erhalten.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Die Seite der anderen Person Ihres letzten Anrufs ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_part_silent_mic_off">Ein Teil Ihres letzten Anrufs ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

@@ -993,7 +993,13 @@
     <string name="carrier_call_silent_bluetooth">এই কলে কোনো শব্দ রেকর্ড হয়নি। শব্দ হয়তো কোনো ব্লুটুথ ডিভাইসে গেছে, যা ফোন প্রায়ই রেকর্ড করতে পারে না। এর বদলে ইয়ারপিস বা স্পিকার ব্যবহার করে দেখুন। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
     <string name="carrier_call_part_silent">এই কলটি নীরব হয়ে গেছে এবং শব্দ ফিরে আসেনি: শেষ অংশে কোনো শব্দ নেই। আপনি দেখে নিতে চাইলে ফাইলটি রাখা হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">এই কলের শুধু এক পাশ রেকর্ড হয়েছে। অন্য পাশ পুরো কল জুড়ে নীরব।</string>
+    <string name="carrier_call_side_lost">এই কলে আপনার দিক পুরো কল জুড়ে নীরব। শুধু অপর ব্যক্তিকে রেকর্ড করা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">আপনার দিক নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">এই কলের শুধু এক পাশ রেকর্ড হয়েছে। অন্য পাশ পুরো কল জুড়ে নীরব।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">অপর ব্যক্তির দিক পুরো কল জুড়ে নীরব। শুধু আপনার দিক রেকর্ড করা হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">এই কলের একটি অংশ নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল।</string>
     <!-- batch B4: English fallback, pending translation -->

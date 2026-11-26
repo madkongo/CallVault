@@ -975,7 +975,13 @@
     <string name="carrier_call_silent_bluetooth">No se captó sonido en esta llamada. Es posible que su audio fuera a un dispositivo Bluetooth, que los teléfonos a menudo no pueden grabar. Prueba con el auricular o el altavoz. El archivo se conserva por si quieres comprobarlo.</string>
     <string name="carrier_call_part_silent">Esta llamada se quedó en silencio y no volvió: el final no tiene sonido. El archivo se conserva por si quieres comprobarlo.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">Solo se grabó un lado de esta llamada. El otro lado está en silencio durante toda la llamada.</string>
+    <string name="carrier_call_side_lost">Tu lado de esta llamada está en silencio durante toda la llamada. Solo se grabó a la otra persona.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Tu lado está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Solo se grabó un lado de esta llamada. El otro lado está en silencio durante toda la llamada.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">El lado de la otra persona está en silencio durante toda la llamada. Solo se grabó tu lado.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Una parte de esta llamada está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos.</string>
     <!-- batch B4: English fallback, pending translation -->

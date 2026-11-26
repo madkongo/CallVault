@@ -1067,7 +1067,13 @@
     <string name="carrier_call_silent_bluetooth">در این تماس صدایی ضبط نشد. ممکن است صدا به یک دستگاه بلوتوث رفته باشد که گوشی‌ها اغلب نمی‌توانند آن را ضبط کنند. به‌جای آن، از گوشی یا بلندگو استفاده کنید. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
     <string name="carrier_call_part_silent">این تماس بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل برای بررسی احتمالی شما نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">فقط یک طرف این تماس ضبط شد. طرف دیگر در تمام مدت تماس بی‌صداست.</string>
+    <string name="carrier_call_side_lost">سمت شما در این تماس در تمام مدت تماس بی‌صداست. فقط طرف مقابل ضبط شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">سمت شما بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">فقط یک طرف این تماس ضبط شد. طرف دیگر در تمام مدت تماس بی‌صداست.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">سمت طرف مقابل در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">بخشی از این تماس بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود.</string>
     <!-- batch B4: English fallback, pending translation -->

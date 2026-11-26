@@ -974,7 +974,13 @@
     <string name="carrier_call_silent_bluetooth">Bei diesem Anruf wurde kein Ton aufgenommen. Der Ton ging möglicherweise an ein Bluetooth-Gerät, das Telefone oft nicht aufnehmen können. Versuchen Sie es stattdessen mit Hörmuschel oder Lautsprecher. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
     <string name="carrier_call_part_silent">Dieser Anruf wurde still und blieb es: Das Ende hat keinen Ton. Die Datei bleibt erhalten, falls Sie sie prüfen möchten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">Von diesem Anruf wurde nur eine Seite aufgenommen. Die andere Seite ist den ganzen Anruf über still.</string>
+    <string name="carrier_call_side_lost">Ihre Seite dieses Anrufs ist den ganzen Anruf über still. Nur die andere Person wurde aufgenommen.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Ihre Seite ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Von diesem Anruf wurde nur eine Seite aufgenommen. Die andere Seite ist den ganzen Anruf über still.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Die Seite der anderen Person ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Ein Teil dieses Anrufs ist still, weil der Mikrofonzugriff in den Schnelleinstellungen ausgeschaltet war.</string>
     <!-- batch B4: English fallback, pending translation -->

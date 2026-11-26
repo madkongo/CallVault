@@ -101,12 +101,21 @@ object CallVerdict {
         // 6: nothing but zeros and dither over the whole judged span.
         if (judgeable && spanMs >= MIN_JUDGED_MS && !soundHeard) return CallOutcome.Failed(f.noSoundReason)
 
-        // 7: Q1, one side of a connected two-channel call gone for the whole span. An app call's own far-side check says it in
-        // its own words (rule 10), so it is not said twice.
-        if (judgeable && f.voip == null && spanMs >= MIN_JUDGED_MS && track.channels == 2 && soundHeard &&
-            lostSide(track, fromWindow, toWindow) && !excusedByMuteOrHold(f, fromWindow, toWindow)
-        ) {
-            return CallOutcome.Failed(FailureReason.SIDE_LOST)
+        // 7: Q1, one side of a connected two-channel call gone for the whole span: your side (channel 0) is SIDE_LOST, the other
+        // person's (channel 1) OTHER_SIDE_LOST. An app call keeps this rule for YOUR side only, excused by the call app's own mute;
+        // its dead far side is rule 10's (ONE_SIDED), so nothing is said twice.
+        val dead = if (judgeable && spanMs >= MIN_JUDGED_MS && soundHeard) deadChannel(track, fromWindow, toWindow) else null
+        // Whose side it is comes from the near channel only when that is KNOWN (an app call's is 0 by construction; a carrier call's is
+        // the OEM's choice and learned later). Unknown, it says only that one side is gone.
+        val near = f.nearChannel
+        if (dead != null && (f.voip == null || dead == near) && !excusedByMuteOrHold(f, fromWindow, toWindow)) {
+            return CallOutcome.Failed(
+                when {
+                    near == null -> FailureReason.ONE_SIDE_LOST
+                    dead == near -> FailureReason.SIDE_LOST
+                    else -> FailureReason.OTHER_SIDE_LOST
+                },
+            )
         }
 
         // 8: the capture's own reads kept failing.
@@ -131,10 +140,12 @@ object CallVerdict {
             }
         }
         if (!zeroAfterReading) return null
-        return CallOutcome.Failed(if (soundHeard) FailureReason.PART_SILENT_MIC_OFF else FailureReason.NO_SOUND_MIC_OFF)
+        if (!soundHeard) return CallOutcome.Failed(FailureReason.NO_SOUND_MIC_OFF)
+        // Your side off for the whole call while the other person was heard: say your side, not "part of the call".
+        // The toggle is about the microphone, i.e. your side, so the channel index does not matter here.
+        val ownSideGone = track.channels == 2 && deadChannel(track, fromWindow, toWindow) != null
+        return CallOutcome.Failed(if (ownSideGone) FailureReason.OWN_SIDE_MIC_OFF else FailureReason.PART_SILENT_MIC_OFF)
     }
-
-    private fun lostSide(track: CaptureLevelTrack, fromWindow: Int, toWindow: Int): Boolean = deadChannel(track, fromWindow, toWindow) != null
 
     /** The channel that is exact zero for the whole span while the other has sound, else null. */
     fun deadChannel(track: CaptureLevelTrack, fromWindow: Int, toWindow: Int): Int? {
@@ -215,7 +226,7 @@ object CallVerdict {
         val tail = track?.let { tailMs(it, fromWindow, toWindow) } ?: 0L
         val end = toWindow.toLong() * WINDOW
         val tailCovered = if (tail > 0) coverage(f.muteSpans + f.holdSpans, end - tail, end) else 0L
-        return "verdict=${describe(outcome)} path=${f.path} finish=${f.finish} connected=$connection offset_source=${f.offsetSource} " +
+        return "verdict=${describe(outcome)} path=${f.path} finish=${f.finish} connected=$connection offset_source=${f.offsetSource} near_ch=${f.nearChannel ?: "unknown"} " +
             "measured_ms=${track?.millis ?: -1}${if (track?.truncated == true) " (cut)" else ""} sides=$sides " +
             "dead_ch=${dead ?: "none"} zero_from_first_window=$zeroFromFirst tail_ms=$tail tail_covered_ms=$tailCovered " +
             "mute_spans=${f.muteSpans.size} hold_spans=${f.holdSpans.size} hold_unreadable_spans=${f.holdUnknownSpans.size} " +

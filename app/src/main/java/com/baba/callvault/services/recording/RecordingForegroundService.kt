@@ -1136,6 +1136,7 @@ class RecordingForegroundService : Service() {
                 else -> "start"
             })
         val connectionNeedsCallLog = connectionAtStart == null
+        val endMicReadWanted = mix.endMicReadWanted()
         val startedAtMsForLog = captureStartedWallMs.takeIf { it > 0L }
         startedAtAnswerThisCall = false
         selfManagedStart = false
@@ -1154,6 +1155,15 @@ class RecordingForegroundService : Service() {
                         .getOrDefault(Connection.Unknown)
                 } else null,
             )
+                .let { resolved ->
+                    // One Microphone-access read at release, off the main thread (this lambda is deferred when it is wanted).
+                    if (!endMicReadWanted) {
+                        resolved
+                    } else {
+                        val state = runCatching { MicPrivacy.readNow(applicationContext, "call end") }.getOrNull()
+                        if (state == null) resolved else resolved.withEndMicReading(state == MicPrivacy.State.BLOCKED, android.os.SystemClock.elapsedRealtime())
+                    }
+                }
             when (activeSession.lateOutcome) {
                 AudioRecordingEngine.LateOutcome.FAILED_RAW_KEPT -> {
                     // The encoder never finished and its file does not open: not a recording, not Verified, and the raw audio is
@@ -1306,7 +1316,7 @@ class RecordingForegroundService : Service() {
                 stopSelf() // Stop the service since the session is over
             }
         }
-        if (activeSession.isFinishingLate || connectionNeedsCallLog) {
+        if (activeSession.isFinishingLate || connectionNeedsCallLog || endMicReadWanted) {
             // Review C110: the handoff encoder was still writing at the call's end. The service stays in the foreground,
             // quietly, until the file is finished and the after-call steps have run, then stops itself. The job runs in [lateFinishScope],
             // which onDestroy does not cancel, and is counted in [lateFinishesPending] so an overlapping call cannot stop the service.
@@ -1858,10 +1868,16 @@ class RecordingForegroundService : Service() {
             // The same dead channel on call after call is structural, not a lost side: one line when it repeats.
             val track = judged.facts.track
             val dead = track?.let { CallVerdict.deadChannel(it, 0, it.windows) }
-            runCatching { DeadChannelTally(applicationContext).note(dead) }.getOrNull()?.let { CallEndLog.record(applicationContext, it) }
+            // Prefs I/O: never on the thread that routes the file (that may be main).
+            lateFinishScope.launch { noteDeadChannel(dead) }
             SetupHealthStore(applicationContext)
                 .record(judged.outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = callAtMs)
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
+    }
+
+    /** Blocking prefs I/O and one log line; only ever called from an IO coroutine. Never throws. */
+    private fun noteDeadChannel(dead: Int?) {
+        runCatching { DeadChannelTally(applicationContext).note(dead) }.getOrNull()?.let { CallEndLog.record(applicationContext, it) }
     }
 
     /**
@@ -1889,7 +1905,14 @@ class RecordingForegroundService : Service() {
                 )
                 return read.connection
             }
-            Thread.sleep(CALL_LOG_RETRY_MS)
+            try {
+                Thread.sleep(CALL_LOG_RETRY_MS)
+            } catch (e: InterruptedException) {
+                // Put the flag back for whoever interrupted, and say the answer is not known: the after-call steps still run.
+                Thread.currentThread().interrupt()
+                CallEndLog.record(applicationContext, "call-log lookup: interrupted after $tries tries; the connection is unknown")
+                return Connection.Unknown
+            }
         }
     }
 
@@ -1983,6 +2006,8 @@ internal data class MixResult(
     val readFaultMs: Long = 0L,
     /** Where the connection came from: start, answer-wait, call-log or none (for the verdict line). */
     val offsetSource: String = "none",
+    /** Which channel is the user's own side, when known (BabApps #432); null for a carrier call until the app has learned it. */
+    val nearChannel: Int? = null,
 ) {
     /**
      * Everything the one verdict reads, as one immutable snapshot (BabApps #432). The sampler's times are elapsed-realtime ms; the
@@ -2014,8 +2039,26 @@ internal data class MixResult(
             legacyMillis = levels?.millis ?: 0L,
             micReads = guard.micReads,
             offsetSource = offsetSource,
+            nearChannel = if (appCallMix) 0 else nearChannel,
         )
     }
+
+    /**
+     * A call that ended in a zero stretch of at least [CallGuardSampler.MIC_CHECK_FROM_MS] on some channel, with no BLOCKED reading
+     * taken yet, wants one Microphone-access read at release (BabApps #432): the toggle may have been switched off in the last
+     * seconds, after the sampler's last allowed reading.
+     */
+    fun endMicReadWanted(): Boolean {
+        val t = levels?.track ?: return false
+        return !t.truncated && guard.micBlockedAtMs.isEmpty() &&
+            t.trailingAnyZeroWindows() * com.baba.callvault.services.recording.verdict.CaptureLevelTrack.WINDOW_MS >= CallGuardSampler.MIC_CHECK_FROM_MS
+    }
+
+    /** This snapshot with a reading taken at release: [atMs] is elapsed-realtime, like the sampler's. */
+    fun withEndMicReading(blocked: Boolean, atMs: Long): MixResult = copy(
+        guard = guard.copy(micReads = guard.micReads + 1, micBlockedAtMs = if (blocked) guard.micBlockedAtMs + atMs else guard.micBlockedAtMs),
+        micBlocked = micBlocked || blocked,
+    )
 
     /** What this call proved, judged by the one verdict. */
     fun verdict(sizeBytes: Long, liveDaemonLoss: Boolean = false): com.baba.callvault.data.health.CallOutcome =

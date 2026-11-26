@@ -23,7 +23,9 @@
     <string name="home_health_setup_changed">Konfiguracja zmieniła się od twojego ostatniego połączenia — następne potwierdzi, czy nadal działa.</string>
     <string name="home_health_unverified">Twoje następne połączenie potwierdzi, że nagrywanie działa.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_recorded_unchecked">Rozmowy są nagrywane. Metody nagrywania w tym telefonie nie można jeszcze sprawdzić automatycznie.</string>
+    <string name="home_health_recorded_unchecked">Ostatnia rozmowa została nagrana, ale nie dało się jej automatycznie sprawdzić.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Rozmowy są nagrywane. Metody nagrywania w tym telefonie nie można jeszcze sprawdzić automatycznie.</string>
     <string name="home_health_verified">Ostatnio potwierdzono %1$s.</string>
     <string name="home_health_verified_just_now">Potwierdzono przed chwilą.</string>
     <string name="home_hero_pill_dev_options_off">Nagrywanie niemożliwe</string>
@@ -393,9 +395,21 @@
     <string name="home_health_failed_part_silent">Ostatnia rozmowa ucichła i dźwięk nie wrócił: końcówka nie ma dźwięku. Plik został zachowany.</string>
     <string name="home_health_failed_part_silent_at">Rozmowa (%1$s) ucichła i dźwięk nie wrócił: końcówka nie ma dźwięku. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost">Nagrano tylko jedną stronę ostatniej rozmowy: druga strona jest cicha przez całą rozmowę. Plik został zachowany.</string>
+    <string name="home_health_failed_side_lost">Twoja strona ostatniej rozmowy jest cicha przez całą rozmowę. Nagrano tylko drugą osobę. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost_at">Nagrano tylko jedną stronę rozmowy (%1$s): druga strona jest cicha przez całą rozmowę. Plik został zachowany.</string>
+    <string name="home_health_failed_side_lost_at">Twoja strona rozmowy (%1$s) jest cicha przez całą rozmowę. Nagrano tylko drugą osobę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Twoja strona rozmowy (%1$s) jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Twoja strona ostatniej rozmowy jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Strona drugiej osoby w rozmowie (%1$s) jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Nagrano tylko jedną stronę ostatniej rozmowy: druga strona jest cicha przez całą rozmowę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Nagrano tylko jedną stronę rozmowy (%1$s): druga strona jest cicha przez całą rozmowę. Plik został zachowany.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Strona drugiej osoby w ostatniej rozmowie jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_part_silent_mic_off">Część ostatniej rozmowy jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

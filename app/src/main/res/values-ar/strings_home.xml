@@ -83,7 +83,9 @@
     <string name="home_health_verified_just_now">آخر تحقق الآن.</string>
     <string name="home_health_unverified">ستؤكد مكالمتك التالية أن التسجيل يعمل.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_recorded_unchecked">تُسجَّل المكالمات. لا يمكن التحقق من طريقة التسجيل في هذا الهاتف تلقائيًا حتى الآن.</string>
+    <string name="home_health_recorded_unchecked">تم تسجيل مكالمتك الأخيرة، لكن تعذّر التحقق منها تلقائيًا.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">تُسجَّل المكالمات. لا يمكن التحقق من طريقة التسجيل في هذا الهاتف تلقائيًا حتى الآن.</string>
     <string name="home_health_setup_changed">تغير الإعداد منذ مكالمتك الأخيرة؛ ستؤكد مكالمتك التالية أنها لا تزال تعمل.</string>
     <string name="home_health_call_not_recorded">لم يتم تسجيل مكالمة؛ %1$s، %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">لم يتم تسجيل مكالمة؛ %1$s.</string>
@@ -428,9 +430,21 @@
     <string name="home_health_failed_part_silent">صمتت مكالمتك الأخيرة ولم يعد الصوت: نهايتها بلا صوت. تم الاحتفاظ بالملف.</string>
     <string name="home_health_failed_part_silent_at">صمتت مكالمتك (%1$s) ولم يعد الصوت: نهايتها بلا صوت. تم الاحتفاظ بالملف.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost">تم تسجيل جانب واحد فقط من مكالمتك الأخيرة: الجانب الآخر صامت طوال المكالمة. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_side_lost">صوتك في مكالمتك الأخيرة صامت طوال المكالمة. تم تسجيل الطرف الآخر فقط. تم الاحتفاظ بالملف.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost_at">تم تسجيل جانب واحد فقط من مكالمتك (%1$s): الجانب الآخر صامت طوال المكالمة. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_side_lost_at">صوتك في مكالمتك (%1$s) صامت طوال المكالمة. تم تسجيل الطرف الآخر فقط. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">صوتك في مكالمتك (%1$s) صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">صوتك في مكالمتك الأخيرة صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">صوت الطرف الآخر في مكالمتك (%1$s) صامت طوال المكالمة. تم تسجيل صوتك فقط. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">تم تسجيل جانب واحد فقط من مكالمتك الأخيرة: الجانب الآخر صامت طوال المكالمة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">تم تسجيل جانب واحد فقط من مكالمتك (%1$s): الجانب الآخر صامت طوال المكالمة. تم الاحتفاظ بالملف.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">صوت الطرف الآخر في مكالمتك الأخيرة صامت طوال المكالمة. تم تسجيل صوتك فقط. تم الاحتفاظ بالملف.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_part_silent_mic_off">جزء من مكالمتك الأخيرة صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة. تم الاحتفاظ بالملف.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

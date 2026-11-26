@@ -974,7 +974,13 @@
     <string name="carrier_call_silent_bluetooth">Ebben a hívásban nem rögzült hang. A hang lehet, hogy egy Bluetooth-eszközre ment, amelyet a telefonok gyakran nem tudnak rögzíteni. Próbálja inkább a hallgatót vagy a hangszórót. A fájl megmaradt, ha ellenőrizni szeretné.</string>
     <string name="carrier_call_part_silent">Ez a hívás elnémult, és nem tért vissza a hang: a vége hang nélküli. A fájl megmaradt, ha ellenőrizni szeretné.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">A hívásnak csak az egyik oldala került rögzítésre. A másik oldal az egész hívás alatt néma.</string>
+    <string name="carrier_call_side_lost">A te oldalad ebben a hívásban az egész hívás alatt néma. Csak a másik személy került rögzítésre.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">A te oldalad néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">A hívásnak csak az egyik oldala került rögzítésre. A másik oldal az egész hívás alatt néma.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">A másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">A hívás egy része néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban.</string>
     <!-- batch B4: English fallback, pending translation -->

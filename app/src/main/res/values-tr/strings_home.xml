@@ -86,7 +86,9 @@
     <string name="home_health_verified_just_now">Az önce doğrulandı.</string>
     <string name="home_health_unverified">Bir sonraki aramanız kaydın çalıştığını doğrulayacak.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_recorded_unchecked">Aramalar kaydediliyor. Bu telefonun kayıt yöntemi henüz otomatik olarak kontrol edilemiyor.</string>
+    <string name="home_health_recorded_unchecked">Son görüşmeniz kaydedildi ama otomatik olarak kontrol edilemedi.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Aramalar kaydediliyor. Bu telefonun kayıt yöntemi henüz otomatik olarak kontrol edilemiyor.</string>
     <string name="home_health_setup_changed">Son aramanızdan beri kurulum değişti — bir sonraki aramanız hâlâ çalıştığını doğrulayacak.</string>
     <string name="home_health_call_not_recorded">Bir arama kaydedilmedi — %1$s, %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">Bir arama kaydedilmedi — %1$s.</string>
@@ -405,9 +407,21 @@
     <string name="home_health_failed_part_silent">Son görüşmeniz sessizleşti ve geri gelmedi: sonunda ses yok. Dosya saklandı.</string>
     <string name="home_health_failed_part_silent_at">Görüşmeniz (%1$s) sessizleşti ve geri gelmedi: sonunda ses yok. Dosya saklandı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost">Son görüşmenizin yalnızca bir tarafı kaydedildi: diğer taraf görüşme boyunca sessiz. Dosya saklandı.</string>
+    <string name="home_health_failed_side_lost">Son görüşmenizde sizin tarafınız görüşme boyunca sessiz. Yalnızca karşı taraf kaydedildi. Dosya saklandı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost_at">Görüşmenizin (%1$s) yalnızca bir tarafı kaydedildi: diğer taraf görüşme boyunca sessiz. Dosya saklandı.</string>
+    <string name="home_health_failed_side_lost_at">Görüşmenizde (%1$s) sizin tarafınız görüşme boyunca sessiz. Yalnızca karşı taraf kaydedildi. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Görüşmenizde (%1$s) sizin tarafınız sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Son görüşmenizde sizin tarafınız sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Görüşmenizde (%1$s) karşı tarafın sesi görüşme boyunca sessiz. Yalnızca sizin tarafınız kaydedildi. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Son görüşmenizin yalnızca bir tarafı kaydedildi: diğer taraf görüşme boyunca sessiz. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Görüşmenizin (%1$s) yalnızca bir tarafı kaydedildi: diğer taraf görüşme boyunca sessiz. Dosya saklandı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Son görüşmenizde karşı tarafın sesi görüşme boyunca sessiz. Yalnızca sizin tarafınız kaydedildi. Dosya saklandı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_part_silent_mic_off">Son görüşmenizin bir kısmı sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı. Dosya saklandı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

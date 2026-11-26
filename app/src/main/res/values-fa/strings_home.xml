@@ -86,7 +86,9 @@
     <string name="home_health_verified_just_now">آخرین تأیید همین حالا.</string>
     <string name="home_health_unverified">تماس بعدی شما درست کار کردن ضبط را تأیید خواهد کرد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_recorded_unchecked">تماس‌ها ضبط می‌شوند. روش ضبط این گوشی هنوز به‌طور خودکار قابل بررسی نیست.</string>
+    <string name="home_health_recorded_unchecked">آخرین تماس شما ضبط شد، اما به‌طور خودکار قابل بررسی نبود.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">تماس‌ها ضبط می‌شوند. روش ضبط این گوشی هنوز به‌طور خودکار قابل بررسی نیست.</string>
     <string name="home_health_setup_changed">راه‌اندازی از زمان آخرین تماس شما تغییر کرده است — تماس بعدی شما تأیید می‌کند که هنوز کار می‌کند.</string>
     <string name="home_health_call_not_recorded">یک تماس ضبط نشد — %1$s، %2$s.</string>
     <string name="home_health_call_not_recorded_unnamed">یک تماس ضبط نشد — %1$s.</string>
@@ -405,9 +407,21 @@
     <string name="home_health_failed_part_silent">آخرین تماس شما بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل نگه داشته شد.</string>
     <string name="home_health_failed_part_silent_at">تماس شما (%1$s) بی‌صدا شد و صدا برنگشت: انتهای آن صدا ندارد. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost">فقط یک طرف آخرین تماس شما ضبط شد: طرف دیگر در تمام مدت تماس بی‌صداست. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_side_lost">سمت شما در آخرین تماس در تمام مدت تماس بی‌صداست. فقط طرف مقابل ضبط شد. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost_at">فقط یک طرف تماس شما (%1$s) ضبط شد: طرف دیگر در تمام مدت تماس بی‌صداست. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_side_lost_at">سمت شما در تماس (%1$s) در تمام مدت تماس بی‌صداست. فقط طرف مقابل ضبط شد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">سمت شما در تماس (%1$s) بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">سمت شما در آخرین تماس بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">سمت طرف مقابل در تماس (%1$s) در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">فقط یک طرف آخرین تماس شما ضبط شد: طرف دیگر در تمام مدت تماس بی‌صداست. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">فقط یک طرف تماس شما (%1$s) ضبط شد: طرف دیگر در تمام مدت تماس بی‌صداست. فایل نگه داشته شد.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">سمت طرف مقابل در آخرین تماس در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_part_silent_mic_off">بخشی از آخرین تماس شما بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

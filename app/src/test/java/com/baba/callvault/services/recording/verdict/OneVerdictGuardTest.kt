@@ -128,4 +128,24 @@ class OneVerdictGuardTest {
         assertFalse(voip.contains("connection = Connection.Yes(0L), voip = VoipFacts"))
         assertTrue(voip.contains("AppCallVerdict."))
     }
+
+    // ---- round 3 ----
+
+    @Test
+    fun `an app call's file is published before Microphone access is read, never after waiting on the shell`() {
+        val voip = text("com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")
+        val evidence = voip.substringAfter("private fun appCallEvidence(").substringBefore("private fun appCallOutcome(")
+        assertFalse("appCallEvidence runs before the file is published", evidence.contains("readNow") || evidence.contains("refresh"))
+        assertTrue(voip.substringAfter("private fun appCallOutcome(").contains("MicPrivacy.refreshIfStale("))
+    }
+
+    @Test
+    fun `the call-log lookup puts the interrupt flag back`() {
+        assertTrue(service.contains("Thread.currentThread().interrupt()"))
+    }
+
+    @Test
+    fun `no test hook lives in the track's production code`() {
+        assertFalse(text("com/baba/callvault/services/recording/verdict/CaptureLevelTrack.kt").contains("ForTest"))
+    }
 }

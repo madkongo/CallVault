@@ -125,13 +125,14 @@ class MixResultVerdictWiringTest {
     @Test
     fun `path 16, a mute for only the first half does not`() {
         val m = runCall(30, pcm = { 0 to loud }, muted = { it < 12 })
-        assertEquals(CallOutcome.Failed(FailureReason.SIDE_LOST), m.verdict(300_000L))
+        assertEquals(CallOutcome.Failed(FailureReason.ONE_SIDE_LOST), m.verdict(300_000L))
     }
 
     @Test
-    fun `path 20, an own side that is zero all call with no mute is a lost side`() {
+    fun `path 20, a side that is zero all call with no mute is a lost side, and a carrier call does not say whose`() {
         val m = runCall(30, pcm = { 0 to loud })
-        assertEquals(CallOutcome.Failed(FailureReason.SIDE_LOST), m.verdict(300_000L))
+        assertEquals(CallOutcome.Failed(FailureReason.ONE_SIDE_LOST), m.verdict(300_000L))
+        assertEquals(CallOutcome.Failed(FailureReason.SIDE_LOST), m.copy(nearChannel = 0).verdict(300_000L))
     }
 
     @Test
@@ -140,7 +141,7 @@ class MixResultVerdictWiringTest {
         val onTheWire = levels.line() + "\n" + levels.track!!.line()
         val back = CaptureLevels.parse(onTheWire)
         val m = MixResult(false, null, levels = back, uptimeAtStartMs = start, path = CapturePath.DIRECT, finish = FinishState.FINALISED, connection = Connection.Yes(0L))
-        assertEquals(CallOutcome.Failed(FailureReason.SIDE_LOST), m.verdict(300_000L))
+        assertEquals(CallOutcome.Failed(FailureReason.ONE_SIDE_LOST), m.verdict(300_000L))
     }
 
     @Test
@@ -178,5 +179,30 @@ class MixResultVerdictWiringTest {
     fun `a recorder lost mid-call is read from the snapshot, not the live field`() {
         val m = runCall(30, pcm = { loud to loud }).copy(daemonLoss = true)
         assertEquals(CallOutcome.Failed(FailureReason.DAEMON_DIED), m.verdict(300_000L, liveDaemonLoss = false))
+    }
+
+    // ---- round 3: the release-time Microphone-access read ----
+
+    @Test
+    fun `a call that ends in a zero stretch with no reading wants one read at release`() {
+        val ends = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud })
+        assertEquals(true, ends.endMicReadWanted())
+    }
+
+    @Test
+    fun `no read at release when the call ended with sound, was already read BLOCKED, or has no record`() {
+        assertEquals(false, runCall(30, pcm = { loud to loud }).endMicReadWanted())
+        val blocked = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud }, micBlockedFrom = 21)
+        assertEquals(false, blocked.endMicReadWanted())
+        assertEquals(false, MixResult(false, null, levels = null).endMicReadWanted())
+    }
+
+    @Test
+    fun `a reading taken at release is added to the snapshot with its time and counted`() {
+        val m = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud })
+        val after = m.withEndMicReading(blocked = true, atMs = start + 29_000L)
+        assertEquals(listOf(29_000L), after.guard.micBlockedAtMs.takeLast(1).map { it - start })
+        assertEquals(m.guard.micReads + 1, after.guard.micReads)
+        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT_MIC_OFF), after.verdict(400_000L))
     }
 }

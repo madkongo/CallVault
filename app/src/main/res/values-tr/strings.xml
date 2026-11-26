@@ -1070,7 +1070,13 @@
     <string name="carrier_call_silent_bluetooth">Bu görüşmede ses kaydedilmedi. Ses, telefonların çoğu zaman kaydedemediği bir Bluetooth cihazına gitmiş olabilir. Bunun yerine ahizeyi veya hoparlörü deneyin. Dosya, kontrol etmek isterseniz diye saklandı.</string>
     <string name="carrier_call_part_silent">Bu görüşme sessizleşti ve geri gelmedi: sonunda ses yok. Dosya, kontrol etmek isterseniz diye saklandı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">Bu görüşmenin yalnızca bir tarafı kaydedildi. Diğer taraf görüşme boyunca sessiz.</string>
+    <string name="carrier_call_side_lost">Bu görüşmede sizin tarafınız görüşme boyunca sessiz. Yalnızca karşı taraf kaydedildi.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Sizin tarafınız sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Bu görüşmenin yalnızca bir tarafı kaydedildi. Diğer taraf görüşme boyunca sessiz.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Karşı tarafın sesi görüşme boyunca sessiz. Yalnızca sizin tarafınız kaydedildi.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Bu görüşmenin bir kısmı sessiz, çünkü mikrofon erişimi hızlı ayarlarda kapalıydı.</string>
     <!-- batch B4: English fallback, pending translation -->

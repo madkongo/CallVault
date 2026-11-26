@@ -998,7 +998,13 @@
     <string name="carrier_call_silent_bluetooth">Во время этого звонка звук не записался. Звук мог уйти на устройство Bluetooth, которое телефоны часто не могут записывать. Попробуйте разговорный динамик или громкую связь. Файл сохранён на случай, если вы захотите его проверить.</string>
     <string name="carrier_call_part_silent">Этот звонок стал беззвучным и звук не вернулся: в конце записи нет звука. Файл сохранён на случай, если вы захотите его проверить.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">Записана только одна сторона этого звонка. Другая сторона беззвучна на протяжении всего звонка.</string>
+    <string name="carrier_call_side_lost">Ваша сторона этого звонка беззвучна на протяжении всего звонка. Записан только собеседник.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Ваша сторона беззвучна, потому что доступ к микрофону был отключён в быстрых настройках.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Записана только одна сторона этого звонка. Другая сторона беззвучна на протяжении всего звонка.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Сторона собеседника беззвучна на протяжении всего звонка. Записана только ваша сторона.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Часть этого звонка беззвучна, потому что доступ к микрофону был отключён в быстрых настройках.</string>
     <!-- batch B4: English fallback, pending translation -->

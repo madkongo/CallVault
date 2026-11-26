@@ -47,7 +47,11 @@ class CaptureLevelTrack private constructor(
     /** The line was cut at the size cap: the capture ran longer than [windows] windows. */
     val truncated: Boolean,
 ) {
-    data class Run(val level: LevelClass, val count: Int)
+    /**
+     * A run of windows. [firstSound] is the index, within the run, of its first SOUND window (-1 when none): one int that lets a run
+     * clipped at the answer offset tell whether its sound came before the offset (ringback) or after it.
+     */
+    data class Run(val level: LevelClass, val count: Int, val firstSound: Int = -1)
 
     val millis: Long get() = windows.toLong() * WINDOW_MS
 
@@ -62,7 +66,11 @@ class CaptureLevelTrack private constructor(
         return null
     }
 
-    /** The windows of [channel] from [fromWindow] (inclusive) to [toWindow] (exclusive), as runs clipped to that range. */
+    /**
+     * The windows of [channel] from [fromWindow] (inclusive) to [toWindow] (exclusive), as runs clipped to that range. A clipped
+     * SOUND run stays SOUND only if its first sound window lies inside the clip; otherwise the part kept is DITHER (its sound, if
+     * any, was before the clip: ringback, say, before the answer).
+     */
     fun runsIn(channel: Int, fromWindow: Int, toWindow: Int): List<Run> {
         if (channel !in 0 until channels) return emptyList()
         val from = fromWindow.coerceAtLeast(0)
@@ -73,7 +81,19 @@ class CaptureLevelTrack private constructor(
         for (run in runs[channel]) {
             val runFrom = maxOf(at, from)
             val runTo = minOf(at + run.count, to)
-            if (runTo > runFrom) out += Run(run.level, runTo - runFrom)
+            if (runTo > runFrom) {
+                val whole = runFrom == at && runTo == at + run.count
+                if (run.level != LevelClass.SOUND || whole) {
+                    out += if (run.level == LevelClass.SOUND) Run(run.level, runTo - runFrom, run.firstSound) else Run(run.level, runTo - runFrom)
+                } else {
+                    val firstAbs = at + run.firstSound
+                    out += if (run.firstSound >= 0 && firstAbs >= runFrom && firstAbs < runTo) {
+                        Run(LevelClass.SOUND, runTo - runFrom, firstAbs - runFrom)
+                    } else {
+                        Run(LevelClass.DITHER, runTo - runFrom)
+                    }
+                }
+            }
             at += run.count
             if (at >= to) break
         }
@@ -128,6 +148,16 @@ class CaptureLevelTrack private constructor(
         return shortest
     }
 
+    /** Longest trailing zero run of any one channel, in windows. */
+    fun trailingAnyZeroWindows(): Int {
+        var longest = 0
+        for (c in 0 until channels) {
+            val last = runs[c].lastOrNull() ?: continue
+            if (last.level == LevelClass.ZERO) longest = maxOf(longest, last.count)
+        }
+        return longest
+    }
+
     /** The same record marked as cut at the size cap (tests, and the builder's own cap). */
     fun markedTruncated(): CaptureLevelTrack = CaptureLevelTrack(channels, windows, runs, truncated = true)
 
@@ -135,7 +165,6 @@ class CaptureLevelTrack private constructor(
     fun line(): String = encode(windows, truncated)
 
     private fun encode(upToWindows: Int, trunc: Boolean): String {
-        encodeCountForTest++
         return buildString {
             append(PREFIX).append(" ch=").append(channels).append(" w=").append(WINDOW_MS).append(" n=").append(upToWindows)
             for (c in 0 until channels) {
@@ -143,6 +172,7 @@ class CaptureLevelTrack private constructor(
                 runsIn(c, 0, upToWindows).forEachIndexed { i, run ->
                     if (i > 0) append(',')
                     append(run.level.code).append(run.count)
+                    if (run.level == LevelClass.SOUND) append(':').append(run.firstSound.coerceAtLeast(0))
                 }
             }
             if (trunc) append(" trunc=1")
@@ -168,13 +198,14 @@ class CaptureLevelTrack private constructor(
             for (c in 0 until channels) {
                 while (index[c] < runs[c].size && consumed[c] + runs[c][index[c]].count <= b) {
                     val run = runs[c][index[c]]
-                    chars[c] += 1 + run.count.toString().length + (if (index[c] > 0) 1 else 0)
+                    chars[c] += 1 + run.count.toString().length + (if (index[c] > 0) 1 else 0) +
+                        (if (run.level == LevelClass.SOUND) 1 + run.firstSound.coerceAtLeast(0).toString().length else 0)
                     consumed[c] += run.count
                     index[c]++
                 }
                 total += chars[c]
                 val partial = b - consumed[c]
-                if (partial > 0) total += 2 + partial.toString().length
+                if (partial > 0) total += 4 + partial.toString().length + 10
             }
             if (total <= maxChars) best = b else break
         }
@@ -182,7 +213,7 @@ class CaptureLevelTrack private constructor(
     }
 
     private fun estimatedLength(): Int =
-        header0() + runs.sumOf { channel -> channel.sumOf { 2 + it.count.toString().length } } + (if (truncated) " trunc=1".length else 0)
+        header0() + runs.sumOf { channel -> channel.sumOf { 2 + it.count.toString().length + (if (it.level == LevelClass.SOUND) 2 + it.firstSound.coerceAtLeast(0).toString().length else 0) } } + (if (truncated) " trunc=1".length else 0)
 
     private fun header0(): Int = PREFIX.length + " ch=1 w=100 n=".length + windows.toString().length + channels * " cN=".length
 
@@ -192,7 +223,7 @@ class CaptureLevelTrack private constructor(
      * bumps a counter.
      */
     class Builder(private val channels: Int) {
-        private class MutableRun(var level: LevelClass, var count: Int)
+        private class MutableRun(var level: LevelClass, var count: Int, var firstSound: Int = -1)
 
         private val perChannel = List(channels) { ArrayList<MutableRun>() }
         private var windows = 0
@@ -217,17 +248,20 @@ class CaptureLevelTrack private constructor(
                 val list = perChannel[c]
                 val last = list.lastOrNull()
                 if (last != null && (last.level == LevelClass.ZERO) == (level == LevelClass.ZERO)) {
+                    if (level == LevelClass.SOUND && last.firstSound < 0) {
+                        last.level = LevelClass.SOUND
+                        last.firstSound = last.count
+                    }
                     last.count++
-                    if (level == LevelClass.SOUND) last.level = LevelClass.SOUND
                 } else {
-                    list += MutableRun(level, 1)
+                    list += MutableRun(level, 1, if (level == LevelClass.SOUND) 0 else -1)
                 }
             }
             windows++
         }
 
         fun build(): CaptureLevelTrack =
-            CaptureLevelTrack(channels, windows, perChannel.map { runs -> runs.map { Run(it.level, it.count) } }, truncated = cut)
+            CaptureLevelTrack(channels, windows, perChannel.map { runs -> runs.map { Run(it.level, it.count, it.firstSound) } }, truncated = cut)
     }
 
     companion object {
@@ -237,14 +271,12 @@ class CaptureLevelTrack private constructor(
         /** About 5 chars a run: more runs than this cannot fit [MAX_LINE_CHARS]. */
         const val MAX_RUNS = 64 * 1024 / 5
 
-        /** Counts line encodes, so a test can show the cap is one pass. */
-        @Volatile internal var encodeCountForTest = 0
 
         /** What may cross the binder: 64 KB of line. */
         const val MAX_LINE_CHARS = 64 * 1024
 
         private val HEAD = Regex("""levels2: ch=(\d+) w=(\d+) n=(\d+)""")
-        private val CHANNEL = Regex(""" c(\d+)=([ZDS0-9,]*)""")
+        private val CHANNEL = Regex(""" c(\d+)=([ZDS0-9,:]*)""")
 
         /** The track in [text] (the recorder's diagnostics), or null when there is none or it is garbled. */
         fun parse(text: String?): CaptureLevelTrack? {
@@ -261,8 +293,10 @@ class CaptureLevelTrack private constructor(
                 if (m.groupValues[2].isNotEmpty()) {
                     for (token in m.groupValues[2].split(',')) {
                         val level = token.firstOrNull()?.let { LevelClass.fromCode(it) } ?: return null
-                        val count = token.drop(1).toIntOrNull()?.takeIf { it > 0 } ?: return null
-                        parsed += Run(level, count)
+                        val body = token.drop(1).split(':')
+                        val count = body[0].toIntOrNull()?.takeIf { it > 0 } ?: return null
+                        val first = if (level == LevelClass.SOUND) body.getOrNull(1)?.toIntOrNull()?.takeIf { it in 0 until count } ?: 0 else -1
+                        parsed += Run(level, count, first)
                     }
                 }
                 if (parsed.sumOf { it.count.toLong() } != windows.toLong()) return null

@@ -45,7 +45,9 @@
     <string name="home_health_verified_just_now">Перевірено щойно.</string>
     <string name="home_health_unverified">Наступний дзвінок підтвердить, що запис працює.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_recorded_unchecked">Дзвінки записуються. Спосіб запису на цьому телефоні поки що не можна перевірити автоматично.</string>
+    <string name="home_health_recorded_unchecked">Ваш останній дзвінок записано, але його не вдалося перевірити автоматично.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Дзвінки записуються. Спосіб запису на цьому телефоні поки що не можна перевірити автоматично.</string>
     <string name="home_health_setup_changed">Налаштування змінено — наступний дзвінок перевірить запис.</string>
     <string name="home_health_failed_empty">Останній дзвінок дав порожній файл (0 байтів).</string>
     <string name="home_health_failed_no_audio">Останній запис збережено, але в ньому немає звуку.</string>
@@ -386,9 +388,21 @@
     <string name="home_health_failed_part_silent">Ваш останній дзвінок став беззвучним, і звук не повернувся: наприкінці запису немає звуку. Файл збережено.</string>
     <string name="home_health_failed_part_silent_at">Ваш дзвінок (%1$s) став беззвучним, і звук не повернувся: наприкінці запису немає звуку. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost">Записано лише одну сторону вашого останнього дзвінка: інша сторона беззвучна протягом усього дзвінка. Файл збережено.</string>
+    <string name="home_health_failed_side_lost">Ваша сторона вашого останнього дзвінка беззвучна протягом усього дзвінка. Записано лише співрозмовника. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost_at">Записано лише одну сторону вашого дзвінка (%1$s): інша сторона беззвучна протягом усього дзвінка. Файл збережено.</string>
+    <string name="home_health_failed_side_lost_at">Ваша сторона вашого дзвінка (%1$s) беззвучна протягом усього дзвінка. Записано лише співрозмовника. Файл збережено.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Ваша сторона вашого дзвінка (%1$s) беззвучна, тому що доступ до мікрофона було вимкнено в швидких налаштуваннях. Файл збережено.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Ваша сторона вашого останнього дзвінка беззвучна, тому що доступ до мікрофона було вимкнено в швидких налаштуваннях. Файл збережено.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Сторона співрозмовника у вашому дзвінку (%1$s) беззвучна протягом усього дзвінка. Записано лише вашу сторону. Файл збережено.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Записано лише одну сторону вашого останнього дзвінка: інша сторона беззвучна протягом усього дзвінка. Файл збережено.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Записано лише одну сторону вашого дзвінка (%1$s): інша сторона беззвучна протягом усього дзвінка. Файл збережено.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Сторона співрозмовника у вашому останньому дзвінку беззвучна протягом усього дзвінка. Записано лише вашу сторону. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_part_silent_mic_off">Частина вашого останнього дзвінка беззвучна, тому що доступ до мікрофона було вимкнено в швидких налаштуваннях. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

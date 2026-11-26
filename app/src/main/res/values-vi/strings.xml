@@ -973,7 +973,13 @@
     <string name="carrier_call_silent_bluetooth">Không ghi được âm thanh trong cuộc gọi này. Âm thanh có thể đã đi tới một thiết bị Bluetooth, thứ mà điện thoại thường không ghi được. Hãy thử dùng loa trong hoặc loa ngoài. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
     <string name="carrier_call_part_silent">Cuộc gọi này bị im lặng và không có lại âm thanh: phần cuối không có tiếng. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">Chỉ ghi được một phía của cuộc gọi này. Phía còn lại im lặng suốt cuộc gọi.</string>
+    <string name="carrier_call_side_lost">Phía bạn trong cuộc gọi này im lặng suốt cuộc gọi. Chỉ ghi được người kia.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Phía bạn im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Chỉ ghi được một phía của cuộc gọi này. Phía còn lại im lặng suốt cuộc gọi.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Phía người kia im lặng suốt cuộc gọi. Chỉ ghi được phía bạn.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">Một phần của cuộc gọi này bị im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh.</string>
     <!-- batch B4: English fallback, pending translation -->

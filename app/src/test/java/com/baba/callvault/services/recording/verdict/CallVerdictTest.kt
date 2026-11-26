@@ -50,11 +50,12 @@ class CallVerdictTest {
         noSound: FailureReason = FailureReason.NO_SOUND,
         legacyLoudest: Int = -1,
         legacyMillis: Long = 0L,
+        nearChannel: Int? = 0,
     ) = CallFacts(
         path = path, finish = finish, sizeBytes = size, daemonLost = daemonLost, track = track, connection = connection,
         muteSpans = mute, holdSpans = hold, holdUnknownSpans = holdUnknown, holdKnownNotHeldAtMs = notHeldAt,
         zeroRunSupported = zeroRunSupported, micBlockedAtMs = micBlockedAt, readFaultMs = readFaultMs, voip = voip, noSoundReason = noSound,
-        legacyLoudest = legacyLoudest, legacyMillis = legacyMillis,
+        legacyLoudest = legacyLoudest, legacyMillis = legacyMillis, nearChannel = nearChannel,
     )
 
     private fun judge(f: CallFacts) = CallVerdict.judge(f)
@@ -139,7 +140,7 @@ class CallVerdictTest {
     @Test
     fun `path 17, own side zero under a blocked toggle while the far side talks is named, not a lost side`() {
         val t = track(2, seg(30.0, 0, loud))
-        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(t, micBlockedAt = listOf(1_000L))))
+        assertEquals(failed(FailureReason.OWN_SIDE_MIC_OFF), judge(facts(t, micBlockedAt = listOf(1_000L))))
     }
 
     @Test
@@ -178,7 +179,7 @@ class CallVerdictTest {
     @Test
     fun `path 20, one channel exact zero for the whole connected call while the other has sound is a lost side`() {
         assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(track(2, seg(30.0, 0, loud)))))
-        assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(track(2, seg(30.0, loud, 0)))))
+        assertEquals(failed(FailureReason.OTHER_SIDE_LOST), judge(facts(track(2, seg(30.0, loud, 0)))))
     }
 
     @Test
@@ -336,7 +337,7 @@ class CallVerdictTest {
     fun `precedence, recorder lost beats the toggle, the toggle beats a lost side, a lost side beats the silent tail`() {
         val sideLost = track(2, seg(30.0, 0, loud))
         assertEquals(failed(FailureReason.DAEMON_DIED), judge(facts(sideLost, daemonLost = true, micBlockedAt = listOf(0L))))
-        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(sideLost, micBlockedAt = listOf(0L))))
+        assertEquals(failed(FailureReason.OWN_SIDE_MIC_OFF), judge(facts(sideLost, micBlockedAt = listOf(0L))))
         assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(sideLost)))
     }
 
@@ -371,7 +372,7 @@ class CallVerdictTest {
 
     @Test
     fun `the toggle still names its cause when the connection is unknown`() {
-        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(track(2, seg(30.0, 0, loud)), connection = Connection.Unknown, micBlockedAt = listOf(1_000L))))
+        assertEquals(failed(FailureReason.OWN_SIDE_MIC_OFF), judge(facts(track(2, seg(30.0, 0, loud)), connection = Connection.Unknown, micBlockedAt = listOf(1_000L))))
     }
 
     // ---- round 2: a cut record is never judged on its missing part ----
@@ -411,9 +412,10 @@ class CallVerdictTest {
     }
 
     @Test
-    fun `an app call whose near side is zero for the whole call is left to the far-side check and its own wording`() {
+    fun `an app call whose near side is zero for the whole call is a lost side of yours, a dead far side is left to the far-side check`() {
         val t = track(2, seg(30.0, 0, loud))
-        assertEquals(CallOutcome.Verified, judge(facts(t, path = CapturePath.VOIP, voip = VoipFacts(farHeard = true))))
+        assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(t, path = CapturePath.VOIP, voip = VoipFacts(farHeard = true))))
+        assertEquals(CallOutcome.Verified, judge(facts(t, path = CapturePath.VOIP, voip = VoipFacts(farHeard = true), mute = listOf(Span(0L, 30_000L)))))
         assertEquals(failed(FailureReason.ONE_SIDED), judge(facts(track(2, seg(30.0, loud, 0)), path = CapturePath.VOIP, voip = VoipFacts(farHeard = false))))
     }
 
@@ -440,5 +442,71 @@ class CallVerdictTest {
         val perCallMs = (System.nanoTime() - t0) / 20 / 1_000_000
         println("JUDGE_WORST_CASE_MS=$perCallMs windows=${big.windows}")
         assert(perCallMs < 50) { "judge took $perCallMs ms" }
+    }
+
+    // ---- round 3 ----
+
+    @Test
+    fun `an app call that lost your side is a lost side, and the call app's mute covering it excuses it`() {
+        val t = track(2, seg(30.0, 0, loud))
+        val voip = VoipFacts(farHeard = true)
+        assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(t, path = CapturePath.VOIP, voip = voip)))
+        assertEquals(CallOutcome.Verified, judge(facts(t, path = CapturePath.VOIP, voip = voip, mute = listOf(Span(0L, 30_000L)))))
+        assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(t, path = CapturePath.VOIP, voip = voip, mute = listOf(Span(0L, 10_000L)))))
+    }
+
+    @Test
+    fun `an app call whose far side is dead is said once, as one-sided, not also as a lost side`() {
+        assertEquals(
+            failed(FailureReason.ONE_SIDED),
+            judge(facts(track(2, seg(30.0, loud, 0)), path = CapturePath.VOIP, voip = VoipFacts(farHeard = false))),
+        )
+    }
+
+    @Test
+    fun `the wording follows the dead channel, channel 0 being your side`() {
+        assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(track(2, seg(30.0, 0, loud)))))
+        assertEquals(failed(FailureReason.OTHER_SIDE_LOST), judge(facts(track(2, seg(30.0, loud, 0)))))
+    }
+
+    @Test
+    fun `ringback that runs on into a dither-only answered call is no sound, not verified`() {
+        // 10 s of ringback sound on the far channel, then 20 s of dither only on both channels: the answer came at 10 s.
+        val b = CaptureLevelTrack.Builder(2)
+        repeat(100) { b.add(intArrayOf(0, loud)) }
+        repeat(200) { b.add(intArrayOf(40, 40)) }
+        assertEquals(failed(FailureReason.NO_SOUND), judge(facts(b.build(), connection = Connection.Yes(10_000L))))
+    }
+
+    @Test
+    fun `sound that begins after the answer offset still counts when the run started before it`() {
+        val b = CaptureLevelTrack.Builder(2)
+        repeat(100) { b.add(intArrayOf(40, 40)) }
+        repeat(200) { b.add(intArrayOf(loud, loud)) }
+        assertEquals(CallOutcome.Verified, judge(facts(b.build(), connection = Connection.Yes(10_000L))))
+    }
+
+    @Test
+    fun `a finished real-size file judged unconnected-unknown or cut is a failure of neither, only unverified`() {
+        assertEquals(unverified(UnverifiedReason.CONNECTION_UNKNOWN), judge(facts(healthy, connection = Connection.Unknown)))
+    }
+
+    // ---- round 3, checklist v2 Q5: a verdict must not name a side by a method that can be wrong ----
+
+    @Test
+    fun `a carrier call whose near channel is not known says only that one side is gone, never whose`() {
+        assertEquals(failed(FailureReason.ONE_SIDE_LOST), judge(facts(track(2, seg(30.0, 0, loud)), nearChannel = null)))
+        assertEquals(failed(FailureReason.ONE_SIDE_LOST), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = null)))
+    }
+
+    @Test
+    fun `with the near channel known the wording follows it, whichever channel it is`() {
+        assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = 1)))
+        assertEquals(failed(FailureReason.OTHER_SIDE_LOST), judge(facts(track(2, seg(30.0, 0, loud)), nearChannel = 1)))
+    }
+
+    @Test
+    fun `the toggle names your side by the toggle, not by which channel is dead`() {
+        assertEquals(failed(FailureReason.OWN_SIDE_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = null, micBlockedAt = listOf(1_000L))))
     }
 }

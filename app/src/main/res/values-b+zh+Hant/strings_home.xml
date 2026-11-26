@@ -22,7 +22,9 @@
     <string name="home_health_setup_changed">自上一通通話以來設定已更改 — 下一通通話將確認它是否仍然有效。</string>
     <string name="home_health_unverified">你的下一通通話將確認錄音功能正常。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_recorded_unchecked">通話正在錄製中。這支手機的錄音方式目前還無法自動檢查。</string>
+    <string name="home_health_recorded_unchecked">你上一通通話已錄製，但無法自動檢查。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">通話正在錄製中。這支手機的錄音方式目前還無法自動檢查。</string>
     <string name="home_health_verified">上次驗證於 %1$s。</string>
     <string name="home_health_verified_just_now">剛剛驗證過。</string>
     <string name="home_hero_pill_dev_options_off">無法錄音</string>
@@ -392,9 +394,21 @@
     <string name="home_health_failed_part_silent">你上一通通話變為靜音後再未恢復：結尾部分沒有聲音。檔案已保留。</string>
     <string name="home_health_failed_part_silent_at">你的通話（%1$s）變為靜音後再未恢復：結尾部分沒有聲音。檔案已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost">你上一通通話只錄到一方的聲音：另一方在整通通話中都是靜音。檔案已保留。</string>
+    <string name="home_health_failed_side_lost">你上一通通話中，你這一方在整通通話中都是靜音，只錄到了對方。檔案已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost_at">你的通話（%1$s）只錄到一方的聲音：另一方在整通通話中都是靜音。檔案已保留。</string>
+    <string name="home_health_failed_side_lost_at">你的通話（%1$s）中，你這一方在整通通話中都是靜音，只錄到了對方。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">你的通話（%1$s）中你這一方是靜音，因為快速設定中的麥克風權限已關閉。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">你上一通通話中你這一方是靜音，因為快速設定中的麥克風權限已關閉。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">你的通話（%1$s）中，對方在整通通話中都是靜音，只錄到了你這一方。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">你上一通通話只錄到一方的聲音：另一方在整通通話中都是靜音。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">你的通話（%1$s）只錄到一方的聲音：另一方在整通通話中都是靜音。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">你上一通通話中，對方在整通通話中都是靜音，只錄到了你這一方。檔案已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_part_silent_mic_off">你上一通通話有一部分是靜音，因為快速設定中的麥克風權限已關閉。檔案已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

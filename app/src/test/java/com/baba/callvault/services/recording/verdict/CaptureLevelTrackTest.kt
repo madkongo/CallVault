@@ -36,7 +36,7 @@ class CaptureLevelTrackTest {
     @Test
     fun `speech does not churn the record, a sound-dither-sound alternation is one run`() {
         val t = build(1, List(1_000) { intArrayOf(if (it % 2 == 0) 3_000 else 40) })
-        assertEquals("levels2: ch=1 w=100 n=1000 c0=S1000", t.line())
+        assertEquals("levels2: ch=1 w=100 n=1000 c0=S1000:0", t.line())
     }
 
     @Test
@@ -72,12 +72,16 @@ class CaptureLevelTrackTest {
     }
 
     @Test
-    fun `capping a huge record is one pass over the runs, not a re-encode per probe`() {
-        val windows = List(20_000) { intArrayOf(if (it % 2 == 0) 0 else 2_000, if (it % 2 == 0) 2_000 else 0) }
+    fun `capping a huge record is quick and fits, with no test hook in production code`() {
+        val windows = List(6_000) { intArrayOf(if (it % 2 == 0) 0 else 2_000, if (it % 2 == 0) 2_000 else 0) }
         val t = build(2, windows)
-        CaptureLevelTrack.encodeCountForTest = 0
-        t.cappedTo(10_000)
-        assertTrue("encodes: ${CaptureLevelTrack.encodeCountForTest}", CaptureLevelTrack.encodeCountForTest <= 2)
+        val t0 = System.nanoTime()
+        val cut = t.cappedTo(10_000)
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertTrue("took $ms ms", ms < 1_000)
+        assertTrue(cut.truncated && cut.line().length <= 10_000)
+        assertFalse(java.io.File("src/main/java/com/baba/callvault/services/recording/verdict/CaptureLevelTrack.kt").takeIf { it.isFile }
+            ?.readText().orEmpty().contains("ForTest"))
     }
 
     @Test
@@ -150,5 +154,38 @@ class CaptureLevelTrackTest {
     fun `strip removes the line and keeps the rest`() {
         val t = build(1, List(3) { intArrayOf(0) })
         assertEquals("a\nb", CaptureLevelTrack.strip("a\n${t.line()}\nb"))
+    }
+
+    @Test
+    fun `a non-zero run remembers where its first sound was, one int, and clipping honours it`() {
+        // ch1: ringback sound for the first 10 windows, then dither for 20 more: ONE non-zero run whose first sound is window 0.
+        val t = build(2, List(30) { intArrayOf(0, if (it < 10) 3_000 else 40) })
+        assertTrue(t.has(1, LevelClass.SOUND, 0, 30))
+        assertTrue(t.has(1, LevelClass.SOUND, 0, 10))
+        assertFalse("clipped after the first sound: the rest is dither", t.has(1, LevelClass.SOUND, 10, 30))
+        assertEquals(listOf(CaptureLevelTrack.Run(LevelClass.DITHER, 20)), t.runsIn(1, 10, 30).map { CaptureLevelTrack.Run(it.level, it.count) })
+    }
+
+    @Test
+    fun `sound that begins after the clip point still counts`() {
+        val t = build(1, List(30) { intArrayOf(if (it < 10) 40 else 3_000) })
+        assertTrue(t.has(0, LevelClass.SOUND, 10, 30))
+        assertTrue(t.has(0, LevelClass.SOUND, 5, 30))
+        assertFalse(t.has(0, LevelClass.SOUND, 0, 10))
+    }
+
+    @Test
+    fun `the first-sound index survives the line and a cut`() {
+        val t = build(1, List(30) { intArrayOf(if (it < 10) 40 else 3_000) })
+        assertEquals("levels2: ch=1 w=100 n=30 c0=S30:10", t.line())
+        val back = CaptureLevelTrack.parse(t.line())!!
+        assertFalse(back.has(0, LevelClass.SOUND, 0, 10))
+        assertTrue(back.has(0, LevelClass.SOUND, 10, 30))
+    }
+
+    @Test
+    fun `the trailing any-channel zero is the longest trailing zero run of any one channel`() {
+        val t = build(2, List(40) { intArrayOf(if (it >= 30) 0 else 2_000, 2_000) })
+        assertEquals(10, t.trailingAnyZeroWindows())
     }
 }

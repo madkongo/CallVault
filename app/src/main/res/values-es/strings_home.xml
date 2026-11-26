@@ -23,7 +23,9 @@
     <string name="home_health_setup_changed">La configuración cambió desde tu última llamada: la próxima confirmará si sigue funcionando.</string>
     <string name="home_health_unverified">Tu próxima llamada confirmará que la grabación funciona.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_recorded_unchecked">Las llamadas se están grabando. El método de grabación de este teléfono aún no se puede comprobar automáticamente.</string>
+    <string name="home_health_recorded_unchecked">Tu última llamada se grabó, pero no se pudo comprobar automáticamente.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Las llamadas se están grabando. El método de grabación de este teléfono aún no se puede comprobar automáticamente.</string>
     <string name="home_health_verified">Verificado por última vez %1$s.</string>
     <string name="home_health_verified_just_now">Verificado ahora mismo.</string>
     <string name="home_hero_pill_dev_options_off">Grabación no disponible</string>
@@ -387,9 +389,21 @@
     <string name="home_health_failed_part_silent">Tu última llamada se quedó en silencio y no volvió: el final no tiene sonido. El archivo se conserva.</string>
     <string name="home_health_failed_part_silent_at">Tu llamada (%1$s) se quedó en silencio y no volvió: el final no tiene sonido. El archivo se conserva.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost">Solo se grabó un lado de tu última llamada: el otro lado está en silencio durante toda la llamada. El archivo se conserva.</string>
+    <string name="home_health_failed_side_lost">Tu lado de tu última llamada está en silencio durante toda la llamada. Solo se grabó a la otra persona. El archivo se conserva.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_side_lost_at">Solo se grabó un lado de tu llamada (%1$s): el otro lado está en silencio durante toda la llamada. El archivo se conserva.</string>
+    <string name="home_health_failed_side_lost_at">Tu lado de tu llamada (%1$s) está en silencio durante toda la llamada. Solo se grabó a la otra persona. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Tu lado de tu llamada (%1$s) está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Tu lado de tu última llamada está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">El lado de la otra persona de tu llamada (%1$s) está en silencio durante toda la llamada. Solo se grabó tu lado. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Solo se grabó un lado de tu última llamada: el otro lado está en silencio durante toda la llamada. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Solo se grabó un lado de tu llamada (%1$s): el otro lado está en silencio durante toda la llamada. El archivo se conserva.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">El lado de la otra persona de tu última llamada está en silencio durante toda la llamada. Solo se grabó tu lado. El archivo se conserva.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_part_silent_mic_off">Una parte de tu última llamada está en silencio porque el acceso al micrófono estaba desactivado en los ajustes rápidos. El archivo se conserva.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

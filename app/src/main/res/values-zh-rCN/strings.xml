@@ -972,7 +972,13 @@
     <string name="carrier_call_silent_bluetooth">这通通话没有录到任何声音。声音可能进入了蓝牙设备，而手机通常无法录制蓝牙设备的声音。请改用听筒或扬声器试试。文件已保留，以便你查看。</string>
     <string name="carrier_call_part_silent">这通通话变为静音后再未恢复：结尾部分没有声音。文件已保留，以便你查看。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_side_lost">这通通话只录到了一方的声音，另一方在整通通话中都是静音。</string>
+    <string name="carrier_call_side_lost">这通通话中你这一方在整通通话中都是静音，只录到了对方。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">你这一方是静音，因为快捷设置中的麦克风权限已关闭。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">这通通话只录到了一方的声音，另一方在整通通话中都是静音。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">对方在整通通话中都是静音，只录到了你这一方。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_part_silent_mic_off">这通通话有一部分是静音，因为快捷设置中的麦克风权限已关闭。</string>
     <!-- batch B4: English fallback, pending translation -->
