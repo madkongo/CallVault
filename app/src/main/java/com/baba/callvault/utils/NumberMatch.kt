@@ -57,6 +57,12 @@ object NumberMatch {
     /** Step 5: a national number with up to this many more leading digits than the other (a trunk or area code). */
     private const val MAX_EXTRA_LEADING_DIGITS = 3
 
+    /**
+     * r2 B1-2: with no region known, two numbers whose last this many digits agree may be one line (a subscriber number
+     * keeps at least 7 digits across its national and international forms), so DIFFERENT is not proven: UNSURE.
+     */
+    private const val NO_REGION_TAIL_DIGITS = 7
+
     /** The region the library uses for a side that starts with `+`: no default region, international only. */
     private const val NO_REGION = "ZZ"
 
@@ -101,12 +107,24 @@ object NumberMatch {
         val region = home.iso?.takeIf { it.isNotBlank() && home.source != HomeRegion.Source.NONE }?.uppercase()
         val pa = parse(util, a, region)
         val pb = parse(util, b, region)
-        val usedRegion = (!a.international && pa != null) || (!b.international && pb != null)
+        // r2 L1: the region counts as used once it was TRIED on a national side, even if that side then failed to parse.
+        val hasNationalSide = !a.international || !b.international
+        val usedRegion = region != null && hasNationalSide
         // Step 4: both read.
         if (pa != null && pb != null) return bothParsed(util, pa, pb) to usedRegion
         // Step 5: one side unread.
-        return oneUnparsed(util, a, b, pa, pb) to usedRegion
+        val result = oneUnparsed(util, a, b, pa, pb)
+        // r2 B1-2: with no region at all, a national side may be the same line written with or without its country code
+        // (00972…, 972…, 05…); sharing the last 7 digits is then UNSURE (record), never DIFFERENT.
+        if (result == Result.DIFFERENT && region == null && hasNationalSide && sameTail(a.digits, b.digits)) {
+            return Result.UNSURE to usedRegion
+        }
+        return result to usedRegion
     }
+
+    /** Both at least [NO_REGION_TAIL_DIGITS] long and equal in their last [NO_REGION_TAIL_DIGITS] digits. */
+    private fun sameTail(a: String, b: String) =
+        a.length >= NO_REGION_TAIL_DIGITS && b.length >= NO_REGION_TAIL_DIGITS && a.takeLast(NO_REGION_TAIL_DIGITS) == b.takeLast(NO_REGION_TAIL_DIGITS)
 
     private fun parse(util: PhoneNumberUtil, side: Side, region: String?): Phonenumber.PhoneNumber? = try {
         when {

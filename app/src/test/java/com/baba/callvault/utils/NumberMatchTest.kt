@@ -44,7 +44,24 @@ class NumberMatchTest {
     @Test fun `IL landline equals its international form`() = assertEquals(SAME, m("03-1234567", "+97231234567", sim("IL")))
     @Test fun `no home region and a national entry against an international caller is unsure (M7)`() =
         assertEquals(UNSURE, m("0500000000", "+972500000000", none))
-    @Test fun `no home region and two different national numbers are different`() = assertEquals(DIFFERENT, m("0500000000", "0520000000", none))
+    @Test fun `no home region and two unrelated national numbers are different`() = assertEquals(DIFFERENT, m("0500000000", "0521234567", none))
+
+    // --- r2 B1-2: no region known, at least one national side, the same last 7 digits: UNSURE (record) ----------------
+    @Test fun `no region, an entry saved with 00 and the caller in national form are unsure (B1-2)`() =
+        assertEquals(UNSURE, m("00972521234567", "0521234567", none))
+    @Test fun `no region, an entry saved with the country code but no plus is unsure (B1-2)`() =
+        assertEquals(UNSURE, m("972521234567", "0521234567", none))
+    @Test fun `no region, two national numbers sharing the last 7 digits are unsure (the old table row flips, B1-2)`() =
+        assertEquals(UNSURE, m("0500000000", "0520000000", none))
+    @Test fun `no region, two international numbers with different country codes stay different`() =
+        assertEquals(DIFFERENT, m("+12125551234", "+442125551234", none))
+    @Test fun `no region, a national entry and an international caller with another tail stay different`() =
+        assertEquals(DIFFERENT, m("0521234567", "+12125550000", none))
+
+    // --- r2 L1: a guessed region that was tried on a national side and failed still counts as used -------------
+    @Test fun `a guessed region that failed to read a national side never gives DIFFERENT (L1)`() =
+        assertEquals(UNSURE, m("01199999999", "+972500000000", HomeRegion("US", HomeRegion.Source.LOCALE)))
+
     @Test fun `IN numbers differing in one digit are different`() = assertEquals(DIFFERENT, m("+919812345678", "+918812345678", sim("IN")))
     @Test fun `GB and FR numbers sharing a tail are different`() = assertEquals(DIFFERENT, m("+447911123456", "+33791123456", sim("GB")))
     @Test fun `Persian digits match the ASCII caller (C81)`() = assertEquals(SAME, m("۰۵۰۰۰۰۰۰۰۰", "+972500000000", sim("IL")))
