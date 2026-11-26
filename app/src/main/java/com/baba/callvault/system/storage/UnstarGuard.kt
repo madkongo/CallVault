@@ -48,8 +48,19 @@ object UnstarGuard {
         val lastModified: Long,
     )
 
-    /** What the dialog needs: which recording, why we ask, and the scheduled clean-up time to name. */
-    data class Ask(val displayName: String, val label: String, val verdict: UnstarRisk.Verdict, val hour: Int, val minute: Int)
+    /**
+     * What the dialog needs: which recording, why we ask, and the scheduled clean-up to name. [nextSweepAtMillis] is the
+     * scheduler's own next-run instant ([RetentionScheduler.nextRunMillis]); the dialog names its day and time from it
+     * ([UnstarWhen], O1, BabApps #441). [hour] and [minute] stay for working the next run out again when that instant is stale.
+     */
+    data class Ask(
+        val displayName: String,
+        val label: String,
+        val verdict: UnstarRisk.Verdict,
+        val hour: Int,
+        val minute: Int,
+        val nextSweepAtMillis: Long,
+    )
 
     /** Everything [Core] reads or writes. */
     interface Env {
@@ -86,7 +97,9 @@ object UnstarGuard {
                     return null
                 }
                 env.record("unstar: asked (verdict=${verdict.kind})")
-                return Ask(subject.displayName, subject.label, verdict, env.cleanupHour(), env.cleanupMinute())
+                val hour = env.cleanupHour()
+                val minute = env.cleanupMinute()
+                return Ask(subject.displayName, subject.label, verdict, hour, minute, RetentionScheduler.nextRunMillis(env.now(), hour, minute))
             } finally {
                 inFlight.remove(subject.displayName)
             }

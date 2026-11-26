@@ -1268,6 +1268,9 @@
     <string name="unstar_title">Unstar this recording?</string>
     <string name="unstar_body_unknown">CallVault could not check whether auto clean-up would delete this recording. If it would, it will be deleted at the next daily clean-up (about %1$s). Starred recordings are never deleted.</string>
     <string name="unstar_body_ask">Auto clean-up is on. This call reaches your clean-up settings (%1$s) within the next week (the next clean-up is about %2$s), so once it is unstarred it can be deleted %3$s. Starred recordings are never deleted.</string>
+    <!-- O1 (BabApps #441): the day of the next clean-up, wrapped around the locale's own time format. -->
+    <string name="unstar_when_today">today at %1$s</string>
+    <string name="unstar_when_tomorrow">tomorrow at %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">This call is %1$d day old.</item>
         <item quantity="other">This call is %1$d days old.</item>

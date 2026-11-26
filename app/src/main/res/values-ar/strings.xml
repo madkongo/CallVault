@@ -1138,6 +1138,10 @@
     <string name="unstar_title">إلغاء تمييز هذا التسجيل بنجمة؟</string>
     <string name="unstar_body_unknown">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف هذا التسجيل. إذا كان سيحذفه، فسيُحذف عند التنظيف اليومي التالي (نحو %1$s). التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
     <string name="unstar_body_ask">التنظيف التلقائي مفعّل. تبلغ هذه المكالمة إعدادات التنظيف لديك (%1$s) خلال الأسبوع القادم (أقرب تنظيف نحو %2$s)، لذا بعد إزالة النجمة يمكن حذفها %3$s. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">اليوم الساعة %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">غدًا الساعة %1$s</string>
     <plurals name="unstar_age">
         <item quantity="zero">عمر هذه المكالمة: %1$d يوم.</item>
         <item quantity="one">عمر هذه المكالمة: %1$d يوم.</item>

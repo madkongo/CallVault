@@ -1095,6 +1095,10 @@
     <string name="unstar_title">Bỏ gắn sao bản ghi này?</string>
     <string name="unstar_body_unknown">CallVault không thể kiểm tra liệu tính năng tự dọn dẹp có xóa bản ghi này không. Nếu có, nó sẽ bị xóa trong lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s). Bản ghi gắn sao không bao giờ bị xóa.</string>
     <string name="unstar_body_ask">Tự dọn dẹp đang bật. Cuộc gọi này sẽ chạm tới cài đặt dọn dẹp của bạn (%1$s) trong tuần tới (lần dọn dẹp gần nhất khoảng %2$s), nên khi bỏ gắn sao, nó có thể bị xóa %3$s. Bản ghi gắn sao không bao giờ bị xóa.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">hôm nay lúc %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">ngày mai lúc %1$s</string>
     <plurals name="unstar_age">
         <item quantity="other">Cuộc gọi này đã %1$d ngày.</item>
     </plurals>

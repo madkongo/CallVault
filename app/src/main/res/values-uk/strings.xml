@@ -1110,6 +1110,10 @@
     <string name="unstar_title">Зняти зірочку з цього запису?</string>
     <string name="unstar_body_unknown">CallVault не зміг перевірити, чи видалить автоочищення цей запис. Якщо видалить, це станеться під час найближчого щоденного очищення (близько %1$s). Записи із зірочкою ніколи не видаляються.</string>
     <string name="unstar_body_ask">Автоочищення увімкнено. Цей дзвінок досягне ваших налаштувань очищення (%1$s) протягом найближчого тижня (найближче очищення близько %2$s), тож після зняття зірочки його може бути видалено %3$s. Записи із зірочкою ніколи не видаляються.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">сьогодні о %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">завтра о %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Вік цього дзвінка: %1$d день.</item>
         <item quantity="few">Вік цього дзвінка: %1$d дні.</item>

@@ -1192,6 +1192,10 @@
     <string name="unstar_title">Bu kayıttaki yıldız kaldırılsın mı?</string>
     <string name="unstar_body_unknown">CallVault, otomatik temizliğin bu kaydı silip silmeyeceğini denetleyemedi. Silecekse bir sonraki günlük temizlikte (yaklaşık %1$s) silinir. Yıldızlı kayıtlar asla silinmez.</string>
     <string name="unstar_body_ask">Otomatik temizlik açık. Bu arama önümüzdeki hafta içinde temizlik ayarlarınıza (%1$s) ulaşıyor (sonraki temizlik yaklaşık %2$s); yıldız kaldırılırsa %3$s silinebilir. Yıldızlı kayıtlar asla silinmez.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">bugün saat %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">yarın saat %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Bu aramanın yaşı: %1$d gün.</item>
         <item quantity="other">Bu aramanın yaşı: %1$d gün.</item>

@@ -1115,6 +1115,10 @@
     <string name="unstar_title">এই রেকর্ডিং থেকে তারা সরাবেন?</string>
     <string name="unstar_body_unknown">স্বয়ংক্রিয় ক্লিন-আপ এই রেকর্ডিং মুছবে কি না, CallVault তা যাচাই করতে পারেনি। মুছলে পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এটি মুছে যাবে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
     <string name="unstar_body_ask">স্বয়ংক্রিয় ক্লিন-আপ চালু আছে। আগামী এক সপ্তাহের মধ্যে এই কলটি আপনার ক্লিন-আপ সেটিংসে (%1$s) পৌঁছাবে (পরবর্তী ক্লিন-আপ প্রায় %2$s), তাই তারা সরালে এটি %3$s মুছে ফেলা যেতে পারে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">আজ %1$s-এ</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">আগামীকাল %1$s-এ</string>
     <plurals name="unstar_age">
         <item quantity="one">এই কলের বয়স: %1$d দিন।</item>
         <item quantity="other">এই কলের বয়স: %1$d দিন।</item>

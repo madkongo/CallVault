@@ -77,6 +77,12 @@ class UnstarGuardCoreTest {
         assertEquals(listOf(name), env.removed)
     }
 
+    @Test fun `the ask carries the scheduler's own next clean-up instant (O1, BabApps #441)`() = runBlocking {
+        val env = FakeEnv({ rules() }, now = now)
+        val ask = core(env).toggle(subject(), true)!!
+        assertEquals(RetentionScheduler.nextRunMillis(now, 3, 0), ask.nextSweepAtMillis)
+    }
+
     @Test fun `a recording the clean-up can delete asks and changes nothing`() = runBlocking {
         val env = FakeEnv({ rules() }, now = now)
         val ask = core(env).toggle(subject(), true)

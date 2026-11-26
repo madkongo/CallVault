@@ -1094,6 +1094,10 @@
     <string name="unstar_title">要取消这条录音的星标吗？</string>
     <string name="unstar_body_unknown">CallVault 无法确认自动清理是否会删除这条录音。如果会，它将在下一次每日清理（约 %1$s）时被删除。加星标的录音绝不会被删除。</string>
     <string name="unstar_body_ask">自动清理已开启。这通通话将在未来一周内达到您的清理设置（%1$s），下一次清理约在 %2$s；因此取消星标后，可能会%3$s删除它。加星标的录音绝不会被删除。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">今天 %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">明天 %1$s</string>
     <plurals name="unstar_age">
         <item quantity="other">这通通话已有 %1$d 天。</item>
     </plurals>
