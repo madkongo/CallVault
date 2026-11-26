@@ -110,12 +110,12 @@ object WdEvidenceProbe {
         val out = ArrayList<String>()
         var chars = 0
         val r: BufferedReader = stream.bufferedReader()
-        while (true) {
-            if (chars >= MAX_CHARS) return Read(out, truncated = true)
+        while (chars < MAX_CHARS) {
             val line = r.readLine() ?: return Read(out, truncated = false)
             chars += line.length + 1
             if (line.contains("adbd") || line.contains("AdbDebuggingManager")) out += line
         }
+        return Read(out, truncated = true) // the limit ended the loop: the log may hold more, so this is partial
     }
 
     /**
