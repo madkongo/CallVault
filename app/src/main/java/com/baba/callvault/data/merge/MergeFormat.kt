@@ -28,7 +28,7 @@ import java.io.FileDescriptor
 internal object MergeFormat {
 
     /** Thrown when two recordings cannot be joined without re-encoding. */
-    class Incompatible(message: String) : IllegalArgumentException(message)
+    class Incompatible(val failure: MergeFailure, message: String) : IllegalArgumentException(message)
 
     /** The audio track's index, or -1. A CallVault recording has exactly one track. */
     fun audioTrackOf(extractor: MediaExtractor): Int =
@@ -43,7 +43,7 @@ internal object MergeFormat {
         val track = audioTrackOf(extractor)
         if (track < 0) {
             extractor.release()
-            throw Incompatible("No audio track")
+            throw Incompatible(MergeFailure.JOIN_FAILED, "No audio track")
         }
         extractor.selectTrack(track)
         return extractor to extractor.getTrackFormat(track)
@@ -59,13 +59,13 @@ internal object MergeFormat {
 
     /** Throws unless [other] can be appended to [first] as raw frames. */
     fun requireCompatible(first: MediaFormat, other: MediaFormat) {
-        val reason = incompatibility(
-            Shape(first.getString(MediaFormat.KEY_MIME), first.optInt(MediaFormat.KEY_SAMPLE_RATE), first.optInt(MediaFormat.KEY_CHANNEL_COUNT)),
-            Shape(other.getString(MediaFormat.KEY_MIME), other.optInt(MediaFormat.KEY_SAMPLE_RATE), other.optInt(MediaFormat.KEY_CHANNEL_COUNT)),
-        ) ?: return
+        val a = Shape(first.getString(MediaFormat.KEY_MIME), first.optInt(MediaFormat.KEY_SAMPLE_RATE), first.optInt(MediaFormat.KEY_CHANNEL_COUNT))
+        val b = Shape(other.getString(MediaFormat.KEY_MIME), other.optInt(MediaFormat.KEY_SAMPLE_RATE), other.optInt(MediaFormat.KEY_CHANNEL_COUNT))
+        val failure = incompatibilityFailure(a, b) ?: return
+        val reason = failure.log
         // The exact formats go to the log for a bug report; the person who pressed Merge gets words.
         AppLogger.w("CV:MergeFormat", "Refusing to join: ${describe(first)} vs ${describe(other)}")
-        throw Incompatible(reason)
+        throw Incompatible(failure, reason)
     }
 
     /** The three properties that must agree, as plain values. */
@@ -78,11 +78,20 @@ internal object MergeFormat {
      * internals. Channels first: since stereo output (#74) it is the likeliest difference — the same
      * setting records mono on a route that cannot keep the sides apart, such as Bluetooth.
      */
-    fun incompatibility(a: Shape, b: Shape): String? = when {
-        a.channels != b.channels ->
-            "One call kept each side on its own channel and the other did not, so they cannot be joined"
-        a.mime != b.mime -> "These calls were saved in different formats (Opus and AAC), so they cannot be joined"
-        a.sampleRate != b.sampleRate -> "These calls were recorded at different sample rates, so they cannot be joined"
+    fun incompatibility(a: Shape, b: Shape): String? = incompatibilityFailure(a, b)?.let { failure ->
+        when (failure) {
+            MergeFailure.CHANNELS_MISMATCH ->
+                "One call kept each side on its own channel and the other did not, so they cannot be joined"
+            MergeFailure.FORMAT_MISMATCH -> "These calls were saved in different formats (Opus and AAC), so they cannot be joined"
+            else -> "These calls were recorded at different sample rates, so they cannot be joined"
+        }
+    }
+
+    /** The same check as [incompatibility], as the value the screen turns into words in the person's language. */
+    fun incompatibilityFailure(a: Shape, b: Shape): MergeFailure? = when {
+        a.channels != b.channels -> MergeFailure.CHANNELS_MISMATCH
+        a.mime != b.mime -> MergeFailure.FORMAT_MISMATCH
+        a.sampleRate != b.sampleRate -> MergeFailure.SAMPLE_RATE_MISMATCH
         else -> null
     }
 

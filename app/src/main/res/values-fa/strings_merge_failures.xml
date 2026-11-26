@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">دست‌کم دو تماس متفاوت را برای ادغام انتخاب کنید.</string>
+    <string name="merge_failed_missing">یکی از این تماس‌ها دیگر روی گوشی یا در Drive نیست.</string>
+    <string name="merge_failed_drive">یک تماس از Drive دانلود نشد. اتصال خود را بررسی کنید و دوباره تلاش کنید.</string>
+    <string name="merge_failed_no_folder">پوشه ضبط‌ها تنظیم نشده است. در تنظیمات یکی را انتخاب کنید.</string>
+    <string name="merge_failed_save">تماس ادغام‌شده در پوشه شما ذخیره نشد، پس چیزی تغییر نکرد.</string>
+    <string name="merge_failed_format">این تماس‌ها با قالب‌های متفاوتی ضبط شده‌اند، پس قابل ادغام نیستند.</string>
+    <string name="merge_failed_channels">در یک تماس هر طرف کانال جداگانه داشت و در دیگری نه، پس قابل ادغام نیستند.</string>
+    <string name="merge_failed_join">تماس‌ها ادغام نشدند، پس چیزی تغییر نکرد.</string>
+    <string name="merge_failed_unmerge">ضبط جدا نشد، پس چیزی تغییر نکرد.</string>
+    <string name="merge_failed_unmerge_partial">ضبط جدا نشد. تماس ادغام‌شده نگه داشته شد، اما ممکن است یک تماس نیمه‌بازیابی‌شده در پوشه شما مانده باشد.</string>
+</resources>

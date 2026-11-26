@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="merge_failed_choose">Επιλέξτε τουλάχιστον δύο διαφορετικές κλήσεις για συγχώνευση.</string>
+    <string name="merge_failed_missing">Μία από αυτές τις κλήσεις δεν υπάρχει πια στο τηλέφωνο ή στο Drive.</string>
+    <string name="merge_failed_drive">Μια κλήση δεν μπόρεσε να ληφθεί από το Drive. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.</string>
+    <string name="merge_failed_no_folder">Δεν έχει οριστεί φάκελος εγγραφών. Επιλέξτε έναν στις Ρυθμίσεις.</string>
+    <string name="merge_failed_save">Η συγχωνευμένη κλήση δεν μπόρεσε να αποθηκευτεί στον φάκελό σας, οπότε δεν άλλαξε τίποτα.</string>
+    <string name="merge_failed_format">Αυτές οι κλήσεις καταγράφηκαν σε διαφορετικές μορφές, οπότε δεν μπορούν να συγχωνευτούν.</string>
+    <string name="merge_failed_channels">Σε μια κλήση κάθε πλευρά είχε δικό της κανάλι και στην άλλη όχι, οπότε δεν μπορούν να συγχωνευτούν.</string>
+    <string name="merge_failed_join">Οι κλήσεις δεν μπόρεσαν να συγχωνευτούν, οπότε δεν άλλαξε τίποτα.</string>
+    <string name="merge_failed_unmerge">Η εγγραφή δεν μπόρεσε να διαχωριστεί, οπότε δεν άλλαξε τίποτα.</string>
+    <string name="merge_failed_unmerge_partial">Η εγγραφή δεν μπόρεσε να διαχωριστεί. Η συγχωνευμένη κλήση διατηρείται, αλλά μια μερικώς επαναφερμένη κλήση μπορεί να έχει μείνει στον φάκελό σας.</string>
+</resources>

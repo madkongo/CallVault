@@ -94,6 +94,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import com.baba.callvault.data.merge.MergeFailure
 
 /**
  * The "Brain" of the [com.baba.callvault.ui.screens.HomeScreen].
@@ -1540,7 +1541,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         others: List<String>,
         onPartProgress: (Int) -> Unit = {},
         onPhase: (MergePhase) -> Unit = {},
-        onDone: (String?) -> Unit,
+        onDone: (MergeFailure?) -> Unit,
     ) {
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) {
@@ -1559,8 +1560,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             onDone(
                 when (outcome) {
                     is MergeService.Outcome.Merged -> null
-                    is MergeService.Outcome.Refused -> outcome.reason
-                    is MergeService.Outcome.Failed -> outcome.reason
+                    is MergeService.Outcome.Refused -> outcome.failure
+                    is MergeService.Outcome.Failed -> outcome.failure
                     is MergeService.Outcome.UnMerged -> null
                 }
             )
@@ -1571,7 +1572,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     fun unMerge(
         mergedName: String,
         onPartProgress: (Int, Boolean) -> Unit = { _, _ -> },
-        onDone: (String?) -> Unit,
+        onDone: (MergeFailure?) -> Unit,
     ) {
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) {
@@ -1584,8 +1585,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             onDone(
                 when (outcome) {
                     is MergeService.Outcome.UnMerged -> null
-                    is MergeService.Outcome.Refused -> outcome.reason
-                    is MergeService.Outcome.Failed -> outcome.reason
+                    is MergeService.Outcome.Refused -> outcome.failure
+                    is MergeService.Outcome.Failed -> outcome.failure
                     is MergeService.Outcome.Merged -> null
                 }
             )

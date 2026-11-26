@@ -54,13 +54,13 @@ object MergeService {
         data class Merged(val mergedName: String, val partCount: Int) : Outcome
 
         /** The calls cannot be joined as they are, with a reason fit to show someone. */
-        data class Refused(val reason: String) : Outcome
+        data class Refused(val failure: MergeFailure, val reason: String = failure.log) : Outcome
 
         /** [restored] calls are back, and the merged recording is gone. */
         data class UnMerged(val restored: Int) : Outcome
 
         /** Something went wrong; nothing was deleted. */
-        data class Failed(val reason: String) : Outcome
+        data class Failed(val failure: MergeFailure, val reason: String = failure.log) : Outcome
     }
 
     /**
@@ -78,14 +78,14 @@ object MergeService {
         /** Called as the merge moves between phases (download → merge → clean up), for the progress dialog. */
         onPhase: (MergePhase) -> Unit = {},
     ): Outcome {
-        if (thenNames.isEmpty()) return Outcome.Refused("A merge needs at least two calls")
+        if (thenNames.isEmpty()) return Outcome.Refused(MergeFailure.NEEDS_TWO)
 
         val names = listOf(primaryName) + thenNames
-        if (names.size != names.toSet().size) return Outcome.Refused("The same call was chosen twice")
+        if (names.size != names.toSet().size) return Outcome.Refused(MergeFailure.DUPLICATE_PART)
 
         val db = RecordingDatabase.get(context)
         val entries = names.map { name ->
-            db.recordingDao().findByName(name) ?: return Outcome.Failed("$name is not in the catalog")
+            db.recordingDao().findByName(name) ?: return Outcome.Failed(MergeFailure.NOT_AVAILABLE, "$name is not in the catalog")
         }
 
         // Temp copies of any Drive-only parts, pulled down so the frame-copy join (which reads local
@@ -100,27 +100,27 @@ object MergeService {
             val sources = entries.map { entry ->
                 entry.localUri?.let(Uri::parse) ?: run {
                     val driveUri = entry.driveUri?.let(Uri::parse)
-                        ?: return Outcome.Refused("${entry.displayName} is not on the phone or in Drive")
+                        ?: return Outcome.Refused(MergeFailure.NOT_AVAILABLE, "${entry.displayName} is not on the phone or in Drive")
                     val temp = downloadToCache(context, driveUri, entry.displayName)
-                        ?: return Outcome.Failed("Couldn't download ${entry.displayName} from Drive — check your connection")
+                        ?: return Outcome.Failed(MergeFailure.DRIVE_DOWNLOAD_FAILED, "Couldn't download ${entry.displayName} from Drive")
                     tempFiles += temp
                     Uri.fromFile(temp)
                 }
             }
 
             val folderUri = AppPreferences(context).getRecordingFolderUri()
-                ?: return Outcome.Failed("No recordings folder is set")
+                ?: return Outcome.Failed(MergeFailure.FOLDER_MISSING)
             val extension = primaryName.substringAfterLast('.', "m4a")
             val mime = mimeFor(extension)
 
             // 1. Join into app-private staging. Nothing of the user's is touched yet.
             onPhase(MergePhase.MERGING)
             val staged = SafHelper.createAudioFile(context, folderUri, primaryName, mime, recoverable = false)
-                ?: return Outcome.Failed("Could not open the recordings folder for writing")
+                ?: return Outcome.Failed(MergeFailure.SAVE_FAILED, "Could not open the recordings folder for writing")
             val stagingFile = staged.stagingFile
                 ?: run {
                     runCatching { staged.descriptor.close() }
-                    return Outcome.Failed("Expected a staged file to verify before deleting anything")
+                    return Outcome.Failed(MergeFailure.SAVE_FAILED, "Expected a staged file to verify before deleting anything")
                 }
 
             val boundaries = try {
@@ -129,11 +129,11 @@ object MergeService {
                 }
             } catch (e: MergeFormat.Incompatible) {
                 cleanUp(staged.descriptor, stagingFile)
-                return Outcome.Refused(e.message ?: "These calls were not recorded the same way")
+                return Outcome.Refused(e.failure, e.message ?: e.failure.log)
             } catch (e: Exception) {
                 AppLogger.e(TAG, "Joining failed", e)
                 cleanUp(staged.descriptor, stagingFile)
-                return Outcome.Failed(e.message ?: "The recordings could not be joined")
+                return Outcome.Failed(MergeFailure.JOIN_FAILED, e.message ?: MergeFailure.JOIN_FAILED.log)
             }
             runCatching { staged.descriptor.close() }
 
@@ -144,12 +144,12 @@ object MergeService {
             }.getOrElse { e ->
                 AppLogger.e(TAG, "Could not re-open the merged file to verify it", e)
                 stagingFile.delete()
-                return Outcome.Failed("The merged recording could not be read back")
+                return Outcome.Failed(MergeFailure.READ_BACK_FAILED)
             }
             if (actual != expected) {
                 AppLogger.e(TAG, "Verification failed: expected $expected frames, read $actual. Nothing deleted.")
                 stagingFile.delete()
-                return Outcome.Failed("The merged recording was incomplete, so nothing was changed")
+                return Outcome.Failed(MergeFailure.INCOMPLETE, "The merged recording was incomplete, so nothing was changed")
             }
 
             // 3. Flatten the manifest. A part that was itself merged contributes its own parts, never
@@ -194,14 +194,14 @@ object MergeService {
         if (published == null) {
             AppLogger.e(TAG, "Publishing $mergedName failed; the originals are kept and the staged merge discarded")
             stagingFile.delete()
-            return Outcome.Failed("The merged recording could not be saved to your folder")
+            return Outcome.Failed(MergeFailure.SAVE_FAILED, "The merged recording could not be saved to your folder")
         }
         val size = SafHelper.fileSize(context, published)
         if (stagedSize <= 0L || size != stagedSize) {
             AppLogger.e(TAG, "Published $mergedName reads back as $size bytes, staged $stagedSize; originals kept, published copy removed")
             SafHelper.deleteDocument(DocumentFile.fromSingleUri(context, published), mergedName)
             stagingFile.delete()
-            return Outcome.Failed("The merged recording could not be saved to your folder")
+            return Outcome.Failed(MergeFailure.SAVE_FAILED, "The merged recording could not be saved to your folder")
         }
         stagingFile.delete()
 
@@ -275,14 +275,14 @@ object MergeService {
     ): Outcome {
         val db = RecordingDatabase.get(context)
         val allParts = db.mergePartDao().partsOf(mergedName)
-        if (allParts.isEmpty()) return Outcome.Refused("This recording was not made by merging")
+        if (allParts.isEmpty()) return Outcome.Refused(MergeFailure.NOT_A_MERGE)
 
         val entry = db.recordingDao().findByName(mergedName)
-            ?: return Outcome.Failed("$mergedName is not in the catalog")
+            ?: return Outcome.Failed(MergeFailure.NOT_AVAILABLE, "$mergedName is not in the catalog")
         val source = entry.localUri?.let(Uri::parse)
-            ?: return Outcome.Refused("The merged recording must be on the phone to take apart")
+            ?: return Outcome.Refused(MergeFailure.MERGED_NOT_ON_PHONE)
         val folderUri = AppPreferences(context).getRecordingFolderUri()
-            ?: return Outcome.Failed("No recordings folder is set")
+            ?: return Outcome.Failed(MergeFailure.FOLDER_MISSING)
 
         // 0. A part whose original is still here (merged with "keep originals") is not restored again: publishing
         //    it would create a "name (1)" duplicate and re-point the original's row at it (C62). Only a part whose
@@ -312,7 +312,7 @@ object MergeService {
         }.onFailure { AppLogger.e(TAG, "Splitting failed; the merged recording is untouched", it) }.isSuccess
         if (!ok) {
             staging.deleteRecursively()
-            return Outcome.Failed("The recording could not be taken apart, so nothing was changed")
+            return Outcome.Failed(MergeFailure.UNMERGE_FAILED)
         }
 
         // 2. VERIFY every part before removing the merged file.
@@ -321,7 +321,7 @@ object MergeService {
             if (frames != part.frameCount) {
                 AppLogger.e(TAG, "${part.partName}: expected ${part.frameCount} frames, got $frames. Nothing deleted.")
                 staging.deleteRecursively()
-                return Outcome.Failed("A recovered call was incomplete, so nothing was changed")
+                return Outcome.Failed(MergeFailure.UNMERGE_PART_INCOMPLETE)
             }
         }
 
@@ -336,7 +336,7 @@ object MergeService {
                 AppLogger.e(TAG, "Could not restore ${part.partName}; undoing ${published.size} restored part(s), $mergedName kept")
                 val undone = removePublished(context, published, parts)
                 staging.deleteRecursively()
-                return Outcome.Failed(unMergeFailure("A call could not be restored to your folder", undone))
+                return unMergeFailure("A call could not be restored to your folder", undone, MergeFailure.RESTORE_FAILED, MergeFailure.RESTORE_FAILED_PARTIAL)
             }
             published += uri
             onPartProgress(indexInAll[i], true)
@@ -350,7 +350,7 @@ object MergeService {
             AppLogger.e(TAG, "Could not catalogue ${rowFailure.part}; undoing this un-merge, $mergedName kept: ${rowFailure.reason}")
             val undone = removePublished(context, published, parts) && rowFailure.rowsUndone
             staging.deleteRecursively()
-            return Outcome.Failed(unMergeFailure("A call could not be restored to your library", undone))
+            return unMergeFailure("A call could not be restored to your library", undone, MergeFailure.CATALOGUE_FAILED, MergeFailure.CATALOGUE_FAILED_PARTIAL)
         }
         parts.forEachIndexed { i, part ->
             val uri = published[i]
@@ -390,9 +390,9 @@ object MergeService {
      * The message for a failed un-merge. "Nothing was changed" only when the undo really succeeded; otherwise it
      * says the merged call is kept but a restored copy may be left over, so the user is not told something false.
      */
-    private fun unMergeFailure(what: String, undone: Boolean): String =
-        if (undone) "$what, so nothing was changed"
-        else "$what. The merged call is kept, but a partly restored call may be left in your folder"
+    private fun unMergeFailure(what: String, undone: Boolean, whole: MergeFailure, partial: MergeFailure): Outcome.Failed =
+        if (undone) Outcome.Failed(whole, "$what, so nothing was changed")
+        else Outcome.Failed(partial, "$what. The merged call is kept, but a partly restored call may be left in your folder")
 
     /** Removes the parts published so far; true when every one is gone (each refusal is logged). */
     private fun removePublished(context: Context, published: List<Uri>, parts: List<MergePartEntry>): Boolean {

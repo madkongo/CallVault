@@ -275,6 +275,8 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import com.baba.callvault.ui.common.messageRes
+import androidx.compose.ui.platform.LocalResources
 
 /**
  * Home, once onboarding and the setup wizard are complete: **the shell that holds every section**,
@@ -338,6 +340,7 @@ fun HomeScreen(
     viewModel: HomeViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     // Where the Telegram invite currently lives. Read once and held, so the long-press moves it under
     // the user's finger instead of on the next recomposition that happens to come along.
     val preferences = remember(context) { AppPreferences(context) }
@@ -1872,7 +1875,7 @@ fun HomeScreen(
                     if (problem != null) {
                         mergeProgress = null
                         mergeFor = null
-                        Toast.makeText(context, problem, Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
                     } else {
                         mergeProgress = mergeProgress?.copy(current = total, finished = true)
                     }
@@ -1907,7 +1910,7 @@ fun HomeScreen(
                     if (problem != null) {
                         mergeProgress = null
                         unMergeFor = null
-                        Toast.makeText(context, problem, Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, resources.getString(problem.messageRes()), Toast.LENGTH_LONG).show()
                     } else {
                         mergeProgress = mergeProgress?.copy(current = total, finished = true)
                     }
