@@ -58,8 +58,7 @@ internal class AacRawParser private constructor(private val longSwb: IntArray, p
         firstElementChannels = 0
         channels = 0
         var elements = 0
-        while (true) {
-            if (elements++ > MAX_ELEMENTS) return INVALID
+        while (elements++ <= MAX_ELEMENTS) {
             val id = read(3)
             if (overrun) return if (capByEnd) INVALID else TRUNCATED
             when (id) {
@@ -79,6 +78,7 @@ internal class AacRawParser private constructor(private val longSwb: IntArray, p
             if (bad) return INVALID
             if (overrun) return if (capByEnd) INVALID else TRUNCATED
         }
+        return INVALID // more elements than any AAC-LC frame has
     }
 
     private fun noteChannels(n: Int) {
@@ -337,14 +337,14 @@ internal class AacRawParser private constructor(private val longSwb: IntArray, p
     private fun decode(tree: IntArray): Int {
         var node = 0
         var depth = 0
-        while (true) {
-            if (depth++ > MAX_CODE_BITS) return -1
+        while (depth++ <= MAX_CODE_BITS) {
             val next = tree[node * 2 + read(1)]
             if (overrun) return -1
             if (next == NONE) return -1
             if (next < 0) return -next - 1
             node = next
         }
+        return -1 // longer than any codeword
     }
 
     /** Result of [walk]. */

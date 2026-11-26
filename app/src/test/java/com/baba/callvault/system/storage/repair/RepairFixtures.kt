@@ -16,6 +16,12 @@ object RepairFixtures {
         val frames: Int get() = sizes.size
         fun offsets(): LongArray { val o = LongArray(sizes.size); var at = 0L; sizes.forEachIndexed { i, s -> o[i] = at; at += s }; return o }
         fun frame(i: Int): ByteArray { val o = offsets()[i].toInt(); return payload.copyOfRange(o, o + sizes[i]) }
+        /** The same frames [times] over: a longer stream of the same real frames (10 s fixtures are too short to decide 48 kHz). */
+        fun repeat(times: Int): Aac {
+            val p = ByteArray(payload.size * times)
+            repeat(times) { System.arraycopy(payload, 0, p, it * payload.size, payload.size) }
+            return Aac(p, IntArray(sizes.size * times) { sizes[it % sizes.size] }, rate, channels, csd)
+        }
     }
 
     private val RATES = intArrayOf(96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350)
