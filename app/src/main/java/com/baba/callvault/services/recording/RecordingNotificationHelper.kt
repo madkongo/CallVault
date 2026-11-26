@@ -66,6 +66,9 @@ class RecordingNotificationHelper(base: Context) {
 
         private val channelsEnsured = EnsureOnce()
 
+        /** The quiet-channel fallback line, once per standby (G03-B r2 LOW). */
+        private val quietLineOnce = QuietStandbyChannel.LineOnce()
+
         /**
          * Buttons that end or change a recording ask for the phone to be unlocked (R32, API 31+), so nobody holding a
          * locked phone can stop it. Record and Mark are left as they were: starting a recording must stay one tap.
@@ -161,12 +164,12 @@ class RecordingNotificationHelper(base: Context) {
      * The channel for a quiet standby (#375): the quiet one unless the user blocked it or it is missing, then the
      * recording channel, so the Record action survives (brief correction B5). The fallback is logged.
      */
-    private fun quietStandbyChannel(): String {
+    private fun quietStandbyChannel(key: Any?): String {
         val importance = runCatching {
             context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL_ID_QUIET)?.importance
         }.getOrNull()
         val choice = QuietStandbyChannel.choose(importance)
-        choice.line?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(context, it) }
+        choice.line?.takeIf { quietLineOnce.shouldLog(key) }?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(context, it) }
         return choice.channelId
     }
 
@@ -252,7 +255,7 @@ class RecordingNotificationHelper(base: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val channelId = if (state is RecordingServiceState.Standby && state.quiet) quietStandbyChannel() else CHANNEL_ID_SERVICE
+        val channelId = if (state is RecordingServiceState.Standby && state.quiet) quietStandbyChannel(state.metadata) else CHANNEL_ID_SERVICE
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_mic)
             .setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))

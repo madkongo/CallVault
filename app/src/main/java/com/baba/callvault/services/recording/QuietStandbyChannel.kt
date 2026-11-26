@@ -21,6 +21,17 @@ object QuietStandbyChannel {
 
     data class Choice(val channelId: String, val line: String?)
 
+    /** r2 LOW: the fallback line once per standby (keyed by the call's metadata), not on every rebuild of the notice. */
+    class LineOnce {
+        private var last: Any? = Unset
+        @Synchronized fun shouldLog(key: Any?): Boolean {
+            if (last == key) return false
+            last = key
+            return true
+        }
+        private object Unset
+    }
+
     /** @param quietImportance the quiet channel's importance, or null when it does not exist or cannot be read. */
     fun choose(quietImportance: Int?): Choice = when {
         quietImportance == null ->

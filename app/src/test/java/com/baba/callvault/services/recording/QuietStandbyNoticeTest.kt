@@ -71,6 +71,15 @@ class QuietStandbyNoticeTest {
         assertEquals("quiet standby: channel missing; posted on the recording channel", missing.line)
     }
 
+    @Test fun `the fallback line is written once per standby, not on every rebuild (r2 LOW)`() {
+        val once = QuietStandbyChannel.LineOnce()
+        val call1 = Any()
+        assertTrue(once.shouldLog(call1))
+        assertEquals(false, once.shouldLog(call1))
+        assertEquals(false, once.shouldLog(call1))
+        assertTrue("a new call's standby logs again", once.shouldLog(Any()))
+    }
+
     @Test fun `a missing quiet channel falls back to the recording channel`() {
         nm.deleteNotificationChannel(RecordingNotificationHelper.CHANNEL_ID_QUIET)
         val n = RecordingNotificationHelper(app).getNotification(RecordingServiceState.Standby(null, quiet = true))
