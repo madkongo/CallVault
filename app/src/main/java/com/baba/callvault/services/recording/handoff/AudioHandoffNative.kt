@@ -84,14 +84,17 @@ object AudioHandoffNative {
      * write end whose ownership is transferred to native — closed there to signal EOF). Ring geometry:
      * `frameCount` frames of `frameSize` bytes (2 mono / 4 stereo) starting at byte `dataOff`.
      * `guardFrames` holds back the freshest N frames each cycle (avoids torn reads at the write cursor).
-     * `stopFlag` is a direct ByteBuffer whose first int the caller flips non-zero to stop; `maxSeconds`
-     * is a safety cap in case a stop signal is ever lost.
+     * `stopFlag` is a direct ByteBuffer whose first int the caller flips non-zero to stop, and whose second int (when the
+     * buffer holds 8 bytes) asks native to abandon its bounded final flush (BabApps #432, N2-030); `maxSeconds` is a safety
+     * cap in case a stop signal is ever lost. `stageCapBytes` caps the audio staged for a reader that stopped reading: past
+     * it the drain ends with [DrainExit.STAGE_FULL] (N2-031).
      */
     external fun nativeDrainToPipe(
         fd: Int, size: Int, frameCount: Int, dataOff: Int, frameSize: Int,
         guardFrames: Int, writeFd: Int, stopFlag: java.nio.ByteBuffer, maxSeconds: Int,
         keepPipeOpen: Boolean,
         statsOut: java.nio.ByteBuffer?,
+        stageCapBytes: Int,
     ): Int
 
     /** Bytes needed for the [nativeDrainToPipe] stats buffer: four int64s. */
@@ -135,6 +138,7 @@ object AudioHandoffNative {
         MMAP_FAILED(3, "could not map the control block", false),
         MAX_SECONDS(4, "hit the safety cap without a stop signal", false),
         PIPE_BROKEN(5, "the encoder went away — nothing was reading the captured audio", false),
+        STAGE_FULL(6, "the encoder stopped reading and 30 s of audio were waiting; the drain gave up", false),
         UNKNOWN(-1, "unrecognised exit code", false);
 
         companion object {

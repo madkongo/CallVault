@@ -30,8 +30,20 @@ object HandoffReceiver {
     private const val T = "CV:HandoffRecv"
 
     private const val MAX_SECONDS = 4 * 60 * 60 // safety cap if a stop signal is ever lost
-    private const val ENCODE_GRACE_MS = 2000L  // after the pipes are force-closed
+    private const val ENCODE_GRACE_MS = 1000L  // after the pipes are closed (was 2 s; the drain join below took 1 s of it)
     private const val ENCODE_JOIN_MS = 8000L    // bound the wait for the encoder to finalise the container
+
+    /** How long a late stop waits for the native drain to return after asking it to abandon its final flush (N2-030). */
+    private const val DRAIN_JOIN_MS = 1000L
+
+    /** The longest [stop] can block its caller (the engine's release, on main): 10 s, as before BabApps #432. */
+    internal const val STOP_MAIN_BOUND_MS = ENCODE_JOIN_MS + DRAIN_JOIN_MS + ENCODE_GRACE_MS
+
+    /** The native stage cap (N2-031): this many seconds of audio waiting for a reader that stopped reading ends the drain. */
+    private const val STAGE_CAP_SECONDS = 30
+
+    /** Byte offset of the stop buffer's second int: "abandon the final flush" (read by audiohandoff.cpp). */
+    private const val ABANDON_FLUSH_OFFSET = 4
 
     /** Output target the engine hands over (via [begin]) before starting the handoff. */
     data class Target(
@@ -48,6 +60,9 @@ object HandoffReceiver {
     @Volatile private var cblk: ParcelFileDescriptor? = null
     @Volatile private var stopFlag: ByteBuffer? = null
     @Volatile private var encodeThread: Thread? = null
+
+    /** The native drain's thread (cv-handoff-drain), kept so [stop] can wait for it before touching an fd native owns (N2-030). */
+    @Volatile private var drainThread: Thread? = null
 
     /**
      * Asks the daemon for a fresh capture, mid-call. Supplied by the engine at [begin], because this
@@ -449,7 +464,12 @@ object HandoffReceiver {
         // Validated — hold the refs (app keep-alive) and start the drain + encode into the target fd.
         synchronized(stateLock) { held = binder; cblk = cblkFd }
         heldSinceMs = android.os.SystemClock.elapsedRealtime()
-        startCapture(target, cblkFdNum, geometry)
+        if (!startCapture(target, cblkFdNum, geometry)) {
+            // The encoder would not open: nothing is live, so let go of what was delivered (stopping the track first, as
+            // releaseRefs does) and leave isLive false; the engine falls back to the recorder's own capture (N2-006).
+            synchronized(stateLock) { releaseRefs() }
+            return
+        }
         snapshot("capture open")
     }
 
@@ -471,19 +491,37 @@ object HandoffReceiver {
             if (only != null && sessionId != only) return null
             stoppedUpTo = sessionId
         }
-        stopFlag?.putInt(0, 1) // drain exits within one poll cycle → closes writeFd → encoder hits EOF
+        val flag = stopFlag
+        flag?.putInt(0, 1) // drain exits within one poll cycle → closes writeFd → encoder hits EOF
+        if (faults().has(com.baba.callvault.server.DebugFaults.Fault.DRAIN_ABANDON)) abandonFlush(flag)
         val enc = encodeThread
         runCatching { enc?.join(joinMs) }
         if (enc?.isAlive == true) {
             // The usual reason an encoder does not finish is a write end of its input that is still open, so it never reads
-            // end of file. Close every one (the recording's pipe, a converted segment's pipe and relay) and give it a moment.
-            AppLogger.w(T, "handoff encoder still running after ${joinMs}ms; closing every write end of its input")
-            runCatching { activeTeardown?.invoke() }.onFailure { AppLogger.w(T, "closing the pipes at stop failed: ${it.message}") }
+            // end of file. But native may still be in its final flush on the recording's pipe: closing that write end under
+            // it is the double close of N2-030 (#257, #263). So native is asked to abandon the flush (it then closes the pipe
+            // itself, its one owner), the drain thread is waited for, and only once it has returned are the write ends it
+            // no longer uses closed. A drain that does not return keeps its descriptors: only the relay of a converted
+            // segment, which native never owns, is cancelled.
+            AppLogger.w(T, "handoff encoder still running after ${joinMs}ms; abandoning the native final flush and waiting for the drain")
+            abandonFlush(flag)
+            val drain = drainThread
+            runCatching { drain?.join(DRAIN_JOIN_MS) }
+            if (drain?.isAlive == true) {
+                AppLogger.e(T, "the native drain did not return ${DRAIN_JOIN_MS}ms after the abandon; its write end is left to it")
+                runCatching { activeRelayCancel?.invoke() }.onFailure { AppLogger.w(T, "cancelling the conversion relay at stop failed: ${it.message}") }
+            } else {
+                runCatching { activeTeardown?.invoke() }.onFailure { AppLogger.w(T, "closing the pipes at stop failed: ${it.message}") }
+            }
             runCatching { enc.join(graceMs) }
         }
         val finalised = enc?.isAlive != true
         if (!finalised) encoderRef?.publishOutputs = false // a late encoder must not publish into a newer call's holders
-        synchronized(this) { lateEncoder = if (finalised) null else enc }
+        synchronized(this) {
+            lateEncoder = if (finalised) null else enc
+            lateResult = if (finalised) null else encodeTask
+            finishedResult = if (finalised) encodeTask?.let { t -> runCatching { t.get(0, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull() } else null
+        }
         if (!finalised) {
             // The encoder didn't finish flushing/finalising the container in time (expected only under severe load;
             // normal finalise is sub-second). The engine is told, and leaves the file for the rescue worker.
@@ -514,6 +552,37 @@ object HandoffReceiver {
     @Synchronized
     fun takeLateEncoder(): Thread? = lateEncoder.also { lateEncoder = null }
 
+    /** That late encoder's result, to read once it has ended (BabApps #432, §2b); null when there was none. Taken once. */
+    @Volatile private var lateResult: java.util.concurrent.Future<HandoffEncoder.Result>? = null
+
+    @Synchronized
+    fun takeLateResult(): java.util.concurrent.Future<HandoffEncoder.Result>? = lateResult.also { lateResult = null }
+
+    /** The result of an encoder that finished within the last [stop]; null when it was late, threw, or there was none. Taken once. */
+    @Volatile private var finishedResult: HandoffEncoder.Result? = null
+
+    @Synchronized
+    fun takeFinishedResult(): HandoffEncoder.Result? = finishedResult.also { finishedResult = null }
+
+    /** The encoder thread, when a stop threw before it could say whether it finished (N2-056). */
+    fun encoderThreadIfAlive(): Thread? = encodeThread?.takeIf { it.isAlive }
+
+    /** The encoder's result task, for the same case. */
+    fun encoderResultTask(): java.util.concurrent.Future<HandoffEncoder.Result>? = encodeTask
+
+    /** The encoder's task (its [HandoffEncoder.Result]); set with [encodeThread]. */
+    @Volatile private var encodeTask: java.util.concurrent.FutureTask<HandoffEncoder.Result>? = null
+
+    /** Cancels a converted segment's relay (its fds are never native's), for a stop whose drain does not return. */
+    @Volatile private var activeRelayCancel: (() -> Unit)? = null
+
+    private fun abandonFlush(flag: ByteBuffer?) {
+        if (flag != null && flag.capacity() >= ABANDON_FLUSH_OFFSET + 4) flag.putInt(ABANDON_FLUSH_OFFSET, 1)
+    }
+
+    private fun faults(): com.baba.callvault.server.DebugFaults.Set = runCatching { com.baba.callvault.server.DebugFaults.current() }
+        .getOrDefault(com.baba.callvault.server.DebugFaults.NONE)
+
     /** Closes every write end of the encoder's input (the recording's pipe, a converted segment's pipe and relay). */
     @Volatile private var activeTeardown: (() -> Unit)? = null
 
@@ -539,6 +608,11 @@ object HandoffReceiver {
 
     /** Test hook: stands in for the encoder thread that [stop] waits for. */
     internal fun setEncodeThreadForTest(thread: Thread?) { encodeThread = thread }
+
+    /** Test hooks: the drain thread [stop] waits for, and the stop buffer it signals. */
+    internal fun setDrainThreadForTest(thread: Thread?) { drainThread = thread }
+    internal fun setEncodeTaskForTest(task: java.util.concurrent.FutureTask<HandoffEncoder.Result>?) { encodeTask = task }
+    internal fun setStopFlagForTest(flag: ByteBuffer?) { stopFlag = flag }
 
     private fun releaseRefs() {
         val binder = held
@@ -569,6 +643,8 @@ object HandoffReceiver {
         cblk = null
         stopFlag = null
         encodeThread = null
+        encodeTask = null
+        drainThread = null
         // Only a weak ref goes to the background thread: a strong one there would keep the proxy alive.
         if (binder != null) forceReleaseCaptureInput(java.lang.ref.WeakReference(binder))
     }
@@ -603,17 +679,11 @@ object HandoffReceiver {
      * pipe, downmixes if asked, and muxes into [Target.outputFd]. The output fd is NOT closed here — the
      * engine owns its lifecycle and closes it after [stop] (once the container trailer is written).
      */
-    private fun startCapture(target: Target, cblkFdNum: Int, geometry: HandoffGeometry) {
-        val flag = ByteBuffer.allocateDirect(4).order(ByteOrder.nativeOrder())
-        stopFlag = flag
+    private fun startCapture(target: Target, cblkFdNum: Int, geometry: HandoffGeometry): Boolean {
         val pipe = ParcelFileDescriptor.createPipe() // [0]=read, [1]=write
-        val readPfd = pipe[0]
-        val writeFd = pipe[1].detachFd()             // ownership → native (closes on a clean stop); else HandoffPipeOwner (EOF either way)
-        AppLogger.i(T, "handoff capture → SAF fd (pipe writeFd=$writeFd frameSize=${geometry.frameSize} rate=${geometry.sampleRate} ch=${geometry.channels})")
-
-        captureStartedAtMs = System.currentTimeMillis()
+        val input = ParcelFileDescriptor.AutoCloseInputStream(pipe[0])
         val enc = HandoffEncoder(
-            pcmIn = ParcelFileDescriptor.AutoCloseInputStream(readPfd),
+            pcmIn = input,
             outFd = target.outputFd,
             sampleRate = geometry.sampleRate,
             captureChannels = geometry.channels,
@@ -622,27 +692,57 @@ object HandoffReceiver {
             muxerFormat = target.muxerFormat,
             bitRate = target.bitRate,
         )
+        // The codec and the muxer are opened HERE, on this thread, before the capture is called live (N2-006, #266). A refusal
+        // closes both pipe ends and returns false: the engine then records the call through the recorder, and the native drain
+        // never starts staging audio for a reader that does not exist.
+        val opened = runCatching { enc.prepare() }
+        if (opened.isFailure) {
+            val why = opened.exceptionOrNull()
+            AppLogger.e(T, "handoff encoder would not open; the call records through the recorder instead: ${why?.message}", why)
+            runCatching { input.close() }
+            runCatching { pipe[1].close() }
+            runCatching { onEvent?.invoke("resilient recording: the encoder would not open (${why?.javaClass?.simpleName}); the call records through the recorder instead") }
+            return false
+        }
+        val flag = ByteBuffer.allocateDirect(8).order(ByteOrder.nativeOrder()) // [0]=stop, [1]=abandon the final flush
+        stopFlag = flag
+        val writeFd = pipe[1].detachFd()             // ownership → native (closes on a clean stop); else HandoffPipeOwner (EOF either way)
+        AppLogger.i(T, "handoff capture → SAF fd (pipe writeFd=$writeFd frameSize=${geometry.frameSize} rate=${geometry.sampleRate} ch=${geometry.channels})")
+
+        captureStartedAtMs = System.currentTimeMillis()
         encoderRef = enc
+        val task = java.util.concurrent.FutureTask { enc.encodeBlocking() }
+        encodeTask = task
         val encoder = Thread {
-            runCatching {
-                enc.encodeBlocking()
-                AppLogger.i(T, "handoff encode DONE")
-            }.onFailure {
-                // ERROR, not WARN: if the encoder dies the pipe's reader is gone, the drain's next
-                // write fails, and the recording stops there — silently, mid-call. This used to be the
-                // one line standing between a lost conversation and knowing why.
-                AppLogger.e(T, "handoff encode FAILED — the recording stops here: ${it.message}", it)
-            }
+            task.run()
+            runCatching { task.get(0, java.util.concurrent.TimeUnit.MILLISECONDS) }
+                .onSuccess { AppLogger.i(T, "handoff encode DONE (confirmed=${it.confirmed})") }
+                .onFailure {
+                    // ERROR, not WARN: if the encoder dies the pipe's reader is gone, the drain's next
+                    // write fails, and the recording stops there — silently, mid-call. This used to be the
+                    // one line standing between a lost conversation and knowing why.
+                    val cause = (it as? java.util.concurrent.ExecutionException)?.cause ?: it
+                    AppLogger.e(T, "handoff encode FAILED — the recording stops here: ${cause.message}", cause)
+                }
         }.apply { isDaemon = true; name = "cv-handoff-encode" }
         encodeThread = encoder
         encoder.start()
 
         val session = sessionId
         val ask = requestRearm
-        Thread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask) }
-            .apply { isDaemon = true; name = "cv-handoff-drain" }.start()
+        val drain = Thread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask) }
+            .apply { isDaemon = true; name = "cv-handoff-drain" }
+        drainThread = drain
+        drain.start()
 
         isLive = true
+        return true
+    }
+
+    /** Test hook: runs [startCapture] as [onReceived] would, without the native library. */
+    internal fun startCaptureForTest(target: Target, geometry: HandoffGeometry): Boolean {
+        pending = target
+        return startCapture(target, -1, geometry)
     }
 
     /**
@@ -698,6 +798,8 @@ object HandoffReceiver {
         var segment: ConvertedSegment? = null
         val ownTeardown: () -> Unit = { segment?.forceClose(); pipe.close() }
         activeTeardown = ownTeardown
+        val ownRelayCancel: () -> Unit = { segment?.relay?.cancel() }
+        activeRelayCancel = ownRelayCancel
         try {
             while (true) {
                 // A drain that returns before it fills the stats (a failed mmap) must not be read as the last segment's numbers.
@@ -711,6 +813,7 @@ object HandoffReceiver {
                         // Kotlin close the same number again (review C116).
                         true,
                         stats,
+                        geometry.sampleRate * geometry.frameSize * STAGE_CAP_SECONDS,
                     )
                 }.onFailure {
                     // ERROR with the throwable: an UnsatisfiedLinkError here means no audio at all, and its
@@ -757,8 +860,12 @@ object HandoffReceiver {
                 // switch is the suspected trigger). Always-on, so it reaches a report with debug logging off (BabApps item 104).
                 reportInvalidationRoute(s.elapsedMs)
 
-                val outcome = HandoffEarlyEnd.decide(code == null, rearms, MAX_REARMS, flag.getInt(0) != 0)
-                if (outcome == HandoffEarlyEnd.Outcome.BUDGET_SPENT) {
+                // A reader that is gone (PIPE_BROKEN, a dead encoder) or stuck (STAGE_FULL) cannot be fed by a rebuild (N2-148).
+                val outcome = HandoffEarlyEnd.decide(
+                    code == null, rearms, MAX_REARMS, flag.getInt(0) != 0,
+                    exit = exit, encoderAlive = encodeThread?.isAlive == true,
+                )
+                if (outcome.endsRecording) {
                     AppLogger.e(
                         T,
                         "not rebuilding the capture (attempts=$rearms/$MAX_REARMS): the recording ends " +
@@ -856,6 +963,7 @@ object HandoffReceiver {
             segment?.finish(cleanStop = false)
             // Only this drain's own teardown: a newer call may have set its own since (compare, then clear).
             clearTeardownIf(ownTeardown)
+            synchronized(this) { if (activeRelayCancel === ownRelayCancel) activeRelayCancel = null }
         }
     }
 

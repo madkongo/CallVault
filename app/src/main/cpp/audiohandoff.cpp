@@ -220,12 +220,18 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeFind
 #define DRAIN_EXIT_MMAP_FAILED  3   // could not map the control block at all
 #define DRAIN_EXIT_MAX_SECONDS  4   // ran to the safety cap without a stop signal
 #define DRAIN_EXIT_PIPE_BROKEN  5   // the encoder went away; nothing is reading what we write
+#define DRAIN_EXIT_STAGE_FULL   6   // the reader is alive but stopped reading: the stage hit its cap (BabApps #432, N2-031)
+
+// The final flush at a stop waits for the reader at most this long (BabApps #432, N2-030/#257): past it, or as soon as the
+// app sets the abandon flag (the stop buffer's second int), the rest of the stage is given up and the pipe is closed here,
+// by its one owner. The app never closes this descriptor while this function may still be writing to it.
+#define FINAL_FLUSH_MAX_MS      3000
 
 extern "C" JNIEXPORT jint JNICALL
 Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrainToPipe(
         JNIEnv *env, jclass, jint fd, jint size, jint frameCount, jint dataOff, jint frameSize,
         jint guardFrames, jint writeFd, jobject stopFlag, jint maxSeconds, jboolean keepPipeOpen,
-        jobject statsOut) {
+        jobject statsOut, jint stageCapBytes) {
     // statsOut: a direct ByteBuffer of four int64s the caller reads back afterwards —
     // {bytesStreamed, droppedFrames, overrunEvents, elapsedMs}. Everything below is also LOGI'd, but
     // logcat is a 256 KiB ring that rotates within minutes and a user exports a report long after the
@@ -239,6 +245,10 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
     if (base == MAP_FAILED) { LOGI("drainToPipe: mmap FAILED"); if (!keepPipeOpen) close(writeFd); return DRAIN_EXIT_MMAP_FAILED; }
     int exitReason = DRAIN_EXIT_MAX_SECONDS;   // overwritten by whichever break fires below
     auto *stop = static_cast<volatile int32_t *>(env->GetDirectBufferAddress(stopFlag));
+    // stop[1], when the buffer has room for it, is "abandon the final flush" (set by a stop whose encoder is late).
+    volatile int32_t *abandonFlush = (stop != nullptr && env->GetDirectBufferCapacity(stopFlag) >= 8) ? stop + 1 : nullptr;
+    // The stage never holds more than this (N2-031): a reader that is alive but stuck must not grow native memory for hours.
+    const size_t stageCap = stageCapBytes > 0 ? static_cast<size_t>(stageCapBytes) : static_cast<size_t>(1) << 30;
     auto *w = reinterpret_cast<volatile uint32_t *>(base);
     auto *frontPtr = reinterpret_cast<volatile uint32_t *>(w + 46); // mFront
     auto *rearPtr = reinterpret_cast<volatile uint32_t *>(w + 47);  // mRear
@@ -267,13 +277,27 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
     // hours of that is gigabytes of native heap and eventually a process abort, all while the app still
     // believed it was recording. Now it ends the drain and says why.
     bool pipeBroken = false;
+    bool flushAbandoned = false;
+    struct timespec flushStart{};
+    auto flushMs = [&]() -> int64_t {
+        struct timespec now{};
+        clock_gettime(CLOCK_MONOTONIC, &now);
+        return (now.tv_sec - flushStart.tv_sec) * 1000LL + (now.tv_nsec - flushStart.tv_nsec) / 1000000LL;
+    };
     auto pumpPipe = [&](bool finalFlush) {
+        if (finalFlush) clock_gettime(CLOCK_MONOTONIC, &flushStart);
         while (drainOff < stage.size()) {
             ssize_t n = write(writeFd, stage.data() + drainOff, stage.size() - drainOff);
             if (n > 0) { drainOff += static_cast<size_t>(n); }
             else if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
                 if (!finalFlush) return;          // pipe full — keep it staged, retry next cycle
-                usleep(2000); continue;           // final flush: wait for the reader to catch up
+                // Final flush: wait for the reader, but bounded, and never past the app's abandon flag.
+                if ((abandonFlush && __atomic_load_n(abandonFlush, __ATOMIC_ACQUIRE) != 0) || flushMs() >= FINAL_FLUSH_MAX_MS) {
+                    LOGI("drainToPipe: final flush abandoned after %lldms with %zu bytes unwritten", (long long) flushMs(), stage.size() - drainOff);
+                    flushAbandoned = true;
+                    return;
+                }
+                usleep(2000); continue;
             } else {
                 LOGI("drainToPipe: pipe write failed (errno=%d) — the reader is gone", errno);
                 pipeBroken = true;
@@ -365,6 +389,11 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
         lastFront = safeRear;
         __atomic_store_n(frontPtr, safeRear, __ATOMIC_RELEASE); // advance mFront NOW (before any pipe I/O)
         pumpPipe(false);                          // best-effort non-blocking drain
+        if (stage.size() - drainOff > stageCap) {
+            LOGI("drainToPipe: STAGE FULL (%zu bytes waiting, the reader stopped reading) — recording ends here", stage.size() - drainOff);
+            exitReason = DRAIN_EXIT_STAGE_FULL;
+            break;
+        }
         if (drainOff > (1u << 20)) { stage.erase(stage.begin(), stage.begin() + drainOff); drainOff = 0; }
         if ((i + 1) % cyclesPerSec == 0) {
             LOGI("drainToPipe t=%2ds rear=%u (+%u) bytes=%ld staged=%zu", tick, rear, rear - prevRear, totalBytes, stage.size() - drainOff);
@@ -378,8 +407,8 @@ Java_com_baba_callvault_services_recording_handoff_AudioHandoffNative_nativeDrai
     const bool resumable = (exitReason != DRAIN_EXIT_STOPPED);
     if (!(keepPipeOpen && resumable)) close(writeFd);   // EOF -> reader finalises the container
     munmap(base, size);
-    LOGI("drainToPipe: done, %ld PCM bytes streamed (exit=%d, dropped=%lld frames in %d overruns, %lldms)",
-         totalBytes, exitReason, (long long) droppedFrames, overrunEvents, (long long) elapsedMs());
+    LOGI("drainToPipe: done, %ld PCM bytes streamed (exit=%d, dropped=%lld frames in %d overruns, %lldms, flushAbandoned=%d)",
+         totalBytes, exitReason, (long long) droppedFrames, overrunEvents, (long long) elapsedMs(), flushAbandoned ? 1 : 0);
     if (statsOut != nullptr) {
         auto *s = static_cast<int64_t *>(env->GetDirectBufferAddress(statsOut));
         if (s != nullptr && env->GetDirectBufferCapacity(statsOut) >= 32) {

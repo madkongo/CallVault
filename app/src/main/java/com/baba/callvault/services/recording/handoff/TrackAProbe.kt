@@ -146,6 +146,7 @@ object TrackAProbe {
                     // close on exit or the probe's reader would never see EOF.
                     false,
                     null,   // the probe reports its own result; drain counters add nothing here
+                    geometry.sampleRate * geometry.frameSize * seconds, // a probe never stages more than its own length
                 )
             }.onFailure { AppLogger.w(TAG, "drain failed: ${it.message}") }
         }.apply { isDaemon = true; start() }
