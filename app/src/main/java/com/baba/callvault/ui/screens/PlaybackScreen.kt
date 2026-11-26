@@ -974,7 +974,7 @@ private fun TagCard(
         AddTagDialog(
             // Only tags this recording does not already carry: offering one that is already on the
             // chip row above invites a tap that does nothing.
-            suggestions = knownTags.filterNot { known -> tags.any { it.equals(known, ignoreCase = true) } },
+            suggestions = TagName.notYetOn(known = knownTags, current = tags),
             onDismiss = { adding = false },
             onConfirm = { text ->
                 adding = false

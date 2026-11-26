@@ -233,13 +233,14 @@ data class CallSummary(
 
         /**
          * Suggestions as they will be shown and stored: through [TagName.canonical] (one spelling
-         * rule for typed and suggested tags), no case-duplicates, at most [MAX_TAGS] of
+         * rule for typed and suggested tags), no case-duplicates by [TagName.key] (Turkish İ / ı / i
+         * included, #295),  at most [MAX_TAGS] of
          * [MAX_TAG_CHARS] characters. Not required by [parse]: a summary without the key is simply
          * one with nothing to suggest.
          */
         private fun cleanTags(raw: List<String>): List<String> =
             raw.mapNotNull { TagName.canonical(it.take(MAX_TAG_CHARS)) }
-                .distinctBy { it.lowercase(java.util.Locale.ROOT) }
+                .distinctBy(TagName::key)
                 .take(MAX_TAGS)
 
         /**

@@ -50,6 +50,10 @@ object TagName {
     fun matches(input: String, other: String): Boolean =
         canonical(input)?.equalsIgnoringCase(other) == true
 
+    /** The [known] tags that are not on the recording yet ([current]), for the add-tag offer; compared by [key] (#295). */
+    fun notYetOn(known: List<String>, current: List<String>): List<String> =
+        known.filterNot { k -> current.any { key(it) == key(k) } }
+
     // Locale.ROOT: a tag is data, and the Turkish dotless i would otherwise make the same two tags
     // compare equal on one phone and not on another.
     private fun String.equalsIgnoringCase(other: String): Boolean = key(this) == key(other)
