@@ -195,16 +195,16 @@ object TranscriptRepository {
      * transcript results down with it, since transcripts are what search has always returned.
      */
     suspend fun search(context: Context, query: String): List<TranscriptSearchHit> {
-        val prepared = quoteForFts(query)
+        val prepared = PageSearch.matchExpressions(query, prefixLast = false)
         if (prepared.isEmpty()) return emptyList()
         if (!TranscriptDatabase.exists(context)) return emptyList()
 
         backfillSummarySearchText(context)
 
         val db = TranscriptDatabase.get(context)
-        val segments = attempt("transcripts") { db.transcriptDao().search(prepared) }
-        val summaries = attempt("summaries") { db.summaryDao().search(prepared) }
-        val notes = attempt("notes") { db.noteDao().searchNotes(prepared) }
+        val segments = attempt("transcripts") { mergeForms(prepared.map { db.transcriptDao().search(it) }) }
+        val summaries = attempt("summaries") { mergeForms(prepared.map { db.summaryDao().search(it) }) }
+        val notes = attempt("notes") { mergeForms(prepared.map { db.noteDao().searchNotes(it) }) }
         val hidden = HiddenMergeParts.now(context)
         return mergeHits(segments, summaries, notes).filterNot { it.displayName in hidden }
     }
@@ -221,16 +221,16 @@ object TranscriptRepository {
      * per-index `runCatching` — because the crash they exist for does not care which page asked.
      */
     suspend fun searchPage(context: Context, index: PageIndex, query: String): Map<String, PageSearch.Excerpt> {
-        val prepared = PageSearch.matchExpression(query, prefixLast = true)
+        val prepared = PageSearch.matchExpressions(query, prefixLast = true)
         if (prepared.isEmpty()) return emptyMap()
         if (!TranscriptDatabase.exists(context)) return emptyMap()
 
         val db = TranscriptDatabase.get(context)
         val hits = when (index) {
-            PageIndex.TRANSCRIPTS -> attempt("transcripts") { db.transcriptDao().search(prepared) }
+            PageIndex.TRANSCRIPTS -> attempt("transcripts") { mergeForms(prepared.map { db.transcriptDao().search(it) }) }
             PageIndex.SUMMARIES -> {
                 backfillSummarySearchText(context)
-                attempt("summaries") { db.summaryDao().search(prepared) }
+                attempt("summaries") { mergeForms(prepared.map { db.summaryDao().search(it) }) }
             }
         }
         val hidden = HiddenMergeParts.now(context)
@@ -260,17 +260,30 @@ object TranscriptRepository {
 
     /** [searchContent] over an open database; separate so a test can run it on an in-memory one. */
     internal suspend fun searchContent(db: TranscriptDatabase, query: String): Map<String, RecordingSearch.ContentHit> {
-        val prepared = PageSearch.matchExpression(query, prefixLast = true)
+        val prepared = PageSearch.matchExpressions(query, prefixLast = true)
         if (prepared.isEmpty()) return emptyMap()
-        val summaries = attempt("summaries") { db.summaryDao().search(prepared) }
+        val summaries = attempt("summaries") { mergeForms(prepared.map { db.summaryDao().search(it) }) }
             .mapNotNull { hit -> PageSearch.excerpt(hit.snippet, query)?.let { hit.displayName to it } }
             .toMap()
-        val transcripts = attempt("transcripts") { db.transcriptDao().search(prepared) }
+        val transcripts = attempt("transcripts") { mergeForms(prepared.map { db.transcriptDao().search(it) }) }
             .mapNotNull { hit -> PageSearch.excerpt(hit.snippet, query)?.let { hit.displayName to it } }
             .toMap()
         return (summaries.keys + transcripts.keys).associateWith {
             RecordingSearch.ContentHit(summary = summaries[it], transcript = transcripts[it])
         }
+    }
+
+    /**
+     * The rows of one index for each way of writing the query ([PageSearch.matchExpressions]) as one list: a recording once, at its
+     * earliest match, in the order it first appeared. Pure so the merge is testable without a database.
+     */
+    internal fun mergeForms(perForm: List<List<TranscriptSearchHit>>): List<TranscriptSearchHit> {
+        val best = LinkedHashMap<String, TranscriptSearchHit>()
+        perForm.flatten().forEach { hit ->
+            val kept = best[hit.displayName]
+            if (kept == null || hit.startMs < kept.startMs) best[hit.displayName] = hit
+        }
+        return best.values.toList()
     }
 
     /**
@@ -336,5 +349,4 @@ object TranscriptRepository {
      * escaping rule. That treats the input as words to find rather than as operators, which is what
      * someone typing into a search box means.
      */
-    private fun quoteForFts(query: String): String = PageSearch.matchExpression(query, prefixLast = false)
 }

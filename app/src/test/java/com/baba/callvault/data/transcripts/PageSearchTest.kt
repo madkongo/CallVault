@@ -9,6 +9,7 @@
 package com.baba.callvault.data.transcripts
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -40,9 +41,34 @@ class PageSearchTest {
     }
 
     @Test
-    fun `digits typed in another script are searched as ASCII digits`() {
-        assertEquals("(\"\u06F0\u06F5\u06F4\" OR \"054\" OR \"\u0660\u0665\u0664\")", PageSearch.matchExpression("\u06F0\u06F5\u06F4", prefixLast = false))
-        assertEquals("(\u0660\u0665\u0664* OR 054* OR \u06F0\u06F5\u06F4*)", PageSearch.matchExpression("\u0660\u0665\u0664", prefixLast = true))
+    fun `digits typed in another script are searched as plain separate expressions, typed form first`() {
+        assertEquals(
+            listOf("\"\u06F0\u06F5\u06F4\"", "\"054\"", "\"\u0660\u0665\u0664\""),
+            PageSearch.matchExpressions("\u06F0\u06F5\u06F4", prefixLast = false),
+        )
+        assertEquals(
+            listOf("\u0660\u0665\u0664*", "054*", "\u06F0\u06F5\u06F4*"),
+            PageSearch.matchExpressions("\u0660\u0665\u0664", prefixLast = true),
+        )
+        assertEquals(listOf("\"054\""), PageSearch.matchExpressions("054", prefixLast = false).take(1))
+    }
+
+    @Test
+    fun `no expression uses OR or parentheses`() {
+        val all = PageSearch.matchExpressions("\u06F0\u06F5\u06F4 ok \u0660\u0665\u0664", prefixLast = true)
+        assertTrue(all.size > 1)
+        all.forEach { assertTrue(it, !it.contains(" OR ") && !it.contains("(") && !it.contains(")")) }
+    }
+
+    @Test
+    fun `many digit words do not multiply into more than the cap`() {
+        val query = (1..6).joinToString(" ") { "\u06F1\u06F2\u06F3" }
+        assertTrue(PageSearch.matchExpressions(query, prefixLast = false).size <= PageSearch.MAX_FORMS)
+    }
+
+    @Test
+    fun `matchExpression is the typed form`() {
+        assertEquals("\"\u06F0\u06F5\u06F4\"", PageSearch.matchExpression("\u06F0\u06F5\u06F4", prefixLast = false))
     }
 
     @Test

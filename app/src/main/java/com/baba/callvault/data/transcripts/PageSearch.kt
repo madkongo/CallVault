@@ -32,17 +32,32 @@ object PageSearch {
      * else in it (a hyphen, a quote, a colon) is an operator once unquoted, and one such crash has
      * already been paid for.
      */
-    fun matchExpression(query: String, prefixLast: Boolean): String {
+    fun matchExpression(query: String, prefixLast: Boolean): String = matchExpressions(query, prefixLast).firstOrNull().orEmpty()
+
+    /**
+     * Every plain MATCH expression that finds [query]: the one as typed first, then, for a word made only of digits typed in
+     * another script, the same number in ASCII, Arabic-Indic and Persian digits (a transcript may hold any of them, N2-138).
+     *
+     * Each one is a plain AND of quoted words, with no `OR` and no parentheses: whether the phone's SQLite was built with the
+     * enhanced query syntax is not something to depend on. The caller runs each as its own MATCH and merges the rows
+     * ([TranscriptRepository.mergeForms]). Blank input gives an empty list. The number of expressions is capped at [MAX_FORMS].
+     */
+    fun matchExpressions(query: String, prefixLast: Boolean): List<String> {
         val words = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
-        if (words.isEmpty()) return ""
-        return words.mapIndexed { index, word ->
-            val isLast = index == words.lastIndex
-            val forms = digitForms(word)
-            val terms = forms.map { form -> term(form, prefixLast && isLast) }
-            // A number typed in another script may sit in the transcript in either form: match both (N2-138).
-            if (terms.size == 1) terms[0] else terms.joinToString(" OR ", prefix = "(", postfix = ")")
-        }.joinToString(" ")
+        if (words.isEmpty()) return emptyList()
+        var forms = words.map { digitForms(it) }
+        // A query of many digit words would multiply out: keep typed and ASCII, then typed only, until it fits.
+        if (forms.fold(1) { n, f -> n * f.size } > MAX_FORMS) forms = forms.map { it.take(2) }
+        if (forms.fold(1) { n, f -> n * f.size } > MAX_FORMS) forms = forms.map { it.take(1) }
+        return forms.fold(listOf(emptyList<String>())) { acc, wordForms ->
+            acc.flatMap { prefix -> wordForms.map { prefix + it } }
+        }.map { combo ->
+            combo.mapIndexed { index, word -> term(word, prefixLast && index == combo.lastIndex) }.joinToString(" ")
+        }
     }
+
+    /** The most MATCH queries one search runs. */
+    const val MAX_FORMS = 16
 
     private fun term(word: String, asPrefix: Boolean): String =
         if (asPrefix && word.all { it.isLetterOrDigit() }) "$word*"
