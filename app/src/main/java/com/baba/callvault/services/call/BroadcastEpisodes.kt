@@ -45,6 +45,13 @@ class BroadcastEpisodes {
         var count = 0
         var state = TelephonyManager.CALL_STATE_IDLE
 
+        /** Synced at a known IDLE (the listener's first callback reads IDLE): counting starts at 0 from here. */
+        fun syncAtIdle() {
+            synced = true
+            count = 0
+            state = TelephonyManager.CALL_STATE_IDLE
+        }
+
         /** @return whether this event began a new episode. */
         fun onState(newState: Int): Boolean {
             if (newState == TelephonyManager.CALL_STATE_IDLE) {
@@ -66,6 +73,7 @@ class BroadcastEpisodes {
     private var broadcast = Stream()
     private var listenerPhaseSinceMs = 0L
     private var listenerSawWaitingCall = false
+    private var listenerHadFirst = false
 
     @Synchronized
     fun reset() {
@@ -73,11 +81,27 @@ class BroadcastEpisodes {
         broadcast = Stream()
         listenerPhaseSinceMs = 0L
         listenerSawWaitingCall = false
+        listenerHadFirst = false
     }
 
     /** A state from the live listener. */
     @Synchronized
     fun onListener(state: Int, nowMs: Long) {
+        // r2 B1-1: the listener's FIRST callback after registration is the platform's current state, read without a
+        // binder call. IDLE there is a known no-call moment for both streams, so both start counting from it, even when
+        // no IDLE broadcast arrives at boot. Any other first state (registered mid-call) syncs nothing: each stream then
+        // waits for a real IDLE, as before. Stale broadcasts from before it are stopped by the episode, phase and age
+        // checks.
+        if (!listenerHadFirst) {
+            listenerHadFirst = true
+            if (state == TelephonyManager.CALL_STATE_IDLE) {
+                listener.syncAtIdle()
+                broadcast.syncAtIdle()
+                listenerSawWaitingCall = false
+                listenerPhaseSinceMs = nowMs
+                return
+            }
+        }
         val previous = listener.state
         val begins = listener.onState(state)
         if (begins || state == TelephonyManager.CALL_STATE_IDLE) listenerSawWaitingCall = false

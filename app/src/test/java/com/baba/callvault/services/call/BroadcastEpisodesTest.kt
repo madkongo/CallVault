@@ -99,6 +99,51 @@ class BroadcastEpisodesTest {
         assertEquals(Verdict.Ignore("not synced since restart"), e.onBroadcast(CALL_STATE_RINGING, n, 1_200))
     }
 
+    // --- r2 B1-1: realistic boot states. The listener's FIRST callback is the authority (brief-check item 2). ------
+
+    @Test fun `boot with no IDLE broadcast, listener first reads IDLE, the first call's number is attached`() {
+        val e = BroadcastEpisodes()
+        e.onListener(CALL_STATE_IDLE, 0)            // registration delivers the current state: IDLE
+        e.onListener(CALL_STATE_RINGING, 1_000)     // call 1; no IDLE broadcast ever arrived
+        assertEquals(Verdict.Ignore(null), e.onBroadcast(CALL_STATE_RINGING, null, 1_050))
+        assertEquals(Verdict.Attach(n), e.onBroadcast(CALL_STATE_RINGING, n, 1_100))
+    }
+
+    @Test fun `boot with no IDLE broadcast, the second call is attached too`() {
+        val e = BroadcastEpisodes()
+        e.onListener(CALL_STATE_IDLE, 0)
+        e.onListener(CALL_STATE_RINGING, 1_000)
+        e.onBroadcast(CALL_STATE_RINGING, n, 1_100)
+        e.onListener(CALL_STATE_IDLE, 5_000)
+        e.onBroadcast(CALL_STATE_IDLE, null, 5_100)
+        e.onListener(CALL_STATE_RINGING, 9_000)
+        assertEquals(Verdict.Attach("+972511111111"), e.onBroadcast(CALL_STATE_RINGING, "+972511111111", 9_100))
+    }
+
+    @Test fun `registered mid-call (first state RINGING), nothing attaches until a real IDLE on both streams`() {
+        val e = BroadcastEpisodes()
+        e.onListener(CALL_STATE_RINGING, 0)
+        assertEquals(Verdict.Ignore("not synced since restart"), e.onBroadcast(CALL_STATE_RINGING, n, 100))
+        e.onListener(CALL_STATE_IDLE, 5_000)
+        e.onBroadcast(CALL_STATE_IDLE, null, 5_100)
+        e.onListener(CALL_STATE_RINGING, 9_000)
+        assertEquals(Verdict.Attach("+972511111111"), e.onBroadcast(CALL_STATE_RINGING, "+972511111111", 9_100))
+    }
+
+    @Test fun `a stale RINGING from before the boot sync, arriving while idle, is not attached`() {
+        val e = BroadcastEpisodes()
+        e.onListener(CALL_STATE_IDLE, 0)
+        // Counted as the broadcast stream's episode 1 while the listener is still idle at 0: the counts differ.
+        assertEquals(Verdict.Ignore("episode"), e.onBroadcast(CALL_STATE_RINGING, "+972599999999", 2_000))
+    }
+
+    @Test fun `a stale RINGING arriving more than 10 s into the next ring is not attached (age)`() {
+        val e = BroadcastEpisodes()
+        e.onListener(CALL_STATE_IDLE, 0)
+        e.onListener(CALL_STATE_RINGING, 1_000)
+        assertEquals(Verdict.Ignore("age"), e.onBroadcast(CALL_STATE_RINGING, "+972599999999", 1_000 + BroadcastEpisodes.MAX_AGE_MS + 1))
+    }
+
     @Test fun `a number arriving after the call ended is never attached (after STOP)`() {
         val e = synced()
         e.onListener(CALL_STATE_OFFHOOK, 1_000)
