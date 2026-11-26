@@ -659,6 +659,24 @@ class ShutdownRecordTest {
     }
 
     @Test
+    fun `an off the app saw live is not applied a second time by the replay`() {
+        appWasWatching()
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(15))
+        WdLedger.of(app).recordChange(0, WdActor.USER, "off, seen live")
+        val liveAt = WdLedger.of(app).lastChange!!.atElapsed
+        WdLedger.of(app).setWish(UserWdWish.WANTS_OFF, "the user switched it off")
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(3))
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        holds(
+            rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20),
+            rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 5, focus = "shade").copy(elapsed = liveAt + 3_000L),
+        )
+        newProcessBaseline()
+        assertEquals("the live change stands, nothing was recorded over it", liveAt, WdLedger.of(app).lastChange!!.atElapsed)
+        assertEquals(UserWdWish.WANTS_OFF, WdLedger.of(app).wish)
+    }
+
+    @Test
     fun `a record older than the last wish change never moves the wish, even when the live change left no trace`() {
         appWasWatching()
         org.robolectric.shadows.ShadowSystemClock.advanceBy(java.time.Duration.ofMinutes(16))
