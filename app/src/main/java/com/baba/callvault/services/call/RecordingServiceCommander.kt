@@ -22,10 +22,12 @@ import com.baba.callvault.system.permissions.PermissionChecks
  */
 class RecordingServiceCommander(private val appContext: Context) {
 
-    fun send(action: String, metadata: RecordingMetadata? = null) {
+    /** @param extras adds this command's own extras (the STOP's late-number snapshot, #265; the quiet standby, #375). */
+    fun send(action: String, metadata: RecordingMetadata? = null, extras: (Intent) -> Unit = {}) {
         val intent = Intent(appContext, RecordingForegroundService::class.java).apply {
             this.action = action
             if (metadata != null) putExtra(RecordingMetadata.EXTRA_METADATA, metadata)
+            extras(this)
         }
         if (action == RecordingForegroundService.ACTION_STOP_RECORDING) stop(action, intent) else start(action, intent)
     }

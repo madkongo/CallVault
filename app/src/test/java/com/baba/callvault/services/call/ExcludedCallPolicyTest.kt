@@ -25,6 +25,11 @@ class ExcludedCallPolicyTest {
     }
 
     @Test
+    fun `a quiet standby for a rule-skipped call is a deliberate skip too (#375)`() {
+        assertTrue(ExcludedCallPolicy.isDeliberateSkip(CarrierAction.OFFER_QUIET))
+    }
+
+    @Test
     fun `a call that was to be recorded is never a deliberate skip`() {
         assertFalse(ExcludedCallPolicy.isDeliberateSkip(CarrierAction.RECORD))
     }

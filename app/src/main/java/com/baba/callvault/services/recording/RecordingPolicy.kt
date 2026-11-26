@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.services.call.AutoRecord
+
 /**
  * What CallVault does when a call starts — the whole decision, in one place and free of Android.
  *
@@ -38,6 +40,13 @@ internal object RecordingPolicy {
         /** Offer to record it — the standby notification with its Record action. */
         OFFER,
 
+        /**
+         * #375: auto-record is on, but one of the user's rules (an ignored contact, a withheld number with
+         * ignore-anonymous, cross-country, record-only-selected) skipped this call. The same standby with Record, on the
+         * quiet channel: no heads-up for a caller the user chose not to record.
+         */
+        OFFER_QUIET,
+
         /** Start recording without asking. */
         RECORD,
     }
@@ -57,11 +66,13 @@ internal object RecordingPolicy {
     /**
      * @param carrierEnabled The master switch. False means phone calls are not CallVault's business.
      * @param autoRecord     Whether the per-direction rules (direction switch, plus the anonymous /
-     *                       cross-country / ignored-contact filters) chose to record **this** call.
+     *                       cross-country / ignored-contact filters) chose to record **this** call, and which rule
+     *                       skipped it when the direction's auto-record is on.
      */
-    fun forCarrierCall(carrierEnabled: Boolean, autoRecord: Boolean): CarrierAction = when {
+    fun forCarrierCall(carrierEnabled: Boolean, autoRecord: AutoRecord): CarrierAction = when {
         !carrierEnabled -> CarrierAction.IGNORE
-        autoRecord -> CarrierAction.RECORD
+        autoRecord.record -> CarrierAction.RECORD
+        autoRecord.ruleSkip != null -> CarrierAction.OFFER_QUIET
         else -> CarrierAction.OFFER
     }
 

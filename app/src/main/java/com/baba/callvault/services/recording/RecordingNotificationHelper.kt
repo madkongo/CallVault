@@ -44,6 +44,9 @@ class RecordingNotificationHelper(base: Context) {
         const val CHANNEL_ID_SERVICE = "recording_channel_service"
         const val CHANNEL_ID_ERROR = "recording_channel_error"
 
+        /** #375: the standby of a call the user's rules skipped. IMPORTANCE_LOW, so no heads-up; still has Record. */
+        const val CHANNEL_ID_QUIET = "recording_channel_quiet"
+
         const val SERVICE_NOTIFICATION_ID = 1
         const val ERROR_NOTIFICATION_ID = 2
         const val BATTERY_EXEMPTION_NOTIFICATION_ID = 4733
@@ -62,6 +65,9 @@ class RecordingNotificationHelper(base: Context) {
         internal fun resetErrorHistoryForTest() = lastPosted.clear()
 
         private val channelsEnsured = EnsureOnce()
+
+        /** The quiet-channel fallback line, once per standby (G03-B r2 LOW). */
+        private val quietLineOnce = QuietStandbyChannel.LineOnce()
 
         /**
          * Buttons that end or change a recording ask for the phone to be unlocked (R32, API 31+), so nobody holding a
@@ -140,6 +146,31 @@ class RecordingNotificationHelper(base: Context) {
             lockscreenVisibility = NotificationCompat.VISIBILITY_PRIVATE
         }
         manager.createNotificationChannel(errorChannel)
+
+        val quietChannel = NotificationChannel(
+            CHANNEL_ID_QUIET, context.getString(R.string.recording_channel_quiet_name), NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            this.group = groupId
+            setSound(null, null)
+            enableLights(false)
+            enableVibration(false)
+            setShowBadge(false)
+            lockscreenVisibility = NotificationCompat.VISIBILITY_PUBLIC
+        }
+        manager.createNotificationChannel(quietChannel)
+    }
+
+    /**
+     * The channel for a quiet standby (#375): the quiet one unless the user blocked it or it is missing, then the
+     * recording channel, so the Record action survives (brief correction B5). The fallback is logged.
+     */
+    private fun quietStandbyChannel(key: Any?): String {
+        val importance = runCatching {
+            context.getSystemService(NotificationManager::class.java).getNotificationChannel(CHANNEL_ID_QUIET)?.importance
+        }.getOrNull()
+        val choice = QuietStandbyChannel.choose(importance)
+        choice.line?.takeIf { quietLineOnce.shouldLog(key) }?.let { com.baba.callvault.system.diagnostics.CallEndLog.record(context, it) }
+        return choice.channelId
     }
 
     fun getNotification(state: RecordingServiceState): Notification {
@@ -224,7 +255,8 @@ class RecordingNotificationHelper(base: Context) {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val builder = NotificationCompat.Builder(context, CHANNEL_ID_SERVICE)
+        val channelId = if (state is RecordingServiceState.Standby && state.quiet) quietStandbyChannel(state.metadata) else CHANNEL_ID_SERVICE
+        val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_mic)
             .setLargeIcon(BitmapFactory.decodeResource(context.resources, R.mipmap.ic_launcher))
             .setContentTitle(context.getString(titleRes))

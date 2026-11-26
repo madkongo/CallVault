@@ -11,7 +11,6 @@ package com.baba.callvault.utils
 
 import android.content.Context
 import android.telephony.TelephonyManager
-import com.google.i18n.phonenumbers.MetadataLoader
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import com.google.i18n.phonenumbers.Phonenumber
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +25,8 @@ import java.util.Locale
 class PhoneNumberManager private constructor(context: Context) {
     /** Store the application context to avoid passing it around and to prevent memory leaks. */
     private val appContext: Context = context.applicationContext
-    private val phoneUtil: PhoneNumberUtil
+    /** The asset-loaded library; [NumberMatch] reads numbers with it (#192). */
+    internal val phoneUtil: PhoneNumberUtil
 
     /**
      * Initializes the PhoneNumberUtil instance.
@@ -34,12 +34,10 @@ class PhoneNumberManager private constructor(context: Context) {
      * as recommended by the FAQ at https://github.com/google/libphonenumber/blob/master/FAQ.md#optimize-loads for Android Apps
      */
     init {
-        val assetLoader = MetadataLoader { metadataFileName ->
-            // The library passes paths like "/com/google/i18n/phonenumbers/data/PhoneNumberMetadataProto_US".
-            // Since our Gradle task flattened the files into "phonenumber_data/", we just need the file name.
-            val fileName = metadataFileName.substringAfterLast("/")
-            appContext.assets.open("phonenumber_data/$fileName")
-        }
+        // The library passes paths like "/com/google/i18n/phonenumbers/data/PhoneNumberMetadataProto_US"; our Gradle task
+        // flattened the files into "phonenumber_data/", so the guard hands us the file name. On a no-load thread (the
+        // app-call start check on main, G03-B r2) the guard refuses instead of reading.
+        val assetLoader = NumberDataGuard.loader { fileName -> appContext.assets.open("phonenumber_data/$fileName") }
         phoneUtil = PhoneNumberUtil.createInstance(assetLoader)
     }
 
@@ -49,6 +47,15 @@ class PhoneNumberManager private constructor(context: Context) {
         // Singleton instance management
         @Volatile
         private var INSTANCE: PhoneNumberManager? = null
+
+        /**
+         * The instance if one was already built, never building it: the first build runs libphonenumber's static set-up
+         * (several regexes), which must not happen on the app-call start path on main (G03-B r2, Kotlin M1).
+         */
+        fun peek(): PhoneNumberManager? = INSTANCE
+
+        @androidx.annotation.VisibleForTesting
+        internal fun resetForTest() { INSTANCE = null }
 
         /**
          * Gets the singleton instance of PhoneNumberManager.
@@ -118,6 +125,23 @@ class PhoneNumberManager private constructor(context: Context) {
         if (!simIso.isNullOrBlank()) return simIso.lowercase()
 
         return Locale.getDefault().country.lowercase()
+    }
+
+    /**
+     * The home country for reading a national number, with where it came from (#192, R3-5): the SIM's country first
+     * (the user's own numbering plan, even when roaming), then the network's, then the phone's language setting, which
+     * is only a guess ([HomeRegion.Source.LOCALE]). Read fresh each time: a SIM can be swapped and, after a boot, the
+     * SIM and network answers arrive late.
+     */
+    fun homeRegion(): HomeRegion {
+        val tm = runCatching { appContext.getSystemService(TelephonyManager::class.java) }.getOrNull()
+        runCatching { tm?.simCountryIso }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?.let { return HomeRegion(it.uppercase(Locale.ROOT), HomeRegion.Source.SIM) }
+        runCatching { tm?.networkCountryIso }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?.let { return HomeRegion(it.uppercase(Locale.ROOT), HomeRegion.Source.NETWORK) }
+        Locale.getDefault().country.takeIf { it.isNotBlank() }
+            ?.let { return HomeRegion(it.uppercase(Locale.ROOT), HomeRegion.Source.LOCALE) }
+        return HomeRegion(null, HomeRegion.Source.NONE)
     }
 
     /**

@@ -321,7 +321,10 @@ object VoipRecordingCoordinator {
             return
         }
         // Issue #51, at the same point and for the same reason as the per-app choice: before any file.
-        if (!manual && VoipIgnoredCallers.isIgnored(context, caller)) {
+        // G03-B r2 (M1): this runs on the main thread, so the check never builds or loads the number data; a cold one
+        // answers "not ignored" (record) and is run again off the main thread below, once the recording has started.
+        val ignoreAtStart = if (manual) null else VoipIgnoredCallers.check(context, caller)
+        if (ignoreAtStart?.ignored == true) {
             AppLogger.i(TAG, "Not recording this call: the caller is on the ignore list.")
             logOutcome(context, VoipOutcome.Reason.CALLER_IGNORED)
             return
@@ -452,6 +455,7 @@ object VoipRecordingCoordinator {
         // published at the end, so a late answer still names it.
         discardLate = null
         if (caller == null && callPackage != null) lateCallerJob = askAgainForCaller(context, callPackage, manual)
+        if (ignoreAtStart?.cold == true) recheckColdIgnore(context, caller)
         // Telegram's call audio appears about 2.5 s after the mode flips, past the lookup above, so
         // its recordings went out with no app and no icon. Ask again into the call, as for the caller.
         if (callPackage == null) lateAppJob = askAgainForApp(context, manual)
@@ -766,11 +770,45 @@ object VoipRecordingCoordinator {
         }
         lateCaller = found
         refreshStagingNoteName()
-        if (!manual && VoipIgnoredCallers.isIgnored(context, found)) {
+        val check = if (manual) null else VoipIgnoredCallers.check(context, found)
+        if (check?.ignored == true) {
             AppLogger.i(TAG, "The caller is on the ignore list; stopping and discarding this recording")
             discardLate = VoipOutcome.Reason.IGNORED_LATE
             onCallEnded(context)
+        } else if (check?.cold == true) {
+            recheckColdIgnore(context, found)
         }
+    }
+
+    /**
+     * G03-B r2 (M1, brief-check 1d): a main-thread ignore check that could not compare a number because the number data
+     * was cold answered "not ignored", so the call records. It is run again on IO once the warm-up has finished; if the
+     * caller IS on the list, the recording is stopped and discarded through the existing IGNORED_LATE path, which only
+     * acts while the recording is still in private staging (nothing published). Bounded by the call: once it ended,
+     * the result is only logged.
+     */
+    private fun recheckColdIgnore(context: Context, caller: String?) {
+        val call = pending ?: return
+        CallEndLog.record(context, "app call: number data not ready for the ignore check; recording, re-checked off the main thread")
+        com.baba.callvault.utils.NumberDataWarmup.afterWarm(context) {
+            val ignored = runCatching { VoipIgnoredCallers.isIgnoredLoading(context, caller) }.getOrDefault(false)
+            onColdIgnoreRechecked(context, call, ignored)
+        }
+    }
+
+    @Synchronized
+    private fun onColdIgnoreRechecked(context: Context, call: Any, ignored: Boolean) {
+        if (!recording || pending !== call) {
+            CallEndLog.record(context, "app call: cold ignore re-check came after the call ended; nothing done")
+            return
+        }
+        if (!ignored) {
+            CallEndLog.record(context, "app call: cold ignore re-check: not on the list; recording kept")
+            return
+        }
+        CallEndLog.record(context, "app call: cold ignore re-check: on the ignore list; stopping and discarding before publishing")
+        discardLate = VoipOutcome.Reason.IGNORED_LATE
+        onCallEnded(context)
     }
 
     private fun askAgainForCaller(context: Context, callPackage: String, manual: Boolean): Job = CoroutineScope(Dispatchers.IO).launch {
@@ -788,7 +826,7 @@ object VoipRecordingCoordinator {
                 // The name came too late for the start check (#51). Nothing has been published — the
                 // recording is still in private staging — so ending it here and discarding it leaves no
                 // trace in the folder, on Drive or in a sync tool.
-                if (!manual && VoipIgnoredCallers.isIgnored(context, found)) {
+                if (!manual && VoipIgnoredCallers.isIgnoredLoading(context, found)) {
                     AppLogger.i(TAG, "The caller is on the ignore list; stopping and discarding this recording")
                     discardLate = VoipOutcome.Reason.IGNORED_LATE
                     onCallEnded(context)

@@ -4,4 +4,6 @@
     <string name="recording_channel_group_name">Enregistrement</string>
     <string name="recording_channel_service_name">Service d’enregistrement</string>
     <string name="recording_channel_error_name">Erreurs d’enregistrement</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g03b), needs a native-speaker check -->
+    <string name="recording_channel_quiet_name">Appels non enregistrés selon vos règles</string>
 </resources>

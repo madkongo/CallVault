@@ -12,7 +12,9 @@ package com.baba.callvault.services.call
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import android.telephony.TelephonyManager
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -39,6 +41,13 @@ class PhoneStateReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "CV:PhoneStateReceiver"
+
+        private fun callState(extra: String): Int? = when (extra) {
+            TelephonyManager.EXTRA_STATE_RINGING -> TelephonyManager.CALL_STATE_RINGING
+            TelephonyManager.EXTRA_STATE_OFFHOOK -> TelephonyManager.CALL_STATE_OFFHOOK
+            TelephonyManager.EXTRA_STATE_IDLE -> TelephonyManager.CALL_STATE_IDLE
+            else -> null
+        }
     }
 
     /**
@@ -64,8 +73,22 @@ class PhoneStateReceiver : BroadcastReceiver() {
         // authoritative call-state source. The PHONE_STATE broadcast can be delivered seconds late on a
         // freshly-booted system (after the call has already ended), which would otherwise spawn a stale
         // session for a call that's over. So while the live listener is active, defer to it.
+        //
+        // The broadcast's NUMBER is still wanted: the listener has none (#265). It is handed on only with proof that it
+        // belongs to the call the listener is following (BroadcastEpisodes: episode counters, phase, no waiting call,
+        // age); the state itself is still ignored. Counting goes on for every broadcast, number or not.
         if (CallMonitorService.isListening) {
-            AppLogger.v(TAG, "CallMonitorService active; deferring to the live listener (broadcast ignored)")
+            AppLogger.v(TAG, "CallMonitorService active; deferring to the live listener (broadcast state ignored)")
+            val stateInt = callState(state) ?: return
+            when (val verdict = BroadcastEpisodes.process.onBroadcast(stateInt, number, SystemClock.elapsedRealtime())) {
+                is BroadcastEpisodes.Verdict.Attach -> {
+                    CallEndLog.record(context, "number: broadcast proven for this call ($state)")
+                    CallSessionManager.getInstance(context).handlePhoneState(state, verdict.number, numberProven = true)
+                }
+                is BroadcastEpisodes.Verdict.Ignore -> verdict.failedCheck?.let {
+                    CallEndLog.record(context, "number: broadcast not proven for this call ($it)")
+                }
+            }
             return
         }
 

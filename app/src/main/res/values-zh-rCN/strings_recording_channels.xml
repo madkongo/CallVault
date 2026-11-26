@@ -4,4 +4,6 @@
     <string name="recording_channel_group_name">录音</string>
     <string name="recording_channel_service_name">录音服务</string>
     <string name="recording_channel_error_name">录音错误</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g03b), needs a native-speaker check -->
+    <string name="recording_channel_quiet_name">按你的规则未录音的通话</string>
 </resources>

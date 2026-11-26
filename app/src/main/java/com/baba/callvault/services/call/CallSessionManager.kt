@@ -35,6 +35,8 @@ import com.baba.callvault.services.recording.VoipTelephonyGate
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.HomeRegion
+import com.baba.callvault.utils.NumberMatch
 import com.baba.callvault.utils.PhoneNumberManager
 import com.baba.callvault.utils.PhoneNumberManager.Companion.normalisePhoneNumber
 import com.baba.callvault.utils.RedirectedCall
@@ -135,6 +137,21 @@ class CallSessionManager private constructor(context: Context) {
         var wasDeliberatelySkipped: Boolean = false
 
         /**
+         * What the call's events said about the number (#265): known, withheld, or not read at all. Only ever upgraded
+         * ([NumberEvidence.best]) and only before the start intent, like [currentMetadata].
+         */
+        var numberEvidence: NumberEvidence? = null
+
+        /** The RECORD intent was sent (auto-record); a standby, even one the user later recorded from, is not. */
+        var wasAutoRecorded: Boolean = false
+
+        /** A number proven for this call after the start intent (#265, H4); the locked metadata keeps its blank number. */
+        var lateNumber: String? = null
+
+        /** The rule that would have skipped this auto-recorded call, from [lateNumber]; carried by the STOP intent. */
+        var lateRuleSkip: String? = null
+
+        /**
          * Indicates whether we are currently in an active call session (i.e., we've seen a non-IDLE state and haven't reset yet).
          * This also means that the [currentMetadata] field is locked until [clear] is called.
          */
@@ -149,6 +166,10 @@ class CallSessionManager private constructor(context: Context) {
             currentMetadata = null
             wasRecordingServiceStartIntentSend = false
             wasDeliberatelySkipped = false
+            numberEvidence = null
+            wasAutoRecorded = false
+            lateNumber = null
+            lateRuleSkip = null
             // We clear the temporary cache to prevent any stale data from being used in future sessions
             temporaryCache.clear()
         }
@@ -226,8 +247,12 @@ class CallSessionManager private constructor(context: Context) {
      * @param stateString The telephony state string (e.g., [TelephonyManager.EXTRA_STATE_RINGING]).
      * @param phoneNumber The phone number associated with the state change. Could be null, blank, or an OEM anonymous string.
      */
+    /**
+     * @param numberProven the number came from a broadcast proven to belong to the call the post-boot listener follows
+     *   ([BroadcastEpisodes]); only such a number may be attached after the start intent (#265, H3/H4).
+     */
     @Synchronized
-    fun handlePhoneState(stateString: String, phoneNumber: String?) {
+    fun handlePhoneState(stateString: String, phoneNumber: String?, numberProven: Boolean = false) {
         val receivedCallState = when (stateString) {
             TelephonyManager.EXTRA_STATE_RINGING  -> TelephonyManager.CALL_STATE_RINGING
             TelephonyManager.EXTRA_STATE_OFFHOOK  -> TelephonyManager.CALL_STATE_OFFHOOK
@@ -275,7 +300,10 @@ class CallSessionManager private constructor(context: Context) {
             // Only trigger stop logic if we were previously in an active session. Prevents redundant stop commands on possible repeated IDLE broadcasts.
             if (session.isSessionActive) {
                 AppLogger.d(TAG, "Phone state is now idle (call ended). Sending stop INTENT for ${session.currentMetadata?.direction} call to RecordingForegroundService.")
-                sendServiceCommand(RecordingForegroundService.ACTION_STOP_RECORDING)
+                // A snapshot of the late number and rule skip rides with the stop (H4); nothing reads the session later.
+                val lateNumber = session.lateNumber
+                val lateRuleSkip = session.lateRuleSkip
+                sendServiceCommand(RecordingForegroundService.ACTION_STOP_RECORDING) { LateRuleSkip.putStopExtras(it, lateNumber, lateRuleSkip) }
                 if (session.wasDeliberatelySkipped) noteSkippedCallSeen()
                 session.clear()
             }
@@ -332,14 +360,14 @@ class CallSessionManager private constructor(context: Context) {
         // Canceling the previous job for the verification window logic
         sessionJob?.cancel()
         sessionJob = managerScope.launch {
-            processSessionUpdate(receivedCallState, phoneNumber)
+            processSessionUpdate(receivedCallState, phoneNumber, numberProven)
         }
     }
 
     /**
      * Processes the session update logic for RINGING and OFFHOOK states, including metadata parsing, session locking, and handling the verification window for anonymous numbers.
      */
-    private suspend fun processSessionUpdate(state: Int, phoneNumber: String?) {
+    private suspend fun processSessionUpdate(state: Int, phoneNumber: String?, numberProven: Boolean = false) {
         // 1. Parse the metadata we received by the OS broadcast.
         // A call redirection app (e.g. Google Voice) makes the system report a proxy number for an outgoing call; the
         // number the user dialled came earlier with NEW_OUTGOING_CALL. See [RedirectedCall].
@@ -348,6 +376,15 @@ class CallSessionManager private constructor(context: Context) {
         val rawNumber: String? = RedirectedCall.numberAtOffhook(handleNumber, dialledNumber, PhoneNumberUtils::compare)
         if (rawNumber != handleNumber) AppLogger.i(TAG, "Using the dialled number '$rawNumber' from NEW_OUTGOING_CALL; the system gave '$handleNumber'")
         val direction = RecordingDirection.fromCallStateOrNull(state)
+        // #265: a missing extra is not a withheld number. The listener of the post-boot window and a phone without the
+        // call-log permission never deliver one, and that call was judged as withheld.
+        val evidence = NumberEvidence.of(phoneNumber, rawNumber, hasCallLogPermission())
+
+        // After the start intent the call's details are locked (H4): a proven number is kept apart, for the rules.
+        if (session.wasRecordingServiceStartIntentSend) {
+            if (numberProven && evidence is NumberEvidence.Known) noteLateNumber(evidence)
+            return
+        }
 
         // 2. Previous metadata Restoration Logic (survive process death)
         // If the event is OFFHOOK, and we do not have any metadata in the session yet, it might be because the OS killed our process in the RINGING state,
@@ -358,6 +395,7 @@ class CallSessionManager private constructor(context: Context) {
             if (restoredDirection != null) {
                 withContext(Dispatchers.Main) {
                     session.currentMetadata = RecordingMetadata(rawNumber, restoredDirection, isDialledNumberChecked = dialledNumber != null)
+                    noteEvidence(evidence)
                 }
             }
         }
@@ -367,6 +405,7 @@ class CallSessionManager private constructor(context: Context) {
             withContext(Dispatchers.Main) {
                 // This is automatically locked after the first transition from IDLE. Only allow updating the phone number for the same direction.
                 session.currentMetadata = RecordingMetadata(rawNumber, direction, isDialledNumberChecked = dialledNumber != null)
+                noteEvidence(evidence)
             }
         }
 
@@ -384,20 +423,68 @@ class CallSessionManager private constructor(context: Context) {
             // This takes the raw metadata and try to populate advanced fields about the phone number.
             val currentMetadata = session.currentMetadata ?: throw IllegalStateException("Current metadata should not be null at this point. There is a logic error in the flow.")
             val enrichedMetadata = RecordingMetadata.enrichMetadata(appContext, currentMetadata)
+            val evidenceNow = withContext(Dispatchers.Main) { session.numberEvidence ?: evidence }
+            // The rules read the phone's country (a binder call), parse numbers (metadata loaded from the app's assets on
+            // first use) and may ask the contacts provider: never on the main thread (#192, checklist 8).
+            val autoRecord = withContext(Dispatchers.Default) { shouldAutoRecord(enrichedMetadata, evidenceNow) }
 
             // Move to the Main thread (sync) to be thread-safe
             withContext(Dispatchers.Main) {
                 session.currentMetadata = enrichedMetadata
-                evaluateAndStartService()
+                evaluateAndStartService(
+                    autoRecord.takeIf { session.currentMetadata == enrichedMetadata && session.numberEvidence == evidenceNow },
+                )
             }
         }
     }
 
     /**
+     * #265 / H4: a number proven for this call after its start intent. It never rewrites the locked metadata; it is kept
+     * in [CallSessionState.lateNumber], and when a rule would have skipped this auto-recorded call, the rule goes to
+     * [CallSessionState.lateRuleSkip] for the STOP intent. Runs in the session job, so IDLE cancels it: a number that
+     * comes too late for this call never acts.
+     */
+    private suspend fun noteLateNumber(evidence: NumberEvidence.Known) {
+        val base = session.currentMetadata ?: return
+        // The same number again (the ring's broadcast, then the answer's) is the same proof: nothing new.
+        if (session.lateNumber == evidence.number || base.rawPhoneNumber == evidence.number) return
+        if (!base.rawPhoneNumber.isNullOrBlank() || session.lateNumber != null) {
+            CallEndLog.record(appContext, "number: proven after the start, but the call already has one; ignored")
+            return
+        }
+        val lateMetadata = RecordingMetadata.enrichMetadata(
+            appContext, base.copy(rawPhoneNumber = evidence.number, standardizedNumber = null, isCrossCountry = false, isEnriched = false),
+        )
+        val late = withContext(Dispatchers.Default) { shouldAutoRecord(lateMetadata, evidence) }
+        withContext(Dispatchers.Main) {
+            if (session.currentMetadata != base) return@withContext
+            session.lateNumber = evidence.number
+            CallEndLog.record(appContext, "number: proven after the start; kept apart from the call's details")
+            val skip = LateRuleSkip.ruleSkip(session.wasAutoRecorded, late) ?: return@withContext
+            session.lateRuleSkip = skip
+            CallEndLog.record(appContext, LateRuleSkip.waitingLine(skip))
+        }
+    }
+
+    /** Keeps the most informative number evidence of this call; never changed after the start intent (like the metadata). */
+    private fun noteEvidence(evidence: NumberEvidence) {
+        if (session.wasRecordingServiceStartIntentSend) return
+        session.numberEvidence = NumberEvidence.best(session.numberEvidence, evidence)
+    }
+
+    private fun hasCallLogPermission(): Boolean =
+        runCatching { PermissionChecks.hasCallLogPermission(appContext) }.getOrDefault(false)
+
+    /**
      * Evaluates user preferences and contact filtering to decide whether to start recording immediately or go to standby mode,
      * then sends the appropriate command to the recording service.
+     *
+     * @param ruled the rules' answer for the session's metadata, worked out off the main thread; null when the session's
+     *   metadata is not the one it was worked out for (a lock refused the update), and it is then worked out here. That
+     *   case is not reached in practice (the update is the session's own metadata, enriched, and a refused lock means
+     *   the start intent was already sent, which returns above); it is kept so a change there cannot skip the rules.
      */
-    private fun evaluateAndStartService() {
+    private fun evaluateAndStartService(ruled: AutoRecord?) {
         // The master On/Off switch sits above the per-type carrier setting: when the user has turned
         // recording off, do nothing at all — not even the OFFER standby notification.
         val recordingState = preferences.getRecordingState()
@@ -410,18 +497,26 @@ class CallSessionManager private constructor(context: Context) {
             return
         }
         val sessionMetadata = session.currentMetadata ?: throw IllegalStateException("Metadata should have been determined by now. There is a logic error.")
+        val evidence = session.numberEvidence ?: NumberEvidence.Unknown(NumberEvidence.Why.NOT_YET)
+        CallEndLog.record(appContext, "number: ${evidence.label}")
+        val autoRecord = ruled ?: shouldAutoRecord(sessionMetadata, evidence).also {
+            CallEndLog.record(appContext, "rules: fallback on main (the session's details changed meanwhile)")
+        }
+        // Written once per call: only this evaluation acts (the start-intent flag above stops a second one).
+        autoRecord.lines.forEach { CallEndLog.record(appContext, it) }
 
         // IGNORE is genuinely "do nothing" — note that the OFFER branch is not: it posts a standby
         // notification with a Record button, on every call. Someone who turned phone-call recording
         // off wants silence, not a prompt each time.
         when (RecordingPolicy.forCarrierCall(
             carrierEnabled = preferences.isCarrierRecordingEnabled(),
-            autoRecord = shouldAutoRecord(sessionMetadata),
+            autoRecord = autoRecord,
         )) {
             RecordingPolicy.CarrierAction.IGNORE ->
                 AppLogger.i(TAG, "Phone-call recording is off — ignoring this ${sessionMetadata.direction} call entirely.")
 
             RecordingPolicy.CarrierAction.RECORD -> {
+                session.wasAutoRecorded = true
                 reportGapIfPrerequisiteMissing(sessionMetadata)
                 if (sessionMetadata.direction == RecordingDirection.OUTGOING && preferences.isRecordFromAnswerEnabled()) {
                     // Standby warms the daemon at the dial, exactly as it does for a call that is
@@ -439,6 +534,15 @@ class CallSessionManager private constructor(context: Context) {
                 session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER)
                 AppLogger.i(TAG, "Sending standby INTENT for ${sessionMetadata.direction} call to RecordingForegroundService.")
                 sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata)
+            }
+
+            // #375: the user's own rule skipped this call: the same standby with Record, without the heads-up.
+            RecordingPolicy.CarrierAction.OFFER_QUIET -> {
+                session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER_QUIET)
+                CallEndLog.record(appContext, "rule skip ${autoRecord.ruleSkip}: quiet standby")
+                sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) {
+                    it.putExtra(RecordingForegroundService.EXTRA_QUIET_STANDBY, true)
+                }
             }
         }
         session.wasRecordingServiceStartIntentSend = true
@@ -517,62 +621,74 @@ class CallSessionManager private constructor(context: Context) {
         }
     }
 
-    private fun sendServiceCommand(action: String, metadata: RecordingMetadata? = null) =
-        RecordingServiceCommander(appContext).send(action, metadata)
+    private fun sendServiceCommand(action: String, metadata: RecordingMetadata? = null, extras: (Intent) -> Unit = {}) =
+        RecordingServiceCommander(appContext).send(action, metadata, extras)
 
     /**
      * Determines whether the current call session should be automatically recorded based on user preferences.
      */
-    private fun shouldAutoRecord(metadata: RecordingMetadata): Boolean {
+    private fun shouldAutoRecord(metadata: RecordingMetadata, evidence: NumberEvidence): AutoRecord {
         val rawNumber = metadata.rawPhoneNumber?.trim().orEmpty()
         val normalisedNumber = normalisePhoneNumber(rawNumber)
-        val isAnonymous = normalisedNumber.isBlank()
+        // #265: only a number the phone said is withheld is anonymous; an unread one is not (it records).
+        val isAnonymous = normalisedNumber.isBlank() && evidence !is NumberEvidence.Unknown
+        val unknown = evidence as? NumberEvidence.Unknown
+        val notes = mutableListOf<String>()
+        val matcher = numberMatcher()
 
         when (metadata.direction) {
             RecordingDirection.INCOMING -> {
                 if (!preferences.isAutoRecordIncomingEnabled()) {
                     AppLogger.i(TAG, "Auto-record for incoming call is disabled")
-                    return false
+                    return AutoRecord(record = false)
                 }
+                notes += missingRuleInputs()
 
                 if (isAnonymous) {
                     if (preferences.isIgnoreAnonymousIncomingEnabled()) {
                         AppLogger.i(TAG, "Auto-record is ignoring incoming call since it's anonymous.")
-                        return false
+                        return AutoRecord(record = false, ruleSkip = AutoRecord.RULE_ANONYMOUS)
                     }
                 }
+                if (unknown != null && preferences.isIgnoreAnonymousIncomingEnabled()) notes += notApplied(AutoRecord.RULE_ANONYMOUS, unknown)
+                if (unknown != null && preferences.isIgnoreCrossCountryIncomingEnabled()) notes += notApplied(AutoRecord.RULE_CROSS_COUNTRY, unknown)
 
-                if (metadata.isCrossCountry && preferences.isIgnoreCrossCountryIncomingEnabled()) {
+                // An unread number is marked cross-country by the enrichment ("assume the worst"); that is no reading.
+                if (unknown == null && metadata.isCrossCountry && preferences.isIgnoreCrossCountryIncomingEnabled()) {
                     AppLogger.i(TAG, "Auto-record is ignoring incoming call since it's cross-country.")
-                    return false
+                    return AutoRecord(record = false, ruleSkip = AutoRecord.RULE_CROSS_COUNTRY)
                 }
 
-                if (shouldIgnoreContact(normalisedNumber, preferences.getIgnoreContactsModeIncoming(), preferences.getIgnoredContactsIncoming(), preferences.getRecordOnlyContactsIncoming())) {
+                val contacts = ignoreContact(evidence, preferences.getIgnoreContactsModeIncoming(), preferences.getIgnoredContactsIncoming(), preferences.getRecordOnlyContactsIncoming(), matcher)
+                if (contacts.ignore) {
                     AppLogger.i(TAG, "Auto-record is ignoring incoming call based on contact filtering.")
-                    return false
+                    return AutoRecord(record = false, ruleSkip = contactRule(preferences.getIgnoreContactsModeIncoming()), lines = notes + contacts.lines)
                 }
 
                 AppLogger.i(TAG, "Auto-record is enabled for this incoming call.")
-                return true
+                return AutoRecord(record = true, lines = notes + contacts.lines)
             }
             RecordingDirection.OUTGOING -> {
                 if (!preferences.isAutoRecordOutgoingEnabled()) {
                     AppLogger.i(TAG, "Auto-record for outgoing call is disabled")
-                    return false
+                    return AutoRecord(record = false)
                 }
+                notes += missingRuleInputs()
 
-                if (metadata.isCrossCountry && preferences.isIgnoreCrossCountryOutgoingEnabled()) {
+                if (unknown != null && preferences.isIgnoreCrossCountryOutgoingEnabled()) notes += notApplied(AutoRecord.RULE_CROSS_COUNTRY, unknown)
+                if (unknown == null && metadata.isCrossCountry && preferences.isIgnoreCrossCountryOutgoingEnabled()) {
                     AppLogger.i(TAG, "Auto-record is ignoring outgoing call since it's cross-country.")
-                    return false
+                    return AutoRecord(record = false, ruleSkip = AutoRecord.RULE_CROSS_COUNTRY)
                 }
 
-                if (shouldIgnoreContact(normalisedNumber, preferences.getIgnoreContactsModeOutgoing(), preferences.getIgnoredContactsOutgoing(), preferences.getRecordOnlyContactsOutgoing())) {
+                val contacts = ignoreContact(evidence, preferences.getIgnoreContactsModeOutgoing(), preferences.getIgnoredContactsOutgoing(), preferences.getRecordOnlyContactsOutgoing(), matcher)
+                if (contacts.ignore) {
                     AppLogger.i(TAG, "Auto-record is ignoring outgoing call for based on contact filtering.")
-                    return false
+                    return AutoRecord(record = false, ruleSkip = contactRule(preferences.getIgnoreContactsModeOutgoing()), lines = notes + contacts.lines)
                 }
 
                 AppLogger.i(TAG, "Auto-record is enabled for this outgoing call.")
-                return true
+                return AutoRecord(record = true, lines = notes + contacts.lines)
             }
         }
     }
@@ -580,18 +696,53 @@ class CallSessionManager private constructor(context: Context) {
     /**
      * Determines whether a call from/to a specific phone number should be ignored based on the user's contact filtering preferences.
      */
-    private fun shouldIgnoreContact(
-        normalisedNumber: String,
+    /**
+     * N2-051: a configured rule whose permission is missing records the call (contacts: no lookup; call log: every
+     * number unknown); this names it, once per call, through the acting evaluation's lines.
+     */
+    private fun missingRuleInputs(): List<String> =
+        runCatching { RuleInputs.missing(appContext).map { it.line } }
+            .getOrElse { listOf("rule inputs: permissions unreadable (${it.javaClass.simpleName}); rules may not apply") }
+
+    private fun notApplied(rule: String, unknown: NumberEvidence.Unknown) = "rule $rule not applied: number ${unknown.label}"
+
+    private fun ignoreContact(
+        evidence: NumberEvidence,
         mode: AppPreferences.IgnoreContactsMode,
         ignoredNumbers: Set<String>,
         recordOnlyNumbers: Set<String>,
-    ): Boolean = ContactIgnoreRule.shouldIgnore(
-        normalisedNumber = normalisedNumber,
-        mode = mode,
-        ignoredNumbers = ignoredNumbers,
-        isKnownContact = { isSavedContact(normalisedNumber) },
-        recordOnlyNumbers = recordOnlyNumbers,
-    )
+        matcher: RegionMatcher,
+    ): ContactIgnoreRule.Decision {
+        val normalisedNumber = (evidence as? NumberEvidence.Known)?.number?.let(::normalisePhoneNumber).orEmpty()
+        val decision = ContactIgnoreRule.decide(
+            evidence = evidence,
+            mode = mode,
+            ignoredNumbers = ignoredNumbers,
+            isKnownContact = { isSavedContact(normalisedNumber) },
+            recordOnlyNumbers = recordOnlyNumbers,
+            matcher = matcher.matcher,
+        )
+        // The region and where it came from go with every line about a match (R3-5): never a number.
+        return decision.copy(lines = decision.lines.map { "$it region=${matcher.region.label}" })
+    }
+
+    private fun contactRule(mode: AppPreferences.IgnoreContactsMode): String =
+        if (mode == AppPreferences.IgnoreContactsMode.ONLY_SELECTED) AutoRecord.RULE_RECORD_ONLY else AutoRecord.RULE_CONTACTS
+
+    /** The matcher and the region it reads national numbers in, for one call's rules. */
+    private class RegionMatcher(val region: HomeRegion, val matcher: ContactIgnoreRule.Matcher)
+
+    /**
+     * The number matcher for one evaluation (#192): the asset-loaded library and the home region read now, never cached
+     * across calls (a SIM can be swapped). A manager that cannot be built leaves the library null, so every answer is
+     * UNSURE (record) with its line, never the old 9-digit tail.
+     */
+    private fun numberMatcher(): RegionMatcher {
+        val manager = runCatching { PhoneNumberManager.getInstance(appContext) }.getOrNull()
+        val util = manager?.let { runCatching { it.phoneUtil }.getOrNull() }
+        val region = manager?.let { runCatching { it.homeRegion() }.getOrNull() } ?: HomeRegion(null, HomeRegion.Source.NONE)
+        return RegionMatcher(region) { listed, caller -> NumberMatch.match(util, listed, caller, region) }
+    }
 
     /**
      * Whether [normalisedNumber] belongs to a saved contact.

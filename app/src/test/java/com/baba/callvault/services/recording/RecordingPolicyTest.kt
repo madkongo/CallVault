@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.services.call.AutoRecord
 import com.baba.callvault.services.recording.RecordingPolicy.CarrierAction
 import com.baba.callvault.services.recording.RecordingPolicy.VoipAction
 import org.junit.Assert.assertEquals
@@ -28,7 +29,7 @@ class RecordingPolicyTest {
     fun `records a carrier call when the rules say so`() {
         assertEquals(
             CarrierAction.RECORD,
-            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = true)
+            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = AutoRecord(true))
         )
     }
 
@@ -38,7 +39,23 @@ class RecordingPolicyTest {
         // auto-record off does NOT stop CallVault from prompting on every call.
         assertEquals(
             CarrierAction.OFFER,
-            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = false)
+            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = AutoRecord(false))
+        )
+    }
+
+    @Test
+    fun `a call a rule skipped while auto-record is on gets the quiet standby (#375)`() {
+        assertEquals(
+            CarrierAction.OFFER_QUIET,
+            RecordingPolicy.forCarrierCall(carrierEnabled = true, autoRecord = AutoRecord(false, AutoRecord.RULE_CONTACTS))
+        )
+    }
+
+    @Test
+    fun `a rule-skipped call with phone recording off is still ignored entirely`() {
+        assertEquals(
+            CarrierAction.IGNORE,
+            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = AutoRecord(false, AutoRecord.RULE_ANONYMOUS))
         )
     }
 
@@ -46,7 +63,7 @@ class RecordingPolicyTest {
     fun `ignores a carrier call entirely when phone recording is off`() {
         assertEquals(
             CarrierAction.IGNORE,
-            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = false)
+            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = AutoRecord(false))
         )
     }
 
@@ -57,7 +74,7 @@ class RecordingPolicyTest {
         // getting recordings they switched off.
         assertEquals(
             CarrierAction.IGNORE,
-            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = true)
+            RecordingPolicy.forCarrierCall(carrierEnabled = false, autoRecord = AutoRecord(true))
         )
     }
 
