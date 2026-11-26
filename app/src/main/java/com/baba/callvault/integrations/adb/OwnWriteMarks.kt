@@ -86,14 +86,43 @@ class OwnWriteMarks(
         }
     }
 
-    fun unmarkAll() {
+    /** The marks as one line, so [WdLedger] can keep them across a process death. Times are elapsed realtime of one boot. */
+    fun export(): String = synchronized(lock) {
+        listOf(markedAt, supersededAt, markedBeforePending, supersededBeforePending).joinToString("|") { it.joinToString(",") } +
+            "|" + pending.joinToString(",") { if (it) "1" else "0" }
+    }
+
+    /** Puts back an [export]. A malformed line, or a time later than now (another boot's clock), leaves no marks at all. */
+    fun restore(line: String?) {
+        val now = clock()
+        val parts = line?.split("|")
+        val times = parts?.take(4)?.map { part -> part.split(",").map { it.toLongOrNull() } }
+        val flags = parts?.getOrNull(4)?.split(",")
+        val ok = parts != null && parts.size == 5 && times!!.all { it.size == 2 && it.none { v -> v == null } } && flags?.size == 2
         synchronized(lock) {
-            markedAt.fill(NONE)
-            supersededAt.fill(NONE)
-            pending.fill(false)
-            markedBeforePending.fill(NONE)
-            supersededBeforePending.fill(NONE)
+            unmarkAllLocked()
+            if (!ok) return
+            val t = times!!.map { pair -> pair.map { it!! } }
+            // NONE (Long.MIN_VALUE) is kept as is; anything in the future cannot belong to this boot's clock.
+            if (t.flatten().any { it != NONE && it > now }) return
+            for (i in 0..1) {
+                markedAt[i] = t[0][i]; supersededAt[i] = t[1][i]; markedBeforePending[i] = t[2][i]; supersededBeforePending[i] = t[3][i]
+                pending[i] = flags!![i] == "1"
+            }
         }
+    }
+
+    /** Forgets every mark. Kept for [WdLedger.resetForNewBoot] only: a caller that means one value uses [unmark]. */
+    fun unmarkAll() {
+        synchronized(lock) { unmarkAllLocked() }
+    }
+
+    private fun unmarkAllLocked() {
+        markedAt.fill(NONE)
+        supersededAt.fill(NONE)
+        pending.fill(false)
+        markedBeforePending.fill(NONE)
+        supersededBeforePending.fill(NONE)
     }
 
     /** True when we wrote [value] within the window, and it was not replaced by the opposite write longer ago than the grace. */

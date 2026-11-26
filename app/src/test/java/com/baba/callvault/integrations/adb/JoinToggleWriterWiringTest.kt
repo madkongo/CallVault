@@ -60,7 +60,7 @@ class JoinToggleWriterWiringTest {
         AdbSettingsFault.set(context, true)
         AdbSettingsWriter.forgetLogThinningForTest()
         BoundedCall.forgetForTest()
-        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
         shadowOf(context as android.app.Application).grantPermissions(
             android.Manifest.permission.WRITE_SECURE_SETTINGS, android.Manifest.permission.POST_NOTIFICATIONS,

@@ -488,6 +488,7 @@ class AppPreferences(context: Context) {
         
         // --- Developer & Debug ---
         LOGGING_ENABLED("logging_enabled"),
+        // Legacy (BabApps #434): the two flags moved into WdLedger; the keys stay so an old value is still there for its one-time migration.
         WD_ENABLED_BY_US("wd_enabled_by_us"),
         WD_TURNED_OFF_BY_USER("wd_turned_off_by_user"),
         WD_ENFORCED("wd_enforced"),
@@ -655,6 +656,8 @@ class AppPreferences(context: Context) {
     }
 
     // -------- SharedPreferences instance
+
+    private val appContext: Context = context.applicationContext ?: context
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
@@ -1649,25 +1652,38 @@ class AppPreferences(context: Context) {
     fun isLoggingEnabled() = getBoolean(Key.LOGGING_ENABLED, DefaultsValue.LOGGING_ENABLED)
 
     /**
-     * Whether the Wireless debugging switch that is currently on was turned on by CallVault.
+     * Whether the Wireless debugging switch that is currently on was turned on by CallVault: the owner of the current ON in the
+     * [com.baba.callvault.integrations.adb.WdLedger] (BabApps #434). Kept here so the many readers do not change.
      *
-     * Persisted rather than held in memory because the answer has to survive the app being killed:
-     * without it, the first ADB operation after a restart would treat a switch the user flipped as
-     * ours and turn it off — which is the whole of #30.
+     * The ledger is durable because the answer has to survive the app being killed: without it, the first ADB operation
+     * after a restart would treat a switch the user flipped as ours and turn it off, which is the whole of #30.
      */
-    fun wasWirelessDebuggingEnabledByUs() = getBoolean(Key.WD_ENABLED_BY_US, false)
+    fun wasWirelessDebuggingEnabledByUs() = ledger().weOwnCurrentOn
 
-    /** Records who turned Wireless debugging on. See [wasWirelessDebuggingEnabledByUs]. */
-    fun setWirelessDebuggingEnabledByUs(byUs: Boolean) = setBoolean(Key.WD_ENABLED_BY_US, byUs)
+    /** Records who turned Wireless debugging on. True: ours. False: if it was ours it is nobody's now; anyone else's ownership is left as it is. */
+    fun setWirelessDebuggingEnabledByUs(byUs: Boolean) {
+        val l = ledger()
+        if (byUs) l.setOnOwner(com.baba.callvault.integrations.adb.WdActor.OURS)
+        else if (l.weOwnCurrentOn) l.setOnOwner(null)
+    }
 
     /**
-     * Whether the user switched Wireless debugging off themselves — not Android (Wi-Fi dropped, or a refused
-     * write) and not us. See [com.baba.callvault.integrations.adb.WirelessDebuggingOffCause]. While true, and
-     * unless [isWirelessDebuggingEnforced], CallVault does not switch it back on by itself.
+     * Whether CallVault must not switch Wireless debugging on by itself: the user wants it off, or it was switched off and nothing says
+     * who did it, so the user is being asked ([com.baba.callvault.integrations.adb.UserWdWish.ASKING]). Unless [isWirelessDebuggingEnforced],
+     * CallVault does not switch it back on while this is true. The name is the old one; the answer comes from the ledger.
      */
-    fun wasWirelessDebuggingTurnedOffByUser() = getBoolean(Key.WD_TURNED_OFF_BY_USER, false)
+    fun wasWirelessDebuggingTurnedOffByUser() = ledger().wish.let {
+        it == com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF || it == com.baba.callvault.integrations.adb.UserWdWish.ASKING
+    }
 
-    fun setWirelessDebuggingTurnedOffByUser(byUser: Boolean) = setBoolean(Key.WD_TURNED_OFF_BY_USER, byUser)
+    /** True: the user wants it off. False: nobody is holding it off any more (a wish to have it on is left as it is). */
+    fun setWirelessDebuggingTurnedOffByUser(byUser: Boolean) {
+        val l = ledger()
+        if (byUser) l.setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, "user off")
+        else if (wasWirelessDebuggingTurnedOffByUser()) l.setWish(com.baba.callvault.integrations.adb.UserWdWish.NONE, "cleared")
+    }
+
+    private fun ledger() = com.baba.callvault.integrations.adb.WdLedger.of(appContext)
 
     /**
      * The opt-in "keep Wireless debugging on for recording" setting. Off by default (decided 2026-09-14): a

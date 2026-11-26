@@ -60,7 +60,7 @@ class A17WriteBlockWiringTest {
         AdbSettingsWriter.forgetLogThinningForTest()
         BoundedCall.forgetForTest()
         AdbShell.forgetFirstOwnOnWriteForTest()
-        AdbShell.unmarkOwnWirelessDebuggingWrite() // marks are process-wide: an earlier test's write must not look recent
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot() // marks are process-wide: an earlier test's write must not look recent
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
         shadowOf(context as android.app.Application).grantPermissions(
             android.Manifest.permission.WRITE_SECURE_SETTINGS, android.Manifest.permission.POST_NOTIFICATIONS,

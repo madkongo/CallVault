@@ -77,6 +77,8 @@ class CallVaultApplication : Application() {
             return
         }
         AppLogger.init(applicationContext)
+        // The Wireless debugging ledger (who changed the switch, what the user wants) exists before anything marks a write of ours (BabApps #434).
+        com.baba.callvault.integrations.adb.WdLedger.attach(applicationContext)
         runCatching {
             com.baba.callvault.services.recording.SharedStatusNotice.clockStore = com.baba.callvault.services.recording.LiveClockPrefs(applicationContext)
         }.onFailure { AppLogger.w(TAG, "Could not install the live-recording clock store: ${it.message}") }
