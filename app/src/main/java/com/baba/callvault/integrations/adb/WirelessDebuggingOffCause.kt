@@ -90,6 +90,8 @@ enum class WirelessDebuggingOffCause {
             thirdPartyEvidence: Boolean = false,
             /** Positive evidence of the user: screen on, unlocked, Settings or the shade in front. Without it an unexplained off is [UNKNOWN]. */
             userEvidence: Boolean = false,
+            /** The probe POSITIVELY said the user was not at Settings. A third party needs this; an unanswered probe is not it (unknown is asked about). */
+            userKnownAbsent: Boolean = true,
         ): WirelessDebuggingOffCause = when {
             weJustTurnedItOff -> OURS
             weJustTurnedItOn -> ANDROID_REFUSED
@@ -101,8 +103,9 @@ enum class WirelessDebuggingOffCause {
             msSinceLastOn != null && msSinceLastOn in 0 until ANDROID_REVERT_WINDOW_MS -> ANDROID_REVERTED_AN_ON
             lastSeenOn == false -> OFF_WHILE_ALREADY_OFF
             // Both a tool and a person in front of Settings: nothing says which, so it is asked about.
-            thirdPartyEvidence && !userEvidence -> THIRD_PARTY
-            userEvidence && !thirdPartyEvidence -> USER
+            thirdPartyEvidence && userEvidence -> UNKNOWN
+            thirdPartyEvidence && userKnownAbsent -> THIRD_PARTY
+            userEvidence -> USER
             else -> UNKNOWN
         }
 

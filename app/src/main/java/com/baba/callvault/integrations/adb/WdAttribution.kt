@@ -84,7 +84,8 @@ object WdAttribution {
         networkEvidence = ev.networkChange == Probe.YES,
         // The off that follows another tool's on counts only with the probe's word that nobody was at Settings: asked about otherwise.
         // Only with the probe's positive word that the user was not at Settings (an unanswered focus read is unknown, and unknown is asked about).
-        thirdPartyEvidence = (ev.thirdParty == Probe.YES || e.followsThirdPartyOn) && ev.userSurface == Probe.NO,
+        thirdPartyEvidence = ev.thirdParty == Probe.YES || e.followsThirdPartyOn,
+        userKnownAbsent = ev.userSurface == Probe.NO,
         userEvidence = ev.userSurface == Probe.YES,
     )
 
