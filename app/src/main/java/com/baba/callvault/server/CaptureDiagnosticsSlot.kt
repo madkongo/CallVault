@@ -44,7 +44,14 @@ internal class CaptureDiagnosticsSlot(
     @Volatile private var previousLine: String = ""
 
     val value: String
-        get() = listOf(current(), com.baba.callvault.server.encoder.FinishLine.previous(previousFinishLine())).filter { it.isNotEmpty() }.joinToString("\n")
+        get() {
+            val cur = current()
+            val prev = com.baba.callvault.server.encoder.FinishLine.previous(previousFinishLine())
+            if (prev.isEmpty()) return cur
+            // Before the recovery marker (round 4): the app reads finish lines only from the health part, never from the summary.
+            val (health, recovery) = CaptureRecoveryLog.split(cur)
+            return CaptureRecoveryLog.append(listOfNotNull(health?.takeIf { it.isNotEmpty() }, prev).joinToString("\n"), recovery.orEmpty())
+        }
 
     private fun previousFinishLine(): String {
         val p = previous ?: return previousLine

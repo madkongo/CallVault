@@ -43,4 +43,17 @@ class PerCallLeakTest {
         assertEquals(FinishState.UNFINALISED, r.state)
         assertEquals(true, r.finalNow)
     }
+
+    @Test
+    fun `the previous capture's line is answered before the recovery summary, so its late poll can read it`() {
+        val recovery = CaptureRecoveryLog()
+        val slot = CaptureDiagnosticsSlot(recovery)
+        val a = Finishing(FinishLine.line(4, FinishLine.State.UNFINALISED, null, null))
+        slot.sessionEnded(a)
+        slot.startAccepted(5L)
+        a.line = FinishLine.line(4, FinishLine.State.FINALISED, true, true)
+        recovery.note("VoIP far-party sink", "rebuilt")
+        slot.sessionEnded(Finishing(FinishLine.line(5, FinishLine.State.FINALISED, true, true)))
+        assertEquals(FinishState.FINALISED, RecorderFinish.afterLate(slot.value, 4L) { false })
+    }
 }
