@@ -56,6 +56,8 @@ class CutOffRescueConfirmedTest {
         dir = File(context.filesDir, "staging").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         published.clear()
         CutOffRescueWorker.handOffs = { _, _, _, _ -> }
+        // These staged files are stand-in bytes: treated as playable unless a test says otherwise (round 3 playability check).
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = { true }
         CutOffRescueWorker.publishStaged = { _, _, name, _, _ ->
             published += name
             Thread.sleep(50) // a slow folder write: a second run must not slip in meanwhile
@@ -69,6 +71,7 @@ class CutOffRescueConfirmedTest {
     fun tearDown() {
         CutOffRescueWorker.handOffs = CutOffRescueWorker.defaultHandOffs
         CutOffRescueWorker.publishStaged = CutOffRescueWorker.defaultPublishStaged
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = null
         LiveStagingFiles.clearForTest()
     }
 
@@ -283,5 +286,30 @@ class CutOffRescueConfirmedTest {
     fun `a file with no note cannot be marked`() {
         val f = File(dir, "rec_stage_nonote.tmp").apply { writeBytes(ByteArray(10)) }
         assertFalse(StagingNote.markOrphanStop(f, OrphanStop.STOPPED))
+    }
+
+    // ---- BabApps #432 round 3: the rescue publishes only a playable file ----
+
+    @Test
+    fun `an unfinished file is never published, is kept once in waiting storage, and the notice says it could not be finished`() {
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = { false }
+        val f = stage("u", ageMs = guardMs + 1_000L, stop = OrphanStop.CALL_ENDED, name = "u.m4a")
+
+        run(f.absolutePath)
+
+        assertTrue("never published", published.isEmpty())
+        val waitingCopies = WaitingRecordings.dirOrNull(context)?.listFiles().orEmpty().count { it.isFile && it.length() == 2_000L }
+        assertEquals("kept exactly once", 1, waitingCopies + (if (f.exists()) 1 else 0))
+        val texts = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
+            .map { it.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString().orEmpty() }
+        assertTrue(texts.toString(), texts.any { it.contains("could not be finished") })
+    }
+
+    @Test
+    fun `a playable file is published as before`() {
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = { true }
+        val f = stage("p", ageMs = guardMs + 1_000L, stop = OrphanStop.CALL_ENDED)
+        run(f.absolutePath)
+        assertEquals(listOf("p.ogg"), published.toList())
     }
 }

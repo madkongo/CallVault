@@ -1522,7 +1522,7 @@ object VoipRecordingCoordinator {
             }
             val finalEnough = finishState == FinishState.FINALISED || finishState == FinishState.UNKNOWN
             if (staging.exists() && staging.length() > 0L && VoipFinishGate.decide(finishState, playable) == VoipFinishGate.Action.KEEP_RAW_WAITING) {
-                keepRawUnfinished(context, result, staging, outName, mime, recordedMs, finishState)
+                keepRawUnfinished(context, staging, recordedMs, finishState)
                 return@let null
             }
             if (!finalEnough) {
@@ -1761,15 +1761,14 @@ object VoipRecordingCoordinator {
      * the shell. [appCallOutcome] adds that reading afterwards.
      */
     /**
-     * B1-1: the file is not known finished (or does not play). ONE copy: the raw staging file moves to waiting storage, with no
-     * after-call steps (they could judge an unfinished file too short and remove it), to be finished and saved by the existing
-     * rescue path. Nothing is published to the folder and nothing is deleted. When the move fails the file stays in staging,
-     * which the cut-off rescue already handles.
+     * The file is not known finished, or does not play (round 3, B2-1). ONE copy: it stays where it is (staging, or the waiting copy it
+     * already was), released for the cut-off rescue, which publishes it only when it plays (a trailer written late is then picked
+     * up) and otherwise keeps it in waiting storage as unfinished with an honest notice. Nothing is published, moved or deleted here.
      */
-    private fun keepRawUnfinished(context: Context, result: SafHelper.SafResult, staging: File, name: String, mime: String, recordedMs: Long?, state: FinishState) {
-        val kept = if (result.waiting) staging else WaitingRecordings.adopt(context, staging, name, mime, kind = "app call", finished = true)
-        CallEndLog.record(context, "app call: the file is not confirmed finished and playable (finish=$state); one raw copy kept ${if (kept != null) "in waiting storage" else "in staging"}, nothing saved to the folder")
-        logOutcome(context, VoipOutcome.Reason.NOT_PUBLISHED, recordedMs, staging.takeIf { it.exists() }?.length() ?: kept?.length())
+    private fun keepRawUnfinished(context: Context, staging: File, recordedMs: Long?, state: FinishState) {
+        CallEndLog.record(context, "app call: the file is not confirmed finished and playable (finish=$state); it is kept as it is for the rescue, nothing saved to the folder")
+        logOutcome(context, VoipOutcome.Reason.NOT_PUBLISHED, recordedMs, staging.takeIf { it.exists() }?.length())
+        CutOffRescueWorker.schedule(context)
     }
 
     private fun appCallEvidence(

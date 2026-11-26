@@ -63,4 +63,12 @@ class VoipFinishGateTest {
         }
         assertTrue(src.contains("LiveStagingFiles.register("))
     }
+
+    @Test
+    fun `an unfinished app call is left in staging for the rescue, never adopted as finished`() {
+        val f = listOf(File("src/main/java/com/baba/callvault/services/recording/VoipRecordingCoordinator.kt"), File("app/src/main/java/com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")).first { it.isFile }
+        val body = f.readText().substringAfter("private fun keepRawUnfinished(").substringBefore("\n    }\n")
+        assertTrue(!body.contains("finished = true"))
+        assertTrue(!body.contains("WaitingRecordings.adopt"))
+    }
 }
