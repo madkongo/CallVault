@@ -1136,4 +1136,19 @@
     <string name="home_app_identity_unreadable">Sur ce téléphone, CallVault ne peut pas savoir à quelle appli appartient un appel : les appels d\'applis sont donc enregistrés même pour les applis que vous avez désactivées.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Cet appel a commencé avant que l\'enregistrement soit prêt, il ne peut donc pas être enregistré. Le prochain appel le sera.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Un appel coupé à la fermeture de CallVault a été enregistré (réparé).</string>
+    <string name="recording_error_repair_failed">Un appel coupé à la fermeture de CallVault n’a pas pu être réparé. Le fichier brut est conservé ; voir l’accueil.</string>
+    <string name="recording_repaired_unverified">Un appel coupé a été réparé à partir de l’audio seul ; vérifiez-le. Le fichier brut est conservé.</string>
+    <string name="recording_repaired_partial">Un appel coupé a été réparé, mais une partie était illisible. Le fichier brut est conservé.</string>
+    <string name="unrepaired_card_title">Appels coupés à vérifier</string>
+    <string name="unrepaired_row_failed">%1$s n’a pas pu être réparé. Le fichier brut est conservé.</string>
+    <string name="unrepaired_row_unverified">%1$s a été réparé à partir de l’audio seul. Écoutez-le ; le fichier brut est conservé jusque-là.</string>
+    <string name="unrepaired_row_partial">%1$s a été réparé, mais une partie était illisible. Le fichier brut est conservé.</string>
+    <string name="unrepaired_row_saved_raw">%1$s : le fichier brut a été enregistré dans le dossier comme « (illisible) ». La copie privée est conservée.</string>
+    <string name="unrepaired_action_save_raw">Enregistrer quand même le fichier brut</string>
+    <string name="unrepaired_action_retry">Réessayer</string>
+    <string name="unrepaired_action_sounds_right">C’est correct</string>
+    <string name="unrepaired_save_raw_body">La plupart des lecteurs ne peuvent pas l’ouvrir ; des outils comme untrunc le peuvent parfois. CallVault garde sa propre copie.</string>
+    <string name="unrepaired_sounds_right_body">Cela supprime le fichier brut privé. L’enregistrement réparé reste.</string>
 </resources>

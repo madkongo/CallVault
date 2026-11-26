@@ -46,6 +46,13 @@ object WaitingPublisher {
          * only the waveform and the question (Keep runs the rest, Delete removes it).
          */
         fun afterPublish(name: String, uri: Uri, mimeType: String, held: Boolean)
+        /**
+         * G02-E §5b.2: an unfinished waiting file that does not play goes to the serial repair worker. This only writes the on-disk
+         * pending state and kicks the worker (it never repairs, never in place); returns the raw's repair state after the call
+         * (`pending`, or a state awaiting the user). Default: nothing queued (tests).
+         */
+        fun enqueueRepair(file: File): String? = null
+
         /** A cut-off's own length, read off the saved file for the list (review N9). Default: nothing to store. */
         suspend fun storeCutOffLength(name: String, uri: Uri) {}
         /** One always-on line. */
@@ -168,12 +175,6 @@ object WaitingPublisher {
 
     private enum class Outcome { SAVED, RETRY, DONE }
 
-    /**
-     * G02-E's repair of an unplayable unfinished file, in place; true when the file now plays. Null until that batch lands: the
-     * file is then kept as it is.
-     */
-    @Volatile var unplayableRepair: ((File) -> Boolean)? = null
-
     /** Files already said to be unplayable in this process, so the line is written once per file, not every run. */
     private val unplayableLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
@@ -203,14 +204,16 @@ object WaitingPublisher {
                 // Round 4 (B3-1, M3): an unfinished file (a cut-off, a crash partial, an app call whose finish was never confirmed) is
                 // saved to the folder only when it plays. One that does not is kept here, never published and never deleted.
                 if (waitingNote?.finishedAt == null && !com.baba.callvault.services.recording.PlayableFile.check(file)) {
-                    // TODO(G02-E): the repair entry point. The owner's decision (2026-11-26): the missing ending is rebuilt and the
-                    // file saved playable; if that fails the raw file stays, with a "Save raw file anyway" card.
-                    if (unplayableRepair?.invoke(file) != true) {
-                        if (unplayableLogged.add(file.absolutePath)) {
-                            env.record("waiting recording ${file.name} does not play (it was not finished); kept here, not saved to the folder, until it can be repaired")
-                        }
-                        return Outcome.DONE
+                    // G02-E §5b.2 (B3-1, durable): queued for the serial repair worker, which publishes a repaired copy itself; this
+                    // file is LEFT here, never published as it is and never deleted. A raw awaiting the user (failed, unverified,
+                    // partial) stays until the user acts on the Home card.
+                    val state = com.baba.callvault.utils.runCatchingSuspend { env.enqueueRepair(file) }
+                        .onFailure { env.record("queueing ${CallEndLog.safeName(file.name)} for repair failed: ${CallEndLog.describe(it)}; kept here") }
+                        .getOrNull()
+                    if (unplayableLogged.add(file.absolutePath)) {
+                        env.record("waiting recording ${file.name} does not play (it was not finished); kept here, not saved to the folder; repair state ${state ?: "not queued"}")
                     }
+                    return Outcome.DONE
                 }
                 save(env, file, waitingNote!!, bytes)
             }

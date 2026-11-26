@@ -1186,4 +1186,19 @@
     <string name="home_app_identity_unreadable">على هذا الهاتف لا يستطيع CallVault معرفة التطبيق الذي تعود إليه المكالمة، لذلك تُسجَّل مكالمات التطبيقات حتى للتطبيقات التي أوقفتها.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">بدأت هذه المكالمة قبل أن يكون التسجيل جاهزًا، لذلك لا يمكن تسجيلها. ستُسجَّل المكالمة التالية.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">تم حفظ مكالمة انقطعت عند إغلاق CallVault (بعد إصلاحها).</string>
+    <string name="recording_error_repair_failed">تعذّر إصلاح مكالمة انقطعت عند إغلاق CallVault. تم الاحتفاظ بالملف الخام؛ راجع الشاشة الرئيسية.</string>
+    <string name="recording_repaired_unverified">تم إصلاح مكالمة مقطوعة من الصوت وحده؛ يُرجى التحقق منها. تم الاحتفاظ بالملف الخام.</string>
+    <string name="recording_repaired_partial">تم إصلاح مكالمة مقطوعة، لكن تعذّرت قراءة جزء منها. تم الاحتفاظ بالملف الخام.</string>
+    <string name="unrepaired_card_title">مكالمات مقطوعة للتحقق منها</string>
+    <string name="unrepaired_row_failed">تعذّر إصلاح %1$s. تم الاحتفاظ بالملف الخام.</string>
+    <string name="unrepaired_row_unverified">تم إصلاح %1$s من الصوت وحده. يُرجى الاستماع إليها؛ يبقى الملف الخام حتى تفعل.</string>
+    <string name="unrepaired_row_partial">تم إصلاح %1$s، لكن تعذّرت قراءة جزء منها. تم الاحتفاظ بالملف الخام.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: تم حفظ الملف الخام في المجلد باسم «(غير قابل للتشغيل)». تم الاحتفاظ بالنسخة الخاصة.</string>
+    <string name="unrepaired_action_save_raw">حفظ الملف الخام على أي حال</string>
+    <string name="unrepaired_action_retry">إعادة المحاولة</string>
+    <string name="unrepaired_action_sounds_right">يبدو صحيحًا</string>
+    <string name="unrepaired_save_raw_body">لا تستطيع معظم المشغلات فتحه؛ قد تفتحه أدوات مثل untrunc. يحتفظ CallVault بنسخته الخاصة.</string>
+    <string name="unrepaired_sounds_right_body">سيؤدي هذا إلى حذف الملف الخام الخاص. يبقى التسجيل المُصلَح.</string>
 </resources>

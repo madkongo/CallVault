@@ -231,15 +231,16 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         val savedMillis = if (savedInFull) 0L else savedLengthMillis(file)
         val crashed = !savedInFull &&
             CutOffRescuePolicy.causeFor(AppStopHistory.exitRecords(applicationContext), file.lastModified()) == CutOffRescuePolicy.CutOffCause.CRASH
-        // Round 3 (B2-1): only a file that plays is published. One that does not (a trailer never written) is kept ONCE in waiting
-        // storage as unfinished: never published, never deleted, and the notice says it could not be finished (not a crash).
+        // Round 3 (B2-1): only a file that plays is published. One that does not (a trailer never written) is moved ONCE, with its
+        // journal, into waiting storage as unfinished and queued for the serial repair worker (G02-E §5b.1): never published here, never
+        // deleted. No notice now: the repair's own outcome says what happened (repaired, kept for a check, or could not be repaired).
         if (!com.baba.callvault.services.recording.PlayableFile.check(file)) {
-            val kept = WaitingRecordings.adopt(applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = false)
-            CallEndLog.record(applicationContext, "cut-off rescue: ${CallEndLog.safeName(file.name)} does not play (not finished); kept ${if (kept != null) "in waiting storage" else "in staging"}, not published")
-            if (kept != null) com.baba.callvault.utils.runCatchingSuspend {
-                com.baba.callvault.services.recording.RecordingNotificationHelper(applicationContext)
-                    .showErrorNotification(applicationContext.getString(com.baba.callvault.R.string.recording_error_late_finish_failed))
-            }.onFailure { AppLogger.w(TAG, "Could not post the unfinished-recording notice: ${it.message}") }
+            val kept = WaitingRecordings.adopt(
+                applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = false, live = false,
+                why = "it does not play (not finished)",
+            )
+            CallEndLog.record(applicationContext, "cut-off rescue: ${CallEndLog.safeName(file.name)} does not play (not finished); ${if (kept != null) "moved into waiting storage for repair" else "kept in staging"}, not published")
+            if (kept != null) com.baba.callvault.system.storage.repair.CutOffRepairWorker.enqueue(applicationContext, kept)
             return null
         }
         val uri = publishStaged(applicationContext, note.folderUri.toUri(), fileName, note.mimeType, file)

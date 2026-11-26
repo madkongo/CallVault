@@ -1137,4 +1137,19 @@
     <string name="home_app_identity_unreadable">Su questo telefono CallVault non riesce a capire a quale app appartiene una chiamata, quindi le chiamate delle app vengono registrate anche per le app che hai disattivato.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Questa chiamata è iniziata prima che la registrazione fosse pronta, quindi non può essere registrata. La prossima chiamata lo sarà.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Salvata una chiamata interrotta alla chiusura di CallVault (riparata).</string>
+    <string name="recording_error_repair_failed">Una chiamata interrotta alla chiusura di CallVault non è stata riparata. Il file grezzo è conservato; vedi Home.</string>
+    <string name="recording_repaired_unverified">Una chiamata interrotta è stata riparata solo dall’audio; controllala. Il file grezzo è conservato.</string>
+    <string name="recording_repaired_partial">Una chiamata interrotta è stata riparata, ma una parte non era leggibile. Il file grezzo è conservato.</string>
+    <string name="unrepaired_card_title">Chiamate interrotte da controllare</string>
+    <string name="unrepaired_row_failed">Impossibile riparare %1$s. Il file grezzo è conservato.</string>
+    <string name="unrepaired_row_unverified">%1$s è stata riparata solo dall’audio. Ascoltala; il file grezzo resta finché non lo fai.</string>
+    <string name="unrepaired_row_partial">%1$s è stata riparata, ma una parte non era leggibile. Il file grezzo è conservato.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: il file grezzo è stato salvato nella cartella come «(non riproducibile)». La copia privata è conservata.</string>
+    <string name="unrepaired_action_save_raw">Salva comunque il file grezzo</string>
+    <string name="unrepaired_action_retry">Riprova</string>
+    <string name="unrepaired_action_sounds_right">Suona bene</string>
+    <string name="unrepaired_save_raw_body">La maggior parte dei lettori non può aprirlo; strumenti come untrunc forse sì. CallVault conserva una propria copia.</string>
+    <string name="unrepaired_sounds_right_body">Elimina il file grezzo privato. La registrazione riparata resta.</string>
 </resources>

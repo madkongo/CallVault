@@ -309,6 +309,11 @@ class AudioRecordingEngine {
         val target = File(rawKeepDir(ctx), staged.name)
         val moved = (rawFileMover ?: ::moveRaw)(staged, target)
         if (moved) runCatching { StagingNote.fileFor(staged).takeIf { it.exists() }?.let { it.renameTo(StagingNote.fileFor(target)) } }
+        // The sample journal travels with its raw (G02-E, brief correction 3), so the repair can rebuild it exactly.
+        if (moved) runCatching {
+            com.baba.callvault.media.journal.AacJournal.fileFor(staged).takeIf { it.exists() }
+                ?.renameTo(com.baba.callvault.media.journal.AacJournal.fileFor(target))
+        }
         AppLogger.e(TAG, "Kept the raw audio of a recording that could not be finished: ${if (moved) target.path else "left at ${staged.path}"}")
         CallEndLog.record(ctx, "handoff stop: the encoder never finished and its file does not open; the raw audio is kept (${CallEndLog.safeName(staged.name)}${if (moved) "" else ", could not be moved, left in place"}), the call is counted as failed")
         return moved

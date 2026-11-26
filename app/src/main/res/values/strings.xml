@@ -1300,4 +1300,19 @@
     <string name="home_app_identity_unreadable">On this phone CallVault can\'t tell which app a call belongs to, so app calls are recorded even for apps you switched off.</string>
     <!-- G03 section 5.1 (in G03-A r2): a start refused because the call's audio predates the capture policy. -->
     <string name="voip_missed_too_late">This call started before recording was ready, so it can\'t be recorded. The next call will be.</string>
+    <!-- G02-E cut-off repair (BabApps #432): the notices and the Home card. -->
+    <string name="recording_repaired">Saved a call cut off when CallVault was closed (repaired).</string>
+    <string name="recording_error_repair_failed">A call cut off when CallVault was closed could not be repaired. The raw file is kept; see Home.</string>
+    <string name="recording_repaired_unverified">Repaired a cut-off call from the audio alone; please check it. The raw file is kept.</string>
+    <string name="recording_repaired_partial">Repaired a cut-off call, but part of it could not be read. The raw file is kept.</string>
+    <string name="unrepaired_card_title">Cut-off calls to check</string>
+    <string name="unrepaired_row_failed">%1$s could not be repaired. The raw file is kept.</string>
+    <string name="unrepaired_row_unverified">%1$s was repaired from the audio alone. Please listen to it; the raw file is kept until you do.</string>
+    <string name="unrepaired_row_partial">%1$s was repaired, but part of it could not be read. The raw file is kept.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: the raw file was saved to the folder as “(not playable)”. The private copy is kept.</string>
+    <string name="unrepaired_action_save_raw">Save raw file anyway</string>
+    <string name="unrepaired_action_retry">Try again</string>
+    <string name="unrepaired_action_sounds_right">Sounds right</string>
+    <string name="unrepaired_save_raw_body">Most players cannot open it; desktop tools such as untrunc may. CallVault keeps its own copy.</string>
+    <string name="unrepaired_sounds_right_body">This deletes the private raw file. The repaired recording stays.</string>
 </resources>

@@ -314,4 +314,42 @@ class WaitingPublisherTest {
         assertTrue("never deleted", f.exists())
         assertEquals(1, env.lines.count { it.contains("does not play") })
     }
+
+    // ---- G02-E §5b.2 (B3-1, durable): the unplayable unfinished file goes to the serial repair queue, never repaired here ----
+
+    @Test
+    fun `an unplayable unfinished file is queued for repair across a process death, nothing published or deleted`() = runBlocking {
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = { false }
+        val f = waiting("r.m4a", 500, finished = false, ageMs = CutOffRescuePolicy.QUIET_MS)
+        val queued = mutableListOf<File>()
+        val env = object : WaitingPublisher.Env by FakeEnv(listOf(f), now = now) {
+            override fun enqueueRepair(file: File): String? {
+                queued += file
+                return com.baba.callvault.system.storage.repair.CutOffRepairWorkerQueueForTest.mark(file)
+            }
+        }
+        WaitingPublisher.run(env)
+        assertEquals(listOf(f), queued)
+        assertTrue(f.exists())
+        // A new process reads the same state from the note on disk.
+        assertEquals("pending", com.baba.callvault.system.storage.repair.RepairState.state(f))
+        val again = FakeEnv(listOf(f), now = now)
+        WaitingPublisher.run(again)
+        assertTrue(again.published.isEmpty())
+        assertTrue(f.exists())
+    }
+
+    @Test
+    fun `a raw awaiting the user (failed, unverified, partial) is left, never published as it is`() = runBlocking {
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = { false }
+        for (state in listOf("failed:DECODE", "unverified", "partial", "saved_raw")) {
+            val f = waiting("u-$state.m4a", 500, finished = false, ageMs = CutOffRescuePolicy.QUIET_MS)
+            com.baba.callvault.system.storage.repair.RepairState.update(f, mapOf("repair" to state))
+            val env = FakeEnv(listOf(f), now = now)
+            WaitingPublisher.run(env)
+            assertTrue(state, env.published.isEmpty())
+            assertTrue(state, f.exists())
+            assertEquals(state, com.baba.callvault.system.storage.repair.RepairState.state(f))
+        }
+    }
 }

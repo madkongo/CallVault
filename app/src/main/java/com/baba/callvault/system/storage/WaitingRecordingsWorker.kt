@@ -141,6 +141,8 @@ class WaitingRecordingsWorker(ctx: Context, params: WorkerParameters) : Coroutin
             }
         }
 
+        override fun enqueueRepair(file: File): String? = com.baba.callvault.system.storage.repair.CutOffRepairWorker.enqueue(context, file)
+
         override suspend fun storeCutOffLength(name: String, uri: Uri) = RescuedDuration.store(context, name, uri)
 
         override fun record(line: String) = CallEndLog.record(context, line)

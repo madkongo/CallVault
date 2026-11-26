@@ -1164,4 +1164,19 @@
     <string name="home_app_identity_unreadable">Na tym telefonie CallVault nie może ustalić, do której aplikacji należy połączenie, więc połączenia w aplikacjach są nagrywane także dla aplikacji, które wyłączyłeś.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">To połączenie zaczęło się, zanim nagrywanie było gotowe, więc nie można go nagrać. Następne połączenie zostanie nagrane.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Zapisano połączenie przerwane przy zamknięciu CallVault (naprawione).</string>
+    <string name="recording_error_repair_failed">Nie udało się naprawić połączenia przerwanego przy zamknięciu CallVault. Surowy plik zachowano; zobacz ekran główny.</string>
+    <string name="recording_repaired_unverified">Przerwane połączenie naprawiono tylko na podstawie dźwięku; sprawdź je. Surowy plik zachowano.</string>
+    <string name="recording_repaired_partial">Przerwane połączenie naprawiono, ale części nie dało się odczytać. Surowy plik zachowano.</string>
+    <string name="unrepaired_card_title">Przerwane połączenia do sprawdzenia</string>
+    <string name="unrepaired_row_failed">Nie udało się naprawić %1$s. Surowy plik zachowano.</string>
+    <string name="unrepaired_row_unverified">%1$s naprawiono tylko na podstawie dźwięku. Odsłuchaj je; surowy plik zostaje do tego czasu.</string>
+    <string name="unrepaired_row_partial">%1$s naprawiono, ale części nie dało się odczytać. Surowy plik zachowano.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: surowy plik zapisano w folderze jako „(nie do odtworzenia)”. Prywatna kopia zostaje.</string>
+    <string name="unrepaired_action_save_raw">Mimo to zapisz surowy plik</string>
+    <string name="unrepaired_action_retry">Spróbuj ponownie</string>
+    <string name="unrepaired_action_sounds_right">Brzmi dobrze</string>
+    <string name="unrepaired_save_raw_body">Większość odtwarzaczy go nie otworzy; narzędzia takie jak untrunc mogą. CallVault zachowuje własną kopię.</string>
+    <string name="unrepaired_sounds_right_body">To usuwa prywatny surowy plik. Naprawione nagranie zostaje.</string>
 </resources>

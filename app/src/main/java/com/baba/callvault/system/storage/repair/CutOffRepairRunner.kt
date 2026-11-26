@@ -33,7 +33,7 @@ class CutOffRepairRunner(private val env: Env) {
         /** The crash-safe publish of [out] for [raw] ([RepairPublish] over the folder and the raw's note). */
         fun publish(raw: File, out: File, name: String, mime: String, repairId: String): RepairPublish.Result
         /** Library entry, length, health record and hand-offs of a cut-off (as the rescue does), for the published copy. */
-        fun afterPublished(raw: File, uri: String, name: String, mime: String)
+        suspend fun afterPublished(raw: File, uri: String, name: String, mime: String)
         fun notice(kind: Notice)
         /** WorkManager stopped this run (not our own call check). */
         fun stopped(): Boolean
@@ -58,10 +58,10 @@ class CutOffRepairRunner(private val env: Env) {
     @Volatile var current: File? = null
         private set
 
-    fun runOnce(): Run {
+    suspend fun runOnce(): Run {
         if (env.callActive()) return Run.RETRY_CALL
-        runCatching { ClockChangeLog.rotateIfNeeded(env.repairDir()) }
-        runCatching { env.adoptUnfinished() }.onFailure { env.record("repair: moving unfinished recordings into waiting failed: ${CallEndLog.describe(it)}") }
+        com.baba.callvault.utils.runCatchingSuspend { ClockChangeLog.rotateIfNeeded(env.repairDir()) }
+        com.baba.callvault.utils.runCatchingSuspend { env.adoptUnfinished() }.onFailure { env.record("repair: moving unfinished recordings into waiting failed: ${CallEndLog.describe(it)}") }
         val files = env.waitingFiles()
         val pending = RepairQueue.pending(files, RepairState::state, RepairLocks::isLocked, env::isLive)
         val raw = pending.firstOrNull() ?: return Run.DONE
@@ -90,7 +90,7 @@ class CutOffRepairRunner(private val env: Env) {
         env.record("repair: ${CallEndLog.safeName(raw.name)} result=STOPPED (the system stopped the job); counted as an attempt")
     }
 
-    private fun one(raw: File) {
+    private suspend fun one(raw: File) {
         val safe = CallEndLog.safeName(raw.name)
         val f = RepairState.fields(raw) ?: return
         val name = f["name"] ?: return
@@ -171,7 +171,7 @@ class CutOffRepairRunner(private val env: Env) {
         }
     }
 
-    private fun publishAndFinish(
+    private suspend fun publishAndFinish(
         raw: File, out: File, name: String, mime: String, id: String, kind: Result, safe: String, started: Long, attempt: Int, resumed: Boolean,
     ) {
         val published = env.publish(raw, out, name, mime, id)
@@ -183,7 +183,7 @@ class CutOffRepairRunner(private val env: Env) {
         published as RepairPublish.Result.Published
         val f = RepairState.fields(raw) ?: return
         if (f[RepairState.KEY_HANDED_OFF] != "1") {
-            runCatching { env.afterPublished(raw, published.uri, published.name, mime) }
+            com.baba.callvault.utils.runCatchingSuspend { env.afterPublished(raw, published.uri, published.name, mime) }
                 .onFailure { env.record("repair: $safe the library entry or hand-offs failed: ${CallEndLog.describe(it)}; the copy is saved") }
             RepairState.update(raw, mapOf(RepairState.KEY_HANDED_OFF to "1"))
         }

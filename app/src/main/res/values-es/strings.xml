@@ -1136,4 +1136,19 @@
     <string name="home_app_identity_unreadable">En este teléfono CallVault no puede saber a qué app pertenece una llamada, así que las llamadas de apps se graban incluso en las apps que desactivaste.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Esta llamada empezó antes de que la grabación estuviera lista, así que no se puede grabar. La próxima llamada sí se grabará.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Se guardó una llamada cortada al cerrarse CallVault (reparada).</string>
+    <string name="recording_error_repair_failed">No se pudo reparar una llamada cortada al cerrarse CallVault. Se conserva el archivo sin procesar; consulta Inicio.</string>
+    <string name="recording_repaired_unverified">Se reparó una llamada cortada solo a partir del audio; revísala. Se conserva el archivo sin procesar.</string>
+    <string name="recording_repaired_partial">Se reparó una llamada cortada, pero una parte no se pudo leer. Se conserva el archivo sin procesar.</string>
+    <string name="unrepaired_card_title">Llamadas cortadas para revisar</string>
+    <string name="unrepaired_row_failed">No se pudo reparar %1$s. Se conserva el archivo sin procesar.</string>
+    <string name="unrepaired_row_unverified">%1$s se reparó solo a partir del audio. Escúchala; el archivo sin procesar se conserva hasta entonces.</string>
+    <string name="unrepaired_row_partial">%1$s se reparó, pero una parte no se pudo leer. Se conserva el archivo sin procesar.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: el archivo sin procesar se guardó en la carpeta como «(no reproducible)». Se conserva la copia privada.</string>
+    <string name="unrepaired_action_save_raw">Guardar el archivo sin procesar igualmente</string>
+    <string name="unrepaired_action_retry">Reintentar</string>
+    <string name="unrepaired_action_sounds_right">Suena bien</string>
+    <string name="unrepaired_save_raw_body">La mayoría de los reproductores no pueden abrirlo; herramientas como untrunc quizá sí. CallVault conserva su propia copia.</string>
+    <string name="unrepaired_sounds_right_body">Esto elimina el archivo sin procesar privado. La grabación reparada se mantiene.</string>
 </resources>

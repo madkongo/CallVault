@@ -218,7 +218,13 @@ object WaitingRecordings {
      * already, and refusing would only leave it in staging. [finished]: no after-call steps follow (the cut-off rescue).
      * Returns the new file, or null when it could not be moved (the caller then keeps today's behaviour).
      */
-    fun adopt(context: Context, staged: File, name: String, mimeType: String, kind: String, finished: Boolean): File? {
+    fun adopt(
+        context: Context, staged: File, name: String, mimeType: String, kind: String, finished: Boolean,
+        /** Owned by a live call in this process (the call-end flow, which calls [ready] later). The rescue and the repair pass false. */
+        live: Boolean = !finished,
+        /** What happened, for the always-on line; null for today's "saving into the folder failed". */
+        why: String? = null,
+    ): File? {
         val stagingNoteFile = StagingNote.fileFor(staged)
         val stagingNote = stagingNoteFile.takeIf { it.exists() }?.let { runCatching { StagingNote.decode(it.readText()) }.getOrNull() }
         val target = runCatching {
@@ -228,6 +234,11 @@ object WaitingRecordings {
         if (target == null) {
             CallEndLog.record(context, "$kind: could not move the unsaved recording into waiting storage; it stays in staging")
             return null
+        }
+        // The AAC sample journal moves with its recording (G02-E §2b L4); a journal that cannot move is only a lost prevention.
+        val journal = com.baba.callvault.media.journal.AacJournal.fileFor(staged)
+        if (journal.exists() && !runCatching { journal.renameTo(com.baba.callvault.media.journal.AacJournal.fileFor(target)) }.getOrDefault(false)) {
+            CallEndLog.record(context, "$kind: the sample journal could not move with the recording; it is repaired without it")
         }
         // The audio has moved: from here the new file is returned whatever else fails (second review 2026-11-20, S4).
         // The waiting note is written BEFORE the staging note is removed, so a kill in between leaves a named recording.
@@ -240,11 +251,11 @@ object WaitingRecordings {
         if (noteWritten) runCatching { stagingNoteFile.delete() }
         CallEndLog.record(
             context,
-            "$kind: saving into the folder failed; moved into waiting storage to save later: ${CallEndLog.safeName(name)} " +
+            "$kind: ${why ?: "saving into the folder failed"}; moved into waiting storage to save later: ${CallEndLog.safeName(name)} " +
                 "size=${target.length()} bytes" + (if (noteWritten) "" else " (its note could not be written: the staging note is kept, and the publisher leaves an unnamed recording in place, never deleting it)"),
         )
         // A cut-off carries no call identity (S5): saved like the rescue saves one, without details file or question.
-        if (finished) ready(context, target, mimeType, kind, extras = null) else LiveStagingFiles.register(target)
+        if (finished) ready(context, target, mimeType, kind, extras = null) else if (live) LiveStagingFiles.register(target)
         return target
     }
 

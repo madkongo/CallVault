@@ -291,18 +291,24 @@ class CutOffRescueConfirmedTest {
     // ---- BabApps #432 round 3: the rescue publishes only a playable file ----
 
     @Test
-    fun `an unfinished file is never published, is kept once in waiting storage, and the notice says it could not be finished`() {
+    fun `an unfinished file is never published, is kept once in waiting storage with its journal, queued for repair, no notice yet`() {
         com.baba.callvault.services.recording.PlayableFile.checkForTest = { false }
         val f = stage("u", ageMs = guardMs + 1_000L, stop = OrphanStop.CALL_ENDED, name = "u.m4a")
+        com.baba.callvault.media.journal.AacJournal.fileFor(f).writeText("journal")
 
         run(f.absolutePath)
 
         assertTrue("never published", published.isEmpty())
         val waitingCopies = WaitingRecordings.dirOrNull(context)?.listFiles().orEmpty().count { it.isFile && it.length() == 2_000L }
         assertEquals("kept exactly once", 1, waitingCopies + (if (f.exists()) 1 else 0))
+        // G02-E §5b.1: moved with its journal, pending in its note (the serial worker's queue), and no notice: the repair says what happened.
+        val moved = WaitingRecordings.files(context).single()
+        assertEquals("journal", com.baba.callvault.media.journal.AacJournal.fileFor(moved).readText())
+        assertEquals("pending", com.baba.callvault.system.storage.repair.RepairState.state(moved))
+        assertTrue("not live: the repair may take it", !LiveStagingFiles.isLive(moved))
         val texts = shadowOf(context.getSystemService(NotificationManager::class.java)).allNotifications
             .map { it.extras.getCharSequence(android.app.Notification.EXTRA_TEXT)?.toString().orEmpty() }
-        assertTrue(texts.toString(), texts.any { it.contains("could not be finished") })
+        assertTrue(texts.toString(), texts.none { it.contains("could not be finished") })
     }
 
     @Test
