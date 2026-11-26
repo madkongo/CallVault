@@ -65,4 +65,8 @@ class SettleVerdictWiringTest {
         assertTrue(fin in 0..(a + 7000) && write in a until fin)
         assertTrue("clear must sit in the finally", b > fin)
     }
+
+    @Test fun `the keep-alive's watcher flag is volatile, it is read on the watch and tick threads`() {
+        assertTrue(read("DaemonKeepAliveService.kt").contains("@Volatile private var watchersForAdb"))
+    }
 }

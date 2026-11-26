@@ -253,12 +253,17 @@ object WirelessDebuggingReading {
      * The watchers have started. Returns true when the earlier watch never stopped cleanly (the process died): a gap in
      * what was seen, logged. The proof always starts empty. Off the main thread.
      */
+    /** The last registration found the earlier watch of THIS boot ended without a stop (the process died and restarted): a gap in the same boot. In memory. */
+    @Volatile var lastRegistrationGapThisBoot: Boolean = false
+        private set
+
     fun onWatchersRegistered(context: Context): Boolean {
         val p = prefs(context)
         val gap = p.getBoolean(KEY_WATCHING, false)
         val boot = bootCount(context)
         // A "watching" flag left over from before a reboot is no gap in this boot; one from this boot is: time went unwatched.
         val gapThisBoot = gap && p.getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == boot
+        lastRegistrationGapThisBoot = gapThisBoot
         val edit = p.edit().putBoolean(KEY_WATCHING, true).putBoolean(KEY_NON_USER_OFF, false).putInt(KEY_WATCH_BOOT, boot)
         // A proof taken before an unwatched stretch cannot vouch for it.
         if (gapThisBoot) edit.putInt(KEY_GAP_BOOT, boot).remove(KEY_SHUTDOWN_PROOF_BOOT)

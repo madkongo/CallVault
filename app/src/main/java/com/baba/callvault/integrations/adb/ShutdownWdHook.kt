@@ -244,11 +244,14 @@ object ShutdownWdHook {
         val last = ledger.lastChange ?: return
         if (last.value != 1 || last.bootCount == bootCount(app) || bootCount(app) < 0) return
         synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) }
-        val vouched = ledger.lastChangeIfKnown()?.takeIf { it.value == 1 }
+        // What was vouched for at the start of this process (before the registration's gap handling marked it unknown), not the value as it is now.
+        val vouched = ledger.bootSnapshot?.takeIf { it.value == 1 }
+        // The same checks as the shutdown-record path: no user event on record, and nothing seen this boot that could have been the user.
+        val userEvent = AppPreferences(app).wasWirelessDebuggingTurnedOffByUser() || AdbShell.userOffPending.isPending()
         val alive = WirelessDebuggingReading.lastWatchAlive(app)
         val bootStartWall = System.currentTimeMillis() - SystemClock.elapsedRealtime()
         val gapMs = alive?.takeIf { it.second in 0 until bootCount(app) }?.let { bootStartWall - it.first }
-        if (vouched != null && gapMs != null && gapMs in 0..HEARTBEAT_GAP_MS) {
+        if (vouched != null && !userEvent && WirelessDebuggingReading.shutdownProofAllowed(app) && gapMs != null && gapMs in 0..HEARTBEAT_GAP_MS) {
             WirelessDebuggingReading.recordShutdownProof(app)
             val line = "after the reboot: Wireless debugging off decision BOOT_RESET_HEARTBEAT: no shutdown record, the ledger saw it on and the watch was alive just before the reboot; Android's boot reset, not the user's"
             AppLogger.i(TAG, line)
@@ -263,6 +266,14 @@ object ShutdownWdHook {
 
     /** The longest unwatched stretch before a reboot that still counts as "the watch was alive": two heartbeat marks. */
     internal const val HEARTBEAT_GAP_MS = 10 * 60 * 1000L
+
+    /** An off found after a process restart in the same boot, with the ledger's last value ON: asked about at once. Nothing is written. */
+    internal fun askForGapOff(app: Context, why: String) {
+        val line = "Wireless debugging off found after a process restart in this boot, where the ledger last saw it on: nothing explains it, so the user is asked"
+        AppLogger.i(TAG, line)
+        runCatching { TransportTimeline.event(app, line) }
+        askBecauseUnexplainedOff(app, why)
+    }
 
     /** An off nothing explains: the user is asked and nothing is written. Only a wish that is "none" or "wants it on" moves; what the user already said stays. */
     private fun askBecauseUnexplainedOff(app: Context, why: String) {

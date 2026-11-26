@@ -973,7 +973,7 @@ class DaemonKeepAliveService : Service() {
     }
 
     /** True while the debugging-switch observers, screen receiver and Wi-Fi callback are registered. */
-    private var watchersForAdb = false
+    @Volatile private var watchersForAdb = false
 
     /** Registers or drops the ADB watchers so they match the mode as it is NOW; one always-on line per change. */
     private fun reconcileAdbWatchers(why: String) {
@@ -999,12 +999,22 @@ class DaemonKeepAliveService : Service() {
     /** Runs on the watch thread when the watchers have just been registered. */
     private fun baselineWirelessDebugging() {
         if (!usesAdb() || wdWatch.stopped) return
+        // BEFORE the registration: it marks the ledger's value unknown when the earlier watch died (a crash, a reboot), and the first look needs what was vouched for.
+        runCatching { com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).captureBootSnapshot() }
         WirelessDebuggingReading.onWatchersRegistered(applicationContext)
         WirelessDebuggingReading.learnRedaction(applicationContext)
         val first = WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)
         // The first look after a boot (BabApps #408): needs no recorder where the app's own read can be trusted.
         runCatching { ShutdownWdHook.firstLookAfterBoot(applicationContext, first) }
             .onFailure { AppLogger.w(TAG, "Could not take the first look after the boot: ${it.message}") }
+        // The process died earlier in THIS boot and the switch now reads off where the ledger last saw it on: an off nothing explains, asked about NOW, before a later crash
+        // could hide it behind "the watch was alive just before the reboot".
+        runCatching {
+            val snap = com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).bootSnapshot
+            if (WirelessDebuggingReading.lastRegistrationGapThisBoot && first == WdState.OFF && snap?.value == 1) {
+                ShutdownWdHook.askForGapOff(applicationContext, "the process died earlier in this boot and the switch now reads off")
+            }
+        }.onFailure { AppLogger.w(TAG, "Could not judge an off found after a process restart: ${it.javaClass.simpleName}") }
         // Back from another mode (Shizuku): an on we owned is only ours while it still reads the same; otherwise it is never released (BabApps #434).
         runCatching {
             val read = when (first) { WdState.ON -> 1; WdState.OFF -> 0; WdState.UNKNOWN, WdState.NO_INFO -> null }

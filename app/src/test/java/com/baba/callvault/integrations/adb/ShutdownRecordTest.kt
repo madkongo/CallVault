@@ -15,6 +15,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.services.recording.DaemonKeepAliveService
+import org.robolectric.Robolectric
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -230,5 +232,73 @@ class ShutdownRecordTest {
         assertEquals(t, WirelessDebuggingReading.lastWatchAlive(app)?.first)
         WirelessDebuggingReading.noteWatchAlive(app, wallMs = t + WirelessDebuggingReading.ALIVE_EVERY_MS + 1)
         assertEquals(t + WirelessDebuggingReading.ALIVE_EVERY_MS + 1, WirelessDebuggingReading.lastWatchAlive(app)?.first)
+    }
+
+    // ---- the PRODUCTION order: a watch running, marks written, a crash (no shutdown record), a new process, the baseline (registration, then the first look) ----
+
+    private fun previousProcessRunning(aliveMinutesBeforeBoot: Long?) {
+        WirelessDebuggingReading.onWatchersRegistered(app)                 // the watch was registered and running
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")       // the ledger saw it on
+        if (aliveMinutesBeforeBoot != null) WirelessDebuggingReading.noteWatchAlive(app, wallMs = System.currentTimeMillis() - aliveMinutesBeforeBoot * 60 * 1000L)
+        // the crash: no stop, no shutdown broadcast, no record
+    }
+
+    private fun newProcessBaseline(boot: Int = 6, wd: Int = 0) {
+        Settings.Global.putInt(cr, "boot_count", boot)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", wd)
+        WdLedger.forgetForTest() // a new process: the ledger is read from storage
+        val service = Robolectric.buildService(DaemonKeepAliveService::class.java).get()
+        DaemonKeepAliveService::class.java.getDeclaredMethod("baselineWirelessDebugging").apply { isAccessible = true }.invoke(service)
+    }
+
+    @Test
+    fun `after a crash reboot with the watch alive just before it, the real baseline calls it Android's boot reset and asks nothing`() {
+        previousProcessRunning(aliveMinutesBeforeBoot = 2)
+        newProcessBaseline()
+        assertTrue(events(), events().contains("BOOT_RESET_HEARTBEAT"))
+        assertEquals(UserWdWish.NONE, WdLedger.of(app).wish)
+        assertTrue(WirelessDebuggingReading.userStateProven(app) || !WirelessDebuggingReading.mayBeRedacted(app))
+    }
+
+    @Test
+    fun `after a crash reboot with the last mark long before it, the real baseline asks`() {
+        previousProcessRunning(aliveMinutesBeforeBoot = 30)
+        newProcessBaseline()
+        assertTrue(events(), events().contains("ASKED_GAP"))
+        assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `a user off on record stops the heartbeat branch, as it does for the shutdown record`() {
+        previousProcessRunning(aliveMinutesBeforeBoot = 2)
+        AppPreferences(app).setWirelessDebuggingTurnedOffByUser(true)
+        newProcessBaseline()
+        assertFalse(events(), events().contains("BOOT_RESET_HEARTBEAT"))
+        assertEquals(UserWdWish.WANTS_OFF, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `a change seen this boot before the first look stops the heartbeat branch`() {
+        previousProcessRunning(aliveMinutesBeforeBoot = 2)
+        Settings.Global.putInt(cr, "boot_count", 6)
+        WirelessDebuggingReading.recordOff(app, nonUser = false) // an unexplained off the observer saw in this boot
+        newProcessBaseline()
+        assertFalse(events(), events().contains("BOOT_RESET_HEARTBEAT"))
+        assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `the process died in this boot and the switch now reads off where the ledger saw it on, it is asked about at once`() {
+        previousProcessRunning(aliveMinutesBeforeBoot = 1)
+        newProcessBaseline(boot = 5, wd = 0) // the same boot: no reboot, only a process restart
+        assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
+        assertTrue(events(), events().contains("after a process restart in this boot"))
+    }
+
+    @Test
+    fun `a process restart in this boot with the switch still on asks nothing`() {
+        previousProcessRunning(aliveMinutesBeforeBoot = 1)
+        newProcessBaseline(boot = 5, wd = 1)
+        assertEquals(UserWdWish.NONE, WdLedger.of(app).wish)
     }
 }

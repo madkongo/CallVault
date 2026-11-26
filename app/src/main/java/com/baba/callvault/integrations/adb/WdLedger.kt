@@ -94,6 +94,16 @@ class WdLedger internal constructor(
 
     val migrated: Boolean get() = state.migrated
 
+    /**
+     * What the ledger vouched for at the START of this process, taken before the watch registers (a crash leaves the "watching" flag set, and the registration then marks
+     * the value unknown). The first look after a reboot is judged against this, not against the value the gap handling has just made unknown. In memory: one process.
+     */
+    @Volatile var bootSnapshot: WdChange? = null
+        private set
+
+    /** Called by the keep-alive's baseline BEFORE the watch registers. */
+    fun captureBootSnapshot() { bootSnapshot = lastChangeIfKnown() }
+
     /** CallVault may switch the current ON off: it is ours and the user has not said they want it on. */
     val mayReleaseOwnOn: Boolean get() = state.onOwner == WdActor.OURS && state.wish != UserWdWish.WANTS_ON
 
