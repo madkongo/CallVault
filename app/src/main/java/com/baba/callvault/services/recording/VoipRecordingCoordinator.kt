@@ -105,6 +105,9 @@ object VoipRecordingCoordinator {
         private set
     private const val TAG = "CV:VoipRec"
 
+    /** A Microphone-access reading this fresh is reused for the app-call verdict; an older one is read again (after publishing). */
+    private const val MIC_FRESH_MS = 30_000L
+
     /** Mirrors `VoipAppIdentity.UID_UNKNOWN`, which lives in the daemon-side package. */
     private const val UID_UNKNOWN = -1
 
@@ -1639,18 +1642,15 @@ object VoipRecordingCoordinator {
     }
 
     /**
-     * What an ended app call knew beyond its file (BabApps #432, round 2): the level record of both sides, Microphone access read at
-     * the end (a reading that came back BLOCKED is placed at the end of the capture, which a zero stretch running to the end
-     * satisfies), the call app's mute spells, the connection and the finish.
+     * What an ended app call knew beyond its file (BabApps #432): the level record of both sides, the call app's mute spells, the
+     * connection and the finish. Microphone access is NOT read here: this runs before the file is published, which must never wait on
+     * the shell. [appCallOutcome] adds that reading afterwards.
      */
     private fun appCallEvidence(context: Context, levels: CaptureLevels?, health: String?, wallMs: Long, neverConnected: Boolean): AppCallEvidence {
         val endMs = levels?.track?.millis ?: wallMs
-        val reading = runCatching { MicPrivacy.readNow(context, "app call end") }.getOrNull()
         return AppCallEvidence(
             levels = levels,
             muteSpans = MicMuteWatch.spansIn(health, endMs),
-            micBlockedAtMs = if (reading == MicPrivacy.State.BLOCKED) listOf(endMs) else emptyList(),
-            micReads = if (reading != null) 1 else 0,
             connection = if (neverConnected) Connection.No else Connection.Yes(0L),
             finish = FinishState.FINALISED,
         )
@@ -1661,7 +1661,15 @@ object VoipRecordingCoordinator {
      * notice (the lost-side and microphone-off wording is the carrier path's).
      */
     private fun appCallOutcome(context: Context, name: String, size: Long, daemonDied: Boolean, farHeard: Boolean, evidence: AppCallEvidence): CallOutcome {
-        val facts = AppCallVerdict.facts(size, daemonDied, farHeard, evidence)
+        // Read AFTER the file is published (this runs in the catalogue step), or from a reading taken in the last 30 s. A BLOCKED
+        // reading is placed at the end of the capture, which a zero stretch running to the end satisfies.
+        val endMs = evidence.levels?.track?.millis ?: 0L
+        val reading = runCatching { MicPrivacy.refreshIfStale(context, "app call end", MIC_FRESH_MS) }.getOrNull()
+        val withMic = if (reading == null || reading == MicPrivacy.State.UNKNOWN) evidence else evidence.copy(
+            micBlockedAtMs = if (reading == MicPrivacy.State.BLOCKED) listOf(endMs) else emptyList(),
+            micReads = 1,
+        )
+        val facts = AppCallVerdict.facts(size, daemonDied, farHeard, withMic)
         val outcome = CallVerdict.judge(facts)
         CallEndLog.record(context, "app call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)}")
         if (!daemonDied) {

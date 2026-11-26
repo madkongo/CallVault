@@ -187,4 +187,42 @@ class LiveZeroRunSourceTest {
     fun `no recorder and no local capture is no capture on both runs`() {
         assertEquals(LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE, LiveZeroRunSource.readBoth())
     }
+
+    @Test
+    fun `a pair answer with fewer than two values is an older recorder, and the single getters are used`() {
+        val recorder = mockk<IRecorderService>(relaxed = true)
+        every { recorder.asBinder().isBinderAlive } returns true
+        every { recorder.liveZeroRunsMs() } returns longArrayOf()
+        every { recorder.liveZeroRunMs() } returns 8_000L
+        every { recorder.liveAnyChannelZeroRunMs() } returns 3_500L
+        RecorderConnection.onBinderReceived(recorder)
+        assertEquals(8_000L to 3_500L, LiveZeroRunSource.readBoth())
+    }
+
+    @Test
+    fun `a recorder that failed the pair call is not asked it again on later ticks`() {
+        val recorder = mockk<IRecorderService>(relaxed = true)
+        every { recorder.asBinder().isBinderAlive } returns true
+        every { recorder.liveZeroRunsMs() } throws IllegalStateException("Unknown transaction")
+        every { recorder.liveZeroRunMs() } returns 8_000L
+        every { recorder.liveAnyChannelZeroRunMs() } returns 3_500L
+        RecorderConnection.onBinderReceived(recorder)
+        repeat(5) { assertEquals(8_000L to 3_500L, LiveZeroRunSource.readBoth()); BoundedCall.forgetForTest() }
+        io.mockk.verify(exactly = 1) { recorder.liveZeroRunsMs() }
+    }
+
+    @Test
+    fun `a new recorder is asked the pair call again`() {
+        val first = mockk<IRecorderService>(relaxed = true)
+        every { first.asBinder().isBinderAlive } returns true
+        every { first.liveZeroRunsMs() } returns longArrayOf()
+        RecorderConnection.onBinderReceived(first)
+        LiveZeroRunSource.readBoth()
+        val second = mockk<IRecorderService>(relaxed = true)
+        every { second.asBinder().isBinderAlive } returns true
+        every { second.liveZeroRunsMs() } returns longArrayOf(1_000L, 2_000L)
+        RecorderConnection.onBinderReceived(second)
+        BoundedCall.forgetForTest()
+        assertEquals(1_000L to 2_000L, LiveZeroRunSource.readBoth())
+    }
 }

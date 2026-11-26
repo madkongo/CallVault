@@ -158,30 +158,53 @@ class CallGuardSamplerSpansTest {
     }
 
     @Test
-    fun `path 17, a blocked reading is kept with its time, and a later zero run reads again only after 30 s`() {
+    fun `path 17, a blocked reading is kept with its time, and a new zero run after sound returned is read at once`() {
         val s = sampler()
         mic = true
         anyZero = 3_000L
         s.run(2)
         assertEquals(listOf(100_000L), s.seen.micBlockedAtMs)
+        assertEquals("the same run is not asked again once it read BLOCKED", 1, micReads)
         anyZero = 0L; s.run(2) // sound came back
-        anyZero = 2_500L; s.run(1) // a new run 4 s after the last read: too soon
-        assertEquals(1, micReads)
-        clock += 30_000L
-        anyZero = 0L; s.run(1)
-        anyZero = 2_500L; s.run(1)
+        anyZero = 2_500L; s.run(1) // a NEW run, 4 s after the last read: exempt from the 30 s limit
         assertEquals(2, micReads)
         assertEquals(2, s.seen.micReads)
+        assertEquals(listOf(100_000L, 104_000L), s.seen.micBlockedAtMs)
     }
 
     @Test
-    fun `a run that never lets sound return is read once, however long it lasts`() {
-        val s = sampler()
+    fun `a zero stretch that reads allowed is read again every 30 s, never oftener, and a blocked one is read once`() {
+        val allowed = sampler()
         anyZero = 3_000L
-        s.run(60)
-        anyZero = 1_000L; s.run(1) // a dip that is not sound
-        anyZero = 3_000L; s.run(60)
-        assertEquals(1, micReads)
+        allowed.run(95) // ticks at 0..94 s: reads at 0, 30, 60, 90
+        assertEquals(4, micReads)
+
+        micReads = 0
+        clock = 100_000L
+        val blocked = sampler()
+        mic = true
+        blocked.run(95)
+        assertEquals("a reading that said BLOCKED ends the asking for this run", 1, micReads)
+    }
+
+    @Test
+    fun `a new zero run that began after the last read is read at once, though 30 s have not passed`() {
+        // The reviewer's call: a far blip at 10 s costs the 30 s allowance; the mic goes off at 20 s and back at 35 s.
+        val s = sampler()
+        val start = clock
+        var t = 0
+        repeat(40) {
+            val sec = t
+            anyZero = when {
+                sec in 10..12 -> (sec - 9) * 1_000L          // the blip: 1 s, 2 s, 3 s of far zeros
+                sec in 20..34 -> (sec - 19) * 1_000L         // the toggle is off: every channel zero from 20 s
+                else -> 0L
+            }
+            mic = sec in 20..34
+            s.tick(); clock += 1_000L; t++
+        }
+        assertEquals("one reading at the blip, one at the new run 2 s into the toggle-off stretch", 2, micReads)
+        assertEquals(listOf(start + 21_000L), s.seen.micBlockedAtMs)
     }
 
     @Test

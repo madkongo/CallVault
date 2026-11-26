@@ -55,7 +55,9 @@ class CallGuardSampler(
 
     private var tick = 0
     private var lastProbeTick = NEVER
-    private var micReadThisRun = false
+    private var micBlockedThisRun = false
+    private var newRunPending = false
+    private var prevAnyZeroMs = LiveCaptureZeroRun.NONE
     private var lastMicAttemptAtMs = Long.MIN_VALUE
     var seen = Seen()
         private set
@@ -111,22 +113,31 @@ class CallGuardSampler(
     }
 
     /**
-     * Reads Microphone access when any channel has been exact zero for [MIC_CHECK_FROM_MS]: at most once per [MIC_READ_EVERY_MS] per
-     * call, and the run counts as read only after a reading that actually came back. A failed or busy read is tried again at the
-     * next eligible moment. A new run reads again only after SOUND has come back (the any-channel run read as 0), so a run that
-     * merely dips never re-arms it.
+     * Reads Microphone access while any channel has been exact zero for [MIC_CHECK_FROM_MS]. At most once per [MIC_READ_EVERY_MS]
+     * per call, EXCEPT the first read of a NEW zero run (one that began, or restarted, since the last attempt), which is exempt but
+     * still counts toward the limit afterwards: a toggle switched off mid-call is a new zero run and is read at once, even if a
+     * far-side blip used the allowance a moment earlier. A reading that said BLOCKED ends the asking for that run; one that said
+     * allowed is asked again after the limit; a failed or busy read is not counted as read and is retried at the next eligible moment.
      */
     private fun checkMic(s: Seen): Seen {
         val anyZero = runCatching { readAnyZeroRunMs() }.getOrDefault(LiveCaptureZeroRun.NONE)
-        if (anyZero == 0L || anyZero == LiveCaptureZeroRun.NONE) micReadThisRun = false
-        if (anyZero < MIC_CHECK_FROM_MS || micReadThisRun) return s
+        // A run begins when it goes from nothing to something, and restarts when it gets shorter.
+        if (anyZero > 0L && (prevAnyZeroMs <= 0L || anyZero < prevAnyZeroMs)) {
+            newRunPending = true
+            micBlockedThisRun = false
+        }
+        prevAnyZeroMs = anyZero
+        if (anyZero < MIC_CHECK_FROM_MS || micBlockedThisRun) return s
         val now = nowMs()
-        if (lastMicAttemptAtMs != Long.MIN_VALUE && now - lastMicAttemptAtMs < MIC_READ_EVERY_MS) return s
+        val withinLimit = lastMicAttemptAtMs != Long.MIN_VALUE && now - lastMicAttemptAtMs < MIC_READ_EVERY_MS
+        if (withinLimit && !newRunPending) return s
         lastMicAttemptAtMs = now
+        newRunPending = false
         val blocked = runCatching { readMicBlocked() }.getOrNull() ?: return s
-        micReadThisRun = true
         val counted = s.copy(micReads = s.micReads + 1)
-        return if (blocked) counted.copy(micBlockedAtMs = (counted.micBlockedAtMs + now).takeLast(MAX_KEPT)) else counted
+        if (!blocked) return counted
+        micBlockedThisRun = true
+        return counted.copy(micBlockedAtMs = (counted.micBlockedAtMs + now).takeLast(MAX_KEPT))
     }
 
     /** [spans] with the one that reaches [at] extended, or a new one from [from] when the last ended more than [joinWithin] ago. */

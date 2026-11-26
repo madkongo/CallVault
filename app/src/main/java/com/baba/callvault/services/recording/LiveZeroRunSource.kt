@@ -32,17 +32,33 @@ object LiveZeroRunSource {
         if (localAll >= 0 || localAny >= 0) return localAll to localAny
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
             ?: return LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE
+        val binder = runCatching { recorder.asBinder() }.getOrNull()
+        // A recorder that already failed the pair call is not asked it again on every tick; a new recorder is.
+        if (binder != null && pairUnsupportedFor === binder) return read() to readAny()
         return when (val outcome = BoundedCall.run("cv-live-zero-runs", READ_CAP_MS) { recorder.liveZeroRunsMs() }) {
             is BoundedResult.Done -> {
                 val pair = outcome.value
-                if (pair.size >= 2) pair[0].takeIf { it >= 0 }.orNone() to pair[1].takeIf { it >= 0 }.orNone()
-                else LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE
+                if (pair.size >= 2) {
+                    pair[0].takeIf { it >= 0 }.orNone() to pair[1].takeIf { it >= 0 }.orNone()
+                } else {
+                    // Too short an answer: an older recorder's. Ask the two single getters, and remember.
+                    pairUnsupportedFor = binder
+                    read() to readAny()
+                }
             }
             is BoundedResult.Threw ->
-                if (outcome.error is DeadObjectException) LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE else read() to readAny()
+                if (outcome.error is DeadObjectException) {
+                    LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE
+                } else {
+                    pairUnsupportedFor = binder
+                    read() to readAny()
+                }
             else -> LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE
         }
     }
+
+    /** The recorder binder that failed or short-answered the pair call: asked the single getters from then on. */
+    @Volatile private var pairUnsupportedFor: android.os.IBinder? = null
 
     private fun Long?.orNone(): Long = this ?: LiveCaptureZeroRun.NONE
 
