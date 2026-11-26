@@ -9,6 +9,7 @@
 package com.baba.callvault.server
 
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.ShellArg
 
 /**
  * Best-effort "who was on the call?" for naming a VoIP recording.
@@ -265,7 +266,7 @@ internal object VoipCallerName {
         val list = shell("cmd notification list") ?: return null
         val keys = keysFor(list, packageName)
         if (keys.isEmpty()) return null
-        return keys.mapNotNull { key -> shell("cmd notification get '${key.replace("'", "")}'") }
+        return keys.mapNotNull { key -> shell("cmd notification get ${ShellArg.quote(key)}") }
             .joinToString("\n")
             .takeIf { it.isNotBlank() }
     }
