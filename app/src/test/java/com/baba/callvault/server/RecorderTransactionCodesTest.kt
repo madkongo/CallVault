@@ -92,6 +92,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 43, IRecorderService.Stub.TRANSACTION_startRecording2)
         assertEquals(first + 44, IRecorderService.Stub.TRANSACTION_startVoipRecording2)
         assertEquals(first + 45, IRecorderService.Stub.TRANSACTION_recorderApiLevel)
+        // BabApps #434: the evidence probes around a change of Wireless debugging.
+        assertEquals(first + 46, IRecorderService.Stub.TRANSACTION_wdEvidence)
     }
 
     @Test

@@ -467,4 +467,14 @@ interface IRecorderService {
      * its onTransact returns false and the proxy reads 0 from the empty reply, so 0 means "old recorder". Appended last of all.
      */
     int recorderApiLevel();
+
+    /**
+     * What the recorder (as the shell user) saw around a change of Wireless debugging at wall-clock [atEpochMs], within a few seconds
+     * either way (BabApps #434): the access point's hash, whether the system logged a network change, an ADB TLS connect or a new
+     * shell-uid process that is not ours, a Shizuku server that has just started, and which window has the focus. One short line
+     * (`v1;key=value;...`), verdict-sized: never raw log text, names or SSIDs. Every read is bounded; a probe that cannot run answers
+     * `na`. Present in both recorder hosts, as RecorderServiceImpl is shared. Appended last: transaction codes are positional. A daemon
+     * from an older APK lacks it; the app then holds the change as unknown, never as "no".
+     */
+    String wdEvidence(long atEpochMs);
 }
