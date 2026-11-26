@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Dùng</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Không</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">Không thể xóa hoàn toàn bản ghi. Bản ghi được giữ lại và ứng dụng sẽ tự hoàn tất việc dọn dẹp.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Việc dọn dẹp đang tạm dừng để bảo vệ các cuộc gọi gắn dấu sao của bạn. Không đọc được thư mục Drive. Cuộc gọi đang chờ: %1$d. Hãy kết nối lại thư mục hoặc gỡ bỏ nó.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Việc dọn dẹp đang tạm dừng để bảo vệ các cuộc gọi gắn dấu sao của bạn. Không đọc được thư mục bản ghi. Cuộc gọi đang chờ: %1$d. Hãy chọn lại thư mục.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Chọn lại thư mục</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Gỡ bỏ thư mục</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Đã tạm dừng dọn dẹp</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Việc dọn dẹp đang tạm dừng</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Không đọc được một thư mục nên các cuộc gọi gắn dấu sao vẫn được bảo vệ. Mở CallVault để kết nối lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Không thể xóa hoàn toàn bản ghi. Một phần có thể còn lại. Ứng dụng sẽ thử lại vào lần khởi động tiếp theo.</string>
 </resources>

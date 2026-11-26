@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Використати</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Ні</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">Запис не вдалося видалити повністю. Його збережено, а застосунок сам завершить очищення.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Очищення призупинено, щоб захистити ваші обрані дзвінки. Папку Drive неможливо прочитати. Дзвінків в очікуванні: %1$d. Підключіть папку знову або видаліть її.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Очищення призупинено, щоб захистити ваші обрані дзвінки. Папку із записами неможливо прочитати. Дзвінків в очікуванні: %1$d. Виберіть папку знову.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Вибрати папку знову</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Видалити папку</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Очищення призупинено</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Очищення призупинено</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Папку неможливо прочитати, тому обрані дзвінки залишаються захищеними. Відкрийте CallVault, щоб підключити її знову.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Запис не вдалося видалити повністю. Його частина може залишитися. Застосунок повторить спробу під час наступного запуску.</string>
 </resources>

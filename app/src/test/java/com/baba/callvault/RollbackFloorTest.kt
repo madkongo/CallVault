@@ -13,7 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * BabApps #431 round 2, M7: transcripts.db has no downgrade (the destructive fallback is forbidden there). A build below schema 12
+ * BabApps #431 round 2, M7: transcripts.db has no downgrade (the destructive fallback is forbidden there). A build below schema 13
  * that opens a database a 2.5.2 build upgraded would crash on launch, so the floor is pinned and written down.
  */
 class RollbackFloorTest {
@@ -21,10 +21,10 @@ class RollbackFloorTest {
     private fun src(path: String) = File(path).readText()
 
     @Test
-    fun `the transcripts database schema is at least 12 and its exported schema exists`() {
+    fun `the transcripts database schema is at least 13 and its exported schema exists`() {
         val version = Regex("""version\s*=\s*(\d+)""").find(src("src/main/java/com/baba/callvault/data/transcripts/db/TranscriptDatabase.kt"))!!.groupValues[1].toInt()
 
-        assertTrue("TranscriptDatabase is at version $version; it must never go below 12 (no downgrade path)", version >= 12)
+        assertTrue("TranscriptDatabase is at version $version; it must never go below 13 (no downgrade path)", version >= 13)
         assertTrue(File("schemas/com.baba.callvault.data.transcripts.db.TranscriptDatabase/$version.json").isFile)
     }
 
@@ -32,6 +32,6 @@ class RollbackFloorTest {
     fun `the release notes say there is no downgrade`() {
         val doc = File("../docs/dev-notes/release-version-codes.md").readText()
 
-        assertTrue(doc.contains("transcripts.db v12 has no downgrade; never ship a build below it to a user who ran 2.5.2"))
+        assertTrue(doc.contains("transcripts.db v13 has no downgrade; never ship a build below it to a user who ran 2.5.2"))
     }
 }

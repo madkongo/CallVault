@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Usale</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">No</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">Non è stato possibile eliminare del tutto la registrazione. Viene conservata e l\'app completerà la pulizia da sola.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">La pulizia è in pausa per proteggere le tue chiamate preferite. La cartella di Drive non può essere letta. Chiamate in attesa: %1$d. Ricollega la cartella o rimuovila.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">La pulizia è in pausa per proteggere le tue chiamate preferite. La cartella delle registrazioni non può essere letta. Chiamate in attesa: %1$d. Scegli di nuovo la cartella.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Scegli di nuovo la cartella</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Rimuovi cartella</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Pulizia in pausa</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">La pulizia è in pausa</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Una cartella non può essere letta, quindi le chiamate preferite restano protette. Apri CallVault per ricollegarla.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Non è stato possibile eliminare completamente la registrazione. Una parte potrebbe restare. L\'app riprova al prossimo avvio.</string>
 </resources>

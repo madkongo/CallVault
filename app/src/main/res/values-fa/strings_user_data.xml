@@ -24,6 +24,20 @@
     <string name="transfer_card_use">استفاده</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">نه</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">ضبط به‌طور کامل حذف نشد. نگه داشته شد و برنامه پاک‌سازی را خودش تمام می‌کند.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">پاک‌سازی برای محافظت از تماس‌های ستاره‌دار شما متوقف شده است. پوشه Drive خوانده نمی‌شود. تماس‌های در انتظار: %1$d. پوشه را دوباره وصل کنید یا حذفش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">پاک‌سازی برای محافظت از تماس‌های ستاره‌دار شما متوقف شده است. پوشه ضبط‌ها خوانده نمی‌شود. تماس‌های در انتظار: %1$d. پوشه را دوباره انتخاب کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">انتخاب دوباره پوشه</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">حذف پوشه</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">پاک‌سازی متوقف شد</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">پاک‌سازی متوقف شده است</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">یک پوشه خوانده نمی‌شود، بنابراین تماس‌های ستاره‌دار محافظت‌شده می‌مانند. CallVault را باز کنید تا دوباره وصلش کنید.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">ضبط به‌طور کامل حذف نشد. ممکن است بخشی از آن باقی مانده باشد. برنامه دفعهٔ بعد که اجرا شود دوباره تلاش می‌کند.</string>
 </resources>

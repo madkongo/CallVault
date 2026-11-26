@@ -1302,6 +1302,8 @@ fun HomeScreen(
                     }
                     // Settings from an old phone (a device-to-device move): asked once, applied only on a yes (BabApps #431).
                     TransferCard()
+                    // A configured folder that cannot be read holds clean-up back for starred calls (BabApps #431 round 4).
+                    FolderPausedCard()
                     uiState.availableUpdateTag?.let { tag ->
                         UpdateBannerCard(
                             tag = tag,

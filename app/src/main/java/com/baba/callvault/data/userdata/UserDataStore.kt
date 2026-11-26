@@ -40,6 +40,7 @@ object UserDataStore {
             bump(db, listOf(name))
             // The unstar is written down as an INTENT: only this lets a sidecar's star be cleared (round 2, H1).
             db.userSyncDao().setUnstarIntent(name, !starred)
+            if (!starred) db.userSyncDao().markUnstarred(name)
         }
         if (!starred) {
             // The device folder's sidecar stops protecting the file now, not in half a minute; Drive's is the worker's (one listing and

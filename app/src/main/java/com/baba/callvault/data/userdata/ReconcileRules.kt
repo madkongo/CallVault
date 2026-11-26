@@ -63,7 +63,8 @@ object ReconcileRules {
         // A block this install wrote says what the database said then; the database knows better now (a tag removed while a
         // folder could not be written must not come back). It is rewritten when it differs.
         if (db.known && ownOrigin != null && block.origin == ownOrigin) {
-            val adoptStar = block.starred && !db.starred // only an explicit unstar clears a star, and that is a ledger intent (rule 1)
+            // Only an explicit unstar clears a star (rule 1), and a block of ours older than the user's last unstar is stale (round 4, L3).
+            val adoptStar = block.starred && !db.starred && block.rev > (db.ledger?.unstarredRev ?: 0L)
             val differs = adoptStar || block.starred != db.starred || block.tags.toSet() != db.tags
             return if (differs) Decision(adoptStar = adoptStar, rewriteSidecar = true) else Decision()
         }

@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Użyj</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Nie</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">Nie udało się w pełni usunąć nagrania. Zostało zachowane, a aplikacja sama dokończy porządkowanie.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Czyszczenie jest wstrzymane, aby chronić Twoje oznaczone rozmowy. Folderu Drive nie można odczytać. Rozmowy oczekujące: %1$d. Połącz folder ponownie lub go usuń.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Czyszczenie jest wstrzymane, aby chronić Twoje oznaczone rozmowy. Folderu z nagraniami nie można odczytać. Rozmowy oczekujące: %1$d. Wybierz folder ponownie.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Wybierz folder ponownie</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Usuń folder</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Czyszczenie wstrzymane</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Czyszczenie jest wstrzymane</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Nie można odczytać folderu, więc oznaczone rozmowy pozostają chronione. Otwórz CallVault, aby go ponownie połączyć.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Nie udało się całkowicie usunąć nagrania. Jego część może pozostać. Aplikacja spróbuje ponownie przy następnym uruchomieniu.</string>
 </resources>

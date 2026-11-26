@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Használom</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Nem</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">A felvételt nem sikerült teljesen törölni. Megmaradt, és az alkalmazás magától befejezi a takarítást.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">A tisztítás szünetel, hogy megvédje a csillagozott hívásait. A Drive-mappa nem olvasható. Várakozó hívások: %1$d. Csatlakoztassa újra a mappát, vagy távolítsa el.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">A tisztítás szünetel, hogy megvédje a csillagozott hívásait. A felvételek mappája nem olvasható. Várakozó hívások: %1$d. Válassza ki újra a mappát.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Mappa újraválasztása</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Mappa eltávolítása</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Tisztítás szünetel</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">A tisztítás szünetel</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Egy mappa nem olvasható, ezért a csillagozott hívások védve maradnak. Nyissa meg a CallVaultot az újracsatlakoztatáshoz.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">A felvételt nem sikerült teljesen törölni. Egy része megmaradhatott. Az alkalmazás a következő indításkor újra megpróbálja.</string>
 </resources>

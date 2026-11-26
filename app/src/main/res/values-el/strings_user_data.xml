@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Χρήση</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Όχι</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">Η εγγραφή δεν διαγράφηκε πλήρως. Διατηρείται και η εφαρμογή θα ολοκληρώσει μόνη της τον καθαρισμό.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Ο καθαρισμός έχει τεθεί σε παύση για να προστατευτούν οι αγαπημένες σας κλήσεις. Ο φάκελος Drive δεν μπορεί να διαβαστεί. Κλήσεις σε αναμονή: %1$d. Συνδέστε ξανά τον φάκελο ή αφαιρέστε τον.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Ο καθαρισμός έχει τεθεί σε παύση για να προστατευτούν οι αγαπημένες σας κλήσεις. Ο φάκελος εγγραφών δεν μπορεί να διαβαστεί. Κλήσεις σε αναμονή: %1$d. Επιλέξτε ξανά τον φάκελο.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Επιλογή φακέλου ξανά</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Αφαίρεση φακέλου</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Καθαρισμός σε παύση</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Ο καθαρισμός είναι σε παύση</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Ένας φάκελος δεν μπορεί να διαβαστεί, γι\' αυτό οι αγαπημένες κλήσεις παραμένουν προστατευμένες. Ανοίξτε το CallVault για να τον συνδέσετε ξανά.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Η εγγραφή δεν διαγράφηκε πλήρως. Ένα μέρος της μπορεί να έχει μείνει. Η εφαρμογή θα προσπαθήσει ξανά στην επόμενη εκκίνηση.</string>
 </resources>

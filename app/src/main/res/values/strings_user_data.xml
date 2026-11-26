@@ -12,5 +12,12 @@
     <string name="transfer_card_text">Settings from your old phone were found. Use them?</string>
     <string name="transfer_card_use">Use them</string>
     <string name="transfer_card_dismiss">No</string>
-    <string name="delete_failed_generic">The recording could not be deleted completely. It is kept, and the app finishes the clean-up itself.</string>
+    <string name="paused_card_drive">Clean-up is paused to protect your starred calls. The Drive folder cannot be read. Calls waiting: %1$d. Reconnect the folder or remove it.</string>
+    <string name="paused_card_device">Clean-up is paused to protect your starred calls. The recordings folder cannot be read. Calls waiting: %1$d. Choose the folder again.</string>
+    <string name="paused_choose_again">Choose folder again</string>
+    <string name="paused_remove">Remove folder</string>
+    <string name="paused_channel_name">Clean-up paused</string>
+    <string name="paused_notif_title">Clean-up is paused</string>
+    <string name="paused_notif_text">A folder cannot be read, so starred calls stay protected. Open CallVault to reconnect it.</string>
+    <string name="delete_failed_generic">The recording could not be deleted completely. Some of it may remain. The app tries again the next time it starts.</string>
 </resources>

@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Usarlos</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">No</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">No se pudo eliminar la grabación por completo. Se conserva y la app terminará la limpieza por sí misma.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">La limpieza está en pausa para proteger tus llamadas destacadas. No se puede leer la carpeta de Drive. Llamadas en espera: %1$d. Vuelve a conectar la carpeta o quítala.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">La limpieza está en pausa para proteger tus llamadas destacadas. No se puede leer la carpeta de grabaciones. Llamadas en espera: %1$d. Elige la carpeta de nuevo.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Elegir la carpeta de nuevo</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Quitar carpeta</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Limpieza en pausa</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">La limpieza está en pausa</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">No se puede leer una carpeta, así que las llamadas destacadas siguen protegidas. Abre CallVault para volver a conectarla.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">No se pudo eliminar la grabación por completo. Puede que quede una parte. La aplicación lo intentará de nuevo la próxima vez que se inicie.</string>
 </resources>

@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Usar</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Não</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">Não foi possível excluir a gravação por completo. Ela foi mantida e o app termina a limpeza sozinho.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">A limpeza está pausada para proteger suas chamadas favoritas. A pasta do Drive não pode ser lida. Chamadas em espera: %1$d. Reconecte a pasta ou remova-a.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">A limpeza está pausada para proteger suas chamadas favoritas. A pasta de gravações não pode ser lida. Chamadas em espera: %1$d. Escolha a pasta novamente.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Escolher a pasta novamente</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Remover pasta</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Limpeza pausada</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">A limpeza está pausada</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Uma pasta não pode ser lida, então as chamadas favoritas continuam protegidas. Abra o CallVault para reconectá-la.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Não foi possível excluir a gravação por completo. Parte dela pode ter ficado. O app tenta de novo na próxima vez que iniciar.</string>
 </resources>

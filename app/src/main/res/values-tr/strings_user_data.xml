@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Kullan</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Hayır</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">Kayıt tamamen silinemedi. Kayıt korundu ve uygulama temizliği kendisi tamamlayacak.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Temizlik, yıldızlı aramalarınızı korumak için duraklatıldı. Drive klasörü okunamıyor. Bekleyen aramalar: %1$d. Klasörü yeniden bağlayın veya kaldırın.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Temizlik, yıldızlı aramalarınızı korumak için duraklatıldı. Kayıt klasörü okunamıyor. Bekleyen aramalar: %1$d. Klasörü yeniden seçin.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Klasörü yeniden seç</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Klasörü kaldır</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Temizlik duraklatıldı</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Temizlik duraklatıldı</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Bir klasör okunamıyor, bu yüzden yıldızlı aramalar korunuyor. Yeniden bağlamak için CallVault\'u açın.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Kayıt tamamen silinemedi. Bir kısmı kalmış olabilir. Uygulama bir sonraki açılışta yeniden dener.</string>
 </resources>

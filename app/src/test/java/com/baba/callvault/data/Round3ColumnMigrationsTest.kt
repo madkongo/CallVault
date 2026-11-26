@@ -37,4 +37,17 @@ class Round3ColumnMigrationsTest {
         assertTrue(schemaText("com.baba.callvault.data.recordings.db.RecordingDatabase", 6).contains(declared))
         assertTrue(RecordingDatabase.ALL_MIGRATIONS.any { it.startVersion == 5 && it.endVersion == 6 })
     }
+
+    @Test
+    fun `the v12 to v13 migration adds the column and both tables that schema 13 declares`() {
+        val schema = schemaText("com.baba.callvault.data.transcripts.db.TranscriptDatabase", 13)
+        val column = "`unstarredRev` INTEGER NOT NULL DEFAULT 0"
+
+        assertTrue(schema.contains(column))
+        assertTrue(TranscriptDatabase.MIGRATION_12_13_SQL.any { it.contains("recording_user_sync") && it.contains(column) })
+        for (table in listOf("reconcile_folder_checks", "folder_health")) {
+            assertTrue("$table is in schema 13", schema.contains("\"tableName\": \"$table\""))
+            assertTrue("$table is created by the migration", TranscriptDatabase.MIGRATION_12_13_SQL.any { it.startsWith("CREATE TABLE IF NOT EXISTS `$table`") })
+        }
+    }
 }

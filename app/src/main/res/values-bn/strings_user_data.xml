@@ -24,6 +24,20 @@
     <string name="transfer_card_use">ব্যবহার করুন</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">না</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">রেকর্ডিংটি পুরোপুরি মুছে ফেলা যায়নি। এটি রাখা হয়েছে এবং অ্যাপ নিজেই পরিষ্কার করা শেষ করবে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">আপনার তারকাচিহ্নিত কলগুলো রক্ষা করতে পরিষ্কার করা বিরতি দেওয়া হয়েছে। Drive ফোল্ডার পড়া যাচ্ছে না। অপেক্ষমাণ কল: %1$d। ফোল্ডারটি আবার সংযুক্ত করুন বা সরিয়ে দিন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">আপনার তারকাচিহ্নিত কলগুলো রক্ষা করতে পরিষ্কার করা বিরতি দেওয়া হয়েছে। রেকর্ডিং ফোল্ডার পড়া যাচ্ছে না। অপেক্ষমাণ কল: %1$d। ফোল্ডারটি আবার বেছে নিন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">আবার ফোল্ডার বেছে নিন</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">ফোল্ডার সরান</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">পরিষ্কার করা বিরতিতে</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">পরিষ্কার করা বিরতিতে আছে</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">একটি ফোল্ডার পড়া যাচ্ছে না, তাই তারকাচিহ্নিত কলগুলো সুরক্ষিত থাকছে। আবার সংযুক্ত করতে CallVault খুলুন।</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">রেকর্ডিংটি সম্পূর্ণ মুছে ফেলা যায়নি। এর কিছু অংশ থেকে যেতে পারে। অ্যাপ পরের বার চালু হলে আবার চেষ্টা করবে।</string>
 </resources>

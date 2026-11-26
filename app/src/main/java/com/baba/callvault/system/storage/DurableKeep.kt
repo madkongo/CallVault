@@ -155,7 +155,10 @@ class DurableKeep internal constructor(
             }
             val ledger = runCatchingSuspend {
                 val dao = tdb?.userSyncDao()
-                (dao?.intentNames().orEmpty().toSet()) to (dao?.reconcilePendingNames().orEmpty().toSet())
+                // Protected by (g) only while THIS folder's check of the call is open: a call already checked here is not held back by
+                // another folder that cannot be read (round 4, M1). A folder is keyed by its URI, so a reconnected different one starts open.
+                val checkedHere = if (folder == null) emptySet() else tdb?.folderStateDao()?.checkedNames(folder.toString()).orEmpty().toSet()
+                (dao?.intentNames().orEmpty().toSet()) to (dao?.reconcilePendingNames().orEmpty().toSet() - checkedHere)
             }.getOrElse {
                 UsbDebuggingEvents.record(context, "keep: the sidecar ledger could not be read; nothing is deleted this run")
                 return null

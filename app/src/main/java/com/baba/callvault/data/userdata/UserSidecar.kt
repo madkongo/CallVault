@@ -193,7 +193,10 @@ class UserSidecar(
             .filter { it.contentKey == null || key == null || it.contentKey == key }
         // This install's own block is never a source of tags (the database is newer), but a star on it is still kept unless the
         // user's own unstar is waiting: only that explicit act clears a star.
-        val ownStar = !ledger.unstarIntent && forThisFile.any { it.origin == own && it.starred } && !tdb.favouriteDao().isFavourite(name)
+        // Only a block written AFTER the user's last unstar counts: an older one of ours (in a folder this phone did not write at the
+        // unstar) describes a star the user removed (round 4, L3).
+        val ownStar = !ledger.unstarIntent && forThisFile.any { it.origin == own && it.starred && it.rev > ledger.unstarredRev } &&
+            !tdb.favouriteDao().isFavourite(name)
         val theirs = forThisFile.filter { it.origin != own }.filter { UserOrigin.keyOf(it) !in taken }
         if (theirs.isEmpty() && !ownStar) return false
         val star = ownStar || (!ledger.unstarIntent && theirs.any { it.starred } && !tdb.favouriteDao().isFavourite(name))

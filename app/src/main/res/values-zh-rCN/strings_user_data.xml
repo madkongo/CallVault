@@ -24,6 +24,20 @@
     <string name="transfer_card_use">使用</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">否</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">无法完全删除该录音。它已保留，应用会自行完成清理。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">为保护您加星标的通话，清理已暂停。无法读取 Drive 文件夹。等待中的通话：%1$d。请重新连接该文件夹，或将其移除。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">为保护您加星标的通话，清理已暂停。无法读取录音文件夹。等待中的通话：%1$d。请重新选择该文件夹。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">重新选择文件夹</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">移除文件夹</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">清理已暂停</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">清理已暂停</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">无法读取某个文件夹，因此加星标的通话仍受保护。打开 CallVault 重新连接它。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">录音未能完全删除，可能仍有一部分残留。应用将在下次启动时重试。</string>
 </resources>

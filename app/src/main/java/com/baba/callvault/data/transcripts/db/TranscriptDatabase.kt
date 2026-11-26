@@ -49,9 +49,11 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RecordingFavouriteEntry::class,
         RecordingFlagEntry::class,
         RecordingLabelEntry::class,
-        RecordingUserSyncEntry::class
+        RecordingUserSyncEntry::class,
+        ReconcileFolderCheck::class,
+        FolderHealthEntry::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 @TypeConverters(TranscriptStateConverter::class)
@@ -76,6 +78,8 @@ abstract class TranscriptDatabase : RoomDatabase() {
     abstract fun rekeyDao(): RecordingRekeyDao
 
     abstract fun userSyncDao(): RecordingUserSyncDao
+
+    abstract fun folderStateDao(): FolderStateDao
 
     companion object {
 
@@ -342,13 +346,27 @@ abstract class TranscriptDatabase : RoomDatabase() {
         }
 
         /**
+         * v12 → v13 (BabApps #431 round 4): which folders a queued call has been checked in, how reachable each folder is, and the
+         * revision of the user's last unstar. Two new tables and one additive column with a default; nothing existing changes meaning.
+         */
+        internal val MIGRATION_12_13_SQL = listOf(
+            "ALTER TABLE `recording_user_sync` ADD COLUMN `unstarredRev` INTEGER NOT NULL DEFAULT 0",
+            "CREATE TABLE IF NOT EXISTS `reconcile_folder_checks` (`displayName` TEXT NOT NULL, `folderUri` TEXT NOT NULL, PRIMARY KEY(`displayName`, `folderUri`))",
+            "CREATE TABLE IF NOT EXISTS `folder_health` (`folderUri` TEXT NOT NULL, `firstFailureMs` INTEGER NOT NULL, `lastAttemptMs` INTEGER NOT NULL, `countedAttempts` INTEGER NOT NULL, `lastCountedMs` INTEGER NOT NULL, `persistentCause` INTEGER NOT NULL, `notifiedFirstFailureMs` INTEGER NOT NULL, PRIMARY KEY(`folderUri`))"
+        )
+
+        private val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_12_13_SQL.forEach(db::execSQL)
+        }
+
+        /**
          * Every migration, in one place, used by both [get] and the migration test.
          *
          * One list rather than two so a migration that is written but never registered cannot
          * happen — that mistake would look exactly like a correct build until an upgrading user
          * opened the app, and this database has no destructive fallback to catch them.
          */
-        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12)
+        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
 
         @Volatile
         private var INSTANCE: TranscriptDatabase? = null

@@ -24,6 +24,20 @@
     <string name="transfer_card_use">使用</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">否</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">無法完全刪除此錄音。它已保留，應用程式會自行完成清理。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">為保護您加星號的通話，清理已暫停。無法讀取 Drive 資料夾。等待中的通話：%1$d。請重新連接該資料夾，或將其移除。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">為保護您加星號的通話，清理已暫停。無法讀取錄音資料夾。等待中的通話：%1$d。請重新選擇該資料夾。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">重新選擇資料夾</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">移除資料夾</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">清理已暫停</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">清理已暫停</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">無法讀取某個資料夾，因此加星號的通話仍受保護。開啟 CallVault 重新連接它。</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">錄音未能完全刪除，可能仍有一部分殘留。應用程式將在下次啟動時重試。</string>
 </resources>

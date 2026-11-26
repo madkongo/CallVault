@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Использовать</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Нет</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">Запись не удалось удалить полностью. Она сохранена, а приложение завершит очистку само.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Очистка приостановлена, чтобы защитить ваши избранные звонки. Папку Drive не удаётся прочитать. Звонков в ожидании: %1$d. Подключите папку заново или удалите её.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Очистка приостановлена, чтобы защитить ваши избранные звонки. Папку с записями не удаётся прочитать. Звонков в ожидании: %1$d. Выберите папку заново.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Выбрать папку заново</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Удалить папку</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Очистка приостановлена</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Очистка приостановлена</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Папку не удаётся прочитать, поэтому избранные звонки остаются под защитой. Откройте CallVault, чтобы подключить её заново.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Запись не удалось удалить полностью. Часть её может остаться. Приложение повторит попытку при следующем запуске.</string>
 </resources>

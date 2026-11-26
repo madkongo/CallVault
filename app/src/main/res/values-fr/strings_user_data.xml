@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Les utiliser</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Non</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">L\'enregistrement n\'a pas pu être supprimé complètement. Il est conservé et l\'application terminera le nettoyage d\'elle-même.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Le nettoyage est suspendu pour protéger vos appels favoris. Le dossier Drive est illisible. Appels en attente : %1$d. Reconnectez le dossier ou supprimez-le.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Le nettoyage est suspendu pour protéger vos appels favoris. Le dossier des enregistrements est illisible. Appels en attente : %1$d. Choisissez à nouveau le dossier.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Choisir à nouveau le dossier</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Supprimer le dossier</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Nettoyage suspendu</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Le nettoyage est suspendu</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Un dossier est illisible, les appels favoris restent donc protégés. Ouvrez CallVault pour le reconnecter.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">L\'enregistrement n\'a pas pu être supprimé entièrement. Une partie peut subsister. L\'application réessaiera au prochain démarrage.</string>
 </resources>

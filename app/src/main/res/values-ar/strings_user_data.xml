@@ -24,6 +24,20 @@
     <string name="transfer_card_use">استخدمها</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">لا</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">تعذّر حذف التسجيل بالكامل. تم الاحتفاظ به وسيُكمل التطبيق التنظيف بنفسه.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">تم إيقاف التنظيف مؤقتًا لحماية مكالماتك المميزة. تعذّرت قراءة مجلد Drive. المكالمات المنتظرة: %1$d. أعد ربط المجلد أو أزله.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">تم إيقاف التنظيف مؤقتًا لحماية مكالماتك المميزة. تعذّرت قراءة مجلد التسجيلات. المكالمات المنتظرة: %1$d. اختر المجلد مرة أخرى.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">اختيار المجلد مرة أخرى</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">إزالة المجلد</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">التنظيف متوقف مؤقتًا</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">التنظيف متوقف مؤقتًا</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">تعذّرت قراءة مجلد، لذا تبقى المكالمات المميزة محمية. افتح CallVault لإعادة ربطه.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">تعذّر حذف التسجيل بالكامل. قد يبقى جزء منه. سيحاول التطبيق مرة أخرى عند التشغيل التالي.</string>
 </resources>

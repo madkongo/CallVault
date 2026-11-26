@@ -16,6 +16,7 @@ import com.baba.callvault.data.recordings.FileFingerprint
 import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.transcripts.db.ReconcileFolderCheck
 import com.baba.callvault.data.transcripts.db.RecordingTagEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.interop.MetadataSidecar
@@ -63,9 +64,10 @@ object UserDataReconciler {
         names: Collection<String>,
         io: SidecarFolderIo = UserSidecar.ioFactory(context),
         maxReads: Int = MAX_READS,
+        probe: FolderProbe = SafFolderProbe(context),
     ): Report {
         enqueue(context, names)
-        return drain(context, io, maxReads).also {
+        return drain(context, io, maxReads, probe).also {
             // What one pass could not read is carried on by the backfill worker now, not at the next process start.
             if (it.deferred > 0) UserSidecarBackfill.scheduleNow(context)
         }
@@ -75,40 +77,72 @@ object UserDataReconciler {
     suspend fun hasPending(context: Context): Boolean =
         TranscriptDatabase.exists(context) && TranscriptDatabase.get(context).userSyncDao().reconcilePendingCount() > 0
 
-    /** One pass over the queue, at most [maxReads] sidecar reads. A name is cleared only once checked in every folder. */
-    suspend fun drain(context: Context, io: SidecarFolderIo = UserSidecar.ioFactory(context), maxReads: Int = MAX_READS): Report {
+    /** What a pass can change: how many names wait and how many folder checks are done. Equal before and after = no progress. */
+    suspend fun progressMark(context: Context): Triple<Int, Int, Int> {
+        val db = TranscriptDatabase.get(context)
+        return Triple(db.userSyncDao().reconcilePendingCount(), db.userSyncDao().dirtyCount(), db.folderStateDao().allChecks().size)
+    }
+
+    /**
+     * One pass over the queue, at most [maxReads] sidecar reads. The check is kept PER FOLDER ([ReconcileFolderCheck]): a call is
+     * checked in a folder once that folder was listed and its sidecar there read (or none was there). It leaves the queue when every
+     * CONFIGURED folder has checked it, so an unreachable folder holds back only the calls whose copy or sidecar could be there, never
+     * the reachable folder's clean-up (round 4, M1). A timeout, a failed read and a provider that is still loading all mean
+     * UNCHECKED. Each folder's reachability is recorded for the "clean-up is paused" notice ([FolderHealth]).
+     */
+    suspend fun drain(
+        context: Context,
+        io: SidecarFolderIo = UserSidecar.ioFactory(context),
+        maxReads: Int = MAX_READS,
+        probe: FolderProbe = SafFolderProbe(context),
+        now: Long = System.currentTimeMillis(),
+    ): Report {
         if (!TranscriptDatabase.exists(context)) return Report(0, 0, 0, 0)
         val tdb = TranscriptDatabase.get(context)
+        val state = tdb.folderStateDao()
         val pending = tdb.userSyncDao().reconcilePending(QUEUE_PEEK)
-        if (pending.isEmpty()) return Report(0, 0, 0, 0)
+        if (pending.isEmpty()) {
+            state.purgeSettledChecks()
+            return Report(0, 0, 0, 0)
+        }
         val prefs = AppPreferences(context)
         val folders = listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())
-        // One listing per folder for the whole pass. A folder that cannot be listed is skipped (a Drive that is offline must not
-        // hold the queue); the keep rule still protects a call by what its sidecar says.
-        val listings = folders.mapNotNull { f -> io.list(f)?.let { f to index(it) } }
-        // Not one folder could be read: nothing was checked, so nothing is cleared (the queue waits, and the keep rule protects).
-        if (folders.isNotEmpty() && listings.isEmpty()) return Report(0, 0, 0, pending.size)
+        // One listing per folder for the whole pass. A folder that cannot be listed is UNCHECKED (the keep rule protects the calls whose
+        // check it holds open) and its failure is recorded; it never holds back another folder.
+        val listings = LinkedHashMap<Uri, Index?>()
+        for (f in folders) {
+            val listing = io.list(f)
+            listings[f] = listing?.let { index(it) }
+            runCatchingSuspend { FolderHealth.record(context, f, ok = listing != null, probe = probe, now = now) }
+                .onFailure { AppLogger.w(TAG, "Could not record a folder's state: ${it.javaClass.simpleName}") }
+        }
+        val doneBefore = state.allChecks().groupBy({ it.displayName }, { it.folderUri }).mapValues { it.value.toSet() }
         var adopted = 0
         var rewritten = 0
         var ignored = 0
         var reads = 0
-        val checked = ArrayList<String>()
+        val newChecks = ArrayList<ReconcileFolderCheck>()
+        val finished = ArrayList<String>()
         val lacking = ArrayList<String>()
         for (name in pending) {
             if (reads >= maxReads) break
             val jsonName = MetadataSidecar.sidecarNameFor(name)
-            var any = false
-            // Checked only when EVERY configured folder was listed and every sidecar in them was read: a Drive that was offline, a
-            // read cap that fell between its two folders, or a read that failed leaves the name queued (round 3, N1/N4).
-            var everyFolderRead = listings.size == folders.size
-            for ((_, files) in listings) {
-                val uri = files.json[jsonName] ?: continue
-                if (reads >= maxReads) { everyFolderRead = false; break }
+            val had = doneBefore[name].orEmpty()
+            var checkedEverywhere = true
+            var sawJson = false
+            for ((folder, files) in listings) {
+                val key = folder.toString()
+                if (key in had) continue
+                if (files == null) { checkedEverywhere = false; continue }
+                val uri = files.json[jsonName]
+                if (uri == null) { newChecks += ReconcileFolderCheck(name, key); continue } // listed, nothing there: checked
+                if (reads >= maxReads) { checkedEverywhere = false; continue }
                 reads++
-                any = true
+                sawJson = true
                 val text = io.read(uri)
-                if (text == null) everyFolderRead = false
+                if (text == null) { checkedEverywhere = false; continue } // a failed read is UNCHECKED
                 val read = UserBlockFormat.read(text)
+                newChecks += ReconcileFolderCheck(name, key)
                 val entry = RecordingDatabase.get(context).recordingDao().findByName(name)
                 val fileKey = entry?.fingerprint?.let { FileFingerprint.parse(it)?.contentKey() }
                 val db = ReconcileRules.Db(
@@ -125,25 +159,31 @@ object UserDataReconciler {
                 // A merge output seeded onto a new phone gets its un-merge manifest back from its own sidecar.
                 if (read is UserRead.Present && !decision.ignored) rebuildManifest(context, name, read.block)
             }
-            if (everyFolderRead) {
-                checked += name
-                if (!any) lacking += name
+            if (checkedEverywhere) {
+                finished += name
+                // Orphan matching only for a call no folder had a sidecar for, and only when every folder was checked in THIS pass.
+                if (!sawJson && had.isEmpty()) lacking += name
             }
         }
+        if (newChecks.isNotEmpty()) newChecks.chunked(500).forEach { state.insertChecks(it) }
         // Orphans: a sidecar whose audio is not in a folder, for names that had no sidecar of their own. Best effort; the orphan
         // itself stays in its folder (and protects its file by content key) whether or not it is matched now.
         val orphanBudget = (maxReads - reads).coerceAtLeast(0)
         if (lacking.isNotEmpty() && orphanBudget > 0) {
             val working = lacking.toMutableList()
-            for ((folder, files) in listings) adoptFromOrphans(context, io, folder, files, working, orphanBudget)
+            for ((folder, files) in listings) if (files != null) adoptFromOrphans(context, io, folder, files, working, orphanBudget)
         }
-        if (checked.isNotEmpty()) checked.chunked(500).forEach { tdb.userSyncDao().clearReconcile(it) }
+        if (finished.isNotEmpty()) {
+            finished.chunked(500).forEach { tdb.userSyncDao().clearReconcile(it) }
+            state.purgeSettledChecks()
+        }
         if (adopted > 0 || rewritten > 0) {
             // Counts only: no name, tag or number.
             DriveCopyJournal.record(context, "user data: adopted $adopted from sidecars, $rewritten sidecar(s) to rewrite, $ignored for other bytes")
             if (rewritten > 0) UserDataStore.requestWrite(context)
         }
-        return Report(adopted, rewritten, ignored, pending.size - checked.size)
+        FolderHealth.refresh(context, now)
+        return Report(adopted, rewritten, ignored, pending.size - finished.size)
     }
 
     private class Index(val json: Map<String, Uri>, val audioBases: Set<String>, val listing: DriveCopyProtocol.Listing)

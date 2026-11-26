@@ -24,6 +24,20 @@
     <string name="transfer_card_use">Verwenden</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Nein</string>
-    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
-    <string name="delete_failed_generic">Die Aufnahme konnte nicht vollständig gelöscht werden. Sie bleibt erhalten, und die App schließt das Aufräumen selbst ab.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_drive">Die Bereinigung ist pausiert, um deine markierten Anrufe zu schützen. Der Drive-Ordner kann nicht gelesen werden. Wartende Anrufe: %1$d. Verbinde den Ordner neu oder entferne ihn.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_card_device">Die Bereinigung ist pausiert, um deine markierten Anrufe zu schützen. Der Aufnahmeordner kann nicht gelesen werden. Wartende Anrufe: %1$d. Wähle den Ordner erneut aus.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_choose_again">Ordner erneut wählen</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_remove">Ordner entfernen</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_channel_name">Bereinigung pausiert</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_title">Die Bereinigung ist pausiert</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="paused_notif_text">Ein Ordner kann nicht gelesen werden, daher bleiben markierte Anrufe geschützt. Öffne CallVault, um ihn neu zu verbinden.</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
+    <string name="delete_failed_generic">Die Aufnahme konnte nicht vollständig gelöscht werden. Ein Teil davon kann noch vorhanden sein. Die App versucht es beim nächsten Start erneut.</string>
 </resources>

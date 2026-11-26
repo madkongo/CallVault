@@ -42,6 +42,11 @@ data class RecordingUserSyncEntry(
      * a Drive this phone cannot write yet (round 3, N2).
      */
     @ColumnInfo(defaultValue = "''") val adoptedBlocks: String = "",
+    /**
+     * The revision at which the user last unstarred this call (0 = never). A block this install wrote at or before it describes a
+     * star the user removed, so it must never bring the star back, in whichever folder it is still found (round 4, L3).
+     */
+    @ColumnInfo(defaultValue = "0") val unstarredRev: Long = 0L,
 ) {
     val isDirty: Boolean get() = sidecarRev < rev
 }
@@ -85,6 +90,10 @@ interface RecordingUserSyncDao {
             "unstarIntent = CASE WHEN rev <= :rev THEN 0 ELSE unstarIntent END WHERE displayName = :displayName AND sidecarRev < :rev"
     )
     suspend fun markWritten(displayName: String, rev: Long)
+
+    /** The unstar just made is at the row's current revision: every block of ours at or below it is stale. Run after [bump]. */
+    @Query("UPDATE recording_user_sync SET unstarredRev = rev WHERE displayName = :displayName")
+    suspend fun markUnstarred(displayName: String)
 
     @Query("UPDATE recording_user_sync SET adoptedBlocks = :keys WHERE displayName = :displayName")
     suspend fun setAdoptedBlocks(displayName: String, keys: String)
