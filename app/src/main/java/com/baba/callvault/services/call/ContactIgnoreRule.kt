@@ -11,6 +11,7 @@ package com.baba.callvault.services.call
 import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.NumberMatch
+import com.baba.callvault.utils.PhoneNumberManager.Companion.normalisePhoneNumber
 
 /**
  * Whether a call is skipped because of who it is with.
@@ -40,13 +41,13 @@ object ContactIgnoreRule {
     data class Decision(val ignore: Boolean, val lines: List<String> = emptyList())
 
     /**
-     * @param normalisedNumber the other party, already normalised. May be blank: Teams, withheld
-     *   numbers and short codes routinely arrive with nothing to match on.
-     * @param isKnownContact resolves whether [normalisedNumber] belongs to a saved contact. Called at
+     * @param evidence what the call said about the number (#265). Only [NumberEvidence.Known] is matched; a withheld
+     *   number keeps the owner's rule for "record only selected" (not auto-recorded), and an unread one records.
+     * @param isKnownContact resolves whether the number belongs to a saved contact. Called at
      *   most once, only in [IgnoreContactsMode.ALL], and allowed to throw.
      */
     fun decide(
-        normalisedNumber: String,
+        evidence: NumberEvidence,
         mode: IgnoreContactsMode,
         ignoredNumbers: Set<String>,
         isKnownContact: () -> Boolean,
@@ -56,7 +57,12 @@ object ContactIgnoreRule {
         // "Record only these people": here skipping is the normal answer, so a call with nothing to
         // match on — withheld, Teams, a short code — is not recorded automatically. The user can still
         // press Record on the call's notification.
+        val normalisedNumber = (evidence as? NumberEvidence.Known)?.number?.let(::normalisePhoneNumber).orEmpty()
         if (mode == IgnoreContactsMode.ONLY_SELECTED) {
+            // An unread number is not a withheld one: the call may well be someone on the list (#265).
+            if (evidence is NumberEvidence.Unknown) {
+                return Decision(ignore = false, lines = listOf("rule record-only-selected not applied: number ${evidence.label}"))
+            }
             if (normalisedNumber.isBlank()) return Decision(ignore = true)
             return recordOnly(normalisedNumber, recordOnlyNumbers, matcher)
         }

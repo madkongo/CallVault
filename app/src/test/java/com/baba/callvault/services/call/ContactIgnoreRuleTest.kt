@@ -46,7 +46,10 @@ class ContactIgnoreRuleTest {
         isKnownContact: () -> Boolean,
         recordOnlyNumbers: Set<String> = emptySet(),
         matcher: ContactIgnoreRule.Matcher = il,
-    ): Boolean = ContactIgnoreRule.decide(normalisedNumber, mode, ignoredNumbers, isKnownContact, recordOnlyNumbers, matcher).ignore
+    ): Boolean = ContactIgnoreRule.decide(evidenceOf(normalisedNumber), mode, ignoredNumbers, isKnownContact, recordOnlyNumbers, matcher).ignore
+
+    /** The old tests' blank number is a withheld one (the phone said so); #265's unread number has its own tests. */
+    private fun evidenceOf(n: String): NumberEvidence = if (n.isBlank()) NumberEvidence.Withheld else NumberEvidence.Known(n)
 
     @Test
     fun `a blank number is never ignored`() {
@@ -169,7 +172,7 @@ class ContactIgnoreRuleTest {
     @Test
     fun `mode ONLY_SELECTED records an UNSURE match and says so (M2)`() {
         val d = ContactIgnoreRule.decide(
-            "+12125551234", IgnoreContactsMode.ONLY_SELECTED, emptySet(), neverAContact,
+            NumberEvidence.Known("+12125551234"), IgnoreContactsMode.ONLY_SELECTED, emptySet(), neverAContact,
             recordOnlyNumbers = setOf("555-1234"), matcher = matcherIn("US"),
         )
         assertFalse(d.ignore)
@@ -179,7 +182,7 @@ class ContactIgnoreRuleTest {
     @Test
     fun `mode SELECTED records an UNSURE match and says so`() {
         val d = ContactIgnoreRule.decide(
-            "+12125551234", IgnoreContactsMode.SELECTED, setOf("555-1234"), neverAContact, matcher = matcherIn("US"),
+            NumberEvidence.Known("+12125551234"), IgnoreContactsMode.SELECTED, setOf("555-1234"), neverAContact, matcher = matcherIn("US"),
         )
         assertFalse(d.ignore)
         assertEquals(listOf("rule ignore-selected: match unsure; recorded"), d.lines)
@@ -189,7 +192,7 @@ class ContactIgnoreRuleTest {
     fun `a matcher whose library fails records the call under ONLY_SELECTED, with the library line`() {
         val broken = PhoneNumberUtil.createInstance(MetadataLoader { throw java.io.IOException("asset gone") })
         val d = ContactIgnoreRule.decide(
-            "+972500000000", IgnoreContactsMode.ONLY_SELECTED, emptySet(), neverAContact,
+            NumberEvidence.Known("+972500000000"), IgnoreContactsMode.ONLY_SELECTED, emptySet(), neverAContact,
             recordOnlyNumbers = setOf("050-000 0000"), matcher = matcherIn("IL", broken),
         )
         assertFalse(d.ignore)
@@ -200,7 +203,7 @@ class ContactIgnoreRuleTest {
     @Test
     fun `a matcher whose library fails never ignores under SELECTED`() {
         val d = ContactIgnoreRule.decide(
-            "+972500000000", IgnoreContactsMode.SELECTED, setOf("050-000 0000"), neverAContact, matcher = matcherIn("IL", null),
+            NumberEvidence.Known("+972500000000"), IgnoreContactsMode.SELECTED, setOf("050-000 0000"), neverAContact, matcher = matcherIn("IL", null),
         )
         assertFalse(d.ignore)
     }
@@ -223,6 +226,46 @@ class ContactIgnoreRuleTest {
         val exploding: () -> Boolean = { throw IllegalStateException("must not be called") }
 
         assertFalse(shouldIgnore("+972500000000", IgnoreContactsMode.SELECTED, emptySet(), exploding))
+    }
+
+    // --- #265: a number that was never read is not a withheld one ------------------------------------------------
+
+    @Test
+    fun `ONLY_SELECTED records a call whose number was never read, with a line`() {
+        val d = ContactIgnoreRule.decide(
+            NumberEvidence.Unknown(NumberEvidence.Why.NOT_YET), IgnoreContactsMode.ONLY_SELECTED, emptySet(), neverAContact,
+            recordOnlyNumbers = setOf("+972500000000"), matcher = il,
+        )
+        assertFalse(d.ignore)
+        assertEquals(listOf("rule record-only-selected not applied: number unknown(not_yet)"), d.lines)
+    }
+
+    @Test
+    fun `ONLY_SELECTED records a call when the call-log permission is missing`() {
+        assertFalse(
+            ContactIgnoreRule.decide(
+                NumberEvidence.Unknown(NumberEvidence.Why.NO_PERMISSION), IgnoreContactsMode.ONLY_SELECTED, emptySet(),
+                neverAContact, recordOnlyNumbers = setOf("+972500000000"), matcher = il,
+            ).ignore
+        )
+    }
+
+    @Test
+    fun `ONLY_SELECTED still skips a withheld number (the owner's earlier decision)`() {
+        assertTrue(
+            ContactIgnoreRule.decide(
+                NumberEvidence.Withheld, IgnoreContactsMode.ONLY_SELECTED, emptySet(), neverAContact,
+                recordOnlyNumbers = setOf("+972500000000"), matcher = il,
+            ).ignore
+        )
+    }
+
+    @Test
+    fun `ALL and SELECTED never ignore an unread number and never ask the provider`() {
+        val exploding: () -> Boolean = { throw IllegalStateException("must not be called") }
+        val unknown = NumberEvidence.Unknown(NumberEvidence.Why.NOT_PROVEN)
+        assertFalse(ContactIgnoreRule.decide(unknown, IgnoreContactsMode.ALL, emptySet(), exploding, matcher = il).ignore)
+        assertFalse(ContactIgnoreRule.decide(unknown, IgnoreContactsMode.SELECTED, setOf("+972500000000"), exploding, matcher = il).ignore)
     }
 
     // --- Record only selected contacts (user request, 2026-09-27) --------------------------------------

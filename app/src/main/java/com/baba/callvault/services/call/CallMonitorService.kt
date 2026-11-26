@@ -175,6 +175,8 @@ class CallMonitorService : Service() {
     /** Registers the live call-state listener (idempotent). Requires READ_PHONE_STATE; logs and no-ops if denied. */
     private fun registerListener() {
         if (registeredListener != null) return
+        // A fresh window: neither stream's count means anything until each has seen IDLE (#265, L1).
+        BroadcastEpisodes.process.reset()
         val tm = telephonyManager ?: run {
             AppLogger.w(TAG, "TelephonyManager unavailable; cannot register live call listener")
             return
@@ -215,6 +217,8 @@ class CallMonitorService : Service() {
         // Flip the authority flag only AFTER the listener is actually torn down, so PhoneStateReceiver
         // never resumes the broadcast path while the live listener is still firing (no double-handling).
         isListening = false
+        // The plain broadcast path is authoritative again; the episode counts end with the window (#265).
+        BroadcastEpisodes.process.reset()
     }
 
     /** Whether the telephony service currently reports an active (non-idle) call. */
@@ -232,6 +236,8 @@ class CallMonitorService : Service() {
             else -> return
         }
         AppLogger.i(TAG, "Live telephony callback: state=$stateString -> forwarding to CallSessionManager")
+        // Counted before the forward, so a broadcast arriving next is judged against this state (#265).
+        BroadcastEpisodes.process.onListener(state, android.os.SystemClock.elapsedRealtime())
         // STATE only (no number); the number is reconciled via the end-of-call CallLog lookup, exactly
         // as in the existing number-less start path.
         CallSessionManager.getInstance(this).handlePhoneState(stateString, null)
