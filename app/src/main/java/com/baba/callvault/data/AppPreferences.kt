@@ -1664,7 +1664,7 @@ class AppPreferences(context: Context) {
     fun setWirelessDebuggingEnabledByUs(byUs: Boolean) {
         val l = ledger()
         if (byUs) l.setOnOwner(com.baba.callvault.integrations.adb.WdActor.OURS)
-        else if (l.weOwnCurrentOn) l.setOnOwner(null)
+        else l.setOnOwnerIf(com.baba.callvault.integrations.adb.WdActor.OURS, null) // one atomic step: never a check, then a write over someone else's answer
     }
 
     /**
@@ -1680,7 +1680,11 @@ class AppPreferences(context: Context) {
     fun setWirelessDebuggingTurnedOffByUser(byUser: Boolean) {
         val l = ledger()
         if (byUser) l.setWish(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, "user off")
-        else if (wasWirelessDebuggingTurnedOffByUser()) l.setWish(com.baba.callvault.integrations.adb.UserWdWish.NONE, "cleared")
+        else {
+            // Each is one atomic step: a wish to have it on, set meanwhile, is never overwritten.
+            l.setWishIf(com.baba.callvault.integrations.adb.UserWdWish.WANTS_OFF, com.baba.callvault.integrations.adb.UserWdWish.NONE, "cleared")
+            l.setWishIf(com.baba.callvault.integrations.adb.UserWdWish.ASKING, com.baba.callvault.integrations.adb.UserWdWish.NONE, "cleared")
+        }
     }
 
     private fun ledger() = com.baba.callvault.integrations.adb.WdLedger.of(appContext)

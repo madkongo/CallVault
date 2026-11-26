@@ -109,4 +109,42 @@ class WdLedgerMigrationTest {
         WdLedger.of(app).apply { setOnOwner(WdActor.OURS); setWish(UserWdWish.WANTS_ON, "user asked") }
         assertEquals(WirelessDebuggingRelease.LEAVE_USERS_SWITCH, AdbShell.releaseDecision(app, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
     }
+
+    @Test
+    fun `an old user-off flag with the switch reading on is a stale flag, nobody is asked`() {
+        oldFlags(turnedOffByUser = true, enabledByUs = false)
+        Settings.Global.putInt(app.contentResolver, "adb_wifi_enabled", 1)
+        val ledger = freshProcessLedger()
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        assertFalse(AppPreferences(app).wasWirelessDebuggingTurnedOffByUser())
+    }
+
+    @Test
+    fun `an old user-off flag with the switch unreadable is asked about`() {
+        oldFlags(turnedOffByUser = true, enabledByUs = false)
+        AdbSettingsFault.set(app, true) // the app's read is redacted and no recorder can say
+        try {
+            assertEquals(UserWdWish.ASKING, freshProcessLedger().wish)
+        } finally { AdbSettingsFault.set(app, false) }
+    }
+
+    @Test
+    fun `the ledger is made and migrated off the main looper when the main looper asks first`() {
+        oldFlags(turnedOffByUser = false, enabledByUs = false)
+        WdLedger.forgetForTest()
+        WdLedger.of(app) // the test thread is the main looper in Robolectric
+        assertEquals("cv-wd-ledger-init", WdLedger.lastCreatedOnThreadForTest)
+    }
+
+    @Test
+    fun `the upgrade burst asks once, a migrated question and a real unknown off a minute later are one question`() {
+        oldFlags(turnedOffByUser = true, enabledByUs = false)
+        Settings.Global.putInt(app.contentResolver, "adb_wifi_enabled", 0)
+        val ledger = freshProcessLedger()
+        WdAsking.askIfDue(app)
+        assertTrue("the migrated question was put", ledger.askedForCurrent)
+        ledger.setWish(UserWdWish.NONE, "answered")
+        ledger.setWish(UserWdWish.ASKING, "a real unknown off")
+        assertFalse("inside the rate limit the same notification stands", WdAsking.askOnce(app, ledger, nobodyKnows = true))
+    }
 }

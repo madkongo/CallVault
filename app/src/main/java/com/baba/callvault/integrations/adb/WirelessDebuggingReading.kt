@@ -102,6 +102,12 @@ object WirelessDebuggingReading {
 
     private const val RESOLVED_FRESH_MS = 120_000L
 
+    /** Any change of the switch makes the remembered shell answer stale: the next non-blocking read must not use it. */
+    fun forgetResolved() { lastResolved = null }
+
+    /** True while the watch of the switch is running (set when it registers, cleared when it stops cleanly): what a shutdown record may rely on. */
+    fun isWatching(context: Context): Boolean = prefs(context).getBoolean(KEY_WATCHING, false)
+
     /** The app's read as the app sees it: the debug fault redacts it as QPR3 does. */
     private fun appRaw(context: Context): Int? = if (AdbSettingsFault.isInjected(context)) 0 else realRaw(context)
 
@@ -234,6 +240,8 @@ object WirelessDebuggingReading {
         if (gapThisBoot) edit.putInt(KEY_GAP_BOOT, boot).remove(KEY_SHUTDOWN_PROOF_BOOT)
         edit.commit()
         if (gap) JoinToggleMarker(context).noteWatchGap() // changes in the gap were not seen
+        // The last value the ledger holds cannot be vouched for across a gap: the baseline read that follows makes it known again.
+        if (gap) runCatching { WdLedger.of(context).markValueUnknown() }
         if (gap) {
             val line = "Wireless debugging watch: the earlier watch ended without a stop (the process died); changes in the gap were not seen, so no off is proven to be Android's"
             AppLogger.i(TAG, line)
@@ -254,6 +262,15 @@ object WirelessDebuggingReading {
     fun onUnreadableChange(context: Context) {
         val ours = AdbShell.didWeJustSetWirelessDebugging(enabled = false) || AdbShell.isOwnJoinToggleInFlight(context)
         recordOff(context, nonUser = ours)
+        // Our own off is a known 0; any other unreadable change leaves the ledger's value, and its ownership, unvouched for (BabApps #434).
+        runCatching {
+            val ledger = WdLedger.of(context)
+            when {
+                ours -> ledger.recordChange(0, WdActor.OURS, "our own off, not readable")
+                AdbShell.didWeJustSetWirelessDebugging(enabled = true) -> ledger.recordChange(1, WdActor.OURS, "our own on, not readable")
+                else -> ledger.markValueUnknown()
+            }
+        }
         // A change nothing could read, not ours (neither of our two recent writes): a join toggle waiting on an unreadable switch learns the user may have acted.
         if (!ours && !AdbShell.didWeJustSetWirelessDebugging(enabled = true)) JoinToggleMarker(context).noteChangeSeen()
         runCatching {

@@ -154,7 +154,8 @@ object ShutdownWdHook {
         runCatching { TransportTimeline.event(app, line) }
         // With no recorder the switch cannot be read, and the first look after the boot would have no record to compare with (BabApps #434,
         // N2-033): the ledger's last value of THIS boot stands in for it. The watch has seen every change since, or a gap says it did not.
-        val recordedBefore = before ?: WdLedger.of(app).lastKnownValueThisBoot()
+        // Only while the watch was running and the ledger still vouches for the value (no unreadable change, no watch gap, no stay in another mode).
+        val recordedBefore = before ?: WdLedger.of(app).lastKnownValueThisBoot()?.takeIf { WirelessDebuggingReading.isWatching(app) }
         if (recordedBefore != null) {
             // A switch-on that was refused wrote nothing: saved as such, so the line after the reboot says "no write".
             val saved = if (decision == ShutdownWdDecision.SWITCH_ON && !maybeWritten) ShutdownWdRecord.DECISION_NOT_WRITTEN else decision.name

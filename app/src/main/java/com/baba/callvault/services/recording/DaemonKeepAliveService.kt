@@ -991,9 +991,11 @@ class DaemonKeepAliveService : Service() {
         // Back from another mode (Shizuku): an on we owned is only ours while it still reads the same; otherwise it is never released (BabApps #434).
         runCatching {
             val read = when (first) { WdState.ON -> 1; WdState.OFF -> 0; WdState.UNKNOWN, WdState.NO_INFO -> null }
-            if (com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).onBuiltInWatchStart(read)) {
-                TransportTimeline.event(applicationContext, "Wireless debugging: it changed or cannot be read since built-in mode was last active; no longer treated as ours, so it is not switched off")
+            // At every start of the watch, not only after another mode: a read that differs from the ledger, or cannot be read, drops ownership.
+            if (com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).reconcileAtWatchStart(read)) {
+                TransportTimeline.event(applicationContext, "Wireless debugging: it differs from what was last seen, cannot be read, or changed while another mode held it; no longer treated as ours, so it is not switched off")
             }
+            com.baba.callvault.integrations.adb.WdAwayWatch.stop(applicationContext)
             // A question that was never put (an old flag migrated to ASKING, or the process died first) goes up now.
             com.baba.callvault.integrations.adb.WdAsking.askIfDue(applicationContext)
         }.onFailure { AppLogger.w(TAG, "Could not settle the Wireless debugging ledger at the baseline: ${it.javaClass.simpleName}") }

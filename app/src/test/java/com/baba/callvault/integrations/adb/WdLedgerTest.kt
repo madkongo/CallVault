@@ -157,29 +157,159 @@ class WdLedgerTest {
     fun `an on we own is not ours any more when the value changed while another tool had the switch`() {
         val l = ledger().apply { recordChange(1, WdActor.OURS, "ours") }
         l.markLeftBuiltIn()
-        assertTrue(l.onBuiltInWatchStart(readNow = 0))
+        assertTrue(l.reconcileAtWatchStart(readNow = 0))
         assertEquals(WdActor.UNKNOWN, l.onOwner)
     }
 
     @Test
     fun `an on we own is not ours any more when it cannot be read after Shizuku mode`() {
         val l = ledger().apply { recordChange(1, WdActor.OURS, "ours"); markLeftBuiltIn() }
-        assertTrue(l.onBuiltInWatchStart(readNow = null))
+        assertTrue(l.reconcileAtWatchStart(readNow = null))
         assertEquals(WdActor.UNKNOWN, l.onOwner)
     }
 
     @Test
     fun `an on we own stays ours when it reads the same after Shizuku mode`() {
         val l = ledger().apply { recordChange(1, WdActor.OURS, "ours"); markLeftBuiltIn() }
-        assertFalse(l.onBuiltInWatchStart(readNow = 1))
+        assertFalse(l.reconcileAtWatchStart(readNow = 1))
         assertEquals(WdActor.OURS, l.onOwner)
     }
 
     @Test
-    fun `the Shizuku stamp is used once and no stamp changes nothing`() {
+    fun `every start of the watch reconciles, a differing read drops ownership even with no stay in another mode`() {
         val l = ledger().apply { recordChange(1, WdActor.OURS, "ours") }
-        assertFalse(l.onBuiltInWatchStart(readNow = 0))
+        assertTrue(l.reconcileAtWatchStart(readNow = 0))
+        assertEquals(WdActor.UNKNOWN, l.onOwner)
+        assertEquals("the read is recorded as an unknown actor's change", WdActor.UNKNOWN, l.lastChange?.by)
+        assertEquals(0, l.lastChange?.value)
+    }
+
+    @Test
+    fun `an unchanged read at the watch start keeps what we own`() {
+        val l = ledger().apply { recordChange(1, WdActor.OURS, "ours") }
+        assertFalse(l.reconcileAtWatchStart(readNow = 1))
         assertEquals(WdActor.OURS, l.onOwner)
+    }
+
+    @Test
+    fun `an unreadable value at the watch start drops ownership and leaves the value unknown`() {
+        val l = ledger().apply { recordChange(1, WdActor.OURS, "ours") }
+        assertTrue(l.reconcileAtWatchStart(readNow = null))
+        assertNull(l.lastKnownValueThisBoot())
+    }
+
+    @Test
+    fun `a change seen while another mode held the switch drops ownership although the end value is the same`() {
+        val l = ledger().apply { recordChange(1, WdActor.OURS, "ours"); markLeftBuiltIn() }
+        l.noteChangedWhileAway() // off and on again in Shizuku mode
+        assertTrue(l.reconcileAtWatchStart(readNow = 1))
+        assertEquals(WdActor.UNKNOWN, l.onOwner)
+    }
+
+    @Test
+    fun `a change noted while built-in mode is active is not an away change`() {
+        val l = ledger().apply { recordChange(1, WdActor.OURS, "ours") }
+        l.noteChangedWhileAway()
+        assertFalse(l.reconcileAtWatchStart(readNow = 1))
+    }
+
+    @Test
+    fun `a recorded change does not end the stay in another mode`() {
+        val l = ledger().apply { recordChange(1, WdActor.OURS, "ours"); markLeftBuiltIn() }
+        l.recordChange(1, WdActor.OURS, "an own write while away")
+        assertTrue(l.isAway)
+        assertNull("not vouched for while another mode held it", l.lastKnownValueThisBoot())
+    }
+
+    @Test
+    fun `an unreadable change or a watch gap leaves the value unknown and unowned, a known value ends it`() {
+        val l = ledger().apply { recordChange(1, WdActor.OURS, "ours") }
+        assertEquals(1, l.lastKnownValueThisBoot())
+        l.markValueUnknown()
+        assertNull(l.lastKnownValueThisBoot())
+        assertEquals(WdActor.UNKNOWN, l.onOwner)
+        l.recordChange(1, WdActor.UNKNOWN, "seen again")
+        assertEquals(1, l.lastKnownValueThisBoot())
+    }
+
+    @Test
+    fun `value unknown survives a restart`() {
+        ledger().apply { recordChange(1, WdActor.OURS, "ours"); markValueUnknown() }
+        assertNull(ledger().lastKnownValueThisBoot())
+    }
+
+    @Test
+    fun `the old user-off flag is a question only while the switch is off or unreadable`() {
+        assertEquals(UserWdWish.NONE, ledger().apply { migrate(true, false, wdReadsOn = true) }.wish)
+        prefs.edit().clear().commit()
+        assertEquals(UserWdWish.ASKING, ledger().apply { migrate(true, false, wdReadsOn = false) }.wish)
+        prefs.edit().clear().commit()
+        assertEquals(UserWdWish.ASKING, ledger().apply { migrate(true, false, wdReadsOn = null) }.wish)
+    }
+
+    @Test
+    fun `an unreadable switch at migration gives no ownership`() {
+        assertEquals(WdActor.UNKNOWN, ledger().apply { migrate(false, true, wdReadsOn = null) }.onOwner)
+    }
+
+    @Test
+    fun `the question ends back to what the wish was, and never to wanting it on`() {
+        val l = ledger().apply { setWish(UserWdWish.WANTS_ON, "x"); setWish(UserWdWish.ASKING, "unknown off") }
+        assertEquals(UserWdWish.WANTS_ON, l.wishBeforeAsking)
+        assertTrue(l.endAskingBackToBefore("on again"))
+        assertEquals(UserWdWish.NONE, l.wish)
+        assertFalse("nothing to end", l.endAskingBackToBefore("again"))
+    }
+
+    @Test
+    fun `the question ends back to wanting it off when that is what it was`() {
+        val l = ledger().apply { setWish(UserWdWish.WANTS_OFF, "x"); setWish(UserWdWish.ASKING, "unknown off") }
+        l.endAskingBackToBefore("on again")
+        assertEquals(UserWdWish.WANTS_OFF, l.wish)
+    }
+
+    @Test
+    fun `the compare-and-set operations move only from the value they expect`() {
+        val l = ledger().apply { setWish(UserWdWish.WANTS_OFF, "x"); setOnOwner(WdActor.OURS) }
+        assertFalse(l.setWishIf(UserWdWish.NONE, UserWdWish.WANTS_ON, "no"))
+        assertEquals(UserWdWish.WANTS_OFF, l.wish)
+        assertTrue(l.setWishIf(UserWdWish.WANTS_OFF, UserWdWish.NONE, "yes"))
+        assertFalse(l.setOnOwnerIf(WdActor.USER, null))
+        assertTrue(l.setOnOwnerIf(WdActor.OURS, WdActor.UNKNOWN))
+        assertEquals(WdActor.UNKNOWN, l.onOwner)
+    }
+
+    @Test
+    fun `every recorded change ends a held look back, and a newer change is told apart`() {
+        val l = ledger().apply { recordChange(0, WdActor.UNKNOWN, "off") }
+        val at = now
+        l.holdForRetroEvidence(at)
+        assertEquals(at, l.retroEvidenceAt())
+        assertFalse(l.hasChangeNewerThan(at))
+        now += 5
+        l.recordChange(1, WdActor.USER, "on")
+        assertNull(l.retroEvidenceAt())
+        assertTrue(l.hasChangeNewerThan(at))
+    }
+
+    @Test
+    fun `the question is rate limited by the wall clock`() {
+        var wall = 1_000_000L
+        val l = WdLedger(prefs, { now }, { boot }, wallClock = { wall })
+        assertFalse(l.askedWithin(60_000))
+        l.markAsked()
+        wall += 30_000
+        assertTrue(l.askedWithin(60_000))
+        wall += 60_000
+        assertFalse(l.askedWithin(60_000))
+    }
+
+    @Test
+    fun `a wish move and a failed write are said in the log`() {
+        val lines = mutableListOf<String>()
+        val l = WdLedger(prefs, { now }, { boot }, log = { lines += it })
+        l.setWish(UserWdWish.WANTS_OFF, "the user tapped")
+        assertTrue(lines.toString(), lines.single().contains("NONE to WANTS_OFF") && lines.single().contains("the user tapped"))
     }
 
     @Test

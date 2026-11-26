@@ -63,6 +63,7 @@ class ShutdownRecordTest {
 
     @Test
     fun `with no recorder at shutdown the ledger's last value is saved as the record`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
         WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
         ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
         val record = ShutdownWdRecord.load(app)
@@ -73,6 +74,7 @@ class ShutdownRecordTest {
 
     @Test
     fun `on at shutdown and off at the first look after the boot, nothing seen between, is the shutdown's and not the user's`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
         WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
         shutDownThenReboot()
         ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
@@ -83,6 +85,7 @@ class ShutdownRecordTest {
 
     @Test
     fun `off at the last look of the boot is no proof, the record says so`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
         WdLedger.of(app).recordChange(0, WdActor.USER, "switched off")
         shutDownThenReboot()
         ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
@@ -90,13 +93,48 @@ class ShutdownRecordTest {
     }
 
     @Test
+    fun `no record while the watch was not running, the ledger's value may be old`() {
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
+        assertNull(ShutdownWdRecord.load(app))
+    }
+
+    @Test
+    fun `no record after a change nothing could read`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        WirelessDebuggingReading.onUnreadableChange(app)
+        ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
+        assertNull(ShutdownWdRecord.load(app))
+    }
+
+    @Test
+    fun `no record after a gap in the watch`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        WirelessDebuggingReading.onWatchersRegistered(app) // the earlier watch never stopped: a gap
+        ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
+        assertNull(ShutdownWdRecord.load(app))
+    }
+
+    @Test
+    fun `no record while another mode held the switch`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
+        WdLedger.of(app).apply { recordChange(1, WdActor.OURS, "switched on"); markLeftBuiltIn() }
+        ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
+        assertNull(ShutdownWdRecord.load(app))
+    }
+
+    @Test
     fun `a ledger that saw nothing this boot writes no record, as before`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
         ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
         assertNull(ShutdownWdRecord.load(app))
     }
 
     @Test
     fun `a ledger value from an earlier boot is not offered`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
         WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
         Settings.Global.putInt(cr, "boot_count", 6)
         ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
