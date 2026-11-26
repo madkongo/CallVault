@@ -25,6 +25,7 @@ import java.util.Calendar
 object WdEvidenceProbe {
     private const val WINDOW_MS = 15_000L
     private const val READ_CAP_MS = 1_500L
+    private const val FOCUS_CAP_MS = 600L
     private const val TOTAL_CAP_MS = 3_000L
 
     /** [BoundedProcess] gives a killed process up to two 500 ms graces; a read is only started when its cap plus that still fits the total. */
@@ -32,19 +33,54 @@ object WdEvidenceProbe {
     private const val MAX_CHARS = 400_000
     private const val WIRE = "v2"
 
-    /** The one-line answer for a change at [atEpochMs]. The whole call, graces included, stays inside [TOTAL_CAP_MS]. */
-    fun collect(atEpochMs: Long, ownPackage: String, nowMs: Long = System.currentTimeMillis()): String {
-        val deadline = System.nanoTime() + TOTAL_CAP_MS * 1_000_000L
-        fun <T> read(command: Array<String>, parse: (InputStream) -> T): T? {
-            val cap = minOf(READ_CAP_MS, (deadline - System.nanoTime()) / 1_000_000L - GRACE_RESERVE_MS)
+    /** How a command is run and read: [BoundedProcess] in production, a fake in a test (so the bounds, exit codes and timeouts can be tested). */
+    interface Runner {
+        fun <T> run(command: Array<String>, capMs: Long, read: (InputStream) -> T): BoundedProcess.Outcome<T>
+    }
+
+    private val realRunner = object : Runner {
+        override fun <T> run(command: Array<String>, capMs: Long, read: (InputStream) -> T): BoundedProcess.Outcome<T> = BoundedProcess.run(command, capMs, read)
+    }
+
+    /** A read result: the value, and whether the reader stopped on its own limit (then the output is partial). */
+    private class Read<T>(val value: T, val truncated: Boolean)
+
+    /**
+     * The one-line answer for a change at [atEpochMs]. The whole call, graces included, stays inside [TOTAL_CAP_MS].
+     *
+     * Nothing a read could not finish is ever said as "none": a timeout, a non-zero exit, a thrown error or a read that stopped on its limit is "na"
+     * (unknown). The FOCUS is read first: it is the cheapest read, and the safety rule rests on it (a third party counts only when the user is known
+     * not to be at Settings).
+     */
+    fun collect(
+        atEpochMs: Long, ownPackage: String, nowMs: Long = System.currentTimeMillis(),
+        runner: Runner = realRunner, clock: () -> Long = System::nanoTime,
+    ): String {
+        val deadline = clock() + TOTAL_CAP_MS * 1_000_000L
+        /** [mustExitCleanly]: a command read to its end must also have exited 0, or its output is not trusted. */
+        fun <T> read(command: Array<String>, mustExitCleanly: Boolean, maxCapMs: Long = READ_CAP_MS, parse: (InputStream) -> Read<T>): T? {
+            val cap = minOf(maxCapMs, (deadline - clock()) / 1_000_000L - GRACE_RESERVE_MS)
             if (cap <= 0) return null
-            return runCatching { BoundedProcess.run(command, cap, parse) }.getOrNull()?.takeIf { !it.timedOut }?.value
+            val outcome = try {
+                runner.run(command, cap, parse)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt() // the caller's own cancellation still stands
+                return null
+            } catch (e: Exception) {
+                return null
+            }
+            if (outcome.timedOut) return null
+            val r = outcome.value ?: return null
+            if (r.truncated) return null
+            if (mustExitCleanly && outcome.exitCode != 0) return null
+            return r.value
         }
+        // Measured 80-116 ms on the OP9: a short cap here leaves the rest of the budget to the log, and a slow phone's focus read is "na" (asked about), never a guess.
+        val window = read(arrayOf("/system/bin/dumpsys", "window"), mustExitCleanly = false, maxCapMs = FOCUS_CAP_MS) { readFocusLines(it) }
         // adbd logs to the MAIN buffer only; AdbDebuggingManager to the system buffer. Filtered by tag, then by time here.
-        val log = read(arrayOf("/system/bin/logcat", "-b", "main", "-b", "system", "-d", "-T", epochArg(atEpochMs - WINDOW_MS), "-s", "AdbDebuggingManager:*", "adbd:*")) { readLines(it) }
+        val log = read(arrayOf("/system/bin/logcat", "-b", "main", "-b", "system", "-d", "-T", epochArg(atEpochMs - WINDOW_MS), "-s", "AdbDebuggingManager:*", "adbd:*"), mustExitCleanly = true) { readLines(it) }
             ?.let { inWindow(it, atEpochMs, nowMs) }
-        val ps = read(arrayOf("/system/bin/ps", "-A", "-o", "USER,PID,STIME,ARGS")) { it.bufferedReader().readText().take(MAX_CHARS) }
-        val window = read(arrayOf("/system/bin/dumpsys", "window")) { readFocusLines(it) }
+        val ps = read(arrayOf("/system/bin/ps", "-A", "-o", "USER,PID,STIME,ARGS"), mustExitCleanly = true) { readAll(it) }
         return listOf(
             WIRE,
             "adbmgr=${log?.let { if (networkChangeLogged(it.map { l -> l.second })) "net" else "none" } ?: "na"}",
@@ -64,21 +100,29 @@ object WdEvidenceProbe {
 
     // ---- bounded readers: stop at what is needed, filter in code ----
 
-    /** The log lines, up to [MAX_CHARS] of them: the read stops there and the caller destroys the process. */
-    private fun readLines(stream: InputStream): List<String> {
+    private fun readAll(stream: InputStream): Read<String> {
+        val text = stream.bufferedReader().readText()
+        return Read(text.take(MAX_CHARS), truncated = text.length > MAX_CHARS)
+    }
+
+    /** The log lines. Stopping on [MAX_CHARS] makes the read partial ([Read.truncated]): partial is unknown, never "nothing seen". */
+    private fun readLines(stream: InputStream): Read<List<String>> {
         val out = ArrayList<String>()
         var chars = 0
         val r: BufferedReader = stream.bufferedReader()
-        while (chars < MAX_CHARS) {
-            val line = r.readLine() ?: break
+        while (true) {
+            if (chars >= MAX_CHARS) return Read(out, truncated = true)
+            val line = r.readLine() ?: return Read(out, truncated = false)
             chars += line.length + 1
             if (line.contains("adbd") || line.contains("AdbDebuggingManager")) out += line
         }
-        return out
     }
 
-    /** `dumpsys window` is long; only three lines matter, and the read ends as soon as all three are seen (or after [MAX_CHARS]). */
-    private fun readFocusLines(stream: InputStream): String {
+    /**
+     * `dumpsys window` is long; only three lines matter, and the read ends as soon as all three are seen. A dump that ends or hits the limit without
+     * all three still answers with the lines it found: [focusOf] says "na" when a line it needs is missing.
+     */
+    private fun readFocusLines(stream: InputStream): Read<String> {
         val keep = ArrayList<String>()
         var chars = 0
         var sawFocus = false; var sawAwake = false; var sawKeyguard = false
@@ -90,7 +134,7 @@ object WdEvidenceProbe {
             if (!sawAwake && line.contains("mAwake=")) { sawAwake = true; keep += line }
             if (!sawKeyguard && line.contains("isKeyguardShowing=")) { sawKeyguard = true; keep += line }
         }
-        return keep.joinToString("\n")
+        return Read(keep.joinToString("\n"), truncated = false)
     }
 
     // ---- log lines with their time ----
@@ -225,6 +269,8 @@ object WdEvidenceProbe {
         val lines = dump.lines()
         if (lines.any { Regex("""mAwake=false""").containsMatchIn(it) }) return "asleep"
         if (lines.any { it.contains("isKeyguardShowing=true") }) return "locked"
+        // Awake and unlocked is only said when the dump SAYS both; a dump without those lines cannot tell a locked phone from an open one.
+        if (lines.none { it.contains("mAwake=true") } || lines.none { it.contains("isKeyguardShowing=false") }) return "na"
         val line = lines.firstOrNull { it.contains("mCurrentFocus") } ?: return "na"
         if (line.contains("NotificationShade") || line.contains("StatusBar")) return "shade"
         val pkg = FOCUS.find(line)?.groupValues?.get(1) ?: return "na"
