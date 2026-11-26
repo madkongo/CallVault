@@ -44,6 +44,13 @@ internal interface RecordingSession {
     fun captureDiagnostics(): String = ""
 
     /**
+     * The recorder's word on this capture's file (BabApps #432): a [com.baba.callvault.server.encoder.FinishLine] line, or ""
+     * for a path that has none (the app reads that as UNKNOWN, never as finished). Read after [stop]; may change while the
+     * encoder is still finishing on its own thread.
+     */
+    fun finishLine(): String = ""
+
+    /**
      * What this call's ringback suggested about which channel is the far party, as a
      * [com.baba.callvault.data.ChannelMap] key. `"unknown"` unless a stereo capture heard ringback.
      *

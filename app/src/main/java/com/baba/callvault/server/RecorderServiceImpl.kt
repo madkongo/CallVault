@@ -46,6 +46,23 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     /** Guards single-session recording (binder threads + worker may race). */
     private val recordingActive = AtomicBoolean(false)
 
+    /** Numbers each capture for its finish line, so the app never reads another capture's (BabApps #432). */
+    private val finishIds = java.util.concurrent.atomic.AtomicLong(0L)
+
+    /** When a stop still running has passed its budget (BabApps #432, #256); checked on binder entries, no thread of its own. */
+    private val stopDeadline = com.baba.callvault.server.encoder.StopDeadline(com.baba.callvault.server.encoder.StopBudget.STOP_AWAIT_MS)
+
+    /**
+     * A stop that is still running past [com.baba.callvault.server.encoder.StopBudget.STOP_AWAIT_MS] is wedged (a scrcpy child
+     * mid-flush blocking a join): the worker is interrupted so the next recording is not held behind it. Called on the binder
+     * entries the app uses after a stop (its late poll asks every 500 ms) and on the next start.
+     */
+    private fun interruptIfOverdue() {
+        if (!stopDeadline.overdue(android.os.SystemClock.elapsedRealtime())) return
+        AppLogger.w(TAG, "stopRecording teardown exceeded ${com.baba.callvault.server.encoder.StopBudget.STOP_AWAIT_MS}ms; interrupting worker")
+        runCatching { worker.interrupt() }
+    }
+
     /**
      * Set by [setEncodeStereo] just before a start and taken by that start (#74). One-shot so a call the
      * app did not ask about records mono — the default it has always had.
@@ -95,6 +112,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // capture. A host that has initialised an ActivityThread for OUR package presents
         // "com.baba.callvault" under uid 2000 instead, which is a pairing no app owns.
         AppLogger.i(TAG, "recorder host: ${AudioAttribution.describe()}")
+        // Pre-warm the codec list once, on the worker, so the first call after a recorder boot does not pay for it between
+        // the answer and its first frame (BabApps #432, #327). Only a warm-up: the capture start's order is unchanged.
+        postJob { com.baba.callvault.server.encoder.EncoderPrewarm.run() }
     }
 
     /**
@@ -128,6 +148,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         bitRate: Int,
         outFd: ParcelFileDescriptor?
     ) {
+        interruptIfOverdue() // a previous stop wedged past its budget must not hold this call's start behind it
         // Taken first, so even a start that is refused below leaves no stereo request behind.
         val stereo = consumeEncodeStereo()
         if (outFd == null || source == null || codec == null) {
@@ -173,6 +194,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     }
 
     override fun stopRecording() {
+        interruptIfOverdue()
         // Only the CAS winner tears down; idempotent against repeat/late calls.
         if (!recordingActive.compareAndSet(true, false)) {
             AppLogger.d(TAG, "stopRecording ignored: not recording")
@@ -185,6 +207,10 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // app could move/read a truncated recording (the daemon's MediaMuxer.close happens in
         // session.stop). session.stop has its own internal grace/joins (~up to 4s).
         val done = CountDownLatch(1)
+        stopDeadline.began(android.os.SystemClock.elapsedRealtime())
+        // From here the answer to captureDiagnostics() is this session's, read live: a reply before the teardown has ended
+        // carries its finish line (UNFINALISED), never the previous call's levels.
+        captureHealth.stopBegan(session)
         postJob {
             runCatching { session?.stop() }
                 .onFailure { AppLogger.w(TAG, "stopRecording teardown error: ${it.message}") }
@@ -200,15 +226,15 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             // An app-call session has no route line: only the carrier path chooses between direct and scrcpy.
             captureHealth.sessionEnded(session, if (session is VoipCaptureSession) "" else captureRoute)
             session = null
+            stopDeadline.ended()
             done.countDown()
         }
         runCatching {
-            if (!done.await(STOP_AWAIT_MS, TimeUnit.MILLISECONDS)) {
-                // Teardown is stuck (e.g. a scrcpy child wedged mid-flush blocking a join). Interrupt
-                // the worker so the blocking join/waitFor throws and the runnable can finish — otherwise
-                // the single worker thread stays blocked and every future recording would hang.
-                AppLogger.w(TAG, "stopRecording teardown exceeded ${STOP_AWAIT_MS}ms; interrupting worker")
-                runCatching { worker.interrupt() }
+            // The reply waits as long as it always did (it blocks the app's release, on its main thread). A teardown still
+            // running then is not cut: the session's encoder finishes the file on its own thread and the finish line says
+            // when; a teardown still running past STOP_AWAIT_MS is interrupted by interruptIfOverdue (BabApps #432, #256).
+            if (!done.await(com.baba.callvault.server.encoder.StopBudget.REPLY_WAIT_MS, TimeUnit.MILLISECONDS)) {
+                AppLogger.w(TAG, "stopRecording: the teardown is still running after ${com.baba.callvault.server.encoder.StopBudget.REPLY_WAIT_MS}ms; answering now, the finish line says when the file is done")
             }
         }
     }
@@ -219,7 +245,10 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
      */
     private val captureGate = Any()
 
-    override fun isRecording(): Boolean = recordingActive.get()
+    override fun isRecording(): Boolean {
+        interruptIfOverdue()
+        return recordingActive.get()
+    }
 
     override fun destroy() {
         AppLogger.i(TAG, "destroy requested — stopping and exiting daemon")
@@ -311,7 +340,10 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
      */
     override fun speakerTurns(): String = speakerTurnsHold.value
 
-    override fun captureDiagnostics(): String = captureHealth.value
+    override fun captureDiagnostics(): String {
+        interruptIfOverdue()
+        return captureHealth.value
+    }
 
     override fun disarmVoipCapture() {
         AppLogger.i(TAG, "disarmVoipCapture requested")
@@ -672,8 +704,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         stereo: Boolean,
     ): RecordingSession {
         captureRoute = CaptureRoute.scrcpyDirectUnsupported()
+        val finishId = finishIds.incrementAndGet()
         if (DirectAudioRecorderSession.supports(source, codec)) {
-            val direct = DirectAudioRecorderSession(source, codec, bitRate, outFd, keepStereo = stereo)
+            val direct = DirectAudioRecorderSession(source, codec, bitRate, outFd, keepStereo = stereo, finishId = finishId)
             val directStart = runCatching { direct.start() }
                 .onFailure { AppLogger.w(TAG, "Direct capture unavailable, falling back to scrcpy: ${it.message}") }
             if (directStart.isSuccess) {
@@ -699,7 +732,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // scrcpy always writes stereo. When the user asked for stereo, give it the stereo floor so the
         // fallback is not the starved file #74 exists to avoid; otherwise leave it exactly as it was.
         val scrcpyRate = StereoBitRate.requestedRate(codec, bitRate, if (stereo) StereoBitRate.STEREO else StereoBitRate.MONO)
-        val scrcpy = RecorderSession(source, codec, scrcpyRate, outFd, freshJar)
+        val scrcpy = RecorderSession(source, codec, scrcpyRate, outFd, freshJar, finishId = finishId)
         try {
             scrcpy.start()
         } catch (t: Throwable) {
@@ -722,8 +755,6 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
          */
         private const val PGREP = "/system/bin/pgrep"
 
-        /** Upper bound the synchronous stopRecording() waits for session teardown (muxer trailer). */
-        private const val STOP_AWAIT_MS = 6000L
 
         /**
          * The transaction Shizuku's server sends to shut a user service down.
