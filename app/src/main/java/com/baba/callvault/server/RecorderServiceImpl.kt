@@ -544,6 +544,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
     override fun wdEvidence(atEpochMs: Long): String = WdEvidenceProbe.collect(atEpochMs, com.baba.callvault.BuildConfig.APPLICATION_ID)
 
+    override fun wdProbe(action: String?): String = RecorderWdProbe.run(action, workerHandler)
+
     override fun allowBatteryUse(): String =
         BatteryAllowListWrite.run(
             com.baba.callvault.BuildConfig.APPLICATION_ID,

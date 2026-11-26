@@ -52,3 +52,4 @@ system/storage/RecordingFolderCheck.kt 2 # 2 raw Thread/HandlerThread/Executor s
 system/storage/SyncScheduler.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/updates/UpdatePackageReplacedReceiver.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 transcription/TranscriptionEngine.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+server/RecorderWdProbe.kt 1 # 1 shutdown-hook Thread in the DEBUG-ONLY measurement probe (BabApps #454 step 0), removed with the probe before release

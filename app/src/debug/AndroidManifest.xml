@@ -46,6 +46,15 @@
                 <action android:name="com.baba.callvault.debug.A17_STATE" />
             </intent-filter>
         </receiver>
+        <!-- Debug builds only: BabApps #454, the daemon-side Wireless-debugging watch measurement probe (G04-A round 6, step 0). -->
+        <receiver
+            android:name="com.baba.callvault.debug.WdProbeDebugReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.baba.callvault.debug.WD_PROBE" />
+                <action android:name="com.baba.callvault.debug.WD_PROBE_READ" />
+            </intent-filter>
+        </receiver>
         <!-- Debug builds only: BabApps #418, fakes the Samsung Auto Blocker key so the whole path runs on any phone. -->
         <receiver
             android:name="com.baba.callvault.debug.AutoBlockerDebugReceiver"

@@ -477,4 +477,11 @@ interface IRecorderService {
      * from an older APK lacks it; the app then holds the change as unknown, never as "no".
      */
     String wdEvidence(long atEpochMs);
+
+    /**
+     * DEBUG BUILDS ONLY, measurement probe for BabApps #454 (G04-A round 6, step 0): runs one probe action (`observer`, `external`, `sigterm`, `all`,
+     * `status`) in the recorder and answers one line. A release build answers "release build: no probe". Appended last; to be removed before the
+     * real daemon-side watch (wdWatchSince) is added.
+     */
+    String wdProbe(String action);
 }
