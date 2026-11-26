@@ -170,7 +170,8 @@ class DurableKeep internal constructor(
                 return null
             }
             val cacheDao = RecordingDatabase.get(context).sidecarCacheDao()
-            val prefix = folder.toString()
+            // The exact tree: a sibling tree whose id starts the same way ("Rec" and "Rec2") is another folder's cache (round 3, N5).
+            val prefix = folder.toString().substringBefore("/document/") + "/document/"
             val cached = runCatchingSuspend { cacheDao.all().filter { it.docId.startsWith(prefix) }.associateBy { it.docId } }.getOrDefault(emptyMap())
             val audioBases = HashSet<String>()
             listing.names.forEach { if (!it.endsWith(".json", ignoreCase = true)) audioBases += baseOf(it) }
