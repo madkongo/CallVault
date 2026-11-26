@@ -10,6 +10,7 @@ package com.baba.callvault.utils
 
 import android.content.Context
 import java.io.File
+import com.baba.callvault.system.diagnostics.AlwaysOnRedactor
 
 /**
  * The setup, written down whether or not anyone asked for a log: the first run, and again every time the setup
@@ -65,7 +66,7 @@ object SetupJournal {
      */
     fun record(tag: String, line: String) {
         if (!SetupJournalPolicy.shouldRecord(tag, closed, bytesWritten)) return
-        val clean = SetupJournalPolicy.scrub(line)
+        val clean = AlwaysOnRedactor.clean(SetupJournalPolicy.scrub(line))
         synchronized(lock) {
             // Asked again under the lock: a seal or a reopen may have happened since the cheap look above.
             if (!SetupJournalPolicy.shouldRecord(tag, closed, bytesWritten)) return

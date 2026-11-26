@@ -19,6 +19,7 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.baba.callvault.system.diagnostics.AlwaysOnRedactor
 
 /**
  * The phone's state at the moment USB debugging went off, so a report can say what caused it.
@@ -113,7 +114,8 @@ object UsbDebuggingEvents {
     fun record(context: Context, line: String) = synchronized(lock) {
         runCatching {
             val file = File(context.filesDir, FILE_NAME)
-            file.appendText("${stamp.format(Date())} $line\n")
+            // Every always-on line is cleaned in this one place (G-4): numbers, names in file names, LAN addresses, content:// addresses.
+            file.appendText("${stamp.format(Date())} ${AlwaysOnRedactor.clean(line)}\n")
             if (file.length() > MAX_BYTES) {
                 val text = file.readText()
                 file.writeText(text.substring(text.length / 2).substringAfter('\n'))

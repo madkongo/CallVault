@@ -105,7 +105,7 @@ object CallEndLog {
     /** Writes [line] to the always-on file and to the ordinary log, as one line. Never throws. */
     fun record(context: Context, line: String) {
         runCatching {
-            val safe = AppLogger.redactForReport(singleLine(line))
+            val safe = AlwaysOnRedactor.clean(singleLine(line))
             UsbDebuggingEvents.record(context, "call: $safe")
             AppLogger.i(TAG, safe)
         }
