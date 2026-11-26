@@ -8,6 +8,8 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import androidx.core.net.toUri
 import android.util.Log
@@ -47,7 +49,7 @@ class TranscriptionQueueTest {
 
     @Before
     fun clearCatalog() = runBlocking {
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
     }
 
     @Test
@@ -107,7 +109,7 @@ class TranscriptionQueueTest {
         val local = "content://local/only".toUri()
         RecordingCatalog.recordLocal(context, name, local, 10L, 100L)
         RecordingCatalog.markDrive(context, name, "content://drive/only".toUri(), 10L, deleteLocalAfter = false)
-        RecordingCatalog.removeCopyByUri(context, local)
+        RecordingCatalog.removeCopyByUri(context, local, CascadeReason.USER_DELETE)
 
         assertFalse(TranscriptionQueue.pending(context).contains(name))
     }

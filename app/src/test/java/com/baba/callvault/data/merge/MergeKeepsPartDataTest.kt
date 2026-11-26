@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -122,9 +124,9 @@ class MergeKeepsPartDataTest {
         val parts = RecordingDatabase.get(context).mergePartDao()
         dao.getAll().forEach {
             parts.deleteParts(it.displayName)
-            RecordingCatalog.removeName(context, it.displayName)
+            RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE)
         }
-        listOf(partA, partB).forEach { com.baba.callvault.data.transcripts.TranscriptCascade.deleteFor(context, listOf(it)) }
+        listOf(partA, partB).forEach { com.baba.callvault.data.transcripts.TranscriptCascade.deleteFor(context, listOf(it), CascadeReason.USER_DELETE) }
     }
 
     private suspend fun giveEverything(name: String) {
@@ -189,7 +191,7 @@ class MergeKeepsPartDataTest {
     fun `deleting the merged call deletes the hidden part data too`() = runBlocking {
         val merged = merge()
 
-        RecordingCatalog.removeName(context, merged)
+        RecordingCatalog.removeName(context, merged, CascadeReason.USER_DELETE)
 
         listOf(partA, partB).forEach { name ->
             assertNull(tdb.transcriptDao().findTranscript(name))
@@ -251,7 +253,7 @@ class MergeKeepsPartDataTest {
         val merged = merge()
         sidecars.forEach { verify(exactly = 0) { it.delete() } }
 
-        RecordingCatalog.removeName(context, merged)
+        RecordingCatalog.removeName(context, merged, CascadeReason.USER_DELETE)
 
         sidecars.forEach { verify(exactly = 1) { it.delete() } }
         unrelated.forEach { verify(exactly = 0) { it.delete() } }
@@ -272,7 +274,7 @@ class MergeKeepsPartDataTest {
         val m2 = (MergeService.merge(context, m1, listOf(partC)) as MergeService.Outcome.Merged).mergedName
         assertNotNull("M1 survives a keep-originals merge", dao.findByName(m1))
 
-        RecordingCatalog.removeName(context, m2)
+        RecordingCatalog.removeName(context, m2, CascadeReason.USER_DELETE)
 
         hasEverything(partA)
         hasEverything(partB)
@@ -281,6 +283,6 @@ class MergeKeepsPartDataTest {
         AppPreferences(context).setKeepOriginalsAfterMerge(false)
         assertEquals(MergeService.Outcome.UnMerged(2), MergeService.unMerge(context, m1))
         hasEverything(partA)
-        RecordingCatalog.removeName(context, partC)
+        RecordingCatalog.removeName(context, partC, CascadeReason.USER_DELETE)
     }
 }

@@ -8,6 +8,8 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
@@ -43,7 +45,7 @@ class CloudRunTest {
 
     @Before
     fun setUp() = runBlocking {
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
         AppPreferences(context).setTranscriptionService(TranscriptionService.ON_DEVICE)
         AppPreferences(context).setTranscriptionCloudMobileData(false)
         WorkManagerTestInitHelper.initializeTestWorkManager(

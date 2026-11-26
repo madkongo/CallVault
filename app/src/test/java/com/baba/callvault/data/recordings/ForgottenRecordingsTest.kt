@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.transcripts.db.RecordingNoteEntry
@@ -42,8 +44,8 @@ class ForgottenRecordingsTest {
 
     @Before
     fun clean() = runBlocking {
-        RecordingCatalog.removeName(context, name)
-        RecordingCatalog.removeName(context, newName)
+        RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)
+        RecordingCatalog.removeName(context, newName, CascadeReason.USER_DELETE)
         ForgottenRecordings.all(context).forEach { ForgottenRecordings.remove(context, it.key) }
     }
 

@@ -13,6 +13,7 @@ import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.recordings.RecordingSidecars
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
@@ -517,7 +518,7 @@ object MergeService {
         val dao = RecordingDatabase.get(context).mergePartDao()
         if (dao.partsOf(entry.displayName).isNotEmpty()) {
             dao.deleteParts(entry.displayName)
-            RecordingCatalog.removeName(context, entry.displayName)
+            RecordingCatalog.removeName(context, entry.displayName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
             // Nothing will ever restore this merged input itself, so its own sidecars go with its data.
             RecordingSidecars.deleteFor(context, listOf(entry.displayName))
         } else {
@@ -535,7 +536,7 @@ object MergeService {
     /** Deletes every copy of a recording and drops its catalog row. */
     private suspend fun removeEverywhere(context: Context, entry: RecordingEntry) {
         deleteFiles(context, entry)
-        RecordingCatalog.removeName(context, entry.displayName)
+        RecordingCatalog.removeName(context, entry.displayName, CascadeReason.MERGE_RETIRE_AFTER_CARRY)
     }
 
     /**

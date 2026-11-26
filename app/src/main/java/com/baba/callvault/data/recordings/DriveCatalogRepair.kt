@@ -80,7 +80,7 @@ object DriveCatalogRepair {
                     // The device copy keeps the row (and its transcript); only the dead reference goes, and
                     // the sync sweep sends the device copy to the current folder.
                     Repair.DROP_REFERENCE -> {
-                        RecordingCatalog.removeCopyByUri(context, driveUri.toUri())
+                        RecordingCatalog.removeCopyByUri(context, driveUri.toUri(), reason = null)
                         forgotten++
                     }
                     Repair.KEEP -> kept++
@@ -186,7 +186,7 @@ object DriveCatalogRepair {
             val blind = listed.isNullOrEmpty()
             val unmetered = !blind || isUnmetered(context)
             val gone = goneCopies(rows, listed, unmetered) { presenceOf(context, it.toUri()) }
-            gone.forEach { RecordingCatalog.removeCopyByUri(context, it.toUri()) }
+            gone.forEach { RecordingCatalog.removeCopyByUri(context, it.toUri(), reason = null) }
             if (blind) {
                 // Always on: this is the one time the check works without a folder listing, and a user may ask why.
                 com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(

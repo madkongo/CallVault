@@ -129,7 +129,7 @@ class TranscriptRekeyTest {
         RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
         seed(name)
 
-        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri(), cascade = false)
+        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri(), reason = null)
 
         assertNull("the row is gone", RecordingCatalog.all(context).firstOrNull { it.displayName == name })
         val db = TranscriptDatabase.get(context)
@@ -144,7 +144,7 @@ class TranscriptRekeyTest {
         RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 900L, 5L)
         seed(name)
 
-        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri())
+        RecordingCatalog.removeCopyByUri(context, "content://dev/$name".toUri(), CascadeReason.USER_DELETE)
 
         assertNull(TranscriptDatabase.get(context).transcriptDao().observe(name).first())
     }

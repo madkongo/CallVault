@@ -186,7 +186,7 @@ object DeviceFolderRescan {
                 journal(context, "a missing call's data could not be set aside; its row is kept for the next rescan: '${entry.displayName.take(LOG_NAME_CHARS)}'")
                 return@forEach
             }
-            RecordingCatalog.removeCopyByUri(context, uri.toUri(), cascade = false)
+            RecordingCatalog.removeCopyByUri(context, uri.toUri(), reason = null)
         }
     }
 

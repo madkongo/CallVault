@@ -46,10 +46,14 @@ object TranscriptCascade {
      * no-op before the first transcription, so deleting a recording on a device that has never used
      * the feature does not create a database.
      */
-    suspend fun deleteFor(context: Context, requested: Collection<String>) {
+    suspend fun deleteFor(context: Context, requested: Collection<String>, reason: CascadeReason) {
         if (requested.isEmpty()) return
         // A merged recording holds its parts' data, hidden, for un-merge (N2). Deleting it for good takes that too.
-        val displayNames = HiddenMergeParts.withHiddenPartsOf(context, requested)
+        val expanded = HiddenMergeParts.withHiddenPartsOf(context, requested)
+        // The clean-up never takes a star's data: starred calls are protected before they get here, and this is the last
+        // line if one slips through (BabApps #431).
+        val displayNames = if (reason == CascadeReason.RETENTION_DELETE) withoutStarred(context, expanded) else expanded
+        if (displayNames.isEmpty()) return
 
         // Before anything is removed, and before the early return below: a recording can be deleted
         // while it is being transcribed, and whisper would otherwise grind on for minutes producing
@@ -129,6 +133,27 @@ object TranscriptCascade {
             // Orphaned marks would reattach to the next recording to reuse the name, putting the
             // user's bookmarks on a call they were never made in.
             AppLogger.w(TAG, "Failed to delete marks for ${displayNames.size} recording(s): ${it.message}")
+        }
+
+        runCatching {
+            val dao = TranscriptDatabase.get(context).userSyncDao()
+            displayNames.forEach { dao.deleteFor(it) }
+        }.onFailure {
+            AppLogger.w(TAG, "Failed to delete the sidecar ledger for ${displayNames.size} recording(s): ${it.message}")
+        }
+    }
+
+    /** [names] minus the starred ones. A failed read keeps nothing from being deleted: the whole batch is spared. */
+    private suspend fun withoutStarred(context: Context, names: List<String>): List<String> {
+        if (!TranscriptDatabase.exists(context)) return names
+        return runCatching {
+            val dao = TranscriptDatabase.get(context).favouriteDao()
+            val kept = names.filterNot { dao.isFavourite(it) }
+            if (kept.size != names.size) AppLogger.w(TAG, "The clean-up asked to cascade ${names.size - kept.size} starred recording(s); their data is kept")
+            kept
+        }.getOrElse {
+            AppLogger.w(TAG, "Could not tell which recordings are starred; the clean-up cascades nothing this time: ${it.message}")
+            emptyList()
         }
     }
 }

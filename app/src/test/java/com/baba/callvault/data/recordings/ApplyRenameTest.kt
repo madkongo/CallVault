@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.DeviceFolderRescan.Listed
@@ -48,8 +50,8 @@ class ApplyRenameTest {
     @Before
     fun clean() = runBlocking {
         // Shared databases: nothing of an earlier test may be under either name.
-        RecordingCatalog.removeName(context, from)
-        RecordingCatalog.removeName(context, to)
+        RecordingCatalog.removeName(context, from, CascadeReason.USER_DELETE)
+        RecordingCatalog.removeName(context, to, CascadeReason.USER_DELETE)
     }
 
     @After

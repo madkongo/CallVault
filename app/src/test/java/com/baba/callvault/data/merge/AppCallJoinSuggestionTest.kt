@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import android.util.Log
 import androidx.core.net.toUri
@@ -62,7 +64,7 @@ class AppCallJoinSuggestionTest {
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         AfterCallDecisions.pendingNames(context).forEach { AfterCallDecisions.release(context, it) }
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
         TranscriptionParking.all(context).forEach { TranscriptionParking.clear(context, it.key) }
         context.getSharedPreferences("cv_app_call_join_suggested", Context.MODE_PRIVATE).edit().clear().commit()
         prefs.setStorageTarget(StorageTarget.LOCAL)

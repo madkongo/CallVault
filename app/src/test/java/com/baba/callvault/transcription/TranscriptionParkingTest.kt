@@ -8,6 +8,8 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
@@ -170,7 +172,7 @@ class TranscriptionParkingTest {
     fun `a parked run whose recording is gone is dropped, not started`() = runBlocking {
         runDeferredWorker(namedInput)
         val key = TranscriptionParking.all(context).single().key
-        com.baba.callvault.data.recordings.RecordingCatalog.removeName(context, call)
+        com.baba.callvault.data.recordings.RecordingCatalog.removeName(context, call, CascadeReason.USER_DELETE)
 
         prefs.setTranscriptionCloudMobileData(true)
         val released = TranscriptionScheduler.releaseParkedNow(context)

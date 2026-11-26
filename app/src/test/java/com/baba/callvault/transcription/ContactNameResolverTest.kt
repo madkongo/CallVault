@@ -8,6 +8,8 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -40,7 +42,7 @@ class ContactNameResolverTest {
 
     @Test
     fun `it names the same contact the recordings list does`() = runBlocking {
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
         val name = "20260101_120000.000+0200_voip_Dana.ogg"
         RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L)
 

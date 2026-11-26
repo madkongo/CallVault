@@ -13,6 +13,7 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.NonCancellable
@@ -259,10 +260,10 @@ object RecordingCatalog {
      * The transcript cascade is explicit because transcripts live in a separate database (see
      * [TranscriptCascade]); SQLite cannot do it for us.
      */
-    suspend fun removeName(context: Context, displayName: String) {
+    suspend fun removeName(context: Context, displayName: String, reason: CascadeReason) {
         runCatching { dao(context).deleteByName(displayName) }
             .onFailure { AppLogger.w(TAG, "removeName('$displayName') failed: ${it.message}") }
-        TranscriptCascade.deleteFor(context, listOf(displayName))
+        TranscriptCascade.deleteFor(context, listOf(displayName), reason)
     }
 
     /**
@@ -287,10 +288,11 @@ object RecordingCatalog {
      * Clears the single copy whose content URI is [uri] (device or Drive) from its row, then drops the
      * row if no copy remains. Mirrors a per-copy delete of a BOTH recording.
      *
-     * @param cascade false forgets the catalog row only and keeps the transcript, summary, notes and tags (the rescan).
+     * @param reason why the data goes with the last copy, or null to forget the catalog row only and keep the transcript,
+     *   summary, notes and tags (the rescan, and a Drive repair that has just parked the data). Required, so a caller states it.
      * @return the recording's name when this call took its LAST copy (so its sidecars can follow, C41), else null.
      */
-    suspend fun removeCopyByUri(context: Context, uri: Uri, cascade: Boolean = true): String? {
+    suspend fun removeCopyByUri(context: Context, uri: Uri, reason: CascadeReason?): String? {
         // Names whose last copy this call removes. Captured before deleteEmpty(), which is a bulk
         // delete and so cannot report what it dropped — and the transcript cascade needs to know.
         // This is the path the retention sweep takes (it deletes per copy, not by name).
@@ -309,8 +311,8 @@ object RecordingCatalog {
             dao.deleteEmpty()
         }.onFailure { AppLogger.w(TAG, "removeCopyByUri($uri) failed: ${it.message}") }
 
-        // A rescan forgets the row only (cascade = false): data is deleted on a user's delete, never on a guess.
-        if (cascade) TranscriptCascade.deleteFor(context, orphaned)
+        // A rescan forgets the row only (reason = null): data is deleted on a user's delete, never on a guess.
+        if (reason != null) TranscriptCascade.deleteFor(context, orphaned, reason)
         return orphaned.firstOrNull()
     }
 

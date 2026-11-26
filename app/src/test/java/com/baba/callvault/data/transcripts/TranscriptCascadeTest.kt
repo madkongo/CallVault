@@ -59,6 +59,34 @@ class TranscriptCascadeTest {
      * waits for a result that is thrown away.
      */
     @Test
+    fun a_retention_cascade_never_takes_a_starred_recordings_data() = runBlocking {
+        // BabApps #431: the clean-up protects starred calls before it gets here; this is the last line if one slips through.
+        val starred = "retention-starred.ogg"
+        val plain = "retention-plain.ogg"
+        listOf(starred, plain).forEach { RecordingCatalog.recordLocal(context, it, "content://local/$it".toUri(), 10L, 0L); seedTranscript(it) }
+        com.baba.callvault.data.transcripts.db.TranscriptDatabase.get(context).favouriteDao().add(starred)
+
+        TranscriptCascade.deleteFor(context, listOf(starred, plain), CascadeReason.RETENTION_DELETE)
+
+        assertNotNull("a starred call's transcript survives the clean-up's cascade", transcript(starred))
+        assertNull("an unstarred call's transcript goes", transcript(plain))
+    }
+
+    @Test
+    fun a_user_delete_takes_a_starred_recordings_data() = runBlocking {
+        // The user deleting it is the one thing that does.
+        val starred = "user-starred.ogg"
+        RecordingCatalog.recordLocal(context, starred, "content://local/$starred".toUri(), 10L, 0L)
+        seedTranscript(starred)
+        com.baba.callvault.data.transcripts.db.TranscriptDatabase.get(context).favouriteDao().add(starred)
+
+        TranscriptCascade.deleteFor(context, listOf(starred), CascadeReason.USER_DELETE)
+
+        assertNull(transcript(starred))
+        assertFalse(com.baba.callvault.data.transcripts.db.TranscriptDatabase.get(context).favouriteDao().isFavourite(starred))
+    }
+
+    @Test
     fun deleting_the_recording_being_transcribed_stops_the_run() = runBlocking {
         // Arrange
         val name = "in-flight.ogg"
@@ -67,7 +95,7 @@ class TranscriptCascadeTest {
         TranscriptionInFlight.claim(name)
 
         // Act
-        RecordingCatalog.removeName(context, name)
+        RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)
 
         // Assert
         assertTrue("the run was left going after its recording was deleted", TranscriptionEngine.wasAborted())
@@ -84,7 +112,7 @@ class TranscriptCascadeTest {
         TranscriptionInFlight.claim(running)
 
         // Act
-        RecordingCatalog.removeName(context, deleted)
+        RecordingCatalog.removeName(context, deleted, CascadeReason.USER_DELETE)
 
         // Assert
         assertFalse("an unrelated delete stopped the run", TranscriptionEngine.wasAborted())
@@ -99,7 +127,7 @@ class TranscriptCascadeTest {
         assertNotNull("precondition: transcript was seeded", transcript(name))
 
         // Act
-        RecordingCatalog.removeName(context, name)
+        RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)
 
         // Assert
         assertNull("transcript outlived the recording", transcript(name))
@@ -115,7 +143,7 @@ class TranscriptCascadeTest {
         seedTranscript(name)
 
         // Act
-        RecordingCatalog.removeCopyByUri(context, uri)
+        RecordingCatalog.removeCopyByUri(context, uri, CascadeReason.USER_DELETE)
 
         // Assert
         assertNull("transcript outlived its last copy", transcript(name))
@@ -132,7 +160,7 @@ class TranscriptCascadeTest {
         seedTranscript(name)
 
         // Act
-        RecordingCatalog.removeCopyByUri(context, localUri)
+        RecordingCatalog.removeCopyByUri(context, localUri, CascadeReason.USER_DELETE)
 
         // Assert
         assertNotNull("transcript was destroyed while the recording still exists", transcript(name))
@@ -154,7 +182,7 @@ class TranscriptCascadeTest {
         )
 
         // Act
-        RecordingCatalog.removeName(context, name)
+        RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)
 
         // Assert
         val left = labels.all().map { it.displayName }
@@ -168,7 +196,7 @@ class TranscriptCascadeTest {
         RecordingCatalog.recordLocal(context, name, "content://local/4".toUri(), 10L, 0L)
 
         // Act / Assert — must not throw.
-        RecordingCatalog.removeName(context, name)
+        RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)
         assertTrue(true)
     }
 

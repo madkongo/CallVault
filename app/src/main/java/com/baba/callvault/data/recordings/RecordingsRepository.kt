@@ -9,6 +9,7 @@
 package com.baba.callvault.data.recordings
 
 import android.content.Context
+import com.baba.callvault.data.transcripts.CascadeReason
 import android.net.Uri
 import android.provider.ContactsContract
 import androidx.core.net.toUri
@@ -440,7 +441,7 @@ object RecordingsRepository {
         // Drop the recording from the catalog (all copies are gone) so Home reflects the deletion. Not cancellable: the
         // files above are already gone, and a screen closed meanwhile must not leave the row, transcript and notes of
         // a recording that no longer exists (C111).
-        withContext(NonCancellable) { RecordingCatalog.removeName(context, item.displayName) }
+        withContext(NonCancellable) { RecordingCatalog.removeName(context, item.displayName, CascadeReason.USER_DELETE) }
         deletedAny
     }
 
@@ -479,7 +480,7 @@ object RecordingsRepository {
             // Drop every one from the catalog by name, so Home reflects the deletion even for a row
             // whose URI delete no-op'd above. Not cancellable, as in [deleteRecording] (C111).
             withContext(NonCancellable) {
-                for (item in items) RecordingCatalog.removeName(context, item.displayName)
+                for (item in items) RecordingCatalog.removeName(context, item.displayName, CascadeReason.USER_DELETE)
             }
         }
 
@@ -548,7 +549,7 @@ object RecordingsRepository {
      */
     suspend fun deleteFile(context: Context, uri: Uri): Boolean {
         val orphans = mutableListOf<String>()
-        val deleted = deleteCopy(context, uri, orphans)
+        val deleted = deleteCopyFor(context, uri, orphans, CascadeReason.USER_DELETE)
         // The sidecars follow the last copy, so neither the number nor the transcript text outlives the call (C41).
         withContext(NonCancellable) { RecordingSidecars.deleteOrphanedFor(context, orphans) }
         return deleted
@@ -559,7 +560,13 @@ object RecordingsRepository {
      * for the caller to pass to [RecordingSidecars.deleteOrphanedFor] once for the whole batch. The retention sweep uses
      * it, so deleting thousands of copies lists each folder once instead of once per copy.
      */
-    suspend fun deleteCopy(context: Context, uri: Uri, orphanedNames: MutableCollection<String>): Boolean = withContext(Dispatchers.IO) {
+    suspend fun deleteCopy(context: Context, uri: Uri, orphanedNames: MutableCollection<String>): Boolean =
+        deleteCopyFor(context, uri, orphanedNames, CascadeReason.RETENTION_DELETE)
+
+    /** [deleteCopy] for a stated [reason]: the clean-up's is [CascadeReason.RETENTION_DELETE], a user's tap is USER_DELETE. */
+    private suspend fun deleteCopyFor(
+        context: Context, uri: Uri, orphanedNames: MutableCollection<String>, reason: CascadeReason,
+    ): Boolean = withContext(Dispatchers.IO) {
         val deleted = deleteOne(context, uri, copyOf(context, uri)) == DeleteLog.Outcome.DELETED
         // Clear this copy from the catalog ONLY if the file is actually gone (dropping the row if it was
         // the last copy). Clearing it regardless is what stranded 123 recordings on one device's Drive:
@@ -569,7 +576,7 @@ object RecordingsRepository {
         // that promise true.
         if (deleted) {
             // Not cancellable: the file is already gone, so the row must follow (C111).
-            withContext(NonCancellable) { RecordingCatalog.removeCopyByUri(context, uri) }?.let { orphanedNames += it }
+            withContext(NonCancellable) { RecordingCatalog.removeCopyByUri(context, uri, reason) }?.let { orphanedNames += it }
         } else {
             AppLogger.w(TAG, "Keeping the catalog entry for $uri so the next sweep can retry the delete")
         }

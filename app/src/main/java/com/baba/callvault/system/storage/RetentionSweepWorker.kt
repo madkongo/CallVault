@@ -22,6 +22,7 @@ import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.UntrackedRecordings
 import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.utils.AppLogger
@@ -333,7 +334,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         )
         if (orphaned.isEmpty()) return emptyList()
         AppLogger.i(TAG, "Removing what ${orphaned.size} deleted untracked recording(s) left behind")
-        TranscriptCascade.deleteFor(applicationContext, orphaned)
+        TranscriptCascade.deleteFor(applicationContext, orphaned, CascadeReason.RETENTION_DELETE)
         return orphaned.toList()
     }
 

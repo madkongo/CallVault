@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.transcripts.CascadeReason
+
 import android.Manifest
 import android.app.Application
 import android.app.NotificationChannel
@@ -65,7 +67,7 @@ class AfterCallDecisionTest {
         // Asking is on unless a test says otherwise: startup keeps every waiting recording when it is off.
         prefs.setAfterCallMode(AfterCallMode.ASK)
         AfterCallDecisions.pendingNames(context).forEach { AfterCallDecisions.release(context, it) }
-        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName) }
+        RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
     }
 
     @After
