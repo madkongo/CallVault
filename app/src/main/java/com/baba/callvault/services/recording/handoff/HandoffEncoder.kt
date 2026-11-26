@@ -131,6 +131,8 @@ class HandoffEncoder(
             muxer = MediaMuxer(outFd, muxerFormat)
             if (abandoned) throw IllegalStateException("the open was given up on; not starting the codec")
             codec.start()
+            // Given up on while it opened (round 3, L2): released here, never left as a live codec and muxer on the output.
+            if (abandoned) throw IllegalStateException("the open was given up on after it started")
             ready = true
         } finally {
             // Nothing opened here is left open on a throw; the muxer does not own outFd, so the fallback can still use it.

@@ -57,6 +57,9 @@ class ScrcpyAudioMuxer(
     @Volatile var stopOk: Boolean? = null
         private set
 
+    /** The dropped-frame warning is said once per muxer, not per packet (round 3). */
+    private var notReadyLogged = false
+
     companion object {
         private const val TAG = "CV:ScrcpyAudioMuxer"
     }
@@ -125,7 +128,7 @@ class ScrcpyAudioMuxer(
 
         // Guard: only write if the muxer is fully started and we have a valid track.
         if (!isMuxerStarted || audioTrackIndex < 0) {
-            AppLogger.w(TAG, "writePacket(): muxer not ready – dropping frame")
+            if (!notReadyLogged) { notReadyLogged = true; AppLogger.w(TAG, "writePacket(): muxer not ready or closed; dropping frames (said once)") }
             return
         }
 
