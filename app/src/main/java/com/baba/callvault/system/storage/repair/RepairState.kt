@@ -53,7 +53,8 @@ object RepairState {
         val current = noteFile.takeIf { it.exists() }?.let { runCatching { StagingNote.fields(it.readText()) }.getOrNull() } ?: return false
         if (current["name"].isNullOrBlank()) return false
         changes.forEach { (k, v) -> if (v == null) current.remove(k) else current[k] = v }
-        return StagingNote.writeAtomically(noteFile, current.entries.joinToString("\n") { "${it.key}=${it.value}" })
+        // The repair worker only, off the call path: durable (fsync), as §5d's crash-safety needs.
+        return StagingNote.writeAtomically(noteFile, current.entries.joinToString("\n") { "${it.key}=${it.value}" }, durable = true)
     }
 
     fun isAwaitingUser(state: String?): Boolean =

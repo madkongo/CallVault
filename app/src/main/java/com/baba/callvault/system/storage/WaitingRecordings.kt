@@ -168,7 +168,8 @@ object WaitingRecordings {
         val unique = WaitingPublisher.freeName(name) { it in otherWaitingNames(file) }
         val note = old?.note?.copy(fileName = unique, mimeType = mimeType ?: old.note.mimeType)
             ?: StagingNote("none", unique, mimeType ?: "audio/ogg", file.lastModified())
-        WaitingNote.write(file, WaitingNote(note, old?.finishedAt, old?.extras))
+        // The call-end rename (stop path): no fsync (G16 H2); the rename keeps it atomic.
+        WaitingNote.write(file, WaitingNote(note, old?.finishedAt, old?.extras), durable = false)
         true
     }.onFailure { AppLogger.w(TAG, "Could not rename the waiting recording ${file.name}: ${it.message}") }.getOrDefault(false)
 
@@ -188,7 +189,7 @@ object WaitingRecordings {
             LiveStagingFiles.release(file)
             val old = WaitingNote.read(file)
             val note = old?.note?.copy(mimeType = mimeType) ?: StagingNote("none", file.name, mimeType, file.lastModified())
-            runCatching { WaitingNote.write(file, WaitingNote(note, System.currentTimeMillis(), extras)) }
+            runCatching { WaitingNote.write(file, WaitingNote(note, System.currentTimeMillis(), extras), durable = false) } // the finish path
                 .onFailure { AppLogger.w(TAG, "Could not mark ${file.name} finished; it will be saved as a cut-off: ${it.message}") }
             CallEndLog.record(
                 context,
@@ -244,7 +245,8 @@ object WaitingRecordings {
         // The waiting note is written BEFORE the staging note is removed, so a kill in between leaves a named recording.
         val noteWritten = runCatching {
             val base = (stagingNote ?: StagingNote("none", name, mimeType, target.lastModified())).copy(fileName = name, mimeType = mimeType)
-            WaitingNote.write(target, WaitingNote(base, null))
+            // Durable only off the call path (the rescue, the repair); the call-end flow (live) never waits on an fsync.
+            WaitingNote.write(target, WaitingNote(base, null), durable = !live)
             rename(target, name, mimeType) // never the name of a call already waiting
         }.onFailure { AppLogger.w(TAG, "Could not write the note of the moved recording ${target.name}: ${it.message}") }.isSuccess
         // Removed only once the new note exists: otherwise the staging note is the one left that names the recording.

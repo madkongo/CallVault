@@ -274,7 +274,7 @@ class CutOffRescueConfirmedTest {
     @Test
     fun `the stop mark survives the note's round trip and a move into waiting storage`() {
         val f = stage("mark", ageMs = 0, stop = OrphanStop.NONE)
-        assertTrue(StagingNote.markOrphanStop(f, OrphanStop.CALL_ENDED))
+        assertTrue(StagingNote.markOrphanStop(f, OrphanStop.CALL_ENDED, durable = false))
 
         val note = StagingNote.decode(StagingNote.fileFor(f).readText())!!
         assertEquals(OrphanStop.CALL_ENDED, note.orphanStop)
@@ -285,7 +285,7 @@ class CutOffRescueConfirmedTest {
     @Test
     fun `a file with no note cannot be marked`() {
         val f = File(dir, "rec_stage_nonote.tmp").apply { writeBytes(ByteArray(10)) }
-        assertFalse(StagingNote.markOrphanStop(f, OrphanStop.STOPPED))
+        assertFalse(StagingNote.markOrphanStop(f, OrphanStop.STOPPED, durable = false))
     }
 
     // ---- BabApps #432 round 3: the rescue publishes only a playable file ----

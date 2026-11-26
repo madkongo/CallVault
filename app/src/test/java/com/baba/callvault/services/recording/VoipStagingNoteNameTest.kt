@@ -28,12 +28,12 @@ class VoipStagingNoteNameTest {
 
     @Test fun `an incoming call's note carries the name a normal finish gives`() {
         val final = VoipLateCaller.finalName(startName, "WhatsApp", "Feroza", "in")
-        assertTrue(StagingNote.updateFileName(staged, final))
+        assertTrue(StagingNote.updateFileName(staged, final, durable = false))
         assertEquals("20261119_101010.000+0200_in_voip-WhatsApp_Feroza.ogg", rescuedName())
     }
 
     @Test fun `an outgoing call's note carries the name a normal finish gives`() {
-        StagingNote.updateFileName(staged, VoipLateCaller.finalName(startName, null, null, "out"))
+        StagingNote.updateFileName(staged, VoipLateCaller.finalName(startName, null, null, "out"), durable = false)
         assertEquals("20261119_101010.000+0200_out_voip.ogg", rescuedName())
     }
 
@@ -42,8 +42,8 @@ class VoipStagingNoteNameTest {
     }
 
     @Test fun `the other note fields survive the rename`() {
-        StagingNote.markOrphanStop(staged, OrphanStop.STOPPED, 3, true)
-        StagingNote.updateFileName(staged, "x_in_voip.ogg")
+        StagingNote.markOrphanStop(staged, OrphanStop.STOPPED, 3, true, durable = false)
+        StagingNote.updateFileName(staged, "x_in_voip.ogg", durable = false)
         val n = StagingNote.decode(StagingNote.fileFor(staged).readText())!!
         assertEquals(OrphanStop.STOPPED, n.orphanStop)
         assertTrue(n.appCall)
@@ -53,19 +53,19 @@ class VoipStagingNoteNameTest {
 
     @Test fun `no note, a garbled note or no staged file changes nothing`() {
         StagingNote.fileFor(staged).delete()
-        assertFalse(StagingNote.updateFileName(staged, "a.ogg"))
+        assertFalse(StagingNote.updateFileName(staged, "a.ogg", durable = false))
         assertFalse(StagingNote.fileFor(staged).exists())
         StagingNote.fileFor(staged).writeText("junk")
-        assertFalse(StagingNote.updateFileName(staged, "a.ogg"))
+        assertFalse(StagingNote.updateFileName(staged, "a.ogg", durable = false))
         assertEquals("junk", StagingNote.fileFor(staged).readText())
         StagingNote.fileFor(staged).writeText(StagingNote("content://f", startName, "audio/ogg", 7L).encode())
         staged.delete()
-        assertFalse(StagingNote.updateFileName(staged, "a.ogg"))
+        assertFalse(StagingNote.updateFileName(staged, "a.ogg", durable = false))
         assertEquals(startName, rescuedName())
     }
 
     @Test fun `a blank name is refused`() {
-        assertFalse(StagingNote.updateFileName(staged, " "))
+        assertFalse(StagingNote.updateFileName(staged, " ", durable = false))
         assertEquals(startName, rescuedName())
     }
 
@@ -88,10 +88,10 @@ class StagingNoteAtomicWriteTest {
     @After fun tearDown() { dir.deleteRecursively() }
 
     @Test fun `a rename writes through a temp that is gone afterwards`() {
-        assertTrue(StagingNote.updateFileName(staged, "b.ogg"))
+        assertTrue(StagingNote.updateFileName(staged, "b.ogg", durable = false))
         assertEquals("b.ogg", StagingNote.decode(StagingNote.fileFor(staged).readText())!!.fileName)
         assertEquals(listOf("rec_stage_1.tmp", "rec_stage_1.tmp.note"), dir.list()!!.sorted())
-        assertTrue(StagingNote.markOrphanStop(staged, OrphanStop.STOPPED))
+        assertTrue(StagingNote.markOrphanStop(staged, OrphanStop.STOPPED, durable = false))
         assertEquals(2, dir.list()!!.size)
     }
 
@@ -101,19 +101,19 @@ class StagingNoteAtomicWriteTest {
         assertFalse(com.baba.callvault.system.storage.SafHelper.isStagedRecording(stray))
         assertFalse(StagingNote.isStrayNoteTemp(StagingNote.fileFor(staged)))
         assertEquals("a.ogg", StagingNote.decode(StagingNote.fileFor(staged).readText())!!.fileName)
-        assertTrue(StagingNote.updateFileName(staged, "c.ogg"))
+        assertTrue(StagingNote.updateFileName(staged, "c.ogg", durable = false))
         assertEquals("c.ogg", StagingNote.decode(StagingNote.fileFor(staged).readText())!!.fileName)
     }
 
     @Test fun `a failed write keeps the old note and removes the temp`() {
         val note = StagingNote.fileFor(staged)
-        assertFalse(StagingNote.writeAtomically(File(dir, "missing/x.note"), "z"))
+        assertFalse(StagingNote.writeAtomically(File(dir, "missing/x.note"), "z", durable = false))
         assertEquals("a.ogg", StagingNote.decode(note.readText())!!.fileName)
     }
 
     @Test fun `an update after the recording finished does not bring the note back`() {
         StagingNote.deleteWithNote(staged)
-        assertFalse(StagingNote.updateFileName(staged, "late.ogg"))
+        assertFalse(StagingNote.updateFileName(staged, "late.ogg", durable = false))
         assertFalse(StagingNote.fileFor(staged).exists())
         assertEquals(0, dir.list()!!.size)
     }

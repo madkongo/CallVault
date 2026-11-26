@@ -25,7 +25,7 @@ class NoteAtomicWriteTest {
         val staged = tmp.newFile("rec_stage_9.tmp")
         assertTrue(SafHelper.writeStagingNote(staged, "content://f", "a.m4a", "audio/mp4a-latm", startedElapsedMs = 1L, bootCount = 2))
         assertEquals("createAudioFile's note write", 0, syncs)
-        assertTrue(StagingNote.markOrphanStop(staged, OrphanStop.STOPPED))
+        assertTrue(StagingNote.markOrphanStop(staged, OrphanStop.STOPPED, durable = true))
         assertEquals(1, syncs)
     }
 
@@ -46,9 +46,9 @@ class NoteAtomicWriteTest {
     fun `a crash between the temp write and the rename leaves the old note intact`() {
         val rec = tmp.newFile("rec_wait_1.tmp")
         val old = WaitingNote(StagingNote("none", "a.m4a", "audio/mp4", 1L), finishedAt = null)
-        WaitingNote.write(rec, old)
+        WaitingNote.write(rec, old, durable = false)
         StagingNote.renameForTest = { _, _ -> throw IllegalStateException("killed before the rename") }
-        val failed = runCatching { WaitingNote.write(rec, old.copy(note = old.note.copy(fileName = "b.m4a"))) }
+        val failed = runCatching { WaitingNote.write(rec, old.copy(note = old.note.copy(fileName = "b.m4a")), durable = false) }
         assertTrue(failed.isFailure)
         assertEquals("a.m4a", WaitingNote.read(rec)!!.note.fileName)
         assertFalse("no temp left behind", File(rec.parentFile, rec.name + StagingNote.SUFFIX + StagingNote.TMP_SUFFIX).exists())
@@ -64,9 +64,9 @@ class NoteAtomicWriteTest {
         assertTrue(text, text.contains("future=keep me"))
         assertTrue(text, text.contains("name=b.m4a"))
         // The staging note's own writers keep them too.
-        assertTrue(StagingNote.markOrphanStop(rec, OrphanStop.STOPPED))
+        assertTrue(StagingNote.markOrphanStop(rec, OrphanStop.STOPPED, durable = false))
         assertTrue(StagingNote.fileFor(rec).readText().contains("future=keep me"))
-        assertTrue(StagingNote.updateFileName(rec, "c.m4a"))
+        assertTrue(StagingNote.updateFileName(rec, "c.m4a", durable = false))
         assertTrue(StagingNote.fileFor(rec).readText().contains("repairId=abc"))
     }
 
@@ -77,5 +77,26 @@ class NoteAtomicWriteTest {
         val back = WaitingNote.decode(w.encode())!!
         assertEquals(w, back)
         assertEquals(1, w.encode().lines().count { it.startsWith("finished=") })
+    }
+
+    @Test
+    fun `every note write on the call path (start, stop, mic-heal, in-call) passes durable = false (guard)`() {
+        val root = File(System.getProperty("user.dir")!!).let { if (File(it, "app").isDirectory) File(it, "app") else it }
+        val main = File(root, "src/main/java/com/baba/callvault")
+        val callPath = listOf("services", "server").flatMap { File(main, it).walkTopDown().filter { f -> f.isFile && f.name.endsWith(".kt") }.toList() }
+        val writers = listOf("StagingNote.markOrphanStop(", "StagingNote.updateFileName(", "WaitingNote.write(", "StagingNote.writeAtomically(")
+        val offenders = callPath.flatMap { f ->
+            val src = f.readText()
+            writers.flatMap { w ->
+                Regex(Regex.escape(w)).findAll(src).map { m -> src.substring(m.range.first, minOf(src.length, m.range.first + 400)).substringBefore("\n\n") }
+                    .filter { call -> !call.substringBefore(")\n").contains("durable = false") && !call.contains("durable = false") }
+                    .map { "${f.name}: ${it.lineSequence().first()}" }.toList()
+            }
+        }
+        assertTrue("call-path note writes without durable = false: $offenders", offenders.isEmpty())
+        // The waiting-storage writers used at call start and call end.
+        val waiting = File(main, "system/storage/WaitingRecordings.kt").readText()
+        assertTrue(waiting.substringAfter("private fun renameLocked(").substringBefore("private fun otherWaitingNames").contains("durable = false"))
+        assertTrue(waiting.substringAfter("fun ready(").substringBefore("fun finish(").contains("durable = false"))
     }
 }

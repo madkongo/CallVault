@@ -71,7 +71,7 @@ class CutOffRepairRunnerTest {
 
         fun raw(n: Int, state: String? = RepairState.PENDING, mtime: Long = n * 1000L): File {
             val f = File(waiting, "rec_wait_$n.tmp").apply { writeBytes(ByteArray(100)); setLastModified(mtime) }
-            WaitingNote.write(f, WaitingNote(StagingNote("none", "call$n.m4a", "audio/mp4a-latm", 1L), null))
+            WaitingNote.write(f, WaitingNote(StagingNote("none", "call$n.m4a", "audio/mp4a-latm", 1L), null), durable = false)
             if (state != null) RepairState.update(f, mapOf(RepairState.KEY to state))
             f.setLastModified(mtime)
             return f

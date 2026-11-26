@@ -463,7 +463,7 @@ object OrphanRecorderSession {
         override fun orphanWasAppCall(): Boolean = runCatching { prefs.getBoolean(KEY_SESSION_APP_CALL, false) }.getOrDefault(false)
 
         override fun markOrphanStopped(file: File, callEnded: Boolean, ranOnSeconds: Int, appCall: Boolean): Boolean =
-            StagingNote.markOrphanStop(file, if (callEnded) OrphanStop.CALL_ENDED else OrphanStop.STOPPED, ranOnSeconds, appCall)
+            StagingNote.markOrphanStop(file, if (callEnded) OrphanStop.CALL_ENDED else OrphanStop.STOPPED, ranOnSeconds, appCall, durable = false) // a stop
 
         override fun daemonFinalisedOrphan(exclude: File?): DaemonFinalised? {
             val file = prefs.getString(KEY_SESSION_STAGING, null)?.let(::File) ?: return null

@@ -141,7 +141,7 @@ data class WaitingNote(val note: StagingNote, val finishedAt: Long?, val extras:
             StagingNote.fileFor(recording).takeIf { it.exists() }?.let { runCatching { decode(it.readText()) }.getOrNull() }
 
         /** Atomic (temp, fsync, rename); unknown keys travel in [StagingNote.extra]. Throws when the note could not be written. */
-        fun write(recording: File, note: WaitingNote, durable: Boolean = true) =
+        fun write(recording: File, note: WaitingNote, durable: Boolean) =
             check(StagingNote.writeAtomically(StagingNote.fileFor(recording), note.encode(), durable)) { "the note could not be written" }
     }
 }

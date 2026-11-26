@@ -90,10 +90,10 @@ data class StagingNote(
          * empty or half one. Returns false on failure; the temp is removed.
          *
          * [durable] adds an fsync before the rename (G02-E §5d, G16 §6.3), so a power loss cannot leave a renamed but empty note.
-         * It is for the LATER updates, off the call path (the finish, the repair, the publish). The note written at recording start
-         * passes `durable = false`: nothing new may block the call path (G16 review H2).
+         * REQUIRED, no default (G16-A brief check): true only off the call path (the repair, the publish); false at call start, stop,
+         * mic-heal and every in-call write, where nothing new may block (G16 review H2). Either way the rename keeps the write atomic.
          */
-        fun writeAtomically(noteFile: File, text: String, durable: Boolean = true): Boolean {
+        fun writeAtomically(noteFile: File, text: String, durable: Boolean): Boolean {
             val tmp = File(noteFile.parentFile, noteFile.name + TMP_SUFFIX)
             val ok = runCatching {
                 java.io.FileOutputStream(tmp).use { out ->
@@ -153,10 +153,10 @@ data class StagingNote(
          * Writes [stop] into the note beside [staged]. Returns false when there is no readable note (nothing is written).
          * The mark travels with the file, whichever worker publishes it, even after it moved into waiting storage.
          */
-        fun markOrphanStop(staged: File, stop: OrphanStop, ranOnSeconds: Int = 0, appCall: Boolean = false): Boolean {
+        fun markOrphanStop(staged: File, stop: OrphanStop, ranOnSeconds: Int = 0, appCall: Boolean = false, durable: Boolean): Boolean {
             val noteFile = fileFor(staged)
             val note = noteFile.takeIf { it.exists() }?.let { runCatching { decode(it.readText()) }.getOrNull() } ?: return false
-            return writeAtomically(noteFile, note.copy(orphanStop = stop, ranOnSeconds = ranOnSeconds, appCall = appCall).encode())
+            return writeAtomically(noteFile, note.copy(orphanStop = stop, ranOnSeconds = ranOnSeconds, appCall = appCall).encode(), durable)
         }
 
         /**
@@ -165,12 +165,12 @@ data class StagingNote(
          * publish the start-time name). Writes only when the staged file and a readable note both exist, so a
          * recording that finished meanwhile never gets a stray note back. Returns whether it wrote.
          */
-        fun updateFileName(staged: File, fileName: String): Boolean {
+        fun updateFileName(staged: File, fileName: String, durable: Boolean): Boolean {
             if (fileName.isBlank() || !staged.exists()) return false
             val noteFile = fileFor(staged)
             val note = noteFile.takeIf { it.exists() }?.let { runCatching { decode(it.readText()) }.getOrNull() } ?: return false
             if (note.fileName == fileName) return true
-            return writeAtomically(noteFile, note.copy(fileName = fileName).encode())
+            return writeAtomically(noteFile, note.copy(fileName = fileName).encode(), durable)
         }
     }
 }

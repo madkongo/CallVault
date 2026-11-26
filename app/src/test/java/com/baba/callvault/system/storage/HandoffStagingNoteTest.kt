@@ -28,7 +28,7 @@ class HandoffStagingNoteTest {
         assertEquals(1234L, note!!.startedAtMillis)
         assertEquals("call.webm", note.fileName)
         assertEquals(OrphanStop.NONE, note.orphanStop)
-        assertTrue(StagingNote.markOrphanStop(staged, OrphanStop.CALL_ENDED, 30, appCall = false))
+        assertTrue(StagingNote.markOrphanStop(staged, OrphanStop.CALL_ENDED, 30, appCall = false, durable = false))
         assertEquals(OrphanStop.CALL_ENDED, StagingNote.decode(StagingNote.fileFor(staged).readText())!!.orphanStop)
         StagingNote.fileFor(staged).delete()
     }

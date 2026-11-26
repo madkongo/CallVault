@@ -707,6 +707,7 @@ object VoipRecordingCoordinator {
                 pending === saf && StagingNote.updateFileName(
                     staged,
                     VoipLateCaller.finalName(startName, lateAppLabel, lateCaller, VoipDirection.nameToken(direction.get())),
+                    durable = false, // in-call: no fsync on the call path (G16 H2)
                 )
             }
         }

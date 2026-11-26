@@ -69,8 +69,7 @@ class WaitingPublisherTest {
                 StagingNote("none", name, "audio/ogg", now - 60_000L),
                 if (finished) now - ageMs else null,
                 if (finished) WaitingNote.Extras(isVoip = false, appCallMix = false, direction = null) else null,
-            ),
-        )
+            ), durable = false)
         return f
     }
 
@@ -241,7 +240,7 @@ class WaitingPublisherTest {
         // Third review F3: library entry, the cut-off health record and notice; no details file, no question, and no
         // automatic Drive copy or transcription (it never got the keep-or-delete question).
         val f = waiting("c.ogg", 500, finished = true)
-        WaitingNote.write(f, WaitingNote(StagingNote("none", "c.ogg", "audio/ogg", now), now, extras = null))
+        WaitingNote.write(f, WaitingNote(StagingNote("none", "c.ogg", "audio/ogg", now), now, extras = null), durable = false)
         val env = FakeEnv(listOf(f), now = now).apply { hold = true }
         assertEquals(1, WaitingPublisher.run(env).saved)
         assertEquals(0, env.beforeCatalogCalls)
@@ -253,9 +252,9 @@ class WaitingPublisherTest {
     @Test
     fun `a waiting file marked saved-in-full reaches the cut-off steps as saved in full`() = runBlocking {
         val full = waiting("full.ogg", 500, finished = true)
-        WaitingNote.write(full, WaitingNote(StagingNote("none", "full.ogg", "audio/ogg", now, OrphanStop.CALL_ENDED), now, extras = null))
+        WaitingNote.write(full, WaitingNote(StagingNote("none", "full.ogg", "audio/ogg", now, OrphanStop.CALL_ENDED), now, extras = null), durable = false)
         val part = waiting("part.ogg", 500, finished = true)
-        WaitingNote.write(part, WaitingNote(StagingNote("none", "part.ogg", "audio/ogg", now, OrphanStop.STOPPED), now, extras = null))
+        WaitingNote.write(part, WaitingNote(StagingNote("none", "part.ogg", "audio/ogg", now, OrphanStop.STOPPED), now, extras = null), durable = false)
         val env = FakeEnv(listOf(full, part), now = now)
 
         assertEquals(2, WaitingPublisher.run(env).saved)
