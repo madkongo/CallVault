@@ -16,6 +16,13 @@ import android.os.SystemClock
  * meter: the recorder host for the direct capture (read over the binder, `liveZeroRunMs`, present in both hosts because
  * RecorderServiceImpl is shared) or the app for the handoff encoder (read in process). One volatile stamp, so the value and
  * the time it was taken are never seen half updated; a value older than [FRESH_MS] is "no capture running".
+ *
+ * Two runs are kept: [read] is the run in which EVERY channel is zero (what the hold probe is gated on), [readAny] the run in
+ * which ANY channel is zero (what triggers the Microphone-access read, BabApps #432).
+ *
+ * **Keyed by capture session (N2-066).** Each capture takes a [Session] from [begin]; only the newest session's publishes count.
+ * A late handoff encoder of the LAST call keeps feeding its meter after the next call began; with one shared slot its zeros drove
+ * the next call's probes. A stale session's publishes are dropped, and until the new session publishes the value reads NONE.
  */
 object LiveCaptureZeroRun {
 
@@ -27,20 +34,43 @@ object LiveCaptureZeroRun {
 
     private const val FRESH_MS = 3_000L
 
-    private data class Stamp(val zeroMs: Long, val atElapsedMs: Long)
+    private data class Stamp(val sessionId: Long, val zeroMs: Long, val anyMs: Long, val atElapsedMs: Long)
 
-    @Volatile private var stamp = Stamp(NONE, 0L)
+    private val nextId = java.util.concurrent.atomic.AtomicLong(0L)
 
-    fun publish(zeroMs: Long) {
-        stamp = Stamp(zeroMs, SystemClock.elapsedRealtime())
+    @Volatile private var stamp = Stamp(0L, NONE, NONE, 0L)
+
+    /** One capture's handle on the live run. */
+    class Session internal constructor(private val id: Long) {
+        fun publish(zeroMs: Long) = update(id) { it.copy(zeroMs = zeroMs, atElapsedMs = SystemClock.elapsedRealtime()) }
+        fun publishAny(anyMs: Long) = update(id) { it.copy(anyMs = anyMs, atElapsedMs = SystemClock.elapsedRealtime()) }
     }
 
-    fun read(): Long {
+    /** A capture begins: every earlier session is stale from now on, and nothing is published until this one does. */
+    fun begin(): Session {
+        val id = nextId.incrementAndGet()
+        synchronized(this) { stamp = Stamp(id, NONE, NONE, 0L) }
+        return Session(id)
+    }
+
+    private fun update(id: Long, change: (Stamp) -> Stamp) {
+        synchronized(this) {
+            val current = stamp
+            if (current.sessionId == id) stamp = change(current)
+        }
+    }
+
+    fun read(): Long = fresh { it.zeroMs }
+
+    fun readAny(): Long = fresh { it.anyMs }
+
+    private fun fresh(pick: (Stamp) -> Long): Long {
         val s = stamp
-        return if (s.zeroMs >= 0 && SystemClock.elapsedRealtime() - s.atElapsedMs <= FRESH_MS) s.zeroMs else NONE
+        val value = pick(s)
+        return if (value >= 0 && SystemClock.elapsedRealtime() - s.atElapsedMs <= FRESH_MS) value else NONE
     }
 
     fun clear() {
-        stamp = Stamp(NONE, 0L)
+        synchronized(this) { stamp = Stamp(nextId.incrementAndGet(), NONE, NONE, 0L) }
     }
 }

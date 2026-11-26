@@ -33,6 +33,8 @@ import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.data.health.CapturedCaptureLevels
+import com.baba.callvault.services.recording.verdict.CapturePath
+import com.baba.callvault.services.recording.verdict.FinishState
 import com.baba.callvault.server.CaptureLevels
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import com.baba.callvault.services.recording.handoff.HandoffSource
@@ -341,6 +343,7 @@ class AudioRecordingEngine {
             appContext?.let { CallEndLog.record(it, "handoff stop: the wait for the encoder was interrupted; the file was left open for it and for the rescue") }
             lateStaging?.let { LiveStagingFiles.release(it) }
             lateStaging = null
+            finishState = FinishState.UNKNOWN
             lateOutcome = LateOutcome.INTERRUPTED
             return false
         }
@@ -361,12 +364,16 @@ class AudioRecordingEngine {
             val moved = keepRawFile()
             if (moved) lateStaging?.let { LiveStagingFiles.release(it) }
             lateStaging = null
+            finishState = FinishState.FAILED_RAW_KEPT
             lateOutcome = LateOutcome.FAILED_RAW_KEPT
             return false
         }
         finalizeStagingIfNeeded()
         lateStaging?.let { LiveStagingFiles.release(it) }
         lateStaging = null
+        // Published, but only an encoder that said it finished wrote its trailer; one that did not left a file that merely opens.
+        finishState = if (finished) FinishState.FINALISED
+        else FinishState.UNFINALISED
         lateOutcome = LateOutcome.PUBLISHED
         return finished
     }
@@ -416,6 +423,29 @@ class AudioRecordingEngine {
     /** The capture path this session took, for the always-on call-end log ([CallEndLog.capturePathName]). */
     fun capturePathName(): String =
         CallEndLog.capturePathName(isAppCallMix, handoffMode, daemonMode, daemonExpectsDirect)
+
+    /** Which capture path this session took, for the verdict. A handoff whose encoder was still writing at release is the late one. */
+    fun capturePath(): CapturePath = when {
+        isAppCallMix -> CapturePath.VOIP
+        handoffMode -> if (isFinishingLate) CapturePath.HANDOFF_LATE else CapturePath.HANDOFF
+        daemonMode && daemonExpectsDirect -> CapturePath.DIRECT
+        daemonMode -> CapturePath.SCRCPY_DAEMON
+        else -> CapturePath.SCRCPY_LOCAL
+    }
+
+    /** Whether the container was known to be finished at release. */
+    @Volatile var finishState: FinishState = FinishState.UNKNOWN
+        private set
+
+    /** The longest run of failed capture reads the recorder reported at release, in ms (BabApps #185); 0 when none or not reported. */
+    @Volatile var lastReadFaultMs: Long = 0L
+        private set
+
+    /** The recorder at release is not the one the call started on (BabApps #210). */
+    @Volatile var recorderLostAtRelease: Boolean = false
+        private set
+
+    internal fun rememberStartBinderForTest(binder: android.os.IBinder) { startBinder = binder }
 
     /** True when neither the daemon nor the handoff carries this recording (local scrcpy over ADB). */
     val isLocalFallback: Boolean
@@ -1092,6 +1122,9 @@ class AudioRecordingEngine {
                     .isSuccess
             }
             val plan = HandoffStopPlan.of(finalised, discard, daemonStopped, stopFailed = stopResult.isFailure)
+            // A container is known finished only when the encoder said so; one still writing is finished (or not) by the late finish.
+            finishState = if (finalised) FinishState.FINALISED
+            else FinishState.UNFINALISED
             if (plan == HandoffStopPlan.Action.KEEP_FOR_CALL_END) {
                 // The capture may still be writing and the call-end release asks again: it is still recording as far as the
                 // notices and isCurrentlyRecording go (cleared above only for the wait).
@@ -1118,6 +1151,12 @@ class AudioRecordingEngine {
             // Ask the daemon to stop + finalise the container, then close our local fd handle. The local
             // muxer/launcher/client/scope do not exist in this mode, so there is nothing else to tear down.
             val daemon = RecorderConnection.service
+            // The recorder at release must be the one the call started on: a recorder relaunched in the last moments answers
+            // the ping too, and its empty session would be read as a clean stop (BabApps #210).
+            recorderLostAtRelease = run {
+                val current = daemon?.asBinder()
+                VoipDaemonContinuity.recorderLost(startBinder, current, runCatching { current?.pingBinder() == true }.getOrDefault(false))
+            }
             var stopped = false
             if (daemon == null) {
                 AppLogger.w(TAG, "No daemon binder at release: its recording was never asked to stop")
@@ -1139,12 +1178,15 @@ class AudioRecordingEngine {
                     ?.let { CaptureLevels.strip(it) }
                     ?.takeIf { it.isNotBlank() }
                     ?.let { AppLogger.w(TAG, "Capture health for the recording just ended: $it") }
+                lastReadFaultMs = com.baba.callvault.server.ReadFaultTally.longestRunMsIn(diagnostics)
                 // Asked after stopRecording, as the app-call path does: the session measured it.
                 if (isAppCallMix) {
                     farPartyHeard = runCatching { daemon.voipFarPartyHeard() }.getOrNull()
                 }
             }
             if (discard && !stopped) return keepForCallEnd()
+            finishState = if (stopped) FinishState.FINALISED
+            else FinishState.UNFINALISED
             runCatching { outputPfd?.close() }
             daemonRecording = false
             startBinder = null
@@ -1165,7 +1207,9 @@ class AudioRecordingEngine {
 
         runCatching { scrcpyClient?.stop() }
         runCatching { audioPipeReadScope?.cancel() }
-        runCatching { scrcpyAudioMuxer?.close() }
+        val muxerClosed = runCatching { scrcpyAudioMuxer?.close() }.isSuccess
+        finishState = if (muxerClosed) FinishState.FINALISED
+        else FinishState.UNFINALISED
         runCatching { outputPfd?.close() }
         return finishRelease(discard)
     }

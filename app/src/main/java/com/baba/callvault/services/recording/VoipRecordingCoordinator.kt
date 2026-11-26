@@ -20,7 +20,12 @@ import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.health.CallOutcome
-import com.baba.callvault.data.health.CallOutcomes
+import com.baba.callvault.services.recording.verdict.CallFacts
+import com.baba.callvault.services.recording.verdict.CallVerdict
+import com.baba.callvault.services.recording.verdict.CapturePath
+import com.baba.callvault.services.recording.verdict.Connection
+import com.baba.callvault.services.recording.verdict.FinishState
+import com.baba.callvault.services.recording.verdict.VoipFacts
 import com.baba.callvault.data.health.Prerequisite
 import com.baba.callvault.data.health.SetupFingerprint
 import com.baba.callvault.data.health.SetupHealthStore
@@ -1542,14 +1547,14 @@ object VoipRecordingCoordinator {
                         // off a call, and they have not asked to wait for anything yet.
                         WaveformDrawWorker.enqueue(context, name, safUri)
                         // SafHelper.fileSize() returns -1 specifically for "unknown" (a provider that can't
-                        // report a length right now), never for "empty" — that's 0. CallOutcomes.of() cannot
+                        // report a length right now), never for "empty" — that's 0. The verdict cannot
                         // tell the two apart and would judge a negative size as EMPTY_FILE, so an unknowable
                         // size must never reach it: recording nothing is the safe direction, not guessing.
                         if (size < 0L) {
                             AppLogger.i(TAG, "VoIP file size unknown for '$name' (SAF reported $size); skipping the setup-health write")
                         } else {
                             runCatching {
-                                val outcome = CallOutcomes.of(size, daemonDied = daemonDied, farPartyHeard = farHeard)
+                                val outcome = appCallOutcome(context, name, size, daemonDied, farHeard)
                                 SetupHealthStore(context).record(
                                     outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)),
                                     callAt = RecordingsRepository.parseName(name).startedAtMillis,
@@ -1612,7 +1617,7 @@ object VoipRecordingCoordinator {
             }
             logOutcome(context, VoipOutcome.Reason.WAITING_FOR_FOLDER, recordedMs, size)
             runCatching {
-                val outcome = CallOutcomes.of(size, daemonDied = daemonDied, farPartyHeard = farHeard)
+                val outcome = appCallOutcome(context, name, size, daemonDied, farHeard)
                 SetupHealthStore(context).record(
                     outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)),
                     callAt = RecordingsRepository.parseName(name).startedAtMillis,
@@ -1623,6 +1628,22 @@ object VoipRecordingCoordinator {
                 WaitingNote.Extras(isVoip = true, appCallMix = false, direction = VoipDirection.nameToken(direction)),
             )
         }
+    }
+
+    /**
+     * What this app call proved, from the one verdict (BabApps #432). The recorder confirmed it stopped before anything is
+     * published, so the container is finished; a call that reached here connected. Its near side is not yet measured per
+     * channel (the capture sends no level record), so only the far-side check can fail it; a Microphone-access verdict for app
+     * calls waits for that record. One always-on line carries the evidence.
+     */
+    private fun appCallOutcome(context: Context, name: String, size: Long, daemonDied: Boolean, farHeard: Boolean): CallOutcome {
+        val facts = CallFacts(
+            path = CapturePath.VOIP, finish = FinishState.FINALISED, sizeBytes = size, daemonLost = daemonDied,
+            connection = Connection.Yes(0L), voip = VoipFacts(farHeard = farHeard),
+        )
+        val outcome = CallVerdict.judge(facts)
+        CallEndLog.record(context, "app call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)}")
+        return outcome
     }
 
     /** The always-on outcome line of this app call (review N8). Never throws. */

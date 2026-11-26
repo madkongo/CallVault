@@ -384,4 +384,30 @@ class SetupHealthStoreTest {
         assertEquals(FailureReason.DAEMON_DIED, facts.lastFailureReason)
         assertEquals(0L, facts.lastFailureCallAt)
     }
+
+    @Test
+    fun `an unverified or not-connected call changes only the observation, never the verified date or the failure`() {
+        store.record(CallOutcome.Verified, 5_000L, "Feroza", "fp-1")
+        store.recordFailure(6_000L, FailureReason.ONE_SIDED, "Carl", callAt = 5_900L)
+        val before = store.read()
+
+        store.record(CallOutcome.Unverified(UnverifiedReason.FINISH_UNKNOWN), 9_000L, "Dana", "fp-2", callAt = 8_900L)
+        store.record(CallOutcome.NotConnected, 9_500L, "Dana", "fp-2", callAt = 9_400L)
+
+        val after = store.read()
+        assertEquals(before.lastVerifiedAt, after.lastVerifiedAt)
+        assertEquals(before.verifiedFingerprint, after.verifiedFingerprint)
+        assertEquals(before.lastFailureAt, after.lastFailureAt)
+        assertEquals(before.lastFailureReason, after.lastFailureReason)
+        assertEquals(before.lastFailureCallAt, after.lastFailureCallAt)
+        assertEquals(before.lastFailureLabel, after.lastFailureLabel)
+    }
+
+    @Test
+    fun `the two new failure reasons are stored and read back`() {
+        store.record(CallOutcome.Failed(FailureReason.SIDE_LOST), 9_000L, "Dana", "fp", callAt = 8_000L)
+        assertEquals(FailureReason.SIDE_LOST, store.read().lastFailureReason)
+        store.record(CallOutcome.Failed(FailureReason.PART_SILENT_MIC_OFF), 9_100L, "Dana", "fp", callAt = 8_100L)
+        assertEquals(FailureReason.PART_SILENT_MIC_OFF, store.read().lastFailureReason)
+    }
 }

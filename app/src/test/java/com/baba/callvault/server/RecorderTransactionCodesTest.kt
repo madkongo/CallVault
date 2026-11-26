@@ -81,6 +81,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 38, IRecorderService.Stub.TRANSACTION_allowBatteryUse)
         // #416: the live exact-zero run the app polls to gate the hold probe.
         assertEquals(first + 39, IRecorderService.Stub.TRANSACTION_liveZeroRunMs)
+        // #432: the any-channel run that gates the Microphone access read.
+        assertEquals(first + 40, IRecorderService.Stub.TRANSACTION_liveAnyChannelZeroRunMs)
     }
 
     @Test

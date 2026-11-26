@@ -426,4 +426,13 @@ interface IRecorderService {
      * transaction codes are positional. A daemon from an older APK lacks it; the app then never judges a call part silent.
      */
     long liveZeroRunMs();
+
+    /**
+     * The direct capture's CURRENT run of windows in which ANY channel is exact digital zero, in ms (after the first sound), or -1
+     * when no capture is running (BabApps #432). Read once a second during a carrier call: when one side of a two-channel capture
+     * goes to zeros the app reads the Microphone access toggle, even while the other side still has sound. Present in both
+     * recorder hosts, as RecorderServiceImpl is shared. Appended last: transaction codes are positional. A daemon from an older
+     * APK lacks it; the app then reads the toggle only at the start and six seconds in.
+     */
+    long liveAnyChannelZeroRunMs();
 }

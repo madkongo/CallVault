@@ -1,0 +1,111 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.recording
+
+import android.os.IBinder
+import com.baba.callvault.server.IRecorderService
+import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.services.recording.verdict.CapturePath
+import com.baba.callvault.services.recording.verdict.FinishState
+import io.mockk.every
+import io.mockk.mockk
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * BabApps #432, the engine's half of the facts: which capture path produced the file, whether the container was known to be
+ * finished, and (#210) whether the recorder at release is still the one the call started on. Driven through the real
+ * [AudioRecordingEngine.release] with a fake recorder binder.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class EngineVerdictFactsTest {
+
+    @Before
+    fun setUp() = RecorderConnection.forceClear("test setup")
+
+    @After
+    fun tearDown() = RecorderConnection.forceClear("test teardown")
+
+    private fun binder(alive: Boolean = true): IBinder = mockk(relaxed = true) {
+        every { pingBinder() } returns alive
+        every { isBinderAlive } returns alive
+    }
+
+    private fun recorder(binder: IBinder, stillRecordingAfterStop: Boolean = false): IRecorderService = mockk(relaxed = true) {
+        every { asBinder() } returns binder
+        every { isRecording() } returns stillRecordingAfterStop
+        every { captureDiagnostics() } returns ""
+    }
+
+    private fun engine(): AudioRecordingEngine = AudioRecordingEngine().apply { setCaptureModesForTest(daemon = true, handoff = false) }
+
+    @Test
+    fun `path 22, a recorder replaced during the call is a lost recorder at release, though the new one answers`() {
+        val started = binder()
+        val relaunched = binder()
+        val e = engine().also { it.rememberStartBinderForTest(started) }
+        RecorderConnection.onBinderReceived(recorder(relaunched))
+
+        e.release()
+
+        assertTrue(e.recorderLostAtRelease)
+    }
+
+    @Test
+    fun `the recorder the call started on, still answering, is not lost`() {
+        val same = binder()
+        val e = engine().also { it.rememberStartBinderForTest(same) }
+        RecorderConnection.onBinderReceived(recorder(same))
+
+        e.release()
+
+        assertFalse(e.recorderLostAtRelease)
+    }
+
+    @Test
+    fun `no recorder at release is a lost recorder`() {
+        val e = engine().also { it.rememberStartBinderForTest(binder()) }
+        e.release()
+        assertTrue(e.recorderLostAtRelease)
+    }
+
+    @Test
+    fun `a stop the recorder confirmed is a finished container, one it did not confirm is not`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorder(b, stillRecordingAfterStop = false))
+        val ok = engine().also { it.rememberStartBinderForTest(b) }
+        ok.release()
+        assertEquals(FinishState.FINALISED, ok.finishState)
+
+        RecorderConnection.onBinderReceived(recorder(b, stillRecordingAfterStop = true))
+        val cut = engine().also { it.rememberStartBinderForTest(b) }
+        cut.release()
+        assertEquals(FinishState.UNFINALISED, cut.finishState)
+    }
+
+    @Test
+    fun `a release that never ran has no finish to report`() {
+        assertEquals(FinishState.UNKNOWN, engine().finishState)
+    }
+
+    @Test
+    fun `the capture path is named from the modes the session took`() {
+        assertEquals(CapturePath.SCRCPY_DAEMON, AudioRecordingEngine().apply { setCaptureModesForTest(daemon = true, handoff = false) }.capturePath())
+        assertEquals(CapturePath.HANDOFF, AudioRecordingEngine().apply { setCaptureModesForTest(daemon = false, handoff = true) }.capturePath())
+        assertEquals(CapturePath.SCRCPY_LOCAL, AudioRecordingEngine().apply { setCaptureModesForTest(daemon = false, handoff = false) }.capturePath())
+    }
+}

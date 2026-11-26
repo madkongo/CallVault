@@ -56,8 +56,15 @@ class CallAudioRouteTest {
     fun `a silent call on a Bluetooth route reaches the status card as its own failure with its own words`() {
         // The chain the service runs at call end: route -> cause -> reason -> outcome -> card string.
         val cause = NoSoundCause.of(route = CallAudioRoute.BLUETOOTH)
-        val outcome = com.baba.callvault.data.health.CallOutcomes.of(
-            500_000L, daemonDied = false, farPartyHeard = null, heardAnything = false, noSoundReason = cause.reason,
+        val silent = com.baba.callvault.services.recording.verdict.CaptureLevelTrack.Builder(2).also { b -> repeat(300) { b.add(intArrayOf(0, 0)) } }.build()
+        val outcome = com.baba.callvault.services.recording.verdict.CallVerdict.judge(
+            com.baba.callvault.services.recording.verdict.CallFacts(
+                path = com.baba.callvault.services.recording.verdict.CapturePath.DIRECT,
+                finish = com.baba.callvault.services.recording.verdict.FinishState.FINALISED,
+                sizeBytes = 500_000L, track = silent,
+                connection = com.baba.callvault.services.recording.verdict.Connection.Yes(0L),
+                noSoundReason = cause.reason,
+            ),
         )
         assertEquals(com.baba.callvault.data.health.CallOutcome.Failed(com.baba.callvault.data.health.FailureReason.NO_SOUND_BLUETOOTH), outcome)
         assertEquals(

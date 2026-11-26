@@ -1,0 +1,199 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.recording.verdict
+
+/** How loud one channel was in one window: exact digital zero, dither (1..100) or sound (over 100). */
+enum class LevelClass(val code: Char) {
+    ZERO('Z'), DITHER('D'), SOUND('S');
+
+    companion object {
+        /** The loudest sample of a window decides its class; 100 is the same silence peak the whole-call check uses. */
+        const val DITHER_PEAK = 100
+
+        fun of(peak: Int): LevelClass = when {
+            peak <= 0 -> ZERO
+            peak <= DITHER_PEAK -> DITHER
+            else -> SOUND
+        }
+
+        fun fromCode(c: Char): LevelClass? = entries.firstOrNull { it.code == c }
+    }
+}
+
+/**
+ * What every 100 ms window of a capture sounded like, per channel (BabApps #432). The old summary was one `tail0` for the
+ * whole mix; with the record every judgement (from the answer offset, per channel, minus the mute and hold spans) is a pure
+ * function over this, and the meter needs no knowledge of the call. Run-length encoded: an hour is at most 36 000 windows
+ * and usually a few hundred runs. Immutable.
+ *
+ * Crosses the recorder binder as one `levels2:` line, capped at [MAX_LINE_CHARS]; past the cap the line is cut and says
+ * `trunc=1`, and the cut part is NOT measured (never read as silence, never as sound).
+ */
+class CaptureLevelTrack private constructor(
+    val channels: Int,
+    /** Windows measured (all channels have exactly this many). */
+    val windows: Int,
+    private val runs: List<List<Run>>,
+    /** The line was cut at the size cap: the capture ran longer than [windows] windows. */
+    val truncated: Boolean,
+) {
+    data class Run(val level: LevelClass, val count: Int)
+
+    val millis: Long get() = windows.toLong() * WINDOW_MS
+
+    /** The class of [channel] in window [index]; null when out of range. */
+    fun classAt(channel: Int, index: Int): LevelClass? {
+        if (channel !in 0 until channels || index !in 0 until windows) return null
+        var at = 0
+        for (run in runs[channel]) {
+            at += run.count
+            if (index < at) return run.level
+        }
+        return null
+    }
+
+    /** The windows of [channel] from [fromWindow] (inclusive) to [toWindow] (exclusive), as runs clipped to that range. */
+    fun runsIn(channel: Int, fromWindow: Int, toWindow: Int): List<Run> {
+        if (channel !in 0 until channels) return emptyList()
+        val from = fromWindow.coerceAtLeast(0)
+        val to = toWindow.coerceAtMost(windows)
+        if (from >= to) return emptyList()
+        val out = ArrayList<Run>()
+        var at = 0
+        for (run in runs[channel]) {
+            val runFrom = maxOf(at, from)
+            val runTo = minOf(at + run.count, to)
+            if (runTo > runFrom) out += Run(run.level, runTo - runFrom)
+            at += run.count
+            if (at >= to) break
+        }
+        return out
+    }
+
+    /** True when any window of [channel] in the range is [level]. */
+    fun has(channel: Int, level: LevelClass, fromWindow: Int, toWindow: Int): Boolean =
+        runsIn(channel, fromWindow, toWindow).any { it.level == level }
+
+    /** True when every window of [channel] in a non-empty range is [level]. */
+    fun allAre(channel: Int, level: LevelClass, fromWindow: Int, toWindow: Int): Boolean =
+        runsIn(channel, fromWindow, toWindow).let { it.isNotEmpty() && it.all { run -> run.level == level } }
+
+    /** Maximal ZERO stretches of [channel] in the range, as (startWindow, endWindowExclusive) pairs. */
+    fun zeroStretches(channel: Int, fromWindow: Int, toWindow: Int): List<Pair<Int, Int>> {
+        val out = ArrayList<Pair<Int, Int>>()
+        var at = fromWindow.coerceAtLeast(0)
+        for (run in runsIn(channel, fromWindow, toWindow)) {
+            if (run.level == LevelClass.ZERO) {
+                val last = out.lastOrNull()
+                if (last != null && last.second == at) out[out.size - 1] = last.first to at + run.count else out += at to at + run.count
+            }
+            at += run.count
+        }
+        return out
+    }
+
+    /** Windows at the end of the range in which EVERY channel is ZERO. */
+    fun trailingAllZeroWindows(fromWindow: Int, toWindow: Int): Int {
+        val to = toWindow.coerceAtMost(windows)
+        var n = 0
+        var i = to - 1
+        while (i >= fromWindow.coerceAtLeast(0)) {
+            if ((0 until channels).any { classAt(it, i) != LevelClass.ZERO }) break
+            n++
+            i--
+        }
+        return n
+    }
+
+    /** One line that survives the recorder-to-app hop; [parse] reads it back. */
+    fun line(): String = encode(windows, truncated)
+
+    private fun encode(upToWindows: Int, trunc: Boolean): String = buildString {
+        append(PREFIX).append(" ch=").append(channels).append(" w=").append(WINDOW_MS).append(" n=").append(upToWindows)
+        for (c in 0 until channels) {
+            append(" c").append(c).append('=')
+            runsIn(c, 0, upToWindows).forEachIndexed { i, run ->
+                if (i > 0) append(',')
+                append(run.level.code).append(run.count)
+            }
+        }
+        if (trunc) append(" trunc=1")
+    }
+
+    /** A shorter copy that fits [maxChars] when written as a line, cut at a window boundary (flagged truncated). */
+    fun cappedTo(maxChars: Int): CaptureLevelTrack {
+        if (encode(windows, truncated).length <= maxChars) return this
+        var lo = 0
+        var hi = windows
+        while (lo < hi) { // the most windows whose line still fits
+            val mid = (lo + hi + 1) / 2
+            if (encode(mid, true).length <= maxChars) lo = mid else hi = mid - 1
+        }
+        return CaptureLevelTrack(channels, lo, List(channels) { runsIn(it, 0, lo) }, truncated = true)
+    }
+
+    /** Builds a track window by window, with all channels moving together. */
+    class Builder(private val channels: Int) {
+        private val perChannel = List(channels) { ArrayList<Run>() }
+        private var windows = 0
+
+        /** Adds one window; [peaks] holds the loudest sample of each channel in it. */
+        fun add(peaks: IntArray) {
+            for (c in 0 until channels) {
+                val level = LevelClass.of(peaks[c])
+                val list = perChannel[c]
+                val last = list.lastOrNull()
+                if (last != null && last.level == level) list[list.size - 1] = Run(level, last.count + 1) else list += Run(level, 1)
+            }
+            windows++
+        }
+
+        fun build(): CaptureLevelTrack = CaptureLevelTrack(channels, windows, perChannel.map { it.toList() }, truncated = false)
+    }
+
+    companion object {
+        const val PREFIX = "levels2:"
+        const val WINDOW_MS = 100
+
+        /** What may cross the binder: 64 KB of line. */
+        const val MAX_LINE_CHARS = 64 * 1024
+
+        private val HEAD = Regex("""levels2: ch=(\d+) w=(\d+) n=(\d+)""")
+        private val CHANNEL = Regex(""" c(\d+)=([ZDS0-9,]*)""")
+
+        /** The track in [text] (the recorder's diagnostics), or null when there is none or it is garbled. */
+        fun parse(text: String?): CaptureLevelTrack? {
+            val line = text?.lineSequence()?.firstOrNull { it.startsWith(PREFIX) } ?: return null
+            val head = HEAD.find(line) ?: return null
+            val (chS, wS, nS) = head.destructured
+            val channels = chS.toIntOrNull()?.takeIf { it in 1..2 } ?: return null
+            if (wS.toIntOrNull() != WINDOW_MS) return null
+            val windows = nS.toIntOrNull()?.takeIf { it >= 0 } ?: return null
+            val byChannel = HashMap<Int, List<Run>>()
+            for (m in CHANNEL.findAll(line)) {
+                val index = m.groupValues[1].toIntOrNull() ?: return null
+                val parsed = ArrayList<Run>()
+                if (m.groupValues[2].isNotEmpty()) {
+                    for (token in m.groupValues[2].split(',')) {
+                        val level = token.firstOrNull()?.let { LevelClass.fromCode(it) } ?: return null
+                        val count = token.drop(1).toIntOrNull()?.takeIf { it > 0 } ?: return null
+                        parsed += Run(level, count)
+                    }
+                }
+                if (parsed.sumOf { it.count.toLong() } != windows.toLong()) return null
+                byChannel[index] = parsed
+            }
+            if ((0 until channels).any { it !in byChannel }) return null
+            return CaptureLevelTrack(channels, windows, List(channels) { byChannel.getValue(it) }, truncated = line.contains(" trunc=1"))
+        }
+
+        /** [text] without its levels2 line. */
+        fun strip(text: String): String = text.lines().filterNot { it.startsWith(PREFIX) }.joinToString("\n").trim()
+    }
+}

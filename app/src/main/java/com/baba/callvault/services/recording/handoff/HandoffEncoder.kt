@@ -99,7 +99,9 @@ class HandoffEncoder(
         CapturedSpeakerTurns.clear()
         CapturedCaptureLevels.clear()
         // Loudness per channel before the downmix (review N28), published at the end like the turns.
-        val meter = CaptureLevelMeter(captureChannels, sampleRate, com.baba.callvault.server.LiveCaptureZeroRun::publish)
+        // This encoder's own session: if the call ends and another begins while it is still finishing, its zeros stop counting (N2-066).
+        val liveRun = com.baba.callvault.server.LiveCaptureZeroRun.begin()
+        val meter = CaptureLevelMeter(captureChannels, sampleRate, liveRun::publish, liveRun::publishAny)
 
         try {
             while (true) {

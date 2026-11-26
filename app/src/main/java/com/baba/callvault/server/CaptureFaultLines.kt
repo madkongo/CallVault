@@ -35,14 +35,22 @@ internal class ReadFaultTally {
 
     private var run = 0L
 
+    /** The longest run of failed reads in ms, first failed read to last (BabApps #432: judged against the call's length). */
+    var longestRunMs = 0L
+        private set
+
+    private var runStartMs = 0L
+
     /** Feeds one read result. True exactly once, on the first error, so the caller can log it without flooding. */
-    fun onRead(read: Int): Boolean {
+    fun onRead(read: Int, nowMs: Long = System.nanoTime() / 1_000_000L): Boolean {
         if (read > 0) {
             run = 0L
             return false
         }
         run++
+        if (run == 1L) runStartMs = nowMs
         if (run > longestRun) longestRun = run
+        if (nowMs - runStartMs > longestRunMs) longestRunMs = nowMs - runStartMs
         if (read == 0) {
             empties++
             return false
@@ -62,11 +70,18 @@ internal class ReadFaultTally {
             append("readErrors=").append(errors)
             firstCode?.let { append(" firstCode=").append(it).append('(').append(CaptureFaultLines.codeName(it)).append(')') }
             append(" longestRun=").append(longestRun)
+            append(" longestRunMs=").append(longestRunMs)
             if (empties > 0L) append(" emptyReads=").append(empties)
         }
     }
 
     companion object {
+        private val LONGEST_RUN_MS = Regex("""longestRunMs=(\d+)""")
+
+        /** The longest fault run in ms that a recorder's capture diagnostics report; 0 when none, or an older recorder's text. */
+        fun longestRunMsIn(text: String?): Long =
+            text?.let { LONGEST_RUN_MS.find(it) }?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+
         /** A blocking read returning 0 now and then is not a fault; this many in one call is. */
         const val EMPTY_READS_WORTH_SAYING = 100L
     }

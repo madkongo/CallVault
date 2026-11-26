@@ -50,6 +50,11 @@ object AnswerWait {
 
     enum class Decision { WAIT, START }
 
+    /** True when the start went out because the call was answered (an active or holding read), not as a fallback. */
+    fun startedAtAnswer(state: Int?, elapsedMs: Long, hostConnected: Boolean = true): Boolean =
+        hostConnected && decide(state, elapsedMs, hostConnected) == Decision.START && elapsedMs < MAX_WAIT_MS &&
+            (state == STATE_ACTIVE || state == STATE_HOLDING)
+
     private val STATE_LINE = Regex("""mForegroundCallState=(\d+)""")
 
     /**

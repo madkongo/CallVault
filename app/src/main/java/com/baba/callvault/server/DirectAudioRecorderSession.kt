@@ -352,7 +352,9 @@ internal class DirectAudioRecorderSession(
         val speakers = if (stereoCapture) SpeakerTurnDetector(SAMPLE_RATE) else null
         // Loudness per channel, from the same buffer and before the same downmix (review N28): whether the call
         // was heard at all. One pass over bytes already in memory.
-        val meter = CaptureLevelMeter(captureChannels, SAMPLE_RATE, LiveCaptureZeroRun::publish)
+        // One live-run session per capture: a later capture makes this one's publishes stale (N2-066).
+        val liveRun = LiveCaptureZeroRun.begin()
+        val meter = CaptureLevelMeter(captureChannels, SAMPLE_RATE, liveRun::publish, liveRun::publishAny)
         val info = MediaCodec.BufferInfo()
         var muxerStarted = false
         var totalFrames = 0L
@@ -430,7 +432,7 @@ internal class DirectAudioRecorderSession(
         }
 
         // Published like the turns, and for the same reason; the app reads it from captureDiagnostics().
-        captureLevelsLine = runCatching { meter.levels().line() }.getOrDefault("")
+        captureLevelsLine = runCatching { CaptureLevels.wireText(meter.levels()) }.getOrDefault("")
         // Publish the turns before finalising, so stop() finds them once it has joined this thread.
         if (speakers != null) {
             runCatching { speakerTurnsEncoded = SpeakerTurnCodec.encode(speakers.finish()) }

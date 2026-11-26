@@ -42,7 +42,8 @@ class LiveZeroRunSourceTest {
 
     @Test
     fun `the meter publishes the current zero run as windows close and sound resets it`() {
-        val meter = CaptureLevelMeter(1, 8_000, LiveCaptureZeroRun::publish)
+        val session = LiveCaptureZeroRun.begin()
+        val meter = CaptureLevelMeter(1, 8_000, session::publish)
         meter.accept(pcm(1, 3_000), 16_000)
         meter.accept(pcm(7, 0), 112_000)
         assertEquals(7_000L, LiveZeroRunSource.read())
@@ -70,5 +71,72 @@ class LiveZeroRunSourceTest {
         BoundedCall.forgetForTest()
         every { recorder.liveZeroRunMs() } throws android.os.DeadObjectException()
         assertEquals(LiveCaptureZeroRun.NONE, LiveZeroRunSource.read())
+    }
+
+    private fun stereo(seconds: Int, a: Int, b: Int): ByteArray {
+        val frames = seconds * 8_000
+        val out = ByteArray(frames * 4)
+        for (f in 0 until frames) {
+            out[f * 4] = (a and 0xFF).toByte(); out[f * 4 + 1] = (a shr 8).toByte()
+            out[f * 4 + 2] = (b and 0xFF).toByte(); out[f * 4 + 3] = (b shr 8).toByte()
+        }
+        return out
+    }
+
+    @Test
+    fun `path 14, a late encoder of the last call cannot drive the next call's probes`() {
+        // Call A's late encoder keeps feeding its meter after call B's capture began.
+        val sessionA = LiveCaptureZeroRun.begin()
+        val late = CaptureLevelMeter(1, 8_000, sessionA::publish)
+        late.accept(pcm(1, 3_000), 16_000)
+        late.accept(pcm(9, 0), 144_000)
+        assertEquals(9_000L, LiveZeroRunSource.read())
+
+        LiveCaptureZeroRun.begin() // call B starts
+        assertEquals("B has published nothing yet: a stale session reads NONE", LiveCaptureZeroRun.NONE, LiveZeroRunSource.read())
+
+        late.accept(pcm(5, 0), 80_000) // A's encoder is still going
+        assertEquals("A's zeros are not B's", LiveCaptureZeroRun.NONE, LiveZeroRunSource.read())
+        assertEquals(LiveCaptureZeroRun.NONE, LiveCaptureZeroRun.readAny())
+    }
+
+    @Test
+    fun `the current session's own run is read`() {
+        LiveCaptureZeroRun.begin()
+        val b = LiveCaptureZeroRun.begin()
+        val meter = CaptureLevelMeter(1, 8_000, b::publish)
+        meter.accept(pcm(1, 3_000), 16_000)
+        meter.accept(pcm(3, 0), 48_000)
+        assertEquals(3_000L, LiveZeroRunSource.read())
+    }
+
+    @Test
+    fun `the any-channel run follows one channel being zero while the other talks, the all-channel run does not`() {
+        val session = LiveCaptureZeroRun.begin()
+        val meter = CaptureLevelMeter(2, 8_000, session::publish, session::publishAny)
+        meter.accept(stereo(1, 3_000, 3_000), 32_000)
+        meter.accept(stereo(4, 0, 3_000), 128_000) // the own side went to zeros
+        assertEquals(4_000L, LiveCaptureZeroRun.readAny())
+        assertEquals(0L, LiveCaptureZeroRun.read())
+        meter.accept(stereo(1, 3_000, 3_000), 32_000)
+        assertEquals(0L, LiveCaptureZeroRun.readAny())
+    }
+
+    @Test
+    fun `the any-channel run is read from the recorder over the binder when nothing is local`() {
+        val recorder = mockk<IRecorderService>(relaxed = true)
+        every { recorder.asBinder().isBinderAlive } returns true
+        every { recorder.liveAnyChannelZeroRunMs() } returns 3_500L
+        RecorderConnection.onBinderReceived(recorder)
+        assertEquals(3_500L, LiveZeroRunSource.readAny())
+    }
+
+    @Test
+    fun `an older recorder without the any-channel getter reads as no information, never as a zero run`() {
+        val recorder = mockk<IRecorderService>(relaxed = true)
+        every { recorder.asBinder().isBinderAlive } returns true
+        every { recorder.liveAnyChannelZeroRunMs() } throws IllegalStateException("Unknown transaction")
+        RecorderConnection.onBinderReceived(recorder)
+        assertEquals(LiveCaptureZeroRun.UNSUPPORTED, LiveZeroRunSource.readAny())
     }
 }

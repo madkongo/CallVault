@@ -614,7 +614,9 @@ class CallSessionManager private constructor(context: Context) {
                     else -> "call answered"
                 }
                 AppLogger.i(TAG, "Sending start INTENT for ${metadata.direction} call after $polls polls: $why (state=$state, ${elapsed}ms).")
-                sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, metadata)
+                // Said in the start itself, so the end of the call never has to ask the live setting whether it connected (BabApps #432).
+                val answered = AnswerWait.startedAtAnswer(state, elapsed, hostConnected = host != null)
+                sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, metadata.copy(startedAtAnswer = answered))
                 return
             }
             delay(AnswerWait.POLL_MS)

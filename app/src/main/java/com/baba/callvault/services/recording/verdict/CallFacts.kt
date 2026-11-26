@@ -1,0 +1,70 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.recording.verdict
+
+import com.baba.callvault.data.health.FailureReason
+
+/** Which capture path produced the file. Every path is judged by the same [CallVerdict.judge]. */
+enum class CapturePath { DIRECT, HANDOFF, HANDOFF_LATE, SCRCPY_DAEMON, SCRCPY_LOCAL, VOIP }
+
+/** Whether the container was finished cleanly. Anything but [FINALISED] is never Verified. */
+enum class FinishState { FINALISED, UNFINALISED, FAILED_RAW_KEPT, UNKNOWN }
+
+/** A stretch of the call, in ms from the start of the capture (both ends inclusive of the samples that saw it). */
+data class Span(val fromMs: Long, val toMs: Long) {
+    val lengthMs: Long get() = (toMs - fromMs).coerceAtLeast(0L)
+}
+
+/** Whether the call had connected, read from the call itself and never from a setting that may have changed since. */
+sealed interface Connection {
+    /** Connected; the capture holds [answerOffsetMs] of ringing or dialling before the answer (0 when it began at the answer). */
+    data class Yes(val answerOffsetMs: Long) : Connection
+
+    /** The call rang out, was rejected or never connected. */
+    data object No : Connection
+
+    /** Could not be read (no call-log permission, no row yet, an unknown direction). */
+    data object Unknown : Connection
+}
+
+/** What an app-call capture measured about its two sides. */
+data class VoipFacts(val farHeard: Boolean?)
+
+/**
+ * One immutable per-call snapshot, taken when the call ends and read by nothing else but [CallVerdict.judge]. All times are
+ * ms from the start of the capture, so spans, readings and the level record share one clock.
+ */
+data class CallFacts(
+    val path: CapturePath,
+    val finish: FinishState,
+    val sizeBytes: Long,
+    val daemonLost: Boolean = false,
+    /** What each 100 ms window of each channel sounded like; null when the path measured nothing. */
+    val track: CaptureLevelTrack? = null,
+    val connection: Connection = Connection.Unknown,
+    /** Stretches where the microphone was muted (by the user or another app: the platform does not say who). */
+    val muteSpans: List<Span> = emptyList(),
+    val holdSpans: List<Span> = emptyList(),
+    /** Stretches where the hold state could not be read. */
+    val holdUnknownSpans: List<Span> = emptyList(),
+    /** The last time a hold read succeeded and said "not held" (-1 never). */
+    val holdKnownNotHeldAtMs: Long = -1L,
+    /** False for a recorder that cannot report the live zero run: the hold state of a long zero tail is then unknown. */
+    val zeroRunSupported: Boolean = true,
+    /** When each Microphone-access reading in the call said BLOCKED. */
+    val micBlockedAtMs: List<Long> = emptyList(),
+    /** The longest run of failed capture reads, in ms (0 = none or not reported). */
+    val readFaultMs: Long = 0L,
+    val voip: VoipFacts? = null,
+    /** The cause to name when every channel was silent and nothing more specific was found (route, another app). */
+    val noSoundReason: FailureReason = FailureReason.NO_SOUND,
+) {
+    /** The first moment worth judging: after the ringing, or 0. */
+    val judgedFromMs: Long get() = (connection as? Connection.Yes)?.answerOffsetMs ?: 0L
+}
