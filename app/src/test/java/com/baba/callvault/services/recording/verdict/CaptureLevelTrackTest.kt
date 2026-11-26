@@ -36,7 +36,7 @@ class CaptureLevelTrackTest {
     @Test
     fun `speech does not churn the record, a sound-dither-sound alternation is one run`() {
         val t = build(1, List(1_000) { intArrayOf(if (it % 2 == 0) 3_000 else 40) })
-        assertEquals("levels2: ch=1 w=100 n=1000 c0=S1000:0", t.line())
+        assertEquals("levels2: ch=1 w=100 n=1000 c0=S1000:0-998", t.line())
     }
 
     @Test
@@ -58,7 +58,7 @@ class CaptureLevelTrackTest {
         val size = track.line().length
         println("SIM_2H_SPEECH_ENCODED_CHARS=$size runs-truncated=${track.truncated}")
         assertFalse(track.truncated)
-        assertTrue("2 h speech call encoded to $size chars", size < 32 * 1024)
+        assertTrue("2 h speech call encoded to $size chars", size < 48 * 1024)
     }
 
     @Test
@@ -177,7 +177,7 @@ class CaptureLevelTrackTest {
     @Test
     fun `the first-sound index survives the line and a cut`() {
         val t = build(1, List(30) { intArrayOf(if (it < 10) 40 else 3_000) })
-        assertEquals("levels2: ch=1 w=100 n=30 c0=S30:10", t.line())
+        assertEquals("levels2: ch=1 w=100 n=30 c0=S30:10-29", t.line())
         val back = CaptureLevelTrack.parse(t.line())!!
         assertFalse(back.has(0, LevelClass.SOUND, 0, 10))
         assertTrue(back.has(0, LevelClass.SOUND, 10, 30))
@@ -187,5 +187,37 @@ class CaptureLevelTrackTest {
     fun `the trailing any-channel zero is the longest trailing zero run of any one channel`() {
         val t = build(2, List(40) { intArrayOf(if (it >= 30) 0 else 2_000, 2_000) })
         assertEquals(10, t.trailingAnyZeroWindows())
+    }
+
+    // ---- round 4: a run keeps the first AND last sound window, so clipping cannot lose sound that lies after the clip point ----
+
+    @Test
+    fun `a sound run that straddles the clip point is still sound after the clip`() {
+        val t = build(1, List(300) { intArrayOf(3_000) })
+        assertTrue(t.has(0, LevelClass.SOUND, 100, 300))
+    }
+
+    @Test
+    fun `ringback straight into speech with no zero window keeps the speech after the clip`() {
+        // sound 0-9 (ringback), dither 10-14 (the answer gap), sound 15-29 (speech): one non-zero run, first 0, last 29
+        val t = build(1, List(30) { intArrayOf(if (it < 10 || it >= 15) 3_000 else 40) })
+        assertTrue(t.has(0, LevelClass.SOUND, 10, 30))
+    }
+
+    @Test
+    fun `sound only before the clip point is still dither after it`() {
+        val t = build(1, List(30) { intArrayOf(if (it < 10) 3_000 else 40) })
+        assertFalse(t.has(0, LevelClass.SOUND, 10, 30))
+        assertTrue(t.has(0, LevelClass.SOUND, 0, 30))
+    }
+
+    @Test
+    fun `the last-sound index survives the line, a clip and a cut, and an older line without it errs toward sound`() {
+        val t = build(1, List(30) { intArrayOf(if (it in 10..20) 3_000 else 40) })
+        assertEquals("levels2: ch=1 w=100 n=30 c0=S30:10-20", t.line())
+        val back = CaptureLevelTrack.parse(t.line())!!
+        assertTrue(back.has(0, LevelClass.SOUND, 20, 30))
+        assertFalse(back.has(0, LevelClass.SOUND, 21, 30))
+        assertTrue(CaptureLevelTrack.parse("levels2: ch=1 w=100 n=30 c0=S30:10")!!.has(0, LevelClass.SOUND, 25, 30))
     }
 }
