@@ -105,8 +105,8 @@ class UserSidecarBackfillTest {
     @Test
     fun `a kill halfway loses nothing - the next run finds the rest still dirty and finishes`() = runBlocking {
         var clock = 0L
-        // The budget is spent after two rows.
-        val first = UserSidecarBackfill.runBatches(context, budgetMs = 2L, now = { clock++ })
+        // A tick per clock read: the budget (checked at the top of every pass and before each row) is spent after three rows.
+        val first = UserSidecarBackfill.runBatches(context, budgetMs = 5L, now = { clock++ })
         assertTrue(first.moreWaiting)
         assertTrue("some, not all", tdb.userSyncDao().dirtyCount() in 1..3)
 
@@ -152,5 +152,23 @@ class UserSidecarBackfillTest {
         assertTrue(text.contains("timestamp_unix_ms"))
         assertTrue(text.contains("near_channel"))
         assertTrue((UserBlockFormat.read(text) as UserRead.Present).block.starred)
+    }
+
+    // ---- round 4, M2: a drain that keeps re-dirtying rows must end the run, and must not ask for an immediate continuation
+    @Test
+    fun `a drain that re-dirties the same rows every pass ends the run within the cap and is not called again at once`() = runBlocking {
+        UserDataReconciler.enqueue(context, listOf(plain))
+        var passes = 0
+        val churn: suspend (Context) -> Unit = {
+            passes++
+            if (passes > 500) throw AssertionError("no progress guard: $passes passes")
+            UserDataStore.markDirty(it, starred[0]) // every pass leaves a dirty row, the queue never shrinks
+        }
+
+        val report = UserSidecarBackfill.runBatches(context, drainer = churn)
+
+        assertTrue("stopped by the guard", report.stalled)
+        assertFalse("no zero-delay continuation for a run that did not progress", report.moreWaiting)
+        assertTrue("within the cap: $passes", passes <= UserSidecarBackfill.MAX_PASSES)
     }
 }

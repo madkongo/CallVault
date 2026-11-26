@@ -41,10 +41,16 @@ object UserSidecarBackfill {
     const val CONTINUATION_SUFFIX = "_cont"
     private const val NOW_SUFFIX = "_now"
     const val BATCH = 50
+    /** Most passes (a write batch or a queue drain) one run makes; a run that reaches it stops and waits for the next one. */
+    const val MAX_PASSES = 100
     const val BUDGET_MS = 8L * 60 * 1000
     private const val RETRY_HOURS = 6L
 
-    data class Report(val written: Int, val failed: Int, val moreWaiting: Boolean)
+    /** Never 0: a zero-delay continuation recurses inline under a synchronous executor and spins a run that made no progress. */
+    const val MIN_CONTINUATION_MINUTES = 1L
+
+    /** [moreWaiting]: the budget ran out with work left. [stalled]: passes kept making work without finishing any (a guard stopped the run). */
+    data class Report(val written: Int, val failed: Int, val moreWaiting: Boolean, val stalled: Boolean = false)
 
     /** Queued on every app start: cheap when there is nothing to do. */
     fun schedule(context: Context) {
@@ -88,6 +94,8 @@ object UserSidecarBackfill {
         budgetMs: Long = BUDGET_MS,
         batch: Int = BATCH,
         now: () -> Long = System::currentTimeMillis,
+        /** One pass over the reconcile queue; a seam so a test can inject one that keeps making work. */
+        drainer: suspend (Context) -> Unit = { UserDataReconciler.drain(it) },
     ): Report {
         if (!TranscriptDatabase.exists(context)) return Report(0, 0, false)
         val tdb = TranscriptDatabase.get(context)
@@ -98,17 +106,26 @@ object UserSidecarBackfill {
         val failedNames = HashSet<String>()
         // One listing per folder for the whole run, not one per call (round 2, M3).
         val session = UserSidecar.Session()
+        var passes = 0
         while (true) {
             currentCoroutineContext().ensureActive()
+            // The budget is checked at the TOP of every pass, so no path can loop past it (round 4, M2).
+            if (now() - started >= budgetMs) return Report(written, failed, true)
+            // A run that keeps finding work without finishing any stops here and waits for the next one: no immediate continuation.
+            if (++passes > MAX_PASSES) {
+                AppLogger.w(TAG, "The user-data run stopped after $MAX_PASSES passes without finishing; the next run carries on")
+                return Report(written, failed, moreWaiting = false, stalled = true)
+            }
             val dirty = tdb.userSyncDao().dirtyNames().filterNot { it in failedNames }
             if (dirty.isEmpty()) {
                 // The persisted reconcile queue: drained to the end, a pass of reads at a time (round 2, H1).
                 while (UserDataReconciler.hasPending(context)) {
                     currentCoroutineContext().ensureActive()
                     if (now() - started >= budgetMs) return Report(written, failed, true)
-                    val before = tdb.userSyncDao().reconcilePendingCount()
-                    UserDataReconciler.drain(context)
-                    if (tdb.userSyncDao().reconcilePendingCount() >= before) break // no progress: do not spin
+                    if (++passes > MAX_PASSES) return Report(written, failed, moreWaiting = false, stalled = true)
+                    val before = UserDataReconciler.progressMark(context)
+                    drainer(context)
+                    if (UserDataReconciler.progressMark(context) == before) break // no progress: do not spin
                 }
                 // The drain can have dirtied rows (a star adopted, a block to rewrite): write those too.
                 if (tdb.userSyncDao().dirtyNames().any { it !in failedNames }) continue
@@ -125,11 +142,11 @@ object UserSidecarBackfill {
         }
     }
 
-    internal fun scheduleContinuation(context: Context, delayHours: Long) {
+    internal fun scheduleContinuation(context: Context, delayMinutes: Long) {
         runCatching {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 WORK_NAME + CONTINUATION_SUFFIX, ExistingWorkPolicy.APPEND_OR_REPLACE,
-                OneTimeWorkRequestBuilder<UserSidecarBackfillWorker>().setInitialDelay(delayHours, TimeUnit.HOURS).build(),
+                OneTimeWorkRequestBuilder<UserSidecarBackfillWorker>().setInitialDelay(delayMinutes.coerceAtLeast(MIN_CONTINUATION_MINUTES), TimeUnit.MINUTES).build(),
             )
         }.onFailure { AppLogger.w(TAG, "Could not queue the backfill's follow-up: ${it.javaClass.simpleName}") }
     }
@@ -140,14 +157,15 @@ object UserSidecarBackfill {
 class UserSidecarBackfillWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val report = UserSidecarBackfill.runBatches(applicationContext)
+        FolderHealth.refresh(applicationContext) // drops a removed folder's state and settles the "clean-up is paused" notice
         if (report.written > 0 || report.failed > 0) {
             // Counts only: no name, tag or number.
             DriveCopyJournal.record(applicationContext, "user data: wrote ${report.written} sidecar(s), ${report.failed} failed, more waiting=${report.moreWaiting}")
         }
         when {
-            report.moreWaiting -> UserSidecarBackfill.scheduleContinuation(applicationContext, 0L) // out of time: carry on at once
-            report.failed > 0 -> UserSidecarBackfill.scheduleContinuation(applicationContext, UserSidecarBackfill.retryDelayHours())
-            UserDataReconciler.hasPending(applicationContext) -> UserSidecarBackfill.scheduleContinuation(applicationContext, UserSidecarBackfill.retryDelayHours())
+            report.moreWaiting -> UserSidecarBackfill.scheduleContinuation(applicationContext, UserSidecarBackfill.MIN_CONTINUATION_MINUTES) // out of time, and it progressed: carry on in a minute
+            report.failed > 0 || report.stalled -> UserSidecarBackfill.scheduleContinuation(applicationContext, UserSidecarBackfill.retryDelayHours() * 60)
+            UserDataReconciler.hasPending(applicationContext) -> UserSidecarBackfill.scheduleContinuation(applicationContext, UserSidecarBackfill.retryDelayHours() * 60)
         }
         return Result.success()
     }
