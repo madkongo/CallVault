@@ -1,0 +1,15 @@
+{
+  "uniqueId": "org.ggml.whisper.cpp",
+  "developers": [
+    {
+      "name": "The ggml authors",
+      "organisationUrl": "https://github.com/ggml-org"
+    }
+  ],
+  "description": "Speech recognition in C/C++ (includes the ggml tensor library). Built into the app as native code.",
+  "name": "whisper.cpp",
+  "website": "https://github.com/ggml-org/whisper.cpp",
+  "licenses": [
+    "MIT"
+  ]
+}
