@@ -12,4 +12,5 @@
     <string name="transfer_card_text">Settings from your old phone were found. Use them?</string>
     <string name="transfer_card_use">Use them</string>
     <string name="transfer_card_dismiss">No</string>
+    <string name="delete_failed_generic">The recording could not be deleted completely. It is kept, and the app finishes the clean-up itself.</string>
 </resources>

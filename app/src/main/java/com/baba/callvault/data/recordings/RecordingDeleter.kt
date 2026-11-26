@@ -25,6 +25,8 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -56,15 +58,24 @@ object RecordingDeleter {
      * @param deleted at least one file went.
      * @param survivors the copies that are still there; empty means every copy asked for is gone.
      */
-    data class DeleteOutcome(val deleted: Boolean, val survivors: List<CopyPlace>) {
-        val isComplete: Boolean get() = survivors.isEmpty()
+    data class DeleteOutcome(val deleted: Boolean, val survivors: List<CopyPlace>, val failed: Boolean = false) {
+        val isComplete: Boolean get() = survivors.isEmpty() && !failed
+
+        /** This outcome with [earlier]'s survivors kept: two deletes in a row must not hide the first one's dialog (round 2, Kotlin L5). */
+        fun mergedWith(earlier: DeleteOutcome?): DeleteOutcome =
+            if (earlier == null) this
+            else DeleteOutcome(deleted || earlier.deleted, (earlier.survivors + survivors).distinctBy { it.uri.toString() }, failed || earlier.failed)
     }
+
+    /** One delete at a time; the app-start drain waits for a user's delete and the other way round (round 2, Kotlin L4). */
+    private val deleteLock = Mutex()
 
     /** Deletes every copy of [items] in every configured folder, the way a whole-recording delete always did, per copy. */
     suspend fun deleteRecordings(context: Context, items: List<RecordingItem>): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (items.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
-            deleteByNames(context, items.map { it.displayName }.distinct(), items.map { it.uri })
+            // The pairs come from the items themselves: a screen's URI belongs to its own name, whatever the catalog holds.
+            deleteByNames(context, items.map { it.displayName }.distinct(), items.map { it.displayName to it.uri })
         }
 
     /** Deletes only the files at [uris] (one copy each: the Device or the Drive copy of a recording, or a retry). */
@@ -74,6 +85,10 @@ object RecordingDeleter {
             val survivors = mutableListOf<CopyPlace>()
             val orphaned = ArrayList<String>()
             var deleted = false
+            // A retry is a user's delete too: its names are on the pending list while it runs (round 2, L7).
+            val dao = RecordingDatabase.get(context).recordingDao()
+            val names = uris.distinct().mapNotNull { runCatchingSuspend { dao.findByUri(it.toString())?.displayName }.getOrNull() }.distinct()
+            runCatchingSuspend { RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(names.map { PendingUserDeleteEntry(it, System.currentTimeMillis()) }) }
             for (uri in uris.distinct()) {
                 val outcome = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
                 if (outcome.isGone()) {
@@ -86,6 +101,9 @@ object RecordingDeleter {
                 }
             }
             RecordingSidecars.deleteOrphanedFor(context, orphaned)
+            // Cleared only for the names that are gone for good; one with a surviving copy stays pending (the drain retries it).
+            val surviving = survivors.mapNotNull { s -> runCatchingSuspend { dao.findByUri(s.uri.toString())?.displayName }.getOrNull() }.toSet()
+            runCatchingSuspend { RecordingDatabase.get(context).pendingUserDeleteDao().clear(names.filter { it !in surviving }) }
             DeleteOutcome(deleted, survivors)
         }
 
@@ -94,62 +112,74 @@ object RecordingDeleter {
     private fun kindOf(context: Context, uri: Uri) =
         if (RecordingsRepository.copyLabelOf(context, uri) == DeleteLog.DRIVE) CopyKind.DRIVE else CopyKind.DEVICE
 
-    private suspend fun deleteByNames(context: Context, names: List<String>, knownUris: List<Uri>): DeleteOutcome {
-        val db = RecordingDatabase.get(context)
-        // On record first (#258). If the record cannot be written the delete still runs: the user asked for it.
-        runCatchingSuspend { db.pendingUserDeleteDao().insertAll(names.map { PendingUserDeleteEntry(it, System.currentTimeMillis()) }) }
-            .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
-        try {
-            val prefs = AppPreferences(context)
-            // 1. Every copy: the rows' own, the exact files the screen holds, and any same-named audio in the folders.
-            // Keyed by the document, not the URI text: the row's URI and the folder listing's name the same file differently.
-            val copies = LinkedHashMap<String, Pair<String, Uri>>() // document key -> (name, uri)
-            val rows = names.mapNotNull { n -> runCatchingSuspend { db.recordingDao().findByName(n) }.getOrNull() }
-            rows.forEach { row -> listOfNotNull(row.localUri, row.driveUri).forEach { raw -> Uri.parse(raw).let { copies.putIfAbsent(keyOf(it), row.displayName to it) } } }
-            val wanted = names.toSet()
-            knownUris.forEach { u -> namesOf(u, rows)?.let { copies.putIfAbsent(keyOf(u), it to u) } }
-            // Each folder is listed ONCE for the whole batch; the same listings later tell which sidecars to remove (N2-121).
-            val listings = mutableListOf<com.baba.callvault.system.storage.DriveCopyProtocol.Listing>()
-            for (folder in listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())) {
-                val listing = runCatchingSuspend { SafHelper.listChildren(context, folder) }.getOrNull() ?: continue
-                listings += listing
-                listing.names.forEachIndexed { i, n -> if (n in wanted) copies.putIfAbsent(keyOf(listing.uris[i]), n to listing.uris[i]) }
+    private suspend fun deleteByNames(context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>): DeleteOutcome =
+        deleteLock.withLock {
+            val db = RecordingDatabase.get(context)
+            // On record first (#258). If the record cannot be written the delete still runs: the user asked for it.
+            runCatchingSuspend { db.pendingUserDeleteDao().insertAll(names.map { PendingUserDeleteEntry(it, System.currentTimeMillis()) }) }
+                .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
+            val completed = ArrayList<String>()
+            // The whole body is guarded: an exception must not crash the caller's scope, skip the spinner's end or clear the record.
+            val outcome = runCatchingSuspend { deleteBody(context, db, names, knownCopies, completed) }.getOrElse {
+                AppLogger.w(TAG, "A delete failed part-way: ${it.javaClass.simpleName}")
+                DeleteOutcome(deleted = completed.isNotEmpty(), survivors = emptyList(), failed = true)
             }
-            // 2. Delete each copy; only a copy PROVEN gone is crossed off.
-            val survivors = mutableListOf<CopyPlace>()
-            val survivingNames = HashSet<String>()
-            var deleted = false
-            for ((name, uri) in copies.values) {
-                val outcome = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
-                if (outcome.isGone()) {
-                    deleted = deleted || outcome == DeleteLog.Outcome.DELETED
-                    // The row loses this copy only; its data stays until the last one is gone.
-                    RecordingCatalog.removeCopyByUri(context, uri, reason = null)
-                } else {
-                    survivors += CopyPlace(kindOf(context, uri), uri)
-                    survivingNames += name
-                }
-            }
-            // 3. A recording with no copy left goes for good: row, data (USER_DELETE), and its sidecars in one batch.
-            val finished = names.filter { it !in survivingNames }
-            finished.forEach { RecordingCatalog.removeName(context, it, CascadeReason.USER_DELETE) }
-            RecordingSidecars.deleteOrphanedIn(context, listings, finished)
-            if (survivors.isNotEmpty()) AppLogger.w(TAG, "${survivors.size} copy(ies) could not be deleted; kept with their data")
-            return DeleteOutcome(deleted, survivors)
-        } finally {
-            runCatchingSuspend { db.pendingUserDeleteDao().clear(names) }
+            // The tap's record goes only for a name whose cascade COMPLETED. A name with a surviving copy, or one that failed, stays
+            // pending so the rescan and the drain finish it.
+            runCatchingSuspend { db.pendingUserDeleteDao().clear(completed) }
                 .onFailure { AppLogger.w(TAG, "Could not clear the pending deletes: ${it.javaClass.simpleName}") }
+            outcome
         }
+
+    private suspend fun deleteBody(
+        context: Context, db: RecordingDatabase, names: List<String>, knownCopies: List<Pair<String, Uri>>, completed: MutableList<String>,
+    ): DeleteOutcome {
+        val prefs = AppPreferences(context)
+        // 1. Every copy: the rows' own, the exact files the screen holds, and any same-named audio in the folders.
+        // Keyed by the document, not the URI text: the row's URI and the folder listing's name the same file differently.
+        val copies = LinkedHashMap<String, Pair<String, Uri>>() // document key -> (name, uri)
+        val rows = names.mapNotNull { n -> runCatchingSuspend { db.recordingDao().findByName(n) }.getOrNull() }
+        rows.forEach { row -> listOfNotNull(row.localUri, row.driveUri).forEach { raw -> Uri.parse(raw).let { copies.putIfAbsent(keyOf(it), row.displayName to it) } } }
+        val wanted = names.toSet()
+        knownCopies.forEach { (n, u) -> copies.putIfAbsent(keyOf(u), n to u) }
+        // Each folder is listed ONCE for the whole batch; the same listings later tell which sidecars to remove (N2-121).
+        val listings = mutableListOf<com.baba.callvault.system.storage.DriveCopyProtocol.Listing>()
+        for (folder in listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())) {
+            val listing = runCatchingSuspend { SafHelper.listChildren(context, folder) }.getOrNull() ?: continue
+            listings += listing
+            listing.names.forEachIndexed { i, n -> if (n in wanted) copies.putIfAbsent(keyOf(listing.uris[i]), n to listing.uris[i]) }
+        }
+        // 2. Delete each copy; only a copy PROVEN gone is crossed off.
+        val survivors = mutableListOf<CopyPlace>()
+        val survivingNames = HashSet<String>()
+        var deleted = false
+        for ((name, uri) in copies.values) {
+            val outcome = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
+            if (outcome.isGone()) {
+                deleted = deleted || outcome == DeleteLog.Outcome.DELETED
+                // The row loses this copy only; its data stays until the last one is gone.
+                RecordingCatalog.removeCopyByUri(context, uri, reason = null)
+            } else {
+                survivors += CopyPlace(kindOf(context, uri), uri)
+                survivingNames += name
+            }
+        }
+        // 3. A recording with no copy left goes for good: row, data (USER_DELETE), and its sidecars in one batch.
+        val finished = names.filter { it !in survivingNames }
+        var cascadeFailed = false
+        for (n in finished) {
+            runCatchingSuspend { RecordingCatalog.removeName(context, n, CascadeReason.USER_DELETE) }
+                .onSuccess { completed += n }
+                .onFailure { cascadeFailed = true; AppLogger.w(TAG, "The data of a deleted call could not be removed: ${it.javaClass.simpleName}") }
+        }
+        RecordingSidecars.deleteOrphanedIn(context, listings, completed)
+        if (survivors.isNotEmpty()) AppLogger.w(TAG, "${survivors.size} copy(ies) could not be deleted; kept with their data")
+        return DeleteOutcome(deleted, survivors, failed = cascadeFailed)
     }
 
     /** A copy's identity: the document, not the URI text (a row's URI and a folder listing's name the same file differently). */
     private fun keyOf(uri: Uri): String =
         runCatching { "${uri.authority}|${DocumentsContract.getDocumentId(uri)}" }.getOrDefault(uri.toString())
-
-    /** The name a screen URI belongs to: a catalogued row's copy, else null (the folder walk finds it by name). */
-    private fun namesOf(uri: Uri, rows: List<com.baba.callvault.data.recordings.db.RecordingEntry>): String? =
-        rows.firstOrNull { it.localUri == uri.toString() || it.driveUri == uri.toString() }?.displayName
-            ?: rows.singleOrNull()?.displayName
 
     /** Names the user deleted whose clean-up did not finish (a process death), for the rescan and the drain. */
     suspend fun pendingNames(context: Context): Set<String> =

@@ -24,4 +24,6 @@
     <string name="transfer_card_use">Dùng</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Không</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">Không thể xóa hoàn toàn bản ghi. Bản ghi được giữ lại và ứng dụng sẽ tự hoàn tất việc dọn dẹp.</string>
 </resources>

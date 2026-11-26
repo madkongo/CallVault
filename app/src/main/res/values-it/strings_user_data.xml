@@ -24,4 +24,6 @@
     <string name="transfer_card_use">Usale</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">No</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">Non è stato possibile eliminare del tutto la registrazione. Viene conservata e l\'app completerà la pulizia da sola.</string>
 </resources>

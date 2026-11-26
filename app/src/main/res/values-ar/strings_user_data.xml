@@ -24,4 +24,6 @@
     <string name="transfer_card_use">استخدمها</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">لا</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">تعذّر حذف التسجيل بالكامل. تم الاحتفاظ به وسيُكمل التطبيق التنظيف بنفسه.</string>
 </resources>

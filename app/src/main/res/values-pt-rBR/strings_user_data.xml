@@ -24,4 +24,6 @@
     <string name="transfer_card_use">Usar</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Não</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">Não foi possível excluir a gravação por completo. Ela foi mantida e o app termina a limpeza sozinho.</string>
 </resources>

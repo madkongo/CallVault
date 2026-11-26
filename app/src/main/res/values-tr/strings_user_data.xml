@@ -24,4 +24,6 @@
     <string name="transfer_card_use">Kullan</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Hayır</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">Kayıt tamamen silinemedi. Kayıt korundu ve uygulama temizliği kendisi tamamlayacak.</string>
 </resources>

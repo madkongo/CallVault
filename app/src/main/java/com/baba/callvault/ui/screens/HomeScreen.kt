@@ -686,10 +686,17 @@ fun HomeScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (outcome.survivors.any { it.kind == RecordingDeleter.CopyKind.DRIVE }) Text(stringResource(R.string.delete_drive_copy_failed))
                     if (outcome.survivors.any { it.kind == RecordingDeleter.CopyKind.DEVICE }) Text(stringResource(R.string.delete_device_copy_failed))
+                    if (outcome.failed) Text(stringResource(R.string.delete_failed_generic))
                 }
             },
-            confirmButton = { TextButton(onClick = viewModel::retryDelete) { Text(stringResource(R.string.delete_retry)) } },
-            dismissButton = { TextButton(onClick = viewModel::dismissDeleteOutcome) { Text(stringResource(R.string.general_ok)) } },
+            // Retry only where a copy is left to retry; a failed clean-up is finished by the app itself at its next start.
+            confirmButton = {
+                if (outcome.survivors.isNotEmpty()) TextButton(onClick = viewModel::retryDelete) { Text(stringResource(R.string.delete_retry)) }
+                else TextButton(onClick = viewModel::dismissDeleteOutcome) { Text(stringResource(R.string.general_ok)) }
+            },
+            dismissButton = if (outcome.survivors.isNotEmpty()) {
+                { TextButton(onClick = viewModel::dismissDeleteOutcome) { Text(stringResource(R.string.general_ok)) } }
+            } else null,
         )
     }
     updatePrompt?.let { tag ->

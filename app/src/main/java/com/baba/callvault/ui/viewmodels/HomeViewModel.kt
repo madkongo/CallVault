@@ -1617,7 +1617,8 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Shows what survived (if anything), reloads the list and clears the rows' spinners. */
     private suspend fun finishDelete(outcome: RecordingDeleter.DeleteOutcome, uris: Set<Uri>) {
-        _deleteOutcome.value = outcome.takeUnless { it.isComplete }
+        // Merged with a dialog still open: a second delete must not hide the first one's surviving copies.
+        _deleteOutcome.update { earlier -> (if (outcome.isComplete) earlier else outcome.mergedWith(earlier)) }
         refresh()
         _uiState.update { it.copy(deletingUris = it.deletingUris - uris) }
     }

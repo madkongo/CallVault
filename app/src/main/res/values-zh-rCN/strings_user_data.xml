@@ -24,4 +24,6 @@
     <string name="transfer_card_use">使用</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">否</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">无法完全删除该录音。它已保留，应用会自行完成清理。</string>
 </resources>

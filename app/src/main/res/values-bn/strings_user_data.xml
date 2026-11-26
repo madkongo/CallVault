@@ -24,4 +24,6 @@
     <string name="transfer_card_use">ব্যবহার করুন</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">না</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">রেকর্ডিংটি পুরোপুরি মুছে ফেলা যায়নি। এটি রাখা হয়েছে এবং অ্যাপ নিজেই পরিষ্কার করা শেষ করবে।</string>
 </resources>

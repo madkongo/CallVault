@@ -24,4 +24,6 @@
     <string name="transfer_card_use">Verwenden</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Nein</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">Die Aufnahme konnte nicht vollständig gelöscht werden. Sie bleibt erhalten, und die App schließt das Aufräumen selbst ab.</string>
 </resources>

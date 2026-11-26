@@ -24,4 +24,6 @@
     <string name="transfer_card_use">Χρήση</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Όχι</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">Η εγγραφή δεν διαγράφηκε πλήρως. Διατηρείται και η εφαρμογή θα ολοκληρώσει μόνη της τον καθαρισμό.</string>
 </resources>

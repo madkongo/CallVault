@@ -49,8 +49,15 @@ object RecordingSidecars {
 
     /** Renames the sidecars of a renamed recording in the device folder; returns how many. Never throws. */
     suspend fun renameFor(context: Context, fromAudio: String, toAudio: String): Int = withContext(Dispatchers.IO) {
-        val folder = AppPreferences(context).getRecordingFolderUri() ?: return@withContext 0
-        runCatching {
+        // Both folders: a Both-mode call renamed in the device folder has its Drive copy renamed with it, and the Drive `.json` follows
+        // (renamePlan leaves a folder alone while an audio file of the old name is still in it, so a Drive copy that could not be
+        // renamed keeps its sidecar).
+        val prefs = AppPreferences(context)
+        listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri()).sumOf { folder -> renameIn(context, folder, fromAudio, toAudio) }
+    }
+
+    private fun renameIn(context: Context, folder: android.net.Uri, fromAudio: String, toAudio: String): Int {
+        return runCatching {
             val listing = SafHelper.listChildren(context, folder) ?: return@runCatching 0
             var renamed = 0
             renamePlan(listing.names, fromAudio, toAudio).forEach { (old, new) ->

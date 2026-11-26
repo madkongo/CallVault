@@ -24,4 +24,6 @@
     <string name="transfer_card_use">Les utiliser</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">Non</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">L\'enregistrement n\'a pas pu être supprimé complètement. Il est conservé et l\'application terminera le nettoyage d\'elle-même.</string>
 </resources>

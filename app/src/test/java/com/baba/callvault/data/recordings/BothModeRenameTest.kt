@@ -101,6 +101,16 @@ class BothModeRenameTest {
     }
 
     @Test
+    fun `the Drive copy's details file follows the rename too`() = runBlocking {
+        TwoFoldersProvider.files += listOf("dev/${from.substringBeforeLast('.')}.json", "drive/${from.substringBeforeLast('.')}.json")
+
+        DeviceFolderRescan.applyRename(context, rename())
+
+        assertTrue("drive/${to.substringBeforeLast('.')}.json" in TwoFoldersProvider.files)
+        assertFalse("drive/${from.substringBeforeLast('.')}.json" in TwoFoldersProvider.files)
+    }
+
+    @Test
     fun `when Drive refuses the rename the new row keeps the OLD Drive copy, flagged, and one upload is queued`() = runBlocking {
         TwoFoldersProvider.refuseRename += "drive/$from"
 

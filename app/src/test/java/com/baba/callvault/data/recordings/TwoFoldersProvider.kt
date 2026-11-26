@@ -53,6 +53,7 @@ class TwoFoldersProvider : ContentProvider() {
         when (method) {
             "android:deleteDocument" -> {
                 val id = DocumentsContract.getDocumentId(uri!!)
+                onDelete?.invoke(id)
                 if (id in refuse) throw SecurityException("refused") else files.remove(id)
             }
             "android:renameDocument" -> {
@@ -78,6 +79,7 @@ class TwoFoldersProvider : ContentProvider() {
         val refuse = mutableSetOf<String>()
         val refuseRename = mutableSetOf<String>()
         var childrenQueries = 0
-        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); childrenQueries = 0 }
+        var onDelete: ((String) -> Unit)? = null
+        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); childrenQueries = 0; onDelete = null }
     }
 }

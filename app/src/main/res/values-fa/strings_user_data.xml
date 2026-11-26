@@ -24,4 +24,6 @@
     <string name="transfer_card_use">استفاده</string>
     <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
     <string name="transfer_card_dismiss">نه</string>
+    <!-- 🧪 machine translation 2026-11-26 (g01), needs a native-speaker check -->
+    <string name="delete_failed_generic">ضبط به‌طور کامل حذف نشد. نگه داشته شد و برنامه پاک‌سازی را خودش تمام می‌کند.</string>
 </resources>
