@@ -36,13 +36,13 @@ class EncoderPump(private val io: EncoderIo, private val now: () -> Long = { Sys
     private var muxerStarted = false
     private var eosSeen = false
 
-    var droppedChunks: Long = 0L
+    @Volatile var droppedChunks: Long = 0L
         private set
-    var recoveredChunks: Long = 0L
+    @Volatile var recoveredChunks: Long = 0L
         private set
 
     /** True once one chunk waited [FEED_WEDGE_MS] for an input buffer in vain. */
-    var isWedged: Boolean = false
+    @Volatile var isWedged: Boolean = false
         private set
 
     /**
