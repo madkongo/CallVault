@@ -18,8 +18,6 @@ import java.io.File
  * coordinator publishes and then deletes from staging. Never throws; anything it cannot read is not playable.
  */
 object PlayableFile {
-    private const val FIRST_SAMPLE_BUFFER = 256 * 1024
-
     /** Test hook. */
     @Volatile internal var checkForTest: ((File) -> Boolean)? = null
 
@@ -38,9 +36,10 @@ object PlayableFile {
                 val f = ex.getTrackFormat(0)
                 val duration = if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) else null
                 // The track is selected before its first sample is read.
+                // A first sample exists when, with the track selected, the extractor stands on one (no buffer needed, round 4).
                 val sample = if ((duration ?: 0L) > 0L) -1 else {
                     ex.selectTrack(0)
-                    ex.readSampleData(java.nio.ByteBuffer.allocate(FIRST_SAMPLE_BUFFER), 0)
+                    if (ex.sampleTime >= 0L) 1 else -1
                 }
                 decide(tracks, duration, sample)
             } finally {
