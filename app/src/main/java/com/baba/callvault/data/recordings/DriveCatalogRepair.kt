@@ -9,6 +9,9 @@
 package com.baba.callvault.data.recordings
 
 import android.content.Context
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.transcripts.TranscriptRekey
 import android.net.Uri
 import android.provider.DocumentsContract
 import com.baba.callvault.system.storage.SafHelper
@@ -182,11 +185,19 @@ object DriveCatalogRepair {
             val folder = AppPreferences(context).getDriveFolderUri()
             val rows = RecordingCatalog.all(context).mapNotNull { row -> row.driveUri?.let { row.displayName to it } }
             if (rows.isEmpty()) return@withContext 0
-            val listed = if (SafHelper.isFolderValid(context, folder)) listedNames(context, folder) else null
+            val answer = if (SafHelper.isFolderValid(context, folder)) listedNames(context, folder) else Listed.Unavailable
+            if (answer == Listed.Loading) {
+                // A cloud provider's partial answer is no listing at all: every name missing from it would look deleted, and
+                // the blind open-checks that follow can download documents. Nothing is judged now; the next pass retries
+                // (N2-029, BabApps #431).
+                UsbDebuggingEvents.record(context, "drive: presence check postponed, the provider is still loading the folder; nothing was judged")
+                return@withContext 0
+            }
+            val listed = (answer as? Listed.Names)?.names
             val blind = listed.isNullOrEmpty()
             val unmetered = !blind || isUnmetered(context)
-            val gone = goneCopies(rows, listed, unmetered) { presenceOf(context, it.toUri()) }
-            gone.forEach { RecordingCatalog.removeCopyByUri(context, it.toUri(), reason = null) }
+            val gone = goneCopies(rows, listed, unmetered) { presence(context, it.toUri()) }
+            gone.forEach { forgetGoneCopy(context, it) }
             if (blind) {
                 // Always on: this is the one time the check works without a folder listing, and a user may ask why.
                 com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(
@@ -206,6 +217,28 @@ object DriveCatalogRepair {
             AppLogger.w(TAG, "Drive presence check failed: ${it.message}")
             0
         }
+    }
+
+    /** The presence probe, replaceable by a test (the real one needs a validated network). */
+    @androidx.annotation.VisibleForTesting
+    internal var presence: (Context, Uri) -> Presence = ::presenceOf
+
+    /**
+     * Forgets one Drive copy proven gone. A copy that was the recording's LAST (a Drive-only row) first has its transcript,
+     * notes, star and tags set aside under a key of their own, as the device rescan does ([ForgottenRecordings.park]); the
+     * data is never cascaded away on a guess about Drive (N2-029, BabApps #431). If it cannot be set aside the row stays and
+     * the next pass tries again.
+     */
+    private suspend fun forgetGoneCopy(context: Context, uri: String) {
+        val row = RecordingDatabase.get(context).recordingDao().findByUri(uri)
+        if (row != null && row.localUri == null) {
+            val parked = ForgottenRecordings.park(context, row.copy(localSizeBytes = row.localSizeBytes ?: row.driveSizeBytes))
+            if (parked == null && TranscriptRekey.hasData(context, row.displayName)) {
+                AppLogger.w(TAG, "A call deleted in Drive has data that could not be set aside; its row is kept for the next pass")
+                return
+            }
+        }
+        RecordingCatalog.removeCopyByUri(context, uri.toUri(), reason = null)
     }
 
     /**
@@ -256,12 +289,22 @@ object DriveCatalogRepair {
      * Queried directly rather than through `DocumentFile.listFiles()`, which turns a failure into an empty list:
      * here a failure is null and only a successful query can say "empty".
      */
-    private fun listedNames(context: Context, folder: Uri): Set<String>? = runCatching {
+    private fun listedNames(context: Context, folder: Uri): Listed = runCatching {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
         context.contentResolver.query(
             children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null,
-        )?.use { c -> buildSet { while (c.moveToNext()) c.getString(0)?.let { add(it) } } }
-    }.getOrNull()
+        )?.use { c ->
+            if (SafHelper.isLoading(c)) Listed.Loading
+            else Listed.Names(buildSet { while (c.moveToNext()) c.getString(0)?.let { add(it) } })
+        } ?: Listed.Unavailable
+    }.getOrDefault(Listed.Unavailable)
+
+    /** What reading the Drive folder gave: its names, a provider still loading it (no listing), or nothing. */
+    private sealed interface Listed {
+        data class Names(val names: Set<String>) : Listed
+        data object Loading : Listed
+        data object Unavailable : Listed
+    }
 
     /**
      * Whether one Drive document still exists, by trying to open it.
@@ -271,7 +314,7 @@ object DriveCatalogRepair {
      * FileNotFoundException ("StorageFileLoadException[io_error]"). An offline phone could fail the same way, so
      * the failure counts as [Presence.GONE] only while the phone has a validated internet connection.
      */
-    private fun presenceOf(context: Context, uri: Uri): Presence = try {
+    internal fun presenceOf(context: Context, uri: Uri): Presence = try {
         context.contentResolver.openFileDescriptor(uri, "r")?.use { Presence.PRESENT } ?: Presence.UNKNOWN
     } catch (e: FileNotFoundException) {
         if (isOnline(context)) Presence.GONE else Presence.UNKNOWN
