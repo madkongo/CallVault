@@ -39,6 +39,7 @@ object UserSidecarBackfill {
     private const val TAG = "CV:UserBackfill"
     const val WORK_NAME = "cv_user_sidecar_backfill"
     const val CONTINUATION_SUFFIX = "_cont"
+    private const val NOW_SUFFIX = "_now"
     const val BATCH = 50
     const val BUDGET_MS = 8L * 60 * 1000
     private const val RETRY_HOURS = 6L
@@ -53,6 +54,18 @@ object UserSidecarBackfill {
                 OneTimeWorkRequestBuilder<UserSidecarBackfillWorker>().setInitialDelay(1, TimeUnit.MINUTES).build(),
             )
         }.onFailure { AppLogger.w(TAG, "Could not queue the user-data backfill: ${it.javaClass.simpleName}") }
+    }
+
+    /**
+     * Queued as soon as a pass left names unchecked (a reinstall with more sidecars than one pass reads): the rest is worked off in
+     * this session, in batches, without waiting for the next process start (round 3, N2). Does nothing when one is already queued.
+     */
+    fun scheduleNow(context: Context) {
+        runCatching {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                WORK_NAME + NOW_SUFFIX, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<UserSidecarBackfillWorker>().build(),
+            )
+        }.onFailure { AppLogger.w(TAG, "Could not queue the rest of the user-data check: ${it.javaClass.simpleName}") }
     }
 
     /** Gives every marked name a dirty ledger row; returns how many rows are dirty now. Safe to repeat. */

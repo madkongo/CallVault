@@ -65,7 +65,10 @@ object UserDataReconciler {
         maxReads: Int = MAX_READS,
     ): Report {
         enqueue(context, names)
-        return drain(context, io, maxReads)
+        return drain(context, io, maxReads).also {
+            // What one pass could not read is carried on by the backfill worker now, not at the next process start.
+            if (it.deferred > 0) UserSidecarBackfill.scheduleNow(context)
+        }
     }
 
     /** True when names still wait to be checked. */
@@ -95,12 +98,17 @@ object UserDataReconciler {
             if (reads >= maxReads) break
             val jsonName = MetadataSidecar.sidecarNameFor(name)
             var any = false
+            // Checked only when EVERY configured folder was listed and every sidecar in them was read: a Drive that was offline, a
+            // read cap that fell between its two folders, or a read that failed leaves the name queued (round 3, N1/N4).
+            var everyFolderRead = listings.size == folders.size
             for ((_, files) in listings) {
                 val uri = files.json[jsonName] ?: continue
-                if (reads >= maxReads) break
+                if (reads >= maxReads) { everyFolderRead = false; break }
                 reads++
                 any = true
-                val read = UserBlockFormat.read(io.read(uri))
+                val text = io.read(uri)
+                if (text == null) everyFolderRead = false
+                val read = UserBlockFormat.read(text)
                 val entry = RecordingDatabase.get(context).recordingDao().findByName(name)
                 val fileKey = entry?.fingerprint?.let { FileFingerprint.parse(it)?.contentKey() }
                 val db = ReconcileRules.Db(
@@ -108,7 +116,7 @@ object UserDataReconciler {
                     tags = tdb.tagDao().tagsFor(name).toSet(),
                     ledger = tdb.userSyncDao().find(name),
                 )
-                val decision = ReconcileRules.decide(read, db, fileKey)
+                val decision = ReconcileRules.decide(read, db, fileKey, UserOrigin.id(context))
                 if (apply(context, tdb, name, read, decision)) {
                     if (decision.adoptStar || decision.adoptTags.isNotEmpty()) adopted++
                     if (decision.rewriteSidecar) rewritten++
@@ -117,7 +125,7 @@ object UserDataReconciler {
                 // A merge output seeded onto a new phone gets its un-merge manifest back from its own sidecar.
                 if (read is UserRead.Present && !decision.ignored) rebuildManifest(context, name, read.block)
             }
-            if (reads < maxReads || any) {
+            if (everyFolderRead) {
                 checked += name
                 if (!any) lacking += name
             }
