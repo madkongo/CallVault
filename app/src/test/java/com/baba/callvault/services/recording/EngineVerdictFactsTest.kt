@@ -13,6 +13,8 @@ import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.verdict.CapturePath
 import com.baba.callvault.services.recording.verdict.FinishState
+import com.baba.callvault.server.encoder.FinishLine.State.FINALISED
+import com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.After
@@ -86,18 +88,67 @@ class EngineVerdictFactsTest {
         assertTrue(e.recorderLostAtRelease)
     }
 
+    private fun finishLine(state: com.baba.callvault.server.encoder.FinishLine.State, mux: Boolean?, eos: Boolean?, id: Long = 9) =
+        "route=direct\n" + com.baba.callvault.server.encoder.FinishLine.line(id, state, mux, eos)
+
+    private fun recorderSaying(binder: IBinder, vararg answers: String): IRecorderService = mockk(relaxed = true) {
+        every { asBinder() } returns binder
+        every { isRecording() } returns false
+        every { captureDiagnostics() } returnsMany answers.toList()
+    }
+
     @Test
-    fun `a stop the recorder confirmed is a finished container, one it did not confirm is not`() {
+    fun `a stop the recorder confirmed with mux ok and EOS is a finished container`() {
         val b = binder()
-        RecorderConnection.onBinderReceived(recorder(b, stillRecordingAfterStop = false))
+        RecorderConnection.onBinderReceived(recorderSaying(b, finishLine(FINALISED, true, true)))
         val ok = engine().also { it.rememberStartBinderForTest(b) }
         ok.release()
         assertEquals(FinishState.FINALISED, ok.finishState)
+        assertFalse(ok.isFinishingLate)
+    }
 
-        RecorderConnection.onBinderReceived(recorder(b, stillRecordingAfterStop = true))
-        val cut = engine().also { it.rememberStartBinderForTest(b) }
-        cut.release()
-        assertEquals(FinishState.UNFINALISED, cut.finishState)
+    @Test
+    fun `an older recorder that stopped and is not recording but sends no finish line is UNKNOWN, never finished`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorder(b, stillRecordingAfterStop = false))
+        val e = engine().also { it.rememberStartBinderForTest(b) }
+        e.release()
+        assertEquals(FinishState.UNKNOWN, e.finishState)
+    }
+
+    @Test
+    fun `a file the recorder is still finishing is finished late off the release, and FINALISED only on the same session's confirmed line`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(b,
+            finishLine(UNFINALISED, null, null), finishLine(UNFINALISED, null, null), finishLine(FINALISED, true, true)))
+        val e = engine().also { it.rememberStartBinderForTest(b); it.latePollMsForTest = 1L }
+        e.release()
+        assertEquals(FinishState.UNFINALISED, e.finishState)
+        assertTrue("the rest is waited for off the main thread", e.isFinishingLate)
+        e.completeLateFinish(waitMs = 2_000L)
+        assertEquals(FinishState.FINALISED, e.finishState)
+        assertEquals(AudioRecordingEngine.LateOutcome.PUBLISHED, e.lateOutcome)
+    }
+
+    @Test
+    fun `a late file the recorder never confirms but which opens is published as UNFINALISED, never FINALISED`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(b, finishLine(UNFINALISED, null, null), finishLine(FINALISED, true, true, id = 10)))
+        val e = engine().also { it.rememberStartBinderForTest(b); it.latePollMsForTest = 1L; it.lateFileProbe = { true } }
+        e.release()
+        e.completeLateFinish(waitMs = 50L)
+        assertEquals(FinishState.UNFINALISED, e.finishState)
+        assertEquals(AudioRecordingEngine.LateOutcome.PUBLISHED, e.lateOutcome)
+    }
+
+    @Test
+    fun `a finished file without its tail is UNFINALISED and nothing is waited for`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(b, finishLine(FINALISED, true, false)))
+        val e = engine().also { it.rememberStartBinderForTest(b) }
+        e.release()
+        assertEquals(FinishState.UNFINALISED, e.finishState)
+        assertFalse(e.isFinishingLate)
     }
 
     @Test

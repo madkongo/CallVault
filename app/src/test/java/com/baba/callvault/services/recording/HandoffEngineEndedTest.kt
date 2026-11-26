@@ -87,13 +87,24 @@ class HandoffEngineEndedTest {
         assertTrue(told.toString(), told.isEmpty())
     }
 
-    private fun releaseWithEncoder(latch: java.util.concurrent.CountDownLatch): AudioRecordingEngine {
+    /**
+     * A release whose encoder is still writing. When [latch] opens the encoder ends and returns its own word on the file
+     * (BabApps #432, §2b): [confirmed] = EOS reached and the trailer written.
+     */
+    private fun releaseWithEncoder(latch: java.util.concurrent.CountDownLatch, confirmed: Boolean = true): AudioRecordingEngine {
         val engine = liveEngine()
-        val encoder = Thread { latch.await() }.apply { isDaemon = true; start() }
+        val task = java.util.concurrent.FutureTask {
+            latch.await()
+            com.baba.callvault.services.recording.handoff.HandoffEncoder.Result(
+                null, com.baba.callvault.server.encoder.EncoderPump.End(eosReached = confirmed, muxStopOk = confirmed, wedged = false), 1f,
+            )
+        }
+        val encoder = Thread(task).apply { isDaemon = true; start() }
         com.baba.callvault.services.recording.handoff.HandoffReceiver.begin(
             com.baba.callvault.services.recording.handoff.HandoffReceiver.Target(java.io.FileDescriptor(), "audio/mp4a-latm", 0, 64_000, true),
         )
         com.baba.callvault.services.recording.handoff.HandoffReceiver.setEncodeThreadForTest(encoder)
+        com.baba.callvault.services.recording.handoff.HandoffReceiver.setEncodeTaskForTest(task)
         engine.handoffStopJoinMs = 20
         assertTrue("release still returns promptly", engine.release())
         return engine
@@ -182,6 +193,20 @@ class HandoffEngineEndedTest {
         latch.countDown()
 
         assertEquals(AudioRecordingEngine.LateOutcome.PUBLISHED, engine.lateOutcome)
+    }
+
+    @Test
+    fun `an encoder that ended without confirming its file is probed, and a file that opens is UNFINALISED, never FINALISED`() {
+        val latch = java.util.concurrent.CountDownLatch(1)
+        val engine = releaseWithEncoder(latch, confirmed = false)
+        var probed = false
+        engine.lateFileProbe = { probed = true; true }
+
+        latch.countDown()
+        assertFalse(engine.completeLateFinish(waitMs = 5_000))
+        assertTrue(probed)
+        assertEquals(AudioRecordingEngine.LateOutcome.PUBLISHED, engine.lateOutcome)
+        assertEquals(com.baba.callvault.services.recording.verdict.FinishState.UNFINALISED, engine.finishState)
     }
 
     @Test

@@ -92,8 +92,11 @@ class AudioRecordingEngine {
         /** Capture rate for the resilient-recording (handoff) path — matches DirectAudioRecorderSession. */
         private const val HANDOFF_SAMPLE_RATE = 48000
 
-        /** How long a background finish waits for a handoff encoder that was still writing at the call's end. */
+        /** How long a background finish waits for a handoff encoder, or the recorder's encoder, still writing at the call's end. */
         private const val LATE_FINISH_MS = 60_000L
+
+        /** How often the background finish asks the recorder for its finish line (BabApps #432, §2c). */
+        private const val LATE_POLL_MS = 500L
 
         /** The release's ping of the recorder is bounded at this; no answer means the recorder is not alive for this call. */
         private const val RELEASE_PING_CAP_MS = 1_500L
@@ -318,26 +321,51 @@ class AudioRecordingEngine {
     /** The encoder a release gave up waiting for, until [completeLateFinish] has seen it end. */
     @Volatile private var lateEncoder: Thread? = null
 
+    /** That handoff encoder's result, read once it has ended: whether the file was really finished, and its levels (§2b). */
+    @Volatile private var lateEncoderResult: java.util.concurrent.Future<com.baba.callvault.services.recording.handoff.HandoffEncoder.Result>? = null
+
+    /**
+     * The recorder session whose file was still being finished at release (BabApps #432, §2c): its finish-line id, and the
+     * recorder that answers for it. Null when there is none.
+     */
+    private class LateRecorderFinish(val id: Long, val recorder: com.baba.callvault.server.IRecorderService)
+
+    @Volatile private var lateRecorder: LateRecorderFinish? = null
+
+    /** Test hook: the late poll's interval. */
+    internal var latePollMsForTest: Long = LATE_POLL_MS
+
+    /**
+     * The levels of a file finished late (a late handoff encoder's own result, or the recorder's diagnostics re-read after its
+     * late finish), for the verdict; null when none were measured. Read after [completeLateFinish].
+     */
+    @Volatile var lateLevels: com.baba.callvault.server.CaptureLevels? = null
+        private set
+
     /** The staged file registered as live while the encoder is still writing it, so the rescue worker leaves it alone. */
     private var lateStaging: File? = null
 
     /**
-     * True when [release] returned while the handoff encoder was still writing the file (review C110). The caller must run
-     * [completeLateFinish] off the main thread and only then read [currentRecordingUri] and the other results.
+     * True when [release] returned while an encoder was still writing the file: the handoff encoder (review C110) or the
+     * recorder's (BabApps #432). The caller must run [completeLateFinish] off the main thread and only then read
+     * [currentRecordingUri] and the other results.
      */
-    val isFinishingLate: Boolean get() = lateEncoder != null
+    val isFinishingLate: Boolean get() = lateEncoder != null || lateEncoderResult != null || lateRecorder != null
 
     /**
      * Waits for the encoder a release gave up on, at most [waitMs], then closes the output and publishes the file as a normal
-     * release would. Returns whether the encoder had finished. When it had not (a wedged codec), the output is closed anyway
-     * after the bound and the file is published as it is, and the log says so: leaving the descriptor open for the
-     * finalizer to close at an unknown moment would be worse. Blocks; never call it on the main thread.
+     * release would. Returns whether the file was confirmed finished. FINALISED needs the encoder's own word (the handoff
+     * encoder's [com.baba.callvault.services.recording.handoff.HandoffEncoder.Result], or the recorder's finish line with
+     * mux=ok and eos=ok); a file that merely opens after the bound is published as UNFINALISED (never Verified); one that does
+     * not open is kept raw (never deleted) as FAILED_RAW_KEPT. Blocks; never call it on the main thread.
      */
     fun completeLateFinish(waitMs: Long = LATE_FINISH_MS): Boolean {
-        val encoder = lateEncoder ?: return true
-        val finished = try {
-            encoder.join(waitMs)
-            !encoder.isAlive
+        lateRecorder?.let { return completeLateRecorderFinish(it, waitMs) }
+        val encoder = lateEncoder
+        if (encoder == null && lateEncoderResult == null) return true
+        val ended = try {
+            encoder?.join(waitMs)
+            encoder?.isAlive != true
         } catch (e: InterruptedException) {
             // Not a finished encoder and not a reason to close its descriptor under it: pass the interrupt on, release the
             // staged file for the cut-off rescue (which waits until it has been quiet) and say so.
@@ -350,20 +378,73 @@ class AudioRecordingEngine {
             lateOutcome = LateOutcome.INTERRUPTED
             return false
         }
-        if (finished) {
+        // The encoder's own word: a result only exists once it ended; a throw or no result is not a finished file.
+        val result = if (ended) runCatching { lateEncoderResult?.get(0, java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull() else null
+        lateEncoderResult = null
+        lateLevels = result?.levels
+        val confirmed = result?.confirmed == true
+        if (confirmed) {
             AppLogger.i(TAG, "The handoff encoder finished after the call ended; closing and publishing the file now")
         } else {
-            AppLogger.e(TAG, "The handoff encoder had not finished ${waitMs}ms after the call ended; closing the file and checking it")
-            appContext?.let { CallEndLog.record(it, "handoff stop: the encoder had not finished its file ${waitMs / 1000} s after the call ended; checking whether it opens") }
+            AppLogger.e(TAG, "The handoff encoder did not confirm its file (ended=$ended eos=${result?.end?.eosReached} mux=${result?.end?.muxStopOk}); closing the file and checking it")
+            appContext?.let { CallEndLog.record(it, "handoff stop: the encoder ${if (ended) "ended without confirming its file" else "had not finished its file ${waitMs / 1000} s after the call ended"}; checking whether it opens") }
         }
         lateEncoder = null
+        return publishLate(confirmed)
+    }
+
+    /**
+     * The recorder's encoder was still finishing at release (its finish line said UNFINALISED or FAILED). Asks for the line every
+     * [latePollMsForTest] until it is no longer UNFINALISED for that session, at most [waitMs]; the recorder interrupts its own
+     * worker past its stop budget when asked (StopDeadline). Then publishes as [completeLateFinish] says.
+     */
+    private fun completeLateRecorderFinish(late: LateRecorderFinish, waitMs: Long): Boolean {
+        // A monotonic clock that always runs (System.nanoTime), so the bound holds wherever this runs.
+        val deadlineNanos = System.nanoTime() + waitMs * 1_000_000L
+        var last: String? = null
+        var lost = false
+        while (System.nanoTime() < deadlineNanos) {
+            val read = runCatching { late.recorder.captureDiagnostics() }
+            if (read.isFailure) { lost = true; break } // the recorder is gone: nothing more will come; the probe decides
+            last = read.getOrNull()
+            if (!RecorderFinish.stillFinishing(last, late.id)) break
+            try {
+                Thread.sleep(latePollMsForTest)
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                AppLogger.e(TAG, "The wait for the recorder's finish was interrupted; the file is left for the rescue worker")
+                appContext?.let { CallEndLog.record(it, "recorder stop: the wait for its file to be finished was interrupted; the file was left for the rescue") }
+                lateStaging?.let { LiveStagingFiles.release(it) }
+                lateStaging = null
+                lateRecorder = null
+                finishState = FinishState.UNKNOWN
+                lateOutcome = LateOutcome.INTERRUPTED
+                return false
+            }
+        }
+        lateRecorder = null
+        val state = RecorderFinish.afterLate(last, late.id) { false }
+        val confirmed = state == FinishState.FINALISED
+        if (confirmed) {
+            // The levels the recorder measured, re-read with the finished line: the release's read may have come before them.
+            lateLevels = CaptureLevels.parse(last)
+            AppLogger.i(TAG, "The recorder finished the file after the call ended; publishing it now")
+        } else {
+            AppLogger.e(TAG, "The recorder did not confirm its file finished (lost=$lost); checking whether it opens")
+            appContext?.let { CallEndLog.record(it, "recorder stop: the file was not confirmed finished ${if (lost) "(the recorder went away)" else "within ${waitMs / 1000} s"}; checking whether it opens") }
+        }
+        return publishLate(confirmed)
+    }
+
+    /** Closes the output and publishes a late file, or keeps it raw when it is unconfirmed and does not open. */
+    private fun publishLate(confirmed: Boolean): Boolean {
         runCatching { outputPfd?.close() }
-        // A finished encoder wrote its trailer. One that never did may have left a file that does not open: that must not be
+        // A confirmed encoder wrote its trailer. One that did not may have left a file that does not open: that must not be
         // published as a recording (or counted as one), but it must never be deleted either.
         // The staged file stays registered as live through the check and the move or publish, so the cut-off rescue cannot
         // publish a trailer-less file as "cut off" in the window; it is released afterwards, and not at all if the raw file
         // could not be moved (then no sweep may touch it).
-        if (!finished && !(lateFileProbe ?: ::probeLateFile)()) {
+        if (!confirmed && !(lateFileProbe ?: ::probeLateFile)()) {
             val moved = keepRawFile()
             if (moved) lateStaging?.let { LiveStagingFiles.release(it) }
             lateStaging = null
@@ -374,11 +455,10 @@ class AudioRecordingEngine {
         finalizeStagingIfNeeded()
         lateStaging?.let { LiveStagingFiles.release(it) }
         lateStaging = null
-        // Published, but only an encoder that said it finished wrote its trailer; one that did not left a file that merely opens.
-        finishState = if (finished) FinishState.FINALISED
-        else FinishState.UNFINALISED
+        // Published; FINALISED only on the encoder's own confirmation. A file that merely opens is UNFINALISED (never Verified).
+        finishState = if (confirmed) FinishState.FINALISED else FinishState.UNFINALISED
         lateOutcome = LateOutcome.PUBLISHED
-        return finished
+        return confirmed
     }
 
     internal fun setStagingFileForTest(f: File?) { stagingFile = f }
@@ -588,8 +668,22 @@ class AudioRecordingEngine {
                 // Log once on the transition into a (no-op) paused state in daemon mode.
                 AppLogger.w(TAG, "pause not supported in persistent-server mode")
             }
+            synchronized(pauseClock) {
+                val now = System.nanoTime()
+                if (value && !field) pausedSinceNanos = now
+                if (!value && field && pausedSinceNanos > 0L) { pausedTotalNanos += now - pausedSinceNanos; pausedSinceNanos = 0L }
+            }
             field = value
         }
+
+    /** The user's paused time so far (local scrcpy only): the one span the muxer may take out of the timeline (N2-057). */
+    private val pauseClock = Any()
+    private var pausedSinceNanos = 0L
+    private var pausedTotalNanos = 0L
+
+    private fun pausedNanosSoFar(): Long = synchronized(pauseClock) {
+        pausedTotalNanos + if (pausedSinceNanos > 0L) System.nanoTime() - pausedSinceNanos else 0L
+    }
 
     /**
      * Orchestrates the initialization and connection of the entire recording pipeline.
@@ -726,7 +820,7 @@ class AudioRecordingEngine {
             )
         }
 
-        scrcpyAudioMuxer = ScrcpyAudioMuxer(outputPfd!!.fileDescriptor, safResult.displayName)
+        scrcpyAudioMuxer = ScrcpyAudioMuxer(outputPfd!!.fileDescriptor, safResult.displayName, ::pausedNanosSoFar)
 
         val launcher = try {
             ScrcpyLauncher.start(context, audioSourceEnum, codecEnum, bitRate)
@@ -1108,6 +1202,11 @@ class AudioRecordingEngine {
             val stopResult = runCatching { HandoffReceiver.stop(handoffStopJoinMs) }
                 .onFailure { AppLogger.w(TAG, "Handoff stop error during release: ${it.message}") }
             val finalised = stopResult.getOrDefault(false) && !HandoffReceiver.isLive
+            // A stop that threw says nothing about the encoder: ask whether it is still writing (N2-056).
+            val stopFailed = stopResult.isFailure
+            val aliveAfterThrow = if (stopFailed) HandoffReceiver.encoderThreadIfAlive() else null
+            // The encoder's own word on the file (§2b, brief correction 3): only a confirmed result is FINALISED.
+            val finishedResult = if (finalised) HandoffReceiver.takeFinishedResult() else null
             var daemonStopped = true
             // Say which of the two happened. `service?.stopHandoff()` on a null binder is a silent
             // no-op that runCatching then reports as success, so "the daemon released its microphone"
@@ -1124,10 +1223,15 @@ class AudioRecordingEngine {
                     .onFailure { AppLogger.w(TAG, "Daemon stopHandoff failed during release: ${it.message}") }
                     .isSuccess
             }
-            val plan = HandoffStopPlan.of(finalised, discard, daemonStopped, stopFailed = stopResult.isFailure)
-            // A container is known finished only when the encoder said so; one still writing is finished (or not) by the late finish.
-            finishState = if (finalised) FinishState.FINALISED
-            else FinishState.UNFINALISED
+            val plan = HandoffStopPlan.of(finalised, discard, daemonStopped, stopFailed = stopFailed, encoderAlive = aliveAfterThrow != null)
+            // A container is known finished only when the encoder confirmed it (EOS reached, trailer written); one still writing is
+            // finished (or not) by the late finish; no result at all (no encoder ran, or it threw) is not known.
+            finishState = when {
+                finishedResult?.confirmed == true -> FinishState.FINALISED
+                finishedResult != null || !finalised -> FinishState.UNFINALISED
+                else -> FinishState.UNKNOWN
+            }
+            lateLevels = null
             if (plan == HandoffStopPlan.Action.KEEP_FOR_CALL_END) {
                 // The capture may still be writing and the call-end release asks again: it is still recording as far as the
                 // notices and isCurrentlyRecording go (cleared above only for the wait).
@@ -1139,9 +1243,18 @@ class AudioRecordingEngine {
                 // would publish a file without its tail and trailer, and an unclosed descriptor would be closed by the
                 // finalizer mid-write. The call end does not wait: the caller finishes the file in the background with
                 // [completeLateFinish] and then runs the ordinary after-call steps on it.
-                lateEncoder = HandoffReceiver.takeLateEncoder()
+                lateEncoder = HandoffReceiver.takeLateEncoder() ?: aliveAfterThrow
+                lateEncoderResult = HandoffReceiver.takeLateResult() ?: if (aliveAfterThrow != null) HandoffReceiver.encoderResultTask() else null
                 AppLogger.e(TAG, "Handoff encoder had not finished at release; it keeps the file open and it is published when it is done")
                 appContext?.let { CallEndLog.record(it, "handoff stop: the encoder had not finished its file at the end of the call; the file is finished in the background, then saved as usual") }
+                lateStaging = stagingFile?.takeIf { !isWaitingOutput }?.also { LiveStagingFiles.register(it) }
+                releaseSession()
+                return true
+            }
+            if (!discard && finishedResult != null && !finishedResult.confirmed) {
+                // The encoder ended but did not confirm its file (no EOS, or the muxer stop threw): the file may not open. It is
+                // checked off the main thread by the late finish, which publishes it as UNFINALISED or keeps it raw.
+                lateEncoderResult = java.util.concurrent.CompletableFuture.completedFuture(finishedResult)
                 lateStaging = stagingFile?.takeIf { !isWaitingOutput }?.also { LiveStagingFiles.register(it) }
                 releaseSession()
                 return true
@@ -1170,19 +1283,22 @@ class AudioRecordingEngine {
                 VoipDaemonContinuity.recorderLost(startBinder, current, pingAlive = !explicitlyNotAlive)
             }
             var stopped = false
+            var lastDiagnostics: String? = null
             if (daemon == null) {
                 AppLogger.w(TAG, "No daemon binder at release: its recording was never asked to stop")
             } else {
                 stopped = runCatching { daemon.stopRecording() }
                     .onFailure { AppLogger.w(TAG, "Daemon stopRecording failed during release: ${it.message}") }
                     .isSuccess
-                // stopRecording waits only so long for the teardown; ask whether it is really over.
+                // stopRecording waits only so long for the teardown; ask whether it is really over. This says the capture was told
+                // to stop, not that the file is finished: that is the finish line's job, below (BabApps #432, correction 3).
                 stopped = stopped && runCatching { !daemon.isRecording() }.getOrDefault(false)
                 // Ask what the capture noticed about itself, and write it to the APP's log — the
                 // daemon's own log reaches a report only via logcat, which exists only if debug
                 // logging was already on when the call happened (issue #28b). An older daemon has no
                 // such method, hence the guard; empty is the normal, healthy answer.
                 val diagnostics = runCatching { daemon.captureDiagnostics() }.getOrNull()
+                lastDiagnostics = diagnostics
                 // The loudness the direct capture measured (review N28) rides on the same answer; an older
                 // recorder sends none, which the call end reads as "not measured", never as silence.
                 if (!isAppCallMix) CaptureLevels.parse(diagnostics)?.let { CapturedCaptureLevels.publish(it) }
@@ -1196,9 +1312,22 @@ class AudioRecordingEngine {
                     farPartyHeard = runCatching { daemon.voipFarPartyHeard() }.getOrNull()
                 }
             }
-            if (discard && !stopped) return keepForCallEnd()
-            finishState = if (stopped) FinishState.FINALISED
-            else FinishState.UNFINALISED
+            // The recorder's own finish line (BabApps #432, §2c): FINALISED only with mux=ok and eos=ok for this session; no line
+            // (an older recorder, or no answer) is UNKNOWN; a file still being finished is waited for off the main thread.
+            val finish = RecorderFinish.atRelease(lastDiagnostics)
+            if (discard && (!stopped || finish.waitLate)) return keepForCallEnd()
+            finishState = finish.state
+            lateLevels = null
+            if (finish.waitLate && finish.id != null && daemon != null) {
+                lateRecorder = LateRecorderFinish(finish.id, daemon)
+                AppLogger.w(TAG, "The recorder was still finishing the file at release; it is published when it is done")
+                appContext?.let { CallEndLog.record(it, "recorder stop: the file was still being finished at the end of the call; it is finished in the background, then saved as usual") }
+                lateStaging = stagingFile?.takeIf { !isWaitingOutput }?.also { LiveStagingFiles.register(it) }
+                daemonRecording = false
+                startBinder = null
+                releaseSession()
+                return true
+            }
             runCatching { outputPfd?.close() }
             daemonRecording = false
             startBinder = null
@@ -1219,9 +1348,15 @@ class AudioRecordingEngine {
 
         runCatching { scrcpyClient?.stop() }
         runCatching { audioPipeReadScope?.cancel() }
-        val muxerClosed = runCatching { scrcpyAudioMuxer?.close() }.isSuccess
-        finishState = if (muxerClosed) FinishState.FINALISED
-        else FinishState.UNFINALISED
+        val localMuxer = scrcpyAudioMuxer
+        runCatching { localMuxer?.close() }
+        // The muxer's own word (correction 3): FINALISED only when its stop (the trailer) returned and the read job had ended.
+        val readEnded = audioPipeReadJob?.isCompleted != false
+        finishState = when {
+            localMuxer == null -> FinishState.UNKNOWN
+            localMuxer.stopOk == true && readEnded -> FinishState.FINALISED
+            else -> FinishState.UNFINALISED
+        }
         runCatching { outputPfd?.close() }
         return finishRelease(discard)
     }

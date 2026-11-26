@@ -1179,6 +1179,9 @@ class RecordingForegroundService : Service() {
             // the call-log row: both read here, off the main thread, and only now that the call is over.
             val mix = mix.resolvedAfterRelease(
                 finish = activeSession.finishState.takeIf { activeSession.lateOutcome != AudioRecordingEngine.LateOutcome.NONE } ?: mix.finish,
+                // A file finished late brings its own levels (the late handoff encoder's result, or the recorder's re-read line):
+                // the ones taken at release were absent or not final (BabApps #432, #388 hole 3).
+                levels = activeSession.lateLevels.takeIf { activeSession.lateOutcome == AudioRecordingEngine.LateOutcome.PUBLISHED },
                 connection = if (connectionNeedsCallLog) {
                     runCatching { readConnectionFromCallLog(mix, startedAtMsForLog, originalMetadata?.getBestNumber()) }
                         .onFailure { CallEndLog.record(applicationContext, "call-log lookup failed: ${CallEndLog.describe(it)}; the connection is unknown") }
@@ -2141,9 +2144,10 @@ internal data class MixResult(
     }
 
     /** The same call with what could only be known after release: the finished file's state, and the connection from the call log. */
-    fun resolvedAfterRelease(finish: FinishState, connection: Connection?): MixResult =
+    fun resolvedAfterRelease(finish: FinishState, connection: Connection?, levels: CaptureLevels? = null): MixResult =
         copy(
             finish = finish, connection = connection ?: this.connection, callConnected = (connection ?: this.connection) is Connection.Yes,
+            levels = levels ?: this.levels,
             offsetSource = if (connection != null) "call-log" else offsetSource,
         )
 
