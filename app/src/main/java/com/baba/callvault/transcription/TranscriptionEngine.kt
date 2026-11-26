@@ -239,6 +239,8 @@ object TranscriptionEngine {
         vadModelPath: String?,
         settings: DecodeSettings,
     ): List<TranscriptSegment> {
+        abortRequested.set(false)
+        WhisperNative.resetAbort()
         whisperActive = true
         val vadUsed = try {
             decodePass(ptr, audio, preferredThreadCount(), language, prompt, vadModelPath, settings, 1, 1)
@@ -316,6 +318,8 @@ object TranscriptionEngine {
         speakers: OfflineSpeakerLabeller? = null,
     ): List<TranscriptSegment> = withContext(dispatcher) {
         abortRequested.set(false)
+        // Once per run, never per pass (N2-118): a stop between two passes must still be set when the next starts.
+        WhisperNative.resetAbort()
         // Set before the decode, not after: decoding the audio is itself minutes of CPU on a long
         // call, and that is exactly when other background work must stand aside.
         isRunning = true
@@ -368,6 +372,8 @@ object TranscriptionEngine {
             // One whisper pass over [audio], whose text is trusted from [chunk] on (chunk.decodeFromMs is where the audio
             // REALLY started, which a seek may have moved earlier than planned).
             fun passOver(audio: FloatArray, chunk: ChunkPlan.Chunk, index: Int, total: Int) {
+                // A slice decoded after a Stop is never handed to whisper (N2-118).
+                if (abortRequested.get()) return
                 // Bracketed as tightly as possible around the native call: outside it, the counter
                 // still holds whatever the previous run left behind.
                 whisperActive = true

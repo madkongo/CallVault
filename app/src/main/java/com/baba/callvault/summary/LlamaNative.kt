@@ -70,10 +70,13 @@ object LlamaNative {
      * Asks a run in progress to stop, from any thread.
      *
      * Reaches the prefill as well as the token loop. On a long transcript the prefill *is* the wait,
-     * so an abort that only checked between tokens would look broken for a minute. The flag is
-     * cleared at the start of every [generate], so a stale abort cannot kill the following run.
+     * so an abort that only checked between tokens would look broken for a minute. [generate] never
+     * clears the flag (N2-118): only [resetAbort] does, once, when a run takes the model.
      */
     external fun requestAbort()
+
+    /** Clears the abort flag. Only the engine's handover calls this (see EngineRuns), never a generate. */
+    external fun resetAbort()
 
     /**
      * Whether llama will actually apply [grammar], asked before it matters.

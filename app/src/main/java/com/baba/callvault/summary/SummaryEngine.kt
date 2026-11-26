@@ -88,6 +88,9 @@ object SummaryEngine {
                 NativeBackendGate.shared.ensureLoaded("llama") { LlamaNative.systemInfo(libDir) }
                 val ptr = LlamaNative.initContext(modelPath, libDir)
                 if (ptr == 0L) error("Could not load the summarisation model")
+                // Once per run, never per generate (N2-118): a stop between two chunks must still be set for the next.
+                aborted.set(false)
+                LlamaNative.resetAbort()
                 isRunning = true
                 try {
                     block(Session(ptr))
@@ -121,7 +124,8 @@ object SummaryEngine {
          * @param grammar GBNF the output must satisfy, or null for free text.
          */
         fun generate(prompt: String, maxTokens: Int, grammar: String? = null): String {
-            aborted.set(false)
+            // A stopped run never starts another generate (N2-118).
+            if (aborted.get()) return ""
             warnIfGrammarWouldBeIgnored(grammar)
             val raw = LlamaNative.generate(ptr, prompt, maxTokens, threads, grammar)
             if (aborted.get()) AppLogger.i(TAG, "A summary run was stopped before it finished")
