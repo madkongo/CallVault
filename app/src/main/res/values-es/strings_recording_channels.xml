@@ -4,4 +4,6 @@
     <string name="recording_channel_group_name">Grabación</string>
     <string name="recording_channel_service_name">Servicio de grabación</string>
     <string name="recording_channel_error_name">Errores de grabación</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g03b), needs a native-speaker check -->
+    <string name="recording_channel_quiet_name">Llamadas no grabadas por tus reglas</string>
 </resources>

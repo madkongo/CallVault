@@ -18,5 +18,5 @@ import com.baba.callvault.services.recording.RecordingPolicy
  */
 internal object ExcludedCallPolicy {
     fun isDeliberateSkip(action: RecordingPolicy.CarrierAction): Boolean =
-        action == RecordingPolicy.CarrierAction.OFFER
+        action == RecordingPolicy.CarrierAction.OFFER || action == RecordingPolicy.CarrierAction.OFFER_QUIET
 }

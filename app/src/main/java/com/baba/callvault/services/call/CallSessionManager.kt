@@ -510,7 +510,7 @@ class CallSessionManager private constructor(context: Context) {
         // off wants silence, not a prompt each time.
         when (RecordingPolicy.forCarrierCall(
             carrierEnabled = preferences.isCarrierRecordingEnabled(),
-            autoRecord = autoRecord.record,
+            autoRecord = autoRecord,
         )) {
             RecordingPolicy.CarrierAction.IGNORE ->
                 AppLogger.i(TAG, "Phone-call recording is off — ignoring this ${sessionMetadata.direction} call entirely.")
@@ -534,6 +534,15 @@ class CallSessionManager private constructor(context: Context) {
                 session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER)
                 AppLogger.i(TAG, "Sending standby INTENT for ${sessionMetadata.direction} call to RecordingForegroundService.")
                 sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata)
+            }
+
+            // #375: the user's own rule skipped this call: the same standby with Record, without the heads-up.
+            RecordingPolicy.CarrierAction.OFFER_QUIET -> {
+                session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER_QUIET)
+                CallEndLog.record(appContext, "rule skip ${autoRecord.ruleSkip}: quiet standby")
+                sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) {
+                    it.putExtra(RecordingForegroundService.EXTRA_QUIET_STANDBY, true)
+                }
             }
         }
         session.wasRecordingServiceStartIntentSend = true

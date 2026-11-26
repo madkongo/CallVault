@@ -123,6 +123,9 @@ class RecordingForegroundService : Service() {
         /** Intent action sent to this service to initialize and prepare the recording session in standby mode. */
         const val ACTION_STANDBY = "com.baba.callvault.STANDBY"
 
+        /** With [ACTION_STANDBY]: a call the user's rules skipped; the standby goes on the quiet channel (#375). */
+        const val EXTRA_QUIET_STANDBY = "com.baba.callvault.EXTRA_QUIET_STANDBY"
+
         /** Intent action sent to this service to stop the current recording session and kill the service. */
         const val ACTION_STOP_RECORDING = "com.baba.callvault.STOP_RECORDING"
 
@@ -391,6 +394,7 @@ class RecordingForegroundService : Service() {
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
+        val quietStandby = action == ACTION_STANDBY && intent?.getBooleanExtra(EXTRA_QUIET_STANDBY, false) == true
 
         var currentMeta = currentState.metadata
 
@@ -436,7 +440,7 @@ class RecordingForegroundService : Service() {
             }
             RecordingCommandPolicy.Handling.POST_THEN_HANDLE -> {
                 isShuttingDown = false
-                voipCall = postOpeningNotice(action, currentMeta)
+                voipCall = postOpeningNotice(action, currentMeta, quietStandby)
             }
         }
 
@@ -527,7 +531,7 @@ class RecordingForegroundService : Service() {
             }
 
             ACTION_STANDBY -> {
-                currentState = RecordingServiceState.Standby(currentMeta)
+                currentState = RecordingServiceState.Standby(currentMeta, quiet = quietStandby)
                 serviceScope.launch(Dispatchers.IO) {
                     // Warm the persistent daemon at ring/dial so the call records instantly over binder.
                     // ensureServerRunning is a no-op when the binder is already connected (WD untouched); it
@@ -599,7 +603,11 @@ class RecordingForegroundService : Service() {
      *
      * @return whether the VoIP recorder already has this call, for the start that follows.
      */
-    private fun postOpeningNotice(action: String?, currentMeta: RecordingMetadata?): Boolean {
+    /** #375: the quiet standby this command enters, posted as the opening notice; null for every other command. */
+    private fun standbyFor(action: String?, meta: RecordingMetadata?, quiet: Boolean): RecordingServiceState? =
+        if (quiet && action == ACTION_STANDBY) RecordingServiceState.Standby(meta, quiet = true) else null
+
+    private fun postOpeningNotice(action: String?, currentMeta: RecordingMetadata?, quietStandby: Boolean = false): Boolean {
         val isStartRequest = action == ACTION_START_RECORDING || action == ACTION_MANUAL_START
         val voipCall = isStartRequest && isVoipCallInProgress()
         if (isStartRequest) sharesStatusNotice = !voipCall
@@ -618,6 +626,8 @@ class RecordingForegroundService : Service() {
             val openingState = currentMeta
                 ?.takeIf { opening == RecordingNoticePolicy.Opening.PREPARING }
                 ?.let { RecordingServiceState.Starting(it) }
+                // #375: a quiet standby is quiet from its first post, or the heads-up has already happened.
+                ?: standbyFor(action, currentMeta, quietStandby)
                 ?: currentState
             notificationHelper.getNotification(openingState)
         }

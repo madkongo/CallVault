@@ -4,4 +4,6 @@
     <string name="recording_channel_group_name">Εγγραφή</string>
     <string name="recording_channel_service_name">Υπηρεσία εγγραφής</string>
     <string name="recording_channel_error_name">Σφάλματα εγγραφής</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g03b), needs a native-speaker check -->
+    <string name="recording_channel_quiet_name">Κλήσεις που δεν ηχογραφούνται λόγω των κανόνων σας</string>
 </resources>

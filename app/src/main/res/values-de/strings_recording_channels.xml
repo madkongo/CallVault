@@ -4,4 +4,6 @@
     <string name="recording_channel_group_name">Aufnahme</string>
     <string name="recording_channel_service_name">Aufnahmedienst</string>
     <string name="recording_channel_error_name">Aufnahmefehler</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g03b), needs a native-speaker check -->
+    <string name="recording_channel_quiet_name">Durch deine Regeln nicht aufgenommene Anrufe</string>
 </resources>
