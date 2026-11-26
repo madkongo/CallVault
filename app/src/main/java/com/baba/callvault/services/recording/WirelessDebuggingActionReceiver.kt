@@ -73,7 +73,7 @@ class WirelessDebuggingActionReceiver : BroadcastReceiver() {
             try { work() } catch (t: Throwable) {
                 // Never an uncaught exception on this thread: said once, in words (no message), and the broadcast is still finished.
                 AppLogger.w(TAG, "The Wireless debugging answer could not be applied: ${t.javaClass.simpleName}")
-                runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(app, "Wireless debugging: the user's answer could not be stored (${t.javaClass.simpleName}); the question stays") }
+                runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(app, "Wireless debugging: the user's answer could not be stored; the question stays") }
             } finally { finishBroadcast() }
         }.apply { isDaemon = true; this.name = name }.start()
     }
