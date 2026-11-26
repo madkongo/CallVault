@@ -18,6 +18,7 @@ import com.baba.callvault.integrations.adb.LinkChangeAttribution
 import com.baba.callvault.integrations.adb.OffAttribution
 import com.baba.callvault.integrations.adb.OffMoment
 import com.baba.callvault.integrations.adb.RecorderWdEvidence
+import com.baba.callvault.integrations.adb.UserWdWish
 import com.baba.callvault.integrations.adb.WdActor
 import com.baba.callvault.integrations.adb.WdAttribution
 import com.baba.callvault.integrations.adb.WdEvent
@@ -101,14 +102,18 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                 val weSetIt = AdbShell.didWeJustSetWirelessDebugging(enabled = true)
                 // The same on reported twice (the value written again, or seen again after a restart) is not a new change: nobody is asked who did it.
                 // The ledger's value stands in only when this process has seen nothing yet, and only while the ledger still vouches for it.
-                val repeat = !weSetIt && (previouslySeenOn == true || (previouslySeenOn == null && ledger.lastKnownValueThisBoot() == 1))
+                var repeat = !weSetIt && (previouslySeenOn == true || (previouslySeenOn == null && ledger.lastKnownValueThisBoot() == 1))
+                // While the switch is held off for the user (or being asked about), a "repeat" on may be the user's own off-and-on whose off was never delivered:
+                // the probe looks, and the user at Settings makes it the user's on (so the wish to keep it off does not outlive their own tap).
+                val probedActor = if (repeat && ledger.wish.let { it == UserWdWish.WANTS_OFF || it == UserWdWish.ASKING }) onActor(false) else null
+                if (probedActor == WdActor.USER) repeat = false
                 // A repeat that is not our own write never makes the switch ours: it may be another tool's write of the same value.
                 if (repeat && ledger.setOnOwnerIf(WdActor.OURS, WdActor.UNKNOWN)) {
                     TransportTimeline.event(applicationContext, "Wireless debugging reported on again and it is not a write of ours; no longer treated as ours, so it is not switched off by CallVault")
                 }
                 // Who switched it on, by positive evidence only. An on that is not ours is no longer "the user's": it clears nothing
                 // (not the question, not the refusal, not the user's wish to have it off) unless the user is seen doing it.
-                val actor = if (repeat) ledger.onOwner ?: WdActor.UNKNOWN else onActor(weSetIt)
+                val actor = if (repeat) ledger.onOwner ?: WdActor.UNKNOWN else probedActor ?: onActor(weSetIt)
                 if (!repeat) {
                     ledger.recordChange(1, actor, "switched on")
                     val wish = WdAttribution.wishAfterOn(actor, ledger.wish)

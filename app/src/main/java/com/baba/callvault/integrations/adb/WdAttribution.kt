@@ -54,6 +54,9 @@ object WdAttribution {
     /** Android's own causes that the user in front of Settings at that moment turns into a question: the two could both be true. */
     private val ASKED_WHEN_USER_SEEN = setOf(
         WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, WirelessDebuggingOffCause.ANDROID_NO_WIFI, WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER,
+        // Timing explanations (an off soon after an on, or after our own adbd restart): a person at Settings in that moment is as likely.
+        WirelessDebuggingOffCause.ANDROID_REFUSED, WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF,
+        WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART,
     )
 
     /** The causes whose verdict must look at the user-in-front-of-Settings probe before it stands (and so are probed). */

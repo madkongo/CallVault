@@ -422,4 +422,27 @@ class WdAttributionWiringTest {
         RecorderWdEvidence.read(app, System.currentTimeMillis(), false)
         assertEquals("older recorder or no answer", RecorderWdEvidence.lastUnavailableReason)
     }
+
+    @Test
+    fun `a repeat on while the switch is held off for the user is the user's when they are seen at Settings`() {
+        ledger.recordChange(1, WdActor.UNKNOWN, "seen on")
+        ledger.setWish(UserWdWish.WANTS_OFF, "the user switched it off")
+        val s = service()
+        DaemonKeepAliveService::class.java.getDeclaredField("lastSeenWirelessDebuggingOn").apply { isAccessible = true }.set(s, true)
+        wire = SETTINGS // the user's off was never delivered; this on is theirs
+        switchTo(true, s)
+        assertEquals(UserWdWish.WANTS_ON, ledger.wish)
+        assertEquals(WdActor.USER, ledger.onOwner)
+    }
+
+    @Test
+    fun `a repeat on with nobody at Settings changes nothing while the switch is held off`() {
+        ledger.recordChange(1, WdActor.UNKNOWN, "seen on")
+        ledger.setWish(UserWdWish.WANTS_OFF, "the user switched it off")
+        val s = service()
+        DaemonKeepAliveService::class.java.getDeclaredField("lastSeenWirelessDebuggingOn").apply { isAccessible = true }.set(s, true)
+        wire = LAUNCHER
+        switchTo(true, s)
+        assertEquals(UserWdWish.WANTS_OFF, ledger.wish)
+    }
 }

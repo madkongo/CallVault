@@ -832,4 +832,15 @@ class A17WriteBlockWiringTest {
         assertEquals(UserWdWish.NONE, WdLedger.of(context).wish)
         assertEquals(WirelessDebuggingRelease.SWITCH_OFF, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
     }
+
+    @Test
+    fun `a switch-on borrowed for the loopback listener is not the user's wish even when a button asked for it`() {
+        recorderUp()
+        AppPreferences(context).setOfflineRecordingEnabled(true) // offline recording on, USB debugging on, no listener armed: the switch is borrowed
+        WirelessDebuggingReading.recordOff(context, nonUser = true)
+        assertTrue(AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(context) })
+        assertTrue(events(), events().contains("borrowed for the loopback listener"))
+        assertEquals("it goes straight back off, so it is not held on", UserWdWish.NONE, WdLedger.of(context).wish)
+        assertEquals(WirelessDebuggingRelease.SWITCH_OFF, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
+    }
 }

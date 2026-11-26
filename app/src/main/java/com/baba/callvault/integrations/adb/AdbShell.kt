@@ -1422,7 +1422,8 @@ object AdbShell {
         decision(context, "enable", "$verdict|${gate.inputs}|$enabled|$alreadyOn", "$decisionText; write ok=$enabled${if (alreadyOn) " (already on, nothing written)" else ""}${if (borrowing) " (borrowed for the loopback listener)" else ""}")
         if (enabled && userRequest.get() == true) {
             WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
-            WdLedger.of(context).setWish(UserWdWish.WANTS_ON, "the user asked for it on") // theirs to keep on: WHEN_NEEDED never releases it
+            // Theirs to keep on: WHEN_NEEDED never releases it. Not when the switch was only borrowed for the loopback listener: that goes straight back off.
+            if (!borrowing) WdLedger.of(context).setWish(UserWdWish.WANTS_ON, "the user asked for it on")
         }
         if (enabled && !alreadyOn) recordOurEnable(context, prefs, borrowing) else if (!enabled) lastEnableGate = "WRITE (the write or the recorder's approval failed)"
         return enabled

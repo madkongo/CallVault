@@ -62,7 +62,11 @@ class WdAttributionTest {
 
     @Test
     fun `an Android cause with the user seen at Settings is asked about, for each cause the probe can check`() {
-        for (e in listOf(off(lost = true), off(wifi = WifiState.NOT_CONNECTED), off(blocker = true))) {
+        for (e in listOf(
+            off(lost = true), off(wifi = WifiState.NOT_CONNECTED), off(blocker = true),
+            // a timing explanation is as weak: a person at Settings right after our on, or after our adbd restart, may be the one who tapped
+            off(refused = true), off(sinceOn = 1_000L), off(lastOn = false), off(restarted = true),
+        )) {
             assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(e, userInSettings))
         }
         assertTrue(WirelessDebuggingOffCause.UNKNOWN in WdAttribution.PROBED_CAUSES && WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED in WdAttribution.PROBED_CAUSES)
@@ -71,13 +75,13 @@ class WdAttributionTest {
     @Test
     fun `our own off, a refusal, no Wi-Fi, a lost network, Auto Blocker, a revert and an on-off pair keep their causes`() {
         assertEquals(WirelessDebuggingOffCause.OURS, cause(off(ours = true), userInSettings))
-        assertEquals(WirelessDebuggingOffCause.ANDROID_REFUSED, cause(off(refused = true), userInSettings))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_REFUSED, cause(off(refused = true), noneKnown))
         assertEquals(WirelessDebuggingOffCause.ANDROID_NO_WIFI, cause(off(wifi = WifiState.NOT_CONNECTED), noneKnown))
         assertEquals(WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, cause(off(lost = true), noneKnown))
         assertEquals(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, cause(off(blocker = true), noneKnown))
         assertEquals(WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART, cause(off(restarted = true), none))
-        assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(off(sinceOn = 1_000L), userInSettings))
-        assertEquals(WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, cause(off(lastOn = false), userInSettings))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(off(sinceOn = 1_000L), noneKnown))
+        assertEquals(WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, cause(off(lastOn = false), noneKnown))
         assertEquals(WirelessDebuggingOffCause.ANDROID_SHUTDOWN, cause(off(shutdown = true), userInSettings))
     }
 
