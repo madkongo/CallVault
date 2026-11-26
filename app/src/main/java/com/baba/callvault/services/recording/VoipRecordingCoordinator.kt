@@ -1268,13 +1268,17 @@ object VoipRecordingCoordinator {
         )
         // BabApps #432 round 2 (B1-1): the capture thread finishes the file after the stop returns. Nothing is published, moved,
         // deleted or ended until the recorder's finish line for this capture is final, or the 7 s bound has passed.
-        val finish = if (voipStartIdUnread) RecorderFinish.AtRelease(FinishState.UNKNOWN, waitLate = false, id = null)
-        else RecorderFinish.atRelease(diagnostics, expectedId = voipStartFinishId, memo = RecorderFinish.sharedMemo, binder = recorder?.asBinder())
-        voipStartIdUnread = false
+        val finish = RecorderFinish.atRelease(diagnostics, expectedId = voipStartFinishId, memo = RecorderFinish.sharedMemo, binder = recorder?.asBinder())
         voipStartFinishId = null
         val staging = saf?.stagingFile
         if (finish.waitLate && finish.id != null && recorder != null && staging != null) {
             val id = finish.id
+            // Round 6 (R5-1): the end-of-call Microphone read starts NOW, at the stop, and is stamped now, so the 3 s rule measures
+            // against the real end; the finish gate below delays only the publish. Only for a call that is kept.
+            if (c.discardLate == null && !c.neverConnected) {
+                c.endedAtElapsed = android.os.SystemClock.elapsedRealtime()
+                c.endMicRead = EndMicRead.start(::ioLaunch, { MicPrivacy.readNow(context, "app call end") }, android.os.SystemClock::elapsedRealtime)
+            }
             CallEndLog.record(context, "app call: the recorder was still finishing the file at the end of the call; waiting up to ${VoipFinishGate.BOUND_MS / 1000} s before saving it")
             ioLaunch {
                 try {
@@ -1323,7 +1327,11 @@ object VoipRecordingCoordinator {
         val callEndedAtMs: Long,
         val startHostIsCurrent: Boolean,
         val farHeardRead: Boolean?,
-    )
+    ) {
+        /** Set at the stop on a deferred finish (round 6); null means "stamp and start where the call is known kept". */
+        @Volatile var endedAtElapsed: Long? = null
+        @Volatile var endMicRead: EndMicRead? = null
+    }
 
     /**
      * Everything after the file's finish is final: the end of the session, discards, warnings, and the publish (or ONE raw copy
@@ -1354,8 +1362,9 @@ object VoipRecordingCoordinator {
         }
         // The stop is confirmed and the call is kept: the end-of-call Microphone read starts NOW, in parallel. Publishing never waits for it;
         // the verdict joins it later, bounded, and a reading that did not finish, failed, or came back more than 3 s after this moment is none.
-        val endedAtElapsed = android.os.SystemClock.elapsedRealtime()
-        val endMicRead = EndMicRead.start(::ioLaunch, { MicPrivacy.readNow(context, "app call end") }, android.os.SystemClock::elapsedRealtime)
+        // A deferred finish stamped and started both at the stop (round 6); otherwise this is that same moment.
+        val endedAtElapsed = c.endedAtElapsed ?: android.os.SystemClock.elapsedRealtime()
+        val endMicRead = c.endMicRead ?: EndMicRead.start(::ioLaunch, { MicPrivacy.readNow(context, "app call end") }, android.os.SystemClock::elapsedRealtime)
         // The capture's own account of how its two sides lined up (read above), written to the APP's log — the
         // same route the carrier path uses — so a report carries it even when the host's ring was
         // not on for the whole call. Issue #41 is diagnosed from this line. Empty from an older host.
