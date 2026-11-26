@@ -140,4 +140,45 @@ class ShutdownRecordTest {
         ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
         assertNull(ShutdownWdRecord.load(app))
     }
+
+    private fun reboot() {
+        Settings.Global.putInt(cr, "boot_count", 6)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        WirelessDebuggingReading.onWatchersRegistered(app)
+    }
+
+    @Test
+    fun `no record, the ledger saw it on in an earlier boot, and it reads off at the first look, is asked about and nothing is written`() {
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        reboot()
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
+        assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
+        assertEquals(0, Settings.Global.getInt(cr, "adb_wifi_enabled"))
+    }
+
+    @Test
+    fun `no record and a switch that was never seen on is nothing to ask about`() {
+        reboot()
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
+        assertEquals(UserWdWish.NONE, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `no record and a switch that reads on is nothing to ask about`() {
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        reboot()
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.ON)
+        assertEquals(UserWdWish.NONE, WdLedger.of(app).wish)
+    }
+
+    @Test
+    fun `on at shutdown, off after the reboot, with a change seen in between, is asked about`() {
+        WirelessDebuggingReading.onWatchersRegistered(app)
+        WdLedger.of(app).recordChange(1, WdActor.OURS, "switched on")
+        ShutdownWdReceiver().onReceive(app, Intent(Intent.ACTION_SHUTDOWN))
+        reboot()
+        WirelessDebuggingReading.recordOff(app, nonUser = false) // a change the observer saw and nothing explained
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
+        assertEquals(UserWdWish.ASKING, WdLedger.of(app).wish)
+    }
 }

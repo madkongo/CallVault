@@ -109,7 +109,7 @@ class WdAttributionWiringTest {
         const val SETTINGS = "v2;adbmgr=none;conn=none;cmd=none;proc=none;shizuku=none;focus=pkg:com.android.settings"
         const val ROAM = "v2;adbmgr=net;conn=none;cmd=none;proc=none;shizuku=none;focus=pkg:com.some.launcher"
         const val ROAM_AND_SETTINGS = "v2;adbmgr=net;conn=none;cmd=none;proc=none;shizuku=none;focus=pkg:com.android.settings"
-        const val FOREIGN_TOOL = "v2;adbmgr=none;conn=-@100;cmd=none;proc=foreign;shizuku=changed;focus=na"
+        const val FOREIGN_TOOL = "v2;adbmgr=none;conn=-@100;cmd=none;proc=foreign;shizuku=changed;focus=pkg:com.some.launcher"
     }
 
     private fun service() = Robolectric.buildService(DaemonKeepAliveService::class.java).get()
@@ -444,5 +444,94 @@ class WdAttributionWiringTest {
         wire = LAUNCHER
         switchTo(true, s)
         assertEquals(UserWdWish.WANTS_OFF, ledger.wish)
+    }
+
+    private val toolNoFocus = "v2;adbmgr=none;conn=none;cmd=none;proc=foreign;shizuku=none;focus=na"
+
+    @Test
+    fun `a foreign tool and a focus read that did not answer is asked about, not a third party's`() {
+        val s = service()
+        wire = toolNoFocus
+        handle(s)
+        settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertEquals(WdActor.UNKNOWN, ledger.lastChange?.by)
+        assertTrue(ledger.askedForCurrent)
+    }
+
+    @Test
+    fun `a foreign tool and a locked screen is a third party's, the user was not at Settings`() {
+        val s = service()
+        wire = "v2;adbmgr=none;conn=none;cmd=none;proc=foreign;shizuku=none;focus=locked"
+        handle(s)
+        assertEquals(WdActor.THIRD_PARTY, ledger.lastChange?.by)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+    }
+
+    @Test
+    fun `the look back never settles on a third-party fact, with no focus to show the user was away`() {
+        RecorderConnection.forceClear("no recorder when the switch went off")
+        AdbSettingsFault.set(app, false)
+        val s = service()
+        handle(s); settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        wire = toolNoFocus
+        RecorderConnection.onBinderReceived(recorder)
+        assertFalse(WdRetroLook.run(app))
+        assertEquals("the question stands", UserWdWish.ASKING, ledger.wish)
+    }
+
+    @Test
+    fun `the look back leaves an answer the user gave while it was looking`() {
+        RecorderConnection.forceClear("no recorder when the switch went off")
+        AdbSettingsFault.set(app, false)
+        val s = service()
+        handle(s); settle(s)
+        wire = ROAM
+        onProbe = { ledger.setWish(UserWdWish.WANTS_OFF, "the user answered while the probe ran") }
+        RecorderConnection.onBinderReceived(recorder)
+        assertFalse(WdRetroLook.run(app))
+        assertEquals(UserWdWish.WANTS_OFF, ledger.wish)
+    }
+
+    private fun wifiGone() {
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val cell = Shadow.newInstanceOf(NetworkCapabilities::class.java)
+        shadowOf(cell).addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+        shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, cell)
+    }
+
+    @Test
+    fun `the user turns Wireless debugging off and then Wi-Fi off, it is asked about and never switched back on`() {
+        val s = service()
+        wifiGone() // Wi-Fi is already gone when the observer reads: the cheap verdict is "no Wi-Fi"
+        wire = SETTINGS
+        handle(s)
+        settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertTrue(ledger.askedForCurrent)
+        assertFalse("the off is not proof that it was not the user's", WirelessDebuggingReading.userStateProven(app))
+        assertEquals("nothing was written", 0, Settings.Global.getInt(cr, "adb_wifi_enabled"))
+    }
+
+    @Test
+    fun `a Wi-Fi drop with the system log's own line is Android's even with the user at Settings`() {
+        val s = service()
+        wifiGone()
+        wire = ROAM_AND_SETTINGS // the line "Network disconnected. Disabling adbwifi": WD was on when Android disabled it
+        handle(s)
+        settle(s)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        assertFalse(ledger.askedForCurrent)
+    }
+
+    @Test
+    fun `an off that cannot be read again at the settle step is asked about, not left as nothing to say`() {
+        val s = service()
+        wire = LAUNCHER
+        handle(s)
+        every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } returns null // the switch can no longer be read
+        settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
     }
 }

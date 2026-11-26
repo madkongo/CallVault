@@ -202,6 +202,8 @@ object ShutdownWdHook {
             val line = "after the reboot: Wireless debugging off decision ${if (proven) "ANDROID_SHUTDOWN" else "NOT_PROVEN"}: $why"
             AppLogger.i(TAG, line)
             runCatching { TransportTimeline.event(app, line) }
+            // On at shutdown, off now, and not proven to be the phone's: the user may have acted unseen, so they are asked (nothing is written).
+            if (wdNow == 0 && wasOn && !proven && !userEvent) askBecauseUnexplainedOff(app, "on at shutdown, off after the reboot, nothing proves who")
         }
     }
 
@@ -213,7 +215,7 @@ object ShutdownWdHook {
      */
     fun firstLookAfterBoot(context: Context, state: WdState) {
         val app = context.applicationContext
-        val record = ShutdownWdRecord.load(app) ?: return
+        val record = ShutdownWdRecord.load(app) ?: run { askIfOffWithNoRecord(app, state); return }
         if (!rebootedSince(app, record) || WirelessDebuggingReading.firstLookDone(app)) return
         when (state) {
             WdState.ON -> synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) } // nothing to prove, and a later off is not the shutdown's
@@ -223,6 +225,26 @@ object ShutdownWdHook {
                 AppLogger.i(TAG, line)
                 runCatching { TransportTimeline.event(app, line) }
             }
+        }
+    }
+
+    /**
+     * No shutdown record (the recorder was down and the ledger could not vouch for the value): an off found at the first look, where the ledger last saw it ON
+     * in an earlier boot, is unexplained. It is asked about, once per boot; nothing is written. A switch that reads on, or was never seen on, needs nothing.
+     */
+    private fun askIfOffWithNoRecord(app: Context, state: WdState) {
+        if (state != WdState.OFF || WirelessDebuggingReading.firstLookDone(app) || !WirelessDebuggingReading.watchStartedThisBoot(app)) return
+        val last = WdLedger.of(app).lastChange ?: return
+        if (last.value != 1 || last.bootCount == bootCount(app) || bootCount(app) < 0) return
+        synchronized(firstLookLock) { WirelessDebuggingReading.markFirstLookDone(app) }
+        askBecauseUnexplainedOff(app, "off at the first look after a reboot, with no shutdown record")
+    }
+
+    /** An off nothing explains: the user is asked and nothing is written. Only a wish that is "none" or "wants it on" moves; what the user already said stays. */
+    private fun askBecauseUnexplainedOff(app: Context, why: String) {
+        val ledger = WdLedger.of(app)
+        if (ledger.setWishIf(UserWdWish.NONE, UserWdWish.ASKING, why) || ledger.setWishIf(UserWdWish.WANTS_ON, UserWdWish.ASKING, why)) {
+            WdAsking.askOnce(app, ledger, nobodyKnows = true)
         }
     }
 
