@@ -341,12 +341,4 @@ object TranscriptRepository {
         AppLogger.w(TAG, "Search over $what failed: ${it.message}")
         emptyList()
     }
-
-    /**
-     * Turns free text into a safe FTS MATCH expression.
-     *
-     * Each whitespace-separated word becomes a quoted phrase, with embedded quotes doubled per SQLite's
-     * escaping rule. That treats the input as words to find rather than as operators, which is what
-     * someone typing into a search box means.
-     */
 }
