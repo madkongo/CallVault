@@ -10,10 +10,11 @@ package com.baba.callvault.system.storage
 
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.StorageTarget
+import com.baba.callvault.data.recordings.FolderLookup
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingSource
-import com.baba.callvault.data.recordings.UntrackedRecordings
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.FavouriteRepository
@@ -23,6 +24,9 @@ import com.baba.callvault.ui.common.RecordingLabel
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -54,15 +58,18 @@ object UnstarGuard {
     /** What the dialog needs: which recording, why we ask, and the scheduled clean-up time to name. */
     data class Ask(val displayName: String, val label: String, val verdict: Verdict, val hour: Int, val minute: Int)
 
-    /** Names the folder listing holds that the catalogue has no URI for; [complete] false when a folder could not be listed. */
-    data class UntrackedNames(val device: Set<String>, val drive: Set<String>, val complete: Boolean)
+    enum class Folder { DEVICE, DRIVE }
 
     /** Everything [Core] reads or writes. */
     interface Env {
         suspend fun rules(): UnstarRisk.Rules
         suspend fun catalogue(): List<RecordingEntry>?
         suspend fun starred(): Set<String>
-        suspend fun untracked(): UntrackedNames
+        /**
+         * The last-modified time of the file named [displayName] in [folder], or null when the folder is not set or
+         * holds no such file. Throws when the folder cannot be read (the caller then asks, as unknown).
+         */
+        suspend fun lookup(folder: Folder, displayName: String): Long?
         fun now(): Long
         fun cleanupHour(): Int
         fun cleanupMinute(): Int
@@ -74,7 +81,11 @@ object UnstarGuard {
         fun debug(message: String)
     }
 
-    class Core(private val env: Env, private val inFlight: MutableSet<String> = ConcurrentHashMap.newKeySet()) {
+    class Core(
+        private val env: Env,
+        private val inFlight: MutableSet<String> = ConcurrentHashMap.newKeySet(),
+        private val onChecking: (Boolean) -> Unit = {},
+    ) {
 
         /**
          * Stars [subject], or unstars it. Returns null when it did what was asked (or ignored a repeat tap), or an
@@ -87,9 +98,10 @@ object UnstarGuard {
                     env.addStar(subject.displayName)
                     return null
                 }
-                val verdict = verdictFor(subject)
+                onChecking(true)
+                val verdict = try { verdictFor(subject) } finally { onChecking(false) }
                 if (verdict == Verdict.SAFE) {
-                    env.removeStar(subject.displayName)
+                    removeLogged(subject.displayName)
                     return null
                 }
                 env.record("unstar: asked (verdict=$verdict)")
@@ -99,10 +111,21 @@ object UnstarGuard {
             }
         }
 
-        /** The user chose "Unstar" in the dialog. */
+        /** The user chose "Unstar" in the dialog. Logged after the removal, and as a failure when it fails. */
         suspend fun confirmUnstar(ask: Ask) {
-            env.record("unstar: unstarred despite warning (verdict=${ask.verdict})")
-            env.removeStar(ask.displayName)
+            if (removeLogged(ask.displayName)) env.record("unstar: unstarred despite warning (verdict=${ask.verdict})")
+        }
+
+        /** Removes the star; a failure is logged (class only) and leaves the star in place. Returns whether it worked. */
+        private suspend fun removeLogged(displayName: String): Boolean = try {
+            env.removeStar(displayName)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            env.record("unstar: failed (${e.javaClass.simpleName})")
+            env.debug("Unstar failed for '$displayName': ${e.message}")
+            false
         }
 
         /** The user chose "Keep starred" (or dismissed the dialog). */
@@ -132,15 +155,28 @@ object UnstarGuard {
                     subject.displayName, subject.startedAtMillis, subject.lastModified,
                     subject.onDevice, subject.onDrive, rules, sweepAt,
                 )
-            val needsListing = UnstarRisk.isSweepable(row.displayName, rules) && (row.localUri == null || row.driveUri == null)
-            val found = if (needsListing) env.untracked() else null
-            val mirror = if (found == null) UnstarRisk.Mirror() else UnstarRisk.Mirror(
-                device = row.localUri == null && row.displayName in found.device,
-                drive = row.driveUri == null && row.displayName in found.drive,
+            var folderUnreadable = false
+            suspend fun look(folder: Folder): Long? = try {
+                env.lookup(folder, row.displayName)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                folderUnreadable = true
+                env.record("unstar: check unknown (${e.javaClass.simpleName})")
+                env.debug("Unstar folder lookup failed for '${row.displayName}': ${e.message}")
+                null
+            }
+            // Only a folder that can matter: the device folder is swept for untracked files in device-only mode with a
+            // device period; the Drive folder with a Drive period. A file the sweep never touches needs no lookup.
+            val sweepable = UnstarRisk.isSweepable(row.displayName, rules)
+            val mirror = UnstarRisk.Mirror(
+                deviceModified = if (sweepable && row.localUri == null && rules.target == StorageTarget.LOCAL && rules.localDays > 0) look(Folder.DEVICE) else null,
+                driveModified = if (sweepable && row.driveUri == null && rules.driveDays > 0) look(Folder.DRIVE) else null,
             )
             val base = UnstarRisk.forCatalogued(row.displayName, catalogue, env.starred(), rules, sweepAt, mirror)
-            // A folder that could not be listed may hold a copy the sweep would delete: unknown, never "safe".
-            return if (found != null && !found.complete) UnstarRisk.worst(base, Verdict.UNKNOWN) else base
+            // A folder that could not be read may hold a copy the sweep would delete: unknown, never "safe".
+            return if (folderUnreadable) UnstarRisk.worst(base, Verdict.UNKNOWN) else base
+
         }
     }
 
@@ -157,9 +193,9 @@ object UnstarGuard {
         )
         override suspend fun catalogue() = RecordingCatalog.allOrNull(context)
         override suspend fun starred() = FavouriteRepository.snapshot(context).toSet()
-        override suspend fun untracked(): UntrackedNames {
-            val found = UntrackedRecordings.find(context)
-            return UntrackedNames(found.device.map { it.displayName }.toSet(), found.drive.map { it.displayName }.toSet(), found.complete)
+        override suspend fun lookup(folder: Folder, displayName: String): Long? {
+            val uri = (if (folder == Folder.DEVICE) prefs.getRecordingFolderUri() else prefs.getDriveFolderUri()) ?: return null
+            return FolderLookup.lastModifiedOf(context, uri, displayName)
         }
         override fun now() = System.currentTimeMillis()
         override fun cleanupHour() = prefs.getRetentionTimeHour()
@@ -170,7 +206,15 @@ object UnstarGuard {
         override fun debug(message: String) = AppLogger.w(TAG, message)
     }
 
-    private fun core(context: Context) = Core(AndroidEnv(context.applicationContext), inFlight)
+    private val checking = MutableStateFlow(0)
+
+    /** How many unstar checks run now; above 0 the star buttons show they are busy instead of looking dead. */
+    val checkingCount: StateFlow<Int> = checking
+
+    private fun core(context: Context) = Core(
+        AndroidEnv(context.applicationContext), inFlight,
+        onChecking = { on -> checking.update { if (on) it + 1 else (it - 1).coerceAtLeast(0) } },
+    )
 
     private fun subjectOf(item: RecordingItem) = Subject(
         displayName = item.displayName,
