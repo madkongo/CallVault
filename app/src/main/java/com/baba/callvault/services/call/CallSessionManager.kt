@@ -633,6 +633,7 @@ class CallSessionManager private constructor(context: Context) {
                     AppLogger.i(TAG, "Auto-record for incoming call is disabled")
                     return AutoRecord(record = false)
                 }
+                notes += missingRuleInputs()
 
                 if (isAnonymous) {
                     if (preferences.isIgnoreAnonymousIncomingEnabled()) {
@@ -663,6 +664,7 @@ class CallSessionManager private constructor(context: Context) {
                     AppLogger.i(TAG, "Auto-record for outgoing call is disabled")
                     return AutoRecord(record = false)
                 }
+                notes += missingRuleInputs()
 
                 if (unknown != null && preferences.isIgnoreCrossCountryOutgoingEnabled()) notes += notApplied(AutoRecord.RULE_CROSS_COUNTRY, unknown)
                 if (unknown == null && metadata.isCrossCountry && preferences.isIgnoreCrossCountryOutgoingEnabled()) {
@@ -685,6 +687,14 @@ class CallSessionManager private constructor(context: Context) {
     /**
      * Determines whether a call from/to a specific phone number should be ignored based on the user's contact filtering preferences.
      */
+    /**
+     * N2-051: a configured rule whose permission is missing records the call (contacts: no lookup; call log: every
+     * number unknown); this names it, once per call, through the acting evaluation's lines.
+     */
+    private fun missingRuleInputs(): List<String> =
+        runCatching { RuleInputs.missing(appContext).map { it.line } }
+            .getOrElse { listOf("rule inputs: permissions unreadable (${it.javaClass.simpleName}); rules may not apply") }
+
     private fun notApplied(rule: String, unknown: NumberEvidence.Unknown) = "rule $rule not applied: number ${unknown.label}"
 
     private fun ignoreContact(
