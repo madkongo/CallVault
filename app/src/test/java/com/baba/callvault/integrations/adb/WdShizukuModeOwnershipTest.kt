@@ -124,7 +124,7 @@ class WdShizukuModeOwnershipTest {
     }
 
     @Test
-    fun `creating the ledger and arming the away watch from two threads at once never deadlocks (lock order: the ledger first, then the watch)`() {
+    fun `creating the ledger and arming the away watch from two threads at once never deadlocks, the ledger is taken before the watch`() {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
         repeat(20) {
             WdLedger.forgetForTest()
