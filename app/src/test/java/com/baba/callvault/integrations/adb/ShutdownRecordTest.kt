@@ -503,7 +503,7 @@ class ShutdownRecordTest {
     fun `a page that could not be completed is a break and is asked about, never covered`() {
         appWasWatching()
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
-        daemon = WdDaemonRecords.Fetched(listOf(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 4, focus = "shade")), 90, viaFile = false, truncated = true)
+        daemon = WdDaemonRecords.Fetched(listOf(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, 0, minutesAgo = 4, focus = "shade")), 2, viaFile = false, truncated = true)
         newProcessBaseline()
         assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
     }
@@ -518,10 +518,22 @@ class ShutdownRecordTest {
     }
 
     @Test
+    fun `no new record returned while the recorder holds newer ones is a break`() {
+        appWasWatching()
+        // The value now equals the last returned record, so only the sequence check can say that newer records exist.
+        daemon = WdDaemonRecords.Fetched(listOf(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20)), 7, viaFile = false)
+        assertEquals(WdDaemonRecords.Coverage.BREAK, WdDaemonRecords.consume(app, 1).coverage)
+    }
+
+    @Test
     fun `a record with no valid value is a break, it is never replayed as an off`() {
         appWasWatching()
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
-        holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, -1, minutesAgo = 4, focus = "shade"))
+        // The sentinel sits in the middle: the last recorded value (0) equals the value now, so only the validity check can catch it.
+        holds(
+            rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.CHANGE, -1, minutesAgo = 6, focus = "shade"),
+            rec(3, 5, WdWatchRecord.Kind.HEARTBEAT, 0, minutesAgo = 1),
+        )
         newProcessBaseline()
         assertEquals(events(), UserWdWish.ASKING, WdLedger.of(app).wish)
         assertTrue(WdDaemonRecords.consume(app, 0).coverage == WdDaemonRecords.Coverage.BREAK)
