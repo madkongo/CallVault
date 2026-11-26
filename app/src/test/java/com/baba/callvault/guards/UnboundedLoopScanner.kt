@@ -26,7 +26,9 @@ object UnboundedLoopScanner {
         }.toList()
     }
 
-    private val await = Regex("""\.(?:await|join)\(\s*\)|\bawaitAll\s*\(|\bjoinAll\s*\(""")
+    // .await() / .join() with no argument, and kotlinx awaitAll()/joinAll(); a function that is merely called joinAll(.., budgetMs)
+    // or declared "fun joinAll(" is not one.
+    private val await = Regex("""\.(?:await|join|awaitAll|joinAll)\(\s*\)|(?<![.\w])(?<!fun )(?:awaitAll|joinAll)\s*\((?!\s*\))""")
 
     /** Deferred.await() / Job.join() with no enclosing withTimeout*; lines the old FUTURE/THREAD/LATCH rules already count are left to them. */
     fun awaits(src: String, alreadyCountedLines: Set<Int>): List<Hit> {

@@ -53,11 +53,15 @@ class DurablePrefsCommitGuardTest {
         val commitMain = "@DurablePrefs class B { fun f(p: P) { p.edit().putInt(\"k\", 1).commit() } }"
         val commitIo = "@DurablePrefs class C { suspend fun f(p: P) = withContext(Dispatchers.IO) { p.edit().putInt(\"k\", 1).commit() } }"
         val commitNamed = "@DurablePrefs(offMain = \"TranscriptionWorker.doWork\") class D { fun f(p: P) { p.edit().putInt(\"k\", 1).commit() } }"
+        val ktxCommit = "@DurablePrefs(offMain = \"w\") class F { fun f(p: P) { p.edit(commit = true) { putInt(\"k\", 1) } } }"
+        val ktxApply = "@DurablePrefs(offMain = \"w\") class G { fun f(p: P) { p.edit { putInt(\"k\", 1) } } }"
         val unmarked = "class E { fun f(p: P) { p.edit().putInt(\"k\", 1).apply() } }"
         assertEquals(1, Scanner.scan(apply).size)
         assertEquals(1, Scanner.scan(commitMain).size)
         assertEquals(0, Scanner.scan(commitIo).size)
         assertEquals(0, Scanner.scan(commitNamed).size)
         assertEquals(0, Scanner.scan(unmarked).size)
+        assertEquals(0, Scanner.scan(ktxCommit).size)
+        assertEquals(1, Scanner.scan(ktxApply).size)
     }
 }

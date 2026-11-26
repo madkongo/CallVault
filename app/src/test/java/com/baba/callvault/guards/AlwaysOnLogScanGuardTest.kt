@@ -20,6 +20,7 @@ class AlwaysOnLogScanGuardTest {
         fun scan(src: String): List<Hit> {
             val cl = GuardKit.clean(src)
             val hits = mutableListOf<Hit>()
+            val fns = GuardKit.functions(cl)
             for (m in sink.findAll(cl.masked)) {
                 val open = m.range.last
                 val close = GuardKit.matching(cl.masked, open)
@@ -29,6 +30,14 @@ class AlwaysOnLogScanGuardTest {
                     val expr = i.groupValues[1].ifEmpty { i.groupValues[2] }
                     if (expr.contains("describe(") || expr.contains("safeName(")) continue
                     if (risky.containsMatchIn(expr)) hits += cl.hit(open + i.range.first)
+                }
+                // A line built in a local val and passed by name (same function): its template is what reaches the file.
+                for ((declAt, template) in GuardKit.localTemplates(cl, fns, open, cl.masked.substring(open, close))) {
+                    for (i in interpolation.findAll(template)) {
+                        val expr = i.groupValues[1].ifEmpty { i.groupValues[2] }
+                        if (expr.contains("describe(") || expr.contains("safeName(")) continue
+                        if (risky.containsMatchIn(expr)) hits += cl.hit(declAt + i.range.first)
+                    }
                 }
             }
             return hits.distinctBy { it.line to it.text }
@@ -51,5 +60,13 @@ class AlwaysOnLogScanGuardTest {
         assertEquals(0, Scanner.scan("""CallEndLog.record(ctx, "saved ${'$'}{CallEndLog.safeName(fileName)}")""").size)
         assertEquals(0, Scanner.scan("""CallEndLog.record(ctx, "mode ${'$'}mode")""").size)
         assertEquals(0, Scanner.scan("""AppLogger.i(TAG, "x ${'$'}{it.message}")""").size)
+    }
+
+    @Test
+    fun followsALocalValPassedToTheSink() {
+        val bad = "fun f(ctx: Context, contactName: String) {\n    val line = \"from ${'$'}contactName\"\n    CallEndLog.record(ctx, line)\n}"
+        val good = "fun f(ctx: Context, contactName: String) {\n    val line = \"from ${'$'}{CallEndLog.safeName(contactName)}\"\n    CallEndLog.record(ctx, line)\n}"
+        assertEquals(listOf(2), Scanner.scan(bad).map { it.line })
+        assertEquals(0, Scanner.scan(good).size)
     }
 }

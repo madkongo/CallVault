@@ -1,26 +1,26 @@
 # G-5: plain remember { mutableStateOf } or rememberCoroutineScope() in a ui/ file that shows a dialog or sheet.
 # Format: path count # reason. See docs/dev-notes/guard-baselines.md.
-ui/common/CallShareSheet.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/ContactSelectionDialog.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/DeleteRecordingDialog.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/FileNameFormatDialog.kt 2 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/MergeCallsDialog.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/MobileDataDownloadDialog.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/OfflineRecordingDialog.kt 3 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/SummaryRequirementsDialog.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/TranscribeAgainDialog.kt 3 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/TranscribeConfirmDialog.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/TranscribeLanguageDialog.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/TranscribingPill.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/common/TranscriptView.kt 3 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/HomeScreen.kt 23 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/PlaybackScreen.kt 7 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/PopUpPermission.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/SettingsAboutDebugSection.kt 4 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/SettingsComponents.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/SettingsReliabilityRows.kt 24 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/SettingsScreen.kt 3 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/SettingsStorageSection.kt 2 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/SettingsTranscriptionSection.kt 2 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/SettingsTranscriptionServiceRows.kt 7 # pre-W0 baseline; the wave that owns this file lowers it
-ui/screens/SettingsVoipRows.kt 7 # pre-W0 baseline; the wave that owns this file lowers it
+ui/common/CallShareSheet.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var ticks by remember(calls) { mutableStateOf(CallSharePlan.
+ui/common/ContactSelectionDialog.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var searchQuery by remember { mutableStateOf("") }
+ui/common/DeleteRecordingDialog.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var scope by remember { mutableStateOf(DeleteScope.BOTH) }
+ui/common/FileNameFormatDialog.kt 2 # 2 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var selectedKey by remember {
+ui/common/MergeCallsDialog.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var picked by remember { mutableStateOf(listOf<String>()) }
+ui/common/MobileDataDownloadDialog.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var pending by remember { mutableStateOf<PendingDownload?>(n
+ui/common/OfflineRecordingDialog.kt 3 # 2 plain remember{mutableStateOf} and 1 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: val scope = rememberCoroutineScope()
+ui/common/SummaryRequirementsDialog.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var dontAskAgain by remember { mutableStateOf(dontAskAgainIn
+ui/common/TranscribeAgainDialog.kt 3 # 3 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var language by remember(languageSetting) { mutableStateOf(T
+ui/common/TranscribeConfirmDialog.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var dontAskAgain by remember { mutableStateOf(false) }
+ui/common/TranscribeLanguageDialog.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var picked by remember(setting) {
+ui/common/TranscribingPill.kt 1 # 0 plain remember{mutableStateOf} and 1 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: val scope = rememberCoroutineScope()
+ui/common/TranscriptView.kt 3 # 3 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var formatsShown by remember { mutableStateOf(false) }
+ui/screens/HomeScreen.kt 23 # 20 plain remember{mutableStateOf} and 3 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: val lastListingKey = remember { mutableStateOf(listingKey) }
+ui/screens/PlaybackScreen.kt 7 # 7 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var summaryScrollRequests by remember { mutableIntStateOf(0)
+ui/screens/PopUpPermission.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var isDialogShown by remember { mutableStateOf(false) }
+ui/screens/SettingsAboutDebugSection.kt 4 # 4 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var confirmClearLog by remember { mutableStateOf(false) }
+ui/screens/SettingsComponents.kt 1 # 1 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var showing by remember { mutableStateOf(false) }
+ui/screens/SettingsReliabilityRows.kt 24 # 21 plain remember{mutableStateOf} and 3 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var enabled by remember { mutableStateOf(prefs.isHandoffPers
+ui/screens/SettingsScreen.kt 3 # 2 plain remember{mutableStateOf} and 1 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: val scope = rememberCoroutineScope()
+ui/screens/SettingsStorageSection.kt 2 # 2 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var keep by remember(updateTrigger) { mutableStateOf(prefere
+ui/screens/SettingsTranscriptionSection.kt 2 # 2 plain remember{mutableStateOf} and 0 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var showTimePicker by remember { mutableStateOf(false) }
+ui/screens/SettingsTranscriptionServiceRows.kt 7 # 6 plain remember{mutableStateOf} and 1 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var pendingConsent by remember { mutableStateOf<Transcriptio
+ui/screens/SettingsVoipRows.kt 7 # 6 plain remember{mutableStateOf} and 1 rememberCoroutineScope in a file that shows a dialog or sheet; moves to rememberSaveable or the ViewModel in the G11 wave (Wave 4); first: var enabled by remember { mutableStateOf(prefs.isVoipRecordi

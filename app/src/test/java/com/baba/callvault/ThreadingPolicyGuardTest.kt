@@ -18,6 +18,8 @@ class ThreadingPolicyGuardTest {
     private val scopePattern = Regex("""\bCoroutineScope\(""")
     private val blockPattern = Regex("""\brunBlocking\s*[{(]""")
     private val threadPattern = Regex("""(?<![\w.])Thread\s*[({]|\bHandlerThread\(|\bExecutors\.new\w+\(""")
+    /** kotlin.concurrent.thread { } / thread(name = ..) { }: a raw thread under another name (BabApps #444). */
+    private val kotlinThreadPattern = Regex("""(?<![\w.])thread\s*[({]""")
     private val globalPattern = Regex("""\bGlobalScope\b""")
 
     private fun hitsOf(pattern: Regex): Map<String, List<GuardHit>> = GuardKit.mainRoot.walkTopDown()
@@ -27,6 +29,12 @@ class ThreadingPolicyGuardTest {
                 pattern.findAll(line).map { GuardHit(n + 1, line) }.toList()
             }
         }
+
+    /** Like [hitsOf], on the source with comments and string contents blanked: "feeder thread(s)" in a message is not a thread. */
+    private fun maskedHitsOf(pattern: Regex): Map<String, List<GuardHit>> = GuardKit.mainSources().associate { (path, src) ->
+        val cl = GuardKit.clean(src)
+        path to pattern.findAll(cl.masked).map { cl.hit(it.range.first) }.toList()
+    }
 
     private fun codeLines(file: File): List<String> = file.readLines()
         .map { it.trim() }
@@ -49,6 +57,23 @@ class ThreadingPolicyGuardTest {
         "ThreadingRawThread", "New raw Thread/HandlerThread/Executor (see threading-policy.md).", hitsOf(threadPattern),
         "Use a coroutine on a named dispatcher, or name the owner in the policy.",
     )
+
+    @Test
+    fun noNewKotlinThreadHelpers() = GuardKit.ratchet(
+        "ThreadingKotlinThread", "New kotlin.concurrent.thread { } (a raw thread; see threading-policy.md).", maskedHitsOf(kotlinThreadPattern),
+        "Use a coroutine on a named dispatcher, or name the owner in the policy.",
+    )
+
+    @Test
+    fun kotlinThreadPatternMatchesTheHelperAndNotLookalikes() {
+        assertTrue(kotlinThreadPattern.containsMatchIn("val t = thread { work() }"))
+        assertTrue(kotlinThreadPattern.containsMatchIn("thread(name = \"x\") { work() }"))
+        assertTrue(!kotlinThreadPattern.containsMatchIn("val worker = pool.thread(1)"))
+        assertTrue(!kotlinThreadPattern.containsMatchIn("readerThread { }"))
+        // In a message, not code: left to the masked scan.
+        val cl = GuardKit.clean("fun f() { reportFault(\"feeder thread(s) still reading\") }")
+        assertTrue(!kotlinThreadPattern.containsMatchIn(cl.masked))
+    }
 
     @Test
     fun globalScopeIsNeverUsed() {

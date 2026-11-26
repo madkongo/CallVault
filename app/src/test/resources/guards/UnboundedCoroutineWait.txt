@@ -1,4 +1,0 @@
-# G-2 COROUTINE_WAIT_NO_TIMEOUT: Deferred.await() / Job.join() with no enclosing withTimeout*, in server/, services/recording/, services/call/, integrations/adb/.
-# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
-server/FeederJoin.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
-server/VoipCaptureSession.kt 1 # pre-W0 baseline; the wave that owns this file lowers it

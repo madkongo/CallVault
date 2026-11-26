@@ -169,6 +169,9 @@ class UnboundedWaitGuardTest {
         assertEquals(1, UnboundedLoopScanner.awaits("suspend fun a(d: Deferred<Int>) { d.await() }", emptySet()).size)
         assertEquals(1, UnboundedLoopScanner.awaits("suspend fun a(j: Job) { j.join() }", emptySet()).size)
         assertEquals(0, UnboundedLoopScanner.awaits("suspend fun a(d: Deferred<Int>) { withTimeout(5000) { d.await() } }", emptySet()).size)
+        assertEquals(0, UnboundedLoopScanner.awaits("fun joinAll(threads: List<Thread>, budgetMs: Long): Int = 0", emptySet()).size)
+        assertEquals(0, UnboundedLoopScanner.awaits("val stuck = FeederJoin.joinAll(feeders, FEEDER_JOIN_MS)", emptySet()).size)
+        assertEquals(1, UnboundedLoopScanner.awaits("suspend fun a(ds: List<Deferred<Int>>) { ds.awaitAll() }", emptySet()).size)
     }
 
     // ---- the matcher itself, on synthetic fixtures ----
