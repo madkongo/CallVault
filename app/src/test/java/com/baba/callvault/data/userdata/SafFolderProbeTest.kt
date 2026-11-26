@@ -59,7 +59,7 @@ class SafFolderProbeTest {
     private lateinit var context: Context
     private val authority = "probe.docs"
     private val folder = Uri.parse("content://probe.docs/tree/root")
-    private fun probe(granted: Boolean = true) = SafFolderProbe(context) { granted }
+    private fun probe(granted: Boolean = true, online: Boolean = true) = SafFolderProbe(context, { granted }, { online })
 
     @Before
     fun setUp() {
@@ -77,6 +77,13 @@ class SafFolderProbeTest {
     @Test fun `a provider that says the document is missing is persistent`() { ProbeProvider.mode = "missing"; assertTrue(probe().persistentCause(folder)) }
 
     @Test fun `a provider that answers with no rows is persistent`() { ProbeProvider.mode = "empty"; assertTrue(probe().persistentCause(folder)) }
+
+    @Test fun `with no validated network a not-found answer from a cloud provider is transient`() {
+        ProbeProvider.mode = "missing"
+        assertFalse(probe(online = false).persistentCause(folder))
+        ProbeProvider.mode = "empty"
+        assertFalse(probe(online = false).persistentCause(folder))
+    }
 
     @Test fun `a lost grant is persistent without asking the provider`() { ProbeProvider.mode = "throw"; assertTrue(probe(granted = false).persistentCause(folder)) }
 

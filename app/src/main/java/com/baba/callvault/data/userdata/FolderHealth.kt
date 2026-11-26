@@ -72,24 +72,32 @@ fun interface FolderProbe {
 class SafFolderProbe(
     private val context: Context,
     private val grantPresent: (Uri) -> Boolean = { folder -> context.contentResolver.persistedUriPermissions.any { it.uri == folder && it.isReadPermission } },
+    private val networkValidated: () -> Boolean = {
+        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
+        cm?.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    },
 ) : FolderProbe {
     override fun persistentCause(folder: Uri): Boolean {
         if (!runCatching { grantPresent(folder) }.getOrDefault(true)) return true
         // The tree's own document is asked directly: DocumentFile.exists() turns every provider exception into "false", which would read
         // a glitch as "gone". Only a FileNotFoundException, or an answer with no rows, means gone; anything else (any other exception,
         // a null cursor, no answer) is a transient failure (round 5).
+        // A cloud (non-local) provider answers "not found" when the phone is offline: that counts as gone only with a VALIDATED network.
+        val gone = { !isLocalProvider(folder) && !runCatching { networkValidated() }.getOrDefault(false) }
         return try {
             val doc = DocumentsContract.buildDocumentUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
             val cursor = context.contentResolver.query(doc, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)
                 ?: return false
-            cursor.use { it.count == 0 }
+            cursor.use { it.count == 0 } && !gone()
         } catch (e: java.io.FileNotFoundException) {
-            true
+            !gone()
         } catch (e: Exception) {
             false
         }
     }
 }
+
+private fun isLocalProvider(folder: Uri) = folder.authority == "com.android.externalstorage.documents"
 
 /** A folder whose unreadability holds [openCalls] queued calls' clean-up back, and is persistent. */
 data class PausedFolder(val folderUri: String, val isDriveFolder: Boolean, val openCalls: Int, val episode: Long)
