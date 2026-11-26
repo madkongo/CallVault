@@ -1132,7 +1132,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Η δική σας πλευρά είναι σιωπηλή επειδή η πρόσβαση στο μικρόφωνο ήταν απενεργοποιημένη στις γρήγορες ρυθμίσεις.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">Καταγράφηκε μόνο η μία πλευρά αυτής της κλήσης. Η άλλη πλευρά είναι σιωπηλή σε όλη την κλήση.</string>
+    <string name="carrier_call_one_side_lost">Η μία από τις δύο πλευρές αυτής της κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Η πλευρά του άλλου ατόμου είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

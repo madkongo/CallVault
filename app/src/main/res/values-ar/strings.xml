@@ -1020,7 +1020,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">صوتك صامت لأن الوصول إلى الميكروفون كان متوقفًا في الإعدادات السريعة.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">تم تسجيل جانب واحد فقط من هذه المكالمة. الجانب الآخر صامت طوال المكالمة.</string>
+    <string name="carrier_call_one_side_lost">أحد طرفَي هذه المكالمة صامت طوال المكالمة. تم تسجيل صوت واحد فقط.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">صوت الطرف الآخر صامت طوال المكالمة. تم تسجيل صوتك فقط.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

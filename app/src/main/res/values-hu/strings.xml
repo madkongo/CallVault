@@ -978,7 +978,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">A te oldalad néma, mert a mikrofonhozzáférés ki volt kapcsolva a gyorsbeállításokban.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">A hívásnak csak az egyik oldala került rögzítésre. A másik oldal az egész hívás alatt néma.</string>
+    <string name="carrier_call_one_side_lost">A hívás két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">A másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

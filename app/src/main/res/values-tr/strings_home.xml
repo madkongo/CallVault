@@ -417,9 +417,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Görüşmenizde (%1$s) karşı tarafın sesi görüşme boyunca sessiz. Yalnızca sizin tarafınız kaydedildi. Dosya saklandı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Son görüşmenizin yalnızca bir tarafı kaydedildi: diğer taraf görüşme boyunca sessiz. Dosya saklandı.</string>
+    <string name="home_health_failed_one_side_lost">Son görüşmenizin iki tarafından biri görüşme boyunca sessiz. Yalnızca tek bir ses kaydedildi. Dosya saklandı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Görüşmenizin (%1$s) yalnızca bir tarafı kaydedildi: diğer taraf görüşme boyunca sessiz. Dosya saklandı.</string>
+    <string name="home_health_failed_one_side_lost_at">Görüşmenizin (%1$s) iki tarafından biri görüşme boyunca sessiz. Yalnızca tek bir ses kaydedildi. Dosya saklandı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Son görüşmenizde karşı tarafın sesi görüşme boyunca sessiz. Yalnızca sizin tarafınız kaydedildi. Dosya saklandı.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

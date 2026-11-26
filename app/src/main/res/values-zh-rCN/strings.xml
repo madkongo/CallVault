@@ -976,7 +976,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">你这一方是静音，因为快捷设置中的麦克风权限已关闭。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">这通通话只录到了一方的声音，另一方在整通通话中都是静音。</string>
+    <string name="carrier_call_one_side_lost">这通通话其中一方在整通通话中都是静音，只录到了一个人的声音。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">对方在整通通话中都是静音，只录到了你这一方。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

@@ -980,7 +980,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Il tuo lato è silenzioso perché l’accesso al microfono era disattivato nelle impostazioni rapide.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">Di questa chiamata è stato registrato un solo lato. L’altro lato è silenzioso per tutta la chiamata.</string>
+    <string name="carrier_call_one_side_lost">Uno dei due lati di questa chiamata è silenzioso per tutta la chiamata. È stata registrata una sola voce.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Il lato dell’altra persona è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

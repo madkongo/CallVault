@@ -165,11 +165,11 @@ class CallGuardSamplerSpansTest {
         s.run(2)
         assertEquals(listOf(100_000L), s.seen.micBlockedAtMs)
         assertEquals("the same run is not asked again once it read BLOCKED", 1, micReads)
-        anyZero = 0L; s.run(2) // sound came back
-        anyZero = 2_500L; s.run(1) // a NEW run, 4 s after the last read: exempt from the 30 s limit
+        anyZero = 0L; s.run(12) // sound came back, and more than 10 s passed since the last read
+        anyZero = 2_500L; s.run(1) // a NEW run: exempt from the 30 s limit
         assertEquals(2, micReads)
         assertEquals(2, s.seen.micReads)
-        assertEquals(listOf(100_000L, 104_000L), s.seen.micBlockedAtMs)
+        assertEquals(listOf(100_000L, 114_000L), s.seen.micBlockedAtMs)
     }
 
     @Test
@@ -196,7 +196,7 @@ class CallGuardSamplerSpansTest {
         repeat(40) {
             val sec = t
             anyZero = when {
-                sec in 10..12 -> (sec - 9) * 1_000L          // the blip: 1 s, 2 s, 3 s of far zeros
+                sec in 8..10 -> (sec - 7) * 1_000L           // the blip: 1 s, 2 s, 3 s of far zeros
                 sec in 20..34 -> (sec - 19) * 1_000L         // the toggle is off: every channel zero from 20 s
                 else -> 0L
             }
@@ -205,6 +205,39 @@ class CallGuardSamplerSpansTest {
         }
         assertEquals("one reading at the blip, one at the new run 2 s into the toggle-off stretch", 2, micReads)
         assertEquals(listOf(start + 21_000L), s.seen.micBlockedAtMs)
+    }
+
+    @Test
+    fun `twenty DTX pauses of the far side cost at most six reads, and a new run within 10 s of the last read is not exempt`() {
+        val s = sampler()
+        repeat(120) { sec ->
+            anyZero = if (sec % 6 >= 1) ((sec % 6) * 1_000L) else 0L // a 5 s pause, then 1 s of sound, over and over
+            s.tick(); clock += 1_000L
+        }
+        assertTrue("reads: $micReads", micReads <= CallGuardSampler.MAX_TRIGGERED_READS)
+        assertEquals(6, CallGuardSampler.MAX_TRIGGERED_READS)
+    }
+
+    @Test
+    fun `a new run only 8 s after the last read waits for the 30 s limit`() {
+        val s = sampler()
+        var t = 0
+        repeat(30) {
+            val sec = t
+            anyZero = when { sec in 1..3 -> sec * 1_000L; sec in 11..14 -> (sec - 10) * 1_000L; else -> 0L }
+            s.tick(); clock += 1_000L; t++
+        }
+        assertEquals("the run at 11-14 s began 8 s after the read at 2 s: no exemption", 1, micReads)
+    }
+
+    @Test
+    fun `every successful reading is stamped, allowed ones too, so a blocked one can be ended`() {
+        val s = sampler()
+        anyZero = 3_000L
+        mic = false
+        s.run(1)
+        assertEquals(listOf(100_000L), s.seen.micAllowedAtMs)
+        assertEquals(100_000L, s.seen.lastMicReadAtMs)
     }
 
     @Test

@@ -399,9 +399,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">A hívásodban (%1$s) a másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre. A fájl megmaradt.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Az utolsó hívásnak csak az egyik oldala került rögzítésre: a másik oldal az egész hívás alatt néma. A fájl megmaradt.</string>
+    <string name="home_health_failed_one_side_lost">Az utolsó hívásod két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre. A fájl megmaradt.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">A hívásnak (%1$s) csak az egyik oldala került rögzítésre: a másik oldal az egész hívás alatt néma. A fájl megmaradt.</string>
+    <string name="home_health_failed_one_side_lost_at">A hívásod (%1$s) két oldala közül az egyik az egész hívás alatt néma. Csak egy hang került rögzítésre. A fájl megmaradt.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Az utolsó hívásodban a másik személy oldala az egész hívás alatt néma. Csak a te oldalad került rögzítésre. A fájl megmaradt.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

@@ -399,9 +399,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Il lato dell’altra persona della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato. Il file è conservato.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Della tua ultima chiamata è stato registrato un solo lato: l’altro lato è silenzioso per tutta la chiamata. Il file è conservato.</string>
+    <string name="home_health_failed_one_side_lost">Uno dei due lati della tua ultima chiamata è silenzioso per tutta la chiamata. È stata registrata una sola voce. Il file è conservato.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Della tua chiamata (%1$s) è stato registrato un solo lato: l’altro lato è silenzioso per tutta la chiamata. Il file è conservato.</string>
+    <string name="home_health_failed_one_side_lost_at">Uno dei due lati della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stata registrata una sola voce. Il file è conservato.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Il lato dell’altra persona della tua ultima chiamata è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato. Il file è conservato.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

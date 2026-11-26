@@ -982,7 +982,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Seu lado está em silêncio porque o acesso ao microfone estava desativado nas configurações rápidas.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">Apenas um lado desta chamada foi gravado. O outro lado está em silêncio durante toda a chamada.</string>
+    <string name="carrier_call_one_side_lost">Um dos dois lados desta chamada está em silêncio durante toda a chamada. Apenas uma voz foi gravada.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">O lado da outra pessoa está em silêncio durante toda a chamada. Só o seu lado foi gravado.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

@@ -33,7 +33,9 @@ import com.baba.callvault.data.health.FailureReason
 import com.baba.callvault.services.recording.verdict.CallConnection
 import com.baba.callvault.services.recording.verdict.CallVerdict
 import com.baba.callvault.services.recording.verdict.Connection
+import com.baba.callvault.services.recording.verdict.ChannelMapCache
 import com.baba.callvault.services.recording.verdict.FinishState
+import com.baba.callvault.services.recording.verdict.NearChannel
 import com.baba.callvault.services.recording.verdict.VerdictNotice
 import com.baba.callvault.data.health.CapturedCaptureLevels
 import com.baba.callvault.data.health.DeadChannelTally
@@ -841,7 +843,7 @@ class RecordingForegroundService : Service() {
                 sampler.noteMicBlocked(android.os.SystemClock.elapsedRealtime())
                 publish { it.copy(micBlocked = true, guard = sampler.seen) }
             } else {
-                sampler.noteMicAllowed()
+                sampler.noteMicAllowed(android.os.SystemClock.elapsedRealtime())
                 publish { it.copy(guard = sampler.seen) }
             }
         }
@@ -1130,6 +1132,7 @@ class RecordingForegroundService : Service() {
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
             readFaultMs = activeSession.lastReadFaultMs,
+            nearChannel = if (appCallMix) 0 else learnedNearChannel(),
             offsetSource = when {
                 connectionAtStart == null -> "call-log-pending"
                 startedAtAnswerThisCall -> "answer-wait"
@@ -1161,7 +1164,7 @@ class RecordingForegroundService : Service() {
                         resolved
                     } else {
                         val state = runCatching { MicPrivacy.readNow(applicationContext, "call end") }.getOrNull()
-                        if (state == null) resolved else resolved.withEndMicReading(state == MicPrivacy.State.BLOCKED, android.os.SystemClock.elapsedRealtime())
+                        if (state == null) resolved else resolved.withEndMicReading(state == MicPrivacy.State.BLOCKED, resolved.captureEndElapsedMs())
                     }
                 }
             when (activeSession.lateOutcome) {
@@ -1875,6 +1878,14 @@ class RecordingForegroundService : Service() {
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
     }
 
+    /**
+     * Which capture channel is the user's own side, from the learned channel map (or the user's own override); null when not known, which
+     * makes a lost-side notice say only that one side is gone. Two small prefs reads, no database (BabApps #432).
+     */
+    private fun learnedNearChannel(): Int? = runCatching {
+        NearChannel.of(ChannelMapCache.resolve(applicationContext, AppPreferences(applicationContext).getSpeakerMapOverride()))
+    }.getOrNull()
+
     /** Blocking prefs I/O and one log line; only ever called from an IO coroutine. Never throws. */
     private fun noteDeadChannel(dead: Int?) {
         runCatching { DeadChannelTally(applicationContext).note(dead) }.getOrNull()?.let { CallEndLog.record(applicationContext, it) }
@@ -2032,6 +2043,7 @@ internal data class MixResult(
             holdKnownNotHeldAtMs = if (startKnown && guard.holdKnownNotHeldAtMs >= 0L) guard.holdKnownNotHeldAtMs - uptimeAtStartMs else -1L,
             zeroRunSupported = startKnown && !guard.zeroRunUnsupported,
             micBlockedAtMs = guard.micBlockedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
+            micAllowedAtMs = guard.micAllowedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
             readFaultMs = readFaultMs,
             voip = if (appCallMix) com.baba.callvault.services.recording.verdict.VoipFacts(farHeard ?: false) else null,
             noSoundReason = noSoundCause.reason,
@@ -2048,15 +2060,30 @@ internal data class MixResult(
      * taken yet, wants one Microphone-access read at release (BabApps #432): the toggle may have been switched off in the last
      * seconds, after the sampler's last allowed reading.
      */
+    /** Elapsed-realtime of the end of the capture: where a release-time reading is placed, whenever the read actually returns. */
+    fun captureEndElapsedMs(): Long = uptimeAtStartMs + (capturedMs ?: levels?.millis ?: 0L)
+
+    /**
+     * A call that ended in a zero stretch of at least [CallGuardSampler.MIC_CHECK_FROM_MS] on some channel, with no BLOCKED reading and
+     * NO reading taken since that stretch began, wants one Microphone-access read at release (BabApps #432): the toggle may have been
+     * switched off in the last seconds. A tail the sampler already read costs no second dumpsys.
+     */
     fun endMicReadWanted(): Boolean {
         val t = levels?.track ?: return false
-        return !t.truncated && guard.micBlockedAtMs.isEmpty() &&
-            t.trailingAnyZeroWindows() * com.baba.callvault.services.recording.verdict.CaptureLevelTrack.WINDOW_MS >= CallGuardSampler.MIC_CHECK_FROM_MS
+        if (t.truncated || guard.micBlockedAtMs.isNotEmpty()) return false
+        val tailMs = t.trailingAnyZeroWindows().toLong() * com.baba.callvault.services.recording.verdict.CaptureLevelTrack.WINDOW_MS
+        if (tailMs < CallGuardSampler.MIC_CHECK_FROM_MS) return false
+        return guard.lastMicReadAtMs < captureEndElapsedMs() - tailMs
     }
 
-    /** This snapshot with a reading taken at release: [atMs] is elapsed-realtime, like the sampler's. */
+    /** This snapshot with a reading taken at release, placed at [atMs] (use [captureEndElapsedMs]), elapsed-realtime like the sampler's. */
     fun withEndMicReading(blocked: Boolean, atMs: Long): MixResult = copy(
-        guard = guard.copy(micReads = guard.micReads + 1, micBlockedAtMs = if (blocked) guard.micBlockedAtMs + atMs else guard.micBlockedAtMs),
+        guard = guard.copy(
+            micReads = guard.micReads + 1,
+            lastMicReadAtMs = atMs,
+            micBlockedAtMs = if (blocked) guard.micBlockedAtMs + atMs else guard.micBlockedAtMs,
+            micAllowedAtMs = if (blocked) guard.micAllowedAtMs else guard.micAllowedAtMs + atMs,
+        ),
         micBlocked = micBlocked || blocked,
     )
 

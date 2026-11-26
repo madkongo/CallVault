@@ -992,7 +992,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Ваша сторона беззвучна, тому що доступ до мікрофона було вимкнено в швидких налаштуваннях.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">Записано лише одну сторону цього дзвінка. Інша сторона беззвучна протягом усього дзвінка.</string>
+    <string name="carrier_call_one_side_lost">Одна з двох сторін цього дзвінка беззвучна протягом усього дзвінка. Записано лише один голос.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Сторона співрозмовника беззвучна протягом усього дзвінка. Записано лише вашу сторону.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

@@ -398,9 +398,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Сторона співрозмовника у вашому дзвінку (%1$s) беззвучна протягом усього дзвінка. Записано лише вашу сторону. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Записано лише одну сторону вашого останнього дзвінка: інша сторона беззвучна протягом усього дзвінка. Файл збережено.</string>
+    <string name="home_health_failed_one_side_lost">Одна з двох сторін вашого останнього дзвінка беззвучна протягом усього дзвінка. Записано лише один голос. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Записано лише одну сторону вашого дзвінка (%1$s): інша сторона беззвучна протягом усього дзвінка. Файл збережено.</string>
+    <string name="home_health_failed_one_side_lost_at">Одна з двох сторін вашого дзвінка (%1$s) беззвучна протягом усього дзвінка. Записано лише один голос. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Сторона співрозмовника у вашому останньому дзвінку беззвучна протягом усього дзвінка. Записано лише вашу сторону. Файл збережено.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

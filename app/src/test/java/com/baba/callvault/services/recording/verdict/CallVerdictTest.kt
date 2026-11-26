@@ -51,11 +51,13 @@ class CallVerdictTest {
         legacyLoudest: Int = -1,
         legacyMillis: Long = 0L,
         nearChannel: Int? = 0,
+        micAllowedAt: List<Long> = emptyList(),
     ) = CallFacts(
         path = path, finish = finish, sizeBytes = size, daemonLost = daemonLost, track = track, connection = connection,
         muteSpans = mute, holdSpans = hold, holdUnknownSpans = holdUnknown, holdKnownNotHeldAtMs = notHeldAt,
         zeroRunSupported = zeroRunSupported, micBlockedAtMs = micBlockedAt, readFaultMs = readFaultMs, voip = voip, noSoundReason = noSound,
         legacyLoudest = legacyLoudest, legacyMillis = legacyMillis, nearChannel = nearChannel,
+        micAllowedAtMs = micAllowedAt,
     )
 
     private fun judge(f: CallFacts) = CallVerdict.judge(f)
@@ -506,7 +508,39 @@ class CallVerdictTest {
     }
 
     @Test
-    fun `the toggle names your side by the toggle, not by which channel is dead`() {
-        assertEquals(failed(FailureReason.OWN_SIDE_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = null, micBlockedAt = listOf(1_000L))))
+    fun `your side is claimed under the toggle only when the near channel is known and is the dead one`() {
+        assertEquals(failed(FailureReason.OWN_SIDE_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = 1, micBlockedAt = listOf(1_000L))))
+        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = null, micBlockedAt = listOf(1_000L))))
+        assertEquals("the other side is the dead one", failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = 0, micBlockedAt = listOf(1_000L))))
+    }
+
+    // ---- round 4 ----
+
+    @Test
+    fun `an outgoing call whose ringback runs straight into speech is verified, not no-sound`() {
+        // 300 windows of sound on both channels, one non-zero run each, answered at 10 s: the reviewer's call.
+        assertEquals(CallOutcome.Verified, judge(facts(track(2, seg(30.0, loud, loud)), connection = Connection.Yes(10_000L))))
+    }
+
+    @Test
+    fun `ringback then a quiet gap then speech with no zero window is verified`() {
+        val b = CaptureLevelTrack.Builder(2)
+        repeat(100) { b.add(intArrayOf(0, loud)) }
+        repeat(50) { b.add(intArrayOf(40, 40)) }
+        repeat(150) { b.add(intArrayOf(loud, loud)) }
+        assertEquals(CallOutcome.Verified, judge(facts(b.build(), connection = Connection.Yes(10_000L))))
+    }
+
+    @Test
+    fun `a blocked reading that a later allowed reading ended does not blame the toggle for a later stretch of zeros`() {
+        // Blocked at 1 s, allowed again at 5 s; a 4 s zero stretch at 20 s is a dropout, not the toggle.
+        val t = track(2, seg(20.0, loud, loud), seg(4.0, 0, loud), seg(6.0, loud, loud))
+        assertEquals(CallOutcome.Verified, judge(facts(t, micBlockedAt = listOf(1_000L), micAllowedAt = listOf(5_000L))))
+    }
+
+    @Test
+    fun `a stretch of zeros inside the blocked interval is still the toggle`() {
+        val t = track(2, seg(2.0, loud, loud), seg(6.0, 0, 0), seg(22.0, loud, loud))
+        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(t, micBlockedAt = listOf(3_000L), micAllowedAt = listOf(9_000L))))
     }
 }

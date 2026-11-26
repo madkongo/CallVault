@@ -979,7 +979,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Votre côté est silencieux, car l’accès au microphone était désactivé dans les réglages rapides.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">Un seul côté de cet appel a été enregistré. L’autre côté est silencieux pendant tout l’appel.</string>
+    <string name="carrier_call_one_side_lost">L’un des deux côtés de cet appel est silencieux pendant tout l’appel. Une seule voix a été enregistrée.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Le côté de l’autre personne est silencieux pendant tout l’appel. Seul votre côté a été enregistré.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

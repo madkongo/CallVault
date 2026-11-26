@@ -136,7 +136,7 @@ class OneVerdictGuardTest {
         val voip = text("com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")
         val evidence = voip.substringAfter("private fun appCallEvidence(").substringBefore("private fun appCallOutcome(")
         assertFalse("appCallEvidence runs before the file is published", evidence.contains("readNow") || evidence.contains("refresh"))
-        assertTrue(voip.substringAfter("private fun appCallOutcome(").contains("MicPrivacy.refreshIfStale("))
+        assertTrue(voip.substringAfter("private fun appCallOutcome(").contains("MicPrivacy.readNow("))
     }
 
     @Test
@@ -147,5 +147,26 @@ class OneVerdictGuardTest {
     @Test
     fun `no test hook lives in the track's production code`() {
         assertFalse(text("com/baba/callvault/services/recording/verdict/CaptureLevelTrack.kt").contains("ForTest"))
+    }
+
+    // ---- round 4 ----
+
+    @Test
+    fun `the app-call mic reading is a read, never a cache fallback`() {
+        val voip = text("com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")
+        val outcome = voip.substringAfter("private fun appCallOutcome(")
+        assertTrue(outcome.contains("MicPrivacy.readNow("))
+        assertFalse(outcome.contains("refreshIfStale") || outcome.contains("MicPrivacy.refresh("))
+    }
+
+    @Test
+    fun `the release read is stamped at the capture end and carrier wording uses the learned channel map`() {
+        assertTrue(service.contains("captureEndElapsedMs()"))
+        assertTrue(service.contains("ChannelMapCache"))
+    }
+
+    @Test
+    fun `the facts default says the near channel is unknown, not 0`() {
+        assertTrue(text("com/baba/callvault/services/recording/verdict/CallFacts.kt").contains("val nearChannel: Int? = null"))
     }
 }

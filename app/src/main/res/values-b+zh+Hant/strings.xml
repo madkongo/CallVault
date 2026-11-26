@@ -970,7 +970,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">你這一方是靜音，因為快速設定中的麥克風權限已關閉。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">這通通話只錄到一方的聲音，另一方在整通通話中都是靜音。</string>
+    <string name="carrier_call_one_side_lost">這通通話其中一方在整通通話中都是靜音，只錄到一個人的聲音。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">對方在整通通話中都是靜音，只錄到了你這一方。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

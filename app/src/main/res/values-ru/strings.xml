@@ -1002,7 +1002,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Ваша сторона беззвучна, потому что доступ к микрофону был отключён в быстрых настройках.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">Записана только одна сторона этого звонка. Другая сторона беззвучна на протяжении всего звонка.</string>
+    <string name="carrier_call_one_side_lost">Одна из двух сторон этого звонка беззвучна на протяжении всего звонка. Записан только один голос.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Сторона собеседника беззвучна на протяжении всего звонка. Записана только ваша сторона.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

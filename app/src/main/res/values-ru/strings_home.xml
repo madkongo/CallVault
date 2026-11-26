@@ -405,9 +405,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Сторона собеседника в вашем звонке (%1$s) беззвучна на протяжении всего звонка. Записана только ваша сторона. Файл сохранён.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Записана только одна сторона вашего последнего звонка: другая сторона беззвучна на протяжении всего звонка. Файл сохранён.</string>
+    <string name="home_health_failed_one_side_lost">Одна из двух сторон вашего последнего звонка беззвучна на протяжении всего звонка. Записан только один голос. Файл сохранён.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Записана только одна сторона вашего звонка (%1$s): другая сторона беззвучна на протяжении всего звонка. Файл сохранён.</string>
+    <string name="home_health_failed_one_side_lost_at">Одна из двух сторон вашего звонка (%1$s) беззвучна на протяжении всего звонка. Записан только один голос. Файл сохранён.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Сторона собеседника в вашем последнем звонке беззвучна на протяжении всего звонка. Записана только ваша сторона. Файл сохранён.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

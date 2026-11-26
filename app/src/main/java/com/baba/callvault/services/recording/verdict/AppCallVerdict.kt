@@ -15,10 +15,22 @@ data class AppCallEvidence(
     val levels: CaptureLevels?,
     val muteSpans: List<Span> = emptyList(),
     val micBlockedAtMs: List<Long> = emptyList(),
+    val micAllowedAtMs: List<Long> = emptyList(),
     val micReads: Int = 0,
     val connection: Connection = Connection.Unknown,
     val finish: FinishState = FinishState.UNKNOWN,
-)
+) {
+    /**
+     * This evidence with the Microphone-access reading taken after the call. [reading] is what the read returned, null when it failed or
+     * was busy: that is NO reading (never an old cached state), and an unreadable dump counts as none either. Placed at [endMs], the
+     * capture's end, whenever the read actually returned.
+     */
+    fun withMicReading(reading: com.baba.callvault.system.health.MicPrivacy.State?, endMs: Long): AppCallEvidence = when (reading) {
+        com.baba.callvault.system.health.MicPrivacy.State.BLOCKED -> copy(micBlockedAtMs = listOf(endMs), micReads = micReads + 1)
+        com.baba.callvault.system.health.MicPrivacy.State.ALLOWED -> copy(micAllowedAtMs = listOf(endMs), micReads = micReads + 1)
+        else -> this
+    }
+}
 
 /**
  * Turns an ended app call into the facts the one verdict reads (BabApps #432, round 2). Nothing is assumed: the level record the
@@ -35,10 +47,12 @@ object AppCallVerdict {
         connection = e.connection,
         muteSpans = e.muteSpans,
         micBlockedAtMs = e.micBlockedAtMs,
+        micAllowedAtMs = e.micAllowedAtMs,
         micReads = e.micReads,
         voip = VoipFacts(farHeard = farHeard),
         legacyLoudest = e.levels?.loudest ?: -1,
         legacyMillis = e.levels?.millis ?: 0L,
         offsetSource = "app-call",
+        nearChannel = 0, // by construction: the app-call capture builds its stereo with the near party on the left
     )
 }

@@ -404,9 +404,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">你的通話（%1$s）中，對方在整通通話中都是靜音，只錄到了你這一方。檔案已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">你上一通通話只錄到一方的聲音：另一方在整通通話中都是靜音。檔案已保留。</string>
+    <string name="home_health_failed_one_side_lost">你上一通通話其中一方在整通通話中都是靜音，只錄到一個人的聲音。檔案已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">你的通話（%1$s）只錄到一方的聲音：另一方在整通通話中都是靜音。檔案已保留。</string>
+    <string name="home_health_failed_one_side_lost_at">你的通話（%1$s）其中一方在整通通話中都是靜音，只錄到一個人的聲音。檔案已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">你上一通通話中，對方在整通通話中都是靜音，只錄到了你這一方。檔案已保留。</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

@@ -399,9 +399,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Die Seite der anderen Person Ihres Anrufs (%1$s) ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Von Ihrem letzten Anruf wurde nur eine Seite aufgenommen: Die andere Seite ist den ganzen Anruf über still. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_one_side_lost">Eine der beiden Seiten Ihres letzten Anrufs ist den ganzen Anruf über still. Es wurde nur eine Stimme aufgenommen. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Von Ihrem Anruf (%1$s) wurde nur eine Seite aufgenommen: Die andere Seite ist den ganzen Anruf über still. Die Datei bleibt erhalten.</string>
+    <string name="home_health_failed_one_side_lost_at">Eine der beiden Seiten Ihres Anrufs (%1$s) ist den ganzen Anruf über still. Es wurde nur eine Stimme aufgenommen. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Die Seite der anderen Person Ihres letzten Anrufs ist den ganzen Anruf über still. Nur Ihre Seite wurde aufgenommen. Die Datei bleibt erhalten.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

@@ -185,7 +185,7 @@ class MixResultVerdictWiringTest {
 
     @Test
     fun `a call that ends in a zero stretch with no reading wants one read at release`() {
-        val ends = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud })
+        val ends = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud }).let { it.copy(guard = it.guard.copy(lastMicReadAtMs = -1L, micReads = 0)) }
         assertEquals(true, ends.endMicReadWanted())
     }
 
@@ -204,5 +204,31 @@ class MixResultVerdictWiringTest {
         assertEquals(listOf(29_000L), after.guard.micBlockedAtMs.takeLast(1).map { it - start })
         assertEquals(m.guard.micReads + 1, after.guard.micReads)
         assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT_MIC_OFF), after.verdict(400_000L))
+    }
+
+    // ---- round 4 ----
+
+    @Test
+    fun `the release reading is stamped at the capture end, so a read that returns late still names the toggle`() {
+        val m = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud })
+        val endStamp = m.captureEndElapsedMs()
+        assertEquals(m.uptimeAtStartMs + 30_000L, endStamp)
+        // The read came back 12 s after the call ended: stamped by its own return it would sit past the stretch; stamped at the end it does not.
+        val late = m.withEndMicReading(blocked = true, atMs = endStamp)
+        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT_MIC_OFF), late.verdict(400_000L))
+    }
+
+    @Test
+    fun `a zero tail already read during the call is not read again at release`() {
+        // The sampler read Microphone access two seconds into the stretch (allowed): the end read would be a second dumpsy for the same tail.
+        val m = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud })
+        assertEquals(true, m.guard.lastMicReadAtMs > m.uptimeAtStartMs + 20_000L)
+        assertEquals(false, m.endMicReadWanted())
+    }
+
+    @Test
+    fun `a zero tail nobody read yet wants the one release read`() {
+        val m = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud }).let { it.copy(guard = it.guard.copy(lastMicReadAtMs = -1L, micReads = 0)) }
+        assertEquals(true, m.endMicReadWanted())
     }
 }

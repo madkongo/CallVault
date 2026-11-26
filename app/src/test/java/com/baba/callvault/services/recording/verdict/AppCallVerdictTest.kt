@@ -88,4 +88,29 @@ class AppCallVerdictTest {
         assertEquals(CallOutcome.Failed(FailureReason.SIDE_LOST), judge(l))
         assertEquals(CallOutcome.Verified, judge(l, mute = listOf(Span(0L, 30_000L))))
     }
+
+    @Test
+    fun `a stale BLOCKED reading and a failed read at the end is no reading, so it blames nothing`() {
+        val ev = AppCallEvidence(levels(Triple(300, 0, loud)), connection = Connection.Yes(0L), finish = FinishState.FINALISED)
+        // The read failed (null): the evidence is unchanged, whatever an old cache said.
+        val after = ev.withMicReading(reading = null, endMs = 30_000L)
+        assertEquals(emptyList<Long>(), after.micBlockedAtMs)
+        assertEquals(0, after.micReads)
+        val outcome = CallVerdict.judge(AppCallVerdict.facts(400_000L, false, true, after))
+        assertEquals(CallOutcome.Failed(FailureReason.SIDE_LOST), outcome)
+    }
+
+    @Test
+    fun `a reading that came back is placed at the capture end, allowed or blocked`() {
+        val ev = AppCallEvidence(levels(Triple(300, 0, loud)), connection = Connection.Yes(0L), finish = FinishState.FINALISED)
+        assertEquals(listOf(30_000L), ev.withMicReading(com.baba.callvault.system.health.MicPrivacy.State.BLOCKED, 30_000L).micBlockedAtMs)
+        assertEquals(listOf(30_000L), ev.withMicReading(com.baba.callvault.system.health.MicPrivacy.State.ALLOWED, 30_000L).micAllowedAtMs)
+        assertEquals("an unreadable dump is no reading", 0, ev.withMicReading(com.baba.callvault.system.health.MicPrivacy.State.UNKNOWN, 30_000L).micReads)
+    }
+
+    @Test
+    fun `the app call's near channel is 0 by construction`() {
+        val facts = AppCallVerdict.facts(400_000L, false, true, AppCallEvidence(levels(Triple(300, 0, loud)), connection = Connection.Yes(0L), finish = FinishState.FINALISED))
+        assertEquals(0, facts.nearChannel)
+    }
 }

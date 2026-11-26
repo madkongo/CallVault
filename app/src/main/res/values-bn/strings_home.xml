@@ -399,9 +399,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">আপনার কলে (%1$s) অপর ব্যক্তির দিক পুরো কল জুড়ে নীরব। শুধু আপনার দিক রেকর্ড করা হয়েছে। ফাইলটি রাখা হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">আপনার শেষ কলের শুধু এক পাশ রেকর্ড হয়েছে: অন্য পাশ পুরো কল জুড়ে নীরব। ফাইলটি রাখা হয়েছে।</string>
+    <string name="home_health_failed_one_side_lost">আপনার শেষ কলের দুই পক্ষের একটি পুরো কল জুড়ে নীরব। শুধু একজনের কণ্ঠ রেকর্ড হয়েছে। ফাইলটি রাখা হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">আপনার কলের (%1$s) শুধু এক পাশ রেকর্ড হয়েছে: অন্য পাশ পুরো কল জুড়ে নীরব। ফাইলটি রাখা হয়েছে।</string>
+    <string name="home_health_failed_one_side_lost_at">আপনার কলের (%1$s) দুই পক্ষের একটি পুরো কল জুড়ে নীরব। শুধু একজনের কণ্ঠ রেকর্ড হয়েছে। ফাইলটি রাখা হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">আপনার শেষ কলে অপর ব্যক্তির দিক পুরো কল জুড়ে নীরব। শুধু আপনার দিক রেকর্ড করা হয়েছে। ফাইলটি রাখা হয়েছে।</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

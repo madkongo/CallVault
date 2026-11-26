@@ -399,9 +399,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">O lado da outra pessoa da sua chamada (%1$s) está em silêncio durante toda a chamada. Só o seu lado foi gravado. O arquivo foi mantido.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Apenas um lado da sua última chamada foi gravado: o outro lado está em silêncio durante toda a chamada. O arquivo foi mantido.</string>
+    <string name="home_health_failed_one_side_lost">Um dos dois lados da sua última chamada está em silêncio durante toda a chamada. Apenas uma voz foi gravada. O arquivo foi mantido.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Apenas um lado da sua chamada (%1$s) foi gravado: o outro lado está em silêncio durante toda a chamada. O arquivo foi mantido.</string>
+    <string name="home_health_failed_one_side_lost_at">Um dos dois lados da sua chamada (%1$s) está em silêncio durante toda a chamada. Apenas uma voz foi gravada. O arquivo foi mantido.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">O lado da outra pessoa da sua última chamada está em silêncio durante toda a chamada. Só o seu lado foi gravado. O arquivo foi mantido.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

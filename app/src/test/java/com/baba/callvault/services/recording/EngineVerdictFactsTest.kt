@@ -35,7 +35,10 @@ import org.robolectric.annotation.Config
 class EngineVerdictFactsTest {
 
     @Before
-    fun setUp() = RecorderConnection.forceClear("test setup")
+    fun setUp() {
+        RecorderConnection.forceClear("test setup")
+        com.baba.callvault.integrations.adb.BoundedCall.forgetForTest()
+    }
 
     @After
     fun tearDown() = RecorderConnection.forceClear("test teardown")
@@ -107,5 +110,20 @@ class EngineVerdictFactsTest {
         assertEquals(CapturePath.SCRCPY_DAEMON, AudioRecordingEngine().apply { setCaptureModesForTest(daemon = true, handoff = false) }.capturePath())
         assertEquals(CapturePath.HANDOFF, AudioRecordingEngine().apply { setCaptureModesForTest(daemon = false, handoff = true) }.capturePath())
         assertEquals(CapturePath.SCRCPY_LOCAL, AudioRecordingEngine().apply { setCaptureModesForTest(daemon = false, handoff = false) }.capturePath())
+    }
+
+    @Test
+    fun `a recorder that does not answer the ping is bounded and counts as lost, it never holds the release`() {
+        val started = mockk<IBinder>(relaxed = true) {
+            every { pingBinder() } answers { Thread.sleep(6_000L); true }
+            every { isBinderAlive } returns true
+        }
+        val e = engine().also { it.rememberStartBinderForTest(started) }
+        RecorderConnection.onBinderReceived(recorder(started))
+        val t0 = System.nanoTime()
+        e.release()
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        assertTrue("release took $ms ms", ms < 4_000)
+        assertTrue(e.recorderLostAtRelease)
     }
 }

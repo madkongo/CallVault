@@ -1004,7 +1004,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">Twoja strona jest cicha, ponieważ dostęp do mikrofonu był wyłączony w szybkich ustawieniach.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">Nagrano tylko jedną stronę tej rozmowy. Druga strona jest cicha przez całą rozmowę.</string>
+    <string name="carrier_call_one_side_lost">Jedna z dwóch stron tej rozmowy jest cicha przez całą rozmowę. Nagrano tylko jeden głos.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">Strona drugiej osoby jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

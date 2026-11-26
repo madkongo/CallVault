@@ -417,9 +417,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">سمت طرف مقابل در تماس (%1$s) در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">فقط یک طرف آخرین تماس شما ضبط شد: طرف دیگر در تمام مدت تماس بی‌صداست. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_one_side_lost">یکی از دو طرف آخرین تماس شما در تمام مدت تماس بی‌صداست. فقط یک صدا ضبط شد. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">فقط یک طرف تماس شما (%1$s) ضبط شد: طرف دیگر در تمام مدت تماس بی‌صداست. فایل نگه داشته شد.</string>
+    <string name="home_health_failed_one_side_lost_at">یکی از دو طرف تماس شما (%1$s) در تمام مدت تماس بی‌صداست. فقط یک صدا ضبط شد. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">سمت طرف مقابل در آخرین تماس در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد. فایل نگه داشته شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

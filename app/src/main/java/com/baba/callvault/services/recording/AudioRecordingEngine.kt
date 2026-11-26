@@ -95,6 +95,9 @@ class AudioRecordingEngine {
         /** How long a background finish waits for a handoff encoder that was still writing at the call's end. */
         private const val LATE_FINISH_MS = 60_000L
 
+        /** The release's ping of the recorder is bounded at this; no answer means the recorder is not alive for this call. */
+        private const val RELEASE_PING_CAP_MS = 1_500L
+
         /** How long a just-dispatched app-call capture is watched for a failed open. */
         private const val VOIP_START_CONFIRM_MS = 1_000L
         private const val VOIP_START_POLL_MS = 100L
@@ -1155,7 +1158,11 @@ class AudioRecordingEngine {
             // the ping too, and its empty session would be read as a clean stop (BabApps #210).
             recorderLostAtRelease = run {
                 val current = daemon?.asBinder()
-                VoipDaemonContinuity.recorderLost(startBinder, current, runCatching { current?.pingBinder() == true }.getOrDefault(false))
+                // Bounded: a recorder that does not answer the ping is not alive for this call, and the release never waits on it for long.
+                val answers = current != null && (com.baba.callvault.integrations.adb.BoundedCall.run("cv-release-ping", RELEASE_PING_CAP_MS) {
+                    current.pingBinder()
+                } as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value == true
+                VoipDaemonContinuity.recorderLost(startBinder, current, answers)
             }
             var stopped = false
             if (daemon == null) {

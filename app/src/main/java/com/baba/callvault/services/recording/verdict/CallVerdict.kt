@@ -131,19 +131,22 @@ object CallVerdict {
     }
 
     private fun micOffVerdict(f: CallFacts, track: CaptureLevelTrack, fromWindow: Int, toWindow: Int, soundHeard: Boolean): CallOutcome? {
-        val firstBlocked = f.micBlockedAtMs.minOrNull() ?: return null
+        if (f.micBlockedAtMs.isEmpty()) return null
         val minWindows = (MIC_ZERO_RUN_MS / WINDOW).toInt()
-        val needEndAfterMs = firstBlocked - SLACK_MS
+        // A BLOCKED reading holds only until the next ALLOWED one: a stretch of zeros after the toggle was seen back on is not its doing.
+        val intervals = f.micBlockedAtMs.map { blocked ->
+            blocked - SLACK_MS to (f.micAllowedAtMs.filter { it > blocked }.minOrNull() ?: Long.MAX_VALUE)
+        }
         val zeroAfterReading = (0 until track.channels).any { channel ->
             track.zeroStretches(channel, fromWindow, toWindow).any { (from, to) ->
-                to - from >= minWindows && to.toLong() * WINDOW >= needEndAfterMs
+                to - from >= minWindows && intervals.any { (start, end) -> to.toLong() * WINDOW >= start && from.toLong() * WINDOW <= end }
             }
         }
         if (!zeroAfterReading) return null
         if (!soundHeard) return CallOutcome.Failed(FailureReason.NO_SOUND_MIC_OFF)
         // Your side off for the whole call while the other person was heard: say your side, not "part of the call".
-        // The toggle is about the microphone, i.e. your side, so the channel index does not matter here.
-        val ownSideGone = track.channels == 2 && deadChannel(track, fromWindow, toWindow) != null
+        // Your side is claimed only when the near channel is KNOWN and is the dead one: a dead far side plus a toggle is not "your side".
+        val ownSideGone = track.channels == 2 && f.nearChannel != null && deadChannel(track, fromWindow, toWindow) == f.nearChannel
         return CallOutcome.Failed(if (ownSideGone) FailureReason.OWN_SIDE_MIC_OFF else FailureReason.PART_SILENT_MIC_OFF)
     }
 

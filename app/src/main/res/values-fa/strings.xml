@@ -1071,7 +1071,7 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_own_side_mic_off">سمت شما بی‌صداست، چون دسترسی به میکروفون در تنظیمات سریع خاموش بود.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="carrier_call_one_side_lost">فقط یک طرف این تماس ضبط شد. طرف دیگر در تمام مدت تماس بی‌صداست.</string>
+    <string name="carrier_call_one_side_lost">یکی از دو طرف این تماس در تمام مدت تماس بی‌صداست. فقط یک صدا ضبط شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="carrier_call_other_side_lost">سمت طرف مقابل در تمام مدت تماس بی‌صداست. فقط سمت شما ضبط شد.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

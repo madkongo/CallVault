@@ -405,9 +405,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Strona drugiej osoby w rozmowie (%1$s) jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Nagrano tylko jedną stronę ostatniej rozmowy: druga strona jest cicha przez całą rozmowę. Plik został zachowany.</string>
+    <string name="home_health_failed_one_side_lost">Jedna z dwóch stron ostatniej rozmowy jest cicha przez całą rozmowę. Nagrano tylko jeden głos. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Nagrano tylko jedną stronę rozmowy (%1$s): druga strona jest cicha przez całą rozmowę. Plik został zachowany.</string>
+    <string name="home_health_failed_one_side_lost_at">Jedna z dwóch stron rozmowy (%1$s) jest cicha przez całą rozmowę. Nagrano tylko jeden głos. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Strona drugiej osoby w ostatniej rozmowie jest cicha przez całą rozmowę. Nagrano tylko Twoją stronę. Plik został zachowany.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

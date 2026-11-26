@@ -417,9 +417,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Η πλευρά του άλλου ατόμου της κλήσης σας (%1$s) είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά. Το αρχείο διατηρείται.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Καταγράφηκε μόνο η μία πλευρά της τελευταίας σας κλήσης: η άλλη πλευρά είναι σιωπηλή σε όλη την κλήση. Το αρχείο διατηρείται.</string>
+    <string name="home_health_failed_one_side_lost">Η μία από τις δύο πλευρές της τελευταίας σας κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή. Το αρχείο διατηρείται.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Καταγράφηκε μόνο η μία πλευρά της κλήσης σας (%1$s): η άλλη πλευρά είναι σιωπηλή σε όλη την κλήση. Το αρχείο διατηρείται.</string>
+    <string name="home_health_failed_one_side_lost_at">Η μία από τις δύο πλευρές της κλήσης σας (%1$s) είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο μία φωνή. Το αρχείο διατηρείται.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Η πλευρά του άλλου ατόμου της τελευταίας σας κλήσης είναι σιωπηλή σε όλη την κλήση. Καταγράφηκε μόνο η δική σας πλευρά. Το αρχείο διατηρείται.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

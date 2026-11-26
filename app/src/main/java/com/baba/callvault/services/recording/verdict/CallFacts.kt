@@ -59,6 +59,8 @@ data class CallFacts(
     val zeroRunSupported: Boolean = true,
     /** When each Microphone-access reading in the call said BLOCKED. */
     val micBlockedAtMs: List<Long> = emptyList(),
+    /** When each Microphone-access reading in the call said ALLOWED: a blocked reading holds only until the next of these. */
+    val micAllowedAtMs: List<Long> = emptyList(),
     /** The longest run of failed capture reads, in ms (0 = none or not reported). */
     val readFaultMs: Long = 0L,
     val voip: VoipFacts? = null,
@@ -78,7 +80,7 @@ data class CallFacts(
      * Which capture channel is YOUR side, or null when that is not known. An app call builds its stereo with the near side on channel
      * 0, so it is 0; a carrier call's channel order is an OEM decision, so it is null unless the app has learned it.
      */
-    val nearChannel: Int? = 0,
+    val nearChannel: Int? = null,
 ) {
     /** The first moment worth judging: after the ringing, or 0. */
     val judgedFromMs: Long get() = (connection as? Connection.Yes)?.answerOffsetMs ?: 0L

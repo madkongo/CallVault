@@ -399,9 +399,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">Phía người kia trong cuộc gọi (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">Chỉ ghi được một phía của cuộc gọi gần nhất của bạn: phía còn lại im lặng suốt cuộc gọi. Tệp được giữ lại.</string>
+    <string name="home_health_failed_one_side_lost">Một trong hai phía của cuộc gọi gần nhất của bạn im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">Chỉ ghi được một phía của cuộc gọi của bạn (%1$s): phía còn lại im lặng suốt cuộc gọi. Tệp được giữ lại.</string>
+    <string name="home_health_failed_one_side_lost_at">Một trong hai phía của cuộc gọi của bạn (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">Phía người kia trong cuộc gọi gần nhất im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->

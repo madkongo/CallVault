@@ -440,9 +440,9 @@
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost_at">صوت الطرف الآخر في مكالمتك (%1$s) صامت طوال المكالمة. تم تسجيل صوتك فقط. تم الاحتفاظ بالملف.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost">تم تسجيل جانب واحد فقط من مكالمتك الأخيرة: الجانب الآخر صامت طوال المكالمة. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_one_side_lost">أحد طرفَي مكالمتك الأخيرة صامت طوال المكالمة. تم تسجيل صوت واحد فقط. تم الاحتفاظ بالملف.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
-    <string name="home_health_failed_one_side_lost_at">تم تسجيل جانب واحد فقط من مكالمتك (%1$s): الجانب الآخر صامت طوال المكالمة. تم الاحتفاظ بالملف.</string>
+    <string name="home_health_failed_one_side_lost_at">أحد طرفَي مكالمتك (%1$s) صامت طوال المكالمة. تم تسجيل صوت واحد فقط. تم الاحتفاظ بالملف.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
     <string name="home_health_failed_other_side_lost">صوت الطرف الآخر في مكالمتك الأخيرة صامت طوال المكالمة. تم تسجيل صوتك فقط. تم الاحتفاظ بالملف.</string>
     <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
