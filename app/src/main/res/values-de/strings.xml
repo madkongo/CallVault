@@ -1046,4 +1046,29 @@
     <string name="notif_autoblocker_action">Auto Blocker öffnen</string>
     <string name="settings_usb_debugging_call">Nicht geändert: Ein Anruf läuft. Versuchen Sie es danach erneut.</string>
     <string name="settings_usb_debugging_unknown">Die Änderung konnte nicht bestätigt werden. Prüfen Sie das USB-Debugging in den Entwickleroptionen.</string>
+    <string name="unstar_title">Stern dieser Aufnahme entfernen?</string>
+    <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <string name="unstar_body_ask">Die automatische Bereinigung ist aktiv. Dieser Anruf erreicht Ihre Bereinigungseinstellungen (%1$s) innerhalb der nächsten Woche (nächste Bereinigung etwa %2$s); nach dem Entfernen des Sterns kann er %3$s gelöscht werden. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Dieser Anruf ist %1$d Tag alt.</item>
+        <item quantity="other">Dieser Anruf ist %1$d Tage alt.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">Aufbewahrung auf dem Telefon: %1$d Tag</item>
+        <item quantity="other">Aufbewahrung auf dem Telefon: %1$d Tage</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">Aufbewahrung in Drive: %1$d Tag</item>
+        <item quantity="other">Aufbewahrung in Drive: %1$d Tage</item>
+    </plurals>
+    <string name="unstar_past_cap">Größenlimit fast erreicht oder überschritten</string>
+    <string name="unstar_age_today">Dieser Anruf ist von heute.</string>
+    <string name="unstar_only_copy">Das ist möglicherweise die einzige Kopie.</string>
+    <string name="unstar_join_two">%1$s und %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s und %3$s</string>
+    <string name="unstar_from_phone">von diesem Telefon</string>
+    <string name="unstar_from_drive">aus Google Drive</string>
+    <string name="unstar_from_both">von diesem Telefon und aus Google Drive</string>
+    <string name="unstar_keep">Stern behalten</string>
+    <string name="unstar_confirm">Stern entfernen</string>
 </resources>

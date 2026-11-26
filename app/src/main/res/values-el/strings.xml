@@ -1200,4 +1200,29 @@
     <string name="notif_autoblocker_action">Άνοιγμα του Auto Blocker</string>
     <string name="settings_usb_debugging_call">Δεν άλλαξε: υπάρχει κλήση σε εξέλιξη. Δοκιμάστε ξανά μετά την κλήση.</string>
     <string name="settings_usb_debugging_unknown">Δεν ήταν δυνατή η επιβεβαίωση της αλλαγής. Ελέγξτε την αποσφαλμάτωση USB στις επιλογές προγραμματιστή.</string>
+    <string name="unstar_title">Αφαίρεση αστεριού από αυτή την εγγραφή;</string>
+    <string name="unstar_body_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε αυτή την εγγραφή. Αν ναι, θα διαγραφεί στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s). Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <string name="unstar_body_ask">Ο αυτόματος καθαρισμός είναι ενεργός. Η κλήση αυτή φτάνει τις ρυθμίσεις καθαρισμού σας (%1$s) μέσα στην επόμενη εβδομάδα (ο επόμενος καθαρισμός περίπου %2$s), οπότε μετά την αφαίρεση του αστεριού μπορεί να διαγραφεί %3$s. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Η κλήση αυτή είναι %1$d ημέρα παλιά.</item>
+        <item quantity="other">Η κλήση αυτή είναι %1$d ημέρες παλιά.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">διατήρηση στο τηλέφωνο: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο τηλέφωνο: %1$d ημέρες</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">διατήρηση στο Drive: %1$d ημέρα</item>
+        <item quantity="other">διατήρηση στο Drive: %1$d ημέρες</item>
+    </plurals>
+    <string name="unstar_past_cap">κοντά ή πάνω από το όριο μεγέθους</string>
+    <string name="unstar_age_today">Η κλήση αυτή είναι από σήμερα.</string>
+    <string name="unstar_only_copy">Αυτό μπορεί να είναι το μοναδικό αντίγραφο.</string>
+    <string name="unstar_join_two">%1$s και %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s και %3$s</string>
+    <string name="unstar_from_phone">από αυτό το τηλέφωνο</string>
+    <string name="unstar_from_drive">από το Google Drive</string>
+    <string name="unstar_from_both">από αυτό το τηλέφωνο και από το Google Drive</string>
+    <string name="unstar_keep">Να μείνει το αστέρι</string>
+    <string name="unstar_confirm">Αφαίρεση αστεριού</string>
 </resources>

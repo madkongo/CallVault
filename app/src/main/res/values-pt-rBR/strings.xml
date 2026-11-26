@@ -1050,4 +1050,32 @@
     <string name="notif_autoblocker_action">Abrir o Auto Blocker</string>
     <string name="settings_usb_debugging_call">Nada foi alterado: há uma chamada em andamento. Tente de novo depois dela.</string>
     <string name="settings_usb_debugging_unknown">Não foi possível confirmar a alteração. Confira a depuração USB nas opções do desenvolvedor.</string>
+    <string name="unstar_title">Remover a estrela desta gravação?</string>
+    <string name="unstar_body_unknown">O CallVault não conseguiu verificar se a limpeza automática apagaria esta gravação. Se apagasse, ela seria apagada na próxima limpeza diária (por volta de %1$s). Gravações com estrela nunca são apagadas.</string>
+    <string name="unstar_body_ask">A limpeza automática está ativada. Esta chamada atinge as suas configurações de limpeza (%1$s) na próxima semana (próxima limpeza por volta de %2$s); sem a estrela, ela pode ser apagada %3$s. Gravações com estrela nunca são apagadas.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Esta chamada tem %1$d dia.</item>
+        <item quantity="many">Esta chamada tem %1$d dias.</item>
+        <item quantity="other">Esta chamada tem %1$d dias.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">retenção no telefone: %1$d dia</item>
+        <item quantity="many">retenção no telefone: %1$d dias</item>
+        <item quantity="other">retenção no telefone: %1$d dias</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">retenção no Drive: %1$d dia</item>
+        <item quantity="many">retenção no Drive: %1$d dias</item>
+        <item quantity="other">retenção no Drive: %1$d dias</item>
+    </plurals>
+    <string name="unstar_past_cap">perto ou acima do limite de tamanho</string>
+    <string name="unstar_age_today">Esta chamada é de hoje.</string>
+    <string name="unstar_only_copy">Esta pode ser a única cópia.</string>
+    <string name="unstar_join_two">%1$s e %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s e %3$s</string>
+    <string name="unstar_from_phone">deste telefone</string>
+    <string name="unstar_from_drive">do Google Drive</string>
+    <string name="unstar_from_both">deste telefone e do Google Drive</string>
+    <string name="unstar_keep">Manter a estrela</string>
+    <string name="unstar_confirm">Remover estrela</string>
 </resources>

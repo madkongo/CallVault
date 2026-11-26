@@ -1047,4 +1047,32 @@
     <string name="notif_autoblocker_action">Ouvrir Auto Blocker</string>
     <string name="settings_usb_debugging_call">Rien n\'a changé : un appel est en cours. Réessayez après l\'appel.</string>
     <string name="settings_usb_debugging_unknown">Le changement n\'a pas pu être confirmé. Vérifiez le débogage USB dans les options pour les développeurs.</string>
+    <string name="unstar_title">Retirer l’étoile de cet enregistrement ?</string>
+    <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <string name="unstar_body_ask">Le nettoyage automatique est activé. Cet appel atteint vos réglages de nettoyage (%1$s) dans la semaine à venir (prochain nettoyage vers %2$s) ; une fois l’étoile retirée, il peut être supprimé %3$s. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <plurals name="unstar_age">
+        <item quantity="one">Cet appel date de %1$d jour.</item>
+        <item quantity="many">Cet appel date de %1$d jours.</item>
+        <item quantity="other">Cet appel date de %1$d jours.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="one">conservation sur le téléphone : %1$d jour</item>
+        <item quantity="many">conservation sur le téléphone : %1$d jours</item>
+        <item quantity="other">conservation sur le téléphone : %1$d jours</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="one">conservation sur Drive : %1$d jour</item>
+        <item quantity="many">conservation sur Drive : %1$d jours</item>
+        <item quantity="other">conservation sur Drive : %1$d jours</item>
+    </plurals>
+    <string name="unstar_past_cap">proche de la limite de taille ou au-delà</string>
+    <string name="unstar_age_today">Cet appel date d’aujourd’hui.</string>
+    <string name="unstar_only_copy">Ce peut être sa seule copie.</string>
+    <string name="unstar_join_two">%1$s et %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s et %3$s</string>
+    <string name="unstar_from_phone">de ce téléphone</string>
+    <string name="unstar_from_drive">de Google Drive</string>
+    <string name="unstar_from_both">de ce téléphone et de Google Drive</string>
+    <string name="unstar_keep">Garder l’étoile</string>
+    <string name="unstar_confirm">Retirer l’étoile</string>
 </resources>

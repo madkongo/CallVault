@@ -1044,4 +1044,26 @@
     <string name="notif_autoblocker_action">Mở Auto Blocker</string>
     <string name="settings_usb_debugging_call">Chưa thay đổi: đang có cuộc gọi. Hãy thử lại sau cuộc gọi.</string>
     <string name="settings_usb_debugging_unknown">Không xác nhận được thay đổi. Hãy kiểm tra Gỡ lỗi USB trong Tùy chọn nhà phát triển.</string>
+    <string name="unstar_title">Bỏ gắn sao bản ghi này?</string>
+    <string name="unstar_body_unknown">CallVault không thể kiểm tra liệu tính năng tự dọn dẹp có xóa bản ghi này không. Nếu có, nó sẽ bị xóa trong lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s). Bản ghi gắn sao không bao giờ bị xóa.</string>
+    <string name="unstar_body_ask">Tự dọn dẹp đang bật. Cuộc gọi này sẽ chạm tới cài đặt dọn dẹp của bạn (%1$s) trong tuần tới (lần dọn dẹp gần nhất khoảng %2$s), nên khi bỏ gắn sao, nó có thể bị xóa %3$s. Bản ghi gắn sao không bao giờ bị xóa.</string>
+    <plurals name="unstar_age">
+        <item quantity="other">Cuộc gọi này đã %1$d ngày.</item>
+    </plurals>
+    <plurals name="unstar_past_device">
+        <item quantity="other">thời gian lưu trên điện thoại: %1$d ngày</item>
+    </plurals>
+    <plurals name="unstar_past_drive">
+        <item quantity="other">thời gian lưu trên Drive: %1$d ngày</item>
+    </plurals>
+    <string name="unstar_past_cap">gần hoặc vượt giới hạn dung lượng</string>
+    <string name="unstar_age_today">Cuộc gọi này là của hôm nay.</string>
+    <string name="unstar_only_copy">Đây có thể là bản sao duy nhất.</string>
+    <string name="unstar_join_two">%1$s và %2$s</string>
+    <string name="unstar_join_three">%1$s, %2$s và %3$s</string>
+    <string name="unstar_from_phone">khỏi điện thoại này</string>
+    <string name="unstar_from_drive">khỏi Google Drive</string>
+    <string name="unstar_from_both">khỏi điện thoại này và Google Drive</string>
+    <string name="unstar_keep">Giữ gắn sao</string>
+    <string name="unstar_confirm">Bỏ gắn sao</string>
 </resources>

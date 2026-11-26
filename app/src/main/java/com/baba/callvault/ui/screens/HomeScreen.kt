@@ -19,6 +19,7 @@ import com.baba.callvault.data.transcripts.TranscribeAgain
 import com.baba.callvault.transcription.TranscriptionRouting
 import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.system.openDeveloperSettings
+import com.baba.callvault.system.storage.UnstarGuard
 import com.baba.callvault.ui.common.CvPullToRefresh
 import com.baba.callvault.ui.common.bodyFor
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -496,6 +497,8 @@ fun HomeScreen(
     // Leaving them to reset is the honest behaviour until the merge itself outlives the Activity.
     var mergeFor by remember { mutableStateOf<RecordingItem?>(null) }
     var unMergeFor by remember { mutableStateOf<RecordingItem?>(null) }
+    // An unstar the next clean-up would turn into a deletion waits here for the user's answer (BabApps #426).
+    var unstarAsk by remember { mutableStateOf<UnstarGuard.Ask?>(null) }
     var unMergeLabels by remember { mutableStateOf<List<String>>(emptyList()) }
     // Non-null while a merge or un-merge is running or has just finished.
     var mergeProgress by remember { mutableStateOf<MergeProgressState?>(null) }
@@ -516,6 +519,12 @@ fun HomeScreen(
     var showTranscribingSheet by rememberSaveable { mutableStateOf(false) }
 
     val transcriptScope = rememberCoroutineScope()
+    // One question at a time: a tap while a dialog is open is ignored, and an ask that lands while another is open
+    // (two checks racing) is answered "kept starred" and logged, so no star changes without the user's answer.
+    val offerUnstarAsk: (UnstarGuard.Ask) -> Unit = { ask ->
+        if (unstarAsk == null) unstarAsk = ask
+        else transcriptScope.launch { UnstarGuard.keepStarred(context, ask) }
+    }
     val mergeScope = rememberCoroutineScope()
     val listScope = rememberCoroutineScope()
 
@@ -650,6 +659,19 @@ fun HomeScreen(
         val tag = uiState.updatePopupTag ?: return@LaunchedEffect
         updatePrompt = tag
         viewModel.markUpdatePopupSeen(tag)
+    }
+    unstarAsk?.let { ask ->
+        UnstarDialog(
+            ask = ask,
+            onKeep = {
+                unstarAsk = null
+                transcriptScope.launch { UnstarGuard.keepStarred(context, ask) }
+            },
+            onUnstar = {
+                unstarAsk = null
+                transcriptScope.launch { UnstarGuard.confirmUnstar(context, ask) }
+            },
+        )
     }
     updatePrompt?.let { tag ->
         AlertDialog(
@@ -991,9 +1013,7 @@ fun HomeScreen(
                 },
                 isFavourite = isFavourite,
                 onToggleFavourite = {
-                    transcriptScope.launch {
-                        FavouriteRepository.toggle(context, displayName, isFavourite)
-                    }
+                    if (unstarAsk == null) transcriptScope.launch { UnstarGuard.toggle(context, openItem, isFavourite)?.let { offerUnstarAsk(it) } }
                 },
                 tags = tags,
                 knownTags = knownTags.map { it.tag },
@@ -1531,7 +1551,7 @@ fun HomeScreen(
                 isFavourite = item.displayName in uiState.favourites,
                 onToggleFavourite = {
                     val starred = item.displayName in uiState.favourites
-                    transcriptScope.launch { FavouriteRepository.toggle(context, item.displayName, starred) }
+                    if (unstarAsk == null) transcriptScope.launch { UnstarGuard.toggle(context, item, starred)?.let { offerUnstarAsk(it) } }
                 },
                 onSharePart = {
                     clipFromMs = -1L
