@@ -56,7 +56,10 @@ class RecordingDeleterDrainTest {
 
     @Test
     fun `the drain completes a recent tap whose file is already gone`() = runBlocking {
-        dao.upsert(RecordingEntry(lost, localUri = "content://dev/$lost", localSizeBytes = 100L, lastModified = 1_000L))
+        // A provider that ANSWERS "no such document" (a bare unknown authority would be UNKNOWN, which is kept: see DeleteUnknownTest).
+        TwoFoldersProvider.reset()
+        org.robolectric.Robolectric.setupContentProvider(TwoFoldersProvider::class.java, "drain.gone")
+        dao.upsert(RecordingEntry(lost, localUri = "content://drain.gone/tree/dev/document/dev%2F$lost", localSizeBytes = 100L, lastModified = 1_000L))
         tdb.noteDao().upsertNote(RecordingNoteEntry(lost, "kept", 1L))
         RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(listOf(PendingUserDeleteEntry(lost, System.currentTimeMillis())))
 

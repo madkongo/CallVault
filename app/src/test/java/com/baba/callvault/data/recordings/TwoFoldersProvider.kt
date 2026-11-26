@@ -33,6 +33,8 @@ class TwoFoldersProvider : ContentProvider() {
             files.filter { it.startsWith("$root/") }.forEach { row(it, it.substringAfter('/')) }
         } else {
             val id = DocumentsContract.getDocumentId(uri)
+            if (id in failQuery) throw IllegalStateException("provider glitch")
+            if (id in notFoundThrows) throw java.io.FileNotFoundException("no such document")
             if (id in files) row(id, id.substringAfter('/'))
         }
         return c
@@ -78,8 +80,11 @@ class TwoFoldersProvider : ContentProvider() {
         val files = linkedSetOf<String>()
         val refuse = mutableSetOf<String>()
         val refuseRename = mutableSetOf<String>()
+        /** Document ids whose single-document query throws a provider error / FileNotFoundException. */
+        val failQuery = mutableSetOf<String>()
+        val notFoundThrows = mutableSetOf<String>()
         var childrenQueries = 0
         var onDelete: ((String) -> Unit)? = null
-        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); childrenQueries = 0; onDelete = null }
+        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); failQuery.clear(); notFoundThrows.clear(); childrenQueries = 0; onDelete = null }
     }
 }

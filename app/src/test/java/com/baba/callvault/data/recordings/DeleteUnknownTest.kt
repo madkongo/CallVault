@@ -1,0 +1,148 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.data.recordings
+
+import android.content.Context
+import androidx.core.net.toUri
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
+import com.baba.callvault.data.recordings.db.RecordingDatabase
+import com.baba.callvault.data.recordings.db.PendingUserDeleteEntry
+import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.data.transcripts.TranscriptCascade
+import com.baba.callvault.data.transcripts.db.RecordingNoteEntry
+import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * BabApps #431 follow-up: a provider that cannot ANSWER is not a file that is GONE. `DocumentFile.exists()` returned false for any
+ * provider error and the deleter read that as "already deleted", so a lost grant, an unmounted card, a Drive glitch or a provider that
+ * was not ready at boot removed the user's data while the file survived. Now only a FileNotFoundException or an empty answer is gone.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class DeleteUnknownTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val dao get() = RecordingDatabase.get(context).recordingDao()
+    private val tdb get() = TranscriptDatabase.get(context)
+    private val authority = "delete.scope"
+    private val a = "20240101_101010.000+0200_in_0501111111.ogg"
+
+    private fun uri(root: String, name: String) = "content://$authority/tree/$root/document/$root%2F$name".toUri()
+
+    @Before
+    fun setUp(): Unit = runBlocking {
+        TwoFoldersProvider.reset()
+        Robolectric.setupContentProvider(TwoFoldersProvider::class.java, authority)
+        AppPreferences(context).apply {
+            setRecordingFolderUri("content://$authority/tree/dev".toUri())
+            setDriveFolderUri("content://$authority/tree/drive".toUri())
+        }
+        dao.getAll().forEach { dao.deleteByName(it.displayName) }
+        val pending = RecordingDatabase.get(context).pendingUserDeleteDao()
+        pending.clear(pending.names())
+        TwoFoldersProvider.files += listOf("dev/$a", "drive/$a")
+        dao.upsert(RecordingEntry(a, localUri = uri("dev", a).toString(), driveUri = uri("drive", a).toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L))
+        tdb.noteDao().upsertNote(RecordingNoteEntry(a, "note", 1L))
+        tdb.favouriteDao().add(a)
+    }
+
+    @After
+    fun tearDown(): Unit = runBlocking {
+        TranscriptCascade.deleteFor(context, listOf(a), CascadeReason.USER_DELETE)
+        RecordingDatabase.get(context).pendingUserDeleteDao().clear(listOf(a))
+        dao.getAll().forEach { dao.deleteByName(it.displayName) }
+    }
+
+    private fun item() = RecordingItem(uri = uri("dev", a), displayName = a, sizeBytes = 100L, lastModified = 1_000L, direction = null, displayDate = null, startedAtMillis = null, number = null)
+
+    private suspend fun assertEverythingKept() {
+        assertTrue("both files are still there", "dev/$a" in TwoFoldersProvider.files && "drive/$a" in TwoFoldersProvider.files)
+        assertNotNull("the row is kept", dao.findByName(a))
+        assertEquals("note", tdb.noteDao().note(a)?.text)
+        assertTrue("the star is kept", tdb.favouriteDao().isFavourite(a))
+    }
+
+    @Test
+    fun `a provider that throws on the query keeps the files, the row and the data of a whole delete, and the record stays`() = runBlocking {
+        TwoFoldersProvider.failQuery += listOf("dev/$a", "drive/$a")
+
+        val outcome = RecordingDeleter.deleteRecordings(context, listOf(item()))
+
+        assertFalse("not complete", outcome.isComplete)
+        assertTrue("the dialog lists the copies", outcome.survivors.isNotEmpty())
+        assertEverythingKept()
+        assertTrue("the drain keeps the record", a in RecordingDeleter.pendingNames(context))
+    }
+
+    @Test
+    fun `a provider that throws on the query keeps everything for a single-copy delete too`() = runBlocking {
+        TwoFoldersProvider.failQuery += "dev/$a"
+
+        val outcome = RecordingDeleter.deleteCopies(context, listOf(uri("dev", a)))
+
+        assertEquals(1, outcome.survivors.size)
+        assertEverythingKept()
+        assertTrue(a in RecordingDeleter.pendingNames(context))
+    }
+
+    @Test
+    fun `a provider that says the document is not found is deleted as before`() = runBlocking {
+        TwoFoldersProvider.notFoundThrows += listOf("dev/$a", "drive/$a")
+
+        val outcome = RecordingDeleter.deleteRecordings(context, listOf(item()))
+
+        assertTrue(outcome.isComplete)
+        assertNull(dao.findByName(a))
+        assertNull(tdb.noteDao().note(a))
+    }
+
+    @Test
+    fun `a document that is no longer in the provider is gone, as before`() = runBlocking {
+        TwoFoldersProvider.files -= setOf("dev/$a", "drive/$a")
+
+        val outcome = RecordingDeleter.deleteRecordings(context, listOf(item()))
+
+        assertTrue(outcome.isComplete)
+        assertNull(dao.findByName(a))
+    }
+
+    @Test
+    fun `the app-start drain with a provider that is not ready deletes nothing, and finishes the delete when it is ready`() = runBlocking {
+        RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(listOf(PendingUserDeleteEntry(a, System.currentTimeMillis())))
+        TwoFoldersProvider.failQuery += listOf("dev/$a", "drive/$a") // boot: the provider is not answering yet
+
+        RecordingDeleter.drain(context)
+
+        assertEverythingKept()
+        assertTrue("the record waits for the next drain", a in RecordingDeleter.pendingNames(context))
+
+        TwoFoldersProvider.failQuery.clear() // the provider is ready
+        RecordingDeleter.drain(context)
+
+        assertTrue("now the delete the user asked for is finished", TwoFoldersProvider.files.none { it.endsWith(a) })
+        assertNull(dao.findByName(a))
+        assertTrue(RecordingDeleter.pendingNames(context).isEmpty())
+    }
+}
