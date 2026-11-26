@@ -107,7 +107,7 @@ class WirelessDebuggingRefusalLatchTest {
         val rewarm = svc.substring(svc.indexOf("private fun maybeRewarm("), svc.indexOf("private fun probeOpenPort"))
         assertTrue(rewarm.contains("refusalLatch.blocks("))
         // The user switching the switch on by hand, and any network change, release it.
-        val observer = svc.substring(svc.indexOf("private val wirelessDebuggingObserver"), svc.indexOf("private val wdUserFlagTracker"))
+        val observer = src("services/recording/WdChangeHandler.kt")
         assertTrue(observer.contains("refusalLatch.clear()"))
     }
 }
