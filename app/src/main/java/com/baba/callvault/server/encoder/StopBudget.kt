@@ -35,9 +35,25 @@ object StopBudget {
  */
 class StopDeadline(private val budgetMs: Long) {
     private var startedAtMs = -1L
+    private var generation = 0L
 
+    /** A stop began; returns its generation, which a scheduled check carries (round 2, B1-4). */
     @Synchronized
-    fun began(nowMs: Long) { startedAtMs = nowMs }
+    fun began(nowMs: Long): Long { startedAtMs = nowMs; generation++; return generation }
+
+    /**
+     * The scheduled check: interrupts only when stop [gen] is still the running one and has passed its budget, once. A check
+     * scheduled for an earlier stop does nothing to a later one (or to the next start's job). TIMEOUT MEANING: the worker is
+     * interrupted so a wedged teardown does not hold the next call; the file's own finish is still told by its finish line.
+     */
+    fun fireIfStill(gen: Long, nowMs: Long, interrupt: () -> Unit) {
+        val fire = synchronized(this) {
+            val due = gen == generation && startedAtMs >= 0L && nowMs - startedAtMs >= budgetMs
+            if (due) startedAtMs = -1L
+            due
+        }
+        if (fire) interrupt()
+    }
 
     @Synchronized
     fun ended() { startedAtMs = -1L }

@@ -211,7 +211,19 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // app could move/read a truncated recording (the daemon's MediaMuxer.close happens in
         // session.stop). session.stop has its own internal grace/joins (~up to 4s).
         val done = CountDownLatch(1)
-        stopDeadline.began(android.os.SystemClock.elapsedRealtime())
+        val stopGeneration = stopDeadline.began(android.os.SystemClock.elapsedRealtime())
+        // The interrupt is scheduled, not left to the next binder call (round 2, B1-4), on the recorder's main looper (idle in both
+        // hosts; no new thread). It carries this stop's generation and does nothing to a later stop or the next start's job.
+        runCatching {
+            android.os.Looper.getMainLooper()?.let { looper ->
+                android.os.Handler(looper).postDelayed({
+                    stopDeadline.fireIfStill(stopGeneration, android.os.SystemClock.elapsedRealtime()) {
+                        AppLogger.w(TAG, "stopRecording teardown exceeded ${com.baba.callvault.server.encoder.StopBudget.STOP_AWAIT_MS}ms; interrupting worker")
+                        runCatching { worker.interrupt() }
+                    }
+                }, com.baba.callvault.server.encoder.StopBudget.STOP_AWAIT_MS)
+            }
+        }
         // From here the answer to captureDiagnostics() is this session's, read live: a reply before the teardown has ended
         // carries its finish line (UNFINALISED), never the previous call's levels.
         captureHealth.stopBegan(session)
