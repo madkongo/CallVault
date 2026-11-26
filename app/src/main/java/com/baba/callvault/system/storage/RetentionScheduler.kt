@@ -10,6 +10,8 @@ package com.baba.callvault.system.storage
 
 import android.content.Context
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.baba.callvault.data.AppPreferences
@@ -80,6 +82,9 @@ object RetentionScheduler {
         val decision = decide(oldSignature, newSignature, forceReanchor)
         workManager.enqueueUniquePeriodicWork(WORK_NAME, decision.policy, request)
         state.edit().putString(KEY_SIGNATURE, newSignature).apply()
+        // N2-144: left alone, each day's run starts later than the last (WorkManager dates a period from the end of the
+        // previous run). An unchanged schedule is checked and put back on the chosen time, as the sync sweep's is.
+        if (decision.policy == ExistingPeriodicWorkPolicy.KEEP) reanchorInBackground(context, hour, minute)
         AppLogger.i(TAG, "Retention sweep ${decision.policy.name} at $hour:$minute local (localDays=${prefs.getRetentionLocalDays()} driveDays=${prefs.getRetentionDriveDays()}).")
         // Only a change is worth a line in the always-on log: KEEP happens on every app start.
         if (decision.policy != ExistingPeriodicWorkPolicy.KEEP) {
@@ -90,6 +95,33 @@ object RetentionScheduler {
             )
         }
     }
+
+    /** Off the caller's thread: a worker reads the stored request back and re-anchors it when it drifted. */
+    private fun reanchorInBackground(context: Context, hour: Int, minute: Int) {
+        // The check reads WorkManager back, which must not happen on the caller's thread: a worker does it.
+        runCatching {
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                REANCHOR_WORK, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<RetentionReanchorWorker>().build(),
+            )
+        }.onFailure { AppLogger.w(TAG, "Could not queue the retention schedule check: ${it.javaClass.simpleName}") }
+    }
+
+    /** Reads the stored request and puts it back on the chosen time when it drifted; the journal line says what was done. */
+    internal fun reanchorNow(context: Context, hour: Int, minute: Int): String? = runCatching {
+        val workManager = WorkManager.getInstance(context)
+        val infos = workManager.getWorkInfosForUniqueWork(WORK_NAME).get(READ_BACK_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        val info = infos.singleOrNull() ?: return@runCatching null
+        PeriodicReanchor.reanchorIfDrifted(workManager, info, WORK_NAME, nextDailyDelayMillis(hour, minute)) { delay ->
+            PeriodicWorkRequestBuilder<RetentionSweepWorker>(PERIOD_HOURS, TimeUnit.HOURS).setInitialDelay(delay, TimeUnit.MILLISECONDS).build()
+        }?.also { line ->
+            AppLogger.i(TAG, line)
+            UsbDebuggingEvents.record(context, "retention: $line")
+        }
+    }.onFailure { AppLogger.w(TAG, "Could not check the retention sweep's schedule: ${it.javaClass.simpleName}") }.getOrNull()
+
+    private const val READ_BACK_TIMEOUT_SECONDS = 10L
+
+    private const val REANCHOR_WORK = "cv_retention_reanchor"
 
     /** What [apply] does with the stored request: the WorkManager policy. */
     internal data class Decision(val policy: ExistingPeriodicWorkPolicy)
@@ -103,7 +135,7 @@ object RetentionScheduler {
         "$hour:$minute/local$localDays/drive$driveDays/cap$capBytes/$zoneId"
 
     /** Millis from now until the next occurrence of [hour]:[minute] (today if still ahead, else tomorrow). */
-    private fun nextDailyDelayMillis(hour: Int, minute: Int): Long {
+    internal fun nextDailyDelayMillis(hour: Int, minute: Int): Long {
         val now = System.currentTimeMillis()
         return nextRunMillis(now, hour, minute) - now
     }
@@ -122,5 +154,14 @@ object RetentionScheduler {
         }
         if (next.timeInMillis <= now) next.add(Calendar.DAY_OF_YEAR, 1)
         return next.timeInMillis
+    }
+}
+
+/** Puts the daily retention sweep back on its chosen time when WorkManager let it drift (N2-144, BabApps #431). */
+class RetentionReanchorWorker(context: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val prefs = AppPreferences(applicationContext)
+        RetentionScheduler.reanchorNow(applicationContext, prefs.getRetentionTimeHour(), prefs.getRetentionTimeMinute())
+        return Result.success()
     }
 }

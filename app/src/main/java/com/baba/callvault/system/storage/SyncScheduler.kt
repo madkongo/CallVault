@@ -125,7 +125,7 @@ object SyncScheduler {
     )
 
     /** How far WorkManager's next run may sit from the chosen HH:mm before it is put back (review C152). */
-    internal const val DRIFT_TOLERANCE_MS = 10 * 60_000L
+    internal const val DRIFT_TOLERANCE_MS = PeriodicReanchor.DRIFT_TOLERANCE_MS
 
     /**
      * Review C152: WorkManager dates each next period from the END of the previous run, so "daily at HH:mm" drifts
@@ -136,9 +136,7 @@ object SyncScheduler {
      */
     internal fun needsReanchor(
         state: WorkInfo.State, runAttemptCount: Int, nextScheduleMillis: Long, anchorMillis: Long, nowMillis: Long,
-    ): Boolean = state == WorkInfo.State.ENQUEUED && runAttemptCount == 0 &&
-        nextScheduleMillis != Long.MAX_VALUE && nextScheduleMillis > nowMillis &&
-        kotlin.math.abs(nextScheduleMillis - anchorMillis) > DRIFT_TOLERANCE_MS
+    ): Boolean = PeriodicReanchor.needsReanchor(state, runAttemptCount, nextScheduleMillis, anchorMillis, nowMillis)
 
     /** What [apply] does with the stored request: the WorkManager policy and why. */
     internal data class Decision(val policy: ExistingPeriodicWorkPolicy, val reason: Reason)
@@ -254,16 +252,10 @@ object SyncScheduler {
      * Off the main thread, from [logOutcome]: puts a drifted waiting request back on the chosen time. Returns the journal
      * line, or null when nothing was drifted.
      */
-    private fun reanchorIfDrifted(workManager: WorkManager, info: WorkInfo, r: Reanchor): String? {
-        val now = System.currentTimeMillis()
-        val delay = initialDelayMillis(r.mode, r.hour, r.minute, r.dayOfWeek)
-        if (!needsReanchor(info.state, info.runAttemptCount, info.nextScheduleTimeMillis, now + delay, now)) return null
-        val driftMin = (info.nextScheduleTimeMillis - (now + delay)) / 60_000
-        workManager.enqueueUniquePeriodicWork(
-            WORK_NAME, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, buildRequest(r.mode, delay, r.constraints),
-        )
-        return "scheduler: next run was $driftMin min from the chosen time (WorkManager dates each period from the end of the last run) → re-anchored, next run in ${delay / 60_000} min"
-    }
+    private fun reanchorIfDrifted(workManager: WorkManager, info: WorkInfo, r: Reanchor): String? =
+        PeriodicReanchor.reanchorIfDrifted(
+            workManager, info, WORK_NAME, initialDelayMillis(r.mode, r.hour, r.minute, r.dayOfWeek),
+        ) { delay -> buildRequest(r.mode, delay, r.constraints) }
 
     /** Millis from now until the next occurrence of [hour]:[minute] (today if still ahead, else tomorrow). */
     private fun nextDailyDelayMillis(hour: Int, minute: Int): Long {
