@@ -115,11 +115,11 @@ class RecordingNotificationHelper(base: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
 
         val groupId = "recording_channel_group"
-        val group = NotificationChannelGroup(groupId, "Recording Channel")
+        val group = NotificationChannelGroup(groupId, context.getString(R.string.recording_channel_group_name))
         manager.createNotificationChannelGroup(group)
 
         val serviceChannel = NotificationChannel(
-            CHANNEL_ID_SERVICE, "Foreground Recording Service", NotificationManager.IMPORTANCE_HIGH
+            CHANNEL_ID_SERVICE, context.getString(R.string.recording_channel_service_name), NotificationManager.IMPORTANCE_HIGH
         ).apply {
             this.group = groupId
             // Alert channel should be visible but we handle vibration manually
@@ -132,7 +132,7 @@ class RecordingNotificationHelper(base: Context) {
         manager.createNotificationChannel(serviceChannel)
 
         val errorChannel = NotificationChannel(
-            CHANNEL_ID_ERROR, "Recording Errors", NotificationManager.IMPORTANCE_HIGH
+            CHANNEL_ID_ERROR, context.getString(R.string.recording_channel_error_name), NotificationManager.IMPORTANCE_HIGH
         ).apply {
             this.group = groupId
             enableVibration(false) // We handle vibration manually

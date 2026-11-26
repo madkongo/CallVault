@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
+    <string name="recording_channel_group_name">錄音</string>
+    <string name="recording_channel_service_name">錄音服務</string>
+    <string name="recording_channel_error_name">錄音錯誤</string>
+</resources>
