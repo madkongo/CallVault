@@ -41,8 +41,8 @@ class PageSearchTest {
 
     @Test
     fun `digits typed in another script are searched as ASCII digits`() {
-        assertEquals("\"054\"", PageSearch.matchExpression("\u06F0\u06F5\u06F4", prefixLast = false))
-        assertEquals("054*", PageSearch.matchExpression("\u0660\u0665\u0664", prefixLast = true))
+        assertEquals("(\"\u06F0\u06F5\u06F4\" OR \"054\" OR \"\u0660\u0665\u0664\")", PageSearch.matchExpression("\u06F0\u06F5\u06F4", prefixLast = false))
+        assertEquals("(\u0660\u0665\u0664* OR 054* OR \u06F0\u06F5\u06F4*)", PageSearch.matchExpression("\u0660\u0665\u0664", prefixLast = true))
     }
 
     @Test
@@ -101,5 +101,11 @@ class PageSearchTest {
     @Test
     fun `no text is no excerpt`() {
         assertNull(PageSearch.excerpt("   ", "word", radius = 5))
+    }
+
+    @Test
+    fun `the excerpt finds the number in whichever digits the transcript holds`() {
+        assertEquals(5, PageSearch.excerpt("call \u0660\u0665\u0664 ok", "054")!!.matchStart)
+        assertEquals(5, PageSearch.excerpt("call 054 ok", "\u06F0\u06F5\u06F4")!!.matchStart)
     }
 }

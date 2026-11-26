@@ -35,16 +35,29 @@ object PageSearch {
     fun matchExpression(query: String, prefixLast: Boolean): String {
         val words = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty()) return ""
-        return words.map(::asciiIfAllDigits).mapIndexed { index, word ->
+        return words.mapIndexed { index, word ->
             val isLast = index == words.lastIndex
-            if (prefixLast && isLast && word.all { it.isLetterOrDigit() }) "$word*"
-            else "\"${word.replace("\"", "\"\"")}\""
+            val forms = digitForms(word)
+            val terms = forms.map { form -> term(form, prefixLast && isLast) }
+            // A number typed in another script may sit in the transcript in either form: match both (N2-138).
+            if (terms.size == 1) terms[0] else terms.joinToString(" OR ", prefix = "(", postfix = ")")
         }.joinToString(" ")
     }
 
-    /** A word made only of decimal digits, in any script, as ASCII digits (the transcript text holds ASCII); else as typed. */
-    private fun asciiIfAllDigits(word: String): String =
-        if (word.all { Character.digit(it, 10) >= 0 }) com.baba.callvault.utils.PhoneNumberManager.asciiDigits(word) else word
+    private fun term(word: String, asPrefix: Boolean): String =
+        if (asPrefix && word.all { it.isLetterOrDigit() }) "$word*"
+        else "\"${word.replace("\"", "\"\"")}\""
+
+    /**
+     * [word] as typed when it is made only of digits, plus the same number in ASCII, Arabic-Indic and Persian digits (the three
+     * a transcript may hold); any other word as typed. Typed and stored forms need not agree for the call to be found.
+     */
+    private fun digitForms(word: String): List<String> {
+        if (!word.all { Character.digit(it, 10) >= 0 }) return listOf(word)
+        val ascii = com.baba.callvault.utils.PhoneNumberManager.asciiDigits(word)
+        fun shifted(zero: Char) = ascii.map { zero + (it - '0') }.joinToString("")
+        return linkedSetOf(word, ascii, shifted('\u0660'), shifted('\u06F0')).toList()
+    }
 
     /**
      * [text] cut to [radius] characters either side of the first typed word found in it, with an
@@ -58,6 +71,7 @@ object PageSearch {
 
         val words = query.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
         val found = words
+            .flatMap { digitForms(it) }
             .map { word -> word to body.indexOf(word, ignoreCase = true) }
             .filter { (_, at) -> at >= 0 }
             .minByOrNull { (_, at) -> at }

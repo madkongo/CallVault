@@ -100,6 +100,15 @@ class HomeContactSearchTest {
     }
 
     @Test
+    fun `a Persian number typed finds the same Persian number stored`() {
+        val named = listOf(item("5.m4a", contactName = "SecondTester", number = "\u06F0\u06F5\u06F4\u06F0\u06F0\u06F0\u06F0\u06F2\u06F0\u06F1"))
+
+        val state = HomeViewModel.HomeUiState(recordings = named, contactQuery = "\u06F0\u06F5\u06F4\u06F0\u06F0")
+
+        assertEquals(listOf("5.m4a"), state.filteredRecordings.map { it.displayName })
+    }
+
+    @Test
     fun `punctuation alone does not match every number`() {
         val named = listOf(item("5.m4a", contactName = "SecondTester", number = "0540000201"))
 
