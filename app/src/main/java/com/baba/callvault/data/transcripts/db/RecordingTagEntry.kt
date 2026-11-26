@@ -81,6 +81,10 @@ interface RecordingTagDao {
     @Query("SELECT DISTINCT tag FROM recording_tags")
     suspend fun allTags(): List<String>
 
+    /** Every recording that carries at least one tag, once (the backfill writes tagged calls second). */
+    @Query("SELECT DISTINCT displayName FROM recording_tags")
+    suspend fun allTagged(): List<String>
+
     /** The recordings carrying [tag], once (the sidecar ledger needs them before a rename or delete everywhere). */
     @Query("SELECT displayName FROM recording_tags WHERE tag = :tag")
     suspend fun namesTaggedWith(tag: String): List<String>

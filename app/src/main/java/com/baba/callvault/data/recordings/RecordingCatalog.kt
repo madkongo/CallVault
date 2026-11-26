@@ -14,6 +14,7 @@ import androidx.room.withTransaction
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.data.userdata.UserDataReconciler
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
@@ -416,6 +417,10 @@ object RecordingCatalog {
             if (seeded.isNotEmpty()) {
                 dao.upsertAll(seeded)
                 AppLogger.i(TAG, "Seeded recordings catalog with ${seeded.size} pre-existing file(s).")
+                // A reinstall, a data clear or a new phone: the star, tags and merge manifest of each call are in the user block
+                // beside it (N2-004, BabApps #431). Adopted when this database knows nothing of the name.
+                runCatchingSuspend { UserDataReconciler.reconcile(context, seeded.map { it.displayName }) }
+                    .onFailure { AppLogger.w(TAG, "Could not read the user data beside the seeded calls: ${it.javaClass.simpleName}") }
             }
         }.onFailure { AppLogger.w(TAG, "importIfEmpty failed: ${it.message}") }
     }

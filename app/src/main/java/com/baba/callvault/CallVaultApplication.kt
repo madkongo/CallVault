@@ -201,6 +201,8 @@ class CallVaultApplication : Application() {
         // The settings snapshot for a phone move: note an old phone's offer BEFORE anything writes a setting, then keep it current.
         runCatching { com.baba.callvault.system.settings.TransferSnapshot.noteFirstLaunch(applicationContext) }
         runCatching { com.baba.callvault.system.settings.TransferSnapshot.install(applicationContext) }
+        // Stars, tags and merge outputs marked before the user block existed get their block written, resumably (BabApps #431).
+        com.baba.callvault.data.userdata.UserSidecarBackfill.schedule(applicationContext)
         // A delete the user made that a process death interrupted is finished now (BabApps #258, #431).
         RecordingDeleter.scheduleDrain(applicationContext)
         runCatching { SyncScheduler.apply(applicationContext) }

@@ -16,6 +16,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.data.userdata.UserDataReconciler
 import com.baba.callvault.transcription.TranscriptionInFlight
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.data.transcripts.TranscriptRekey
@@ -139,9 +140,14 @@ object DeviceFolderRescan {
                     RenameResult.DEFERRED, RenameResult.NOT_LINKED -> { heldBack += rename.from.uri; heldBackTo += rename.to.name }
                 }
             }
-            plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo }.forEach {
+            val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo }
+            newNames.forEach {
                 RecordingCatalog.recordLocal(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified)
             }
+            // A file met under a new name brings its star and tags with it, from the user block beside it, whether it was renamed
+            // outside the app (matched by content key) or copied in from another phone (N2-004, #247; BabApps #431).
+            runCatchingSuspend { UserDataReconciler.reconcile(context, newNames.map { it.name }) }
+                .onFailure { AppLogger.w(TAG, "Could not read the user data beside new files: ${it.javaClass.simpleName}") }
             // Only the catalog row is forgotten: a rescan never deletes a transcript, note, summary or tag (data goes on a
             // user's delete only). A forgotten call's data stays, and a later rename or restore finds it again.
             val forgotten = gone - relinked - heldBack
