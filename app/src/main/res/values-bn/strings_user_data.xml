@@ -40,4 +40,8 @@
     <string name="paused_notif_text">একটি ফোল্ডার পড়া যাচ্ছে না, তাই তারকাচিহ্নিত কলগুলো সুরক্ষিত থাকছে। আবার সংযুক্ত করতে CallVault খুলুন।</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">রেকর্ডিংটি সম্পূর্ণ মুছে ফেলা যায়নি। এর কিছু অংশ থেকে যেতে পারে। অ্যাপ পরের বার চালু হলে আবার চেষ্টা করবে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">Drive কপিতে পৌঁছানো যায়নি। ফোল্ডারটি পড়া গেলে CallVault মুছে ফেলা শেষ করবে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">ডিভাইসের কপিতে পৌঁছানো যায়নি। ফোল্ডারটি পড়া গেলে CallVault মুছে ফেলা শেষ করবে।</string>
 </resources>

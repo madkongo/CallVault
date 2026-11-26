@@ -40,4 +40,8 @@
     <string name="paused_notif_text">Un dossier est illisible, les appels favoris restent donc protégés. Ouvrez CallVault pour le reconnecter.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">L\'enregistrement n\'a pas pu être supprimé entièrement. Une partie peut subsister. L\'application réessaiera au prochain démarrage.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">La copie Drive est inaccessible. CallVault terminera de la supprimer quand le dossier sera lisible.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">La copie sur l\'appareil est inaccessible. CallVault terminera de la supprimer quand le dossier sera lisible.</string>
 </resources>

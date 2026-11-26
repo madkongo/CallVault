@@ -40,4 +40,8 @@
     <string name="paused_notif_text">Nie można odczytać folderu, więc oznaczone rozmowy pozostają chronione. Otwórz CallVault, aby go ponownie połączyć.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">Nie udało się całkowicie usunąć nagrania. Jego część może pozostać. Aplikacja spróbuje ponownie przy następnym uruchomieniu.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">Nie udało się połączyć z kopią na Drive. CallVault dokończy jej usuwanie, gdy folder będzie można odczytać.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Nie udało się połączyć z kopią na urządzeniu. CallVault dokończy jej usuwanie, gdy folder będzie można odczytać.</string>
 </resources>

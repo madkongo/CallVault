@@ -40,4 +40,8 @@
     <string name="paused_notif_text">Ein Ordner kann nicht gelesen werden, daher bleiben markierte Anrufe geschützt. Öffne CallVault, um ihn neu zu verbinden.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">Die Aufnahme konnte nicht vollständig gelöscht werden. Ein Teil davon kann noch vorhanden sein. Die App versucht es beim nächsten Start erneut.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">Die Drive-Kopie war nicht erreichbar. CallVault löscht sie fertig, sobald der Ordner gelesen werden kann.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Die Kopie auf dem Gerät war nicht erreichbar. CallVault löscht sie fertig, sobald der Ordner gelesen werden kann.</string>
 </resources>

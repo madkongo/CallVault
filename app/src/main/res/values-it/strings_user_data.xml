@@ -40,4 +40,8 @@
     <string name="paused_notif_text">Una cartella non può essere letta, quindi le chiamate preferite restano protette. Apri CallVault per ricollegarla.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">Non è stato possibile eliminare completamente la registrazione. Una parte potrebbe restare. L\'app riprova al prossimo avvio.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">Non è stato possibile raggiungere la copia su Drive. CallVault finirà di eliminarla quando la cartella sarà leggibile.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Non è stato possibile raggiungere la copia sul dispositivo. CallVault finirà di eliminarla quando la cartella sarà leggibile.</string>
 </resources>

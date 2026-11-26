@@ -40,4 +40,8 @@
     <string name="paused_notif_text">無法讀取某個資料夾，因此加星號的通話仍受保護。開啟 CallVault 重新連接它。</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">錄音未能完全刪除，可能仍有一部分殘留。應用程式將在下次啟動時重試。</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">無法存取 Drive 上的副本。待資料夾可讀取時，CallVault 會完成刪除。</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">無法存取裝置上的副本。待資料夾可讀取時，CallVault 會完成刪除。</string>
 </resources>

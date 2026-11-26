@@ -40,4 +40,8 @@
     <string name="paused_notif_text">Uma pasta não pode ser lida, então as chamadas favoritas continuam protegidas. Abra o CallVault para reconectá-la.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">Não foi possível excluir a gravação por completo. Parte dela pode ter ficado. O app tenta de novo na próxima vez que iniciar.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">Não foi possível acessar a cópia do Drive. O CallVault terminará de excluí-la quando a pasta puder ser lida.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Não foi possível acessar a cópia do dispositivo. O CallVault terminará de excluí-la quando a pasta puder ser lida.</string>
 </resources>

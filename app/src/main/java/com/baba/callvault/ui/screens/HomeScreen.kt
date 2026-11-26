@@ -684,8 +684,12 @@ fun HomeScreen(
             onDismissRequest = viewModel::dismissDeleteOutcome,
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (outcome.survivors.any { it.kind == RecordingDeleter.CopyKind.DRIVE }) Text(stringResource(R.string.delete_drive_copy_failed))
-                    if (outcome.survivors.any { it.kind == RecordingDeleter.CopyKind.DEVICE }) Text(stringResource(R.string.delete_device_copy_failed))
+                    // A copy the provider REFUSED and a copy it could not be asked about are different states, with different words.
+                    fun has(kind: RecordingDeleter.CopyKind, unknown: Boolean) = outcome.survivors.any { it.kind == kind && it.unknown == unknown }
+                    if (has(RecordingDeleter.CopyKind.DRIVE, false)) Text(stringResource(R.string.delete_drive_copy_failed))
+                    if (has(RecordingDeleter.CopyKind.DRIVE, true)) Text(stringResource(R.string.delete_drive_copy_unreachable))
+                    if (has(RecordingDeleter.CopyKind.DEVICE, false)) Text(stringResource(R.string.delete_device_copy_failed))
+                    if (has(RecordingDeleter.CopyKind.DEVICE, true)) Text(stringResource(R.string.delete_device_copy_unreachable))
                     if (outcome.failed) Text(stringResource(R.string.delete_failed_generic))
                 }
             },

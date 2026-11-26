@@ -40,4 +40,8 @@
     <string name="paused_notif_text">Bir klasör okunamıyor, bu yüzden yıldızlı aramalar korunuyor. Yeniden bağlamak için CallVault\'u açın.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">Kayıt tamamen silinemedi. Bir kısmı kalmış olabilir. Uygulama bir sonraki açılışta yeniden dener.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">Drive kopyasına ulaşılamadı. Klasör okunabildiğinde CallVault silme işlemini tamamlayacak.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Cihazdaki kopyaya ulaşılamadı. Klasör okunabildiğinde CallVault silme işlemini tamamlayacak.</string>
 </resources>

@@ -40,4 +40,8 @@
     <string name="paused_notif_text">Egy mappa nem olvasható, ezért a csillagozott hívások védve maradnak. Nyissa meg a CallVaultot az újracsatlakoztatáshoz.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">A felvételt nem sikerült teljesen törölni. Egy része megmaradhatott. Az alkalmazás a következő indításkor újra megpróbálja.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">A Drive-másolat nem érhető el. A CallVault befejezi a törlést, amint a mappa olvashatóvá válik.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Az eszközön lévő másolat nem érhető el. A CallVault befejezi a törlést, amint a mappa olvashatóvá válik.</string>
 </resources>

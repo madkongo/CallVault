@@ -40,4 +40,8 @@
     <string name="paused_notif_text">No se puede leer una carpeta, así que las llamadas destacadas siguen protegidas. Abre CallVault para volver a conectarla.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">No se pudo eliminar la grabación por completo. Puede que quede una parte. La aplicación lo intentará de nuevo la próxima vez que se inicie.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">No se pudo acceder a la copia de Drive. CallVault terminará de eliminarla cuando se pueda leer la carpeta.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">No se pudo acceder a la copia del dispositivo. CallVault terminará de eliminarla cuando se pueda leer la carpeta.</string>
 </resources>

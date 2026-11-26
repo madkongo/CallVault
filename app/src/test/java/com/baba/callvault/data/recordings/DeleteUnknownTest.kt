@@ -145,4 +145,62 @@ class DeleteUnknownTest {
         assertNull(dao.findByName(a))
         assertTrue(RecordingDeleter.pendingNames(context).isEmpty())
     }
+
+    // ---- round 2
+    @Test
+    fun `an unreachable copy is marked unknown in the outcome and a refused one is not`() = runBlocking {
+        TwoFoldersProvider.failQuery += "dev/$a"
+        TwoFoldersProvider.refuse += "drive/$a"
+
+        val outcome = RecordingDeleter.deleteRecordings(context, listOf(item()))
+
+        assertTrue(outcome.survivors.single { it.kind == RecordingDeleter.CopyKind.DEVICE }.unknown)
+        assertFalse(outcome.survivors.single { it.kind == RecordingDeleter.CopyKind.DRIVE }.unknown)
+    }
+
+    @Test
+    fun `the words for an unreachable copy exist in every locale and never say refused or kept`() {
+        val res = java.io.File("src/main/res")
+        val en = java.io.File(res, "values/strings_user_data.xml").readText()
+        for (key in listOf("delete_drive_copy_unreachable", "delete_device_copy_unreachable")) {
+            val line = en.lines().single { it.contains("name=\"$key\"") }
+            assertTrue(line, !line.contains("kept") && !line.contains("refused"))
+            val missing = res.listFiles { f -> f.name.startsWith("values-") }!!.filter { d ->
+                java.io.File(d, "strings_user_data.xml").takeIf { it.isFile }?.readText()?.contains("name=\"$key\"") != true
+            }.map { it.name }.filter { java.io.File(res, "$it/strings_user_data.xml").isFile }
+            assertEquals("locales without $key", emptyList<String>(), missing)
+        }
+    }
+
+    @Test
+    fun `a cloud provider that says not found with no validated network is unknown, and deleted with one`() = runBlocking {
+        TwoFoldersProvider.notFoundThrows += listOf("dev/$a", "drive/$a")
+        com.baba.callvault.system.storage.DocumentProbe.networkValidated = { false }
+
+        val offline = RecordingDeleter.deleteRecordings(context, listOf(item()))
+
+        assertFalse(offline.isComplete)
+        assertNotNull("kept: not found while offline proves nothing", dao.findByName(a))
+        assertEquals("note", tdb.noteDao().note(a)?.text)
+        assertTrue(a in RecordingDeleter.pendingNames(context))
+
+        com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }
+        RecordingDeleter.drain(context)
+
+        assertNull(dao.findByName(a))
+    }
+
+    @Test
+    fun `an empty answer that carries loading or error is unknown, not missing`() = runBlocking {
+        TwoFoldersProvider.files -= setOf("dev/$a", "drive/$a")
+        TwoFoldersProvider.loadingEmpty += "dev/$a"
+        TwoFoldersProvider.errorEmpty += "drive/$a"
+
+        val outcome = RecordingDeleter.deleteRecordings(context, listOf(item()))
+
+        assertFalse(outcome.isComplete)
+        assertTrue(outcome.survivors.all { it.unknown })
+        assertNotNull(dao.findByName(a))
+        assertEquals("note", tdb.noteDao().note(a)?.text)
+    }
 }

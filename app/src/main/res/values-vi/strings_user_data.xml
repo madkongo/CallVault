@@ -40,4 +40,8 @@
     <string name="paused_notif_text">Không đọc được một thư mục nên các cuộc gọi gắn dấu sao vẫn được bảo vệ. Mở CallVault để kết nối lại.</string>
     <!-- 🧪 machine translation 2026-11-26 (g01 r4), needs a native-speaker check -->
     <string name="delete_failed_generic">Không thể xóa hoàn toàn bản ghi. Một phần có thể còn lại. Ứng dụng sẽ thử lại vào lần khởi động tiếp theo.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_drive_copy_unreachable">Không truy cập được bản sao trên Drive. CallVault sẽ xóa xong khi đọc được thư mục.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g01fix), needs a native-speaker check -->
+    <string name="delete_device_copy_unreachable">Không truy cập được bản sao trên thiết bị. CallVault sẽ xóa xong khi đọc được thư mục.</string>
 </resources>

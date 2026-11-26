@@ -36,6 +36,8 @@ class TwoFoldersProvider : ContentProvider() {
             if (id in failQuery) throw IllegalStateException("provider glitch")
             if (id in notFoundThrows) throw java.io.FileNotFoundException("no such document")
             if (id in files) row(id, id.substringAfter('/'))
+            if (id in loadingEmpty) c.extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
+            if (id in errorEmpty) c.extras = Bundle().apply { putString(DocumentsContract.EXTRA_ERROR, "provider error") }
         }
         return c
     }
@@ -83,8 +85,11 @@ class TwoFoldersProvider : ContentProvider() {
         /** Document ids whose single-document query throws a provider error / FileNotFoundException. */
         val failQuery = mutableSetOf<String>()
         val notFoundThrows = mutableSetOf<String>()
+        /** Document ids answered with an empty cursor that carries EXTRA_LOADING / EXTRA_ERROR. */
+        val loadingEmpty = mutableSetOf<String>()
+        val errorEmpty = mutableSetOf<String>()
         var childrenQueries = 0
         var onDelete: ((String) -> Unit)? = null
-        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); failQuery.clear(); notFoundThrows.clear(); childrenQueries = 0; onDelete = null }
+        fun reset() { files.clear(); refuse.clear(); refuseRename.clear(); failQuery.clear(); notFoundThrows.clear(); loadingEmpty.clear(); errorEmpty.clear(); com.baba.callvault.system.storage.DocumentProbe.networkValidated = { true }; childrenQueries = 0; onDelete = null }
     }
 }
