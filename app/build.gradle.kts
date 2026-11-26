@@ -402,6 +402,10 @@ android {
             // Some tests read source files (ModeAwareUiTest scans the UI for a cached privileged mode).
             // Declared as inputs so a source-only change re-runs them instead of being "up to date".
             all {
+                // Owner-approved 2026-11-26: four test JVMs (measured on this Mac: 254 s vs 294 s for the full suite), and
+                // a hard cap so that a hung test fails in minutes instead of holding the shared build lock for 30.
+                it.maxParallelForks = (project.findProperty("cvTestForks") as String?)?.toInt() ?: 4
+                it.timeout.set(Duration.ofMinutes(15))
                 it.inputs.dir("src/main/java/com/baba/callvault/ui")
                 // The guard tests scan the whole main source tree, the notice and licence files and the lint exceptions
                 // (BabApps #402): a change to any of them must re-run the tests instead of being skipped as up to date.
