@@ -27,6 +27,7 @@ import com.baba.callvault.integrations.adb.ShutdownWindow
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.integrations.adb.UserWdWish
 import com.baba.callvault.integrations.adb.WdActor
+import com.baba.callvault.integrations.adb.WdAsking
 import com.baba.callvault.integrations.adb.WdLedger
 import com.baba.callvault.integrations.adb.WdRetroLook
 import com.baba.callvault.integrations.adb.WirelessDebuggingReading
@@ -72,6 +73,7 @@ class WdAttributionWiringTest {
     fun setUp() {
         app.getSharedPreferences("cv_adb_write_block", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         ShutdownWindow.close(app)
+        WdAsking.poster = { _, _ -> true } // Robolectric has no notification permission; the post itself is not what these tests are about
         RecorderWdEvidence.forgetForTest()
         OwnAdbTraffic.forgetForTest()
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
@@ -96,12 +98,14 @@ class WdAttributionWiringTest {
 
     @After
     fun tearDown() {
+        WdAsking.poster = originalPoster
         RecorderConnection.forceClear("test teardown")
         AdbSettingsFault.set(app, false)
         ShutdownWindow.close(app)
         AdbShell.userOffPending.clear()
     }
 
+    private val originalPoster = WdAsking.poster
     private val ledger get() = WdLedger.of(app)
 
     private companion object {
@@ -494,6 +498,11 @@ class WdAttributionWiringTest {
         assertEquals(UserWdWish.WANTS_OFF, ledger.wish)
     }
 
+    /** Wi-Fi was reported lost just now (the service's own record), as it is when Wi-Fi goes a moment around the off. */
+    private fun wifiLostJustNow(s: DaemonKeepAliveService) {
+        DaemonKeepAliveService::class.java.getDeclaredField("lastWifiLostAtMs").apply { isAccessible = true }.set(s, android.os.SystemClock.elapsedRealtime())
+    }
+
     private fun wifiGone() {
         val cm = app.getSystemService(ConnectivityManager::class.java)
         val cell = Shadow.newInstanceOf(NetworkCapabilities::class.java)
@@ -504,9 +513,10 @@ class WdAttributionWiringTest {
     @Test
     fun `the user turns Wireless debugging off and then Wi-Fi off, it is asked about and never switched back on`() {
         val s = service()
-        wifiGone() // Wi-Fi is already gone when the observer reads: the cheap verdict is "no Wi-Fi"
+        wifiLostJustNow(s) // Wi-Fi went right around the off: the cheap verdict is a network change, and the probe sees the user at Settings
         wire = SETTINGS
         handle(s)
+        wifiGone()
         settle(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)
         assertTrue(ledger.askedForCurrent)
@@ -517,9 +527,10 @@ class WdAttributionWiringTest {
     @Test
     fun `a Wi-Fi drop with the system log's own line is Android's even with the user at Settings`() {
         val s = service()
-        wifiGone()
+        wifiLostJustNow(s)
         wire = ROAM_AND_SETTINGS // the line "Network disconnected. Disabling adbwifi": WD was on when Android disabled it
         handle(s)
+        wifiGone()
         settle(s)
         assertEquals(UserWdWish.NONE, ledger.wish)
         assertFalse(ledger.askedForCurrent)
@@ -533,5 +544,17 @@ class WdAttributionWiringTest {
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } returns null // the switch can no longer be read
         settle(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)
+    }
+
+    @Test
+    fun `the user seen at an off Wi-Fi then dropped after is asked about too, the verdict at the off was the user's`() {
+        val s = service()
+        wire = SETTINGS
+        handle(s) // cheap verdict unknown, the probe sees the user: USER pending
+        wifiLostJustNow(s)
+        wifiGone()
+        settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertTrue(ledger.askedForCurrent)
     }
 }

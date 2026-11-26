@@ -141,7 +141,9 @@ class WdLedgerMigrationTest {
         oldFlags(turnedOffByUser = true, enabledByUs = false)
         Settings.Global.putInt(app.contentResolver, "adb_wifi_enabled", 0)
         val ledger = freshProcessLedger()
-        WdAsking.askIfDue(app)
+        val original = WdAsking.poster
+        WdAsking.poster = { _, _ -> true }
+        try { WdAsking.askIfDue(app) } finally { WdAsking.poster = original }
         assertTrue("the migrated question was put", ledger.askedForCurrent)
         ledger.setWish(UserWdWish.NONE, "answered")
         ledger.setWish(UserWdWish.ASKING, "a real unknown off")
