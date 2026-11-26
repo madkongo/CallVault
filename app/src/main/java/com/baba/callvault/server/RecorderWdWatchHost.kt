@@ -54,7 +54,7 @@ internal object RecorderWdWatchHost {
     private class Phone(private val handler: Handler) : WdWatchPhone {
         private val settings = InProcessSettings()
         private val reader = BoundedReader(READ_CAP_MS)
-        private var bootKnown: Int? = null
+        @Volatile private var bootKnown: Int? = null
         private val allowance = SpawnAllowance(SPAWN_FALLBACKS_PER_DAY)
         private var fallbackSaid = false
 
