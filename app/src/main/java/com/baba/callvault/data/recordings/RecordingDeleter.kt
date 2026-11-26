@@ -104,7 +104,6 @@ object RecordingDeleter {
             // 1. Every copy: the rows' own, the exact files the screen holds, and any same-named audio in the folders.
             // Keyed by the document, not the URI text: the row's URI and the folder listing's name the same file differently.
             val copies = LinkedHashMap<String, Pair<String, Uri>>() // document key -> (name, uri)
-            fun keyOf(uri: Uri) = runCatching { "${uri.authority}|${DocumentsContract.getDocumentId(uri)}" }.getOrDefault(uri.toString())
             val rows = names.mapNotNull { n -> runCatchingSuspend { db.recordingDao().findByName(n) }.getOrNull() }
             rows.forEach { row -> listOfNotNull(row.localUri, row.driveUri).forEach { raw -> Uri.parse(raw).let { copies.putIfAbsent(keyOf(it), row.displayName to it) } } }
             val wanted = names.toSet()
@@ -112,7 +111,7 @@ object RecordingDeleter {
             // Each folder is listed ONCE for the whole batch; the same listings later tell which sidecars to remove (N2-121).
             val listings = mutableListOf<com.baba.callvault.system.storage.DriveCopyProtocol.Listing>()
             for (folder in listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())) {
-                val listing = runCatching { SafHelper.listChildren(context, folder) }.getOrNull() ?: continue
+                val listing = runCatchingSuspend { SafHelper.listChildren(context, folder) }.getOrNull() ?: continue
                 listings += listing
                 listing.names.forEachIndexed { i, n -> if (n in wanted) copies.putIfAbsent(keyOf(listing.uris[i]), n to listing.uris[i]) }
             }
@@ -142,6 +141,10 @@ object RecordingDeleter {
                 .onFailure { AppLogger.w(TAG, "Could not clear the pending deletes: ${it.javaClass.simpleName}") }
         }
     }
+
+    /** A copy's identity: the document, not the URI text (a row's URI and a folder listing's name the same file differently). */
+    private fun keyOf(uri: Uri): String =
+        runCatching { "${uri.authority}|${DocumentsContract.getDocumentId(uri)}" }.getOrDefault(uri.toString())
 
     /** The name a screen URI belongs to: a catalogued row's copy, else null (the folder walk finds it by name). */
     private fun namesOf(uri: Uri, rows: List<com.baba.callvault.data.recordings.db.RecordingEntry>): String? =

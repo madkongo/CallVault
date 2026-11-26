@@ -15,6 +15,7 @@ import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -133,12 +134,12 @@ object RecordingSidecars {
         val gone = finished.toHashSet()
         var deleted = 0
         for (listing in listings) {
-            runCatching {
+            runCatchingSuspend {
                 val remaining = listing.names.filter { it !in gone }
                 val doomed = orphanedSidecarsIn(remaining, finished)
                 listing.names.forEachIndexed { i, name ->
                     if (name !in doomed) return@forEachIndexed
-                    val ok = runCatching { DocumentFile.fromSingleUri(context, listing.uris[i])?.takeIf { it.isFile }?.delete() == true }
+                    val ok = runCatchingSuspend { DocumentFile.fromSingleUri(context, listing.uris[i])?.takeIf { it.isFile }?.delete() == true }
                         .getOrElse { e -> AppLogger.w(TAG, "Deleting a sidecar threw: ${e.javaClass.simpleName}"); false }
                     if (ok) deleted++ else AppLogger.w(TAG, "A sidecar was not deleted; it stays")
                 }

@@ -15,6 +15,7 @@ import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.transcription.TranscriptionEngine
 import com.baba.callvault.transcription.TranscriptionInFlight
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 
 /**
  * Deletes everything attached to a recording when the recording goes away — its transcript, the note
@@ -135,7 +136,7 @@ object TranscriptCascade {
             AppLogger.w(TAG, "Failed to delete marks for ${displayNames.size} recording(s): ${it.message}")
         }
 
-        runCatching {
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).userSyncDao()
             displayNames.forEach { dao.deleteFor(it) }
         }.onFailure {
@@ -146,7 +147,7 @@ object TranscriptCascade {
     /** [names] minus the starred ones. A failed read keeps nothing from being deleted: the whole batch is spared. */
     private suspend fun withoutStarred(context: Context, names: List<String>): List<String> {
         if (!TranscriptDatabase.exists(context)) return names
-        return runCatching {
+        return runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).favouriteDao()
             val kept = names.filterNot { dao.isFavourite(it) }
             if (kept.size != names.size) AppLogger.w(TAG, "The clean-up asked to cascade ${names.size - kept.size} starred recording(s); their data is kept")

@@ -86,7 +86,7 @@ object UserBlockFormat {
         return try {
             UserRead.Present(
                 UserBlock(
-                    contentKey = user.optString("content_key", "").takeIf { it.isNotEmpty() },
+                    contentKey = if (user.isNull("content_key")) null else user.optString("content_key", "").takeIf { it.isNotEmpty() },
                     starred = user.optBoolean("starred", false),
                     tags = user.optJSONArray("tags")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).takeIf { s -> s.isNotEmpty() } } } ?: emptyList(),
                     rev = user.optLong("rev", 0L),
@@ -96,7 +96,7 @@ object UserBlockFormat {
                             val o = a.optJSONObject(i) ?: return@mapNotNull null
                             val name = o.optString("name", "").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                             MergedFrom(
-                                name, o.optString("content_key", "").takeIf { it.isNotEmpty() }, o.optLong("offset_ms", 0L), o.optLong("duration_ms", 0L),
+                                name, if (o.isNull("content_key")) null else o.optString("content_key", "").takeIf { it.isNotEmpty() }, o.optLong("offset_ms", 0L), o.optLong("duration_ms", 0L),
                                 o.optInt("frame_start", 0), o.optInt("frame_count", 0), o.optLong("encoder_delay_us", 0L),
                                 o.optLong("encoder_padding_us", 0L), o.optLong("original_last_modified", 0L),
                             )

@@ -16,6 +16,7 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
@@ -103,7 +104,9 @@ object RecordingCatalog {
                     renamedDrive = renameDrive(context, Uri.parse(before.driveUri), to, before.driveSizeBytes)
                     stale = renamedDrive == null
                     driveUri = renamedDrive?.toString() ?: before.driveUri
-                    driveSize = before.driveSizeBytes
+                    // Renamed after its size was proven: still proof. Left under the old name: tracked and protected, but no proof of a
+                    // backup for the new name until the upload of that name is proven, so the device copy cannot be swept on it.
+                    driveSize = if (stale) null else before.driveSizeBytes
                 }
                 else -> { driveUri = null; driveSize = null }
             }

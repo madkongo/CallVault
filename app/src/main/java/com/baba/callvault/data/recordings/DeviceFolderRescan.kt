@@ -241,7 +241,7 @@ object DeviceFolderRescan {
         // (the router follows the chosen target and schedule), which settles it (N2-003, BabApps #431).
         if (RecordingCatalog.all(context).firstOrNull { it.displayName == to }?.driveNameStale == true) {
             val mime = if (to.endsWith(".ogg", ignoreCase = true)) "audio/ogg" else "audio/mp4"
-            runCatching { com.baba.callvault.system.storage.StorageRouter.route(context, rename.to.uri.toUri(), to, mime) }
+            runCatchingSuspend { com.baba.callvault.system.storage.StorageRouter.route(context, rename.to.uri.toUri(), to, mime) }
                 .onFailure { AppLogger.w(TAG, "Could not queue the upload of a renamed call: ${it.javaClass.simpleName}") }
         }
         val sidecars = runCatchingSuspend { RecordingSidecars.renameFor(context, from, to) }.getOrDefault(0)

@@ -15,6 +15,7 @@ import androidx.work.WorkManager
 import com.baba.callvault.data.transcripts.db.RecordingTagEntry
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import java.util.concurrent.TimeUnit
 
 /**
@@ -40,7 +41,7 @@ object UserDataStore {
         }
         if (!starred) {
             // The sidecar must stop protecting the file now, not in half a minute: write it before anything else can sweep.
-            runCatching { UserSidecar(context).writeFor(name) }
+            runCatchingSuspend { UserSidecar(context).writeFor(name) }
                 .onFailure { AppLogger.w(TAG, "The unstar is saved; its sidecar will be written later: ${it.javaClass.simpleName}") }
         }
         requestWrite(context)

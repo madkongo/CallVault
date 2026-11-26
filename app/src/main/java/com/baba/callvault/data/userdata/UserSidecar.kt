@@ -54,7 +54,7 @@ class UserSidecar(
             throw e
         } catch (e: Exception) {
             AppLogger.w(TAG, "A sidecar write failed: ${e.javaClass.simpleName}")
-            runCatching { TranscriptDatabase.get(context).userSyncDao().markError(name, e.javaClass.simpleName) }
+            runCatchingSuspend { TranscriptDatabase.get(context).userSyncDao().markError(name, e.javaClass.simpleName) }
             Outcome.FAILED
         }
     }

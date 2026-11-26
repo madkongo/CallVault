@@ -105,6 +105,10 @@ abstract class MergeHarness {
             RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE)
         }
         listOf(partA, partB, partC).forEach { TranscriptCascade.deleteFor(context, listOf(it), CascadeReason.USER_DELETE) }
+        // These tests share one database with the rest of the suite: leave no star, tag or ledger row behind for another class.
+        tdb.favouriteDao().allFavourites().forEach { tdb.favouriteDao().deleteFor(it) }
+        tdb.tagDao().allTags().forEach { tdb.tagDao().deleteEverywhere(it) }
+        tdb.userSyncDao().all().forEach { tdb.userSyncDao().deleteFor(it.displayName) }
     }
 
     /** One transcript with a single segment of [text] at 0..900 ms. */
