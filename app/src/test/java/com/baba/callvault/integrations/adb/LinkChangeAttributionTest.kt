@@ -40,7 +40,10 @@ class LinkChangeAttributionTest {
         val settle = settleSrc.substring(settleSrc.indexOf("override fun run() {")).take(6000)
         assertTrue(settle.contains("LinkChangeAttribution.decide("))
         assertTrue(settle.contains("OffAttribution.ASK_USER"))
-        assertTrue(settle.contains("askWirelessDebuggingTurnedOff"))
+        // The question goes up once per off through WdAsking (BabApps #434), which posts it with the notifier.
+        assertTrue(settle.contains("askOnce(ledger, unknownCause = false)"))
+        assertTrue(settleSrc.contains("WdAsking.askOnce("))
+        assertTrue(src("integrations/adb/WdAsking.kt").contains("askWirelessDebuggingTurnedOff"))
         assertTrue("foreground app must play no part", !svc.contains("ForegroundAtOff"))
     }
 
