@@ -157,11 +157,20 @@ class UnstarRiskTest {
         assertEquals(Verdict.WOULD_REMOVE_DEVICE_COPY,
             verdict(entry(ageDays = 1.0, size = 600L, drive = true, driveSize = null), rules(cap = 100L, target = StorageTarget.BOTH)))
 
-    @Test fun `Both target with no Drive copy at all, the expired device copy is the last copy`() =
-        assertEquals(Verdict.WOULD_DELETE_LAST_COPY, verdict(entry(drive = false), rules(local = 30, target = StorageTarget.BOTH)))
+    @Test fun `Both target with no Drive copy at all, nothing can go, so safe`() =
+        assertEquals(Verdict.SAFE, verdict(entry(drive = false), rules(local = 30, target = StorageTarget.BOTH)))
 
-    @Test fun `Both target, unproven Drive copy that is itself expired, is the last copy`() =
-        assertEquals(Verdict.WOULD_DELETE_LAST_COPY,
+    @Test fun `Both target with Drive disconnected is never told permanently delete`() {
+        val none = entry(drive = false, ageDays = 90.0, size = 600L)
+        val other = entry(displayName = second, ageDays = 0.0, size = 600L)
+        for (target in listOf(StorageTarget.BOTH, StorageTarget.DRIVE)) {
+            assertEquals(Verdict.SAFE, verdict(none, rules(local = 30, target = target)))
+            assertEquals(Verdict.SAFE, verdict(none, rules(cap = 100L, target = target), listOf(other)))
+        }
+    }
+
+    @Test fun `Both target, unproven Drive copy that is itself expired, only the Drive copy goes`() =
+        assertEquals(Verdict.WOULD_REMOVE_DRIVE_COPY,
             verdict(entry(drive = true, driveSize = null), rules(local = 30, drive = 30, target = StorageTarget.BOTH)))
 
     // ---- unknowns
@@ -175,23 +184,42 @@ class UnstarRiskTest {
     @Test fun `a recording absent from the catalogue needs no question when everything is off`() =
         assertEquals(Verdict.SAFE, UnstarRisk.forCatalogued(name, emptyList(), emptySet(), rules(), now))
 
-    // ---- M1: an uncatalogued copy in the other folder
+    // ---- M1: an uncatalogued copy in the other folder, judged by ITS OWN date
+
+    private val old = now - 90 * day
+    private val young = now - 1 * day
 
     @Test fun `device mirror file the sweep would delete, Drive row staying, is a device-copy removal`() =
         assertEquals(Verdict.WOULD_REMOVE_DEVICE_COPY,
-            verdict(entry(local = false, drive = true), rules(local = 30), mirror = UnstarRisk.Mirror(device = true)))
+            verdict(entry(local = false, drive = true), rules(local = 30), mirror = UnstarRisk.Mirror(deviceModified = old)))
 
     @Test fun `device mirror file in Both mode is kept by the sweep, so safe`() =
         assertEquals(Verdict.SAFE,
-            verdict(entry(local = false, drive = true), rules(local = 30, target = StorageTarget.BOTH), mirror = UnstarRisk.Mirror(device = true)))
+            verdict(entry(local = false, drive = true), rules(local = 30, target = StorageTarget.BOTH), mirror = UnstarRisk.Mirror(deviceModified = old)))
 
     @Test fun `Drive mirror file past the Drive period, device row staying, is a Drive-copy removal`() =
         assertEquals(Verdict.WOULD_REMOVE_DRIVE_COPY,
-            verdict(entry(local = true, drive = false), rules(drive = 30), mirror = UnstarRisk.Mirror(drive = true)))
+            verdict(entry(local = true, drive = false), rules(drive = 30), mirror = UnstarRisk.Mirror(driveModified = old)))
 
     @Test fun `Drive mirror file with the device copy also expired is the last copy`() =
         assertEquals(Verdict.WOULD_DELETE_LAST_COPY,
-            verdict(entry(local = true, drive = false), rules(local = 30, drive = 30), mirror = UnstarRisk.Mirror(drive = true)))
+            verdict(entry(local = true, drive = false), rules(local = 30, drive = 30), mirror = UnstarRisk.Mirror(driveModified = old)))
+
+    @Test fun `an old device mirror file is judged by its own date even when the row is young`() =
+        assertEquals(Verdict.WOULD_REMOVE_DEVICE_COPY,
+            verdict(entry(local = false, drive = true, ageDays = 1.0), rules(local = 30), mirror = UnstarRisk.Mirror(deviceModified = old)))
+
+    @Test fun `a young device mirror file is safe even when the row is old`() =
+        assertEquals(Verdict.SAFE,
+            verdict(entry(local = false, drive = true, ageDays = 90.0), rules(local = 30), mirror = UnstarRisk.Mirror(deviceModified = young)))
+
+    @Test fun `an old Drive mirror file is judged by its own date even when the row is young`() =
+        assertEquals(Verdict.WOULD_REMOVE_DRIVE_COPY,
+            verdict(entry(local = true, drive = false, ageDays = 1.0), rules(drive = 30), mirror = UnstarRisk.Mirror(driveModified = old)))
+
+    @Test fun `an undated mirror file is never expired, like the sweep`() =
+        assertEquals(Verdict.SAFE,
+            verdict(entry(local = false, drive = true, ageDays = 1.0), rules(local = 30), mirror = UnstarRisk.Mirror(deviceModified = 0L)))
 
     // ---- worst-of, with an explicit order
 

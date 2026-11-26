@@ -78,7 +78,10 @@ object UnstarRisk {
     }
 
     /** Copies of a catalogued recording that sit in a folder with no catalogue URI for them (found by the folder listing). */
-    data class Mirror(val device: Boolean = false, val drive: Boolean = false)
+    data class Mirror(val deviceModified: Long? = null, val driveModified: Long? = null) {
+        val device: Boolean get() = deviceModified != null
+        val drive: Boolean get() = driveModified != null
+    }
 
     /** Whether the sweep could ever delete [displayName] automatically (not an import, and a name CallVault wrote). */
     fun isSweepable(displayName: String, rules: Rules): Boolean =
@@ -101,13 +104,20 @@ object UnstarRisk {
         val ts = entry.lastModified
         val deviceRow = entry.localUri != null
         val driveRow = entry.driveUri != null
-        val mirrorDeviceGoes = mirror.device && rules.target == StorageTarget.LOCAL && RetentionPolicy.isExpired(ts, localCutoff)
-        // A device copy held back only by an unproven Drive copy is still a removal that will happen later, so
-        // deviceCopyMayGo is deliberately not asked here.
-        val deviceGoes = (deviceRow && (RetentionPolicy.isExpired(ts, localCutoff) || capPicks(entry, catalogue, starred - displayName, rules))) ||
-            mirrorDeviceGoes
-        val driveGoes = (driveRow || mirror.drive) && RetentionPolicy.isExpired(ts, driveCutoff)
-        return classify(deviceGoes, driveGoes, hasDevice = deviceRow || mirror.device, hasDrive = driveRow || mirror.drive)
+        val hasDrive = driveRow || mirror.drive
+        // A mirror copy is an untracked file: the sweep judges it by its own date, not the row's.
+        val driveGoes = (driveRow && RetentionPolicy.isExpired(ts, driveCutoff)) ||
+            (mirror.driveModified != null && RetentionPolicy.isExpired(mirror.driveModified, driveCutoff))
+        val deviceWanted = deviceRow && (RetentionPolicy.isExpired(ts, localCutoff) || capPicks(entry, catalogue, starred - displayName, rules))
+        val deviceGoes = if (rules.target == StorageTarget.LOCAL) {
+            deviceWanted || (mirror.deviceModified != null && RetentionPolicy.isExpired(mirror.deviceModified, localCutoff))
+        } else {
+            // Both/Drive mode: the device copy goes only once Drive holds a copy that stays, or holds a proven copy
+            // (deviceCopyMayGo) the same run also removes. An unproven copy that is itself expiring does not vouch for it.
+            // With no Drive copy at all nothing can go (the untracked pass keeps a device file in these modes too).
+            deviceWanted && hasDrive && (!driveGoes || RetentionPolicy.deviceCopyMayGo(rules.target, entry))
+        }
+        return classify(deviceGoes, driveGoes, hasDevice = deviceRow || mirror.device, hasDrive = hasDrive)
     }
 
     /**
