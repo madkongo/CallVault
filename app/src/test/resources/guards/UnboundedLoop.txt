@@ -1,0 +1,20 @@
+# G-2 LOOP_NO_DEADLINE: while (true) / while (flag) with no deadline, cancellation check or timed wait, in server/, services/recording/, services/call/, integrations/adb/.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+integrations/adb/ConnectPortScan.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+integrations/adb/ShellOutputRead.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+server/DiagnosticDumps.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+server/DirectAudioRecorderSession.kt 3 # pre-W0 baseline; the wave that owns this file lowers it
+server/KeptSwitchApproval.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+server/SuccessorHandoff.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+server/VoipCaptureSession.kt 3 # pre-W0 baseline; the wave that owns this file lowers it
+services/call/CallSessionManager.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/AppPauseWatch.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/MicOpHealRunner.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/RecordingForegroundService.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/VoipAnswerHoldLoop.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/WifiJoinApprovalWorker.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/aftercall/AfterCallPolicy.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/handoff/HandoffCallEnd.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/handoff/HandoffEncoder.kt 2 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/handoff/HandoffReceiver.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/handoff/PcmChannelRelay.kt 1 # pre-W0 baseline; the wave that owns this file lowers it

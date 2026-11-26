@@ -1,0 +1,13 @@
+# G-10: a native handle created in a function that neither uses .use {} nor releases it in a finally block.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+data/merge/MergeFormat.kt 1 # openAudio() returns the extractor to its caller, which releases it in its own finally (AudioConcat, AudioSplit, ClipCutter)
+integrations/scrcpy/ScrcpyAudioMuxer.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+server/DirectAudioRecorderSession.kt 3 # pre-W0 baseline; the wave that owns this file lowers it
+server/HostAudioRecord.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+server/StereoEncoder.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+server/VoipCaptureSession.kt 2 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/handoff/HandoffEncoder.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+services/recording/handoff/HandoffReceiver.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+system/interop/MetadataSidecar.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+system/storage/SafHelper.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+system/storage/WaitingRecordings.kt 1 # pre-W0 baseline; the wave that owns this file lowers it

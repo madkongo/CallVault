@@ -1,0 +1,16 @@
+# New CoroutineScope(...) without a named owner (see threading-policy.md).
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+CallVaultApplication.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+integrations/adb/AdbPairingService.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+services/boot/AdbConnectionService.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+services/call/CallSessionManager.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+services/recording/AudioRecordingEngine.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+services/recording/RecordingForegroundService.kt 7 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+services/recording/VoipRecordingCoordinator.kt 7 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+services/recording/VoipToggleEffects.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+system/diagnostics/battery/BatteryUseCollector.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+transcription/cloud/CloudKeySaver.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+ui/common/SetupReportLink.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+ui/screens/AfterCallOverlay.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+ui/viewmodels/SettingsReconcile.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+utils/AppLogger.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md

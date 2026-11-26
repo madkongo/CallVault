@@ -3,7 +3,9 @@ package com.baba.callvault
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
+import com.baba.callvault.guards.GuardKit
+import com.baba.callvault.guards.UnboundedLoopScanner
+import com.baba.callvault.guards.Hit as GuardHit
 
 /**
  * Ratchet for docs/dev-notes/unbounded-waits-policy.md (BabApps #402, fixer-checklist item 3). A wait with no deadline
@@ -119,43 +121,54 @@ class UnboundedWaitGuardTest {
         }
     }
 
-    /**
-     * file (relative to the callvault package) -> allowed count, as of 2026-11-23. Add an entry only with a one-line
-     * reason in docs/dev-notes/unbounded-waits-policy.md.
-     */
-    private val baseline: Map<String, Int> = mapOf(
-        "server/SingleFlight.kt" to 1 // joinTimeoutMs == null waits for the run; no caller passes a deadline yet (C133)
-    )
-
-    private val root: File = listOf(File("src/main/java/com/baba/callvault"), File("app/src/main/java/com/baba/callvault"))
-        .first { it.isDirectory }
-
-    private fun scanAll(): Map<String, List<Hit>> = root.walkTopDown()
-        .filter { it.isFile && it.name.endsWith(".kt") }
-        .associate { it.relativeTo(root).path to UnboundedWaits.scan(it.readText()) }
-        .filterValues { it.isNotEmpty() }
+    private fun scanAll(): Map<String, List<GuardHit>> = GuardKit.mainSources()
+        .associate { (path, src) -> path to UnboundedWaits.scan(src).map { GuardHit(it.line, it.text) } }
 
     @Test
-    fun noNewUnboundedWaits() {
-        val over = scanAll().filter { (file, hits) -> hits.size > (baseline[file] ?: 0) }
-        val message = over.entries.joinToString("\n") { (file, hits) ->
-            "$file: ${hits.size} found, ${baseline[file] ?: 0} allowed\n" + hits.joinToString("\n") {
-                "  line ${it.line} [${it.rule}] ${it.text}\n    -> fix: ${UnboundedWaits.advice(it.rule)}"
-            }
-        }
-        assertTrue(
-            "Wait with no deadline (see docs/dev-notes/unbounded-waits-policy.md). Add a timeout plus cancel/close, or a " +
-                "dedicated executor; do not raise the baseline unless the policy doc names the reason:\n$message",
-            over.isEmpty()
-        )
+    fun noNewUnboundedWaits() = GuardKit.ratchet(
+        "UnboundedWait",
+        "Wait with no deadline (see docs/dev-notes/unbounded-waits-policy.md).",
+        scanAll(),
+        "Add a timeout plus cancel/close, or a dedicated executor: get(timeout) and cancel(true); join(millis) then interrupt; await(timeout); an executor argument.",
+    )
+
+    @Test
+    fun noNewLoopsWithoutADeadline() = GuardKit.ratchet(
+        "UnboundedLoop",
+        "G-2 LOOP_NO_DEADLINE: while (true) / while (flag) with no deadline, cancellation check or timed wait, in server/, services/recording/, services/call/, integrations/adb/.",
+        GuardKit.mainSources().filter { UnboundedLoopScanner.inScope(it.first) }.associate { (p, s) -> p to UnboundedLoopScanner.loops(s) },
+        "Fix: a deadline (elapsedRealtime), ensureActive()/isActive, or close/cancel on timeout. An allow line must name what ends the loop (for example: read() returns -1 when stop() closes the pipe).",
+    )
+
+    @Test
+    fun noNewAwaitWithoutATimeout() = GuardKit.ratchet(
+        "UnboundedCoroutineWait",
+        "G-2 COROUTINE_WAIT_NO_TIMEOUT: Deferred.await() / Job.join() with no enclosing withTimeout*, in server/, services/recording/, services/call/, integrations/adb/.",
+        GuardKit.mainSources().filter { UnboundedLoopScanner.inScope(it.first) }.associate { (p, s) ->
+            p to UnboundedLoopScanner.awaits(s, UnboundedWaits.scan(s).map { it.line }.toSet())
+        },
+        "Fix: wrap it in withTimeout / withTimeoutOrNull and cancel the work on timeout.",
+    )
+
+    @Test
+    fun loopMatcherFlagsAnUnboundedLoopAndAcceptsBoundedOnes() {
+        val bad = "fun a() { while (true) { val n = input.read(b) ; if (n < 0) break } }"
+        val flag = "fun a() { while (running) { step() } }"
+        val ok1 = "fun a() { val end = SystemClock.elapsedRealtime() + 5; while (true) { if (SystemClock.elapsedRealtime() > end) break } }"
+        val ok2 = "suspend fun a() { while (isActive) { step() } }"
+        val ok3 = "fun a() { while (true) { val x = q.poll(5, TimeUnit.SECONDS) ?: break } }"
+        assertEquals(1, UnboundedLoopScanner.loops(bad).size)
+        assertEquals(1, UnboundedLoopScanner.loops(flag).size)
+        assertEquals(0, UnboundedLoopScanner.loops(ok1).size)
+        assertEquals(0, UnboundedLoopScanner.loops(ok2).size)
+        assertEquals(0, UnboundedLoopScanner.loops(ok3).size)
     }
 
     @Test
-    fun baselineIsNotStale() {
-        val found = scanAll()
-        val stale = baseline.filter { (file, n) -> n > (found[file]?.size ?: 0) }
-            .map { (file, n) -> "$file: baseline $n, found ${found[file]?.size ?: 0}" }
-        assertTrue("Lower these baselines to the real count:\n" + stale.joinToString("\n"), stale.isEmpty())
+    fun awaitMatcherAcceptsAnEnclosingTimeout() {
+        assertEquals(1, UnboundedLoopScanner.awaits("suspend fun a(d: Deferred<Int>) { d.await() }", emptySet()).size)
+        assertEquals(1, UnboundedLoopScanner.awaits("suspend fun a(j: Job) { j.join() }", emptySet()).size)
+        assertEquals(0, UnboundedLoopScanner.awaits("suspend fun a(d: Deferred<Int>) { withTimeout(5000) { d.await() } }", emptySet()).size)
     }
 
     // ---- the matcher itself, on synthetic fixtures ----

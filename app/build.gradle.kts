@@ -418,6 +418,24 @@ android {
     }
 }
 
+// Guard baselines (app/src/test/resources/guards/*.txt, BabApps #402). Fixers never lower a count by hand: the wave
+// merger runs `./gradlew tightenGuardBaselines` once after each wave, which re-runs the guard tests in tighten mode and
+// rewrites every count down to the current hit count (a count is never raised, a file with no hits is dropped).
+val tightenGuardsRequested = gradle.startParameter.taskNames.any { it.endsWith("tightenGuardBaselines") }
+tasks.register("tightenGuardBaselines") {
+    group = "verification"
+    description = "Rewrites every guard baseline count down to the current hit count."
+    dependsOn("testDebugUnitTest")
+}
+tasks.withType<Test>().configureEach {
+    val mode = if (tightenGuardsRequested) "tighten" else providers.gradleProperty("guardsMode").orNull
+    if (mode != null) systemProperty("guards.mode", mode)
+    if (tightenGuardsRequested) {
+        filter.includeTestsMatching("*GuardTest")
+        outputs.upToDateWhen { false }
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)

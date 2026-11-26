@@ -1,0 +1,9 @@
+# G-8: an interpolated value in a command string passed to a shell entry point, not wrapped in ShellArg.quote().
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+integrations/adb/AdbSettingsWriter.kt 2 # pre-W0 baseline; the wave that owns this file lowers it
+integrations/adb/ShizukuRestarter.kt 2 # starter path and manager package are read from the installed Shizuku APK via PackageManager, not from another app text; wrap in ShellArg.quote when G04 next edits this file
+integrations/adb/UsbDefaultConfig.kt 1 # svcArg is an enum constant of UsbMode (svc argument), never user or app text
+integrations/scrcpy/ScrcpyLauncher.kt 2 # pre-W0 baseline; the wave that owns this file lowers it
+server/RecorderServerLauncher.kt 1 # pre-W0 baseline; the wave that owns this file lowers it
+server/WirelessDebuggingApproval.kt 1 # an argument array (no shell parsing); the package name is our own BatteryAllowListWrite caller
+services/recording/DaemonKeepAliveService.kt 2 # pre-W0 baseline; the wave that owns this file lowers it

@@ -1,0 +1,6 @@
+# New runBlocking (blocks its thread; see threading-policy.md).
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+CallVaultApplication.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+services/recording/AudioRecordingEngine.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+services/recording/VoipRecordingCoordinator.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
+services/recording/aftercall/AfterCallDecision.kt 1 # existing use at the 2026-11-23 count; owner not yet named in threading-policy.md
