@@ -817,11 +817,20 @@ class A17WriteBlockWiringTest {
     }
 
     @Test
-    fun `a switch-on the user asked for is theirs to keep, WHEN_NEEDED never releases it`() {
+    fun `a switch-on a button asked for (Pair in setup) is consent to manage it, not a wish to keep it on`() {
         recorderUp()
         WirelessDebuggingReading.recordOff(context, nonUser = false)
         assertTrue(AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(context) })
-        assertEquals(UserWdWish.WANTS_ON, WdLedger.of(context).wish)
+        assertEquals("a new user who finishes setup", UserWdWish.NONE, WdLedger.of(context).wish)
+        assertEquals(WdActor.OURS, WdLedger.of(context).onOwner)
+        assertEquals(WirelessDebuggingRelease.SWITCH_OFF, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
+    }
+
+    @Test
+    fun `only an explicit answer or the user's own on is a wish to keep it on, and WHEN_NEEDED never releases that`() {
+        recorderUp()
+        AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(context) }
+        WdLedger.of(context).setWish(UserWdWish.WANTS_ON, "the user answered: turn it on")
         assertEquals(WirelessDebuggingRelease.LEAVE_USERS_SWITCH, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
     }
 
