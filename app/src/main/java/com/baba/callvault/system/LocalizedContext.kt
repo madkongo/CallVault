@@ -33,19 +33,24 @@ object LocalizedContext {
         }.getOrNull()
         // AppCompat only knows the locale it was told about in this process; on Android 13+ ask the system,
         // which is where setApplicationLocales stores it.
+        // An API-availability check, not a behaviour gate: LocaleManager exists from API 33.
         val systemKnows = Build.VERSION.SDK_INT >= 33
-        val fromSystem = if (systemKnows) {
-            runCatching {
-                base.getSystemService(LocaleManager::class.java)?.applicationLocales
-                    ?.takeIf { !it.isEmpty }?.get(0)
-            }.getOrNull()
-        } else null
+        val systemRead = if (systemKnows) readSystem(base) else SystemRead.Unread
+        val fromSystem = (systemRead as? SystemRead.Has)?.locale
         val prefs = runCatching { AppPreferences(base) }.getOrNull()
         // Below Android 13 nothing else remembers the choice in a process that never opened an activity (a
         // boot, a worker, a notification after an update): AppCompat answers only once an activity loaded it
-        // (review C143). Keep the mirror current whenever the real answer is in hand.
-        if (fromCompat != null) prefs?.let { mirror(it, fromCompat) }
+        // (review C143). On 13+ the mirror follows the system's own answer, so a language reset in Android's
+        // settings does not leave a stale tag that a downgrade or a backup restore would replay (O3, BabApps #441).
+        prefs?.let { apply(it, mirrorAction(systemKnows, fromCompat, systemRead)) }
         return resolve(fromCompat, fromSystem, prefs?.getAppLanguageTag(), systemKnows)
+    }
+
+    /** The system's per-app language. A throw or a missing service is [SystemRead.Unread], never "none". */
+    private fun readSystem(base: Context): SystemRead {
+        val locales = runCatching { base.getSystemService(LocaleManager::class.java)?.applicationLocales }.getOrNull()
+            ?: return SystemRead.Unread
+        return if (locales.isEmpty) SystemRead.None else SystemRead.Has(locales.get(0))
     }
 
     /**
@@ -60,9 +65,42 @@ object LocalizedContext {
         return storedTag?.takeIf { it.isNotEmpty() }?.let { Locale.forLanguageTag(it) }
     }
 
-    private fun mirror(prefs: AppPreferences, locale: Locale) {
-        val tag = locale.toLanguageTag()
-        if (prefs.getAppLanguageTag() != tag) prefs.setAppLanguageTag(tag)
+    /** What Android 13+ answered about the per-app language. */
+    sealed interface SystemRead {
+        data object Unread : SystemRead
+        data object None : SystemRead
+        data class Has(val locale: Locale) : SystemRead
+    }
+
+    /** What to do with the mirrored tag in our preferences. */
+    sealed interface MirrorAction {
+        data object Keep : MirrorAction
+        data object Clear : MirrorAction
+        data class Set(val tag: String) : MirrorAction
+    }
+
+    /**
+     * On 13+ only a SUCCESSFUL system read writes: a language is mirrored, "none" removes the key. An unread system
+     * changes nothing (a failed read is not "no language"). Below 13, unchanged: the AppCompat answer is mirrored when
+     * there is one, and nothing is cleared.
+     */
+    internal fun mirrorAction(systemKnowsLocale: Boolean, compat: Locale?, system: SystemRead): MirrorAction =
+        if (systemKnowsLocale) {
+            when (system) {
+                is SystemRead.Has -> MirrorAction.Set(system.locale.toLanguageTag())
+                SystemRead.None -> MirrorAction.Clear
+                SystemRead.Unread -> MirrorAction.Keep
+            }
+        } else {
+            compat?.let { MirrorAction.Set(it.toLanguageTag()) } ?: MirrorAction.Keep
+        }
+
+    private fun apply(prefs: AppPreferences, action: MirrorAction) {
+        when (action) {
+            MirrorAction.Keep -> Unit
+            MirrorAction.Clear -> if (prefs.getAppLanguageTag() != null) prefs.setAppLanguageTag("")
+            is MirrorAction.Set -> if (prefs.getAppLanguageTag() != action.tag) prefs.setAppLanguageTag(action.tag)
+        }
     }
 
     fun of(base: Context): Context {
