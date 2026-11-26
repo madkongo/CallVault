@@ -267,6 +267,20 @@ class EngineVerdictFactsTest {
     }
 
     @Test
+    fun `a decode whose file open blocks ends at the watchdog as not measured, and the late step returns`() {
+        val b = binder()
+        RecorderConnection.onBinderReceived(recorderSaying(b, finishLine(FINALISED, true, true)))
+        val e = engine().also { it.rememberStartBinderForTest(b); it.decodeWatchdogMsForTest = 300L }
+        e.levelDecoderForTest = { Thread.sleep(60_000L); ScrcpyLevelDecode.Outcome(null, false, "never") }
+        e.release()
+        val t0 = System.nanoTime()
+        e.completeLateFinish(waitMs = 1_000L)
+        val ms = (System.nanoTime() - t0) / 1_000_000L
+        assertTrue("bounded: $ms ms", ms < 3_000L)
+        assertEquals(null, e.lateLevels)
+    }
+
+    @Test
     fun `a release that never ran has no finish to report`() {
         assertEquals(FinishState.UNKNOWN, engine().finishState)
     }

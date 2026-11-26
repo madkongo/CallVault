@@ -36,7 +36,11 @@ object ScrcpyLevelDecode {
     /** [levels] null = not measured. [note] is for the always-on line (no names, no message text). */
     data class Outcome(val levels: CaptureLevels?, val cut: Boolean, val note: String)
 
-    const val BOUND_MS = 90_000L
+    /** The whole decode, the file open included, at most (round 5, M4); the engine's watchdog. */
+    const val WATCHDOG_MS = 90_000L
+
+    /** The decode loop's own bound, inside the watchdog so the record (cut) comes back before it. */
+    const val BOUND_MS = WATCHDOG_MS - 5_000L
 
     fun measure(open: () -> PcmSource, boundMs: Long = BOUND_MS, now: () -> Long = { System.nanoTime() / 1_000_000L }): Outcome {
         val deadline = now() + boundMs
@@ -143,6 +147,11 @@ object ScrcpyLevelDecode {
                     if (f.containsKey(MediaFormat.KEY_CHANNEL_COUNT) && f.getInteger(MediaFormat.KEY_CHANNEL_COUNT) != channels) {
                         throw IllegalStateException("decoder changed the channel count")
                     }
+                    // An implicit-SBR AAC stream decodes at another rate than its container says (round 5): the windows would be
+                    // the wrong length, so the record is not measured rather than mis-timed.
+                    if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE) && f.getInteger(MediaFormat.KEY_SAMPLE_RATE) != sampleRate) {
+                        throw IllegalStateException("decoder changed the sample rate")
+                    }
                     continue
                 }
                 if (o < 0) continue
@@ -161,15 +170,20 @@ object ScrcpyLevelDecode {
             throw java.util.concurrent.TimeoutException("the decoder gave nothing for $STEP_MS ms")
         }
 
+        /** Bounded (round 5): a wedged codec's stop/release cannot hold the decode; TIMEOUT MEANING: left to end on its own. */
         override fun close() {
-            runCatching { decoder.stop() }
-            runCatching { decoder.release() }
-            runCatching { extractor.release() }
-            runCatching { owned?.close() }
+            com.baba.callvault.integrations.adb.BoundedCall.run("cv-level-decode-close", CLOSE_BOUND_MS) {
+                runCatching { decoder.stop() }
+                runCatching { decoder.release() }
+                runCatching { extractor.release() }
+                runCatching { owned?.close() }
+                true
+            }
         }
 
         companion object {
             private const val STEP_MS = 5_000L
+            private const val CLOSE_BOUND_MS = 2_000L
             private const val WAIT_US = 10_000L
 
             /** Opens [fd] (owned and closed by the source when [owned] is given). Throws when there is no audio track or no decoder. */

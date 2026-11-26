@@ -563,6 +563,13 @@ class AudioRecordingEngine {
 
     internal fun setStartFinishIdForTest(id: Long?) { startFinishId = id }
 
+    /**
+     * The whole post-call decode, the file open included, runs under one watchdog (round 5, M4): a cloud-backed folder whose
+     * provider blocks the open can no longer hold the late step, the foreground "Saving" notice or lateFinishesPending.
+     * TIMEOUT MEANING: not measured (the call stays Unverified); the hung thread is left to end on its own.
+     */
+    internal var decodeWatchdogMsForTest: Long? = null
+
     /** Test hook: replaces the post-call decode of the file. */
     internal var levelDecoderForTest: (() -> ScrcpyLevelDecode.Outcome)? = null
 
@@ -573,8 +580,12 @@ class AudioRecordingEngine {
     @Volatile private var decodeWanted = false
 
     private fun decodeLevels() {
-        val outcome = runCatching { (levelDecoderForTest ?: ::decodeFile)() }
-            .getOrElse { ScrcpyLevelDecode.Outcome(null, false, "the decode failed (${it.javaClass.simpleName})") }
+        val bound = decodeWatchdogMsForTest ?: ScrcpyLevelDecode.WATCHDOG_MS
+        val outcome = when (val r = com.baba.callvault.integrations.adb.BoundedCall.run("cv-level-decode", bound) { (levelDecoderForTest ?: ::decodeFile)() }) {
+            is com.baba.callvault.integrations.adb.BoundedResult.Done -> r.value
+            is com.baba.callvault.integrations.adb.BoundedResult.Threw -> ScrcpyLevelDecode.Outcome(null, false, "the decode failed (${r.error.javaClass.simpleName})")
+            else -> ScrcpyLevelDecode.Outcome(null, false, "the decode, its file open included, did not end within ${bound / 1000} s")
+        }
         lateLevels = outcome.levels
         appContext?.let {
             CallEndLog.record(it, "fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" +
@@ -588,9 +599,10 @@ class AudioRecordingEngine {
         val staged = stagingFile
         val ctx = appContext
         when {
+            // The local copy first (round 5): a provider-backed uri is the last resort.
             waiting != null && waiting.exists() -> ScrcpyLevelDecode.openFile(waiting)
-            ctx != null && uri != null -> ScrcpyLevelDecode.openUri(ctx, uri)
             staged != null && staged.exists() -> ScrcpyLevelDecode.openFile(staged)
+            ctx != null && uri != null -> ScrcpyLevelDecode.openUri(ctx, uri)
             else -> throw java.io.IOException("no file to decode")
         }
     })
