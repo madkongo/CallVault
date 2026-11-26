@@ -126,7 +126,27 @@ val extractLibphonenumberMetadata = tasks.register<ExtractMetadataTask>("extract
 // Android refuses to install a lower versionCode over a higher one, and uninstalling to get around
 // that would destroy the device's ADB pairing — so a versionCode that goes backwards is not a
 // cosmetic mistake, it strands that device on the old build.
-val ciVersionCode = providers.gradleProperty("versionCode").map { it.toIntOrNull() }.orElse(20610)
+// A -PversionCode that is not a positive integer stops the build: `-PversionCode=2O680` (letter O) used to parse as null
+// and silently build the default 20610 (N2-120).
+val ciVersionCode = providers.gradleProperty("versionCode").map { raw ->
+    raw.toIntOrNull()?.takeIf { it > 0 }
+        ?: throw GradleException("-PversionCode must be a positive integer, got '$raw'")
+}.orElse(20610)
+
+// Any release build must use a versionCode strictly above the highest one ever built for any phone
+// (tools/ci/versioncode-highest-issued.txt, from the BabApps build ledger), or it could not install over that build.
+// Raised in the same commit as every release bump, together with tools/ci/versioncode-last-release.txt.
+val highestIssuedVersionCode: Int? = rootProject.file("tools/ci/versioncode-highest-issued.txt")
+    .takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull()
+val releaseArtifactTask = Regex("""(?i)(^|:)(assemble|bundle|package)\w*release\w*$""")
+if (gradle.startParameter.taskNames.any { releaseArtifactTask.containsMatchIn(it) } &&
+    highestIssuedVersionCode != null && ciVersionCode.get() <= highestIssuedVersionCode
+) {
+    throw GradleException(
+        "A release build needs a versionCode above the highest ever built ($highestIssuedVersionCode, " +
+            "tools/ci/versioncode-highest-issued.txt), got ${ciVersionCode.get()}. Bump the default or pass -PversionCode."
+    )
+}
 val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.1")
 val ciBuildNumber = providers.gradleProperty("ciBuildNumber").orElse("Local")
 
