@@ -84,4 +84,48 @@ class OneVerdictGuardTest {
         val manager = text("com/baba/callvault/services/call/CallSessionManager.kt")
         assertTrue("the answer wait sets the flag from the state it started on", manager.contains("AnswerWait.startedAtAnswer("))
     }
+
+    // ---- round 2 ----
+
+    private val service get() = text("com/baba/callvault/services/recording/RecordingForegroundService.kt")
+
+    @Test
+    fun `the verdict is judged once per call and handed down, not recomputed by each step`() {
+        assertEquals("one judge call in the service", 1, Regex("""CallVerdict\.judge\(""").findAll(service).count())
+        assertFalse("reportCarrierLevels asks for no verdict of its own", Regex("""\.verdict\(""").containsMatchIn(service))
+    }
+
+    @Test
+    fun `the old whole-call silence report lines are gone, so two verdicts cannot disagree`() {
+        assertFalse(service.contains("silence_check"))
+        assertFalse(service.contains("part silent not judged"))
+    }
+
+    @Test
+    fun `the after-call steps never fall back to a live field a new call may have reset`() {
+        assertFalse(service.contains("?: captureStartedWallMs"))
+    }
+
+    @Test
+    fun `the missed-call warnings are armed by any recorded call, not only a verified one`() {
+        assertFalse(text("com/baba/callvault/services/recording/VoipRecordingCoordinator.kt").contains("read().lastVerifiedAt > 0L"))
+        assertFalse(text("com/baba/callvault/data/health/SetupPrerequisites.kt").contains("read().lastVerifiedAt <= 0L"))
+    }
+
+    @Test
+    fun `a stub is deleted only on a byte count the engine measured, never on a provider's reported length`() {
+        assertTrue(service.contains("trustedSize"))
+    }
+
+    @Test
+    fun `the call-log lookup cannot skip the after-call steps by throwing`() {
+        assertTrue(service.contains("readConnectionFromCallLog") && service.contains("runCatching { readConnectionFromCallLog"))
+    }
+
+    @Test
+    fun `the app-call coordinator no longer hardcodes the finish, the connection or the missing record`() {
+        val voip = text("com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")
+        assertFalse(voip.contains("connection = Connection.Yes(0L), voip = VoipFacts"))
+        assertTrue(voip.contains("AppCallVerdict."))
+    }
 }

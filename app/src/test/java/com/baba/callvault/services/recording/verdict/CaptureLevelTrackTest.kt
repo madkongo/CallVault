@@ -21,15 +21,63 @@ class CaptureLevelTrackTest {
         CaptureLevelTrack.Builder(channels).also { b -> windows.forEach(b::add) }.build()
 
     @Test
-    fun `each window is classed per channel as zero, dither or sound`() {
-        val t = build(2, listOf(intArrayOf(0, 0), intArrayOf(1, 100), intArrayOf(101, 32_767)))
+    fun `zero runs are exact, and a non-zero run is sound when any window in it was sound, else dither`() {
+        val t = build(2, listOf(intArrayOf(0, 0), intArrayOf(1, 5_000), intArrayOf(100, 1)))
         assertEquals(LevelClass.ZERO, t.classAt(0, 0))
         assertEquals(LevelClass.ZERO, t.classAt(1, 0))
         assertEquals(LevelClass.DITHER, t.classAt(0, 1))
-        assertEquals(LevelClass.DITHER, t.classAt(1, 1))
-        assertEquals(LevelClass.SOUND, t.classAt(0, 2))
+        assertEquals(LevelClass.DITHER, t.classAt(0, 2))
+        assertEquals(LevelClass.SOUND, t.classAt(1, 1))
         assertEquals(LevelClass.SOUND, t.classAt(1, 2))
         assertNull(t.classAt(0, 3))
+        assertEquals(1, t.runsIn(0, 1, 3).size)
+    }
+
+    @Test
+    fun `speech does not churn the record, a sound-dither-sound alternation is one run`() {
+        val t = build(1, List(1_000) { intArrayOf(if (it % 2 == 0) 3_000 else 40) })
+        assertEquals("levels2: ch=1 w=100 n=1000 c0=S1000", t.line())
+    }
+
+    @Test
+    fun `the encoded size of a simulated 2 h speech call is far under the cap`() {
+        val rnd = java.util.Random(432)
+        val windows = 2 * 3_600 * 10
+        val b = CaptureLevelTrack.Builder(2)
+        // Each channel: talk bursts of 0.5-6 s separated by exact-zero pauses of 0.3-3 s, speech peaks churning above and below dither.
+        val talkLeft = IntArray(2); val zeroLeft = IntArray(2)
+        repeat(windows) {
+            val peaks = IntArray(2)
+            for (c in 0..1) {
+                if (talkLeft[c] == 0 && zeroLeft[c] == 0) { talkLeft[c] = 5 + rnd.nextInt(55); zeroLeft[c] = 3 + rnd.nextInt(27) }
+                if (talkLeft[c] > 0) { talkLeft[c]--; peaks[c] = if (rnd.nextInt(3) == 0) 20 else 2_000 } else { zeroLeft[c]--; peaks[c] = 0 }
+            }
+            b.add(peaks)
+        }
+        val track = b.build()
+        val size = track.line().length
+        println("SIM_2H_SPEECH_ENCODED_CHARS=$size runs-truncated=${track.truncated}")
+        assertFalse(track.truncated)
+        assertTrue("2 h speech call encoded to $size chars", size < 32 * 1024)
+    }
+
+    @Test
+    fun `the builder stops adding runs once the cap is exceeded and says the record is cut`() {
+        val b = CaptureLevelTrack.Builder(2)
+        repeat(200_000) { b.add(if (it % 2 == 0) intArrayOf(0, 2_000) else intArrayOf(2_000, 0)) }
+        val t = b.build()
+        assertTrue(t.truncated)
+        assertTrue("windows ${t.windows}", t.windows < 200_000)
+        assertTrue(t.line().length <= CaptureLevelTrack.MAX_LINE_CHARS)
+    }
+
+    @Test
+    fun `capping a huge record is one pass over the runs, not a re-encode per probe`() {
+        val windows = List(20_000) { intArrayOf(if (it % 2 == 0) 0 else 2_000, if (it % 2 == 0) 2_000 else 0) }
+        val t = build(2, windows)
+        CaptureLevelTrack.encodeCountForTest = 0
+        t.cappedTo(10_000)
+        assertTrue("encodes: ${CaptureLevelTrack.encodeCountForTest}", CaptureLevelTrack.encodeCountForTest <= 2)
     }
 
     @Test
@@ -51,15 +99,15 @@ class CaptureLevelTrackTest {
     }
 
     @Test
-    fun `a line past the 64 KB cap is cut at a window boundary and says so`() {
+    fun `a line past the cap is cut at a window boundary and says so`() {
         // Alternating classes make the worst case: a run per window.
-        val windows = List(30_000) { intArrayOf(if (it % 2 == 0) 0 else 2_000, if (it % 2 == 0) 2_000 else 0) }
+        val windows = List(4_000) { intArrayOf(if (it % 2 == 0) 0 else 2_000, if (it % 2 == 0) 2_000 else 0) }
         val t = build(2, windows)
-        assertTrue(t.line().length > CaptureLevelTrack.MAX_LINE_CHARS)
-        val cut = t.cappedTo(CaptureLevelTrack.MAX_LINE_CHARS)
+        assertTrue(t.line().length > 10_000)
+        val cut = t.cappedTo(10_000)
         assertTrue(cut.truncated)
-        assertTrue(cut.windows in 1 until 30_000)
-        assertTrue(cut.line().length <= CaptureLevelTrack.MAX_LINE_CHARS)
+        assertTrue(cut.windows in 1 until 4_000)
+        assertTrue(cut.line().length <= 10_000)
         assertTrue(cut.line().endsWith("trunc=1"))
         val parsed = CaptureLevelTrack.parse(cut.line())
         assertTrue(parsed!!.truncated)

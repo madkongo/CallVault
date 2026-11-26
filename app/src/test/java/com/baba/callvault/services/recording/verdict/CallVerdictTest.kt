@@ -48,10 +48,13 @@ class CallVerdictTest {
         daemonLost: Boolean = false,
         voip: VoipFacts? = null,
         noSound: FailureReason = FailureReason.NO_SOUND,
+        legacyLoudest: Int = -1,
+        legacyMillis: Long = 0L,
     ) = CallFacts(
         path = path, finish = finish, sizeBytes = size, daemonLost = daemonLost, track = track, connection = connection,
         muteSpans = mute, holdSpans = hold, holdUnknownSpans = holdUnknown, holdKnownNotHeldAtMs = notHeldAt,
         zeroRunSupported = zeroRunSupported, micBlockedAtMs = micBlockedAt, readFaultMs = readFaultMs, voip = voip, noSoundReason = noSound,
+        legacyLoudest = legacyLoudest, legacyMillis = legacyMillis,
     )
 
     private fun judge(f: CallFacts) = CallVerdict.judge(f)
@@ -113,9 +116,9 @@ class CallVerdictTest {
     }
 
     @Test
-    fun `an unreadable connection with no sound heard is unverified, with sound it is verified`() {
+    fun `an unreadable connection is unverified whether or not sound was heard`() {
         assertEquals(unverified(UnverifiedReason.CONNECTION_UNKNOWN), judge(facts(track(2, seg(30.0, 0, 0)), connection = Connection.Unknown)))
-        assertEquals(CallOutcome.Verified, judge(facts(healthy, connection = Connection.Unknown)))
+        assertEquals(unverified(UnverifiedReason.CONNECTION_UNKNOWN), judge(facts(healthy, connection = Connection.Unknown)))
     }
 
     // ---- rule 5: Microphone access ----
@@ -251,8 +254,26 @@ class CallVerdictTest {
     }
 
     @Test
-    fun `path 16, a mute span inside the tail keeps the call verified`() {
-        assertEquals(CallOutcome.Verified, judge(facts(lostTail, mute = listOf(Span(70_000L, 90_000L)), notHeldAt = 50_000L)))
+    fun `path 16, a 20 s mute inside a 60 s dead tail does not excuse it`() {
+        assertEquals(failed(FailureReason.PART_SILENT), judge(facts(lostTail, mute = listOf(Span(70_000L, 90_000L)), notHeldAt = 100_000L)))
+    }
+
+    @Test
+    fun `path 16, a mute that covers the whole tail excuses it`() {
+        assertEquals(CallOutcome.Verified, judge(facts(lostTail, mute = listOf(Span(60_000L, 120_000L)), notHeldAt = 50_000L)))
+    }
+
+    @Test
+    fun `a hold that covers most of the tail and a mute that covers the rest together excuse it`() {
+        assertEquals(
+            CallOutcome.Verified,
+            judge(facts(lostTail, hold = listOf(Span(60_000L, 95_000L)), mute = listOf(Span(90_000L, 120_000L)), notHeldAt = 50_000L)),
+        )
+    }
+
+    @Test
+    fun `a hold span that only touches the tail does not excuse it`() {
+        assertEquals(failed(FailureReason.PART_SILENT), judge(facts(lostTail, hold = listOf(Span(100_000L, 101_000L)), notHeldAt = 119_000L)))
     }
 
     @Test
@@ -277,7 +298,8 @@ class CallVerdictTest {
     @Test
     fun `an app call whose far side was not heard is one-sided and one that was heard is verified`() {
         assertEquals(failed(FailureReason.ONE_SIDED), judge(facts(null, path = CapturePath.VOIP, voip = VoipFacts(farHeard = false))))
-        assertEquals(CallOutcome.Verified, judge(facts(null, path = CapturePath.VOIP, voip = VoipFacts(farHeard = true))))
+        // No record from the app-call capture: heard or not, nothing proves the near side, so never Verified (BabApps #432, round 2).
+        assertEquals(unverified(UnverifiedReason.NOT_MEASURED), judge(facts(null, path = CapturePath.VOIP, voip = VoipFacts(farHeard = true))))
     }
 
     // ---- rule 11: never Verified without proof ----
@@ -300,7 +322,7 @@ class CallVerdictTest {
         repeat(300) { b.add(if (it % 2 == 0) intArrayOf(loud, loud) else intArrayOf(loud, 0)) }
         val cut = b.build().cappedTo(400)
         assertEquals(true, cut.truncated)
-        assertEquals(unverified(UnverifiedReason.NOT_MEASURED), judge(facts(cut)))
+        assertEquals(unverified(UnverifiedReason.TRUNCATED), judge(facts(cut)))
     }
 
     @Test
@@ -327,5 +349,96 @@ class CallVerdictTest {
         assert("sides=not measurable" in line) { line }
         assert("verdict=VERIFIED" in line) { line }
         assert("muted, by the user or another app" in line) { line }
+    }
+
+    // ---- round 2: rules 7, 8 and 9 need a connection that is known ----
+
+    @Test
+    fun `an unknown connection with near sound and a zero far side for 30 s is not a lost side`() {
+        assertEquals(unverified(UnverifiedReason.CONNECTION_UNKNOWN), judge(facts(track(2, seg(30.0, loud, 0)), connection = Connection.Unknown)))
+    }
+
+    @Test
+    fun `an unknown connection with ringback on one channel and zeros on the other is not a lost side`() {
+        assertEquals(unverified(UnverifiedReason.CONNECTION_UNKNOWN), judge(facts(track(2, seg(30.0, 0, loud)), connection = Connection.Unknown)))
+    }
+
+    @Test
+    fun `an unknown connection never gets the read-fault or silent-tail failures either`() {
+        assertEquals(unverified(UnverifiedReason.CONNECTION_UNKNOWN), judge(facts(healthy, connection = Connection.Unknown, readFaultMs = 30_000L)))
+        assertEquals(unverified(UnverifiedReason.CONNECTION_UNKNOWN), judge(facts(lostTail, connection = Connection.Unknown, notHeldAt = 100_000L)))
+    }
+
+    @Test
+    fun `the toggle still names its cause when the connection is unknown`() {
+        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(track(2, seg(30.0, 0, loud)), connection = Connection.Unknown, micBlockedAt = listOf(1_000L))))
+    }
+
+    // ---- round 2: a cut record is never judged on its missing part ----
+
+    @Test
+    fun `a cut record is unverified as truncated and is not called silent, lost-sided or a dead tail`() {
+        val zeros = CaptureLevelTrack.Builder(2).also { bb -> repeat(400) { bb.add(intArrayOf(0, 0)) } }.build().markedTruncated()
+        assertEquals(unverified(UnverifiedReason.TRUNCATED), judge(facts(zeros)))
+        val oneSide = CaptureLevelTrack.Builder(2).also { bb -> repeat(400) { bb.add(intArrayOf(0, loud)) } }.build().markedTruncated()
+        assertEquals(unverified(UnverifiedReason.TRUNCATED), judge(facts(oneSide)))
+    }
+
+    // ---- round 2: the older peak line still names a call that was silent end to end ----
+
+    @Test
+    fun `no record but a legacy peak that shows silence is still a no-sound call`() {
+        assertEquals(failed(FailureReason.NO_SOUND), judge(facts(null, legacyLoudest = 0, legacyMillis = 30_000L)))
+        assertEquals(failed(FailureReason.NO_SOUND), judge(facts(null, legacyLoudest = 100, legacyMillis = 30_000L)))
+    }
+
+    @Test
+    fun `no record and a legacy peak that heard sound, or a call too short to judge, is not measured`() {
+        assertEquals(unverified(UnverifiedReason.NOT_MEASURED), judge(facts(null, legacyLoudest = 3_000, legacyMillis = 30_000L)))
+        assertEquals(unverified(UnverifiedReason.NOT_MEASURED), judge(facts(null, legacyLoudest = 0, legacyMillis = 3_000L)))
+        assertEquals(unverified(UnverifiedReason.NOT_MEASURED), judge(facts(null, legacyLoudest = 0, legacyMillis = 30_000L, connection = Connection.Unknown)))
+    }
+
+    // ---- round 2: app calls ----
+
+    @Test
+    fun `an app call with Microphone access off and the far side heard is named, on its near side`() {
+        val t = track(2, seg(10.0, loud, loud), seg(30.0, 0, loud))
+        assertEquals(
+            failed(FailureReason.PART_SILENT_MIC_OFF),
+            judge(facts(t, path = CapturePath.VOIP, voip = VoipFacts(farHeard = true), micBlockedAt = listOf(40_000L))),
+        )
+    }
+
+    @Test
+    fun `an app call whose near side is zero for the whole call is left to the far-side check and its own wording`() {
+        val t = track(2, seg(30.0, 0, loud))
+        assertEquals(CallOutcome.Verified, judge(facts(t, path = CapturePath.VOIP, voip = VoipFacts(farHeard = true))))
+        assertEquals(failed(FailureReason.ONE_SIDED), judge(facts(track(2, seg(30.0, loud, 0)), path = CapturePath.VOIP, voip = VoipFacts(farHeard = false))))
+    }
+
+    // ---- round 2: the evidence line carries what a report needs ----
+
+    @Test
+    fun `the evidence line names the dead channel, the tail, its coverage, the offset source and the mic reads`() {
+        val f = facts(track(2, seg(30.0, 0, loud)), mute = listOf(Span(0L, 10_000L))).copy(micReads = 3, offsetSource = "call-log")
+        val line = CallVerdict.evidence(f, judge(f))
+        for (key in listOf("dead_ch=0", "zero_from_first_window=true", "tail_ms=0", "tail_covered_ms=", "offset_source=call-log", "mic_reads=3")) {
+            assert(key in line) { "$key missing from: $line" }
+        }
+    }
+
+    @Test
+    fun `judging the largest record the cap allows is O(runs) and tiny, fit for the main thread`() {
+        val b = CaptureLevelTrack.Builder(2)
+        repeat(60_000) { b.add(if (it % 2 == 0) intArrayOf(0, loud) else intArrayOf(loud, 0)) }
+        val big = b.build()
+        val f = facts(big)
+        judge(f) // warm
+        val t0 = System.nanoTime()
+        repeat(20) { judge(f) }
+        val perCallMs = (System.nanoTime() - t0) / 20 / 1_000_000
+        println("JUDGE_WORST_CASE_MS=$perCallMs windows=${big.windows}")
+        assert(perCallMs < 50) { "judge took $perCallMs ms" }
     }
 }

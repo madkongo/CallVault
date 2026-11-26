@@ -37,26 +37,46 @@ object CallConnection {
         else -> null
     }
 
+    /** What a call-log lookup saw: for the always-on log, which never holds the number. */
+    data class CallLogRead(val connection: Connection, val rowsSeen: Int, val matched: Int, val durationSeconds: Long)
+
     /**
      * The call-log row of the outgoing call that began recording at [startedAtWallMs] (epoch ms): a duration of 0 is a call that
      * never connected, a duration puts the answer at (captured length - duration), judged from 2 s after that. A log that cannot
      * be read, holds no row for this call, or a start that is not known is unknown, never "not connected".
+     *
+     * With the number known on both sides the closest matching row decides. With either number missing every row near the start
+     * matches (a wildcard), so ONLY exactly one candidate may decide; two are unknown, and "never connected" is never said of a guess.
      */
-    fun fromCallLog(rows: List<PhoneCall>?, startedAtWallMs: Long, capturedMs: Long, number: String?): Connection {
-        if (rows == null || startedAtWallMs <= 0L) return Connection.Unknown
-        val row = rows
-            .filter { it.kind == CallKind.OUTGOING && kotlin.math.abs(it.startedAt - startedAtWallMs) <= MATCH_WINDOW_MS && sameNumber(it.number, number) }
-            .minByOrNull { kotlin.math.abs(it.startedAt - startedAtWallMs) }
-            ?: return Connection.Unknown
-        if (row.durationSeconds <= 0L) return Connection.No
-        val offset = (capturedMs - row.durationSeconds * 1_000L).coerceAtLeast(0L) + ANSWER_SLACK_MS
-        return Connection.Yes(offset.coerceAtMost(capturedMs.coerceAtLeast(0L)))
+    fun fromCallLogDetailed(rows: List<PhoneCall>?, startedAtWallMs: Long, capturedMs: Long, number: String?): CallLogRead {
+        val seen = rows?.size ?: 0
+        if (rows == null || startedAtWallMs <= 0L) return CallLogRead(Connection.Unknown, seen, 0, -1L)
+        val near = rows.filter { it.kind == CallKind.OUTGOING && kotlin.math.abs(it.startedAt - startedAtWallMs) <= MATCH_WINDOW_MS }
+        val wildcard = digits(number).isEmpty() || near.any { digits(it.number).isEmpty() }
+        val candidates = near.filter { sameNumber(it.number, number) }
+        val row = when {
+            candidates.isEmpty() -> null
+            wildcard && candidates.size != 1 -> null
+            else -> candidates.minByOrNull { kotlin.math.abs(it.startedAt - startedAtWallMs) }
+        } ?: return CallLogRead(Connection.Unknown, seen, candidates.size, -1L)
+        val connection = if (row.durationSeconds <= 0L) {
+            Connection.No
+        } else {
+            val offset = (capturedMs - row.durationSeconds * 1_000L).coerceAtLeast(0L) + ANSWER_SLACK_MS
+            Connection.Yes(offset.coerceAtMost(capturedMs.coerceAtLeast(0L)))
+        }
+        return CallLogRead(connection, seen, candidates.size, row.durationSeconds)
     }
+
+    fun fromCallLog(rows: List<PhoneCall>?, startedAtWallMs: Long, capturedMs: Long, number: String?): Connection =
+        fromCallLogDetailed(rows, startedAtWallMs, capturedMs, number).connection
+
+    private fun digits(n: String?): String = n?.filter { it.isDigit() }.orEmpty()
 
     /** Equal when either number is missing (nothing to compare) or the last nine digits agree. */
     private fun sameNumber(a: String?, b: String?): Boolean {
-        val x = a?.filter { it.isDigit() }.orEmpty()
-        val y = b?.filter { it.isDigit() }.orEmpty()
+        val x = digits(a)
+        val y = digits(b)
         if (x.isEmpty() || y.isEmpty()) return true
         return x.takeLast(NUMBER_TAIL_DIGITS) == y.takeLast(NUMBER_TAIL_DIGITS)
     }

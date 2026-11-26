@@ -36,12 +36,14 @@ import com.baba.callvault.services.recording.verdict.Connection
 import com.baba.callvault.services.recording.verdict.FinishState
 import com.baba.callvault.services.recording.verdict.VerdictNotice
 import com.baba.callvault.data.health.CapturedCaptureLevels
+import com.baba.callvault.data.health.DeadChannelTally
 import com.baba.callvault.data.health.SetupFingerprint
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.data.health.record
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.server.CaptureLevels
 import com.baba.callvault.server.CaptureSilence
+import com.baba.callvault.server.LiveCaptureZeroRun
 import com.baba.callvault.system.health.MicPrivacy
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.R
@@ -120,6 +122,9 @@ class RecordingForegroundService : Service() {
         /** How long the call log is waited for, at most, to tell whether an outgoing call connected (BabApps #432). */
         private const val CALL_LOG_CONNECTION_BOUND_MS = 2_000L
         private const val CALL_LOG_RETRY_MS = 400L
+
+        /** The two live zero runs are read once per tick: a second ask within this reuses the answer. */
+        private const val RUNS_REUSE_MS = 500L
         private const val CALL_LOG_LOOKBACK_MS = 60_000L
 
         private const val TAG = "CV:RecordingForegroundService"
@@ -803,10 +808,18 @@ class RecordingForegroundService : Service() {
         fun publish(change: (CallEvidence) -> CallEvidence) { callEvidence.updateAndGet { if (it.serial == serial) change(it) else it } }
         val audio = applicationContext.getSystemService(android.media.AudioManager::class.java)
         var lastCallStateLine: String? = null
+        // The two live zero runs come in ONE binder transaction, and a second ask within the same tick reuses it.
+        var runsAt = 0L
+        var runsCache = LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE
+        fun runs(): Pair<Long, Long> {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - runsAt > RUNS_REUSE_MS) { runsCache = LiveZeroRunSource.readBoth(); runsAt = now }
+            return runsCache
+        }
         // Microphone access is read at the start, six seconds in, and whenever a capture channel goes to exact zeros for two
         // seconds (BabApps #432): every BLOCKED reading is kept with its time, so a mid-call switch-off is not missed.
         val sampler = CallGuardSampler(
-            readZeroRunMs = LiveZeroRunSource::read,
+            readZeroRunMs = { runs().first },
             isMuted = { audio?.isMicrophoneMute == true },
             readHold = {
                 // The raw call-state text, once and again whenever it changes: the next device run then holds the real format.
@@ -819,13 +832,17 @@ class RecordingForegroundService : Service() {
                 }
             },
             nowMs = android.os.SystemClock::elapsedRealtime,
-            readAnyZeroRunMs = LiveZeroRunSource::readAny,
-            readMicBlocked = { MicPrivacy.readNow(applicationContext, "a capture channel went to zeros") == MicPrivacy.State.BLOCKED },
+            readAnyZeroRunMs = { runs().second },
+            readMicBlocked = { MicPrivacy.readNow(applicationContext, "a capture channel went to zeros")?.let { it == MicPrivacy.State.BLOCKED } },
         )
         fun readMic(why: String) {
-            if (MicPrivacy.readNow(applicationContext, why) == MicPrivacy.State.BLOCKED) {
+            val state = MicPrivacy.readNow(applicationContext, why) ?: return
+            if (state == MicPrivacy.State.BLOCKED) {
                 sampler.noteMicBlocked(android.os.SystemClock.elapsedRealtime())
                 publish { it.copy(micBlocked = true, guard = sampler.seen) }
+            } else {
+                sampler.noteMicAllowed()
+                publish { it.copy(guard = sampler.seen) }
             }
         }
         readMic("call start")
@@ -1112,7 +1129,12 @@ class RecordingForegroundService : Service() {
             capturedMs = android.os.SystemClock.elapsedRealtime() - captureStartedAt,
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
-            readFaultMs = activeSession.lastReadFaultMs)
+            readFaultMs = activeSession.lastReadFaultMs,
+            offsetSource = when {
+                connectionAtStart == null -> "call-log-pending"
+                startedAtAnswerThisCall -> "answer-wait"
+                else -> "start"
+            })
         val connectionNeedsCallLog = connectionAtStart == null
         val startedAtMsForLog = captureStartedWallMs.takeIf { it > 0L }
         startedAtAnswerThisCall = false
@@ -1126,7 +1148,11 @@ class RecordingForegroundService : Service() {
             // the call-log row: both read here, off the main thread, and only now that the call is over.
             val mix = mix.resolvedAfterRelease(
                 finish = activeSession.finishState.takeIf { activeSession.lateOutcome != AudioRecordingEngine.LateOutcome.NONE } ?: mix.finish,
-                connection = if (connectionNeedsCallLog) readConnectionFromCallLog(mix, startedAtMsForLog, originalMetadata?.getBestNumber()) else null,
+                connection = if (connectionNeedsCallLog) {
+                    runCatching { readConnectionFromCallLog(mix, startedAtMsForLog, originalMetadata?.getBestNumber()) }
+                        .onFailure { CallEndLog.record(applicationContext, "call-log lookup failed: ${CallEndLog.describe(it)}; the connection is unknown") }
+                        .getOrDefault(Connection.Unknown)
+                } else null,
             )
             when (activeSession.lateOutcome) {
                 AudioRecordingEngine.LateOutcome.FAILED_RAW_KEPT -> {
@@ -1156,7 +1182,7 @@ class RecordingForegroundService : Service() {
             if (activeSession.waitingEmpty) {
                 AppLogger.e(TAG, "The waiting recording is empty (0 bytes) — capture never ran. Notifying instead of keeping it.")
                 notifyEmptyCapture(mix.lost(daemonLossNotified))
-                recordHealth(0L, "the waiting recording", mix, mix.callAtMs ?: captureStartedWallMs.takeIf { it > 0L })
+                recordHealth(0L, "the waiting recording", mix, mix.callAtMs)
             } else if (finished == null) {
                 reportNoFile(activeSession, mix)
             }
@@ -1452,6 +1478,10 @@ class RecordingForegroundService : Service() {
         // Google Drive reports length 0 right after the write (async upload), which would otherwise make
         // a genuine recording look empty. Fall back to the document length for direct-to-SAF (local) files.
         val sizeBytes = knownByteCount ?: doc.length()
+        // Only the engine's own measured count may delete a file: a provider's reported length can read short while it uploads.
+        val trustedSize = knownByteCount != null
+        // Judged ONCE for this recording; the notice, the stub check and the health card all read this one answer.
+        val judged = mix.judged(sizeBytes, daemonLossNotified)
         val lastModified = doc.lastModified()
         // An empty file means capture never actually ran (typically: the daemon died right after
         // startRecording was dispatched — seen when Developer options is off and Wireless debugging
@@ -1463,11 +1493,11 @@ class RecordingForegroundService : Service() {
             // notification ID — don't overwrite it (and double-vibrate) with the empty-file variant.
             notifyEmptyCapture(mix.lost(daemonLossNotified))
             SafHelper.deleteDocument(doc, "the empty recording '$name'")
-            recordHealth(sizeBytes, name, mix, mix.callAtMs ?: captureStartedWallMs.takeIf { it > 0L })
+            recordHealth(sizeBytes, name, mix, mix.callAtMs, judged)
             return
         }
         // A header-only stub of a call that never connected holds no audio and no failure (BabApps #334): no notice, nothing kept.
-        if (discardNotConnectedStub(sizeBytes, name, mix)) {
+        if (discardNotConnectedStub(name, judged, trustedSize)) {
             SafHelper.deleteDocument(doc, "the stub of a call that never connected '$name'")
             return
         }
@@ -1505,7 +1535,7 @@ class RecordingForegroundService : Service() {
         // before either starts, so no sweep can copy it in between. Not held — kept as in Keep mode — when
         // the question could not be shown or the hold could not be stored; see AfterCallDecision.tryHold.
         val isHeld = AfterCallDecision.tryHold(applicationContext, name, uri, mimeType, isVoip = false)
-        reportMixOutcome(name, mix, sizeBytes)
+        reportMixOutcome(name, mix, judged)
 
         // Record this finished recording in CallVault's own catalog (the Home list's source of truth).
         // The file is on the device now, so this is the local copy; the copy/sweep workers later stamp
@@ -1568,7 +1598,7 @@ class RecordingForegroundService : Service() {
                 if (isHeld) AfterCallDecision.ask(applicationContext, name)
             }
         }
-        recordHealth(sizeBytes, name, mix, mix.callAtMs ?: captureStartedWallMs.takeIf { it > 0L })
+        recordHealth(sizeBytes, name, mix, mix.callAtMs, judged)
         if (!isHeld) StorageRouter.route(applicationContext, uri, name, mimeType)
     }
 
@@ -1587,7 +1617,7 @@ class RecordingForegroundService : Service() {
                 "-> notify=${plan.notify} health=${plan.recordHealth}",
         )
         if (plan.notify) notifyEmptyCapture(mix.lost(daemonLossNotified))
-        if (plan.recordHealth) recordHealth(0L, "the empty capture", mix, mix.callAtMs ?: captureStartedWallMs.takeIf { it > 0L })
+        if (plan.recordHealth) recordHealth(0L, "the empty capture", mix, mix.callAtMs)
     }
 
     /**
@@ -1640,8 +1670,8 @@ class RecordingForegroundService : Service() {
     }
 
     /** Both sides or a failure, never a quiet near-only success (#45), for a Wi-Fi call recorded as an app call. */
-    private fun reportMixOutcome(name: String, mix: MixResult, sizeBytes: Long) {
-        reportCarrierLevels(name, mix, sizeBytes)
+    private fun reportMixOutcome(name: String, mix: MixResult, judged: JudgedCall) {
+        reportCarrierLevels(name, mix, judged)
         // The file is kept, as an app call that came out one-sided is, and the health card records it as one-sided.
         if (mix.appCallMix && mix.farHeard == false) {
             AppLogger.e(WifiCallRoute.TAG, "Wi-Fi call '$name': the other side was not heard — only the user's side is on it")
@@ -1658,43 +1688,39 @@ class RecordingForegroundService : Service() {
      * levels (so "why was my call flagged / not flagged" can be answered from a report), and a silent call is said so,
      * never stored as a success. The file is kept: the user may still want to look at it.
      */
-    private fun reportCarrierLevels(name: String, mix: MixResult, sizeBytes: Long) {
+    private fun reportCarrierLevels(name: String, mix: MixResult, judged: JudgedCall) {
         if (mix.appCallMix) return
         val levels = mix.levels
         if (levels == null) {
             CallEndLog.record(applicationContext, "carrier capture levels: not measured for ${CallEndLog.safeName(name)} (a capture path that does not measure, or an older recorder)")
             return
         }
-        val verdict = mix.silence
+        // The data the verdict read, not a second verdict: the verdict line says what it made of it.
         CallEndLog.record(
             applicationContext,
             "carrier capture levels for ${CallEndLog.safeName(name)}: ${levels.line().removePrefix(CaptureLevels.PREFIX).trim()} " +
-                "silence_peak=${CaptureSilence.SILENCE_PEAK} judged_from_ms=${CaptureSilence.MIN_JUDGED_MILLIS} " +
-                "part_silent_from_ms=${CaptureSilence.PART_SILENT_MILLIS} connected=${mix.callConnected} " +
-                "route=${mix.route} mic_access=${if (mix.micBlocked) "OFF in quick settings" else "not off"} silence_check=$verdict" +
-                (if (verdict == CaptureSilence.Verdict.NOTHING_HEARD) {
-                    " cause=${mix.noSoundCause} other_recorders=${mix.otherRecorders?.joinToString(",", "[", "]") ?: "not read"} " +
+                "route=${mix.route} connected=${mix.callConnected} mic_access=${if (mix.micBlocked) "OFF in quick settings" else "not off"}" +
+                (if (judged.outcome is CallOutcome.Failed && (judged.outcome as CallOutcome.Failed).reason in noSoundReasons) {
+                    " other_recorders=${mix.otherRecorders?.joinToString(",", "[", "]") ?: "not read"} " +
                         BootCallMarker.line(mix.firstCallSinceBoot, mix.uptimeAtStartMs)
-                } else "") +
-                (if (verdict == CaptureSilence.Verdict.PART_SILENT) " (the call went to exact zeros for its last ${levels.trailingZeroMs} ms and never came back; no mute or hold seen in that stretch)" else ""),
+                } else ""),
         )
-        if (mix.partSilentNotJudged) {
-            CallEndLog.record(applicationContext, "part silent not judged: hold state unknown (the call ended in ${levels.trailingZeroMs} ms of exact zeros, ${if (mix.guard.zeroRunUnsupported) "the recorder cannot report the zero run" else "no successful hold read covered it"})")
-        }
         if (mix.lost(daemonLossNotified)) return
         // The notice is the verdict's, the same one the Home card is built from (BabApps #432).
-        VerdictNotice.noticeRes(mix.verdict(sizeBytes))?.let { notificationHelper.showErrorNotification(getString(it)) }
+        VerdictNotice.noticeRes(judged.outcome)?.let { notificationHelper.showErrorNotification(getString(it)) }
     }
+
+    private val noSoundReasons = setOf(
+        FailureReason.NO_SOUND, FailureReason.NO_SOUND_BLUETOOTH, FailureReason.NO_SOUND_MIC_OFF, FailureReason.NO_SOUND_OTHER_APP,
+    )
 
     /**
      * True (and the call counted as seen, with one log line) when the file is a header-only stub of a call that never connected:
      * nothing to keep and nothing to warn about. The caller deletes the stub.
      */
-    private fun discardNotConnectedStub(sizeBytes: Long, name: String, mix: MixResult): Boolean {
-        val facts = mix.facts(sizeBytes, daemonLossNotified)
-        val outcome = CallVerdict.judge(facts)
-        if (!CallVerdict.isDiscardableStub(facts, outcome)) return false
-        CallEndLog.record(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)} (the header-only stub is not kept)")
+    private fun discardNotConnectedStub(name: String, judged: JudgedCall, trustedSize: Boolean): Boolean {
+        if (!trustedSize || !CallVerdict.isDiscardableStub(judged.facts, judged.outcome)) return false
+        CallEndLog.record(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)} (the header-only stub is not kept)")
         runCatching { SetupHealthStore(applicationContext).observeCall(System.currentTimeMillis()) }
             .onFailure { AppLogger.w(TAG, "Could not note the call that never connected as seen: ${it.message}") }
         return true
@@ -1803,12 +1829,14 @@ class RecordingForegroundService : Service() {
                 outgoingForTurns = direction == RecordingDirection.OUTGOING && !mix.appCallMix,
             )
             if (!kept) return@launch
-            if (discardNotConnectedStub(sizeBytes, name, mix)) {
+            val judged = mix.judged(sizeBytes, daemonLossNotified)
+            // The waiting file is CallVault's own, and its length is read from it here: a trusted count.
+            if (discardNotConnectedStub(name, judged, trustedSize = true)) {
                 StagingNote.deleteWithNote(file)
                 return@launch
             }
-            reportMixOutcome(name, mix, sizeBytes)
-            recordHealth(sizeBytes, name, mix, mix.callAtMs ?: captureStartedWallMs.takeIf { it > 0L })
+            reportMixOutcome(name, mix, judged)
+            recordHealth(sizeBytes, name, mix, mix.callAtMs, judged)
             WaitingRecordings.ready(
                 applicationContext, file, mimeType, "phone call",
                 WaitingNote.Extras(isVoip = false, appCallMix = mix.appCallMix, direction = null),
@@ -1821,13 +1849,18 @@ class RecordingForegroundService : Service() {
      * cannot be written leaves the previous state rather than corrupting it. Always writes one CallEndLog line with the evidence
      * the verdict was built from, so a report can answer "why was this call flagged, or not".
      */
-    private fun recordHealth(sizeBytes: Long, name: String, mix: MixResult, callAtMs: Long?) {
+    private fun recordHealth(
+        sizeBytes: Long, name: String, mix: MixResult, callAtMs: Long?,
+        judged: JudgedCall = mix.judged(sizeBytes, daemonLossNotified),
+    ) {
         runCatching {
-            val facts = mix.facts(sizeBytes, daemonLossNotified)
-            val outcome = CallVerdict.judge(facts)
-            CallEndLog.record(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)}")
+            CallEndLog.record(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)}")
+            // The same dead channel on call after call is structural, not a lost side: one line when it repeats.
+            val track = judged.facts.track
+            val dead = track?.let { CallVerdict.deadChannel(it, 0, it.windows) }
+            runCatching { DeadChannelTally(applicationContext).note(dead) }.getOrNull()?.let { CallEndLog.record(applicationContext, it) }
             SetupHealthStore(applicationContext)
-                .record(outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = callAtMs)
+                .record(judged.outcome, System.currentTimeMillis(), name, SetupFingerprint.of(appPreferences), callAt = callAtMs)
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
     }
 
@@ -1837,13 +1870,25 @@ class RecordingForegroundService : Service() {
      * Blocking: only ever called off the main thread. A log that cannot be read is [Connection.Unknown], never "not connected".
      */
     private fun readConnectionFromCallLog(mix: MixResult, startedAtWallMs: Long?, number: String?): Connection {
-        if (startedAtWallMs == null || !PermissionChecks.hasCallLogPermission(applicationContext)) return Connection.Unknown
+        if (startedAtWallMs == null || !PermissionChecks.hasCallLogPermission(applicationContext)) {
+            CallEndLog.record(applicationContext, "call-log lookup: not possible (${if (startedAtWallMs == null) "the start is not known" else "no call-log permission"})")
+            return Connection.Unknown
+        }
         val deadline = android.os.SystemClock.elapsedRealtime() + CALL_LOG_CONNECTION_BOUND_MS
-        var last: Connection = Connection.Unknown
+        var tries = 0
         while (true) {
+            tries++
             val rows = PhoneCallReader.sinceOrNull(applicationContext, startedAtWallMs - CALL_LOG_LOOKBACK_MS)
-            last = CallConnection.fromCallLog(rows, startedAtWallMs, mix.capturedMs ?: 0L, number)
-            if (last != Connection.Unknown || android.os.SystemClock.elapsedRealtime() + CALL_LOG_RETRY_MS >= deadline) return last
+            val read = CallConnection.fromCallLogDetailed(rows, startedAtWallMs, mix.capturedMs ?: 0L, number)
+            val out = read.connection != Connection.Unknown
+            if (out || android.os.SystemClock.elapsedRealtime() + CALL_LOG_RETRY_MS >= deadline) {
+                // Never the number: what the lookup saw.
+                CallEndLog.record(
+                    applicationContext,
+                    "call-log lookup: rows_seen=${read.rowsSeen} matched=${read.matched} duration_s=${read.durationSeconds} tries=$tries -> ${when (read.connection) { is Connection.Yes -> "connected"; Connection.No -> "never connected"; Connection.Unknown -> "unknown" }}",
+                )
+                return read.connection
+            }
             Thread.sleep(CALL_LOG_RETRY_MS)
         }
     }
@@ -1897,6 +1942,9 @@ class RecordingForegroundService : Service() {
     }
 }
 
+/** What the one verdict was given and what it made of it, for one finished call. */
+internal data class JudgedCall(val facts: com.baba.callvault.services.recording.verdict.CallFacts, val outcome: com.baba.callvault.data.health.CallOutcome)
+
 /** How a finished carrier recording was captured, for the end-of-call checks (#45). */
 internal data class MixResult(
     val appCallMix: Boolean,
@@ -1933,6 +1981,8 @@ internal data class MixResult(
     val connection: com.baba.callvault.services.recording.verdict.Connection = com.baba.callvault.services.recording.verdict.Connection.Unknown,
     /** The longest run of failed capture reads, in ms. */
     val readFaultMs: Long = 0L,
+    /** Where the connection came from: start, answer-wait, call-log or none (for the verdict line). */
+    val offsetSource: String = "none",
 ) {
     /**
      * Everything the one verdict reads, as one immutable snapshot (BabApps #432). The sampler's times are elapsed-realtime ms; the
@@ -1960,16 +2010,29 @@ internal data class MixResult(
             readFaultMs = readFaultMs,
             voip = if (appCallMix) com.baba.callvault.services.recording.verdict.VoipFacts(farHeard ?: false) else null,
             noSoundReason = noSoundCause.reason,
+            legacyLoudest = levels?.loudest ?: -1,
+            legacyMillis = levels?.millis ?: 0L,
+            micReads = guard.micReads,
+            offsetSource = offsetSource,
         )
     }
 
     /** What this call proved, judged by the one verdict. */
     fun verdict(sizeBytes: Long, liveDaemonLoss: Boolean = false): com.baba.callvault.data.health.CallOutcome =
-        CallVerdict.judge(facts(sizeBytes, liveDaemonLoss))
+        judged(sizeBytes, liveDaemonLoss).outcome
+
+    /** The facts and what the one verdict made of them: judged once, and handed to every step that needs it. */
+    fun judged(sizeBytes: Long, liveDaemonLoss: Boolean = false): JudgedCall {
+        val facts = facts(sizeBytes, liveDaemonLoss)
+        return JudgedCall(facts, CallVerdict.judge(facts))
+    }
 
     /** The same call with what could only be known after release: the finished file's state, and the connection from the call log. */
     fun resolvedAfterRelease(finish: FinishState, connection: Connection?): MixResult =
-        copy(finish = finish, connection = connection ?: this.connection, callConnected = (connection ?: this.connection) is Connection.Yes)
+        copy(
+            finish = finish, connection = connection ?: this.connection, callConnected = (connection ?: this.connection) is Connection.Yes,
+            offsetSource = if (connection != null) "call-log" else offsetSource,
+        )
 
     fun lost(live: Boolean) = EndSnapshot.pick(daemonLoss, live)
     fun neverStarted(live: Boolean) = EndSnapshot.pick(neverStarted, live)

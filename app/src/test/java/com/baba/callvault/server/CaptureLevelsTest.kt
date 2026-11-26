@@ -250,7 +250,8 @@ class CaptureLevelsTest {
         assertEquals(40, track.windows)
         assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.ZERO, track.classAt(0, 0))
         assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.SOUND, track.classAt(1, 0))
-        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.DITHER, track.classAt(0, 25))
+        // ch0's 50 (dither) and then its 2000 (sound) are one non-zero run, which is sound: the record keeps exact zeros and "any sound".
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.SOUND, track.classAt(0, 25))
         assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.SOUND, track.classAt(0, 35))
         assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.ZERO, track.classAt(1, 35))
     }
@@ -284,5 +285,12 @@ class CaptureLevelsTest {
     fun `an older recorder's text has the old line only, so the record is absent and never invented`() {
         val parsed = CaptureLevels.parse("capture levels: ch=2 ms=10000 p0=0 p1=2000 tail0=0 gap0=0")!!
         assertEquals(null, parsed.track)
+    }
+
+    @Test
+    fun `a channel that only ever carried dither is a dither run, not sound`() {
+        val track = measure(2, pcm(2, 50, 2_000)).track!!
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.DITHER, track.classAt(0, 5))
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.SOUND, track.classAt(1, 5))
     }
 }

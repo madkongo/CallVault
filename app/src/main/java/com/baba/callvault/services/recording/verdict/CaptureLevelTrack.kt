@@ -8,7 +8,11 @@
 
 package com.baba.callvault.services.recording.verdict
 
-/** How loud one channel was in one window: exact digital zero, dither (1..100) or sound (over 100). */
+/**
+ * How loud one channel was: exact digital zero, dither (non-zero, never over 100) or sound (over 100). A ZERO run is exact; a
+ * non-zero run is SOUND when any window in it was over 100 and DITHER when none was, so speech flickering above and below the
+ * dither level is one run (BabApps #432, round 2: the verdict needs exact zeros and "any sound", nothing finer).
+ */
 enum class LevelClass(val code: Char) {
     ZERO('Z'), DITHER('D'), SOUND('S');
 
@@ -98,68 +102,143 @@ class CaptureLevelTrack private constructor(
         return out
     }
 
-    /** Windows at the end of the range in which EVERY channel is ZERO. */
+    /**
+     * Windows at the end of the range in which EVERY channel is ZERO: the shortest trailing zero run of any channel, each found by
+     * walking that channel's runs backwards once. O(runs), no per-window lookup.
+     */
     fun trailingAllZeroWindows(fromWindow: Int, toWindow: Int): Int {
         val to = toWindow.coerceAtMost(windows)
-        var n = 0
-        var i = to - 1
-        while (i >= fromWindow.coerceAtLeast(0)) {
-            if ((0 until channels).any { classAt(it, i) != LevelClass.ZERO }) break
-            n++
-            i--
+        val from = fromWindow.coerceAtLeast(0)
+        if (to <= from) return 0
+        var shortest = to - from
+        for (c in 0 until channels) {
+            var trailing = 0
+            var at = windows
+            for (run in runs[c].asReversed()) {
+                val runFrom = at - run.count
+                if (runFrom >= to) { at = runFrom; continue }
+                if (run.level != LevelClass.ZERO) break
+                trailing += (minOf(at, to) - maxOf(runFrom, from)).coerceAtLeast(0)
+                if (runFrom <= from) break
+                at = runFrom
+            }
+            shortest = minOf(shortest, trailing)
+            if (shortest == 0) return 0
         }
-        return n
+        return shortest
     }
+
+    /** The same record marked as cut at the size cap (tests, and the builder's own cap). */
+    fun markedTruncated(): CaptureLevelTrack = CaptureLevelTrack(channels, windows, runs, truncated = true)
 
     /** One line that survives the recorder-to-app hop; [parse] reads it back. */
     fun line(): String = encode(windows, truncated)
 
-    private fun encode(upToWindows: Int, trunc: Boolean): String = buildString {
-        append(PREFIX).append(" ch=").append(channels).append(" w=").append(WINDOW_MS).append(" n=").append(upToWindows)
-        for (c in 0 until channels) {
-            append(" c").append(c).append('=')
-            runsIn(c, 0, upToWindows).forEachIndexed { i, run ->
-                if (i > 0) append(',')
-                append(run.level.code).append(run.count)
+    private fun encode(upToWindows: Int, trunc: Boolean): String {
+        encodeCountForTest++
+        return buildString {
+            append(PREFIX).append(" ch=").append(channels).append(" w=").append(WINDOW_MS).append(" n=").append(upToWindows)
+            for (c in 0 until channels) {
+                append(" c").append(c).append('=')
+                runsIn(c, 0, upToWindows).forEachIndexed { i, run ->
+                    if (i > 0) append(',')
+                    append(run.level.code).append(run.count)
+                }
             }
+            if (trunc) append(" trunc=1")
         }
-        if (trunc) append(" trunc=1")
     }
 
-    /** A shorter copy that fits [maxChars] when written as a line, cut at a window boundary (flagged truncated). */
+    /**
+     * A shorter copy that fits [maxChars] when written as a line, cut at a run boundary and flagged truncated, found in ONE pass:
+     * the encoded length at each run boundary is accumulated per channel, the longest prefix that fits wins, and nothing is
+     * encoded until the caller asks for the line. A record that already fits is returned as it is.
+     */
     fun cappedTo(maxChars: Int): CaptureLevelTrack {
-        if (encode(windows, truncated).length <= maxChars) return this
-        var lo = 0
-        var hi = windows
-        while (lo < hi) { // the most windows whose line still fits
-            val mid = (lo + hi + 1) / 2
-            if (encode(mid, true).length <= maxChars) lo = mid else hi = mid - 1
+        if (estimatedLength() <= maxChars) return this
+        val header = header0() + " trunc=1".length
+        val boundaries = java.util.TreeSet<Int>()
+        for (c in 0 until channels) { var at = 0; for (r in runs[c]) { at += r.count; boundaries += at } }
+        val chars = IntArray(channels)
+        val index = IntArray(channels)
+        val consumed = IntArray(channels)
+        var best = 0
+        for (b in boundaries) {
+            var total = header
+            for (c in 0 until channels) {
+                while (index[c] < runs[c].size && consumed[c] + runs[c][index[c]].count <= b) {
+                    val run = runs[c][index[c]]
+                    chars[c] += 1 + run.count.toString().length + (if (index[c] > 0) 1 else 0)
+                    consumed[c] += run.count
+                    index[c]++
+                }
+                total += chars[c]
+                val partial = b - consumed[c]
+                if (partial > 0) total += 2 + partial.toString().length
+            }
+            if (total <= maxChars) best = b else break
         }
-        return CaptureLevelTrack(channels, lo, List(channels) { runsIn(it, 0, lo) }, truncated = true)
+        return CaptureLevelTrack(channels, best, List(channels) { runsIn(it, 0, best) }, truncated = true)
     }
 
-    /** Builds a track window by window, with all channels moving together. */
+    private fun estimatedLength(): Int =
+        header0() + runs.sumOf { channel -> channel.sumOf { 2 + it.count.toString().length } } + (if (truncated) " trunc=1".length else 0)
+
+    private fun header0(): Int = PREFIX.length + " ch=1 w=100 n=".length + windows.toString().length + channels * " cN=".length
+
+    /**
+     * Builds a track window by window, with all channels moving together. Stops adding once [MAX_RUNS] runs exist (the line could no
+     * longer fit the cap) and marks the record cut; later windows are ignored, never stored. A window that continues a run only
+     * bumps a counter.
+     */
     class Builder(private val channels: Int) {
-        private val perChannel = List(channels) { ArrayList<Run>() }
+        private class MutableRun(var level: LevelClass, var count: Int)
+
+        private val perChannel = List(channels) { ArrayList<MutableRun>() }
         private var windows = 0
+        private var runTotal = 0
+        private var cut = false
 
         /** Adds one window; [peaks] holds the loudest sample of each channel in it. */
         fun add(peaks: IntArray) {
+            if (cut) return
+            var newRuns = 0
+            for (c in 0 until channels) {
+                val last = perChannel[c].lastOrNull()
+                if (last == null || (last.level == LevelClass.ZERO) != (peaks[c] <= 0)) newRuns++
+            }
+            if (runTotal + newRuns > MAX_RUNS) {
+                cut = true
+                return
+            }
+            runTotal += newRuns
             for (c in 0 until channels) {
                 val level = LevelClass.of(peaks[c])
                 val list = perChannel[c]
                 val last = list.lastOrNull()
-                if (last != null && last.level == level) list[list.size - 1] = Run(level, last.count + 1) else list += Run(level, 1)
+                if (last != null && (last.level == LevelClass.ZERO) == (level == LevelClass.ZERO)) {
+                    last.count++
+                    if (level == LevelClass.SOUND) last.level = LevelClass.SOUND
+                } else {
+                    list += MutableRun(level, 1)
+                }
             }
             windows++
         }
 
-        fun build(): CaptureLevelTrack = CaptureLevelTrack(channels, windows, perChannel.map { it.toList() }, truncated = false)
+        fun build(): CaptureLevelTrack =
+            CaptureLevelTrack(channels, windows, perChannel.map { runs -> runs.map { Run(it.level, it.count) } }, truncated = cut)
     }
 
     companion object {
         const val PREFIX = "levels2:"
         const val WINDOW_MS = 100
+
+        /** About 5 chars a run: more runs than this cannot fit [MAX_LINE_CHARS]. */
+        const val MAX_RUNS = 64 * 1024 / 5
+
+        /** Counts line encodes, so a test can show the cap is one pass. */
+        @Volatile internal var encodeCountForTest = 0
 
         /** What may cross the binder: 64 KB of line. */
         const val MAX_LINE_CHARS = 64 * 1024

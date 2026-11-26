@@ -64,6 +64,16 @@ data class CallFacts(
     val voip: VoipFacts? = null,
     /** The cause to name when every channel was silent and nothing more specific was found (route, another app). */
     val noSoundReason: FailureReason = FailureReason.NO_SOUND,
+    /**
+     * The older whole-call peak the recorder sends beside the record, for a path that sends no record: the loudest sample on any
+     * channel (-1 = not measured) and the length it covered. Only used to still name a call that was silent from end to end.
+     */
+    val legacyLoudest: Int = -1,
+    val legacyMillis: Long = 0L,
+    /** How many Microphone-access readings were taken in this call (the verdict line reports it). */
+    val micReads: Int = 0,
+    /** Where the answer offset came from: start, answer-wait, call-log or none. For the verdict line only. */
+    val offsetSource: String = "none",
 ) {
     /** The first moment worth judging: after the ringing, or 0. */
     val judgedFromMs: Long get() = (connection as? Connection.Yes)?.answerOffsetMs ?: 0L

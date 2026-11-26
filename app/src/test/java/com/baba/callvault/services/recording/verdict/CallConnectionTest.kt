@@ -97,9 +97,9 @@ class CallConnectionTest {
     }
 
     @Test
-    fun `the closest of several rows wins`() {
+    fun `with the number known, the closest of several rows wins`() {
         val rows = listOf(row(startedAt = dialAt - 8_000L, seconds = 0), row(startedAt = dialAt + 500L, seconds = 25))
-        assertEquals(Connection.Yes(17_000L), CallConnection.fromCallLog(rows, dialAt, 40_000L, null))
+        assertEquals(Connection.Yes(17_000L), CallConnection.fromCallLog(rows, dialAt, 40_000L, "+972501234567"))
     }
 
     @Test
@@ -125,5 +125,35 @@ class CallConnectionTest {
         assertEquals(false, CallVerdict.isDiscardableStub(connectedStub, CallVerdict.judge(connectedStub)))
         val big = CallFacts(CapturePath.DIRECT, FinishState.FINALISED, sizeBytes = 500_000L, connection = Connection.No)
         assertEquals(false, CallVerdict.isDiscardableStub(big, CallVerdict.judge(big)))
+    }
+
+    // ---- round 2: a wildcard match is never enough to say "never connected" ----
+
+    @Test
+    fun `with no number to compare, two candidate rows are unknown, never a guess`() {
+        val rows = listOf(row(startedAt = dialAt - 8_000L, seconds = 0), row(startedAt = dialAt + 500L, seconds = 25))
+        assertEquals(Connection.Unknown, CallConnection.fromCallLog(rows, dialAt, 40_000L, null))
+    }
+
+    @Test
+    fun `with no number to compare, exactly one candidate row decides`() {
+        assertEquals(Connection.No, CallConnection.fromCallLog(listOf(row(seconds = 0)), dialAt, 40_000L, null))
+        assertEquals(Connection.No, CallConnection.fromCallLog(listOf(row(seconds = 0, number = null)), dialAt, 40_000L, "0501234567"))
+    }
+
+    @Test
+    fun `a row with a number and a request with a number that match is not a wildcard`() {
+        val rows = listOf(row(startedAt = dialAt - 8_000L, seconds = 25), row(startedAt = dialAt + 500L, seconds = 0))
+        assertEquals(Connection.No, CallConnection.fromCallLog(rows, dialAt, 40_000L, "0501234567"))
+    }
+
+    @Test
+    fun `the lookup reports what it saw, never the number`() {
+        val read = CallConnection.fromCallLogDetailed(listOf(row(seconds = 25), row(startedAt = dialAt + 99_000L, seconds = 3)), dialAt, 40_000L, "0501234567")
+        assertEquals(Connection.Yes(17_000L), read.connection)
+        assertEquals(2, read.rowsSeen)
+        assertEquals(1, read.matched)
+        assertEquals(25L, read.durationSeconds)
+        assertEquals(false, "0501234567" in read.toString() || "972501234567" in read.toString())
     }
 }

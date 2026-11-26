@@ -55,9 +55,8 @@ object CallVerdict {
         if (f.connection == Connection.No) return CallOutcome.NotConnected
 
         val track = f.track
-        if (track != null) {
-            audioVerdict(f, track)?.let { return it }
-        }
+        val audio = if (track != null) audioVerdict(f, track) else legacyVerdict(f)
+        if (audio != null) return audio
 
         // 10: the app-call capture's own far-side check.
         if (f.voip?.farHeard == false) return CallOutcome.Failed(FailureReason.ONE_SIDED)
@@ -66,44 +65,59 @@ object CallVerdict {
         return when {
             f.finish == FinishState.UNFINALISED -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNFINALISED)
             f.finish == FinishState.UNKNOWN -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNKNOWN)
-            track == null && f.voip == null -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
-            track?.truncated == true -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
-            f.connection == Connection.Unknown && track != null && !heard(track, windowFrom(f), track.windows) ->
-                CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN)
+            track == null -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
+            track.truncated -> CallOutcome.Unverified(UnverifiedReason.TRUNCATED)
+            f.connection !is Connection.Yes -> CallOutcome.Unverified(UnverifiedReason.CONNECTION_UNKNOWN)
             else -> CallOutcome.Verified
         }
     }
+
+    /**
+     * A path that sent no record but still sent the older whole-call peak: a call that was silent from end to end is still named
+     * (rule 6), instead of being left "not measured" (BabApps #432, round 2).
+     */
+    private fun legacyVerdict(f: CallFacts): CallOutcome? =
+        if (f.connection is Connection.Yes && f.legacyLoudest in 0..LevelClass.DITHER_PEAK &&
+            f.legacyMillis - f.judgedFromMs >= MIN_JUDGED_MS
+        ) {
+            CallOutcome.Failed(f.noSoundReason)
+        } else {
+            null
+        }
 
     /** Rules 5 to 9, which read the level record. Null when none of them fires. */
     private fun audioVerdict(f: CallFacts, track: CaptureLevelTrack): CallOutcome? {
         val fromWindow = windowFrom(f)
         val toWindow = track.windows
         val spanMs = (toWindow - fromWindow).coerceAtLeast(0) * WINDOW.toLong()
-        val connected = f.connection is Connection.Yes
+        // Rules 6 to 9 read "no sound" or "a side gone" and mean something only for a call known to have connected, and only over
+        // a record that was not cut: a cut part is not measured, never silence.
+        val judgeable = f.connection is Connection.Yes && !track.truncated
         val soundHeard = heard(track, fromWindow, toWindow)
 
         // 5: Microphone access blocked, and zeros at or after the reading.
         micOffVerdict(f, track, fromWindow, toWindow, soundHeard)?.let { return it }
 
         // 6: nothing but zeros and dither over the whole judged span.
-        if (connected && spanMs >= MIN_JUDGED_MS && !soundHeard) return CallOutcome.Failed(f.noSoundReason)
+        if (judgeable && spanMs >= MIN_JUDGED_MS && !soundHeard) return CallOutcome.Failed(f.noSoundReason)
 
-        // 7: Q1, one side of a connected two-channel call gone for the whole span.
-        if (spanMs >= MIN_JUDGED_MS && track.channels == 2 && soundHeard && lostSide(track, fromWindow, toWindow) &&
-            !excusedByMuteOrHold(f, fromWindow, toWindow)
+        // 7: Q1, one side of a connected two-channel call gone for the whole span. An app call's own far-side check says it in
+        // its own words (rule 10), so it is not said twice.
+        if (judgeable && f.voip == null && spanMs >= MIN_JUDGED_MS && track.channels == 2 && soundHeard &&
+            lostSide(track, fromWindow, toWindow) && !excusedByMuteOrHold(f, fromWindow, toWindow)
         ) {
             return CallOutcome.Failed(FailureReason.SIDE_LOST)
         }
 
         // 8: the capture's own reads kept failing.
-        if (spanMs > 0 && f.readFaultMs > 0 &&
+        if (f.connection is Connection.Yes && spanMs > 0 && f.readFaultMs > 0 &&
             (f.readFaultMs >= PART_SILENT_MS || f.readFaultMs * 100 >= spanMs * PART_SILENT_SHARE_PERCENT)
         ) {
             return CallOutcome.Failed(FailureReason.PART_SILENT, detail = "read faults")
         }
 
         // 9: every channel went to exact zeros and never came back.
-        if (soundHeard) return tailVerdict(f, track, fromWindow, toWindow, spanMs)
+        if (judgeable && soundHeard) return tailVerdict(f, track, fromWindow, toWindow, spanMs)
         return null
     }
 
@@ -120,17 +134,21 @@ object CallVerdict {
         return CallOutcome.Failed(if (soundHeard) FailureReason.PART_SILENT_MIC_OFF else FailureReason.NO_SOUND_MIC_OFF)
     }
 
-    private fun lostSide(track: CaptureLevelTrack, fromWindow: Int, toWindow: Int): Boolean =
-        (0..1).any { dead ->
+    private fun lostSide(track: CaptureLevelTrack, fromWindow: Int, toWindow: Int): Boolean = deadChannel(track, fromWindow, toWindow) != null
+
+    /** The channel that is exact zero for the whole span while the other has sound, else null. */
+    fun deadChannel(track: CaptureLevelTrack, fromWindow: Int, toWindow: Int): Int? {
+        if (track.channels != 2) return null
+        return (0..1).firstOrNull { dead ->
             track.allAre(dead, LevelClass.ZERO, fromWindow, toWindow) && track.has(1 - dead, LevelClass.SOUND, fromWindow, toWindow)
         }
+    }
 
     /** Mute and hold spans together cover the judged span to within [SLACK_MS]: only then is a zero side the user's or the other side's. */
     private fun excusedByMuteOrHold(f: CallFacts, fromWindow: Int, toWindow: Int): Boolean {
         val from = fromWindow.toLong() * WINDOW
         val to = toWindow.toLong() * WINDOW
-        val covered = coverage(f.muteSpans + f.holdSpans, from, to)
-        return covered >= (to - from) - SLACK_MS
+        return coverage(f.muteSpans + f.holdSpans, from, to) >= (to - from) - SLACK_MS
     }
 
     /** Length of the union of [spans] inside [from, to]. */
@@ -147,22 +165,30 @@ object CallVerdict {
         return covered
     }
 
+    /** The all-channel zero tail of the judged span, in ms (0 when the call did not end in zeros on every channel). */
+    private fun tailMs(track: CaptureLevelTrack, fromWindow: Int, toWindow: Int): Long =
+        track.trailingAllZeroWindows(fromWindow, toWindow).toLong() * WINDOW
+
     private fun tailVerdict(f: CallFacts, track: CaptureLevelTrack, fromWindow: Int, toWindow: Int, spanMs: Long): CallOutcome? {
-        val tailMs = track.trailingAllZeroWindows(fromWindow, toWindow).toLong() * WINDOW
-        if (tailMs < maxOf(PART_SILENT_MS, spanMs * PART_SILENT_SHARE_PERCENT / 100)) return null
-        val tailStart = toWindow.toLong() * WINDOW - tailMs - SLACK_MS
+        val tail = tailMs(track, fromWindow, toWindow)
+        if (tail < maxOf(PART_SILENT_MS, spanMs * PART_SILENT_SHARE_PERCENT / 100)) return null
+        val end = toWindow.toLong() * WINDOW
+        val tailStart = end - tail
+        // The tail is every channel at exact zero. A hold covers it, or a mute covers it (the far side was zero too, since the tail
+        // says so): the two together must cover the tail to within the slack, the same test a lost side gets.
+        if (coverage(f.muteSpans + f.holdSpans, tailStart, end) >= tail - SLACK_MS) return null
+        val slackedStart = tailStart - SLACK_MS
         return when {
-            f.muteSpans.any { it.toMs >= tailStart } || f.holdSpans.any { it.toMs >= tailStart } -> null // the user's or the other side's
             !f.zeroRunSupported -> CallOutcome.Unverified(UnverifiedReason.HOLD_UNKNOWN)
-            f.holdUnknownSpans.any { it.toMs >= tailStart } -> CallOutcome.Unverified(UnverifiedReason.HOLD_UNKNOWN)
-            f.holdKnownNotHeldAtMs < 0 || f.holdKnownNotHeldAtMs < tailStart -> CallOutcome.Unverified(UnverifiedReason.HOLD_UNKNOWN)
+            f.holdUnknownSpans.any { it.toMs >= slackedStart } -> CallOutcome.Unverified(UnverifiedReason.HOLD_UNKNOWN)
+            f.holdKnownNotHeldAtMs < 0 || f.holdKnownNotHeldAtMs < slackedStart -> CallOutcome.Unverified(UnverifiedReason.HOLD_UNKNOWN)
             else -> CallOutcome.Failed(FailureReason.PART_SILENT)
         }
     }
 
     private fun windowFrom(f: CallFacts): Int = ((f.judgedFromMs + WINDOW - 1) / WINDOW).toInt()
 
-    /** Any window of any channel over the dither level inside the range. */
+    /** Any non-zero run holding sound inside the range, on any channel. */
     private fun heard(track: CaptureLevelTrack, fromWindow: Int, toWindow: Int): Boolean =
         (0 until track.channels).any { track.has(it, LevelClass.SOUND, fromWindow, toWindow) }
 
@@ -182,10 +208,19 @@ object CallVerdict {
             Connection.No -> "no"
             Connection.Unknown -> "unknown"
         }
-        return "verdict=${describe(outcome)} path=${f.path} finish=${f.finish} connected=$connection " +
+        val fromWindow = windowFrom(f)
+        val toWindow = track?.windows ?: 0
+        val dead = track?.let { deadChannel(it, fromWindow, toWindow) }
+        val zeroFromFirst = track != null && dead != null && track.classAt(dead, 0) == LevelClass.ZERO
+        val tail = track?.let { tailMs(it, fromWindow, toWindow) } ?: 0L
+        val end = toWindow.toLong() * WINDOW
+        val tailCovered = if (tail > 0) coverage(f.muteSpans + f.holdSpans, end - tail, end) else 0L
+        return "verdict=${describe(outcome)} path=${f.path} finish=${f.finish} connected=$connection offset_source=${f.offsetSource} " +
             "measured_ms=${track?.millis ?: -1}${if (track?.truncated == true) " (cut)" else ""} sides=$sides " +
+            "dead_ch=${dead ?: "none"} zero_from_first_window=$zeroFromFirst tail_ms=$tail tail_covered_ms=$tailCovered " +
             "mute_spans=${f.muteSpans.size} hold_spans=${f.holdSpans.size} hold_unreadable_spans=${f.holdUnknownSpans.size} " +
-            "mic_access=${if (f.micBlockedAtMs.isEmpty()) "not off" else "OFF at +${f.micBlockedAtMs.min()}ms"} read_fault_ms=${f.readFaultMs}" +
+            "mic_access=${if (f.micBlockedAtMs.isEmpty()) "not off" else "OFF at +${f.micBlockedAtMs.min()}ms"} mic_reads=${f.micReads} " +
+            "read_fault_ms=${f.readFaultMs}" +
             if (f.muteSpans.isNotEmpty()) " (the microphone was muted, by the user or another app)" else ""
     }
 
