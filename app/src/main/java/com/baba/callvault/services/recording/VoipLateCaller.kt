@@ -104,9 +104,22 @@ object VoipLateCaller {
         return fileName.substring(0, match.range.first) + "_voip$app" + "_$who" + extension
     }
 
-    /** The name a call is published under: [startName] with what was learned late filled in. Null/blank leaves it as is. */
-    fun finalName(startName: String, lateApp: String?, caller: String?, directionToken: String?): String {
-        val withApp = lateApp?.let { withApp(startName, it) } ?: startName
+    /** [fileName] with [app] on its marker, replacing an app already there (G03-A, M5). A blank [app] changes nothing. */
+    fun withAppReplaced(fileName: String, app: String): String {
+        val label = app.trim()
+        if (label.isEmpty()) return fileName
+        val match = VOIP_MARKER.find(fileName) ?: return fileName
+        val (_, caller, extension) = match.destructured
+        return fileName.substring(0, match.range.first) + "_voip-$label" + caller + extension
+    }
+
+    /**
+     * The name a call is published under: [startName] with what was learned late filled in. [label] is the identity job's
+     * app label (G03-A, M5): it replaces the start's app, since a later CONFIRMED read outranks the start's capture owner.
+     * Null/blank leaves it as is.
+     */
+    fun finalName(startName: String, label: String?, caller: String?, directionToken: String?): String {
+        val withApp = label?.let { withAppReplaced(startName, it) } ?: startName
         val withCaller = caller?.let { withCaller(withApp, it) } ?: withApp
         return withDirection(withCaller, directionToken)
     }
