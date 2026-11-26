@@ -97,8 +97,11 @@ object AudioHandoffNative {
         stageCapBytes: Int,
     ): Int
 
-    /** Bytes needed for the [nativeDrainToPipe] stats buffer: four int64s. */
-    const val STATS_BYTES = 32
+    /**
+     * Bytes needed for the [nativeDrainToPipe] stats buffer: six int64s (BabApps #432 round 2: [4] the final flush was abandoned,
+     * [5] the bytes it left unwritten).
+     */
+    const val STATS_BYTES = 48
 
     /** What one drain segment actually did, read back from the stats buffer. */
     data class DrainStats(
@@ -106,17 +109,28 @@ object AudioHandoffNative {
         val droppedFrames: Long,
         val overrunEvents: Long,
         val elapsedMs: Long,
+        /** The final flush was abandoned (its 3 s cap or the stop's abandon flag): [unwrittenBytes] of the tail were dropped. */
+        val flushAbandoned: Boolean = false,
+        val unwrittenBytes: Long = 0L,
     ) {
+        /** How much audio the dropped tail held, in ms; 0 when nothing was dropped or the geometry is unknown. */
+        fun droppedTailMs(sampleRate: Int, frameSize: Int): Long =
+            if (unwrittenBytes <= 0L || sampleRate <= 0 || frameSize <= 0) 0L else unwrittenBytes * 1000L / (sampleRate.toLong() * frameSize)
         /** True when audio was thrown away because the drain could not keep up with the ring. */
         val hasLoss: Boolean get() = droppedFrames > 0
 
         override fun toString(): String =
-            "streamed=${bytesStreamed}B elapsed=${elapsedMs}ms dropped=${droppedFrames}frames/${overrunEvents}overruns"
+            "streamed=${bytesStreamed}B elapsed=${elapsedMs}ms dropped=${droppedFrames}frames/${overrunEvents}overruns" +
+                if (flushAbandoned) " tailDropped=${unwrittenBytes}B" else ""
 
         companion object {
             fun read(buf: java.nio.ByteBuffer): DrainStats {
                 val l = buf.asLongBuffer()
-                return DrainStats(l.get(0), l.get(1), l.get(2), l.get(3))
+                val more = l.capacity() >= 6
+                return DrainStats(
+                    l.get(0), l.get(1), l.get(2), l.get(3),
+                    flushAbandoned = more && l.get(4) != 0L, unwrittenBytes = if (more) l.get(5) else 0L,
+                )
             }
         }
     }

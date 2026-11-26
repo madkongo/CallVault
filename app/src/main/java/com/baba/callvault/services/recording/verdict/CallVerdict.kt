@@ -41,6 +41,9 @@ object CallVerdict {
     const val PART_SILENT_MS = 30_000L
     const val PART_SILENT_SHARE_PERCENT = 20
 
+    /** A dropped tail longer than this is a failed (part-silent) recording; a shorter one leaves the call unverified. */
+    const val DROPPED_TAIL_FAIL_MS = 2_000L
+
     private const val WINDOW = CaptureLevelTrack.WINDOW_MS
 
     fun judge(f: CallFacts): CallOutcome {
@@ -58,11 +61,15 @@ object CallVerdict {
         val audio = if (track != null) audioVerdict(f, track) else legacyVerdict(f)
         if (audio != null) return audio
 
+        // Round 2 (B1-3): a tail the drain had to drop is lost audio, never "recorded": above the threshold a failure, below it unverified.
+        if (f.droppedTailMs > DROPPED_TAIL_FAIL_MS) return CallOutcome.Failed(FailureReason.PART_SILENT, "tail dropped")
+
         // 10: the app-call capture's own far-side check.
         if (f.voip?.farHeard == false) return CallOutcome.Failed(FailureReason.ONE_SIDED)
 
         // 11: nothing failed, but is there proof it worked?
         return when {
+            f.droppedTailMs > 0L -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNFINALISED)
             f.finish == FinishState.UNFINALISED -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNFINALISED)
             f.finish == FinishState.UNKNOWN -> CallOutcome.Unverified(UnverifiedReason.FINISH_UNKNOWN)
             track == null -> CallOutcome.Unverified(UnverifiedReason.NOT_MEASURED)
@@ -246,7 +253,7 @@ object CallVerdict {
             "dead_ch=${dead ?: "none"} zero_from_first_window=$zeroFromFirst tail_ms=$tail tail_covered_ms=$tailCovered " +
             "mute_spans=${f.muteSpans.size} hold_spans=${f.holdSpans.size} hold_unreadable_spans=${f.holdUnknownSpans.size} " +
             "mic_access=${if (f.micBlockedAtMs.isEmpty()) "not off" else "OFF at +${f.micBlockedAtMs.min()}ms"} mic_reads=${f.micReads} " +
-            "read_fault_ms=${f.readFaultMs}" +
+            "read_fault_ms=${f.readFaultMs} dropped_tail_ms=${f.droppedTailMs}" +
             if (f.muteSpans.isNotEmpty()) " (the microphone was muted, by the user or another app)" else ""
     }
 

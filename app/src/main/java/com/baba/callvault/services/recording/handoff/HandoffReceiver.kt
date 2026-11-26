@@ -611,6 +611,24 @@ object HandoffReceiver {
 
     /** Test hooks: the drain thread [stop] waits for, and the stop buffer it signals. */
     internal fun setDrainThreadForTest(thread: Thread?) { drainThread = thread }
+
+    /** Test hook: the bound on the encoder's open. */
+    @Volatile internal var prepareBoundMsForTest: Long? = null
+
+    /**
+     * How long the encoder's open may take on the binder thread that delivers the capture (round 2, M2). TIMEOUT MEANING: a
+     * refusal: the pipe ends are closed here, once, the encoder is abandoned (its late open releases itself and never creates a
+     * muxer on the output), and the call records through the recorder.
+     */
+    private const val PREPARE_BOUND_MS = 3_000L
+
+    /** The audio the native drain had to drop at the end of the last session (B1-3), in ms; taken once by the engine. */
+    @Volatile private var droppedTailMs: Long = 0L
+    @Volatile private var droppedTailSession: Long = -1L
+
+    /** The dropped tail of session [session] (or the current one), once; 0 when nothing was dropped. */
+    @Synchronized
+    fun takeDroppedTailMs(): Long = droppedTailMs.also { droppedTailMs = 0L; droppedTailSession = -1L }
     internal fun setEncodeTaskForTest(task: java.util.concurrent.FutureTask<HandoffEncoder.Result>?) { encodeTask = task }
     internal fun setStopFlagForTest(flag: ByteBuffer?) { stopFlag = flag }
 
@@ -826,6 +844,12 @@ object HandoffReceiver {
                 // outer finally closes the same descriptor number again.
                 if (exit.isClean) (segment?.pipe ?: pipe).nativeClosedIt()
                 val s = AudioHandoffNative.DrainStats.read(stats)
+                // An abandoned final flush dropped the call's last audio (round 2, B1-3): kept for the engine's verdict and line.
+                if (s.flushAbandoned && s.unwrittenBytes > 0L) {
+                    val ms = s.droppedTailMs(geometry.sampleRate, geometry.frameSize)
+                    synchronized(this) { droppedTailMs += ms; droppedTailSession = session }
+                    AppLogger.e(T, "handoff final flush abandoned: ${s.unwrittenBytes} bytes (${ms} ms) of the call's end were not written")
+                }
                 // Everything the native side knows, in the log that survives an export. Ring overrun is
                 // called out separately because it loses audio WITHOUT ending the drain: the encoder
                 // inserts no silence, so the timeline compresses and the file just comes out short.

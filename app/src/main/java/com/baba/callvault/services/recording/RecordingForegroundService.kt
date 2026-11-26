@@ -1157,6 +1157,7 @@ class RecordingForegroundService : Service() {
             readFaultMs = activeSession.lastReadFaultMs,
             nearChannel = if (appCallMix) 0 else evidence.nearChannel,
             nearSource = if (appCallMix) com.baba.callvault.services.recording.verdict.CallFacts.NEAR_CERTAIN else evidence.nearSource,
+            droppedTailMs = activeSession.droppedTailMs,
             offsetSource = when {
                 connectionAtStart == null -> "call-log-pending"
                 startedAtAnswerThisCall -> "answer-wait"
@@ -1182,6 +1183,7 @@ class RecordingForegroundService : Service() {
                 // A file finished late brings its own levels (the late handoff encoder's result, or the recorder's re-read line):
                 // the ones taken at release were absent or not final (BabApps #432, #388 hole 3).
                 levels = activeSession.lateLevels.takeIf { activeSession.lateOutcome == AudioRecordingEngine.LateOutcome.PUBLISHED },
+                droppedTailMs = activeSession.droppedTailMs,
                 connection = if (connectionNeedsCallLog) {
                     runCatching { readConnectionFromCallLog(mix, startedAtMsForLog, originalMetadata?.getBestNumber()) }
                         .onFailure { CallEndLog.record(applicationContext, "call-log lookup failed: ${CallEndLog.describe(it)}; the connection is unknown") }
@@ -2049,6 +2051,8 @@ internal data class MixResult(
     val connection: com.baba.callvault.services.recording.verdict.Connection = com.baba.callvault.services.recording.verdict.Connection.Unknown,
     /** The longest run of failed capture reads, in ms. */
     val readFaultMs: Long = 0L,
+    /** Audio the handoff drain dropped at the end of the call (BabApps #432 round 2, B1-3), in ms. */
+    val droppedTailMs: Long = 0L,
     /** Where the connection came from: start, answer-wait, call-log or none (for the verdict line). */
     val offsetSource: String = "none",
     /** Which channel is the user's own side, when known (BabApps #432); null for a carrier call until the app has learned it. */
@@ -2080,6 +2084,7 @@ internal data class MixResult(
             micBlockedAtMs = guard.micBlockedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
             micAllowedAtMs = guard.micAllowedAtMs.map { if (startKnown) (it - uptimeAtStartMs).coerceAtLeast(0L) else 0L },
             readFaultMs = readFaultMs,
+            droppedTailMs = droppedTailMs,
             voip = if (appCallMix) com.baba.callvault.services.recording.verdict.VoipFacts(farHeard ?: false) else null,
             noSoundReason = noSoundCause.reason,
             legacyLoudest = levels?.loudest ?: -1,
@@ -2144,8 +2149,9 @@ internal data class MixResult(
     }
 
     /** The same call with what could only be known after release: the finished file's state, and the connection from the call log. */
-    fun resolvedAfterRelease(finish: FinishState, connection: Connection?, levels: CaptureLevels? = null): MixResult =
+    fun resolvedAfterRelease(finish: FinishState, connection: Connection?, levels: CaptureLevels? = null, droppedTailMs: Long = this.droppedTailMs): MixResult =
         copy(
+            droppedTailMs = droppedTailMs,
             finish = finish, connection = connection ?: this.connection, callConnected = (connection ?: this.connection) is Connection.Yes,
             levels = levels ?: this.levels,
             offsetSource = if (connection != null) "call-log" else offsetSource,

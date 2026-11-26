@@ -390,6 +390,7 @@ class AudioRecordingEngine {
             appContext?.let { CallEndLog.record(it, "handoff stop: the encoder ${if (ended) "ended without confirming its file" else "had not finished its file ${waitMs / 1000} s after the call ended"}; checking whether it opens") }
         }
         lateEncoder = null
+        takeDroppedTail() // the drain has returned by now (the encoder saw end of file): a tail it dropped is known
         return publishLate(confirmed)
     }
 
@@ -1229,6 +1230,8 @@ class AudioRecordingEngine {
             handoffRecordingFlag.set(false)
             val stopResult = runCatching { HandoffReceiver.stop(handoffStopJoinMs) }
                 .onFailure { AppLogger.w(TAG, "Handoff stop error during release: ${it.message}") }
+            droppedTailMs = 0L
+            takeDroppedTail()
             val finalised = stopResult.getOrDefault(false) && !HandoffReceiver.isLive
             // A stop that threw says nothing about the encoder: ask whether it is still writing (N2-056).
             val stopFailed = stopResult.isFailure

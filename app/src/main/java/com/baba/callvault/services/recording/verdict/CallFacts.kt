@@ -83,6 +83,11 @@ data class CallFacts(
     val nearChannel: Int? = null,
     /** Where [nearChannel] came from (override, learned, app, unknown): for the verdict line. */
     val nearSource: String = "unknown",
+    /**
+     * Audio at the end of the call that was LOST: the native drain had to drop it when its final flush was abandoned (round 2,
+     * B1-3). Not G02-A's TRUNCATED (a capped level record over complete audio). 0 when nothing was dropped.
+     */
+    val droppedTailMs: Long = 0L,
 ) {
     /** The first moment worth judging: after the ringing, or 0. */
     companion object {
