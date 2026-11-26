@@ -389,7 +389,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         postJob {
             val started = runCatching {
                 // Published with any queued pause applied before it starts (review C49).
-                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo)) { it.start() }
+                voipSlot.publishThenStart(VoipCaptureSession(codecEnum, bitRate, outFd, keepStereo = stereo, finishId = finishIds.incrementAndGet())) { it.start() }
             }.onFailure { AppLogger.e(TAG, "startVoipRecording failed: ${it.message}", it) }
             val active = started.getOrNull()
             if (active != null) {
