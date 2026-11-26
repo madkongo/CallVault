@@ -621,6 +621,17 @@ class DaemonKeepAliveService : Service() {
         return interactive == false || locked == true
     }
 
+    /** Like [isScreenOffOrLocked], but null when either read failed: an unreadable screen is unknown, never "on and unlocked" (the probe then cannot see the user). */
+    private fun screenOffOrLockedKnown(): Boolean? {
+        val interactive = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive }.getOrNull()
+        val locked = runCatching { getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked }.getOrNull()
+        return when {
+            interactive == false || locked == true -> true
+            interactive == null || locked == null -> null
+            else -> false
+        }
+    }
+
     private fun restartObservationWindow(reason: String) {
         runCatching {
             SetupHealthStore(applicationContext).observationWindowStart(isReady = false, System.currentTimeMillis())
@@ -682,6 +693,7 @@ class DaemonKeepAliveService : Service() {
         override fun maybeRewarm(force: Boolean) = this@DaemonKeepAliveService.maybeRewarm(force)
         override fun requestAutoBlockerCheck() = this@DaemonKeepAliveService.requestAutoBlockerCheck()
         override fun isScreenOffOrLocked() = this@DaemonKeepAliveService.isScreenOffOrLocked()
+        override fun screenOffOrLockedKnown() = this@DaemonKeepAliveService.screenOffOrLockedKnown()
         override fun wifiLostRecently() = this@DaemonKeepAliveService.wifiLostRecently()
     }
 

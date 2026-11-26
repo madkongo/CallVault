@@ -140,4 +140,21 @@ class WdAttributionTest {
     fun `the old default is gone, no flag means unknown`() {
         assertEquals(WirelessDebuggingOffCause.UNKNOWN, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED))
     }
+
+    @Test
+    fun `a third party needs the probe's positive word that the user was not at Settings, an unanswered focus read is unknown`() {
+        val toolNoFocus = WdEvidence(Probe.NO, Probe.YES, Probe.UNAVAILABLE)
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(off(), toolNoFocus))
+        assertEquals(WdActor.UNKNOWN, WdAttribution.decide(off(), toolNoFocus).actor)
+        assertEquals("the same on the on side", WdActor.UNKNOWN, WdAttribution.decide(WdEvent(1, weJustSetIt = false), toolNoFocus).actor)
+        assertEquals(WdActor.THIRD_PARTY, WdAttribution.decide(WdEvent(1, weJustSetIt = false), foreignTool).actor)
+        assertEquals("the pairing alone, with no focus answer", WirelessDebuggingOffCause.UNKNOWN, cause(off(pair = true), WdEvidence(Probe.NO, Probe.NO, Probe.UNAVAILABLE)))
+    }
+
+    @Test
+    fun `the user seen at an Android-explained off overrules the settle step unless the system log's own line is there`() {
+        val settled = WirelessDebuggingSettledVerdict.ANDROID_WIFI_DROPPED
+        assertEquals(UserWdWish.ASKING, WdAttribution.wishAfterSettle(WirelessDebuggingOffCause.UNKNOWN, settled, UserWdWish.NONE, userSeenOverruled = true))
+        assertEquals(UserWdWish.NONE, WdAttribution.wishAfterSettle(WirelessDebuggingOffCause.UNKNOWN, settled, UserWdWish.NONE, userSeenOverruled = false))
+    }
 }

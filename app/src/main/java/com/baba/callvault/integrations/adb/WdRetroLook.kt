@@ -38,19 +38,17 @@ object WdRetroLook {
             TransportTimeline.event(context, "Wireless debugging: the look back at the unexplained off had no recorder answer; the question stands")
             return false
         }
-        val settledBy = when {
-            evidence.networkChange == Probe.YES -> WdActor.ANDROID
-            evidence.thirdParty == Probe.YES && evidence.userSurface != Probe.YES -> WdActor.THIRD_PARTY
-            else -> null
-        } ?: run {
-            TransportTimeline.event(context, "Wireless debugging: the look back found nothing that explains the off (${WdEvidence.describe(evidence)}); the question stands")
+        // The look back settles on ONE thing: the measured system-log line proves Android disabled WD for a network change. A third-party fact never settles it:
+        // the screen and the focus at the time of the off are not known now, so "the user was not at Settings" cannot be shown.
+        val settledBy = if (evidence.networkChange == Probe.YES) WdActor.ANDROID else run {
+            TransportTimeline.event(context, "Wireless debugging: the look back found no network-change line (${WdEvidence.describe(evidence)}); the question stands")
             return false
         }
         // Checked again after the probe: a change that arrived meanwhile is newer than what was looked at.
         if (ledger.hasChangeNewerThan(at)) return false
-        ledger.recordChange(0, settledBy, "looked back: ${settledBy.name}")
-        // Not the user's act, so the wish goes back to what it was before the question.
-        ledger.setWish(ledger.wishBeforeAsking, "the look back explained the off")
+        // Not the user's act, so the wish goes back to what it was before the question: one atomic step, so an answer that arrived meanwhile is never overwritten.
+        if (!ledger.setWishIf(UserWdWish.ASKING, ledger.wishBeforeAsking, "the look back explained the off")) return false
+        if (!ledger.hasChangeNewerThan(at)) ledger.recordChange(0, settledBy, "looked back: ${settledBy.name}")
         runCatching { SilentFailureNotifier.clearWirelessDebuggingQuestion(context) }
         TransportTimeline.event(context, "Wireless debugging: the look back explains the off ($settledBy); the question is withdrawn and nothing was held against the user")
         return true

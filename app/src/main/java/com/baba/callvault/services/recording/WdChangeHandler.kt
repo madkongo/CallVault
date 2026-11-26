@@ -210,6 +210,8 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                     val offAtMs = SystemClock.elapsedRealtime()
                     // A fresh read, not a remembered one, which can be older than the flap that caused this off.
                     settler.pendingOffCause = offCause
+                    settler.pendingUserSeen = evidence.userSurface == com.baba.callvault.integrations.adb.Probe.YES
+                    settler.pendingNetworkLine = evidence.networkChange == com.baba.callvault.integrations.adb.Probe.YES
                     settler.pendingOffWifiIdentity = WifiIdentity.of(applicationContext)
                     settler.pendingOffMoment = OffMoment(
                         atMs = offAtMs,
@@ -239,7 +241,7 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
     /** The recorder's look at this moment; never throws, and says why when it cannot look (a word, no numbers). */
     private fun readEvidence(): WdEvidence {
         val evidence = try {
-            RecorderWdEvidence.read(applicationContext, System.currentTimeMillis(), isScreenOffOrLocked())
+            RecorderWdEvidence.read(applicationContext, System.currentTimeMillis(), screenOffOrLockedKnown())
         } catch (e: InterruptedException) {
             Thread.currentThread().interrupt() // the caller's own cancellation still stands
             WdEvidence.ABSENT

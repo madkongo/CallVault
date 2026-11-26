@@ -56,6 +56,9 @@ internal interface WdChangeHost {
     fun maybeRewarm(force: Boolean)
     fun requestAutoBlockerCheck()
     fun isScreenOffOrLocked(): Boolean
+
+    /** True/false when the screen and the keyguard were both read, null when either could not be (unknown is never "on and unlocked"). */
+    fun screenOffOrLockedKnown(): Boolean?
     fun wifiLostRecently(): Boolean
 }
 
@@ -69,6 +72,10 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
     /** What the observer concluded at the off: USER (positive evidence of a tap) or UNKNOWN (nothing explained it). */
     @Volatile var pendingOffCause: WirelessDebuggingOffCause = WirelessDebuggingOffCause.UNKNOWN
 
+    /** The probe saw the user at Settings at the off, and whether it ALSO saw the measured network-change line: an Android settle overrules the user only with that line. */
+    @Volatile var pendingUserSeen: Boolean = false
+    @Volatile var pendingNetworkLine: Boolean = false
+
     /** The screen state read in the observer at the instant of the off (not later), as one immutable value (audit #10). */
     @Volatile var pendingOffMoment: OffMoment? = null
 
@@ -76,6 +83,14 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
     /** The question goes up once per off: "was that you?" (a real network change nearby) or "we cannot tell who did it" (nothing explained it). */
     private fun askOnce(ledger: WdLedger, unknownCause: Boolean) {
         com.baba.callvault.integrations.adb.WdAsking.askOnce(applicationContext, ledger, nobodyKnows = unknownCause)
+    }
+
+    /** The off was not explained and the switch can no longer be read: unknown is asked about, never left as "nothing to say". */
+    private fun askBecauseUnreadable(ledger: WdLedger) {
+        if (pendingOffCause != WirelessDebuggingOffCause.USER && pendingOffCause != WirelessDebuggingOffCause.UNKNOWN) return
+        if (ledger.setWishIf(UserWdWish.NONE, UserWdWish.ASKING, "the off could not be read again") || ledger.setWishIf(UserWdWish.WANTS_ON, UserWdWish.ASKING, "the off could not be read again")) {
+            askOnce(ledger, unknownCause = true)
+        }
     }
 
     override fun run() {
@@ -87,13 +102,15 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
             when (WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)) {
                 WdState.ON -> return
                 WdState.UNKNOWN -> {
-                    // Cannot tell: no user flag, and no proof that this off was not the user's (unless it is our own).
+                    // Cannot tell: no proof that this off was not the user's (unless it is our own), and the off nothing explained is asked about.
                     WirelessDebuggingReading.onChangeWithoutReading(applicationContext, WdState.UNKNOWN)
+                    askBecauseUnreadable(ledger)
                     return
                 }
                 // No answer after every retry: the same as unknown. Nothing is concluded; the proof survives only for our own off.
                 WdState.NO_INFO -> {
                     WirelessDebuggingReading.onChangeWithoutReading(applicationContext, WdState.NO_INFO)
+                    askBecauseUnreadable(ledger)
                     return
                 }
                 WdState.OFF -> Unit
@@ -125,12 +142,14 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
                     // The shutdown broadcast can arrive after the off was seen: asked again here, before any verdict (BabApps #434, N2-033).
                     shutdownOpenNow = com.baba.callvault.integrations.adb.ShutdownWindow.isOpen(applicationContext),
                 )
-            // Proof for the restore rules and the shutdown hook: only an off that is not the user's.
-            WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(settled))
-            val newWish = WdAttribution.wishAfterSettle(pendingOffCause, settled, ledger.wish)
-            if (newWish != ledger.wish) ledger.setWish(newWish, "off settled: ${settled.name}")
             // Positive evidence of the user overruled by an Android explanation is nobody's verdict: it is asked about.
-            val userSeenButAndroidSettled = pendingOffCause == WirelessDebuggingOffCause.USER && settled != WirelessDebuggingSettledVerdict.USER
+            // (also the user seen at an Android-explained off: Wi-Fi going after WD does not make the off Android's unless the system log's own line says so)
+            val userSeenButAndroidSettled = settled != WirelessDebuggingSettledVerdict.USER &&
+                (pendingOffCause == WirelessDebuggingOffCause.USER || (pendingUserSeen && !pendingNetworkLine))
+            // Proof for the restore rules and the shutdown hook: only an off that is not the user's, and not one the user was seen making.
+            WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(settled) && !userSeenButAndroidSettled)
+            val newWish = WdAttribution.wishAfterSettle(pendingOffCause, settled, ledger.wish, userSeenOverruled = userSeenButAndroidSettled)
+            if (newWish != ledger.wish) ledger.setWish(newWish, "off settled: ${settled.name}")
             if (settled != WirelessDebuggingSettledVerdict.USER) {
                 ledger.recordChange(0, if (userSeenButAndroidSettled) WdActor.UNKNOWN else WdActor.ANDROID, "off settled: ${settled.name}")
             }

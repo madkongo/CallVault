@@ -46,7 +46,8 @@ object WdAttribution {
     private fun decideOn(e: WdEvent, ev: WdEvidence): WdActor = when {
         e.weJustSetIt -> WdActor.OURS
         // Both a foreign tool and a person in Settings at once: nothing says which, so nothing is assumed.
-        ev.thirdParty == Probe.YES && ev.userSurface != Probe.YES -> WdActor.THIRD_PARTY
+        // A third party only when the probe POSITIVELY says the user was not at Settings: an unanswered probe is unknown, and unknown is asked about.
+        ev.thirdParty == Probe.YES && ev.userSurface == Probe.NO -> WdActor.THIRD_PARTY
         ev.userSurface == Probe.YES && ev.thirdParty != Probe.YES -> WdActor.USER
         else -> WdActor.UNKNOWN
     }
@@ -82,7 +83,8 @@ object WdAttribution {
         duringShutdown = e.duringShutdown,
         networkEvidence = ev.networkChange == Probe.YES,
         // The off that follows another tool's on counts only with the probe's word that nobody was at Settings: asked about otherwise.
-        thirdPartyEvidence = ev.thirdParty == Probe.YES || (e.followsThirdPartyOn && ev.userSurface == Probe.NO),
+        // Only with the probe's positive word that the user was not at Settings (an unanswered focus read is unknown, and unknown is asked about).
+        thirdPartyEvidence = (ev.thirdParty == Probe.YES || e.followsThirdPartyOn) && ev.userSurface == Probe.NO,
         userEvidence = ev.userSurface == Probe.YES,
     )
 
@@ -104,10 +106,12 @@ object WdAttribution {
      * nothing explained it); [settled] is the look after the network had settled. A settled "not Android's" keeps the observer's own word:
      * positive evidence of the user is WANTS_OFF, and nothing is ASKING (unless the user already said something).
      */
-    fun wishAfterSettle(pending: WirelessDebuggingOffCause, settled: WirelessDebuggingSettledVerdict, current: UserWdWish): UserWdWish = when {
+    fun wishAfterSettle(
+        pending: WirelessDebuggingOffCause, settled: WirelessDebuggingSettledVerdict, current: UserWdWish, userSeenOverruled: Boolean = false,
+    ): UserWdWish = when {
         // Positive evidence of the user, and then Android's explanation too: both could be true, so the user is asked, never overruled.
         settled != WirelessDebuggingSettledVerdict.USER ->
-            if (pending == WirelessDebuggingOffCause.USER && (current == UserWdWish.NONE || current == UserWdWish.WANTS_ON)) UserWdWish.ASKING else current
+            if ((pending == WirelessDebuggingOffCause.USER || userSeenOverruled) && (current == UserWdWish.NONE || current == UserWdWish.WANTS_ON)) UserWdWish.ASKING else current
         pending == WirelessDebuggingOffCause.USER -> UserWdWish.WANTS_OFF
         current == UserWdWish.NONE || current == UserWdWish.WANTS_ON -> UserWdWish.ASKING
         else -> current
