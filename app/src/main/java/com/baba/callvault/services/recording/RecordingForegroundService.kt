@@ -802,12 +802,22 @@ class RecordingForegroundService : Service() {
     private suspend fun gatherCallEvidence(serial: Long, startedWallMs: Long) {
         fun publish(change: (CallEvidence) -> CallEvidence) { callEvidence.updateAndGet { if (it.serial == serial) change(it) else it } }
         val audio = applicationContext.getSystemService(android.media.AudioManager::class.java)
+        var lastCallStateLine: String? = null
         // Microphone access is read at the start, six seconds in, and whenever a capture channel goes to exact zeros for two
         // seconds (BabApps #432): every BLOCKED reading is kept with its time, so a mid-call switch-off is not missed.
         val sampler = CallGuardSampler(
             readZeroRunMs = LiveZeroRunSource::read,
             isMuted = { audio?.isMicrophoneMute == true },
-            readHold = CallHoldProbe::isHeld,
+            readHold = {
+                // The raw call-state text, once and again whenever it changes: the next device run then holds the real format.
+                CallHoldProbe.isHeld { raw ->
+                    val line = CallHoldProbe.describeRaw(raw)
+                    if (line != lastCallStateLine) {
+                        lastCallStateLine = line
+                        CallEndLog.record(applicationContext, "call state read during a long zero run: $line")
+                    }
+                }
+            },
             nowMs = android.os.SystemClock::elapsedRealtime,
             readAnyZeroRunMs = LiveZeroRunSource::readAny,
             readMicBlocked = { MicPrivacy.readNow(applicationContext, "a capture channel went to zeros") == MicPrivacy.State.BLOCKED },

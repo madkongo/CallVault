@@ -90,4 +90,15 @@ class CallStateDumpTest {
         val text = command?.joinToString(" ").orEmpty()
         assert(Regex("m\\(Foreground\\|Background\\|Ringing\\)CallState").containsMatchIn(text)) { text }
     }
+
+    @Test
+    fun `the raw call-state text is logged as one short line so the next device run gives a verbatim fixture`() {
+        assertEquals(
+            "mRingingCallState=0 mForegroundCallState=0 mBackgroundCallState=2",
+            CallHoldProbe.describeRaw(phone(0, 0, 2)),
+        )
+        assertEquals("unreadable", CallHoldProbe.describeRaw(null))
+        assertEquals("unreadable", CallHoldProbe.describeRaw("   "))
+        assertEquals(240, CallHoldProbe.describeRaw("x".repeat(1_000)).length)
+    }
 }

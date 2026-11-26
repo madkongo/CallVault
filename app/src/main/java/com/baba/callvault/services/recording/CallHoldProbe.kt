@@ -21,13 +21,23 @@ object CallHoldProbe {
 
     private const val READ_CAP_MS = 3_000L
 
-    /** True on hold, false when the call is in some other state, null when it could not be read. */
-    fun isHeld(): Boolean? {
+    /**
+     * True on hold, false when the call is in some other state, null when it could not be read. [onRaw] is told the text the
+     * recorder returned (null when it returned nothing), so the caller can log the real format once (BabApps #432).
+     */
+    fun isHeld(onRaw: (String?) -> Unit = {}): Boolean? {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) } ?: return null
         val outcome = BoundedCall.run("cv-call-hold-read", READ_CAP_MS) { recorder.diagnosticDump("call_state", null) }
-        val text = (outcome as? BoundedResult.Done)?.value ?: return null
+        val text = (outcome as? BoundedResult.Done)?.value
+        runCatching { onRaw(text) }
         return heldFrom(text)
     }
+
+    private const val RAW_SNIPPET_CHARS = 240
+
+    /** The raw call-state text as one short line for the always-on log, so a report holds the real format; "unreadable" for none. */
+    fun describeRaw(text: String?): String =
+        text?.replace(Regex("\\s+"), " ")?.trim()?.take(RAW_SNIPPET_CHARS)?.ifEmpty { null } ?: "unreadable"
 
     /**
      * Held when any phone's foreground slot is HOLDING, or its background slot is HOLDING with no ACTIVE foreground (the OP9's held
