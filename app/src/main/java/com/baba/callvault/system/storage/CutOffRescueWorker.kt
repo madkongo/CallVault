@@ -231,6 +231,17 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         val savedMillis = if (savedInFull) 0L else savedLengthMillis(file)
         val crashed = !savedInFull &&
             CutOffRescuePolicy.causeFor(AppStopHistory.exitRecords(applicationContext), file.lastModified()) == CutOffRescuePolicy.CutOffCause.CRASH
+        // Round 3 (B2-1): only a file that plays is published. One that does not (a trailer never written) is kept ONCE in waiting
+        // storage as unfinished: never published, never deleted, and the notice says it could not be finished (not a crash).
+        if (!com.baba.callvault.services.recording.PlayableFile.check(file)) {
+            val kept = WaitingRecordings.adopt(applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = false)
+            CallEndLog.record(applicationContext, "cut-off rescue: ${CallEndLog.safeName(file.name)} does not play (not finished); kept ${if (kept != null) "in waiting storage" else "in staging"}, not published")
+            if (kept != null) com.baba.callvault.utils.runCatchingSuspend {
+                com.baba.callvault.services.recording.RecordingNotificationHelper(applicationContext)
+                    .showErrorNotification(applicationContext.getString(com.baba.callvault.R.string.recording_error_late_finish_failed))
+            }.onFailure { AppLogger.w(TAG, "Could not post the unfinished-recording notice: ${it.message}") }
+            return null
+        }
         val uri = publishStaged(applicationContext, note.folderUri.toUri(), fileName, note.mimeType, file)
         if (uri == null) {
             // Review 2026-11-20: retrying the folder its note names for ever is what kept a call from a lost folder out

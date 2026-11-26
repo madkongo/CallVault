@@ -104,7 +104,7 @@ class CaptureLevelsTest {
     fun `the levels line survives a round trip inside the recorder diagnostics`() {
         val levels = measure(2, pcm(6, 400, 0))
         val diagnostics = "overrunMs=5\n" + levels.line() + "\ncapture recovery: shellApp=ok"
-        assertEquals(levels, CaptureLevels.parse(diagnostics))
+        assertEquals(levels.copy(track = null), CaptureLevels.parse(diagnostics))
         assertEquals("overrunMs=5\ncapture recovery: shellApp=ok", CaptureLevels.strip(diagnostics))
     }
 
@@ -230,7 +230,7 @@ class CaptureLevelsTest {
     @Test
     fun `the tail figures survive the recorder to app line, and an older line parses as not measured`() {
         val levels = measure(2, soundThen(zeroSeconds = 40, soundSeconds = 10))
-        assertEquals(levels, CaptureLevels.parse("x\n" + levels.line()))
+        assertEquals(levels.copy(track = null), CaptureLevels.parse("x\n" + levels.line()))
         val old = CaptureLevels.parse("capture levels: ch=2 ms=50000 p0=3000 p1=3000")
         assertEquals(CaptureLevels.NOT_MEASURED, old!!.trailingZeroMs)
         assertEquals(Verdict.SOUND, CaptureSilence.judge(old))
@@ -239,5 +239,58 @@ class CaptureLevelsTest {
     @Test
     fun `a zero tail on a call that had not connected is not judged`() {
         assertEquals(Verdict.SOUND, CaptureSilence.judge(measure(2, soundThen(zeroSeconds = 40, soundSeconds = 10)), callConnected = false))
+    }
+
+    // ---- BabApps #432: the per-channel record ----
+
+    @Test
+    fun `the meter records every 100 ms window of every channel, before any downmix`() {
+        val bytes = pcm(2, 0, 2_000) + pcm(1, 50, 2_000) + pcm(1, 2_000, 0)
+        val track = measure(2, bytes).track!!
+        assertEquals(40, track.windows)
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.ZERO, track.classAt(0, 0))
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.SOUND, track.classAt(1, 0))
+        // ch0's 50 (dither) and then its 2000 (sound) are one non-zero run, which is sound: the record keeps exact zeros and "any sound".
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.SOUND, track.classAt(0, 25))
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.SOUND, track.classAt(0, 35))
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.ZERO, track.classAt(1, 35))
+    }
+
+    @Test
+    fun `a mono capture records one channel`() {
+        val track = measure(1, pcm(3, 0)).track!!
+        assertEquals(1, track.channels)
+        assertEquals(30, track.windows)
+    }
+
+    @Test
+    fun `the old levels line is exactly what it was, and the record is a separate line`() {
+        val levels = measure(2, pcm(10, 0, 2_000))
+        assertEquals(true, levels.line().matches(Regex("""capture levels: ch=2 ms=10000 p0=0 p1=\d+ tail0=0 gap0=0""")))
+        assertEquals(false, "levels2" in levels.line())
+        assertEquals(1, (levels.line() + "\n" + levels.track!!.line()).lines().count { it.startsWith("levels2:") })
+    }
+
+    @Test
+    fun `the old reader keeps working on a diagnostics text that also carries the record`() {
+        val levels = measure(2, pcm(10, 0, 2_000))
+        val text = "x=1\n" + levels.line() + "\n" + levels.track!!.line()
+        val parsed = CaptureLevels.parse(text)!!
+        assertEquals(levels.peak1, parsed.peak1)
+        assertEquals(levels.track!!.windows, parsed.track!!.windows)
+        assertEquals("x=1", CaptureLevels.strip(text))
+    }
+
+    @Test
+    fun `an older recorder's text has the old line only, so the record is absent and never invented`() {
+        val parsed = CaptureLevels.parse("capture levels: ch=2 ms=10000 p0=0 p1=2000 tail0=0 gap0=0")!!
+        assertEquals(null, parsed.track)
+    }
+
+    @Test
+    fun `a channel that only ever carried dither is a dither run, not sound`() {
+        val track = measure(2, pcm(2, 50, 2_000)).track!!
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.DITHER, track.classAt(0, 5))
+        assertEquals(com.baba.callvault.services.recording.verdict.LevelClass.SOUND, track.classAt(1, 5))
     }
 }

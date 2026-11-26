@@ -89,4 +89,28 @@ class CaptureFaultLinesTest {
         assertTrue(CaptureFaultLines.threadFailed("encode", null).contains("no message"))
         assertTrue(CaptureFaultLines.threadFailed("encode", "codec died").contains("codec died"))
     }
+
+    // ---- BabApps #432 / #185: the fault run in milliseconds, so it can be judged against the call ----
+
+    @Test
+    fun `a run of failed reads is timed from its first read to its last`() {
+        val tally = ReadFaultTally()
+        tally.onRead(4096, nowMs = 0L)
+        tally.onRead(-6, nowMs = 1_000L)
+        tally.onRead(-6, nowMs = 21_000L)
+        tally.onRead(-6, nowMs = 31_000L)
+        tally.onRead(4096, nowMs = 31_020L)
+        tally.onRead(-6, nowMs = 40_000L)
+        tally.onRead(-6, nowMs = 41_000L)
+        assertEquals(30_000L, tally.longestRunMs)
+        assertTrue(tally.summary()!!, "longestRunMs=30000" in tally.summary()!!)
+    }
+
+    @Test
+    fun `the app reads the fault run back out of the capture diagnostics, 0 when there is none`() {
+        assertEquals(30_000L, ReadFaultTally.longestRunMsIn("a=1\nreadErrors=4 firstCode=-6(DEAD_OBJECT) longestRun=3 longestRunMs=30000\nb=2"))
+        assertEquals(0L, ReadFaultTally.longestRunMsIn("readErrors=4 firstCode=-6(DEAD_OBJECT) longestRun=3"))
+        assertEquals(0L, ReadFaultTally.longestRunMsIn(null))
+        assertEquals(0L, ReadFaultTally.longestRunMsIn("longestRunMs=abc"))
+    }
 }

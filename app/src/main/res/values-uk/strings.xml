@@ -987,6 +987,16 @@
     <string name="carrier_call_silent_other_app">Під час цього дзвінка звук не записався. Можливо, під час цього дзвінка мікрофон використовував інший застосунок, наприклад фільтр дзвінків, помічник для дзвінків або голосовий помічник. Вимкніть їх для дзвінків і спробуйте ще раз. Файл збережено на випадок, якщо ви захочете його перевірити.</string>
     <string name="carrier_call_silent_bluetooth">Під час цього дзвінка звук не записався. Звук міг піти на пристрій Bluetooth, який телефони часто не можуть записувати. Спробуйте розмовний динамік або гучний зв’язок. Файл збережено на випадок, якщо ви захочете його перевірити.</string>
     <string name="carrier_call_part_silent">Цей дзвінок став беззвучним, і звук не повернувся: наприкінці запису немає звуку. Файл збережено на випадок, якщо ви захочете його перевірити.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Ваша сторона цього дзвінка беззвучна протягом усього дзвінка. Записано лише співрозмовника.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Ваша сторона беззвучна, тому що доступ до мікрофона було вимкнено в швидких налаштуваннях.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Одна з двох сторін цього дзвінка беззвучна протягом усього дзвінка. Записано лише один голос.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Сторона співрозмовника беззвучна протягом усього дзвінка. Записано лише вашу сторону.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Частина цього дзвінка беззвучна, тому що доступ до мікрофона було вимкнено в швидких налаштуваннях.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Зараз записується дзвінок. Увімкнення цієї функції перезапускає службу налагодження Android і перервало б дзвінок. Спробуйте ще раз після дзвінка.</string>
     <string name="offline_left_open_recording">Зараз записується дзвінок, тому з\'єднання без Wi-Fi лишається відкритим до завершення дзвінка. Після цього CallVault закриє його сам. Усе інше вимкнено.</string>

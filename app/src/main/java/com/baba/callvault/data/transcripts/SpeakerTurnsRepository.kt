@@ -11,6 +11,7 @@ package com.baba.callvault.data.transcripts
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.ChannelMap
+import com.baba.callvault.services.recording.verdict.ChannelMapCache
 import com.baba.callvault.data.FirstSpeakerHeuristic
 import com.baba.callvault.data.ChannelMapCorroboration
 import com.baba.callvault.data.transcripts.db.SpeakerTurnsEntry
@@ -160,7 +161,7 @@ object SpeakerTurnsRepository {
         val override = ChannelMap.fromKey(AppPreferences(context).getSpeakerMapOverride())
         if (override != ChannelMap.UNKNOWN) return override
 
-        if (!TranscriptDatabase.exists(context)) return ChannelMap.UNKNOWN
+        if (!TranscriptDatabase.exists(context)) return ChannelMap.UNKNOWN.also { ChannelMapCache.write(context, it) }
         return runCatching {
             val dao = TranscriptDatabase.get(context).speakerTurnsDao()
             val observations = dao.recentOutgoing(OBSERVATION_WINDOW).map {
@@ -168,6 +169,8 @@ object SpeakerTurnsRepository {
             }
             ChannelMapCorroboration.trusted(observations)
         }.getOrDefault(ChannelMap.UNKNOWN)
+            // What the end of the next call reads without the database (the verdict names a side only when this is known).
+            .also { ChannelMapCache.write(context, it) }
     }
 
     /** The stored turns for [displayName], or an empty string. */

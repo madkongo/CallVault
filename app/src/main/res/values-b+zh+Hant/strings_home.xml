@@ -21,6 +21,10 @@
     <string name="home_health_missed_secure_settings_unnamed">有一通通話未被錄音 — CallVault 已失去啟動錄音的權限。</string>
     <string name="home_health_setup_changed">自上一通通話以來設定已更改 — 下一通通話將確認它是否仍然有效。</string>
     <string name="home_health_unverified">你的下一通通話將確認錄音功能正常。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">你上一通通話已錄製，但無法自動檢查。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">通話正在錄製中。這支手機的錄音方式目前還無法自動檢查。</string>
     <string name="home_health_verified">上次驗證於 %1$s。</string>
     <string name="home_health_verified_just_now">剛剛驗證過。</string>
     <string name="home_hero_pill_dev_options_off">無法錄音</string>
@@ -389,6 +393,26 @@
     <string name="home_health_failed_no_sound_bluetooth_at">你的通話（%1$s）沒有錄到任何聲音。聲音可能進入了藍牙裝置，而手機通常無法錄製藍牙裝置的聲音。檔案已保留。</string>
     <string name="home_health_failed_part_silent">你上一通通話變為靜音後再未恢復：結尾部分沒有聲音。檔案已保留。</string>
     <string name="home_health_failed_part_silent_at">你的通話（%1$s）變為靜音後再未恢復：結尾部分沒有聲音。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">你上一通通話中，你這一方在整通通話中都是靜音，只錄到了對方。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">你的通話（%1$s）中，你這一方在整通通話中都是靜音，只錄到了對方。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">你的通話（%1$s）中你這一方是靜音，因為快速設定中的麥克風權限已關閉。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">你上一通通話中你這一方是靜音，因為快速設定中的麥克風權限已關閉。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">你的通話（%1$s）中，對方在整通通話中都是靜音，只錄到了你這一方。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">你上一通通話其中一方在整通通話中都是靜音，只錄到一個人的聲音。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">你的通話（%1$s）其中一方在整通通話中都是靜音，只錄到一個人的聲音。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">你上一通通話中，對方在整通通話中都是靜音，只錄到了你這一方。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">你上一通通話有一部分是靜音，因為快速設定中的麥克風權限已關閉。檔案已保留。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">你的通話（%1$s）有一部分是靜音，因為快速設定中的麥克風權限已關閉。檔案已保留。</string>
     <string name="home_health_failed_one_sided_at">你的 App 通話（%1$s）只錄到你這一方。</string>
     <string name="home_health_failed_one_sided_vivo_at">你的 App 通話（%1$s）只錄到你這一方。在 vivo 手機上：開啟「錄音機」 App → App 通話錄音並開啟（同時開啟自動開始錄音）。</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">你的 App 通話（%1$s）只錄到你這一方。這支 vivo 手機不允許 App 在 App 通話中錄製對方的聲音，且沒有可開啟此功能的選項。一般電話通話會錄下雙方。</string>

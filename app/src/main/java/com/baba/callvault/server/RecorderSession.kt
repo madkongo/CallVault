@@ -43,8 +43,20 @@ internal class RecorderSession(
     private val bitRate: Int,
     /** The daemon's received fd copy. Muxer writes through it; closed by [stop] after muxer.close(). */
     private val outFd: ParcelFileDescriptor,
-    private val scrcpyJarPath: String
+    private val scrcpyJarPath: String,
+    /** This capture's number in the recorder, carried by its finish line (BabApps #432). */
+    private val finishId: Long = 0L,
 ) : RecordingSession {
+
+    /** Set by [stop] once it has decided (BabApps #432, §2e): null while not stopped or still undecided. */
+    @Volatile private var finishReading: com.baba.callvault.server.encoder.FinishLine.Reading? = null
+
+    override fun finishLine(): String {
+        val r = finishReading ?: return com.baba.callvault.server.encoder.FinishLine.line(finishId, com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED, null, null)
+        return com.baba.callvault.server.encoder.FinishLine.line(r.id, r.state, r.muxOk, r.eosOk)
+    }
+
+    override fun captureDiagnostics(): String = finishLine()
 
     private companion object {
     /** Absolute path, so the binary cannot be picked from a PATH we do not control. */
@@ -184,15 +196,34 @@ internal class RecorderSession(
 
         // Wait briefly for the read thread to drain any late bytes before we finalise the muxer.
         runCatching { readThread?.join(READ_DRAIN_WAIT_MS) }
-
-        // Close the muxer LAST among writers — MediaMuxer.stop() writes the container trailer, without
-        // which the file is structurally incomplete and may not play.
-        runCatching { muxer?.close() }
+        if (readThread?.isAlive == true) {
+            // Still inside a read (N2-058): closing the socket unblocks it. Only after it has left may the muxer be finished:
+            // MediaMuxer is not thread-safe, and stop() under a writeSampleData loses the trailer or crashes the recorder.
+            runCatching { clientConnection?.close() }
+            runCatching { readThread?.join(READ_DRAIN_WAIT_MS) }
+        }
+        val readEnded = readThread?.isAlive != true
+        val m = muxer
+        if (!readEnded) {
+            AppLogger.e(TAG, "scrcpy read thread still running after the socket was closed; finishing the muxer anyway (its writes are locked out once closed)")
+        }
+        // Close the muxer LAST among writers — MediaMuxer.stop() writes the container trailer, without which the file is
+        // structurally incomplete and may not play. Closed even when the read thread outlived the socket close (round 2, L1): close()
+        // and writePacket() share one lock, and a closed muxer drops every later packet, so there is no write after close and no
+        // leaked muxer or descriptor in this long-lived recorder.
+        runCatching { m?.close() }
         runCatching { clientConnection?.close() }
-
         // Close the daemon's OWN received pfd copy. The app closes its own copy separately (proven: the
         // pfd survives the binder hop as an independent fd per process).
         runCatching { outFd.close() }
+        // FINALISED when the muxer's stop returned; eos=ok only when the read thread had ended, so a stream cut under a live read
+        // is never confirmed (BabApps #432, §2e).
+        val muxOk = m?.stopOk
+        finishReading = com.baba.callvault.server.encoder.FinishLine.Reading(
+            finishId,
+            if (muxOk == true) com.baba.callvault.server.encoder.FinishLine.State.FINALISED else com.baba.callvault.server.encoder.FinishLine.State.FAILED,
+            muxOk, readEnded,
+        )
 
         // Clear any lingering server so it doesn't hold the audio source for the next run.
         killStaleServersLocally()

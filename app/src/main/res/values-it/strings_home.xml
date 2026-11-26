@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Una chiamata non è stata registrata — CallVault aveva perso l\'autorizzazione per avviare la registrazione.</string>
     <string name="home_health_setup_changed">La configurazione è cambiata dalla tua ultima chiamata — la prossima confermerà se funziona ancora.</string>
     <string name="home_health_unverified">La tua prossima chiamata confermerà che la registrazione funziona.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">La tua ultima chiamata è stata registrata, ma non è stato possibile verificarla automaticamente.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Le chiamate vengono registrate. Il metodo di registrazione di questo telefono non può ancora essere verificato automaticamente.</string>
     <string name="home_health_verified">Ultima verifica %1$s.</string>
     <string name="home_health_verified_just_now">Verificato proprio ora.</string>
     <string name="home_hero_pill_dev_options_off">Registrazione non disponibile</string>
@@ -384,6 +388,26 @@
     <string name="home_health_failed_no_sound_bluetooth_at">Nessun suono è stato registrato durante la tua chiamata (%1$s). L’audio potrebbe essere andato a un dispositivo Bluetooth, che i telefoni spesso non riescono a registrare. Il file è conservato.</string>
     <string name="home_health_failed_part_silent">La tua ultima chiamata è diventata silenziosa e non è più tornata: la parte finale non ha suono. Il file è conservato.</string>
     <string name="home_health_failed_part_silent_at">La tua chiamata (%1$s) è diventata silenziosa e non è più tornata: la parte finale non ha suono. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Il tuo lato della tua ultima chiamata è silenzioso per tutta la chiamata. È stata registrata solo l’altra persona. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Il tuo lato della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stata registrata solo l’altra persona. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Il tuo lato della tua chiamata (%1$s) è silenzioso perché l’accesso al microfono era disattivato nelle impostazioni rapide. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Il tuo lato della tua ultima chiamata è silenzioso perché l’accesso al microfono era disattivato nelle impostazioni rapide. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Il lato dell’altra persona della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Uno dei due lati della tua ultima chiamata è silenzioso per tutta la chiamata. È stata registrata una sola voce. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Uno dei due lati della tua chiamata (%1$s) è silenzioso per tutta la chiamata. È stata registrata una sola voce. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Il lato dell’altra persona della tua ultima chiamata è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Una parte della tua ultima chiamata è silenziosa perché l’accesso al microfono era disattivato nelle impostazioni rapide. Il file è conservato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Una parte della tua chiamata (%1$s) è silenziosa perché l’accesso al microfono era disattivato nelle impostazioni rapide. Il file è conservato.</string>
     <string name="home_health_failed_one_sided_at">Nella tua chiamata da app (%1$s) è stato registrato solo il tuo lato.</string>
     <string name="home_health_failed_one_sided_vivo_at">Nella tua chiamata da app (%1$s) è stato registrato solo il tuo lato. Su vivo: apri l\'app Registratore → Registrazione delle chiamate nelle app e attivala (con Avvio automatico).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Nella tua chiamata da app (%1$s) è stato registrato solo il tuo lato. Questo telefono vivo impedisce alle app di registrare l\'altra persona nelle chiamate tramite app, senza alcuna opzione per consentirlo. Le normali chiamate telefoniche vengono registrate da entrambi i lati.</string>

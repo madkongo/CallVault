@@ -23,11 +23,20 @@ class CaptureLevelMeter(
     private val sampleRate: Int,
     /** Told the current exact-zero run after every window (see [LiveCaptureZeroRun]); null in tests that do not need it. */
     private val liveZeroRun: ((Long) -> Unit)? = null,
+    /** Told the current run of windows in which ANY channel is exact zero (after the first sound) after every window. */
+    private val liveAnyZeroRun: ((Long) -> Unit)? = null,
 ) {
 
     private var frames = 0L
     private var peak0 = 0
     private var peak1 = 0
+
+    // The same windows, per channel, as the record the verdict reads (BabApps #432): one class per channel per 100 ms.
+    private var windowPeak0 = 0
+    private var windowPeak1 = 0
+    private val trackBuilder = com.baba.callvault.services.recording.verdict.CaptureLevelTrack.Builder(channels.coerceIn(1, 2))
+    private val windowPeaks = IntArray(channels.coerceIn(1, 2))
+    private var anyZeroWindowsNow = 0L
 
     // Stretches of EXACT digital zeros (peak 0 on every channel; a mono capture is its own mix) after the first sound, judged
     // on whole windows. Only exact zeros: a held, muted or queued call is quiet but a lost capture is zeros (BabApps #416).
@@ -46,10 +55,12 @@ class CaptureLevelMeter(
         while (i < whole) {
             val a = abs(pcm, i)
             if (a > peak0) peak0 = a
+            if (a > windowPeak0) windowPeak0 = a
             var framePeak = a
             if (channels > 1) {
                 val b = abs(pcm, i + 2)
                 if (b > peak1) peak1 = b
+                if (b > windowPeak1) windowPeak1 = b
                 if (b > framePeak) framePeak = b
             }
             if (framePeak > windowPeak) windowPeak = framePeak
@@ -66,9 +77,19 @@ class CaptureLevelMeter(
         peak1 = if (channels > 1) peak1 else NO_CHANNEL,
         trailingZeroMs = zeroWindowsNow * WINDOW_MILLIS,
         recoveredZeroMs = longestRecoveredZeroWindows * WINDOW_MILLIS,
+        track = trackBuilder.build().cappedTo(com.baba.callvault.services.recording.verdict.CaptureLevelTrack.MAX_LINE_CHARS),
     )
 
     private fun closeWindow() {
+        windowPeaks[0] = windowPeak0
+        if (channels > 1) windowPeaks[1] = windowPeak1
+        trackBuilder.add(windowPeaks)
+        // A window in which ANY channel is exact zero, after the first sound on any channel (BabApps #432).
+        val anyChannelZero = windowPeak0 == 0 || (channels > 1 && windowPeak1 == 0)
+        if (windowPeak > CaptureSilence.SILENCE_PEAK) soundSeen = true
+        anyZeroWindowsNow = if (soundSeen && anyChannelZero) anyZeroWindowsNow + 1 else 0
+        windowPeak0 = 0
+        windowPeak1 = 0
         if (windowPeak > CaptureSilence.SILENCE_PEAK) {
             soundSeen = true
             // A stretch that ended with sound coming back is a recovered one: logged, never a verdict.
@@ -85,6 +106,7 @@ class CaptureLevelMeter(
         windowFilled = 0
         windowPeak = 0
         liveZeroRun?.invoke(zeroWindowsNow * WINDOW_MILLIS)
+        liveAnyZeroRun?.invoke(anyZeroWindowsNow * WINDOW_MILLIS)
     }
 
     private fun abs(pcm: ByteArray, at: Int): Int {
@@ -107,7 +129,14 @@ class CaptureLevelMeter(
  * (logged only). Both are [NOT_MEASURED] from a recorder that does not measure them.
  */
 data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, val peak1: Int,
-    val trailingZeroMs: Long = NOT_MEASURED, val recoveredZeroMs: Long = NOT_MEASURED) {
+    val trailingZeroMs: Long = NOT_MEASURED, val recoveredZeroMs: Long = NOT_MEASURED,
+    /** What every 100 ms window of every channel sounded like; null from a recorder that does not send it. */
+    val track: com.baba.callvault.services.recording.verdict.CaptureLevelTrack? = null,
+    /**
+     * Measured from a DECODED lossy file (the scrcpy fallback's post-call decode, BabApps #432 §2e), not from the captured PCM: a
+     * codec may turn digital silence into faint noise and adds priming, so only "heard" or "no sound" may be read from it.
+     */
+    val lossy: Boolean = false) {
 
     /** The loudest sample on any channel. */
     val loudest: Int get() = maxOf(peak0, peak1)
@@ -130,12 +159,18 @@ data class CaptureLevels(val channels: Int, val millis: Long, val peak0: Int, va
                 CaptureLevels(
                     ch.toInt(), ms.toLong(), p0.toInt(), p1.toInt(),
                     if (tail.isEmpty()) NOT_MEASURED else tail.toLong(), if (gap.isEmpty()) NOT_MEASURED else gap.toLong(),
+                    track = com.baba.callvault.services.recording.verdict.CaptureLevelTrack.parse(text),
                 )
             }.getOrNull()
         }
 
-        /** [text] without its levels line, so the rest can still be logged as the capture's health. */
-        fun strip(text: String): String = text.lines().filterNot { it.startsWith(PREFIX) }.joinToString("\n").trim()
+        /** [text] without its levels line and its per-channel record, so the rest can still be logged as the capture's health. */
+        fun strip(text: String): String = text.lines()
+            .filterNot { it.startsWith(PREFIX) || it.startsWith(com.baba.callvault.services.recording.verdict.CaptureLevelTrack.PREFIX) }
+            .joinToString("\n").trim()
+
+        /** What the recorder sends: the old levels line, then the per-channel record (older apps read the first and ignore the second). */
+        fun wireText(levels: CaptureLevels): String = listOfNotNull(levels.line(), levels.track?.line()).joinToString("\n")
     }
 }
 

@@ -25,30 +25,111 @@ internal class CaptureDiagnosticsSlot(
     private val recovery: CaptureRecoveryLog = CaptureRecoveryLog.current,
 ) {
 
-    @Volatile
-    var value: String = ""
-        private set
+    /**
+     * A stopped session whose file may still be in progress (BabApps #432): its diagnostics are read live, so the finish line
+     * and the levels the encoder publishes as it ends reach the app's late poll. Dropped (frozen into [stored]) once its finish
+     * line is no longer UNFINALISED, so the session and its buffers are not held until the next call.
+     */
+    private class Live(val session: RecordingSession, val routeLine: String, val recovery: String)
+
+    @Volatile private var live: Live? = null
+    @Volatile private var stored: String = ""
+
+    /**
+     * The previous capture, when a new start was accepted while it was still finishing its file (round 2, L3): its finish line
+     * is still answered (read live, then frozen), so the app's late poll for THAT capture finds its own line and never reads
+     * the new capture's as its end.
+     */
+    @Volatile private var previous: RecordingSession? = null
+    @Volatile private var previousLine: String = ""
+
+    val value: String
+        get() {
+            val cur = current()
+            val prev = com.baba.callvault.server.encoder.FinishLine.previous(previousFinishLine())
+            if (prev.isEmpty()) return cur
+            // Before the recovery marker (round 4): the app reads finish lines only from the health part, never from the summary.
+            val (health, recovery) = CaptureRecoveryLog.split(cur)
+            return CaptureRecoveryLog.append(listOfNotNull(health?.takeIf { it.isNotEmpty() }, prev).joinToString("\n"), recovery.orEmpty())
+        }
+
+    private fun previousFinishLine(): String {
+        val p = previous ?: return previousLine
+        val line = runCatching { p.finishLine() }.getOrDefault("")
+        if (com.baba.callvault.server.encoder.FinishLine.parse(line)?.state != com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED) {
+            synchronized(this) { if (previous === p) { previousLine = line; previous = null } }
+        }
+        return line
+    }
+
+    private fun current(): String {
+            val l = live ?: return stored
+            val health = runCatching { l.session.captureDiagnostics() }.getOrElse {
+                AppLogger.w(TAG, "Could not read the capture's health: ${it.message}")
+                ""
+            }
+            val text = CaptureRecoveryLog.append(listOf(l.routeLine, health).filter { it.isNotEmpty() }.joinToString("\n"), l.recovery)
+            val finish = com.baba.callvault.server.encoder.FinishLine.parse(health)
+            if (finish == null || finish.state != com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED) {
+                synchronized(this) { if (live === l) { stored = text; live = null } }
+            }
+            return text
+    }
+
+    /**
+     * A stop has begun on [session] (BabApps #432): from now on the answer is that session's own, read live, so an answer
+     * given before the stop has finished is never the previous call's. The route and the recovery summary come at [sessionEnded].
+     */
+    fun stopBegan(session: RecordingSession?) {
+        if (session == null) return
+        live = Live(session, "", "")
+    }
 
     /** A new app-call start was accepted: nothing from an earlier call may be read as this one's. */
+    /**
+     * A start was accepted as capture [id] (round 2, B1-2): nothing an earlier call left is answered as this one's. The answer is
+     * this capture's "started" line until its stop, which the app reads right after its start to learn its own id. A previous
+     * capture still finishing its file keeps only its finish line (see [previous]).
+     */
+    @Synchronized
+    fun startAccepted(id: Long) {
+        val l = live
+        val stillFinishing = l != null && com.baba.callvault.server.encoder.FinishLine.parse(runCatching { l.session.finishLine() }.getOrDefault(""))
+            ?.state == com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED
+        previous = if (stillFinishing) l?.session else null
+        previousLine = ""
+        live = null
+        stored = com.baba.callvault.server.encoder.FinishLine.line(id, com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED, null, null)
+        recovery.reset()
+    }
+
+    /**
+     * The start of capture [id] failed on every path (round 3, B2-2): its final line is FAILED with nothing written (mux=none),
+     * so the app does not wait for it and takes the empty-capture path. Only when the answer is still that capture's start line.
+     */
+    @Synchronized
+    fun captureFailed(id: Long) {
+        if (live != null) return
+        if (com.baba.callvault.server.encoder.FinishLine.parse(stored)?.id != id) return
+        stored = com.baba.callvault.server.encoder.FinishLine.line(id, com.baba.callvault.server.encoder.FinishLine.State.FAILED, null, null)
+    }
+
     fun startAccepted() {
-        value = ""
+        live = null
+        stored = ""
         recovery.reset()
     }
 
     fun startFailed(error: Throwable) {
-        value = CaptureRecoveryLog.append(VoipStartFailure.line(error), recovery.drain())
+        live = null
+        stored = CaptureRecoveryLog.append(VoipStartFailure.line(error), recovery.drain())
     }
 
     /** A stop tore [session] down. With no session there is nothing new to say, so a start failure stays readable. */
     fun sessionEnded(session: RecordingSession?, routeLine: String = "") {
         if (session == null) return
-        val health = runCatching { session.captureDiagnostics() }.getOrElse {
-            AppLogger.w(TAG, "Could not read the capture's health: ${it.message}")
-            ""
-        }
-        // The route leads (review C131); the capture's own health follows it unchanged.
-        val withRoute = listOf(routeLine, health).filter { it.isNotEmpty() }.joinToString("\n")
-        value = CaptureRecoveryLog.append(withRoute, recovery.drain())
+        // The route leads (review C131); the capture's own health follows it unchanged, read live until its file is finished.
+        live = Live(session, routeLine, recovery.drain())
     }
 
     private companion object {

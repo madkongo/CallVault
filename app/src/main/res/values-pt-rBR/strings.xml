@@ -977,6 +977,16 @@
     <string name="carrier_call_silent_other_app">Nenhum som foi captado nesta chamada. Outro app pode ter usado o microfone durante esta chamada, como triagem de chamadas, assistente de chamadas ou assistente de voz. Desative-os para chamadas e tente de novo. O arquivo foi mantido caso você queira conferir.</string>
     <string name="carrier_call_silent_bluetooth">Nenhum som foi captado nesta chamada. O áudio pode ter ido para um dispositivo Bluetooth, que os celulares muitas vezes não conseguem gravar. Tente usar o fone de ouvido do aparelho ou o alto-falante. O arquivo foi mantido caso você queira conferir.</string>
     <string name="carrier_call_part_silent">Esta chamada ficou muda e não voltou: o final não tem som. O arquivo foi mantido caso você queira conferir.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Seu lado desta chamada está em silêncio durante toda a chamada. Só a outra pessoa foi gravada.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Seu lado está em silêncio porque o acesso ao microfone estava desativado nas configurações rápidas.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Um dos dois lados desta chamada está em silêncio durante toda a chamada. Apenas uma voz foi gravada.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">O lado da outra pessoa está em silêncio durante toda a chamada. Só o seu lado foi gravado.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Parte desta chamada está em silêncio porque o acesso ao microfone estava desativado nas configurações rápidas.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Uma chamada está sendo gravada agora. Ativar isto reinicia o serviço de depuração do Android e encerraria a chamada. Tente novamente depois da chamada.</string>
     <string name="offline_left_open_recording">Uma chamada está sendo gravada, então a conexão fora do Wi-Fi continua aberta até a chamada terminar. Depois, o CallVault a fecha sozinho. Todo o resto está desativado.</string>

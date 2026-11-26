@@ -972,6 +972,16 @@
     <string name="carrier_call_silent_other_app">Không ghi được âm thanh trong cuộc gọi này. Có thể một ứng dụng khác đã dùng micrô trong cuộc gọi này, chẳng hạn lọc cuộc gọi, trợ lý cuộc gọi hoặc trợ lý giọng nói. Hãy tắt chúng cho cuộc gọi rồi thử lại. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
     <string name="carrier_call_silent_bluetooth">Không ghi được âm thanh trong cuộc gọi này. Âm thanh có thể đã đi tới một thiết bị Bluetooth, thứ mà điện thoại thường không ghi được. Hãy thử dùng loa trong hoặc loa ngoài. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
     <string name="carrier_call_part_silent">Cuộc gọi này bị im lặng và không có lại âm thanh: phần cuối không có tiếng. Tệp được giữ lại phòng khi bạn muốn kiểm tra.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Phía bạn trong cuộc gọi này im lặng suốt cuộc gọi. Chỉ ghi được người kia.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Phía bạn im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Một trong hai phía của cuộc gọi này im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Phía người kia im lặng suốt cuộc gọi. Chỉ ghi được phía bạn.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Một phần của cuộc gọi này bị im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">Một cuộc gọi đang được ghi âm. Bật tùy chọn này sẽ khởi động lại dịch vụ gỡ lỗi của Android và làm cuộc gọi bị ngắt. Hãy thử lại sau cuộc gọi.</string>
     <string name="offline_left_open_recording">Một cuộc gọi đang được ghi âm, nên kết nối ngoài Wi-Fi vẫn mở cho đến khi cuộc gọi kết thúc. Sau đó CallVault sẽ tự đóng kết nối này. Mọi thứ khác đã được tắt.</string>

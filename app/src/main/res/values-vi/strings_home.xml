@@ -22,6 +22,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Một cuộc gọi đã không được ghi âm — CallVault đã mất quyền khởi động trình ghi âm.</string>
     <string name="home_health_setup_changed">Thiết lập đã thay đổi kể từ cuộc gọi gần nhất — cuộc gọi tiếp theo sẽ xác nhận nó còn hoạt động hay không.</string>
     <string name="home_health_unverified">Cuộc gọi tiếp theo của bạn sẽ xác nhận rằng việc ghi âm hoạt động.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Cuộc gọi gần nhất của bạn đã được ghi, nhưng không thể tự động kiểm tra.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Các cuộc gọi đang được ghi. Chưa thể tự động kiểm tra phương thức ghi âm của điện thoại này.</string>
     <string name="home_health_verified">Xác nhận lần cuối %1$s.</string>
     <string name="home_health_verified_just_now">Vừa xác nhận xong.</string>
     <string name="home_hero_pill_dev_options_off">Không thể ghi âm</string>
@@ -384,6 +388,26 @@
     <string name="home_health_failed_no_sound_bluetooth_at">Không ghi được âm thanh trong cuộc gọi của bạn (%1$s). Âm thanh có thể đã đi tới một thiết bị Bluetooth, thứ mà điện thoại thường không ghi được. Tệp được giữ lại.</string>
     <string name="home_health_failed_part_silent">Cuộc gọi gần nhất của bạn bị im lặng và không có lại âm thanh: phần cuối không có tiếng. Tệp được giữ lại.</string>
     <string name="home_health_failed_part_silent_at">Cuộc gọi của bạn (%1$s) bị im lặng và không có lại âm thanh: phần cuối không có tiếng. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Phía bạn trong cuộc gọi gần nhất im lặng suốt cuộc gọi. Chỉ ghi được người kia. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Phía bạn trong cuộc gọi (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được người kia. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Phía bạn trong cuộc gọi (%1$s) im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Phía bạn trong cuộc gọi gần nhất im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Phía người kia trong cuộc gọi (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">Một trong hai phía của cuộc gọi gần nhất của bạn im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">Một trong hai phía của cuộc gọi của bạn (%1$s) im lặng suốt cuộc gọi. Chỉ ghi được một giọng nói. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Phía người kia trong cuộc gọi gần nhất im lặng suốt cuộc gọi. Chỉ ghi được phía bạn. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Một phần của cuộc gọi gần nhất của bạn bị im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh. Tệp được giữ lại.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Một phần của cuộc gọi của bạn (%1$s) bị im lặng vì quyền truy cập micrô đã tắt trong cài đặt nhanh. Tệp được giữ lại.</string>
     <string name="home_health_failed_one_sided_at">Chỉ có phía bạn được ghi trong cuộc gọi ứng dụng của bạn (%1$s).</string>
     <string name="home_health_failed_one_sided_vivo_at">Chỉ có phía bạn được ghi trong cuộc gọi ứng dụng của bạn (%1$s). Trên vivo: mở ứng dụng Ghi âm → Ghi âm cuộc gọi trong ứng dụng và bật nó (cùng với Tự động bắt đầu ghi).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Chỉ có phía bạn được ghi trong cuộc gọi ứng dụng của bạn (%1$s). Điện thoại vivo này chặn các ứng dụng ghi âm người kia trong cuộc gọi qua ứng dụng và không có tùy chọn nào để cho phép. Cuộc gọi điện thoại thông thường được ghi cả hai phía.</string>

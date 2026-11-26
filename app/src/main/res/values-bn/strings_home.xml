@@ -75,6 +75,10 @@
     <string name="home_health_verified">শেষ যাচাই %1$s।</string>
     <string name="home_health_verified_just_now">এইমাত্র যাচাই করা হয়েছে।</string>
     <string name="home_health_unverified">আপনার পরের কলেই নিশ্চিত হবে রেকর্ডিং কাজ করছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">আপনার শেষ কলটি রেকর্ড হয়েছে, কিন্তু স্বয়ংক্রিয়ভাবে যাচাই করা যায়নি।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">কল রেকর্ড হচ্ছে। এই ফোনের রেকর্ডিং পদ্ধতি এখনো স্বয়ংক্রিয়ভাবে যাচাই করা যায় না।</string>
     <string name="home_health_setup_changed">আপনার শেষ কলের পর সেটআপ বদলেছে — পরের কলেই নিশ্চিত হবে এটি এখনো কাজ করছে।</string>
     <string name="home_health_call_not_recorded">একটি কল রেকর্ড হয়নি — %1$s, %2$s।</string>
     <string name="home_health_call_not_recorded_unnamed">একটি কল রেকর্ড হয়নি — %1$s।</string>
@@ -384,6 +388,26 @@
     <string name="home_health_failed_no_sound_bluetooth_at">আপনার কলে (%1$s) কোনো শব্দ রেকর্ড হয়নি। শব্দ হয়তো কোনো ব্লুটুথ ডিভাইসে গেছে, যা ফোন প্রায়ই রেকর্ড করতে পারে না। ফাইলটি রাখা হয়েছে।</string>
     <string name="home_health_failed_part_silent">আপনার শেষ কলটি নীরব হয়ে গেছে এবং শব্দ ফিরে আসেনি: শেষ অংশে কোনো শব্দ নেই। ফাইলটি রাখা হয়েছে।</string>
     <string name="home_health_failed_part_silent_at">আপনার কলটি (%1$s) নীরব হয়ে গেছে এবং শব্দ ফিরে আসেনি: শেষ অংশে কোনো শব্দ নেই। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">আপনার শেষ কলে আপনার দিক পুরো কল জুড়ে নীরব। শুধু অপর ব্যক্তিকে রেকর্ড করা হয়েছে। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">আপনার কলে (%1$s) আপনার দিক পুরো কল জুড়ে নীরব। শুধু অপর ব্যক্তিকে রেকর্ড করা হয়েছে। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">আপনার কলে (%1$s) আপনার দিক নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">আপনার শেষ কলে আপনার দিক নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">আপনার কলে (%1$s) অপর ব্যক্তির দিক পুরো কল জুড়ে নীরব। শুধু আপনার দিক রেকর্ড করা হয়েছে। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">আপনার শেষ কলের দুই পক্ষের একটি পুরো কল জুড়ে নীরব। শুধু একজনের কণ্ঠ রেকর্ড হয়েছে। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">আপনার কলের (%1$s) দুই পক্ষের একটি পুরো কল জুড়ে নীরব। শুধু একজনের কণ্ঠ রেকর্ড হয়েছে। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">আপনার শেষ কলে অপর ব্যক্তির দিক পুরো কল জুড়ে নীরব। শুধু আপনার দিক রেকর্ড করা হয়েছে। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">আপনার শেষ কলের একটি অংশ নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল। ফাইলটি রাখা হয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">আপনার কলের (%1$s) একটি অংশ নীরব, কারণ কুইক সেটিংসে মাইক্রোফোন অ্যাক্সেস বন্ধ ছিল। ফাইলটি রাখা হয়েছে।</string>
     <string name="home_health_failed_one_sided_at">আপনার অ্যাপ কলে (%1$s) শুধু আপনার পাশ রেকর্ড হয়েছে।</string>
     <string name="home_health_failed_one_sided_vivo_at">আপনার অ্যাপ কলে (%1$s) শুধু আপনার পাশ রেকর্ড হয়েছে। vivo-তে: Recorder অ্যাপ খুলুন → In-app call recording, এবং এটি চালু করুন (Auto-start recording সহ)।</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">আপনার অ্যাপ কলে (%1$s) শুধু আপনার পাশ রেকর্ড হয়েছে। এই vivo ফোন অ্যাপ কলে অন্য ব্যক্তির কণ্ঠ রেকর্ড করতে অ্যাপকে বাধা দেয়, আর তা অনুমতি দেওয়ার কোনো অপশন নেই। সাধারণ ফোন কলে দুই পাশই রেকর্ড হয়।</string>

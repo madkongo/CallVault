@@ -29,6 +29,11 @@ object FailedCallWording {
             FailureReason.NO_SOUND_MIC_OFF -> pick(callTimeKnown, R.string.home_health_failed_no_sound_mic_off_at, R.string.home_health_failed_no_sound_mic_off)
             FailureReason.NO_SOUND_OTHER_APP -> pick(callTimeKnown, R.string.home_health_failed_no_sound_other_app_at, R.string.home_health_failed_no_sound_other_app)
             FailureReason.PART_SILENT -> pick(callTimeKnown, R.string.home_health_failed_part_silent_at, R.string.home_health_failed_part_silent)
+            FailureReason.PART_SILENT_MIC_OFF -> pick(callTimeKnown, R.string.home_health_failed_part_silent_mic_off_at, R.string.home_health_failed_part_silent_mic_off)
+            FailureReason.ONE_SIDE_LOST -> pick(callTimeKnown, R.string.home_health_failed_one_side_lost_at, R.string.home_health_failed_one_side_lost)
+            FailureReason.OTHER_SIDE_LOST -> pick(callTimeKnown, R.string.home_health_failed_other_side_lost_at, R.string.home_health_failed_other_side_lost)
+            FailureReason.OWN_SIDE_MIC_OFF -> pick(callTimeKnown, R.string.home_health_failed_own_side_mic_off_at, R.string.home_health_failed_own_side_mic_off)
+            FailureReason.SIDE_LOST -> pick(callTimeKnown, R.string.home_health_failed_side_lost_at, R.string.home_health_failed_side_lost)
             FailureReason.DAEMON_DIED -> pick(callTimeKnown, R.string.home_health_failed_daemon_at, R.string.home_health_failed_daemon)
             FailureReason.ONE_SIDED -> when (oneSided) {
                 OneSidedKind.PLAIN -> pick(callTimeKnown, R.string.home_health_failed_one_sided_at, R.string.home_health_failed_one_sided)

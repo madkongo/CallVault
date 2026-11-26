@@ -11,22 +11,47 @@ package com.baba.callvault.services.recording
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.RecorderConnection
-import com.baba.callvault.services.call.AnswerWait
 
 /**
- * Whether the foreground call is on hold, asked of the recorder's shell (`call_state`, the telephony registry's precise call
- * state; a carrier call stays OFFHOOK to the app while held). A held call records exact zeros, which is not a lost capture
+ * Whether the call is on hold, asked of the recorder's shell (`call_state`, the telephony registry's precise call states of both
+ * slots; a carrier call stays OFFHOOK to the app while held). A held call records exact zeros, which is not a lost capture
  * (BabApps #416), so the recording service samples this while a call runs. Blocking (a binder call): never on the main thread.
  */
 object CallHoldProbe {
 
     private const val READ_CAP_MS = 3_000L
 
-    /** True on hold, false when the call is in some other state, null when it could not be read. */
-    fun isHeld(): Boolean? {
+    /**
+     * True on hold, false when the call is in some other state, null when it could not be read. [onRaw] is told the text the
+     * recorder returned (null when it returned nothing), so the caller can log the real format once (BabApps #432).
+     */
+    fun isHeld(onRaw: (String?) -> Unit = {}): Boolean? {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) } ?: return null
         val outcome = BoundedCall.run("cv-call-hold-read", READ_CAP_MS) { recorder.diagnosticDump("call_state", null) }
-        val text = (outcome as? BoundedResult.Done)?.value ?: return null
-        return AnswerWait.parseState(text)?.let { it == AnswerWait.STATE_HOLDING }
+        val text = (outcome as? BoundedResult.Done)?.value
+        runCatching { onRaw(text) }
+        return heldFrom(text)
+    }
+
+    private const val RAW_SNIPPET_CHARS = 240
+
+    /** The raw call-state text as one short line for the always-on log, so a report holds the real format; "unreadable" for none. */
+    fun describeRaw(text: String?): String =
+        text?.replace(Regex("\\s+"), " ")?.trim()?.take(RAW_SNIPPET_CHARS)?.ifEmpty { null } ?: "unreadable"
+
+    /**
+     * Held when any phone's foreground slot is HOLDING, or its background slot is HOLDING with no ACTIVE foreground (the OP9's held
+     * call reads foreground 0, background 2). Foreground ACTIVE with a held background call is call waiting: the user is talking on
+     * the other call, and its zeros are not a hold. False when every phone parsed and none matched; null when the text cannot be read or a held call and an active call are on different SIMs.
+     */
+    fun heldFrom(text: String?): Boolean? {
+        val phones = CallStateDump.parse(text) ?: return null
+        fun held(p: CallStateDump.PhoneCallState) = p.fg == CallStateDump.HOLDING || (p.bg == CallStateDump.HOLDING && p.fg != CallStateDump.ACTIVE)
+        val heldIndexes = phones.indices.filter { held(phones[it]) }
+        if (heldIndexes.isEmpty()) return false
+        // A call held on one SIM while another SIM has an active call: the dump does not say which of the two is the call being
+        // recorded (it carries no slot), so the answer is unknown, never a guess either way.
+        val otherActive = phones.indices.any { i -> i !in heldIndexes && phones[i].fg == CallStateDump.ACTIVE }
+        return if (otherActive) null else true
     }
 }

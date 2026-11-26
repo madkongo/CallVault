@@ -40,10 +40,14 @@ object HandoffStopPlan {
      * @param discard the caller wants the capture dropped (a mid-call switch), not published.
      * @param stopFailed [HandoffReceiver.stop] threw, so nothing is known about the encoder.
      * @param daemonStopped the recorder confirmed it released its own track (or had none to release).
+     * @param encoderAlive with [stopFailed]: the encoder thread is still running, so its descriptor must stay open (N2-056).
      */
-    fun of(finalised: Boolean, discard: Boolean, daemonStopped: Boolean, stopFailed: Boolean = false): Action = when {
-        // stop() itself threw: the old behaviour, whatever the encoder is doing (publish, or wait for the call-end release).
-        stopFailed -> if (discard) Action.KEEP_FOR_CALL_END else Action.PUBLISH
+    fun of(finalised: Boolean, discard: Boolean, daemonStopped: Boolean, stopFailed: Boolean = false, encoderAlive: Boolean = false): Action = when {
+        // stop() itself threw (BabApps #432, N2-056): nothing it said can be trusted, so the encoder thread decides. Still
+        // running: it keeps its descriptor and the file is finished late, exactly as an unfinalised stop. A discard waits for
+        // the call-end release as before.
+        stopFailed && discard -> Action.KEEP_FOR_CALL_END
+        stopFailed -> if (encoderAlive) Action.WAIT_FOR_ENCODER else Action.PUBLISH
         discard && !(finalised && daemonStopped) -> Action.KEEP_FOR_CALL_END
         discard -> Action.DISCARD
         !finalised -> Action.WAIT_FOR_ENCODER

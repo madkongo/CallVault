@@ -34,10 +34,20 @@ object HandoffEarlyEnd {
         REBUILD_FAILED("rebuild failed", true),
     }
 
-    /** What to do with a drain that ended abnormally. [drainThrew] is true when the native call produced no exit code. */
-    fun decide(drainThrew: Boolean, rearms: Int, maxRearms: Int, stopRequested: Boolean): Outcome = when {
+    /**
+     * What to do with a drain that ended abnormally. [drainThrew] is true when the native call produced no exit code.
+     *
+     * BabApps #432 (N2-148): a reader that is gone (PIPE_BROKEN, or the encoder thread no longer alive) or stuck (STAGE_FULL)
+     * cannot be fed by a new capture, so it ends the recording at once as REBUILD_FAILED instead of spending the rebuilds.
+     */
+    fun decide(
+        drainThrew: Boolean, rearms: Int, maxRearms: Int, stopRequested: Boolean,
+        exit: AudioHandoffNative.DrainExit? = null, encoderAlive: Boolean = true,
+    ): Outcome = when {
         // A stop that is already pending wins over everything: the call is over, so this is not an early end (review C33).
         stopRequested -> Outcome.STOP_REQUESTED
+        !encoderAlive || exit == AudioHandoffNative.DrainExit.PIPE_BROKEN || exit == AudioHandoffNative.DrainExit.STAGE_FULL ->
+            Outcome.REBUILD_FAILED
         drainThrew || rearms >= maxRearms -> Outcome.BUDGET_SPENT
         else -> Outcome.REBUILD
     }

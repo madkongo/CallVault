@@ -168,6 +168,15 @@ object WaitingPublisher {
 
     private enum class Outcome { SAVED, RETRY, DONE }
 
+    /**
+     * G02-E's repair of an unplayable unfinished file, in place; true when the file now plays. Null until that batch lands: the
+     * file is then kept as it is.
+     */
+    @Volatile var unplayableRepair: ((File) -> Boolean)? = null
+
+    /** Files already said to be unplayable in this process, so the line is written once per file, not every run. */
+    private val unplayableLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private suspend fun one(env: Env, file: File, callActive: Boolean): Outcome {
         val waitingNote = WaitingNote.read(file)
         val bytes = file.length()
@@ -190,7 +199,21 @@ object WaitingPublisher {
                 env.record("waiting recording ${file.name} holds no audio; removed")
                 Outcome.DONE
             }
-            WaitingPolicy.Publish.NOW -> save(env, file, waitingNote!!, bytes)
+            WaitingPolicy.Publish.NOW -> {
+                // Round 4 (B3-1, M3): an unfinished file (a cut-off, a crash partial, an app call whose finish was never confirmed) is
+                // saved to the folder only when it plays. One that does not is kept here, never published and never deleted.
+                if (waitingNote?.finishedAt == null && !com.baba.callvault.services.recording.PlayableFile.check(file)) {
+                    // TODO(G02-E): the repair entry point. The owner's decision (2026-11-26): the missing ending is rebuilt and the
+                    // file saved playable; if that fails the raw file stays, with a "Save raw file anyway" card.
+                    if (unplayableRepair?.invoke(file) != true) {
+                        if (unplayableLogged.add(file.absolutePath)) {
+                            env.record("waiting recording ${file.name} does not play (it was not finished); kept here, not saved to the folder, until it can be repaired")
+                        }
+                        return Outcome.DONE
+                    }
+                }
+                save(env, file, waitingNote!!, bytes)
+            }
         }
     }
 

@@ -23,6 +23,10 @@
     <string name="home_health_missed_secure_settings_unnamed">Un appel n\'a pas été enregistré — CallVault avait perdu la permission de démarrer l\'enregistreur.</string>
     <string name="home_health_setup_changed">La configuration a changé depuis votre dernier appel — le prochain confirmera qu\'elle fonctionne toujours.</string>
     <string name="home_health_unverified">Votre prochain appel confirmera que l\'enregistrement fonctionne.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked">Votre dernier appel a été enregistré, mais n’a pas pu être vérifié automatiquement.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_recorded_unchecked_phone">Les appels sont enregistrés. La méthode d’enregistrement de ce téléphone ne peut pas encore être vérifiée automatiquement.</string>
     <string name="home_health_verified">Dernière vérification %1$s.</string>
     <string name="home_health_verified_just_now">Dernière vérification à l\'instant.</string>
     <string name="home_hero_pill_dev_options_off">Enregistrement impossible</string>
@@ -385,6 +389,26 @@
     <string name="home_health_failed_no_sound_bluetooth_at">Aucun son n’a été capté lors de votre appel (%1$s). Le son est peut-être passé par un appareil Bluetooth, que les téléphones ne peuvent souvent pas enregistrer. Le fichier est conservé.</string>
     <string name="home_health_failed_part_silent">Votre dernier appel est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé.</string>
     <string name="home_health_failed_part_silent_at">Votre appel (%1$s) est devenu silencieux et ne l’est pas redevenu : la fin n’a pas de son. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost">Votre côté de votre dernier appel est silencieux pendant tout l’appel. Seule l’autre personne a été enregistrée. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_side_lost_at">Votre côté de votre appel (%1$s) est silencieux pendant tout l’appel. Seule l’autre personne a été enregistrée. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off_at">Votre côté de votre appel (%1$s) est silencieux, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_own_side_mic_off">Votre côté de votre dernier appel est silencieux, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost_at">Le côté de l’autre personne de votre appel (%1$s) est silencieux pendant tout l’appel. Seul votre côté a été enregistré. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost">L’un des deux côtés de votre dernier appel est silencieux pendant tout l’appel. Une seule voix a été enregistrée. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_one_side_lost_at">L’un des deux côtés de votre appel (%1$s) est silencieux pendant tout l’appel. Une seule voix a été enregistrée. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_other_side_lost">Le côté de l’autre personne de votre dernier appel est silencieux pendant tout l’appel. Seul votre côté a été enregistré. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off">Une partie de votre dernier appel est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="home_health_failed_part_silent_mic_off_at">Une partie de votre appel (%1$s) est silencieuse, car l’accès au microphone était désactivé dans les réglages rapides. Le fichier est conservé.</string>
     <string name="home_health_failed_one_sided_at">Seul votre côté a été enregistré lors de votre appel via une application (%1$s).</string>
     <string name="home_health_failed_one_sided_vivo_at">Seul votre côté a été enregistré lors de votre appel via une application (%1$s). Sur vivo : ouvrez l\'application Enregistreur → Enregistrement des appels dans les applications et activez-la (avec le démarrage automatique).</string>
     <string name="home_health_failed_one_sided_vivo_overseas_at">Seul votre côté a été enregistré lors de votre appel via une application (%1$s). Ce téléphone vivo empêche les applications d\'enregistrer l\'autre personne lors des appels via une application, sans option pour l\'autoriser. Les appels téléphoniques normaux sont enregistrés des deux côtés.</string>

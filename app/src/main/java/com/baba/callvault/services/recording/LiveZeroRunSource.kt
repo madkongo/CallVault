@@ -19,13 +19,57 @@ object LiveZeroRunSource {
 
     private const val READ_CAP_MS = 1_500L
 
-    /** ms of the current zero run, [LiveCaptureZeroRun.NONE] when there is no capture, [LiveCaptureZeroRun.UNSUPPORTED] for a recorder without the getter. Blocking. */
-    fun read(): Long {
-        val local = LiveCaptureZeroRun.read()
+    /** ms of the current all-channel zero run, [LiveCaptureZeroRun.NONE] when there is no capture, [LiveCaptureZeroRun.UNSUPPORTED] for a recorder without the getter. Blocking. */
+    fun read(): Long = read(LiveCaptureZeroRun.read(), "cv-live-zero-run") { it.liveZeroRunMs() }
+
+    /**
+     * Both runs, all-channel then any-channel, in ONE binder transaction (BabApps #432, round 2), so a call costs one bounded read
+     * thread a second, not two. An older recorder without the pair method is asked with the two single getters.
+     */
+    fun readBoth(): Pair<Long, Long> {
+        val localAll = LiveCaptureZeroRun.read()
+        val localAny = LiveCaptureZeroRun.readAny()
+        if (localAll >= 0 || localAny >= 0) return localAll to localAny
+        val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
+            ?: return LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE
+        val binder = runCatching { recorder.asBinder() }.getOrNull()
+        // A recorder that already failed the pair call is not asked it again on every tick; a new recorder is.
+        if (binder != null && pairUnsupportedFor === binder) return read() to readAny()
+        return when (val outcome = BoundedCall.run("cv-live-zero-runs", READ_CAP_MS) { recorder.liveZeroRunsMs() }) {
+            is BoundedResult.Done -> {
+                val pair = outcome.value
+                if (pair.size >= 2) {
+                    pair[0].takeIf { it >= 0 }.orNone() to pair[1].takeIf { it >= 0 }.orNone()
+                } else {
+                    // Too short an answer: an older recorder's. Ask the two single getters, and remember.
+                    pairUnsupportedFor = binder
+                    read() to readAny()
+                }
+            }
+            is BoundedResult.Threw ->
+                if (outcome.error is DeadObjectException) {
+                    LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE
+                } else {
+                    pairUnsupportedFor = binder
+                    read() to readAny()
+                }
+            else -> LiveCaptureZeroRun.NONE to LiveCaptureZeroRun.NONE
+        }
+    }
+
+    /** The recorder binder that failed or short-answered the pair call: asked the single getters from then on. */
+    @Volatile private var pairUnsupportedFor: android.os.IBinder? = null
+
+    private fun Long?.orNone(): Long = this ?: LiveCaptureZeroRun.NONE
+
+    /** As [read], for the run in which ANY channel is exact zero (BabApps #432). An older recorder without it is [LiveCaptureZeroRun.UNSUPPORTED]. */
+    fun readAny(): Long = read(LiveCaptureZeroRun.readAny(), "cv-live-any-zero-run") { it.liveAnyChannelZeroRunMs() }
+
+    private fun read(local: Long, name: String, remote: (com.baba.callvault.server.IRecorderService) -> Long): Long {
         if (local >= 0) return local
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
             ?: return LiveCaptureZeroRun.NONE
-        return when (val outcome = BoundedCall.run("cv-live-zero-run", READ_CAP_MS) { recorder.liveZeroRunMs() }) {
+        return when (val outcome = BoundedCall.run(name, READ_CAP_MS) { remote(recorder) }) {
             is BoundedResult.Done -> outcome.value.takeIf { it >= 0 } ?: LiveCaptureZeroRun.NONE
             is BoundedResult.Threw -> if (outcome.error is DeadObjectException) LiveCaptureZeroRun.NONE else LiveCaptureZeroRun.UNSUPPORTED
             else -> LiveCaptureZeroRun.NONE

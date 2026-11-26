@@ -65,7 +65,24 @@ internal class VoipCaptureSession(
     muteReader: () -> Boolean? = audioReader::microphoneMuted,
     /** The audio mode, null when unreadable; a seam for tests. */
     modeReader: () -> Int? = audioReader::mode,
+    /** This capture's number in the recorder, carried by its finish line (BabApps #432). */
+    private val finishId: Long = 0L,
 ) : RecordingSession {
+
+    /** When each side's read failed for good, in ms from the start (-1 never): the per-side read faults of §2d. */
+    @Volatile private var nearFailedAtMs = -1L
+    @Volatile private var farFailedAtMs = -1L
+
+    /** The per-side read-fault line, set as the capture loop ends; "" when neither side failed. */
+    @Volatile private var readFaultsLine: String = ""
+
+    /** How the capture thread ended the file (BabApps #432, §2d); null while it is still finishing. */
+    @Volatile private var finishEnd: com.baba.callvault.server.encoder.EncoderPump.End? = null
+
+    override fun finishLine(): String {
+        val end = finishEnd ?: return com.baba.callvault.server.encoder.FinishLine.line(finishId, com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED, null, null)
+        return com.baba.callvault.server.encoder.FinishLine.line(finishId, end.state, end.muxStopOk, end.eosReached)
+    }
 
     /** Channels actually encoded. Settled in [startInternal] before the mux thread starts. */
     @Volatile private var encodeChannels = StereoBitRate.MONO
@@ -109,8 +126,14 @@ internal class VoipCaptureSession(
         runCatching { CaptureRecoveryLog.current.note("capture fault", line) }
     }
 
+    /**
+     * What each side sounded like, near on channel 0 and far on channel 1, per 100 ms window (BabApps #432, round 2): the same
+     * record the carrier capture sends, so an app call is judged by the same verdict. Published when the capture loop ends.
+     */
+    @Volatile private var captureLevelsLine: String = ""
+
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, quietStreak.diagnostics())).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, quietStreak.diagnostics(), readFaultsLine, finishLine())).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the
@@ -192,14 +215,9 @@ internal class VoipCaptureSession(
      * through [StereoEncoder], which clamps and retries at the stereo floor; if that fails too, the
      * caller records mono instead.
      */
-    private fun openEncoder(mime: String, channels: Int): MediaCodec {
-        if (channels == StereoBitRate.MONO) {
-            return MediaCodec.createEncoderByType(mime).apply {
-                configure(StereoEncoder.format(mime, SAMPLE_RATE, channels, bitRate, MAX_INPUT_SIZE), null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            }
-        }
-        return StereoEncoder.open(mime, SAMPLE_RATE, codec, bitRate, MAX_INPUT_SIZE) { AppLogger.w(TAG, it) }
-    }
+    private fun openEncoder(mime: String, channels: Int): MediaCodec =
+        // One opener for every path (BabApps #432, #266): clamp, by-name create, retry at the codec's own rate.
+        com.baba.callvault.server.encoder.EncoderOpener.open(mime, SAMPLE_RATE, channels, codec, bitRate, MAX_INPUT_SIZE) { AppLogger.w(TAG, it) }
 
     override fun start() {
         try {
@@ -265,12 +283,19 @@ internal class VoipCaptureSession(
                 "sdk=${android.os.Build.VERSION.SDK_INT} ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
         )
 
+        val pump = com.baba.callvault.server.encoder.EncoderPump(com.baba.callvault.server.encoder.MediaEncoderIo(enc, mux))
         muxThread = Thread {
-            runCatching { captureLoop(enc, mux) }
+            runCatching { captureLoop(pump) }
                 .onFailure {
                     AppLogger.w(TAG, "VoIP capture loop ended: ${it.message}")
                     reportFault(CaptureFaultLines.threadFailed("VoIP capture loop", it.message))
                 }
+            // The file is finished on this thread (BabApps #432, §2d): EOS and its drain (bounded), codec and muxer stop
+            // (the trailer) and release, then the descriptor. stop() never touches them under a live writer.
+            val end = runCatching { pump.finish() }.getOrElse { com.baba.callvault.server.encoder.EncoderPump.End(false, false, pump.isWedged) }
+            runCatching { outFd.close() }
+            if (!end.confirmed) reportFault("VoIP capture finish: eos=${end.eosReached} mux=${if (end.muxStopOk) "ok" else "threw"} wedged=${end.wedged}")
+            finishEnd = end
         }.apply { isDaemon = true; name = "voip-capture" }.also { it.start() }
     }
 
@@ -392,13 +417,15 @@ internal class VoipCaptureSession(
         AppLogger.i(TAG, "VoIP capture ${if (paused) "paused" else "resumed"} by the user")
     }
 
-    private fun captureLoop(enc: MediaCodec, mux: MediaMuxer) {
+    private fun captureLoop(pump: com.baba.callvault.server.encoder.EncoderPump) {
         val qNear: BlockingQueue<Chunk> = ArrayBlockingQueue(QUEUE_CHUNKS)
         val qFar: BlockingQueue<Chunk> = ArrayBlockingQueue(QUEUE_CHUNKS)
         val readers = listOf(feeder(qNear, ledger.near), feeder(qFar, ledger.far))
         feeders = readers
         readers.forEach { it.start() }
         val peaks = SidePeaks(SAMPLE_RATE)
+        // Per window, per side, before anything is mixed down: what the verdict reads (near = channel 0, far = channel 1).
+        val levelMeter = CaptureLevelMeter(2, SAMPLE_RATE)
         // The loudest sample of each side in the first second of audio (BabApps item 108): said once, in the
         // capture health line, so a report shows whether both sides were there from the start.
         var nextSnapshotFrames = SNAPSHOT_FRAMES
@@ -414,8 +441,6 @@ internal class VoipCaptureSession(
         // instead of two 60-76 ms apart (the echo report, OnePlus A17). No leak = far side untouched.
         val farAligner = SafeFarAligner(CHUNK_BYTES) { AppLogger.i(TAG, it) }
         val mono = ByteArray(CHUNK_BYTES)
-        val info = MediaCodec.BufferInfo()
-        var muxerStarted = false
         var totalFrames = 0L
         // Frames encoded after the first pause (review N20): zero with a pause means held to the end. Encode thread only.
         var framesAfterResume = 0L
@@ -462,6 +487,8 @@ internal class VoipCaptureSession(
                     o += 4
                 }
                 peaks.accept(n, f, fMix, totalFrames)
+                runCatching { levelMeter.accept(stereo, stereo.size) }
+                    .onFailure { AppLogger.w(TAG, "Level measurement failed; continuing without it: ${it.message}") }
                 // A silenced mix is EXACTLY zero, so any real signal clears the threshold easily; the
                 // margin only guards against dither. Measured on the raw far samples, as always.
                 if (peaks.heard) farPartyHeard = true
@@ -480,19 +507,17 @@ internal class VoipCaptureSession(
                     mono to PcmDownmix.stereoToMono(stereo, stereo.size, mono)
                 }
 
-                var inIdx = enc.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
-                while (inIdx < 0 && !stopRequested.get()) {
-                    muxerStarted = drainEncoder(enc, mux, info, muxerStarted)
-                    inIdx = enc.dequeueInputBuffer(DEQUEUE_TIMEOUT_US)
+                // Bounded (BabApps #432, #205): a codec that frees no input buffer for EncoderPump.FEED_WEDGE_MS is wedged, and
+                // later slots are dropped and counted instead of spinning this thread forever.
+                val fed = pump.feed(buf, len, totalFrames * 1_000_000L / SAMPLE_RATE)
+                if (fed == com.baba.callvault.server.encoder.EncoderPump.Feed.WEDGED && pump.droppedChunks == 1L) {
+                    reportFault("VoIP encoder wedged: it took no input for ${com.baba.callvault.server.encoder.EncoderPump.FEED_WEDGE_MS} ms")
                 }
-                if (inIdx < 0) break
-                enc.getInputBuffer(inIdx)!!.apply { clear(); put(buf, 0, len) }
-                enc.queueInputBuffer(inIdx, 0, len, totalFrames * 1_000_000L / SAMPLE_RATE, 0)
+                if (fed != com.baba.callvault.server.encoder.EncoderPump.Feed.QUEUED && fed != com.baba.callvault.server.encoder.EncoderPump.Feed.RECOVERED) continue
                 // 2 bytes per sample per channel; stereo output must count frames, not samples.
                 val chunkFrames = len / (2 * encodeChannels)
                 totalFrames += chunkFrames
                 if (afterAPause) framesAfterResume += chunkFrames
-                muxerStarted = drainEncoder(enc, mux, info, muxerStarted)
                 if (totalFrames >= nextSnapshotFrames) {
                     nextSnapshotFrames += SNAPSHOT_FRAMES
                     // The peaks say whether a side was silent while the counters say it was late;
@@ -515,9 +540,8 @@ internal class VoipCaptureSession(
                 }
             }
 
-            val inIdx = enc.dequeueInputBuffer(END_OF_STREAM_TIMEOUT_US)
-            if (inIdx >= 0) enc.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-            drainEncoder(enc, mux, info, muxerStarted, drainToEos = true)
+            captureLevelsLine = runCatching { CaptureLevels.wireText(levelMeter.levels()) }.getOrDefault("")
+            readFaultsLine = VoipReadFaults.line(nearFailedAtMs, farFailedAtMs, (System.nanoTime() - startedNanos) / 1_000_000L).orEmpty()
             AppLogger.i(TAG, "VoIP capture finished: ${totalFrames / SAMPLE_RATE}s, $substituted silence-filled chunks, farPartyHeard=$farPartyHeard")
             syncSummary = ledger.summary(totalFrames, System.nanoTime() - startedNanos) +
                 " firstSecondPeak near=${peaks.firstSecondNear} far=${peaks.firstSecondFar} nearSpeechMs=${peaks.nearSpeechMs}"
@@ -590,7 +614,9 @@ internal class VoipCaptureSession(
                     if (suspended.get() || stopRequested.get() || yielded.get()) { interrupted = true; break }
                     // Said in the capture health and the always-on summary, not only at debug level: from here to the end
                     // of the call this side is silence in the file, and a report must be able to say why.
-                    reportFault(CaptureFaultLines.voipSideEnded(tag, r, (System.nanoTime() - startedNanos) / 1_000_000L))
+                    val failedAt = (System.nanoTime() - startedNanos) / 1_000_000L
+                    if (tag == "near") nearFailedAtMs = failedAt else farFailedAtMs = failedAt
+                    reportFault(CaptureFaultLines.voipSideEnded(tag, r, failedAt))
                     return@Thread
                 }
                 off += r
@@ -793,37 +819,6 @@ internal class VoipCaptureSession(
         return fresh
     }
 
-    /** Drains available encoder output into the muxer. Returns whether the muxer is (now) started. */
-    private fun drainEncoder(
-        enc: MediaCodec, mux: MediaMuxer, info: MediaCodec.BufferInfo,
-        muxerStartedIn: Boolean, drainToEos: Boolean = false,
-    ): Boolean {
-        var muxerStarted = muxerStartedIn
-        var track = if (muxerStarted) 0 else -1
-        while (true) {
-            val outIdx = enc.dequeueOutputBuffer(info, if (drainToEos) END_OF_STREAM_TIMEOUT_US else 0)
-            when {
-                outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                    track = mux.addTrack(enc.outputFormat)   // carries the codec-specific data
-                    mux.start()
-                    muxerStarted = true
-                }
-                outIdx == MediaCodec.INFO_TRY_AGAIN_LATER -> if (drainToEos) continue else return muxerStarted
-                outIdx >= 0 -> {
-                    val outBuf = enc.getOutputBuffer(outIdx)!!
-                    val isConfig = info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
-                    if (!isConfig && info.size > 0 && muxerStarted) {
-                        outBuf.position(info.offset)
-                        outBuf.limit(info.offset + info.size)
-                        mux.writeSampleData(track, outBuf, info)
-                    }
-                    enc.releaseOutputBuffer(outIdx, false)
-                    if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return muxerStarted
-                }
-            }
-        }
-    }
-
     /** Ledger ids for the two microphones this session holds. */
     private val nearAuditId = java.util.concurrent.atomic.AtomicInteger(0)
     @Volatile private var farAuditId: Int = 0
@@ -831,6 +826,7 @@ internal class VoipCaptureSession(
     override fun stop() {
         if (!stopRequested.compareAndSet(false, true)) return
         runCatching { muxThread?.join(STOP_JOIN_MS) }
+        val writerDone = muxThread?.isAlive != true
         // The feeders leave their read (bounded) before the records are released under them, so none of them is
         // mid re-take when the slots are emptied below; a re-take that still gets through is released by its slot.
         val stuck = FeederJoin.joinAll(feeders, FEEDER_JOIN_MS)
@@ -841,12 +837,12 @@ internal class VoipCaptureSession(
         val near = nearSlot.take()
         CaptureAudit.released(nearAuditId.getAndSet(0), near?.let(::releaseRecord))
         farAuditId = 0
-        runCatching { encoder?.stop() }; runCatching { encoder?.release() }
-        runCatching { muxer?.stop() }    // writes the trailer — without it the file won't play
-        runCatching { muxer?.release() }
-        runCatching { outFd.close() }
+        // The capture thread finishes and closes the file itself (BabApps #432, §2d). One still at it after the join keeps
+        // going (bounded by EncoderPump); its finish line says UNFINALISED until it is done. Nothing here touches the encoder,
+        // the muxer or the descriptor, so nothing is stopped or released under a live writer.
+        if (!writerDone) reportFault("VoIP stop: the capture thread is still finishing the file after ${STOP_JOIN_MS}ms; it finishes on its own")
         encoder = null; muxer = null
-        AppLogger.i(TAG, "VoIP capture stopped")
+        AppLogger.i(TAG, "VoIP capture stopped: ${finishLine()}")
         CaptureAudit.assertNoneLive("after stopping VoIP capture")
     }
 
@@ -901,8 +897,6 @@ internal class VoipCaptureSession(
         /** How often a side refreshes its HAL time fix; the fix drifts by nothing in a second. */
         private const val TIMESTAMP_EVERY_CHUNKS = 50L
         private const val MAX_INPUT_SIZE = 16_384
-        private const val DEQUEUE_TIMEOUT_US = 10_000L
-        private const val END_OF_STREAM_TIMEOUT_US = 100_000L
         private const val STOP_JOIN_MS = 3_000L
 
         /** How long stop() waits for the feeder threads before releasing the records (review C120). */

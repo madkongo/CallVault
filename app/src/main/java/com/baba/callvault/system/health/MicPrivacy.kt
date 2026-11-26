@@ -28,11 +28,19 @@ import com.baba.callvault.utils.AppLogger
  * (`dumpsys sensor_privacy`, fixed key `sensor_privacy` in [com.baba.callvault.server.DiagnosticDumps]), so the answer
  * travels back over the binder like the other shell reads. No SDK_INT gate: the dump is asked for and parsed, and an answer
  * that does not parse is [State.UNKNOWN] and is logged with what the shell said, so the real format is learned from a report.
- * The dump's text format is NOT yet verified on a real phone (see the report): [parse] is deliberately tolerant.
+ * [parse] reads the OP9's real toggle-block format (BabApps #432, pinned in MicPrivacyParseTest) and stays tolerant of the older
+ * forms; an answer that does not parse is [State.UNKNOWN] and is logged, so the next phone's format is learned from a report.
  *
  * Read at call start (async, see the recording service), on the keep-alive tick while idle, and when Home opens. The result
  * is cached as one immutable object, so the notification and the Home card can ask on the main thread without any I/O.
  */
+/** What a state means as a reading: true blocked, false allowed, null NO reading (an unreadable dump is unknown, never allowed). */
+fun MicPrivacy.State?.blockedOrNull(): Boolean? = when (this) {
+    MicPrivacy.State.BLOCKED -> true
+    MicPrivacy.State.ALLOWED -> false
+    MicPrivacy.State.UNKNOWN, null -> null
+}
+
 object MicPrivacy {
 
     enum class State { BLOCKED, ALLOWED, UNKNOWN }
@@ -64,12 +72,69 @@ object MicPrivacy {
         RegexOption.IGNORE_CASE,
     )
 
-    fun parse(dump: String?): State {
-        if (dump.isNullOrBlank()) return State.UNKNOWN
+    // The OP9 (ColorOS, Android 14) prints `users={ user_id=0 sensors={ sensor=1 toggles={ toggle_type=1 state_type=1 last_change=... } } }`
+    // (BabApps #432, measured 2026-11-26). toggle_type: 1 software, 2 hardware. state_type is SensorPrivacyManager.StateTypes:
+    // 1 / ENABLED = sensor privacy enabled = the microphone BLOCKED; 2 / DISABLED = allowed.
+    private val MIC_SENSOR_HEAD = Regex("""\bsensor\s*[=:]\s*(?:sensor_)?(?:1|microphone|mic)\b""", RegexOption.IGNORE_CASE)
+    private val ANY_SENSOR_HEAD = Regex("""\bsensor\s*[=:]\s*\w""", RegexOption.IGNORE_CASE)
+    private val TOGGLE_STATE = Regex("""state_type\s*[=:]\s*(\w+)""", RegexOption.IGNORE_CASE)
+
+    private val USER_ID = Regex("""\buser_id\s*[=:]\s*(\d+)""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Only the current user's (user 0's) part of the dump: another user's or a work profile's toggle is not the one that silences
+     * this call. A dump with no user markers is taken whole; markers with no user 0 are null (unknown).
+     */
+    private fun currentUserPart(dump: String): String? {
+        val marks = USER_ID.findAll(dump).toList()
+        if (marks.isEmpty()) return dump
+        val mine = marks.indexOfFirst { it.groupValues[1] == "0" }
+        if (mine < 0) return null
+        val end = marks.getOrNull(mine + 1)?.range?.first ?: dump.length
+        return dump.substring(marks[mine].range.first, end)
+    }
+
+    fun parse(fullDump: String?): State {
+        if (fullDump.isNullOrBlank()) return State.UNKNOWN
+        val dump = currentUserPart(fullDump) ?: return State.UNKNOWN
+        toggleBlockAnswer(dump)?.let { return it }
         val answers = MIC_ENABLED.findAll(dump).map { it.groupValues[1].equals("true", ignoreCase = true) }.toList()
         return when {
             answers.isEmpty() -> State.UNKNOWN
             answers.any { it } -> State.BLOCKED
+            else -> State.ALLOWED
+        }
+    }
+
+    /**
+     * The toggle-block form: BLOCKED when any toggle (software or hardware) of the microphone sensor reads state 1, ALLOWED when
+     * every toggle read 2, null when the dump has no microphone block or no toggle state it can read. The block ends at the brace
+     * that closes the sensor's own entry (or at the next `sensor=`), so a camera block can never lend its answer.
+     */
+    private fun toggleBlockAnswer(dump: String): State? {
+        val blocked = ArrayList<Boolean>()
+        for (head in MIC_SENSOR_HEAD.findAll(dump)) {
+            var block = dump.substring(head.range.last + 1)
+            var depth = 0
+            val end = block.indexOfFirst { c ->
+                when (c) {
+                    '{' -> { depth++; false }
+                    '}' -> if (depth == 0) true else { depth--; false }
+                    else -> false
+                }
+            }
+            if (end >= 0) block = block.substring(0, end)
+            ANY_SENSOR_HEAD.find(block)?.let { block = block.substring(0, it.range.first) }
+            for (state in TOGGLE_STATE.findAll(block)) {
+                when (state.groupValues[1].lowercase()) {
+                    "1", "enabled", "true" -> blocked += true
+                    "2", "disabled", "false" -> blocked += false
+                }
+            }
+        }
+        return when {
+            blocked.isEmpty() -> null
+            blocked.any { it } -> State.BLOCKED
             else -> State.ALLOWED
         }
     }

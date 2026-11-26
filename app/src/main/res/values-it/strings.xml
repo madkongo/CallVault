@@ -975,6 +975,16 @@
     <string name="carrier_call_silent_other_app">Nessun suono è stato registrato durante questa chiamata. Un’altra app potrebbe aver usato il microfono durante questa chiamata, ad esempio filtro chiamate, assistente chiamate o assistente vocale. Disattivali per le chiamate e riprova. Il file è conservato nel caso tu voglia controllarlo.</string>
     <string name="carrier_call_silent_bluetooth">Nessun suono è stato registrato durante questa chiamata. L’audio potrebbe essere andato a un dispositivo Bluetooth, che i telefoni spesso non riescono a registrare. Prova invece con l’auricolare o il vivavoce. Il file è conservato nel caso tu voglia controllarlo.</string>
     <string name="carrier_call_part_silent">Questa chiamata è diventata silenziosa e non è più tornata: la parte finale non ha suono. Il file è conservato nel caso tu voglia controllarlo.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_side_lost">Il tuo lato di questa chiamata è silenzioso per tutta la chiamata. È stata registrata solo l’altra persona.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_own_side_mic_off">Il tuo lato è silenzioso perché l’accesso al microfono era disattivato nelle impostazioni rapide.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_one_side_lost">Uno dei due lati di questa chiamata è silenzioso per tutta la chiamata. È stata registrata una sola voce.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_other_side_lost">Il lato dell’altra persona è silenzioso per tutta la chiamata. È stato registrato solo il tuo lato.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g02a), needs a native-speaker check -->
+    <string name="carrier_call_part_silent_mic_off">Una parte di questa chiamata è silenziosa perché l’accesso al microfono era disattivato nelle impostazioni rapide.</string>
     <!-- batch B4: English fallback, pending translation -->
     <string name="offline_failed_recording">È in corso la registrazione di una chiamata. Attivare questa opzione riavvia il servizio di debug di Android e la interromperebbe. Riprova dopo la chiamata.</string>
     <string name="offline_left_open_recording">È in corso la registrazione di una chiamata, quindi la connessione senza Wi-Fi resta aperta fino al termine della chiamata. Poi CallVault la chiude da solo. Tutto il resto è disattivato.</string>

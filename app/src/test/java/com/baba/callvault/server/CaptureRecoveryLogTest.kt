@@ -313,6 +313,10 @@ class CaptureRecoveryLogTest {
         assertTrue(written < source.indexOf("if (stillRecording) {"))
         assertTrue(written < source.indexOf("discardLate?.let { reason ->"))
         assertTrue(written < source.indexOf("if (neverConnected) {"))
-        assertEquals(1, Regex("""\.captureDiagnostics\(\)""").findAll(source).count())
+        // One read of the call's end answer. BabApps #432 added two more, each bounded and for its own purpose: the start learns
+        // its own finish id, and the finish gate polls the finish line; neither is the end answer read again.
+        val reads = Regex("""\.captureDiagnostics\(\)""").findAll(source).map { m -> source.substring(source.lastIndexOf('\n', m.range.first) + 1, m.range.first) }.toList()
+        assertEquals(1, reads.count { !it.contains("BoundedCall.run(") })
+        assertEquals(2, reads.count { it.contains("BoundedCall.run(") })
     }
 }

@@ -40,10 +40,24 @@ class WaitingPublisherTest {
     fun setUp() {
         dir = tmp.newFolder("waiting")
         LiveStagingFiles.clearForTest()
+        // Stand-in bytes are treated as playable unless a test says otherwise (round 4, B3-1 playability check).
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = { true }
     }
 
     @After
-    fun tearDown() = LiveStagingFiles.clearForTest()
+    fun tearDown() {
+        LiveStagingFiles.clearForTest()
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = null
+    }
+
+    /** The start of an MP4 whose writer never wrote its moov box: what a crash or a kill leaves (round 4). */
+    private fun truncatedMp4(): ByteArray {
+        val ftyp = byteArrayOf(0, 0, 0, 24, 'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(),
+            'M'.code.toByte(), '4'.code.toByte(), 'A'.code.toByte(), ' '.code.toByte(), 0, 0, 0, 0,
+            'M'.code.toByte(), '4'.code.toByte(), 'A'.code.toByte(), ' '.code.toByte(), 'm'.code.toByte(), 'p'.code.toByte(), '4'.code.toByte(), '2'.code.toByte())
+        val mdatHead = byteArrayOf(0, 0, 0x10, 0, 'm'.code.toByte(), 'd'.code.toByte(), 'a'.code.toByte(), 't'.code.toByte())
+        return ftyp + mdatHead + ByteArray(4_000) { (it * 31).toByte() }
+    }
 
     private fun waiting(name: String, bytes: Int, finished: Boolean, ageMs: Long = 0L, withNote: Boolean = true): File {
         val f = File(dir, "rec_wait_${name.hashCode()}.tmp")
@@ -284,5 +298,20 @@ class WaitingPublisherTest {
         val b = kotlinx.coroutines.GlobalScope.async(kotlinx.coroutines.Dispatchers.IO) { WaitingPublisher.runExclusive({ env() }) }
         a.await(); b.await()
         assertEquals(listOf("same.ogg"), published.toList())
+    }
+
+    // ---- BabApps #432 round 4 (B3-1, M3): the waiting publisher saves only a playable unfinished file ----
+
+    @Test
+    fun `an unfinished waiting file that does not play is never saved to the folder and never deleted`() = runBlocking {
+        com.baba.callvault.services.recording.PlayableFile.checkForTest = null // the real check, on a truncated MP4
+        val f = waiting("t.m4a", 1, finished = false, ageMs = CutOffRescuePolicy.QUIET_MS)
+        f.writeBytes(truncatedMp4()); f.setLastModified(now - CutOffRescuePolicy.QUIET_MS)
+        val env = FakeEnv(listOf(f), now = now)
+        val result = WaitingPublisher.run(env)
+        assertEquals(0, result.saved)
+        assertTrue("never published", env.published.isEmpty())
+        assertTrue("never deleted", f.exists())
+        assertEquals(1, env.lines.count { it.contains("does not play") })
     }
 }

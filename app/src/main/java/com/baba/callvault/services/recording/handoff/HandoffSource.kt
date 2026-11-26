@@ -145,7 +145,12 @@ object HandoffSource {
         if (arPtr == null) { AppLogger.w(T, "deliver: no native AudioRecord ptr"); return@runCatching false }
 
         val binder = AudioHandoffNative.nativeExtractBinder(arPtr)
-            ?: run { AppLogger.w(T, "deliver: extractBinder null"); return@runCatching false }
+            ?: run {
+                AppLogger.w(T, "deliver: extractBinder null")
+                // N2-055: said where the app's capture health reads it; the call records direct (the engine's fallback).
+                runCatching { com.baba.callvault.server.CaptureRecoveryLog.current.note("handoff refused", "the capture's binder could not be read or failed the libbinder check; this call records direct") }
+                return@runCatching false
+            }
 
         heldBinder = binder
 
