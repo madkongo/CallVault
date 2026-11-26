@@ -1,0 +1,100 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.integrations.adb
+
+import android.app.Application
+import android.content.Context
+import android.provider.Settings
+import androidx.test.core.app.ApplicationProvider
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** G04-A (BabApps #434, N2-129): the refusal latch survives a process death, within one boot and on the same network. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RefusalLatchStoreTest {
+    private val app: Application get() = ApplicationProvider.getApplicationContext()
+    private var boot = 5
+
+    @Before
+    fun setUp() {
+        app.getSharedPreferences("cv_wd_refusal_latch", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    private fun latch() = WirelessDebuggingRefusalLatch(RefusalLatchStore(app)) { boot }
+
+    @Test
+    fun `a refusal is still there after the process died, on the same network`() {
+        latch().onRefused("net1|aa:bb", linkGeneration = 3)
+        val restarted = latch()
+        assertTrue(restarted.isLatched)
+        assertTrue("same network: the generation of the dead process means nothing now", restarted.blocks("net1|aa:bb", linkGeneration = 0))
+    }
+
+    @Test
+    fun `after the restore a link change lifts it as before`() {
+        latch().onRefused("net1|aa:bb", 3)
+        val restarted = latch()
+        assertTrue(restarted.blocks("net1|aa:bb", 0))
+        assertFalse("a new link generation on the same network", restarted.blocks("net1|aa:bb", 1))
+    }
+
+    @Test
+    fun `another network does not inherit the refusal and the stored one is dropped`() {
+        latch().onRefused("net1|aa:bb", 3)
+        val restarted = latch()
+        assertFalse(restarted.blocks("net2|cc:dd", 0))
+        assertFalse(restarted.isLatched)
+        assertNull(RefusalLatchStore(app).load())
+    }
+
+    @Test
+    fun `a reboot forgets the refusal`() {
+        latch().onRefused("net1|aa:bb", 3)
+        boot = 6
+        assertFalse(latch().isLatched)
+        assertNull(RefusalLatchStore(app).load())
+    }
+
+    @Test
+    fun `clearing it clears the store too`() {
+        val first = latch().apply { onRefused("net1|aa:bb", 3) }
+        assertTrue(first.clear())
+        assertFalse(latch().isLatched)
+    }
+
+    @Test
+    fun `the file holds a hash of the network, never the BSSID`() {
+        latch().onRefused("12345|aa:bb:cc:dd:ee:ff", 3)
+        val all = app.getSharedPreferences("cv_wd_refusal_latch", Context.MODE_PRIVATE).all.values.joinToString()
+        assertFalse(all, all.contains("aa:bb:cc"))
+    }
+
+    @Test
+    fun `no identity is a refusal too`() {
+        latch().onRefused(null, 3)
+        assertTrue(latch().blocks(null, 0))
+    }
+
+    @Test
+    fun `the shared latch, attached by the application, survives a restart through the real attach`() {
+        Settings.Global.putInt(app.contentResolver, "boot_count", 9)
+        WirelessDebuggingRefusalLatch.attach(app)
+        WirelessDebuggingRefusalLatch.shared.onRefused("netX|ee", 2)
+        WirelessDebuggingRefusalLatch.attach(app) // the next process start
+        assertTrue(WirelessDebuggingRefusalLatch.shared.blocks("netX|ee", 0))
+        WirelessDebuggingRefusalLatch.shared.clear()
+    }
+}

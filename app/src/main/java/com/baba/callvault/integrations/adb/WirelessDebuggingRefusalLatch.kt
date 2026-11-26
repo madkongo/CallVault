@@ -17,10 +17,30 @@ package com.baba.callvault.integrations.adb
  * access point or a new IP: [identity] or [linkGeneration] differs) or the user acts (they switch Wireless debugging on, or
  * press something that asks for it: [clear]). Thread-safe.
  */
-class WirelessDebuggingRefusalLatch {
+class WirelessDebuggingRefusalLatch(
+    private val store: RefusalLatchStore? = null,
+    private val bootCount: () -> Int = { -1 },
+) {
     private var latched = false
     private var identity: String? = null
     private var generation = 0L
+
+    /** Set by a restore: the refusal stands for the network with this hash, but the link generation of the dead process means nothing now. */
+    private var restoredHash: String? = null
+    private var restoredPending = false
+
+    init {
+        val saved = store?.load()
+        val boot = bootCount()
+        // A refusal belongs to one boot: after a reboot every network is looked at again. A phone with no boot_count (-1) keeps none.
+        if (saved != null && boot >= 0 && saved.boot == boot) {
+            latched = true
+            restoredHash = saved.identityHash
+            restoredPending = true
+        } else if (saved != null) {
+            store?.clear()
+        }
+    }
 
     @get:Synchronized
     val isLatched: Boolean get() = latched
@@ -30,32 +50,61 @@ class WirelessDebuggingRefusalLatch {
         latched = true
         this.identity = identity
         this.generation = linkGeneration
+        restoredPending = false
+        restoredHash = null
+        store?.save(RefusalLatchStore.hashOf(identity), linkGeneration, bootCount())
     }
 
     /** True while the refusal still stands on the network it was seen on. */
     @Synchronized
-    fun blocks(identity: String?, linkGeneration: Long): Boolean =
-        latched && this.identity == identity && this.generation == linkGeneration
+    fun blocks(identity: String?, linkGeneration: Long): Boolean {
+        if (!latched) return false
+        if (restoredPending) {
+            // First look after a process death: the same network keeps the refusal, and from here its link generation counts as before.
+            if (RefusalLatchStore.hashOf(identity) != restoredHash) {
+                clearLocked()
+                return false
+            }
+            this.identity = identity
+            this.generation = linkGeneration
+            restoredPending = false
+            restoredHash = null
+            store?.save(RefusalLatchStore.hashOf(identity), linkGeneration, bootCount())
+            return true
+        }
+        return this.identity == identity && this.generation == linkGeneration
+    }
 
     companion object {
         /** One per process, so the connect paths (a user's button, an approval) can end it without going through the service. */
-        val shared = WirelessDebuggingRefusalLatch()
+        @Volatile var shared = WirelessDebuggingRefusalLatch()
+            private set
+
+        /** Application.onCreate: the shared latch is backed by the durable store, so a process death does not forget a refusal (N2-129). */
+        fun attach(context: android.content.Context) {
+            val app = context.applicationContext
+            shared = WirelessDebuggingRefusalLatch(
+                RefusalLatchStore(app),
+                { runCatching { android.provider.Settings.Global.getInt(app.contentResolver, "boot_count", -1) }.getOrDefault(-1) },
+            )
+        }
     }
 
     /** Forgets the refusal; returns whether there was one. */
     @Synchronized
-    fun clear(): Boolean {
+    fun clear(): Boolean = clearLocked()
+
+    private fun clearLocked(): Boolean {
         val was = latched
         latched = false
         identity = null
+        restoredPending = false
+        restoredHash = null
+        store?.clear()
         return was
     }
 }
 
-/**
- * What counts as Android refusing Wireless debugging: the setting read back as an explicit 0 after our write. A setting that
- * cannot be read at all (Android 17 hides it from apps, Q04, GitHub #40) reads as null and is NOT a refusal.
- */
 object WirelessDebuggingRefusal {
     fun isRefusal(readBackAfterOurWrite: Int?): Boolean = readBackAfterOurWrite == 0
 }
