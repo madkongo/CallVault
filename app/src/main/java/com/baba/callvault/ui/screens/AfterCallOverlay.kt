@@ -24,6 +24,7 @@ import android.view.WindowManager
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import android.widget.FrameLayout
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -394,34 +395,45 @@ internal object AfterCallOverlay {
     /**
      * The window's Back callback (#308). At most one registration at a time, on the dispatcher of the window the view was
      * added to; a fresh addView (back after a call) has a fresh window, so it registers again. Never throws: a missing or
-     * refusing dispatcher leaves the key path, which is logged.
+     * refusing dispatcher leaves the key path, which is logged. Ungated on purpose and free of API 33 types: the callback
+     * itself lives in [BackRegistration], which only Android 13+ reaches (NewerApiListenersStayInGatedClassesTest).
      */
     private class BackHook(private val onBack: () -> Unit, private val log: (String) -> Unit) {
-        private var registeredOn: OnBackInvokedDispatcher? = null
-        private var callback: Any? = null
+        /** A [BackRegistration] while registered, else null. Typed Any so Android 11-12 never resolve the class. */
+        private var registration: Any? = null
 
         fun register(view: View) {
-            if (registeredOn != null) return
+            if (registration != null) return
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return // no dispatcher API below 13: the key path is Back
             val dispatcher = runCatching { backDispatcherOf(view) }.getOrNull()
             if (dispatcher == null) {
                 log("after-call overlay: no back dispatcher")
                 return
             }
-            val cb = (callback as? OnBackInvokedCallback) ?: OnBackInvokedCallback { onBack() }.also { callback = it }
-            runCatching { dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb) }
-                .onSuccess { registeredOn = dispatcher }
+            runCatching { BackRegistration(dispatcher, onBack) }
+                .onSuccess { registration = it }
                 .onFailure { log("after-call overlay: back callback refused (${it.javaClass.simpleName}); key path only") }
         }
 
         fun unregister() {
-            val dispatcher = registeredOn ?: return
-            registeredOn = null
+            val held = registration ?: return
+            registration = null
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-            val cb = callback as? OnBackInvokedCallback ?: return
-            runCatching { dispatcher.unregisterOnBackInvokedCallback(cb) }
+            runCatching { (held as BackRegistration).unregister() }
                 .onFailure { log("after-call overlay: back callback unregister failed (${it.javaClass.simpleName})") }
         }
+    }
+
+    /** One registered Back callback on one window's dispatcher. Registers on construction; throws what the dispatcher throws. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private class BackRegistration(private val dispatcher: OnBackInvokedDispatcher, onBack: () -> Unit) {
+        private val callback = OnBackInvokedCallback { onBack() }
+
+        init {
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, callback)
+        }
+
+        fun unregister() = dispatcher.unregisterOnBackInvokedCallback(callback)
     }
 
     /** The minimum Compose needs from a host that is not an Activity: a lifecycle, saved state, a ViewModel store. */
