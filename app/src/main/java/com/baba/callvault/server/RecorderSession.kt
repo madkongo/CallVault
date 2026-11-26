@@ -204,26 +204,24 @@ internal class RecorderSession(
         }
         val readEnded = readThread?.isAlive != true
         val m = muxer
-        if (readEnded) {
-            // Close the muxer LAST among writers — MediaMuxer.stop() writes the container trailer, without
-            // which the file is structurally incomplete and may not play.
-            runCatching { m?.close() }
-            runCatching { clientConnection?.close() }
-            // Close the daemon's OWN received pfd copy. The app closes its own copy separately (proven: the
-            // pfd survives the binder hop as an independent fd per process).
-            runCatching { outFd.close() }
-        } else {
-            AppLogger.e(TAG, "scrcpy read thread still running after the socket was closed; the muxer is left unfinished rather than stopped under it")
+        if (!readEnded) {
+            AppLogger.e(TAG, "scrcpy read thread still running after the socket was closed; finishing the muxer anyway (its writes are locked out once closed)")
         }
-        // FINALISED only when the read thread had ended and the muxer's stop returned (BabApps #432, §2e).
-        val muxOk = if (readEnded) m?.stopOk else null
+        // Close the muxer LAST among writers — MediaMuxer.stop() writes the container trailer, without which the file is
+        // structurally incomplete and may not play. Closed even when the read thread outlived the socket close (round 2, L1): close()
+        // and writePacket() share one lock, and a closed muxer drops every later packet, so there is no write after close and no
+        // leaked muxer or descriptor in this long-lived recorder.
+        runCatching { m?.close() }
+        runCatching { clientConnection?.close() }
+        // Close the daemon's OWN received pfd copy. The app closes its own copy separately (proven: the
+        // pfd survives the binder hop as an independent fd per process).
+        runCatching { outFd.close() }
+        // FINALISED when the muxer's stop returned; eos=ok only when the read thread had ended, so a stream cut under a live read
+        // is never confirmed (BabApps #432, §2e).
+        val muxOk = m?.stopOk
         finishReading = com.baba.callvault.server.encoder.FinishLine.Reading(
             finishId,
-            when {
-                !readEnded -> com.baba.callvault.server.encoder.FinishLine.State.UNFINALISED
-                muxOk == true -> com.baba.callvault.server.encoder.FinishLine.State.FINALISED
-                else -> com.baba.callvault.server.encoder.FinishLine.State.FAILED
-            },
+            if (muxOk == true) com.baba.callvault.server.encoder.FinishLine.State.FINALISED else com.baba.callvault.server.encoder.FinishLine.State.FAILED,
             muxOk, readEnded,
         )
 
