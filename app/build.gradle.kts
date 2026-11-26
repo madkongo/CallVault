@@ -133,17 +133,18 @@ val ciVersionCode = providers.gradleProperty("versionCode").map { raw ->
         ?: throw GradleException("-PversionCode must be a positive integer, got '$raw'")
 }.orElse(20610)
 
-// Any release build must use a versionCode strictly above the highest one ever built for any phone
+// Any release build must use a versionCode at or above the highest one ever built for any phone
 // (tools/ci/versioncode-highest-issued.txt, from the BabApps build ledger), or it could not install over that build.
-// Raised in the same commit as every release bump, together with tools/ci/versioncode-last-release.txt.
+// "At or above", so a release candidate can be rebuilt at the same code. The release bump raises only the default below; both
+// tools/ci/ files are raised to the published code after publishing (docs/dev-notes/release-version-codes.md).
 val highestIssuedVersionCode: Int? = rootProject.file("tools/ci/versioncode-highest-issued.txt")
     .takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull()
 val releaseArtifactTask = Regex("""(?i)(^|:)(assemble|bundle|package)\w*release\w*$""")
 if (gradle.startParameter.taskNames.any { releaseArtifactTask.containsMatchIn(it) } &&
-    highestIssuedVersionCode != null && ciVersionCode.get() <= highestIssuedVersionCode
+    highestIssuedVersionCode != null && ciVersionCode.get() < highestIssuedVersionCode
 ) {
     throw GradleException(
-        "A release build needs a versionCode above the highest ever built ($highestIssuedVersionCode, " +
+        "A release build needs a versionCode at or above the highest ever built ($highestIssuedVersionCode, " +
             "tools/ci/versioncode-highest-issued.txt), got ${ciVersionCode.get()}. Bump the default or pass -PversionCode."
     )
 }

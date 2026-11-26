@@ -5,7 +5,9 @@
 #
 # Checks beyond Gradle:
 #   - tools/ci/check-version-floor.sh: the default versionCode must not be below the last shipped one
-#     (tools/ci/versioncode-last-release.txt), or the build could never install over a release.
+#     (tools/ci/versioncode-last-release.txt), or the build could never install over a release. A release build must be at
+#     or above the highest code ever built (versioncode-highest-issued.txt); tools/ci/test-check-version-floor.sh pins the cases
+#     (docs/dev-notes/release-version-codes.md).
 #   - tools/ci/check-stale-translations.sh: on pull requests, no translation may still say what the English said
 #     before this change (needs the full history, hence fetch-depth: 0).
 #   - One Gradle step runs checkTranslations, lintDebug (a gate, with lint.xml), the unit tests (which include the guard
@@ -65,6 +67,9 @@ jobs:
 
       - name: versionCode is not below the shipped floor
         run: tools/ci/check-version-floor.sh
+
+      - name: The version-code gate does not deadlock a release (RC rebuilt at the same code, and the other cases)
+        run: tools/ci/test-check-version-floor.sh
 
       - name: Translations on pull requests are not stale
         if: github.event_name == 'pull_request'
