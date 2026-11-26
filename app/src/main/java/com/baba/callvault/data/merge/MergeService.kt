@@ -220,7 +220,7 @@ object MergeService {
         RecordingCatalog.setDuration(context, mergedName, boundaries.sumOf { it.durationUs } / 1_000_000L)
         val stamped = manifest.map { it.copy(mergedName = mergedName) }
         db.mergePartDao().insertAll(stamped)
-        MergeMetadata.onMerge(context, mergedName, stamped)
+        val partsCarried = MergeMetadata.onMerge(context, mergedName, stamped)
         // A merged INPUT (a call that was itself a merge) has marks of its own that its original parts never held: the
         // star, tags and note the user put on it, and a transcript made of the merged file. Carry them BEFORE it is retired
         // (N2-002, BabApps #431); if that fails the inputs are kept, never retired over data that did not arrive.
@@ -230,8 +230,8 @@ object MergeService {
         //    and the Drive copy of each consumed part — a Drive-only part's Drive original is
         //    replaced by the merged file, same as a local merge replaces the local originals.
         val keepOriginals = AppPreferences(context).isKeepOriginalsAfterMerge()
-        if (!keepOriginals && inputsCarried) entries.forEach { retireMergedInput(context, it) }
-        else if (!keepOriginals) AppLogger.w(TAG, "A merged input's data was not carried; the inputs are kept this time")
+        if (!keepOriginals && inputsCarried && partsCarried) entries.forEach { retireMergedInput(context, it) }
+        else if (!keepOriginals) AppLogger.w(TAG, "The inputs' data was not carried; the inputs are kept this time")
 
         // Same reason as on the way back: the merged recording is a new file, and the parts' Drive
         // copies were just deleted, so without this a library kept in Drive loses the conversation.

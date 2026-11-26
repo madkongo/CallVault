@@ -333,6 +333,8 @@ fun UnMergeDialog(
         )
         Spacer(Modifier.size(12.dp))
         Text(stringResource(R.string.unmerge_message))
+        // What the person keeps (BabApps #431): the star, tags and note of the merged call go to the parts.
+        Text(stringResource(R.string.unmerge_keeps_user_data), style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.size(8.dp))
         partLabels.forEachIndexed { i, label ->
             Text(

@@ -41,8 +41,10 @@ object MergeMetadata {
      *
      * Times shift by each part's position on the merged timeline, so a transcript reads continuously
      * and a mark still points at the moment it was dropped.
+     *
+     * @return whether the carry of the parts' star, tags and note ran; the caller retires the parts only when it did.
      */
-    suspend fun onMerge(context: Context, mergedName: String, parts: List<MergePartEntry>) {
+    suspend fun onMerge(context: Context, mergedName: String, parts: List<MergePartEntry>): Boolean {
         val db = TranscriptDatabase.get(context)
 
         // --- transcript and its segments -------------------------------------------------------
@@ -98,12 +100,14 @@ object MergeMetadata {
             plan = CarryPlan.MERGE,
         )
         if (!carried) AppLogger.w(TAG, "The star, tags and note of the parts were not carried onto the merged call")
+        val ranCarry = carried
 
         carrySpeakerTurns(context, mergedName, parts)
 
         // Deliberately NOT carried: the summary, which described half a conversation and would be
         // worse than none; and the waveform, which is a cache the playback screen redraws anyway.
         AppLogger.i(TAG, "Merged metadata onto $mergedName: ${segments.size} segments, ${marks.size} marks")
+        return ranCarry
     }
 
     /**
