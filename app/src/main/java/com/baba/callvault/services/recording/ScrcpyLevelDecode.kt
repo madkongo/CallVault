@@ -40,7 +40,7 @@ object ScrcpyLevelDecode {
     const val WATCHDOG_MS = 90_000L
 
     /** The decode loop's own bound, inside the watchdog so the record (cut) comes back before it. */
-    const val BOUND_MS = WATCHDOG_MS - 5_000L
+    const val BOUND_MS = WATCHDOG_MS - 10_000L
 
     fun measure(open: () -> PcmSource, boundMs: Long = BOUND_MS, now: () -> Long = { System.nanoTime() / 1_000_000L }): Outcome {
         val deadline = now() + boundMs
