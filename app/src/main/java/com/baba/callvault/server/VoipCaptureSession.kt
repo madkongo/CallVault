@@ -109,8 +109,14 @@ internal class VoipCaptureSession(
         runCatching { CaptureRecoveryLog.current.note("capture fault", line) }
     }
 
+    /**
+     * What each side sounded like, near on channel 0 and far on channel 1, per 100 ms window (BabApps #432, round 2): the same
+     * record the carrier capture sends, so an app call is judged by the same verdict. Published when the capture loop ends.
+     */
+    @Volatile private var captureLevelsLine: String = ""
+
     override fun captureDiagnostics(): String =
-        (listOf(syncSummary) + faultLines + listOf(contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, quietStreak.diagnostics())).filter { it.isNotBlank() }.joinToString("\n")
+        (listOf(syncSummary) + faultLines + listOf(captureLevelsLine, contentionEvidence, muteWatch.diagnostics(retakesAvoided = quietStreak.avoided), nearCapture.endNote, quietStreak.diagnostics())).filter { it.isNotBlank() }.joinToString("\n")
 
     /**
      * Review N30: the first time the call app's own capture was found silenced right after our mic re-take, as the
@@ -399,6 +405,8 @@ internal class VoipCaptureSession(
         feeders = readers
         readers.forEach { it.start() }
         val peaks = SidePeaks(SAMPLE_RATE)
+        // Per window, per side, before anything is mixed down: what the verdict reads (near = channel 0, far = channel 1).
+        val levelMeter = CaptureLevelMeter(2, SAMPLE_RATE)
         // The loudest sample of each side in the first second of audio (BabApps item 108): said once, in the
         // capture health line, so a report shows whether both sides were there from the start.
         var nextSnapshotFrames = SNAPSHOT_FRAMES
@@ -462,6 +470,8 @@ internal class VoipCaptureSession(
                     o += 4
                 }
                 peaks.accept(n, f, fMix, totalFrames)
+                runCatching { levelMeter.accept(stereo, stereo.size) }
+                    .onFailure { AppLogger.w(TAG, "Level measurement failed; continuing without it: ${it.message}") }
                 // A silenced mix is EXACTLY zero, so any real signal clears the threshold easily; the
                 // margin only guards against dither. Measured on the raw far samples, as always.
                 if (peaks.heard) farPartyHeard = true
@@ -515,6 +525,7 @@ internal class VoipCaptureSession(
                 }
             }
 
+            captureLevelsLine = runCatching { CaptureLevels.wireText(levelMeter.levels()) }.getOrDefault("")
             val inIdx = enc.dequeueInputBuffer(END_OF_STREAM_TIMEOUT_US)
             if (inIdx >= 0) enc.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
             drainEncoder(enc, mux, info, muxerStarted, drainToEos = true)

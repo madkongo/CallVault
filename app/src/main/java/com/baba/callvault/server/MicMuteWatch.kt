@@ -103,6 +103,31 @@ internal class MicMuteWatch(private val read: () -> Boolean?, private val pollMs
     companion object {
         private val VERDICT_PREFIXES = listOf("VoIP stale mute", "VoIP mute began during the call")
 
+        private val MUTED_AT = Regex("""VoIP mic muted by the call app at (\d+)ms""")
+        private val UNMUTED_AT = Regex("""VoIP mic unmuted at (\d+)ms""")
+
+        /**
+         * The call app's mute spells, written in the capture health, as spans in ms from the capture start (BabApps #432, #398): a
+         * mute with no unmute after it runs to [endMs]. Who muted is not said by the platform, so these are "muted by the user or
+         * another app".
+         */
+        fun spansIn(health: String?, endMs: Long): List<com.baba.callvault.services.recording.verdict.Span> {
+            if (health.isNullOrBlank()) return emptyList()
+            val spans = ArrayList<com.baba.callvault.services.recording.verdict.Span>()
+            var open: Long? = null
+            for (line in health.lineSequence()) {
+                MUTED_AT.find(line)?.let { open = it.groupValues[1].toLongOrNull() }
+                UNMUTED_AT.find(line)?.let { m ->
+                    val from = open
+                    val to = m.groupValues[1].toLongOrNull()
+                    if (from != null && to != null) spans += com.baba.callvault.services.recording.verdict.Span(from, to)
+                    open = null
+                }
+            }
+            open?.let { spans += com.baba.callvault.services.recording.verdict.Span(it, endMs) }
+            return spans
+        }
+
         /** The stale-mute verdicts and the mid-call note inside the capture-health text, for the always-on log. */
         fun verdictLinesIn(health: String?): List<String> =
             health?.lineSequence()?.map { it.trim() }?.filter { l -> VERDICT_PREFIXES.any { l.startsWith(it) } }?.toList().orEmpty()

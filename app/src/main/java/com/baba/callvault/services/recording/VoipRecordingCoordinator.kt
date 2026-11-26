@@ -20,13 +20,17 @@ import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.health.CallOutcome
-import com.baba.callvault.services.recording.verdict.CallFacts
+import com.baba.callvault.services.recording.verdict.AppCallEvidence
+import com.baba.callvault.services.recording.verdict.AppCallVerdict
+import com.baba.callvault.services.recording.verdict.VerdictNotice
+import com.baba.callvault.server.CaptureLevels
+import com.baba.callvault.server.MicMuteWatch
+import com.baba.callvault.system.health.MicPrivacy
 import com.baba.callvault.services.recording.verdict.CallVerdict
-import com.baba.callvault.services.recording.verdict.CapturePath
 import com.baba.callvault.services.recording.verdict.Connection
 import com.baba.callvault.services.recording.verdict.FinishState
-import com.baba.callvault.services.recording.verdict.VoipFacts
 import com.baba.callvault.data.health.Prerequisite
+import com.baba.callvault.data.health.everRecorded
 import com.baba.callvault.data.health.SetupFingerprint
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
@@ -35,7 +39,6 @@ import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
 import com.baba.callvault.server.CaptureRecoveryLog
 import com.baba.callvault.server.DaemonSessionOwnership
 import com.baba.callvault.server.DaemonStereo
-import com.baba.callvault.server.MicMuteWatch
 import com.baba.callvault.server.QuietMicStreak
 import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.MicYield
@@ -901,7 +904,7 @@ object VoipRecordingCoordinator {
         }
         // Reading health can fail; a failure there must not decide to shout. False is the quiet
         // direction, and matches the carrier path's gate in `recordMissedForMissingPrerequisite`.
-        val everWorked = runCatching { SetupHealthStore(context).read().lastVerifiedAt > 0L }
+        val everWorked = runCatching { SetupHealthStore(context).read().everRecorded }
             .getOrDefault(false)
 
         when (VoipMissPolicy.report(everWorked, prerequisite)) {
@@ -1206,7 +1209,9 @@ object VoipRecordingCoordinator {
             .onFailure { AppLogger.w(TAG, "Could not read the app-call capture health: ${it.message}") }
             .getOrNull()
         CaptureRecoveryLog.callEndLine(diagnostics)?.let { CallEndLog.record(context, it) }
-        val captureHealth = CaptureRecoveryLog.split(diagnostics).first
+        // The per-side level record rides on the same text; it is read here and cut from the health that is logged (it is long).
+        val appLevels = CaptureLevels.parse(diagnostics)
+        val captureHealth = CaptureRecoveryLog.split(diagnostics?.let { CaptureLevels.strip(it) }).first
         if (stillRecording) {
             // Not stopped. Its file stays a KNOWN session (the key is kept): a phone call starting now finds an orphan
             // older than its own beginning, stops it and records, instead of adopting it. Nothing is published from a
@@ -1287,6 +1292,9 @@ object VoipRecordingCoordinator {
         val farHeard = verdict.farHeard
         val daemonDied = verdict.daemonDied
         val recordedMs = verdict.recordedMs
+        // What the verdict reads besides the file: both sides' level record, Microphone access (read now, at the end of the call),
+        // the call app's own mute spells, the connection and the finish (the recorder confirmed it stopped, or this was not reached).
+        val appEvidence = appCallEvidence(context, appLevels, captureHealth, wallRecordedMs ?: 0L, neverConnected)
         if (daemonDied) {
             CallEndLog.record(
                 context,
@@ -1416,7 +1424,7 @@ object VoipRecordingCoordinator {
                 // The folder was not usable when the call started (review N5): kept under its final name, with the
                 // after-call steps of a saved call, and saved into a folder once one is usable.
                 if (WaitingRecordings.end(context, staging, outName, mime, kind = "app call")) {
-                    keepWaiting(context, staging, outName, mime, recordedMs, farHeard, callDirection, daemonDied)
+                    keepWaiting(context, staging, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence)
                 } else {
                     logOutcome(context, VoipOutcome.Reason.NO_AUDIO, recordedMs, 0L)
                 }
@@ -1442,7 +1450,7 @@ object VoipRecordingCoordinator {
                 val adopted = WaitingRecordings.adopt(context, staging, outName, mime, kind = "app call", finished = false)
                 if (adopted != null) {
                     AppLogger.e(TAG, "Could not publish the VoIP recording; moved into waiting storage to save later")
-                    keepWaiting(context, adopted, outName, mime, recordedMs, farHeard, callDirection, daemonDied)
+                    keepWaiting(context, adopted, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence)
                 } else {
                     AppLogger.e(TAG, "Could not publish the VoIP recording; it stays at ${staging.path}")
                     logOutcome(context, VoipOutcome.Reason.NOT_PUBLISHED, recordedMs, bytes)
@@ -1554,7 +1562,7 @@ object VoipRecordingCoordinator {
                             AppLogger.i(TAG, "VoIP file size unknown for '$name' (SAF reported $size); skipping the setup-health write")
                         } else {
                             runCatching {
-                                val outcome = appCallOutcome(context, name, size, daemonDied, farHeard)
+                                val outcome = appCallOutcome(context, name, size, daemonDied, farHeard, appEvidence)
                                 SetupHealthStore(context).record(
                                     outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)),
                                     callAt = RecordingsRepository.parseName(name).startedAtMillis,
@@ -1605,7 +1613,7 @@ object VoipRecordingCoordinator {
      * its one outcome line. The details file, the keep-or-delete question, the library entry, transcription and the
      * Drive copy follow when it is saved into a folder (WaitingRecordingsWorker).
      */
-    private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?, daemonDied: Boolean) {
+    private fun keepWaiting(context: Context, file: File, name: String, mime: String, recordedMs: Long?, farHeard: Boolean, direction: RecordingDirection?, daemonDied: Boolean, evidence: AppCallEvidence) {
         val size = file.length()
         CoroutineScope(Dispatchers.IO).launch {
             val kept = runCatching { WaitingCallSteps.atCallEnd(context, file, name, "VoIP", outgoingForTurns = false) }
@@ -1617,7 +1625,7 @@ object VoipRecordingCoordinator {
             }
             logOutcome(context, VoipOutcome.Reason.WAITING_FOR_FOLDER, recordedMs, size)
             runCatching {
-                val outcome = appCallOutcome(context, name, size, daemonDied, farHeard)
+                val outcome = appCallOutcome(context, name, size, daemonDied, farHeard, evidence)
                 SetupHealthStore(context).record(
                     outcome, System.currentTimeMillis(), name, SetupFingerprint.of(AppPreferences(context)),
                     callAt = RecordingsRepository.parseName(name).startedAtMillis,
@@ -1631,18 +1639,37 @@ object VoipRecordingCoordinator {
     }
 
     /**
-     * What this app call proved, from the one verdict (BabApps #432). The recorder confirmed it stopped before anything is
-     * published, so the container is finished; a call that reached here connected. Its near side is not yet measured per
-     * channel (the capture sends no level record), so only the far-side check can fail it; a Microphone-access verdict for app
-     * calls waits for that record. One always-on line carries the evidence.
+     * What an ended app call knew beyond its file (BabApps #432, round 2): the level record of both sides, Microphone access read at
+     * the end (a reading that came back BLOCKED is placed at the end of the capture, which a zero stretch running to the end
+     * satisfies), the call app's mute spells, the connection and the finish.
      */
-    private fun appCallOutcome(context: Context, name: String, size: Long, daemonDied: Boolean, farHeard: Boolean): CallOutcome {
-        val facts = CallFacts(
-            path = CapturePath.VOIP, finish = FinishState.FINALISED, sizeBytes = size, daemonLost = daemonDied,
-            connection = Connection.Yes(0L), voip = VoipFacts(farHeard = farHeard),
+    private fun appCallEvidence(context: Context, levels: CaptureLevels?, health: String?, wallMs: Long, neverConnected: Boolean): AppCallEvidence {
+        val endMs = levels?.track?.millis ?: wallMs
+        val reading = runCatching { MicPrivacy.readNow(context, "app call end") }.getOrNull()
+        return AppCallEvidence(
+            levels = levels,
+            muteSpans = MicMuteWatch.spansIn(health, endMs),
+            micBlockedAtMs = if (reading == MicPrivacy.State.BLOCKED) listOf(endMs) else emptyList(),
+            micReads = if (reading != null) 1 else 0,
+            connection = if (neverConnected) Connection.No else Connection.Yes(0L),
+            finish = FinishState.FINALISED,
         )
+    }
+
+    /**
+     * What this app call proved, from the one verdict. One always-on line carries the evidence; a failure the verdict names gets its
+     * notice (the lost-side and microphone-off wording is the carrier path's).
+     */
+    private fun appCallOutcome(context: Context, name: String, size: Long, daemonDied: Boolean, farHeard: Boolean, evidence: AppCallEvidence): CallOutcome {
+        val facts = AppCallVerdict.facts(size, daemonDied, farHeard, evidence)
         val outcome = CallVerdict.judge(facts)
         CallEndLog.record(context, "app call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)}")
+        if (!daemonDied) {
+            VerdictNotice.noticeRes(outcome)?.let { res ->
+                runCatching { RecordingNotificationHelper(context).showErrorNotification(LocalizedContext.of(context).getString(res)) }
+                    .onFailure { AppLogger.w(TAG, "Could not post the app-call verdict notice: ${it.message}") }
+            }
+        }
         return outcome
     }
 
