@@ -80,6 +80,7 @@ import android.net.Uri
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.ui.platform.LocalResources
 
 /**
  * Stateful wrapper for the Settings screen that connects [SettingsViewModel] to [ScopedSettingsContent].
@@ -102,6 +103,7 @@ fun SettingsScreen(
     onOpenGroupHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
 
     // Shown while the debug report is being built. Building it makes several ADB round-trips, and on
@@ -164,9 +166,9 @@ fun SettingsScreen(
             if (SafHelper.isCloudFolder(uri)) {
                 // Cloud folders (Google Drive, …) reject "rw" and report length asynchronously, which
                 // breaks live capture. Refuse it here; the Drive backup option handles cloud copies.
-                Toast.makeText(context, context.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
             } else if (FolderOverlap.overlaps(uri, viewModel.preferences.getDriveFolderUri())) {
-                Toast.makeText(context, context.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
             } else {
                 context.takePersistableFolderPermission(uri)
                 viewModel.preferences.setRecordingFolderUri(uri)
@@ -185,7 +187,7 @@ fun SettingsScreen(
         if (uri != null && FolderOverlap.overlaps(viewModel.preferences.getRecordingFolderUri(), uri)) {
             // The recording folder (or one inside/around it) as "Drive": Drive-only would delete every
             // recording right after saving it (2.4.9 Xiaomi report). See [FolderOverlap].
-            Toast.makeText(context, context.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
         } else if (uri != null) {
             context.takePersistableFolderPermission(uri)
             viewModel.setDriveFolderUri(uri)
@@ -330,8 +332,8 @@ fun SettingsScreen(
                     val applied = viewModel.importSettings(json)
                     Toast.makeText(
                         context,
-                        if (applied >= 0) context.getString(R.string.settings_import_done, applied)
-                        else context.getString(R.string.settings_import_failed),
+                        if (applied >= 0) resources.getString(R.string.settings_import_done, applied)
+                        else resources.getString(R.string.settings_import_failed),
                         Toast.LENGTH_LONG,
                     ).show()
                 }) { Text(stringResource(R.string.settings_import_confirm_apply)) }

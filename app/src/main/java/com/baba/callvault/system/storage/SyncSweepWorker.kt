@@ -25,6 +25,7 @@ import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.utils.AppLogger
 import kotlin.coroutines.cancellation.CancellationException
+import com.baba.callvault.utils.workerStopReason
 
 /**
  * Batch/scheduled equivalent of [RecordingCopyWorker]. Walks the device recording folder and copies
@@ -71,7 +72,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             result
         } catch (e: CancellationException) {
             // WorkManager stopped the run (a changed schedule, lost constraint, the system's job limit).
-            journal("sweep cancelled after ${SystemClock.elapsedRealtime() - sweepStart}ms: stopReason=$stopReason, attempt ${runAttemptCount + 1}")
+            journal("sweep cancelled after ${SystemClock.elapsedRealtime() - sweepStart}ms: stopReason=${workerStopReason()}, attempt ${runAttemptCount + 1}")
             throw e
         } catch (t: Throwable) {
             val again = CloudCopyPolicy.shouldRetryListFailure(runAttemptCount)
@@ -423,7 +424,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             return Result.success()
         }
         if (isStopped) {
-            journal("sweep interrupted: WorkManager asked it to stop after $done of $total (stopReason=$stopReason)")
+            journal("sweep interrupted: WorkManager asked it to stop after $done of $total (stopReason=${workerStopReason()})")
         }
         // Every file went through: the Drive sizes this run listed or got back are stamped, so retention may count
         // what is still unproven as really waiting for Drive (review C7/N3).
@@ -462,8 +463,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     }
 
     private fun describe(result: Result): String = when (result) {
-        is Result.Success -> "result=success"
-        is Result.Retry -> "result=retry (attempt ${runAttemptCount + 1})"
+        Result.success() -> "result=success"
+        Result.retry() -> "result=retry (attempt ${runAttemptCount + 1})"
         else -> "result=failure"
     }
 

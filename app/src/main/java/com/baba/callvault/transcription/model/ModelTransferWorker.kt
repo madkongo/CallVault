@@ -35,6 +35,7 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CancellationException
+import com.baba.callvault.utils.workerStopReason
 
 /**
  * Imports a model file the user already has, or backs an installed one up, through a storage URI the
@@ -257,10 +258,10 @@ class ModelTransferWorker(
      * partial backup document is left for that run to overwrite. A cancel (by the user, or a replacing
      * request) is never re-run. Says nothing about the grant: see [shouldReleaseGrant].
      */
-    private fun willRunAgain(): Boolean = isStopped && stopReason != WorkInfo.STOP_REASON_CANCELLED_BY_APP
+    private fun willRunAgain(): Boolean = isStopped && workerStopReason() != WorkInfo.STOP_REASON_CANCELLED_BY_APP
 
     private fun stopReasonName(): String =
-        if (stopReason == WorkInfo.STOP_REASON_CANCELLED_BY_APP) "cancelled" else "reason $stopReason"
+        if (workerStopReason() == WorkInfo.STOP_REASON_CANCELLED_BY_APP) "cancelled" else "reason ${workerStopReason()}"
 
     private fun fail(op: String, model: DownloadableModel, error: String, startedAt: Long, cause: Throwable? = null): Result {
         log(op, model, "failed $error${cause?.let { " (${it.javaClass.simpleName})" } ?: ""}", 0L, startedAt)

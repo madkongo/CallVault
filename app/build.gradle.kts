@@ -392,6 +392,9 @@ android {
         // "first page stays English" class of regressions where new strings ship untranslated.
         warningsAsErrors = false
         error += setOf("MissingTranslation", "ExtraTranslation")
+        // Lint is a gate (BabApps #444): abortOnError stays at its default, and every exception is a reasoned,
+        // path-scoped <ignore> in lint.xml (no lint-baseline.xml, which would drop the reasons).
+        lintConfig = file("lint.xml")
     }
 }
 

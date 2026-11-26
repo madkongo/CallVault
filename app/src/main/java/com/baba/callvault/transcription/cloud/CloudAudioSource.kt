@@ -17,6 +17,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import java.io.File
 import java.nio.ByteBuffer
+import com.baba.callvault.data.merge.SampleFlags
 
 /**
  * Reads a recording for the cloud path without decoding it: what it is, its bytes, and a pass of it
@@ -103,7 +104,7 @@ object CloudAudioSource {
                     if (size < 0 || timeUs < 0 || (toMs != Long.MAX_VALUE && timeUs > toMs * US_PER_MS)) break
                     if (firstUs < 0) firstUs = timeUs
                     // Times start at zero in the new file, so the service's timestamps are pass-relative.
-                    info.set(0, size, timeUs - firstUs, extractor.sampleFlags)
+                    info.set(0, size, timeUs - firstUs, SampleFlags.toBufferFlags(extractor.sampleFlags))
                     muxer.writeSampleData(target, buffer, info)
                     extractor.advance()
                 }

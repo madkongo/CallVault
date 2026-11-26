@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Lint exceptions (BabApps #402 / #444). There is deliberately NO lint-baseline.xml: lint rewrites that file and drops
+  comments, so a reason would not survive. Every ignore entry below follows a comment that states the reason and an owner
+  group (G01..G14); LintConfigReasonTest fails on one that does not. An exception is path-scoped and message-scoped, never
+  a blanket switch-off of an issue.
+-->
+<lint>
+    <issue id="NewApi">
+        <!-- Reason: AttributionSource.myAttributionSource() is API 33 but is called inside @RequiresApi(S). It runs in the
+             recorder (shell uid), where Android 12 may still allow the hidden method. NOT checked on a device.
+             Owner group: G02 must test it on a cv-a12 AVD; if it throws there, fix it in G02. -->
+        <ignore path="**/server/BypassedAudioRecord.kt" regexp="myAttributionSource" />
+    </issue>
+    <issue id="SoonBlockedPrivateApi">
+        <!-- Reason: reflective TRANSACTION_onUidActive runs in the recorder process only, is wrapped in runCatching with a
+             logged fallback, and only matters when targetSdk reaches 36. Re-check when targetSdk is raised.
+             Owner group: G06. -->
+        <ignore path="**/server/AppStartBinderSender.kt" regexp="TRANSACTION_onUidActive" />
+    </issue>
+</lint>

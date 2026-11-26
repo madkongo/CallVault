@@ -60,6 +60,7 @@ import com.baba.callvault.ui.common.CvPrimaryButton
 import com.baba.callvault.ui.common.CvScaffold
 import com.baba.callvault.ui.common.CvSecondaryButton
 import com.baba.callvault.ui.viewmodels.WizardViewModel
+import androidx.compose.ui.platform.LocalResources
 
 /** The audio bit-rate options offered in the wizard (bps), shared with Settings. */
 
@@ -88,15 +89,16 @@ fun WizardScreen(
     viewModel: WizardViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val updateTrigger by viewModel.updateTrigger.collectAsStateWithLifecycle()
 
     // Device/recording folder picker — persists access across reboots.
     val recordingFolderPicker = rememberLauncherForActivityResult(PersistentFolderPickerContract()) { uri ->
         if (uri != null) {
             if (SafHelper.isCloudFolder(uri)) {
-                Toast.makeText(context, context.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.folder_cloud_rejected), Toast.LENGTH_LONG).show()
             } else if (FolderOverlap.overlaps(uri, viewModel.preferences.getDriveFolderUri())) {
-                Toast.makeText(context, context.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
+                Toast.makeText(context, resources.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
             } else {
                 context.takePersistableFolderPermission(uri)
                 viewModel.setRecordingFolderUri(uri)
@@ -108,7 +110,7 @@ fun WizardScreen(
     val driveFolderPicker = rememberLauncherForActivityResult(PersistentFolderPickerContract()) { uri ->
         if (uri != null && FolderOverlap.overlaps(viewModel.preferences.getRecordingFolderUri(), uri)) {
             // Same rule as Settings: the recording folder can never be the Drive folder. See [FolderOverlap].
-            Toast.makeText(context, context.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, resources.getString(R.string.folder_drive_overlaps_recordings), Toast.LENGTH_LONG).show()
         } else if (uri != null) {
             context.takePersistableFolderPermission(uri)
             viewModel.setDriveFolderUri(uri)

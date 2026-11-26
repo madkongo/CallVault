@@ -1200,7 +1200,7 @@ fun HomeScreen(
                             onFix = { com.baba.callvault.system.health.RecordingRiskReasons.launchFix(context, it) },
                             onSetRecordingState = { viewModel.setRecordingState(it) },
                         )
-                    } else
+                    } else {
                     HeroStatusCard(
                         status = uiState.status,
                         health = uiState.setupHealth,
@@ -1254,6 +1254,7 @@ fun HomeScreen(
                         },
                         onSetRecordingState = { viewModel.setRecordingState(it) },
                     )
+                    }
                     if (uiState.waitingCalls > 0) {
                         WaitingCallsCard(uiState.waitingCalls, uiState.waitingBytes, onOpenSettings)
                     }
