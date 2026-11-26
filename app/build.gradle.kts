@@ -133,22 +133,27 @@ val ciVersionCode = providers.gradleProperty("versionCode").map { raw ->
         ?: throw GradleException("-PversionCode must be a positive integer, got '$raw'")
 }.orElse(20610)
 
-// Any release build must use a versionCode at or above the highest one ever built for any phone
-// (tools/ci/versioncode-highest-issued.txt, from the BabApps build ledger), or it could not install over that build.
-// "At or above", so a release candidate can be rebuilt at the same code. The release bump raises only the default below; both
-// tools/ci/ files are raised to the published code after publishing (docs/dev-notes/release-version-codes.md).
-val highestIssuedVersionCode: Int? = rootProject.file("tools/ci/versioncode-highest-issued.txt")
-    .takeIf { it.isFile }?.readText()?.trim()?.toIntOrNull()
-val releaseArtifactTask = Regex("""(?i)(^|:)(assemble|bundle|package)\w*release\w*$""")
-if (gradle.startParameter.taskNames.any { releaseArtifactTask.containsMatchIn(it) } &&
-    highestIssuedVersionCode != null && ciVersionCode.get() < highestIssuedVersionCode
-) {
-    throw GradleException(
-        "A release build needs a versionCode at or above the highest ever built ($highestIssuedVersionCode, " +
-            "tools/ci/versioncode-highest-issued.txt), got ${ciVersionCode.get()}. Bump the default or pass -PversionCode."
-    )
-}
 val ciVersionName = providers.gradleProperty("versionName").orElse("2.5.1")
+
+// Any release build needs a versionCode that no OTHER build has used (tools/ci/versioncode-highest-issued.txt, "<code> <versionName>" of
+// the highest code ever built, from the BabApps build ledger): above it, or equal to it with the very same versionName (a real
+// rebuild of that release candidate). An equal code with another name would put two different APKs on one code. The release bump
+// raises only the default code above; both tools/ci/ files are raised after publishing (docs/dev-notes/release-version-codes.md).
+val highestIssued: Pair<Int, String>? = rootProject.file("tools/ci/versioncode-highest-issued.txt")
+    .takeIf { it.isFile }?.readText()?.trim()?.split(Regex("\\s+"), limit = 2)
+    ?.let { parts -> parts[0].toIntOrNull()?.let { it to parts.getOrElse(1) { "" } } }
+val releaseArtifactTask = Regex("""(?i)(^|:)(assemble|bundle|package)\w*release\w*$""")
+if (gradle.startParameter.taskNames.any { releaseArtifactTask.containsMatchIn(it) } && highestIssued != null) {
+    val (issuedCode, issuedName) = highestIssued
+    val code = ciVersionCode.get()
+    val name = ciVersionName.get()
+    if (code < issuedCode || (code == issuedCode && name != issuedName)) {
+        throw GradleException(
+            "A release build needs a versionCode above the highest ever built ($issuedCode $issuedName, tools/ci/versioncode-highest-issued.txt), " +
+                "or that same code with the same versionName; got $code $name. Bump the default or pass -PversionCode."
+        )
+    }
+}
 val ciBuildNumber = providers.gradleProperty("ciBuildNumber").orElse("Local")
 
 // The ABI set every shipped build carries. AgentAbiDefaultTest pins this through BuildConfig.NATIVE_ABIS.
