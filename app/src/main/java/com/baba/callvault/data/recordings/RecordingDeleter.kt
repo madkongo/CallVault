@@ -92,10 +92,10 @@ object RecordingDeleter {
     private suspend fun deleteCopiesLocked(context: Context, uris: List<Uri>): DeleteOutcome {
         val db = RecordingDatabase.get(context)
         // Which recording each copy belongs to, read BEFORE anything is deleted.
-        val byName = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString())?.displayName }.getOrNull()?.let { it to u } }
-            .groupBy({ it.first }, { it.second })
-        byName.forEach { (name, copies) ->
-            runCatchingSuspend { recordPending(db, name, copies.map { it.toString() }) }
+        val found = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString()) }.getOrNull()?.let { it to u } }
+        val byName = found.groupBy({ it.first.displayName }, { it.second })
+        found.groupBy({ it.first.displayName }, { (row, u) -> PendingCopy.line(u.toString(), PendingCopy.sizeOf(row, u.toString())) }).forEach { (name, lines) ->
+            runCatchingSuspend { recordPending(db, name, lines) }
                 .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
         }
         val told = ArrayList<String>() // names whose copies were all dealt with and the user got the answer
@@ -125,6 +125,27 @@ object RecordingDeleter {
         runCatchingSuspend { db.pendingUserDeleteDao().clear(told) }
             .onFailure { AppLogger.w(TAG, "Could not clear the pending deletes: ${it.javaClass.simpleName}") }
         return outcome
+    }
+
+    /**
+     * One copy named in a pending delete: its URI AND the size it had when the user chose it. A drain acts on it only while the catalog
+     * still has a row at that URI with that size, so a NEW file that took the same path is never deleted (round 4, L1). A line without
+     * a size (an older record) is not acted on.
+     */
+    internal data class PendingCopy(val uri: String, val size: Long?) {
+        companion object {
+            fun line(uri: String, size: Long?): String = "$uri\t${size ?: ""}"
+
+            fun sizeOf(row: com.baba.callvault.data.recordings.db.RecordingEntry, uri: String): Long? =
+                if (row.localUri == uri) row.localSizeBytes else row.driveSizeBytes
+
+            /** Null for a line with no identity. */
+            fun parse(line: String): PendingCopy? {
+                val parts = line.split('\t')
+                if (parts.size != 2) return null
+                return PendingCopy(parts[0], parts[1].toLongOrNull())
+            }
+        }
     }
 
     /** Writes (or widens) the tap's record: [copies] empty means the whole recording, and a whole-recording record is never narrowed. */
@@ -220,14 +241,20 @@ object RecordingDeleter {
         runCatching { "${uri.authority}|${DocumentsContract.getDocumentId(uri)}" }.getOrDefault(uri.toString())
 
     /** What each pending delete covers: the chosen copies' document keys, or an empty set for "the whole recording". */
-    suspend fun pendingScopes(context: Context): Map<String, Set<String>> =
+    suspend fun pendingScopes(context: Context): Map<String, Map<String, Long?>> =
         runCatchingSuspend {
-            RecordingDatabase.get(context).pendingUserDeleteDao().all()
-                .associate { row -> row.displayName to row.copyUris.split('\n').filter { it.isNotEmpty() }.mapTo(HashSet()) { keyOf(Uri.parse(it)) } }
+            RecordingDatabase.get(context).pendingUserDeleteDao().all().associate { row ->
+                row.displayName to row.copyUris.split('\n').filter { it.isNotEmpty() }.mapNotNull { PendingCopy.parse(it) }
+                    .associate { keyOf(Uri.parse(it.uri)) to it.size }
+            }
         }.getOrDefault(emptyMap())
 
-    /** Whether a pending delete's [scope] covers the copy at [uri] (an empty scope is the whole recording). */
-    fun covers(scope: Set<String>, uri: String): Boolean = scope.isEmpty() || keyOf(Uri.parse(uri)) in scope
+    /**
+     * Whether a pending delete's [scope] covers the copy at [uri] whose catalog size is [size]: an empty scope is the whole recording;
+     * a narrow one covers a copy only with the same document AND the size it had when the user chose it.
+     */
+    fun covers(scope: Map<String, Long?>, uri: String, size: Long?): Boolean =
+        scope.isEmpty() || (size != null && scope[keyOf(Uri.parse(uri))] == size)
 
     /** Names the user deleted whose clean-up did not finish (a process death), for the rescan and the drain. */
     suspend fun pendingNames(context: Context): Set<String> =
@@ -247,10 +274,26 @@ object RecordingDeleter {
         // Each row is finished at the scope the user chose: the whole recording, or only the copies written down. Never wider.
         val whole = recent.filter { it.copyUris.isEmpty() }.map { it.displayName }
         if (whole.isNotEmpty()) deleteByNames(context, whole, emptyList())
-        recent.filter { it.copyUris.isNotEmpty() }.forEach { row ->
-            deleteCopies(context, row.copyUris.split('\n').filter { it.isNotEmpty() }.map { Uri.parse(it) })
-        }
+        recent.filter { it.copyUris.isNotEmpty() }.forEach { row -> finishCopies(context, row.displayName, row.copyUris) }
         return recent.size
+    }
+
+    /**
+     * Finishes a single-copy record. Each copy is checked against the catalog first: the row at its URI must still exist with the size
+     * stored in the record. One that does not match is dropped with a log line (counts only) and never acted on.
+     */
+    private suspend fun finishCopies(context: Context, name: String, copyUris: String) {
+        val db = RecordingDatabase.get(context)
+        val lines = copyUris.split('\n').filter { it.isNotEmpty() }
+        val valid = ArrayList<Uri>()
+        var dropped = 0
+        for (line in lines) {
+            val copy = PendingCopy.parse(line)
+            val row = copy?.let { runCatchingSuspend { db.recordingDao().findByUri(it.uri) }.getOrNull() }
+            if (copy != null && row != null && copy.size != null && PendingCopy.sizeOf(row, copy.uri) == copy.size) valid += Uri.parse(copy.uri) else dropped++
+        }
+        if (dropped > 0) AppLogger.w(TAG, "$dropped pending copy delete(s) no longer match a catalog row and size; dropped, not acted on")
+        if (valid.isEmpty()) runCatchingSuspend { db.pendingUserDeleteDao().clear(listOf(name)) } else deleteCopies(context, valid)
     }
 
     fun scheduleDrain(context: Context) {

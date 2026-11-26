@@ -190,7 +190,7 @@ object DeviceFolderRescan {
         val pending = RecordingDeleter.pendingScopes(context)
         uris.forEach { uri ->
             val entry = byUri[uri]
-            if (entry != null && pending[entry.displayName]?.let { RecordingDeleter.covers(it, uri) } == true) {
+            if (entry != null && pending[entry.displayName]?.let { RecordingDeleter.covers(it, uri, entry.localSizeBytes) } == true) {
                 RecordingCatalog.removeCopyByUri(context, uri.toUri(), CascadeReason.USER_DELETE)?.let { RecordingSidecars.deleteOrphanedFor(context, listOf(it)) }
                 return@forEach
             }

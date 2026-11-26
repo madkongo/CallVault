@@ -148,4 +148,41 @@ class DeleteScopeTest {
         assertTrue(outcome.failed)
         assertDriveCopyAndDataIntact()
     }
+
+    // ---- round 4, L1: the identity stored with the copy
+    private suspend fun writePending(copyUris: String) =
+        RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(listOf(com.baba.callvault.data.recordings.db.PendingUserDeleteEntry(a, System.currentTimeMillis(), copyUris)))
+
+    @Test
+    fun `a pending copy whose catalog row now holds a different file is dropped, never deleted`() = runBlocking {
+        writePending("${uri("dev", a)}\t100")
+        // A new file took the same path: same URI, another size.
+        dao.upsert(dao.findByName(a)!!.copy(localSizeBytes = 555L))
+
+        RecordingDeleter.drain(context)
+
+        assertTrue("the file at that path is untouched", "dev/$a" in TwoFoldersProvider.files)
+        assertTrue(RecordingDeleter.pendingNames(context).isEmpty())
+        assertDriveCopyAndDataIntact()
+    }
+
+    @Test
+    fun `a pending copy with no stored identity is dropped, never deleted`() = runBlocking {
+        writePending(uri("dev", a).toString()) // a line from before identities: no size
+
+        RecordingDeleter.drain(context)
+
+        assertTrue("dev/$a" in TwoFoldersProvider.files)
+        assertTrue(RecordingDeleter.pendingNames(context).isEmpty())
+    }
+
+    @Test
+    fun `a pending copy whose URI has no catalog row any more is dropped`() = runBlocking {
+        writePending("${uri("dev", "other.ogg")}\t100")
+
+        RecordingDeleter.drain(context)
+
+        assertTrue("dev/$a" in TwoFoldersProvider.files)
+        assertTrue(RecordingDeleter.pendingNames(context).isEmpty())
+    }
 }

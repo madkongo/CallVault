@@ -25,7 +25,7 @@ data class PendingUserDeleteEntry(
     @PrimaryKey val displayName: String,
     val createdMs: Long,
     /**
-     * WHAT the user chose. Empty: the whole recording (every copy, then its data). Otherwise the exact copies, one URI per line,
+     * WHAT the user chose. Empty: the whole recording (every copy, then its data). Otherwise the exact copies, one `uri<TAB>size` per line,
      * and nothing else: a single-copy delete that is refused or interrupted is finished as that copy only, never as a
      * whole-call delete (round 3, C1).
      */
