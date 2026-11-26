@@ -82,23 +82,42 @@ object RecordingCatalog {
      */
     suspend fun renameLocal(
         context: Context, from: String, to: String, localUri: Uri, sizeBytes: Long, lastModified: Long,
+        renameDrive: (Context, Uri, String, Long?) -> Uri? = ::renameDriveCopy,
     ): Boolean = withContext(NonCancellable) {
         runCatching {
             val db = RecordingDatabase.get(context)
-            db.withTransaction {
+            val before = db.recordingDao().findByName(from) ?: return@runCatching false
+            val target = db.recordingDao().findByName(to)
+            // The Drive copy the new row carries (N2-003, BabApps #431). The new name's own copy, if it has one, stays as it is.
+            // Otherwise the old name's copy is RENAMED with the call, so no copy is stranded under a name the catalog does not
+            // know (an untracked file that retention ages out while the sweep uploads a second one). Renamed only when Drive
+            // still holds the size the catalog proved; if the rename cannot be done the row keeps the OLD reference, flagged
+            // stale, so the copy stays tracked and starred, and the next upload of the new name settles it ([markDrive]).
+            var renamedDrive: Uri? = null
+            var stale = false
+            val driveUri: String?
+            val driveSize: Long?
+            when {
+                target?.driveUri != null -> { driveUri = target.driveUri; driveSize = target.driveSizeBytes }
+                before.driveUri != null -> {
+                    renamedDrive = renameDrive(context, Uri.parse(before.driveUri), to, before.driveSizeBytes)
+                    stale = renamedDrive == null
+                    driveUri = renamedDrive?.toString() ?: before.driveUri
+                    driveSize = before.driveSizeBytes
+                }
+                else -> { driveUri = null; driveSize = null }
+            }
+            val moved = db.withTransaction {
                 val dao = db.recordingDao()
                 val old = dao.findByName(from) ?: return@withTransaction false
-                val target = dao.findByName(to)
                 dao.upsert(
                     old.copy(
                         displayName = to,
                         localUri = localUri.toString(),
                         localSizeBytes = sizeBytes.takeIf { it > 0L } ?: old.localSizeBytes,
-                        // Not the old row's Drive copy: that proves the OLD file reached Drive, and carried onto the new
-                        // name a wrong pair would let retention delete the new file's only copy on it. The sweep proves
-                        // the copy again under the new name. Only what the new name already had of its own stays.
-                        driveUri = target?.driveUri,
-                        driveSizeBytes = target?.driveSizeBytes,
+                        driveUri = driveUri,
+                        driveSizeBytes = driveSize,
+                        driveNameStale = stale,
                         lastModified = lastModified.takeIf { it > 0L } ?: old.lastModified,
                     )
                 )
@@ -106,10 +125,29 @@ object RecordingCatalog {
                 dao.deleteByName(from)
                 true
             }
+            if (!moved && renamedDrive != null) renameDrive(context, renamedDrive, from, null) // put the Drive name back
+            moved
         }.getOrElse {
             AppLogger.w(TAG, "renameLocal failed: ${it.message}")
             false
         }
+    }
+
+    /**
+     * Renames the Drive document at [uri] to [newName] when Drive still holds [expectedSize] bytes; the renamed document's URI,
+     * or null when the size is not proven or the provider refuses (it answers null on failure).
+     */
+    internal fun renameDriveCopy(context: Context, uri: Uri, newName: String, expectedSize: Long?): Uri? {
+        if (expectedSize != null) {
+            val size = com.baba.callvault.system.storage.SafHelper.documentSize(context, uri)
+            if (expectedSize <= 0L || size != expectedSize) {
+                AppLogger.w(TAG, "The Drive copy was not renamed with its call: its size is not the one that was proven")
+                return null
+            }
+        }
+        return runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, uri, newName) }
+            .onFailure { AppLogger.w(TAG, "The Drive copy could not be renamed: ${it.javaClass.simpleName}") }
+            .getOrNull()
     }
 
     /**
@@ -144,7 +182,25 @@ object RecordingCatalog {
         runCatching {
             val dao = dao(context)
             val size = driveSizeBytes?.takeIf { it > 0L }
-            if (dao.findByName(displayName) == null) {
+            val existing = dao.findByName(displayName)
+            if (existing?.driveNameStale == true && existing.driveUri != driveUri.toString()) {
+                // The row tracks a copy under the OLD name (N2-003). The new name is now in Drive; the old copy goes only when it is
+                // proven to be the same call: the uploaded size equals the device copy's. Until then the row keeps the old reference.
+                if (size == null || size != existing.localSizeBytes) {
+                    AppLogger.w(TAG, "A Drive upload under the new name is not proven yet; the old-name copy is kept and tracked")
+                    return@runCatching
+                }
+                dao.upsert(existing.copy(driveUri = driveUri.toString(), driveSizeBytes = size, driveNameStale = false))
+                existing.driveUri?.let { old ->
+                    val gone = com.baba.callvault.system.storage.SafHelper.deleteDocument(
+                        androidx.documentfile.provider.DocumentFile.fromSingleUri(context, Uri.parse(old)), "the old-name Drive copy",
+                    )
+                    if (!gone) AppLogger.w(TAG, "The old-name Drive copy could not be removed; it stays as an extra file")
+                }
+                if (deleteLocalAfter) dao.clearLocal(displayName)
+                return@runCatching
+            }
+            if (existing == null) {
                 dao.upsert(
                     RecordingEntry(
                         displayName = displayName,
