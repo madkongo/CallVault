@@ -274,6 +274,11 @@ object ShutdownWdHook {
 
     /** An off found after a process restart in the same boot, with the ledger's last value ON: asked about at once. Nothing is written. */
     internal fun askForGapOff(app: Context, why: String) {
+        // Our own release, whose OFF the observer never recorded because the process died first: the restored write marks and the durable own-write log say so (kotlin L4).
+        if (runCatching { WdLedger.of(app).isOwnRecent(0) || WdOwnWriteLog.near(app, System.currentTimeMillis(), 0) }.getOrDefault(false)) {
+            runCatching { TransportTimeline.event(app, "Wireless debugging off that follows our own write of off; it is ours, nobody is asked") }
+            return
+        }
         val line = "Wireless debugging off that nothing explains ($why): the user is asked, nothing is written"
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(app, line) }

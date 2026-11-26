@@ -365,6 +365,15 @@ class ShutdownRecordTest {
     }
 
     @Test
+    fun `our own release whose off the dead app never recorded is not asked about even when nothing covers the gap`() {
+        appWasWatching()
+        WdOwnWriteLog.note(app, 0)
+        daemon = null
+        newProcessBaseline()
+        assertEquals(UserWdWish.NONE, WdLedger.of(app).wish)
+    }
+
+    @Test
     fun `a process restart with the switch still on and the recorder covering it asks nothing`() {
         appWasWatching()
         holds(rec(1, 5, WdWatchRecord.Kind.START, 1, minutesAgo = 20), rec(2, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 2))
@@ -416,10 +425,14 @@ class ShutdownRecordTest {
     @Test
     fun `a change seen this boot before the first look stops the reboot branch`() {
         appWasWatching()
-        Settings.Global.putInt(cr, "boot_count", 6)
-        WirelessDebuggingReading.recordOff(app, nonUser = false) // an unexplained off the observer saw in this boot
         holds(rec(1, 5, WdWatchRecord.Kind.HEARTBEAT, 1, minutesAgo = 2), rec(2, 6, WdWatchRecord.Kind.START, 0))
-        newProcessBaseline(boot = 6)
+        // The production order: the watch registers, the observer then hears an unexplained off, and the first look follows (the pieces of the baseline, with the change between).
+        Settings.Global.putInt(cr, "boot_count", 6)
+        Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
+        WdLedger.forgetForTest()
+        WirelessDebuggingReading.onWatchersRegistered(app)
+        WirelessDebuggingReading.recordOff(app, nonUser = false)
+        ShutdownWdHook.firstLookAfterBoot(app, WdState.OFF)
         assertFalse(events(), events().contains("BOOT_RESET_DAEMON_RECORD"))
         assertTrue(events(), events().contains("ASKED_GAP"))
     }

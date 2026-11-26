@@ -249,14 +249,14 @@ object WirelessDebuggingReading {
         prefs(context).edit().putBoolean(KEY_NON_USER_OFF, nonUser).putInt(KEY_PROOF_BOOT, bootCount(context)).remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
     }
 
-    /**
-     * The watchers have started. Returns true when the earlier watch never stopped cleanly (the process died): a gap in
-     * what was seen, logged. The proof always starts empty. Off the main thread.
-     */
     /** The last registration found the earlier watch of THIS boot ended without a stop (the process died and restarted): a gap in the same boot. In memory. */
     @Volatile var lastRegistrationGapThisBoot: Boolean = false
         private set
 
+    /**
+     * The watchers have started. Returns true when the earlier watch never stopped cleanly (the process died): a gap in
+     * what was seen, logged. The proof always starts empty. Off the main thread.
+     */
     fun onWatchersRegistered(context: Context): Boolean {
         val p = prefs(context)
         val gap = p.getBoolean(KEY_WATCHING, false)

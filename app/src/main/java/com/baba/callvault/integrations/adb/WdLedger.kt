@@ -95,8 +95,8 @@ class WdLedger internal constructor(
     val migrated: Boolean get() = state.migrated
 
     /**
-     * What the ledger vouched for at the START of this process, taken before the watch registers (a crash leaves the "watching" flag set, and the registration then marks
-     * the value unknown). The first look after a reboot is judged against this, not against the value the gap handling has just made unknown. In memory: one process.
+     * What the ledger vouched for at the latest watch start, taken before the watch registers (a crash leaves the "watching" flag set, and the registration then marks
+     * the value unknown). The gap rule is judged against this, not against the value the gap handling has just made unknown. In memory: one process.
      */
     @Volatile var bootSnapshot: WdChange? = null
         private set
