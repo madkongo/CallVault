@@ -132,7 +132,7 @@ class MixResultVerdictWiringTest {
     fun `path 20, a side that is zero all call with no mute is a lost side, and a carrier call does not say whose`() {
         val m = runCall(30, pcm = { 0 to loud })
         assertEquals(CallOutcome.Failed(FailureReason.ONE_SIDE_LOST), m.verdict(300_000L))
-        assertEquals(CallOutcome.Failed(FailureReason.SIDE_LOST), m.copy(nearChannel = 0).verdict(300_000L))
+        assertEquals(CallOutcome.Failed(FailureReason.SIDE_LOST), m.copy(nearChannel = 0, nearSource = "app").verdict(300_000L))
     }
 
     @Test
@@ -262,5 +262,17 @@ class MixResultVerdictWiringTest {
     fun `mic off during the call with the sampler reading BLOCKED still names the cause`() {
         val m = runCall(38, pcm = { if (it < 13) loud to loud else 0 to 0 }, micBlockedFrom = 13)
         assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT_MIC_OFF), m.verdict(400_000L))
+    }
+
+    // ---- round 6: the carrier read is launched at stop ----
+
+    @Test
+    fun `at stop a zero tail with no reading wants the read, and a late handoff with no levels reads anyway`() {
+        val tail = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud }).let { it.copy(guard = it.guard.copy(lastMicReadAtMs = -1L, micReads = 0)) }
+        assertEquals(true, tail.endMicReadWantedAtStop(lateHandoff = false))
+        val noLevels = MixResult(false, null, levels = null)
+        assertEquals("a late handoff has no levels at stop: one extra shell read", true, noLevels.endMicReadWantedAtStop(lateHandoff = true))
+        assertEquals("an older path with no levels and no late handoff has nothing to read for", false, noLevels.endMicReadWantedAtStop(lateHandoff = false))
+        assertEquals(false, runCall(30, pcm = { loud to loud }).endMicReadWantedAtStop(lateHandoff = false))
     }
 }

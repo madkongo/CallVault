@@ -85,5 +85,10 @@ data class CallFacts(
     val nearSource: String = "unknown",
 ) {
     /** The first moment worth judging: after the ringing, or 0. */
+    companion object {
+        /** The near channel is known for certain (we own the layout: the app-call capture). */
+        const val NEAR_CERTAIN = "app"
+    }
+
     val judgedFromMs: Long get() = (connection as? Connection.Yes)?.answerOffsetMs ?: 0L
 }

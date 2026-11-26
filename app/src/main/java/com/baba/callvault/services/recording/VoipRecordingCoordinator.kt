@@ -22,6 +22,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.health.CallOutcome
 import com.baba.callvault.services.recording.verdict.AppCallEvidence
 import com.baba.callvault.services.recording.verdict.AppCallVerdict
+import com.baba.callvault.services.recording.verdict.EndMicRead
 import com.baba.callvault.services.recording.verdict.VerdictNotice
 import com.baba.callvault.server.CaptureLevels
 import com.baba.callvault.server.MicMuteWatch
@@ -104,6 +105,9 @@ object VoipRecordingCoordinator {
     var isSuspendedForCarrierCall = false
         private set
     private const val TAG = "CV:VoipRec"
+
+    /** The most the verdict waits for the end-of-call mic read (started at the stop, so it is normally long done). */
+    private const val MIC_JOIN_MS = 8_000L
 
 
     /** Mirrors `VoipAppIdentity.UID_UNKNOWN`, which lives in the daemon-side package. */
@@ -1236,6 +1240,10 @@ object VoipRecordingCoordinator {
             discardStarted(context, saf, VoipOutcome.Reason.NEVER_CONNECTED, wallRecordedMs, "the app call that never connected")
             return
         }
+        // The stop is confirmed and the call is kept: the end-of-call Microphone read starts NOW, in parallel. Publishing never waits for it;
+        // the verdict joins it later, bounded, and a reading that did not finish, failed, or came back more than 3 s after this moment is none.
+        val endedAtElapsed = android.os.SystemClock.elapsedRealtime()
+        val endMicRead = EndMicRead.start({ MicPrivacy.readNow(context, "app call end") }, android.os.SystemClock::elapsedRealtime)
         // The capture's own account of how its two sides lined up (read above), written to the APP's log — the
         // same route the carrier path uses — so a report carries it even when the host's ring was
         // not on for the whole call. Issue #41 is diagnosed from this line. Empty from an older host.
@@ -1295,7 +1303,7 @@ object VoipRecordingCoordinator {
         val recordedMs = verdict.recordedMs
         // What the verdict reads besides the file: both sides' level record, Microphone access (read now, at the end of the call),
         // the call app's own mute spells, the connection and the finish (the recorder confirmed it stopped, or this was not reached).
-        val appEvidence = appCallEvidence(context, appLevels, captureHealth, wallRecordedMs ?: 0L, neverConnected)
+        val appEvidence = appCallEvidence(context, appLevels, captureHealth, wallRecordedMs ?: 0L, neverConnected, endMicRead, endedAtElapsed)
         if (daemonDied) {
             CallEndLog.record(
                 context,
@@ -1644,14 +1652,17 @@ object VoipRecordingCoordinator {
      * connection and the finish. Microphone access is NOT read here: this runs before the file is published, which must never wait on
      * the shell. [appCallOutcome] adds that reading afterwards.
      */
-    private fun appCallEvidence(context: Context, levels: CaptureLevels?, health: String?, wallMs: Long, neverConnected: Boolean): AppCallEvidence {
+    private fun appCallEvidence(
+        context: Context, levels: CaptureLevels?, health: String?, wallMs: Long, neverConnected: Boolean, micRead: EndMicRead, endedAtElapsed: Long,
+    ): AppCallEvidence {
         val endMs = levels?.track?.millis ?: wallMs
         return AppCallEvidence(
             levels = levels,
             muteSpans = MicMuteWatch.spansIn(health, endMs),
             connection = if (neverConnected) Connection.No else Connection.Yes(0L),
             finish = FinishState.FINALISED,
-            endedAtElapsedMs = android.os.SystemClock.elapsedRealtime(),
+            endedAtElapsedMs = endedAtElapsed,
+            micRead = micRead,
         )
     }
 
@@ -1660,13 +1671,12 @@ object VoipRecordingCoordinator {
      * notice (the lost-side and microphone-off wording is the carrier path's).
      */
     private fun appCallOutcome(context: Context, name: String, size: Long, daemonDied: Boolean, farHeard: Boolean, evidence: AppCallEvidence): CallOutcome {
-        // Read AFTER the file is published (this runs in the catalogue step). A READ: null (busy, no recorder, failed) is no reading, never the
-        // old cached state. A reading that came back is placed at the end of the capture, which a zero stretch running to the end satisfies.
+        // The read was started at the stop and has been running in parallel with the publish; this joins it, bounded. Not finished, failed or
+        // cancelled is NO reading (never "allowed"); a reading stamped when it returned, and one past 3 s after the stop is dropped and logged.
         val endMs = evidence.levels?.track?.millis ?: 0L
-        val reading = runCatching { MicPrivacy.readNow(context, "app call end") }.getOrNull()
-        // Placed where it was TAKEN (capture end + its age); a reading that came back more than 3 s after the end is no reading.
-        val ageAfterEnd = android.os.SystemClock.elapsedRealtime() - evidence.endedAtElapsedMs
-        val withMic = evidence.withMicReading(reading, endMs, ageAfterEnd)
+        val taken = evidence.micRead?.await(MIC_JOIN_MS)
+        CallEndLog.record(context, "app call end ${EndMicRead.describe(taken, evidence.endedAtElapsedMs)}")
+        val withMic = if (taken == null) evidence else evidence.withMicReading(taken.state, endMs, taken.takenAtElapsedMs - evidence.endedAtElapsedMs)
         val facts = AppCallVerdict.facts(size, daemonDied, farHeard, withMic)
         val outcome = CallVerdict.judge(facts)
         CallEndLog.record(context, "app call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)}")

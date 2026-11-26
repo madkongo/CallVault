@@ -33,6 +33,7 @@ import com.baba.callvault.data.health.FailureReason
 import com.baba.callvault.services.recording.verdict.CallConnection
 import com.baba.callvault.services.recording.verdict.CallVerdict
 import com.baba.callvault.services.recording.verdict.Connection
+import com.baba.callvault.services.recording.verdict.EndMicRead
 import com.baba.callvault.services.recording.verdict.FinishState
 import com.baba.callvault.services.recording.verdict.NearChannel
 import com.baba.callvault.services.recording.verdict.VerdictNotice
@@ -124,6 +125,9 @@ class RecordingForegroundService : Service() {
         /** How long the call log is waited for, at most, to tell whether an outgoing call connected (BabApps #432). */
         private const val CALL_LOG_CONNECTION_BOUND_MS = 2_000L
         private const val CALL_LOG_RETRY_MS = 400L
+
+        /** The most the after-call step waits for the end-of-call mic read (it was started at stop). */
+        private const val END_MIC_JOIN_MS = 8_000L
 
         /** The two live zero runs are read once per tick: a second ask within this reuses the answer. */
         private const val RUNS_REUSE_MS = 500L
@@ -869,6 +873,9 @@ class RecordingForegroundService : Service() {
                     CallEndLog.record(applicationContext, "capture zero run not readable (the recorder predates it): no hold probing, and this call will not be judged part silent")
                 }
                 if (seen.micBlockedAtMs.size > lastSeen.micBlockedAtMs.size) publish { it.copy(micBlocked = true) }
+                if (seen.micReadsGaveUp && !lastSeen.micReadsGaveUp) {
+                    CallEndLog.record(applicationContext, "capture mic read: gave up after ${CallGuardSampler.MAX_FAILED_READS} failed reads this call")
+                }
                 lastSeen = seen
                 publish { it.copy(guard = seen) }
             }
@@ -1149,14 +1156,17 @@ class RecordingForegroundService : Service() {
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
             readFaultMs = activeSession.lastReadFaultMs,
             nearChannel = if (appCallMix) 0 else evidence.nearChannel,
-            nearSource = if (appCallMix) "app" else evidence.nearSource,
+            nearSource = if (appCallMix) com.baba.callvault.services.recording.verdict.CallFacts.NEAR_CERTAIN else evidence.nearSource,
             offsetSource = when {
                 connectionAtStart == null -> "call-log-pending"
                 startedAtAnswerThisCall -> "answer-wait"
                 else -> "start"
             })
         val connectionNeedsCallLog = connectionAtStart == null
-        val endMicReadWanted = mix.endMicReadWanted()
+        // The end-of-call Microphone read starts NOW, at stop, in parallel; the after-call step joins it, after the late finish's wait.
+        val endMicRead: EndMicRead? = if (mix.endMicReadWantedAtStop(activeSession.isFinishingLate)) {
+            EndMicRead.start({ MicPrivacy.readNow(applicationContext, "call end") }, android.os.SystemClock::elapsedRealtime)
+        } else null
         val startedAtMsForLog = captureStartedWallMs.takeIf { it > 0L }
         startedAtAnswerThisCall = false
         selfManagedStart = false
@@ -1176,13 +1186,17 @@ class RecordingForegroundService : Service() {
                 } else null,
             )
                 .let { resolved ->
-                    // One Microphone-access read at release, off the main thread (this lambda is deferred when it is wanted).
-                    if (!endMicReadWanted) {
+                    val read = endMicRead
+                    if (read == null) {
                         resolved
                     } else {
-                        val reading = runCatching { MicPrivacy.readNow(applicationContext, "call end") }.getOrNull().blockedOrNull()
-                        // Stamped when it was TAKEN; one that returned more than 3 s after the capture ended is no reading (see withEndMicReading).
-                        if (reading == null) resolved else resolved.withEndMicReading(reading, android.os.SystemClock.elapsedRealtime())
+                        // Joined here, after the late finish's wait (up to 60 s): the read was started at stop, so it is long done. A read that
+                        // is not finished, failed or cancelled is NO reading; one that returned more than 3 s after the capture ended is dropped
+                        // (withEndMicReading) and the line says so.
+                        val taken = read.await(END_MIC_JOIN_MS)
+                        CallEndLog.record(applicationContext, "call end ${EndMicRead.describe(taken, resolved.captureEndElapsedMs())}")
+                        val reading = taken?.state.blockedOrNull()
+                        if (taken == null || reading == null) resolved else resolved.withEndMicReading(reading, taken.takenAtElapsedMs)
                     }
                 }
             when (activeSession.lateOutcome) {
@@ -1337,7 +1351,7 @@ class RecordingForegroundService : Service() {
                 stopSelf() // Stop the service since the session is over
             }
         }
-        if (activeSession.isFinishingLate || connectionNeedsCallLog || endMicReadWanted) {
+        if (activeSession.isFinishingLate || connectionNeedsCallLog || endMicRead != null) {
             // Review C110: the handoff encoder was still writing at the call's end. The service stays in the foreground,
             // quietly, until the file is finished and the after-call steps have run, then stops itself. The job runs in [lateFinishScope],
             // which onDestroy does not cancel, and is counted in [lateFinishesPending] so an overlapping call cannot stop the service.
@@ -2080,6 +2094,13 @@ internal data class MixResult(
      * seconds, after the sampler's last allowed reading.
      */
     /** Elapsed-realtime of the end of the capture: where a release-time reading is placed, whenever the read actually returns. */
+    /**
+     * Whether the end-of-call Microphone read should be started AT STOP (BabApps #432, round 6). With a level record: the same rule as
+     * [endMicReadWanted]. A late handoff has no record yet at stop, so it reads anyway (one extra shell read); any other path with no
+     * record has nothing to read for.
+     */
+    fun endMicReadWantedAtStop(lateHandoff: Boolean): Boolean = if (levels?.track == null) lateHandoff && !appCallMix else endMicReadWanted()
+
     fun captureEndElapsedMs(): Long = uptimeAtStartMs + (capturedMs ?: levels?.millis ?: 0L)
 
     /**

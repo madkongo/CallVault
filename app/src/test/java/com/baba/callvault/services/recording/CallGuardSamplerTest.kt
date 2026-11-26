@@ -303,15 +303,26 @@ class CallGuardSamplerSpansTest {
     }
 
     @Test
-    fun `failed or busy reads do not spend the cap of six`() {
+    fun `failed or busy reads do not spend the cap of six good reads, but have a cap of their own`() {
         val s = sampler()
         mic = null
         anyZero = 3_000L
-        repeat(400) { s.tick(); clock += 1_000L } // an attempt every 30 s: more than six, none counted
-        assertTrue("attempts: $micReads", micReads > CallGuardSampler.MAX_TRIGGERED_READS)
+        repeat(400) { s.tick(); clock += 1_000L } // an attempt every 30 s, all failing
+        assertEquals("the failures stop at their own cap", CallGuardSampler.MAX_FAILED_READS, micReads)
+        assertTrue("and it says so", s.seen.micReadsGaveUp)
         mic = false
-        val before = micReads
-        repeat(40) { s.tick(); clock += 1_000L }
-        assertTrue("a read that comes back is still allowed after the failures", micReads > before)
+        repeat(60) { s.tick(); clock += 1_000L }
+        assertEquals("no more reads once the call has given up", CallGuardSampler.MAX_FAILED_READS, micReads)
+    }
+
+    @Test
+    fun `a good read before the failures still counts and the failures do not touch the six`() {
+        val s = sampler()
+        mic = false
+        anyZero = 3_000L
+        s.run(1)
+        mic = null
+        repeat(100) { s.tick(); clock += 1_000L }
+        assertEquals(1, s.seen.micReads)
     }
 }

@@ -22,6 +22,8 @@ data class AppCallEvidence(
     val finish: FinishState = FinishState.UNKNOWN,
     /** Elapsed-realtime when the call's capture ended: a reading is placed relative to it, and only if it was taken soon after. */
     val endedAtElapsedMs: Long = 0L,
+    /** The end-of-call read, started at the stop; its result joins the verdict, never blocks publishing. */
+    val micRead: EndMicRead? = null,
 ) {
     /**
      * This evidence with the Microphone-access reading taken after the call. [reading] is what the read returned, null when it failed or
@@ -42,7 +44,7 @@ data class AppCallEvidence(
 
     companion object {
         /** A Microphone-access reading taken later than this after the capture ended is not evidence about the call. */
-        const val MAX_READ_AGE_AFTER_END_MS = 3_000L
+        const val MAX_READ_AGE_AFTER_END_MS = EndMicRead.MAX_AGE_AFTER_END_MS
     }
 }
 
@@ -68,5 +70,6 @@ object AppCallVerdict {
         legacyMillis = e.levels?.millis ?: 0L,
         offsetSource = "app-call",
         nearChannel = 0, // by construction: the app-call capture builds its stereo with the near party on the left
+        nearSource = CallFacts.NEAR_CERTAIN,
     )
 }

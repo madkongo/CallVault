@@ -52,12 +52,13 @@ class CallVerdictTest {
         legacyMillis: Long = 0L,
         nearChannel: Int? = 0,
         micAllowedAt: List<Long> = emptyList(),
+        nearSource: String = "app",
     ) = CallFacts(
         path = path, finish = finish, sizeBytes = size, daemonLost = daemonLost, track = track, connection = connection,
         muteSpans = mute, holdSpans = hold, holdUnknownSpans = holdUnknown, holdKnownNotHeldAtMs = notHeldAt,
         zeroRunSupported = zeroRunSupported, micBlockedAtMs = micBlockedAt, readFaultMs = readFaultMs, voip = voip, noSoundReason = noSound,
         legacyLoudest = legacyLoudest, legacyMillis = legacyMillis, nearChannel = nearChannel,
-        micAllowedAtMs = micAllowedAt,
+        micAllowedAtMs = micAllowedAt, nearSource = nearSource,
     )
 
     private fun judge(f: CallFacts) = CallVerdict.judge(f)
@@ -510,7 +511,8 @@ class CallVerdictTest {
     @Test
     fun `your side is claimed under the toggle only when the near channel is known and is the dead one`() {
         assertEquals(failed(FailureReason.OWN_SIDE_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = 1, micBlockedAt = listOf(1_000L))))
-        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = null, micBlockedAt = listOf(1_000L))))
+        // Physical evidence, not a map: the toggle silences only the microphone, so a channel dead for the whole call while blocked is yours.
+        assertEquals(failed(FailureReason.OWN_SIDE_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = null, micBlockedAt = listOf(1_000L))))
         assertEquals("the other side is the dead one: it is said as that, not as the toggle", failed(FailureReason.OTHER_SIDE_LOST), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = 0, micBlockedAt = listOf(1_000L))))
     }
 
@@ -576,5 +578,38 @@ class CallVerdictTest {
     fun `the verdict line says where the near channel came from`() {
         val f = facts(track(2, seg(30.0, loud, loud))).copy(nearSource = "learned")
         assert(CallVerdict.evidence(f, judge(f)).contains("near_src=learned"))
+    }
+
+    // ---- round 6: "certain" is not "learned" ----
+
+    @Test
+    fun `a wrong learned map with the toggle off for part of the call is not verified`() {
+        // The map says channel 1 is you (wrong: you are channel 0). Channel 0 is silenced by the toggle for 6 s.
+        val t = track(2, seg(10.0, loud, loud), seg(6.0, 0, loud), seg(14.0, loud, loud))
+        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(t, nearChannel = 1, nearSource = "learned", micBlockedAt = listOf(11_000L))))
+    }
+
+    @Test
+    fun `a wrong learned map with the toggle off for the whole call never says only your side was recorded`() {
+        val t = track(2, seg(30.0, 0, loud))
+        val withToggle = judge(facts(t, nearChannel = 1, nearSource = "learned", micBlockedAt = listOf(1_000L)))
+        assertEquals("the toggle plus a whole-call dead channel is the physical evidence that channel is yours", failed(FailureReason.OWN_SIDE_MIC_OFF), withToggle)
+        val without = judge(facts(t, nearChannel = 1, nearSource = "learned"))
+        assertEquals("a learned map never picks the wording", failed(FailureReason.ONE_SIDE_LOST), without)
+    }
+
+    @Test
+    fun `a learned, override or unknown near channel always gets the neutral wording`() {
+        for (src in listOf("learned", "override", "unknown")) {
+            assertEquals(src, failed(FailureReason.ONE_SIDE_LOST), judge(facts(track(2, seg(30.0, 0, loud)), nearChannel = 0, nearSource = src)))
+            assertEquals(src, failed(FailureReason.ONE_SIDE_LOST), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = 0, nearSource = src)))
+        }
+    }
+
+    @Test
+    fun `an app call with a certain near channel keeps near-only judging and the named wording`() {
+        val t = track(2, seg(10.0, loud, loud), seg(6.0, loud, 0), seg(14.0, loud, loud))
+        assertEquals(CallOutcome.Verified, judge(facts(t, nearChannel = 0, nearSource = "app", micBlockedAt = listOf(11_000L))))
+        assertEquals(failed(FailureReason.SIDE_LOST), judge(facts(track(2, seg(30.0, 0, loud)), nearChannel = 0, nearSource = "app")))
     }
 }

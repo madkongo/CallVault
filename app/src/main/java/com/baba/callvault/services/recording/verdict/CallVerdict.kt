@@ -107,7 +107,7 @@ object CallVerdict {
         val dead = if (judgeable && spanMs >= MIN_JUDGED_MS && soundHeard) deadChannel(track, fromWindow, toWindow) else null
         // Whose side it is comes from the near channel only when that is KNOWN (an app call's is 0 by construction; a carrier call's is
         // the OEM's choice and learned later). Unknown, it says only that one side is gone.
-        val near = f.nearChannel
+        val near = certainNear(f)
         if (dead != null && (f.voip == null || dead == near) && !excusedByMuteOrHold(f, fromWindow, toWindow)) {
             return CallOutcome.Failed(
                 when {
@@ -139,7 +139,10 @@ object CallVerdict {
             blocked - SLACK_MS to (f.micAllowedAtMs.filter { it > blocked }.minOrNull()?.let { it - MIC_ZERO_RUN_MS } ?: Long.MAX_VALUE)
         }
         // The toggle only silences the NEAR side: with the near channel known, zeros on the far channel are never its doing.
-        val channels = f.nearChannel?.takeIf { it in 0 until track.channels }?.let { listOf(it) } ?: (0 until track.channels).toList()
+        // ...but only when that is CERTAIN (the app-call layout is ours). A learned or heuristic map can be wrong, and narrowing a cause
+        // verdict on it turns a wrong map into a missed failure: then any channel counts.
+        val certain = certainNear(f)
+        val channels = certain?.takeIf { it in 0 until track.channels }?.let { listOf(it) } ?: (0 until track.channels).toList()
         val zeroAfterReading = channels.any { channel ->
             track.zeroStretches(channel, fromWindow, toWindow).any { (from, to) ->
                 to - from >= minWindows && intervals.any { (start, end) -> to.toLong() * WINDOW >= start && from.toLong() * WINDOW < end }
@@ -149,9 +152,15 @@ object CallVerdict {
         if (!soundHeard) return CallOutcome.Failed(FailureReason.NO_SOUND_MIC_OFF)
         // Your side off for the whole call while the other person was heard: say your side, not "part of the call".
         // Your side is claimed only when the near channel is KNOWN and is the dead one: a dead far side plus a toggle is not "your side".
-        val ownSideGone = track.channels == 2 && f.nearChannel != null && deadChannel(track, fromWindow, toWindow) == f.nearChannel
+        // With a certain near channel it must be the dead one; without one, the toggle plus a whole-call dead channel is itself the evidence
+        // that the channel is yours (the toggle silences only the microphone), so no map is needed.
+        val dead = if (track.channels == 2) deadChannel(track, fromWindow, toWindow) else null
+        val ownSideGone = dead != null && (certain == null || dead == certain)
         return CallOutcome.Failed(if (ownSideGone) FailureReason.OWN_SIDE_MIC_OFF else FailureReason.PART_SILENT_MIC_OFF)
     }
+
+    /** The near channel when it is known for CERTAIN (the app-call path); a learned, override or unknown source is not certain. */
+    private fun certainNear(f: CallFacts): Int? = f.nearChannel.takeIf { f.nearSource == CallFacts.NEAR_CERTAIN }
 
     /** The channel that is exact zero for the whole span while the other has sound, else null. */
     fun deadChannel(track: CaptureLevelTrack, fromWindow: Int, toWindow: Int): Int? {

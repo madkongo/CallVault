@@ -53,6 +53,8 @@ class CallGuardSampler(
         val micAllowedAtMs: List<Long> = emptyList(),
         /** When the last reading that came back was taken (-1 never). */
         val lastMicReadAtMs: Long = -1L,
+        /** The failed-read cap was reached: no more reads this call. */
+        val micReadsGaveUp: Boolean = false,
         /** How many Microphone-access readings were taken in the call (a failed or busy read is not counted). */
         val micReads: Int = 0,
     )
@@ -62,6 +64,8 @@ class CallGuardSampler(
     private var micBlockedThisRun = false
     private var newRunPending = false
     private var triggeredReads = 0
+    private var failedReads = 0
+    private var gaveUp = false
     private var prevAnyZeroMs = LiveCaptureZeroRun.NONE
     private var lastMicAttemptAtMs = Long.MIN_VALUE
     var seen = Seen()
@@ -125,7 +129,7 @@ class CallGuardSampler(
      * allowed is asked again after the limit; a failed or busy read is not counted as read and is retried at the next eligible moment.
      */
     private fun checkMic(s: Seen): Seen {
-        if (triggeredReads >= MAX_TRIGGERED_READS) return s
+        if (triggeredReads >= MAX_TRIGGERED_READS || gaveUp) return s
         val anyZero = runCatching { readAnyZeroRunMs() }.getOrDefault(LiveCaptureZeroRun.NONE)
         // A run begins when it goes from nothing to something, and restarts when it gets shorter.
         if (anyZero > 0L && (prevAnyZeroMs <= 0L || anyZero < prevAnyZeroMs)) {
@@ -144,7 +148,12 @@ class CallGuardSampler(
         if (sinceLast < MIC_READ_EVERY_MS && !exempt) return s
         lastMicAttemptAtMs = now
         newRunPending = false
-        val blocked = runCatching { readMicBlocked() }.getOrNull() ?: return s // failed, busy or unreadable: not counted toward the cap
+        val blocked = runCatching { readMicBlocked() }.getOrNull() ?: run {
+            // Failed, busy or unreadable: not counted toward the cap of good reads, but a wedged shell must not hold the tick for ever.
+            failedReads++
+            if (failedReads >= MAX_FAILED_READS) gaveUp = true
+            return if (gaveUp) s.copy(micReadsGaveUp = true) else s
+        }
         triggeredReads++
         val counted = s.copy(micReads = s.micReads + 1, lastMicReadAtMs = now)
         if (!blocked) return counted.copy(micAllowedAtMs = (counted.micAllowedAtMs + now).takeLast(MAX_KEPT))
@@ -174,6 +183,9 @@ class CallGuardSampler(
         const val MIC_READ_EVERY_MS = 30_000L
         /** At most this many sampler-triggered reads per call, whatever the zero runs do. */
         const val MAX_TRIGGERED_READS = 6
+
+        /** At most this many FAILED (busy, unreadable) sampler reads per call. */
+        const val MAX_FAILED_READS = 6
 
         /** A new zero run is exempt from the 30 s limit only if the last attempt is older than this. */
         const val NEW_RUN_MIN_SPACING_MS = 10_000L

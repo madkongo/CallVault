@@ -136,7 +136,7 @@ class OneVerdictGuardTest {
         val voip = text("com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")
         val evidence = voip.substringAfter("private fun appCallEvidence(").substringBefore("private fun appCallOutcome(")
         assertFalse("appCallEvidence runs before the file is published", evidence.contains("readNow") || evidence.contains("refresh"))
-        assertTrue(voip.substringAfter("private fun appCallOutcome(").contains("MicPrivacy.readNow("))
+        assertTrue("the read starts at the stop and the verdict joins it", voip.contains("MicPrivacy.readNow(") && voip.substringAfter("private fun appCallOutcome(").contains(".await("))
     }
 
     @Test
@@ -155,7 +155,7 @@ class OneVerdictGuardTest {
     fun `the app-call mic reading is a read, never a cache fallback`() {
         val voip = text("com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")
         val outcome = voip.substringAfter("private fun appCallOutcome(")
-        assertTrue(outcome.contains("MicPrivacy.readNow("))
+        assertTrue(voip.contains("MicPrivacy.readNow("))
         assertFalse(outcome.contains("refreshIfStale") || outcome.contains("MicPrivacy.refresh("))
     }
 
@@ -189,5 +189,30 @@ class OneVerdictGuardTest {
     @Test
     fun `a restarted carrier capture after a Wi-Fi switch is not judged on the dial clock`() {
         assertTrue(service.contains("captureRestartedMidCall && !appCallMix"))
+    }
+
+    // ---- round 6 ----
+
+    @Test
+    fun `the app-call mic read starts after the stop is confirmed, and the verdict only joins it`() {
+        val voip = text("com/baba/callvault/services/recording/VoipRecordingCoordinator.kt")
+        assertTrue(voip.contains("EndMicRead.start("))
+        val outcome = voip.substringAfter("private fun appCallOutcome(").substringBefore("    /** The always-on outcome line")
+        assertFalse("the verdict site must not start a read of its own", outcome.contains("MicPrivacy.readNow("))
+        assertTrue(outcome.contains(".await("))
+    }
+
+    @Test
+    fun `the carrier read is started at stop and joined after the late-finish wait`() {
+        val stop = service.substringAfter("private fun stopRecordingSessionAndService()").substringBefore("    private fun ")
+        assertTrue(stop.contains("EndMicRead.start("))
+        assertTrue(service.contains("read.await(END_MIC_JOIN_MS)") && service.contains("EndMicRead.describe("))
+    }
+
+    @Test
+    fun `a learned map never picks the wording and only the app path is certain`() {
+        val v = text("com/baba/callvault/services/recording/verdict/CallVerdict.kt")
+        assertTrue(v.contains("NEAR_CERTAIN"))
+        assertTrue(text("com/baba/callvault/services/recording/verdict/AppCallVerdict.kt").contains("nearSource = CallFacts.NEAR_CERTAIN"))
     }
 }
