@@ -177,4 +177,34 @@ class HandoffEarlyEndBudgetTest {
         owner.close()
         owner.close()
     }
+
+    // ---- N2-148: a reader that is gone cannot be rebuilt ----
+
+    @Test
+    fun `PIPE_BROKEN means the encoder is gone, so it ends the recording at once with no rebuild`() {
+        val o = HandoffEarlyEnd.decide(false, rearms = 0, maxRearms = 3, stopRequested = false,
+            exit = AudioHandoffNative.DrainExit.PIPE_BROKEN, encoderAlive = true)
+        assertEquals(Outcome.REBUILD_FAILED, o)
+        assertTrue(o.endsRecording)
+    }
+
+    @Test
+    fun `a stage that hit its cap ends the recording at once with no rebuild`() {
+        assertEquals(Outcome.REBUILD_FAILED, HandoffEarlyEnd.decide(false, 0, 3, false,
+            exit = AudioHandoffNative.DrainExit.STAGE_FULL, encoderAlive = true))
+    }
+
+    @Test
+    fun `an invalidated track with a dead encoder is not rebuilt`() {
+        assertEquals(Outcome.REBUILD_FAILED, HandoffEarlyEnd.decide(false, 0, 3, false,
+            exit = AudioHandoffNative.DrainExit.INVALIDATED, encoderAlive = false))
+    }
+
+    @Test
+    fun `an invalidated track with a live encoder is still rebuilt, and a stop still wins`() {
+        assertEquals(Outcome.REBUILD, HandoffEarlyEnd.decide(false, 0, 3, false,
+            exit = AudioHandoffNative.DrainExit.INVALIDATED, encoderAlive = true))
+        assertEquals(Outcome.STOP_REQUESTED, HandoffEarlyEnd.decide(false, 0, 3, true,
+            exit = AudioHandoffNative.DrainExit.PIPE_BROKEN, encoderAlive = false))
+    }
 }
