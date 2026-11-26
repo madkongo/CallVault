@@ -276,7 +276,8 @@
     <string name="permission_call_log_description">Cần thiết để chúng tôi nhận được số điện thoại không bị che giấu trong các sự kiện liên quan đến trạng thái điện thoại.</string>
     <string name="permission_call_log_label">Nhật ký cuộc gọi</string>
     <string name="permission_contacts_description">Được sử dụng để lọc các liên hệ đã biết cho các quy tắc bỏ qua.</string>
-    <string name="permission_contacts_label">Contacts</string>
+    <!-- 🧪 machine translation 2026-11-26 (W0/#444 round 2), needs a native-speaker check -->
+    <string name="permission_contacts_label">Danh bạ</string>
     <string name="permission_notifications_description">Dùng để ghi lại trạng thái và cảnh báo lỗi.</string>
     <string name="permission_notifications_label">Thông báo</string>
     <string name="permission_phone_state_description">Cần thiết để phát hiện khi nào cuộc gọi bắt đầu hoặc kết thúc.</string>
