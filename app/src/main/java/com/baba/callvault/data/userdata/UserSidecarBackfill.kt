@@ -40,6 +40,7 @@ object UserSidecarBackfill {
     const val WORK_NAME = "cv_user_sidecar_backfill"
     const val CONTINUATION_SUFFIX = "_cont"
     private const val NOW_SUFFIX = "_now"
+    const val DISABLE_PROPERTY = "cv.noBackfillNow"
     const val BATCH = 50
     /** Most passes (a write batch or a queue drain) one run makes; a run that reaches it stops and waits for the next one. */
     const val MAX_PASSES = 100
@@ -67,6 +68,9 @@ object UserSidecarBackfill {
      * this session, in batches, without waiting for the next process start (round 3, N2). Does nothing when one is already queued.
      */
     fun scheduleNow(context: Context) {
+        // Unit tests share one JVM, one database and a static folder fake: a worker left running by one test would drain another's
+        // queue. The test task sets this property; the one test about this scheduling clears it for its own duration.
+        if (System.getProperty(DISABLE_PROPERTY) == "true") return
         runCatching {
             WorkManager.getInstance(context).enqueueUniqueWork(
                 WORK_NAME + NOW_SUFFIX, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<UserSidecarBackfillWorker>().build(),

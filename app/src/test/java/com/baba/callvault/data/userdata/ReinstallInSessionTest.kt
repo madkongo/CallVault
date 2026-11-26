@@ -45,6 +45,7 @@ class ReinstallInSessionTest {
     fun setUp(): Unit = runBlocking {
         WorkManagerTestInitHelper.initializeTestWorkManager(context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build())
         WorkManager.getInstance(context).cancelAllWork()
+        System.clearProperty(UserSidecarBackfill.DISABLE_PROPERTY) // this test is about the scheduling itself
         UserSidecar.ioFactory = { io }
         AppPreferences(context).setRecordingFolderUri(Uri.parse(device))
         AppPreferences(context).setDriveFolderUri(null)
@@ -58,6 +59,7 @@ class ReinstallInSessionTest {
     @After
     fun tearDown(): Unit = runBlocking {
         runCatching { WorkManager.getInstance(context).cancelAllWork().result.get() }
+        System.setProperty(UserSidecarBackfill.DISABLE_PROPERTY, "true")
         UserSidecar.ioFactory = { SafSidecarFolderIo(it) }
         names.forEach { TranscriptCascade.deleteFor(context, listOf(it), CascadeReason.USER_DELETE) }
         RecordingDatabase.get(context).recordingDao().getAll().forEach { RecordingDatabase.get(context).recordingDao().deleteByName(it.displayName) }
