@@ -84,6 +84,10 @@ class ResumableReconcileTest {
         var rounds = 0
         while (UserSidecarBackfill.runBatches(context).moreWaiting && rounds++ < 20) Unit
         UserSidecarBackfill.runBatches(context)
+        // A WorkManager worker queued by the seeding (another test class in this JVM may have initialised WorkManager) can still be
+        // finishing its own pass on another thread: wait for it, bounded, instead of racing it.
+        val deadline = System.currentTimeMillis() + 30_000L
+        while (System.currentTimeMillis() < deadline && !starred.all { tdb.favouriteDao().isFavourite(it) }) { Thread.sleep(100); UserSidecarBackfill.runBatches(context) }
 
         starred.forEach { assertTrue("$it starred again", tdb.favouriteDao().isFavourite(it)) }
         assertEquals("and only those 40 of the 600", 40, all.count { tdb.favouriteDao().isFavourite(it) })
