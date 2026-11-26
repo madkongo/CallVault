@@ -12,6 +12,7 @@ import android.app.LocaleManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.appcompat.app.AppCompatDelegate
 import com.baba.callvault.data.AppPreferences
 import java.util.Locale
@@ -34,8 +35,8 @@ object LocalizedContext {
         // AppCompat only knows the locale it was told about in this process; on Android 13+ ask the system,
         // which is where setApplicationLocales stores it.
         // An API-availability check, not a behaviour gate: LocaleManager exists from API 33.
-        val systemKnows = Build.VERSION.SDK_INT >= 33
-        val systemRead = if (systemKnows) readSystem(base) else SystemRead.Unread
+        val systemKnows = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        val systemRead = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) readSystem(base) else SystemRead.Unread
         val fromSystem = (systemRead as? SystemRead.Has)?.locale
         val prefs = runCatching { AppPreferences(base) }.getOrNull()
         // Below Android 13 nothing else remembers the choice in a process that never opened an activity (a
@@ -47,6 +48,7 @@ object LocalizedContext {
     }
 
     /** The system's per-app language. A throw or a missing service is [SystemRead.Unread], never "none". */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun readSystem(base: Context): SystemRead {
         val locales = runCatching { base.getSystemService(LocaleManager::class.java)?.applicationLocales }.getOrNull()
             ?: return SystemRead.Unread
