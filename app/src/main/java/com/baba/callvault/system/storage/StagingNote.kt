@@ -118,6 +118,8 @@ data class StagingNote(
             staged.delete()
             if (staged.exists()) return false
             fileFor(staged).delete()
+            // The AAC sample journal is a companion too (G02-E §2b L4): it goes with its recording, never on its own before it.
+            File(staged.parentFile, staged.name + com.baba.callvault.media.journal.AacJournal.SUFFIX).delete()
             return true
         }
 
