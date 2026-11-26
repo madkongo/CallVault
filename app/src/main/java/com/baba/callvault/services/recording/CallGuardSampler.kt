@@ -144,8 +144,8 @@ class CallGuardSampler(
         if (sinceLast < MIC_READ_EVERY_MS && !exempt) return s
         lastMicAttemptAtMs = now
         newRunPending = false
+        val blocked = runCatching { readMicBlocked() }.getOrNull() ?: return s // failed, busy or unreadable: not counted toward the cap
         triggeredReads++
-        val blocked = runCatching { readMicBlocked() }.getOrNull() ?: return s
         val counted = s.copy(micReads = s.micReads + 1, lastMicReadAtMs = now)
         if (!blocked) return counted.copy(micAllowedAtMs = (counted.micAllowedAtMs + now).takeLast(MAX_KEPT))
         micBlockedThisRun = true

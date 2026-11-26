@@ -1159,10 +1159,15 @@ class AudioRecordingEngine {
             recorderLostAtRelease = run {
                 val current = daemon?.asBinder()
                 // Bounded: a recorder that does not answer the ping is not alive for this call, and the release never waits on it for long.
-                val answers = current != null && (com.baba.callvault.integrations.adb.BoundedCall.run("cv-release-ping", RELEASE_PING_CAP_MS) {
+                // Only an EXPLICIT answer says the recorder is gone: a false ping, a dead binder, no binder, or another binder than the one
+                // the call started on. TimedOut, Busy, no value and a throw are UNKNOWN: a slow ping on a live recorder must never turn a
+                // good file into "the recorder stopped" (the stop that follows is the stronger evidence).
+                val ping = if (current == null) null else com.baba.callvault.integrations.adb.BoundedCall.run("cv-release-ping", RELEASE_PING_CAP_MS) {
                     current.pingBinder()
-                } as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value == true
-                VoipDaemonContinuity.recorderLost(startBinder, current, answers)
+                }
+                val explicitlyNotAlive = (ping as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value == false ||
+                    (current != null && runCatching { current.isBinderAlive }.getOrDefault(true) == false)
+                VoipDaemonContinuity.recorderLost(startBinder, current, pingAlive = !explicitlyNotAlive)
             }
             var stopped = false
             if (daemon == null) {

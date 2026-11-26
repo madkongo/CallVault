@@ -34,6 +34,13 @@ import com.baba.callvault.utils.AppLogger
  * Read at call start (async, see the recording service), on the keep-alive tick while idle, and when Home opens. The result
  * is cached as one immutable object, so the notification and the Home card can ask on the main thread without any I/O.
  */
+/** What a state means as a reading: true blocked, false allowed, null NO reading (an unreadable dump is unknown, never allowed). */
+fun MicPrivacy.State?.blockedOrNull(): Boolean? = when (this) {
+    MicPrivacy.State.BLOCKED -> true
+    MicPrivacy.State.ALLOWED -> false
+    MicPrivacy.State.UNKNOWN, null -> null
+}
+
 object MicPrivacy {
 
     enum class State { BLOCKED, ALLOWED, UNKNOWN }

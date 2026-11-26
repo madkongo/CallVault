@@ -511,7 +511,7 @@ class CallVerdictTest {
     fun `your side is claimed under the toggle only when the near channel is known and is the dead one`() {
         assertEquals(failed(FailureReason.OWN_SIDE_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = 1, micBlockedAt = listOf(1_000L))))
         assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = null, micBlockedAt = listOf(1_000L))))
-        assertEquals("the other side is the dead one", failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = 0, micBlockedAt = listOf(1_000L))))
+        assertEquals("the other side is the dead one: it is said as that, not as the toggle", failed(FailureReason.OTHER_SIDE_LOST), judge(facts(track(2, seg(30.0, loud, 0)), nearChannel = 0, micBlockedAt = listOf(1_000L))))
     }
 
     // ---- round 4 ----
@@ -542,5 +542,39 @@ class CallVerdictTest {
     fun `a stretch of zeros inside the blocked interval is still the toggle`() {
         val t = track(2, seg(2.0, loud, loud), seg(6.0, 0, 0), seg(22.0, loud, loud))
         assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(t, micBlockedAt = listOf(3_000L), micAllowedAt = listOf(9_000L))))
+    }
+
+    // ---- round 5 ----
+
+    @Test
+    fun `with the near channel known, zeros on the far channel are never blamed on the toggle`() {
+        // Far (channel 1) goes to zeros for 6 s inside a blocked interval; near (channel 0) is loud throughout.
+        val t = track(2, seg(10.0, loud, loud), seg(6.0, loud, 0), seg(14.0, loud, loud))
+        assertEquals(CallOutcome.Verified, judge(facts(t, nearChannel = 0, micBlockedAt = listOf(11_000L))))
+    }
+
+    @Test
+    fun `with the near channel known, zeros on the near channel are the toggle`() {
+        val t = track(2, seg(10.0, loud, loud), seg(6.0, 0, loud), seg(14.0, loud, loud))
+        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(t, nearChannel = 0, micBlockedAt = listOf(11_000L))))
+    }
+
+    @Test
+    fun `with the near channel unknown the current behaviour stays, a zero stretch on any channel`() {
+        val t = track(2, seg(10.0, loud, loud), seg(6.0, loud, 0), seg(14.0, loud, loud))
+        assertEquals(failed(FailureReason.PART_SILENT_MIC_OFF), judge(facts(t, nearChannel = null, micBlockedAt = listOf(11_000L))))
+    }
+
+    @Test
+    fun `the stretch that triggered the allowed reading is not blamed on the earlier blocked one`() {
+        // Blocked at 1 s; the toggle was switched back on; a dropout began at 6 s and its 2 s run triggered the allowed read at 8 s.
+        val t = track(2, seg(6.0, loud, loud), seg(8.0, 0, loud), seg(16.0, loud, loud))
+        assertEquals(CallOutcome.Verified, judge(facts(t, micBlockedAt = listOf(1_000L), micAllowedAt = listOf(8_000L))))
+    }
+
+    @Test
+    fun `the verdict line says where the near channel came from`() {
+        val f = facts(track(2, seg(30.0, loud, loud))).copy(nearSource = "learned")
+        assert(CallVerdict.evidence(f, judge(f)).contains("near_src=learned"))
     }
 }

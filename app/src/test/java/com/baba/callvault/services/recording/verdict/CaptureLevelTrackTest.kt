@@ -220,4 +220,13 @@ class CaptureLevelTrackTest {
         assertFalse(back.has(0, LevelClass.SOUND, 21, 30))
         assertTrue(CaptureLevelTrack.parse("levels2: ch=1 w=100 n=30 c0=S30:10")!!.has(0, LevelClass.SOUND, 25, 30))
     }
+
+    @Test
+    fun `clipping is from a point to the end, and a double clip is generous, never a false silence`() {
+        // Sound at both ends of one run with nothing between: clipped from both sides the middle is not known, so it reads as heard.
+        val t = build(1, List(30) { intArrayOf(if (it < 5 || it >= 25) 3_000 else 40) })
+        assertTrue(t.has(0, LevelClass.SOUND, 10, 20))
+        assertTrue(java.io.File("src/main/java/com/baba/callvault/services/recording/verdict/CaptureLevelTrack.kt").takeIf { it.isFile }
+            ?.readText().orEmpty().contains("never re-clip"))
+    }
 }

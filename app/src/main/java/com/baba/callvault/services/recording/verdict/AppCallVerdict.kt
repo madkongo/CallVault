@@ -9,6 +9,7 @@
 package com.baba.callvault.services.recording.verdict
 
 import com.baba.callvault.server.CaptureLevels
+import com.baba.callvault.system.health.blockedOrNull
 
 /** What an ended app call knew about itself beyond its file (BabApps #432). */
 data class AppCallEvidence(
@@ -19,16 +20,29 @@ data class AppCallEvidence(
     val micReads: Int = 0,
     val connection: Connection = Connection.Unknown,
     val finish: FinishState = FinishState.UNKNOWN,
+    /** Elapsed-realtime when the call's capture ended: a reading is placed relative to it, and only if it was taken soon after. */
+    val endedAtElapsedMs: Long = 0L,
 ) {
     /**
      * This evidence with the Microphone-access reading taken after the call. [reading] is what the read returned, null when it failed or
      * was busy: that is NO reading (never an old cached state), and an unreadable dump counts as none either. Placed at [endMs], the
      * capture's end, whenever the read actually returned.
      */
-    fun withMicReading(reading: com.baba.callvault.system.health.MicPrivacy.State?, endMs: Long): AppCallEvidence = when (reading) {
-        com.baba.callvault.system.health.MicPrivacy.State.BLOCKED -> copy(micBlockedAtMs = listOf(endMs), micReads = micReads + 1)
-        com.baba.callvault.system.health.MicPrivacy.State.ALLOWED -> copy(micAllowedAtMs = listOf(endMs), micReads = micReads + 1)
-        else -> this
+    fun withMicReading(reading: com.baba.callvault.system.health.MicPrivacy.State?, endMs: Long, ageAfterEndMs: Long): AppCallEvidence {
+        // A reading is stamped when it was TAKEN (capture end + its age), and one that came back more than MAX_AGE after the end is no
+        // reading at all: a tile switched off after hang-up says nothing about the call.
+        if (ageAfterEndMs > MAX_READ_AGE_AFTER_END_MS) return this
+        val at = endMs + ageAfterEndMs.coerceAtLeast(0L)
+        return when (reading.blockedOrNull()) {
+            true -> copy(micBlockedAtMs = listOf(at), micReads = micReads + 1)
+            false -> copy(micAllowedAtMs = listOf(at), micReads = micReads + 1)
+            null -> this
+        }
+    }
+
+    companion object {
+        /** A Microphone-access reading taken later than this after the capture ended is not evidence about the call. */
+        const val MAX_READ_AGE_AFTER_END_MS = 3_000L
     }
 }
 

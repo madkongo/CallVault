@@ -33,7 +33,6 @@ import com.baba.callvault.data.health.FailureReason
 import com.baba.callvault.services.recording.verdict.CallConnection
 import com.baba.callvault.services.recording.verdict.CallVerdict
 import com.baba.callvault.services.recording.verdict.Connection
-import com.baba.callvault.services.recording.verdict.ChannelMapCache
 import com.baba.callvault.services.recording.verdict.FinishState
 import com.baba.callvault.services.recording.verdict.NearChannel
 import com.baba.callvault.services.recording.verdict.VerdictNotice
@@ -47,6 +46,7 @@ import com.baba.callvault.server.CaptureLevels
 import com.baba.callvault.server.CaptureSilence
 import com.baba.callvault.server.LiveCaptureZeroRun
 import com.baba.callvault.system.health.MicPrivacy
+import com.baba.callvault.system.health.blockedOrNull
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
@@ -293,6 +293,9 @@ class RecordingForegroundService : Service() {
      */
     private data class CallEvidence(
         val serial: Long = 0L,
+        /** Which channel is the user's own side, read where the evidence is gathered (IO), never while the call is stopped on main. */
+        val nearChannel: Int? = null,
+        val nearSource: String = "unknown",
         val otherRecorders: List<String>? = null,
         val firstCallSinceBoot: Boolean? = null,
         val uptimeAtStartMs: Long = -1L,
@@ -306,6 +309,9 @@ class RecordingForegroundService : Service() {
 
     /** The capture in progress was started by the answer wait on an active read (BabApps #432). */
     @Volatile private var startedAtAnswerThisCall = false
+
+    /** The carrier capture was stopped and started again mid-call (a Wi-Fi switch): its clock is not the dial's. */
+    @Volatile private var captureRestartedMidCall = false
 
     /** Wall-clock start of the capture in progress (epoch ms; 0 = unknown), so the status card can name a failed call by its time. */
     @Volatile private var captureStartedWallMs = 0L
@@ -684,6 +690,7 @@ class RecordingForegroundService : Service() {
         // Whether the answer wait started this capture on an ACTIVE read: the call had connected when it began. Snapshotted
         // here, never asked of the live setting at the end of the call (N2-100).
         startedAtAnswerThisCall = metadata.startedAtAnswer
+        captureRestartedMidCall = false
         // 1. Create a new session (declared here to allow cleanup if startPipeline fails)
         val activeSession = newEngine()
         daemonLossNotified = false
@@ -820,6 +827,8 @@ class RecordingForegroundService : Service() {
         }
         // Microphone access is read at the start, six seconds in, and whenever a capture channel goes to exact zeros for two
         // seconds (BabApps #432): every BLOCKED reading is kept with its time, so a mid-call switch-off is not missed.
+        // The learned channel map is read here, on IO, at the start of the call (two small prefs reads), so the stop path never does.
+        resolveNearChannel()?.let { (near, source) -> publish { it.copy(nearChannel = near, nearSource = source) } }
         val sampler = CallGuardSampler(
             readZeroRunMs = { runs().first },
             isMuted = { audio?.isMicrophoneMute == true },
@@ -835,11 +844,12 @@ class RecordingForegroundService : Service() {
             },
             nowMs = android.os.SystemClock::elapsedRealtime,
             readAnyZeroRunMs = { runs().second },
-            readMicBlocked = { MicPrivacy.readNow(applicationContext, "a capture channel went to zeros")?.let { it == MicPrivacy.State.BLOCKED } },
+            // An unreadable dump is NO reading (null), never "allowed".
+            readMicBlocked = { MicPrivacy.readNow(applicationContext, "a capture channel went to zeros").blockedOrNull() },
         )
         fun readMic(why: String) {
-            val state = MicPrivacy.readNow(applicationContext, why) ?: return
-            if (state == MicPrivacy.State.BLOCKED) {
+            val reading = MicPrivacy.readNow(applicationContext, why).blockedOrNull() ?: return // unreadable = no reading
+            if (reading) {
                 sampler.noteMicBlocked(android.os.SystemClock.elapsedRealtime())
                 publish { it.copy(micBlocked = true, guard = sampler.seen) }
             } else {
@@ -1007,6 +1017,7 @@ class RecordingForegroundService : Service() {
         // user's marks are left alone: marks keep their place on the call's timeline.
         CapturedSpeakerTurns.clear()
         CapturedCaptureLevels.clear()
+        captureRestartedMidCall = true // whatever replaces it starts a new clock
         val startedAt = old.currentStartedAt
         var fresh = startReplacement(active.metadata, startedAt, WifiCallRoute.Route.APP_CALL_MIX)
         val mix = fresh?.isAppCallMix == true
@@ -1113,10 +1124,15 @@ class RecordingForegroundService : Service() {
         }
         // Whether the call connected comes from the call itself: the start it was recorded from, or (outgoing, recorded from the
         // dial) the call-log row read after the call. Never the live setting (BabApps #432, N2-049, N2-100).
-        val connectionAtStart = CallConnection.fromStart(
-            isOutgoing = originalMetadata?.direction?.let { it == RecordingDirection.OUTGOING },
-            startedAtAnswer = startedAtAnswerThisCall,
-        )
+        // A capture restarted mid-call (Wi-Fi switch) is judged on its own clock, so the dial's answer offset does not apply: unknown.
+        val connectionAtStart = if (captureRestartedMidCall && !appCallMix) {
+            Connection.Unknown
+        } else {
+            CallConnection.fromStart(
+                isOutgoing = originalMetadata?.direction?.let { it == RecordingDirection.OUTGOING },
+                startedAtAnswer = startedAtAnswerThisCall,
+            )
+        }
         val connected = connectionAtStart is Connection.Yes
         // The one per-call snapshot, built at release time, before anything late runs: a call that starts during "Saving..." resets
         // these fields (selfManagedStart is reset right below), so nothing after this reads the live ones for this call.
@@ -1132,7 +1148,8 @@ class RecordingForegroundService : Service() {
             path = if (appCallMix) com.baba.callvault.services.recording.verdict.CapturePath.VOIP else activeSession.capturePath(),
             finish = activeSession.finishState, connection = connectionAtStart ?: Connection.Unknown,
             readFaultMs = activeSession.lastReadFaultMs,
-            nearChannel = if (appCallMix) 0 else learnedNearChannel(),
+            nearChannel = if (appCallMix) 0 else evidence.nearChannel,
+            nearSource = if (appCallMix) "app" else evidence.nearSource,
             offsetSource = when {
                 connectionAtStart == null -> "call-log-pending"
                 startedAtAnswerThisCall -> "answer-wait"
@@ -1163,8 +1180,9 @@ class RecordingForegroundService : Service() {
                     if (!endMicReadWanted) {
                         resolved
                     } else {
-                        val state = runCatching { MicPrivacy.readNow(applicationContext, "call end") }.getOrNull()
-                        if (state == null) resolved else resolved.withEndMicReading(state == MicPrivacy.State.BLOCKED, resolved.captureEndElapsedMs())
+                        val reading = runCatching { MicPrivacy.readNow(applicationContext, "call end") }.getOrNull().blockedOrNull()
+                        // Stamped when it was TAKEN; one that returned more than 3 s after the capture ended is no reading (see withEndMicReading).
+                        if (reading == null) resolved else resolved.withEndMicReading(reading, android.os.SystemClock.elapsedRealtime())
                     }
                 }
             when (activeSession.lateOutcome) {
@@ -1878,13 +1896,9 @@ class RecordingForegroundService : Service() {
         }.onFailure { AppLogger.w(TAG, "Could not record setup health for '$name': ${it.message}") }
     }
 
-    /**
-     * Which capture channel is the user's own side, from the learned channel map (or the user's own override); null when not known, which
-     * makes a lost-side notice say only that one side is gone. Two small prefs reads, no database (BabApps #432).
-     */
-    private fun learnedNearChannel(): Int? = runCatching {
-        NearChannel.of(ChannelMapCache.resolve(applicationContext, AppPreferences(applicationContext).getSpeakerMapOverride()))
-    }.getOrNull()
+    /** The near channel and its source from the learned map or the user's override, or null if it cannot be read. Blocking prefs I/O; IO only. */
+    private fun resolveNearChannel(): Pair<Int?, String>? =
+        runCatching { NearChannel.resolve(applicationContext, AppPreferences(applicationContext).getSpeakerMapOverride()) }.getOrNull()
 
     /** Blocking prefs I/O and one log line; only ever called from an IO coroutine. Never throws. */
     private fun noteDeadChannel(dead: Int?) {
@@ -1976,6 +1990,9 @@ class RecordingForegroundService : Service() {
     }
 }
 
+/** A Microphone-access reading taken longer than this after the capture ended is not evidence about the call. */
+internal const val MIC_READ_MAX_AGE_AFTER_END_MS = 3_000L
+
 /** What the one verdict was given and what it made of it, for one finished call. */
 internal data class JudgedCall(val facts: com.baba.callvault.services.recording.verdict.CallFacts, val outcome: com.baba.callvault.data.health.CallOutcome)
 
@@ -2019,6 +2036,7 @@ internal data class MixResult(
     val offsetSource: String = "none",
     /** Which channel is the user's own side, when known (BabApps #432); null for a carrier call until the app has learned it. */
     val nearChannel: Int? = null,
+    val nearSource: String = "unknown",
 ) {
     /**
      * Everything the one verdict reads, as one immutable snapshot (BabApps #432). The sampler's times are elapsed-realtime ms; the
@@ -2052,6 +2070,7 @@ internal data class MixResult(
             micReads = guard.micReads,
             offsetSource = offsetSource,
             nearChannel = if (appCallMix) 0 else nearChannel,
+            nearSource = nearSource,
         )
     }
 
@@ -2077,12 +2096,15 @@ internal data class MixResult(
     }
 
     /** This snapshot with a reading taken at release, placed at [atMs] (use [captureEndElapsedMs]), elapsed-realtime like the sampler's. */
-    fun withEndMicReading(blocked: Boolean, atMs: Long): MixResult = copy(
+    fun withEndMicReading(blocked: Boolean, takenAtMs: Long): MixResult =
+        if (takenAtMs - captureEndElapsedMs() > MIC_READ_MAX_AGE_AFTER_END_MS) this else withReading(blocked, takenAtMs)
+
+    private fun withReading(blocked: Boolean, takenAtMs: Long): MixResult = copy(
         guard = guard.copy(
             micReads = guard.micReads + 1,
-            lastMicReadAtMs = atMs,
-            micBlockedAtMs = if (blocked) guard.micBlockedAtMs + atMs else guard.micBlockedAtMs,
-            micAllowedAtMs = if (blocked) guard.micAllowedAtMs else guard.micAllowedAtMs + atMs,
+            lastMicReadAtMs = takenAtMs,
+            micBlockedAtMs = if (blocked) guard.micBlockedAtMs + takenAtMs else guard.micBlockedAtMs,
+            micAllowedAtMs = if (blocked) guard.micAllowedAtMs else guard.micAllowedAtMs + takenAtMs,
         ),
         micBlocked = micBlocked || blocked,
     )

@@ -22,6 +22,14 @@ object NearChannel {
         ChannelMap.B_IS_FAR -> 0
         ChannelMap.UNKNOWN -> null
     }
+
+    /** The near channel and where it came from: "override" (the user's own setting), "learned" (what the last call worked out) or "unknown". */
+    fun resolve(context: Context, overrideKey: String?): Pair<Int?, String> {
+        val override = ChannelMap.fromKey(overrideKey)
+        if (override != ChannelMap.UNKNOWN) return of(override) to "override"
+        val learned = ChannelMapCache.read(context)
+        return of(learned) to if (learned == ChannelMap.UNKNOWN) "unknown" else "learned"
+    }
 }
 
 /**

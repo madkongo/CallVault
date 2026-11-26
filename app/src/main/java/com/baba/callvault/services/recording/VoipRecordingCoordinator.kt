@@ -1651,6 +1651,7 @@ object VoipRecordingCoordinator {
             muteSpans = MicMuteWatch.spansIn(health, endMs),
             connection = if (neverConnected) Connection.No else Connection.Yes(0L),
             finish = FinishState.FINALISED,
+            endedAtElapsedMs = android.os.SystemClock.elapsedRealtime(),
         )
     }
 
@@ -1663,7 +1664,9 @@ object VoipRecordingCoordinator {
         // old cached state. A reading that came back is placed at the end of the capture, which a zero stretch running to the end satisfies.
         val endMs = evidence.levels?.track?.millis ?: 0L
         val reading = runCatching { MicPrivacy.readNow(context, "app call end") }.getOrNull()
-        val withMic = evidence.withMicReading(reading, endMs)
+        // Placed where it was TAKEN (capture end + its age); a reading that came back more than 3 s after the end is no reading.
+        val ageAfterEnd = android.os.SystemClock.elapsedRealtime() - evidence.endedAtElapsedMs
+        val withMic = evidence.withMicReading(reading, endMs, ageAfterEnd)
         val facts = AppCallVerdict.facts(size, daemonDied, farHeard, withMic)
         val outcome = CallVerdict.judge(facts)
         CallEndLog.record(context, "app call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)}")

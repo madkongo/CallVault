@@ -81,6 +81,8 @@ data class CallFacts(
      * 0, so it is 0; a carrier call's channel order is an OEM decision, so it is null unless the app has learned it.
      */
     val nearChannel: Int? = null,
+    /** Where [nearChannel] came from (override, learned, app, unknown): for the verdict line. */
+    val nearSource: String = "unknown",
 ) {
     /** The first moment worth judging: after the ringing, or 0. */
     val judgedFromMs: Long get() = (connection as? Connection.Yes)?.answerOffsetMs ?: 0L

@@ -71,7 +71,8 @@ class CaptureLevelTrack private constructor(
      * The windows of [channel] from [fromWindow] (inclusive) to [toWindow] (exclusive), as runs clipped to that range. A clipped
      * SOUND run stays SOUND when any of its sound may lie inside the clip: its sound range [first, last] reaches into it. That is
      * deliberately generous for a run whose sound has a gap (the middle is not stored): a clip that falls inside the gap reads as
-     * sound, which errs toward "heard" and never toward a false "nothing heard".
+     * sound, which errs toward "heard" and never toward a false "nothing heard". Clip from a point to the end only, and never re-clip
+     * a clipped run: a run clipped on both sides, or clipped twice, reports its sound range as the clip's own and is generous.
      */
     fun runsIn(channel: Int, fromWindow: Int, toWindow: Int): List<Run> {
         if (channel !in 0 until channels) return emptyList()

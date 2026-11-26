@@ -200,7 +200,7 @@ class MixResultVerdictWiringTest {
     @Test
     fun `a reading taken at release is added to the snapshot with its time and counted`() {
         val m = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud })
-        val after = m.withEndMicReading(blocked = true, atMs = start + 29_000L)
+        val after = m.withEndMicReading(blocked = true, takenAtMs = start + 29_000L)
         assertEquals(listOf(29_000L), after.guard.micBlockedAtMs.takeLast(1).map { it - start })
         assertEquals(m.guard.micReads + 1, after.guard.micReads)
         assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT_MIC_OFF), after.verdict(400_000L))
@@ -214,7 +214,7 @@ class MixResultVerdictWiringTest {
         val endStamp = m.captureEndElapsedMs()
         assertEquals(m.uptimeAtStartMs + 30_000L, endStamp)
         // The read came back 12 s after the call ended: stamped by its own return it would sit past the stretch; stamped at the end it does not.
-        val late = m.withEndMicReading(blocked = true, atMs = endStamp)
+        val late = m.withEndMicReading(blocked = true, takenAtMs = endStamp)
         assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT_MIC_OFF), late.verdict(400_000L))
     }
 
@@ -230,5 +230,37 @@ class MixResultVerdictWiringTest {
     fun `a zero tail nobody read yet wants the one release read`() {
         val m = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud }).let { it.copy(guard = it.guard.copy(lastMicReadAtMs = -1L, micReads = 0)) }
         assertEquals(true, m.endMicReadWanted())
+    }
+
+    // ---- round 5: a reading is stamped when it was TAKEN, and one that came back long after the call is no reading ----
+
+    @Test
+    fun `a reading taken within 3 s of the capture end is stamped at its own time`() {
+        val m = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud }).let { it.copy(guard = it.guard.copy(lastMicReadAtMs = -1L, micReads = 0)) }
+        val taken = m.captureEndElapsedMs() + 2_000L
+        val after = m.withEndMicReading(blocked = true, takenAtMs = taken)
+        assertEquals(listOf(taken), after.guard.micBlockedAtMs)
+    }
+
+    @Test
+    fun `a reading that came back more than 3 s after the capture end is no reading at all`() {
+        val m = runCall(30, pcm = { if (it < 20) loud to loud else 0 to loud }).let { it.copy(guard = it.guard.copy(lastMicReadAtMs = -1L, micReads = 0)) }
+        val after = m.withEndMicReading(blocked = true, takenAtMs = m.captureEndElapsedMs() + 5_000L)
+        assertEquals(m.guard, after.guard)
+        assertEquals(false, after.micBlocked)
+    }
+
+    @Test
+    fun `a tile switched off just after hang-up plus the far side's post-hang-up zeros is no false failure`() {
+        // Far (channel 1) ends in zeros when playback stops; the privacy tile is switched off after the call; the read returns 6 s late.
+        val m = runCall(30, pcm = { if (it < 25) loud to loud else loud to 0 }).let { it.copy(guard = it.guard.copy(lastMicReadAtMs = -1L, micReads = 0), nearChannel = 0) }
+        val after = m.withEndMicReading(blocked = true, takenAtMs = m.captureEndElapsedMs() + 6_000L)
+        assertEquals(CallOutcome.Verified, after.verdict(400_000L))
+    }
+
+    @Test
+    fun `mic off during the call with the sampler reading BLOCKED still names the cause`() {
+        val m = runCall(38, pcm = { if (it < 13) loud to loud else 0 to 0 }, micBlockedFrom = 13)
+        assertEquals(CallOutcome.Failed(FailureReason.PART_SILENT_MIC_OFF), m.verdict(400_000L))
     }
 }

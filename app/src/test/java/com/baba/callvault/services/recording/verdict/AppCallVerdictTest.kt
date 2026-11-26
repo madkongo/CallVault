@@ -93,7 +93,7 @@ class AppCallVerdictTest {
     fun `a stale BLOCKED reading and a failed read at the end is no reading, so it blames nothing`() {
         val ev = AppCallEvidence(levels(Triple(300, 0, loud)), connection = Connection.Yes(0L), finish = FinishState.FINALISED)
         // The read failed (null): the evidence is unchanged, whatever an old cache said.
-        val after = ev.withMicReading(reading = null, endMs = 30_000L)
+        val after = ev.withMicReading(reading = null, endMs = 30_000L, ageAfterEndMs = 0L)
         assertEquals(emptyList<Long>(), after.micBlockedAtMs)
         assertEquals(0, after.micReads)
         val outcome = CallVerdict.judge(AppCallVerdict.facts(400_000L, false, true, after))
@@ -103,14 +103,31 @@ class AppCallVerdictTest {
     @Test
     fun `a reading that came back is placed at the capture end, allowed or blocked`() {
         val ev = AppCallEvidence(levels(Triple(300, 0, loud)), connection = Connection.Yes(0L), finish = FinishState.FINALISED)
-        assertEquals(listOf(30_000L), ev.withMicReading(com.baba.callvault.system.health.MicPrivacy.State.BLOCKED, 30_000L).micBlockedAtMs)
-        assertEquals(listOf(30_000L), ev.withMicReading(com.baba.callvault.system.health.MicPrivacy.State.ALLOWED, 30_000L).micAllowedAtMs)
-        assertEquals("an unreadable dump is no reading", 0, ev.withMicReading(com.baba.callvault.system.health.MicPrivacy.State.UNKNOWN, 30_000L).micReads)
+        assertEquals(listOf(30_000L), ev.withMicReading(com.baba.callvault.system.health.MicPrivacy.State.BLOCKED, 30_000L, 0L).micBlockedAtMs)
+        assertEquals(listOf(30_000L), ev.withMicReading(com.baba.callvault.system.health.MicPrivacy.State.ALLOWED, 30_000L, 0L).micAllowedAtMs)
+        assertEquals("an unreadable dump is no reading", 0, ev.withMicReading(com.baba.callvault.system.health.MicPrivacy.State.UNKNOWN, 30_000L, 0L).micReads)
     }
 
     @Test
     fun `the app call's near channel is 0 by construction`() {
         val facts = AppCallVerdict.facts(400_000L, false, true, AppCallEvidence(levels(Triple(300, 0, loud)), connection = Connection.Yes(0L), finish = FinishState.FINALISED))
         assertEquals(0, facts.nearChannel)
+    }
+
+    @Test
+    fun `a reading that came back within 3 s of the end is stamped when it was taken, later than that it is no reading`() {
+        val ev = AppCallEvidence(levels(Triple(300, 0, loud)), connection = Connection.Yes(0L), finish = FinishState.FINALISED)
+        val blocked = com.baba.callvault.system.health.MicPrivacy.State.BLOCKED
+        assertEquals(listOf(32_000L), ev.withMicReading(blocked, 30_000L, ageAfterEndMs = 2_000L).micBlockedAtMs)
+        val late = ev.withMicReading(blocked, 30_000L, ageAfterEndMs = 9_000L)
+        assertEquals(emptyList<Long>(), late.micBlockedAtMs)
+        assertEquals(0, late.micReads)
+    }
+
+    @Test
+    fun `an app call whose far side stops at hang-up and whose tile went off after the call is no mic failure`() {
+        val ev = AppCallEvidence(levels(Triple(250, loud, loud), Triple(50, loud, 0)), connection = Connection.Yes(0L), finish = FinishState.FINALISED)
+            .withMicReading(com.baba.callvault.system.health.MicPrivacy.State.BLOCKED, 30_000L, ageAfterEndMs = 9_000L)
+        assertEquals(CallOutcome.Verified, CallVerdict.judge(AppCallVerdict.facts(400_000L, false, true, ev)))
     }
 }

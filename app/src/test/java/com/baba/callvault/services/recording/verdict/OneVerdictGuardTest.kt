@@ -162,11 +162,32 @@ class OneVerdictGuardTest {
     @Test
     fun `the release read is stamped at the capture end and carrier wording uses the learned channel map`() {
         assertTrue(service.contains("captureEndElapsedMs()"))
-        assertTrue(service.contains("ChannelMapCache"))
+        assertTrue(service.contains("NearChannel.resolve("))
     }
 
     @Test
     fun `the facts default says the near channel is unknown, not 0`() {
         assertTrue(text("com/baba/callvault/services/recording/verdict/CallFacts.kt").contains("val nearChannel: Int? = null"))
+    }
+
+    // ---- round 5 ----
+
+    @Test
+    fun `the learned near channel is read where the evidence is gathered, never while the call is being stopped on main`() {
+        val stop = service.substringAfter("private fun stopRecordingSessionAndService()").substringBefore("    private fun ")
+        assertFalse(stop.contains("learnedNearChannel()") || stop.contains("NearChannel.resolve("))
+        assertTrue(service.substringAfter("private suspend fun gatherCallEvidence(").contains("NearChannel.resolve("))
+    }
+
+    @Test
+    fun `an unreadable mic state is no reading at every site`() {
+        val s = service
+        assertTrue(s.contains("blockedOrNull()"))
+        assertFalse("the release read must not map UNKNOWN to allowed", s.contains("state == MicPrivacy.State.BLOCKED"))
+    }
+
+    @Test
+    fun `a restarted carrier capture after a Wi-Fi switch is not judged on the dial clock`() {
+        assertTrue(service.contains("captureRestartedMidCall && !appCallMix"))
     }
 }

@@ -135,11 +135,14 @@ object CallVerdict {
         val minWindows = (MIC_ZERO_RUN_MS / WINDOW).toInt()
         // A BLOCKED reading holds only until the next ALLOWED one: a stretch of zeros after the toggle was seen back on is not its doing.
         val intervals = f.micBlockedAtMs.map { blocked ->
-            blocked - SLACK_MS to (f.micAllowedAtMs.filter { it > blocked }.minOrNull() ?: Long.MAX_VALUE)
+            // The stretch that TRIGGERED the allowed reading began MIC_ZERO_RUN_MS before it, so the interval ends there, not at the reading.
+            blocked - SLACK_MS to (f.micAllowedAtMs.filter { it > blocked }.minOrNull()?.let { it - MIC_ZERO_RUN_MS } ?: Long.MAX_VALUE)
         }
-        val zeroAfterReading = (0 until track.channels).any { channel ->
+        // The toggle only silences the NEAR side: with the near channel known, zeros on the far channel are never its doing.
+        val channels = f.nearChannel?.takeIf { it in 0 until track.channels }?.let { listOf(it) } ?: (0 until track.channels).toList()
+        val zeroAfterReading = channels.any { channel ->
             track.zeroStretches(channel, fromWindow, toWindow).any { (from, to) ->
-                to - from >= minWindows && intervals.any { (start, end) -> to.toLong() * WINDOW >= start && from.toLong() * WINDOW <= end }
+                to - from >= minWindows && intervals.any { (start, end) -> to.toLong() * WINDOW >= start && from.toLong() * WINDOW < end }
             }
         }
         if (!zeroAfterReading) return null
@@ -229,7 +232,7 @@ object CallVerdict {
         val tail = track?.let { tailMs(it, fromWindow, toWindow) } ?: 0L
         val end = toWindow.toLong() * WINDOW
         val tailCovered = if (tail > 0) coverage(f.muteSpans + f.holdSpans, end - tail, end) else 0L
-        return "verdict=${describe(outcome)} path=${f.path} finish=${f.finish} connected=$connection offset_source=${f.offsetSource} near_ch=${f.nearChannel ?: "unknown"} " +
+        return "verdict=${describe(outcome)} path=${f.path} finish=${f.finish} connected=$connection offset_source=${f.offsetSource} near_ch=${f.nearChannel ?: "unknown"} near_src=${f.nearSource} " +
             "measured_ms=${track?.millis ?: -1}${if (track?.truncated == true) " (cut)" else ""} sides=$sides " +
             "dead_ch=${dead ?: "none"} zero_from_first_window=$zeroFromFirst tail_ms=$tail tail_covered_ms=$tailCovered " +
             "mute_spans=${f.muteSpans.size} hold_spans=${f.holdSpans.size} hold_unreadable_spans=${f.holdUnknownSpans.size} " +

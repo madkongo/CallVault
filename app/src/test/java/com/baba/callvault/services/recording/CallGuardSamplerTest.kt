@@ -1,6 +1,7 @@
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.server.LiveCaptureZeroRun
+import com.baba.callvault.system.health.blockedOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -270,5 +271,47 @@ class CallGuardSamplerSpansTest {
         val s = sampler()
         s.noteMicBlocked(100_000L)
         assertEquals(listOf(100_000L), s.seen.micBlockedAtMs)
+    }
+
+    // ---- round 5 ----
+
+    @Test
+    fun `an unreadable Microphone state is no reading at all, so a real BLOCKED reading keeps its reach`() {
+        var any = 3_000L
+        val s = CallGuardSampler(
+            readZeroRunMs = { 0L }, isMuted = { false }, readHold = { false }, nowMs = { clock },
+            readAnyZeroRunMs = { any },
+            readMicBlocked = { if (clock < 105_000L) com.baba.callvault.system.health.MicPrivacy.State.BLOCKED.blockedOrNull() else com.baba.callvault.system.health.MicPrivacy.State.UNKNOWN.blockedOrNull() },
+        )
+        repeat(3) { s.tick(); clock += 1_000L }   // the first read says BLOCKED
+        any = 0L
+        repeat(14) { s.tick(); clock += 1_000L }  // sound returns, more than 10 s pass
+        any = 3_000L
+        repeat(3) { s.tick(); clock += 1_000L }   // a new run: its read comes back UNREADABLE
+        assertEquals(listOf(100_000L), s.seen.micBlockedAtMs)
+        assertEquals("an unreadable dump is not stamped as allowed", emptyList<Long>(), s.seen.micAllowedAtMs)
+        assertEquals(1, s.seen.micReads)
+    }
+
+    @Test
+    fun `the state-to-reading mapping, blocked is true, allowed is false, anything unreadable is null`() {
+        val m = com.baba.callvault.system.health.MicPrivacy.State.values().associateWith { it.blockedOrNull() }
+        assertEquals(true, m[com.baba.callvault.system.health.MicPrivacy.State.BLOCKED])
+        assertEquals(false, m[com.baba.callvault.system.health.MicPrivacy.State.ALLOWED])
+        assertEquals(null, m[com.baba.callvault.system.health.MicPrivacy.State.UNKNOWN])
+        assertEquals(null, (null as com.baba.callvault.system.health.MicPrivacy.State?).blockedOrNull())
+    }
+
+    @Test
+    fun `failed or busy reads do not spend the cap of six`() {
+        val s = sampler()
+        mic = null
+        anyZero = 3_000L
+        repeat(400) { s.tick(); clock += 1_000L } // an attempt every 30 s: more than six, none counted
+        assertTrue("attempts: $micReads", micReads > CallGuardSampler.MAX_TRIGGERED_READS)
+        mic = false
+        val before = micReads
+        repeat(40) { s.tick(); clock += 1_000L }
+        assertTrue("a read that comes back is still allowed after the failures", micReads > before)
     }
 }

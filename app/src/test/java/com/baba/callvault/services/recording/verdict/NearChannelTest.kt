@@ -61,4 +61,13 @@ class NearChannelTest {
         assertEquals(ChannelMap.B_IS_FAR, ChannelMapCache.resolve(context, overrideKey = ChannelMap.B_IS_FAR.key))
         assertEquals(ChannelMap.A_IS_FAR, ChannelMapCache.resolve(context, overrideKey = null))
     }
+
+    @Test
+    fun `the source of the near channel is named, override or learned or unknown`() {
+        assertEquals(0 to "override", NearChannel.resolve(context, overrideKey = ChannelMap.B_IS_FAR.key))
+        ChannelMapCache.write(context, ChannelMap.A_IS_FAR)
+        assertEquals(1 to "learned", NearChannel.resolve(context, overrideKey = null))
+        ChannelMapCache.write(context, ChannelMap.UNKNOWN)
+        assertEquals(null to "unknown", NearChannel.resolve(context, overrideKey = null))
+    }
 }

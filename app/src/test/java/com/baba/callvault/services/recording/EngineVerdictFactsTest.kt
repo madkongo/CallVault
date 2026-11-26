@@ -113,7 +113,7 @@ class EngineVerdictFactsTest {
     }
 
     @Test
-    fun `a recorder that does not answer the ping is bounded and counts as lost, it never holds the release`() {
+    fun `a slow ping is unknown, never a lost recorder, the release is bounded and a good file is not a failure`() {
         val started = mockk<IBinder>(relaxed = true) {
             every { pingBinder() } answers { Thread.sleep(6_000L); true }
             every { isBinderAlive } returns true
@@ -124,6 +124,30 @@ class EngineVerdictFactsTest {
         e.release()
         val ms = (System.nanoTime() - t0) / 1_000_000
         assertTrue("release took $ms ms", ms < 4_000)
-        assertTrue(e.recorderLostAtRelease)
+        assertFalse("a ping that did not answer in time says nothing about the recorder", e.recorderLostAtRelease)
+    }
+
+    @Test
+    fun `an explicit false ping, a dead binder, a null binder and a changed binder are lost`() {
+        val dead = binder(alive = false)
+        RecorderConnection.onBinderReceived(recorder(dead))
+        assertTrue(engine().also { it.rememberStartBinderForTest(dead) }.apply { release() }.recorderLostAtRelease)
+
+        val notAnswering = mockk<IBinder>(relaxed = true) {
+            every { pingBinder() } returns false
+            every { isBinderAlive } returns true
+        }
+        RecorderConnection.onBinderReceived(recorder(notAnswering))
+        assertTrue(engine().also { it.rememberStartBinderForTest(notAnswering) }.apply { release() }.recorderLostAtRelease)
+    }
+
+    @Test
+    fun `a ping that throws is unknown too`() {
+        val throwing = mockk<IBinder>(relaxed = true) {
+            every { pingBinder() } throws IllegalStateException("binder")
+            every { isBinderAlive } returns true
+        }
+        RecorderConnection.onBinderReceived(recorder(throwing))
+        assertFalse(engine().also { it.rememberStartBinderForTest(throwing) }.apply { release() }.recorderLostAtRelease)
     }
 }
