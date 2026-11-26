@@ -266,6 +266,7 @@ object HandoffReceiver {
             // Keep only the last few sessions' dropped-tail records (a late finish of the previous call may still take its own).
             tailBySession.keys.removeIf { it < sessionId - 2 }
             drainReported.removeIf { it < sessionId - 2 }
+            drainStarted.removeIf { it < sessionId - 2 }
             // The session's own file, kept with its id: whoever stops this session later hands over exactly this file.
             sessionFile = stagingFile
             sessionFileOwner = sessionId
@@ -523,11 +524,18 @@ object HandoffReceiver {
         // past this stop's main-thread bound (round 3, N2). TIMEOUT MEANING: the dropped tail is UNKNOWN (never 0) for this session.
         val stoppedSession = sessionId
         val drain = drainThread
+        val spentMs = (System.nanoTime() - stopStartedNanos) / 1_000_000L
+        val budget = minOf(drainJoinMsForTest ?: DRAIN_REPORT_JOIN_MS, (STOP_MAIN_BOUND_MS - spentMs).coerceAtLeast(0L))
         if (drain != null && drain.isAlive) {
-            val spentMs = (System.nanoTime() - stopStartedNanos) / 1_000_000L
-            val budget = minOf(drainJoinMsForTest ?: DRAIN_REPORT_JOIN_MS, (STOP_MAIN_BOUND_MS - spentMs).coerceAtLeast(0L))
             runCatching { drain.join(budget) }
             if (drain.isAlive) tailBySession.putIfAbsent(stoppedSession, DROPPED_TAIL_UNKNOWN)
+        } else if (drain == null && stoppedSession in drainStarted && stoppedSession !in drainReported && tailBySession[stoppedSession] == null) {
+            // Round 4 (L2): the drain ran but its reference was already cleared (an early end released it); its report may be a
+            // moment away. Waited for within the same bound instead of answering UNKNOWN at once.
+            val deadline = System.nanoTime() + budget * 1_000_000L
+            while (stoppedSession !in drainReported && tailBySession[stoppedSession] == null && System.nanoTime() < deadline) {
+                try { Thread.sleep(10L) } catch (e: InterruptedException) { Thread.currentThread().interrupt(); break }
+            }
         }
         val finalised = enc?.isAlive != true
         if (!finalised) encoderRef?.publishOutputs = false // a late encoder must not publish into a newer call's holders
@@ -646,6 +654,11 @@ object HandoffReceiver {
     /** Per session: the dropped tail in ms, or [DROPPED_TAIL_UNKNOWN]; and whether that session's drain has reported. */
     private val tailBySession = java.util.concurrent.ConcurrentHashMap<Long, Long>()
     private val drainReported = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    /** Sessions whose drain was started: only those have a report to wait for (round 4). */
+    private val drainStarted = java.util.concurrent.ConcurrentHashMap.newKeySet<Long>()
+
+    internal fun markDrainStartedForTest(session: Long) { drainStarted += session }
 
     internal fun noteDroppedTailForTest(session: Long, ms: Long) { addTail(session, ms); drainReported += session }
 
@@ -803,6 +816,7 @@ object HandoffReceiver {
         val drain = Thread { superviseDrain(cblkFdNum, geometry, writeFd, flag, session, ask) }
             .apply { isDaemon = true; name = "cv-handoff-drain" }
         drainThread = drain
+        drainStarted += session
         drain.start()
 
         isLive = true

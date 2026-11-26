@@ -38,4 +38,15 @@ class DroppedTailSessionTest {
             never.countDown()
         }
     }
+
+    @Test
+    fun `a drain whose thread reference is already cleared is waited for, briefly, instead of reading unknown`() {
+        HandoffReceiver.begin(target)
+        val s = HandoffReceiver.currentSession
+        HandoffReceiver.setDrainThreadForTest(null)
+        HandoffReceiver.markDrainStartedForTest(s) // its drain ran; its thread reference was cleared before the stop
+        Thread { Thread.sleep(150); HandoffReceiver.noteDroppedTailForTest(s, 0L) }.apply { isDaemon = true; start() }
+        HandoffReceiver.stop(joinMs = 10)
+        assertEquals(0L, HandoffReceiver.takeDroppedTailMs(s))
+    }
 }
