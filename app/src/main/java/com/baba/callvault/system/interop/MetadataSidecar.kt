@@ -162,7 +162,7 @@ object MetadataSidecar {
 
     /**
      * Writes the details [json] as [jsonName] in [folder], over the existing file in place and with its user block carried
-     * across. An existing file that cannot be read is replaced (a torn file protects nothing worth keeping).
+     * across. An existing file that cannot be read right now is NOT touched ([WriteResult.KEPT_UNREADABLE]): never overwritten blind.
      */
     internal fun writeFile(io: SidecarFolderIo, folder: Uri, jsonName: String, json: String): WriteResult {
         val listing = io.list(folder)

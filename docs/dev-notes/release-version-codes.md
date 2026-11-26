@@ -27,6 +27,6 @@ Two files and one default hold the version code. Their meaning:
 
 ## Database floors (no downgrade)
 
-- transcripts.db v10 has no downgrade; never ship a build below it to a user who ran 2.5.2. (BabApps #431. The database has no destructive
-  fallback, so an older build that opens a newer file crashes on launch for everyone who ever transcribed a call. v11 adds two ledger
-  columns and keeps that floor. `RollbackFloorTest` fails the build if the schema version is below 10 or this line is missing.)
+- transcripts.db v12 has no downgrade; never ship a build below it to a user who ran 2.5.2. (BabApps #431. The database has no destructive
+  fallback, so an older build that opens a newer file crashes on launch for everyone who ever transcribed a call. v11 added two ledger
+  columns and v12 one more; the floor moved up with each. `RollbackFloorTest` fails the build if the schema version is below 12 or this line is missing.)
