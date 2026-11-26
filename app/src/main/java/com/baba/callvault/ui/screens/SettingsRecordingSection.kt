@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import com.baba.callvault.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.scrcpy.AUDIO_BIT_RATE_OPTIONS
@@ -297,6 +298,7 @@ internal fun VoipAppPicker(prefs: AppPreferences) {
     var apps by remember { mutableStateOf<List<CallingApp>?>(null) }
     var excluded by remember { mutableStateOf(prefs.getVoipExcludedPackages()) }
     var expanded by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // Re-read on coming back: a calling app installed while away should be in the list.
     val resumes = rememberResumeCount()
@@ -339,6 +341,10 @@ internal fun VoipAppPicker(prefs: AppPreferences) {
                     onCheckedChange = { record ->
                         excluded = VoipAppPolicy.withRecording(excluded, app.packageName, record)
                         prefs.setVoipExcludedPackages(excluded)
+                        // G03-A (#433 comment 1): the user changed this app's switch, so its Home row and Keep off go.
+                        scope.launch(Dispatchers.IO) {
+                            com.baba.callvault.data.voip.SkippedAppCalls.onSwitchChanged(context, app.packageName)
+                        }
                     }
                 )
             }
