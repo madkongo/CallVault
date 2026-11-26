@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.data.recordings.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Insert
@@ -23,6 +24,12 @@ import androidx.room.Query
 data class PendingUserDeleteEntry(
     @PrimaryKey val displayName: String,
     val createdMs: Long,
+    /**
+     * WHAT the user chose. Empty: the whole recording (every copy, then its data). Otherwise the exact copies, one URI per line,
+     * and nothing else: a single-copy delete that is refused or interrupted is finished as that copy only, never as a
+     * whole-call delete (round 3, C1).
+     */
+    @ColumnInfo(defaultValue = "''") val copyUris: String = "",
 )
 
 @Dao
@@ -33,6 +40,9 @@ interface PendingUserDeleteDao {
 
     @Query("SELECT displayName FROM pending_user_deletes")
     suspend fun names(): List<String>
+
+    @Query("SELECT * FROM pending_user_deletes WHERE displayName = :displayName")
+    suspend fun find(displayName: String): PendingUserDeleteEntry?
 
     @Query("SELECT * FROM pending_user_deletes")
     suspend fun all(): List<PendingUserDeleteEntry>

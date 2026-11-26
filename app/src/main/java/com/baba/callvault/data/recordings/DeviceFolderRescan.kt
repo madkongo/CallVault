@@ -186,10 +186,11 @@ object DeviceFolderRescan {
     internal suspend fun forgetRows(context: Context, catalog: List<RecordingEntry>, uris: Set<String>) {
         val byUri = catalog.filter { it.localUri != null }.associateBy { it.localUri!! }
         // A name the user deleted whose clean-up a process death interrupted is finished as a USER delete, never parked (#258).
-        val pending = RecordingDeleter.pendingNames(context)
+        // What each pending delete covers: a missing copy is a USER delete only if the user chose that copy (round 3, C1).
+        val pending = RecordingDeleter.pendingScopes(context)
         uris.forEach { uri ->
             val entry = byUri[uri]
-            if (entry != null && entry.displayName in pending) {
+            if (entry != null && pending[entry.displayName]?.let { RecordingDeleter.covers(it, uri) } == true) {
                 RecordingCatalog.removeCopyByUri(context, uri.toUri(), CascadeReason.USER_DELETE)?.let { RecordingSidecars.deleteOrphanedFor(context, listOf(it)) }
                 return@forEach
             }

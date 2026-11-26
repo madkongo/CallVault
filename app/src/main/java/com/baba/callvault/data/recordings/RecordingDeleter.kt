@@ -78,21 +78,35 @@ object RecordingDeleter {
             deleteByNames(context, items.map { it.displayName }.distinct(), items.map { it.displayName to it.uri })
         }
 
-    /** Deletes only the files at [uris] (one copy each: the Device or the Drive copy of a recording, or a retry). */
+    /**
+     * Deletes only the files at [uris] (one copy each: the Device or the Drive copy of a recording, or a retry). The tap's record
+     * names THESE copies and nothing wider, so an interrupted or refused single-copy delete is never finished as a whole-call
+     * delete; the user's data goes only with the LAST copy. Guarded and serialised exactly like the name path.
+     */
     suspend fun deleteCopies(context: Context, uris: List<Uri>): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (uris.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
+            deleteLock.withLock { deleteCopiesLocked(context, uris.distinct()) }
+        }
+
+    private suspend fun deleteCopiesLocked(context: Context, uris: List<Uri>): DeleteOutcome {
+        val db = RecordingDatabase.get(context)
+        // Which recording each copy belongs to, read BEFORE anything is deleted.
+        val byName = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString())?.displayName }.getOrNull()?.let { it to u } }
+            .groupBy({ it.first }, { it.second })
+        byName.forEach { (name, copies) ->
+            runCatchingSuspend { recordPending(db, name, copies.map { it.toString() }) }
+                .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
+        }
+        val told = ArrayList<String>() // names whose copies were all dealt with and the user got the answer
+        val outcome = runCatchingSuspend {
             val survivors = mutableListOf<CopyPlace>()
             val orphaned = ArrayList<String>()
             var deleted = false
-            // A retry is a user's delete too: its names are on the pending list while it runs (round 2, L7).
-            val dao = RecordingDatabase.get(context).recordingDao()
-            val names = uris.distinct().mapNotNull { runCatchingSuspend { dao.findByUri(it.toString())?.displayName }.getOrNull() }.distinct()
-            runCatchingSuspend { RecordingDatabase.get(context).pendingUserDeleteDao().insertAll(names.map { PendingUserDeleteEntry(it, System.currentTimeMillis()) }) }
-            for (uri in uris.distinct()) {
-                val outcome = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
-                if (outcome.isGone()) {
-                    deleted = deleted || outcome == DeleteLog.Outcome.DELETED
+            for (uri in uris) {
+                val result = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
+                if (result.isGone()) {
+                    deleted = deleted || result == DeleteLog.Outcome.DELETED
                     // The data goes only if this was the recording's last copy (removeCopyByUri says so).
                     RecordingCatalog.removeCopyByUri(context, uri, CascadeReason.USER_DELETE)?.let { orphaned += it }
                 } else {
@@ -101,11 +115,29 @@ object RecordingDeleter {
                 }
             }
             RecordingSidecars.deleteOrphanedFor(context, orphaned)
-            // Cleared only for the names that are gone for good; one with a surviving copy stays pending (the drain retries it).
-            val surviving = survivors.mapNotNull { s -> runCatchingSuspend { dao.findByUri(s.uri.toString())?.displayName }.getOrNull() }.toSet()
-            runCatchingSuspend { RecordingDatabase.get(context).pendingUserDeleteDao().clear(names.filter { it !in surviving }) }
+            told += byName.keys
             DeleteOutcome(deleted, survivors)
+        }.getOrElse {
+            AppLogger.w(TAG, "A copy delete failed part-way: ${it.javaClass.simpleName}")
+            DeleteOutcome(deleted = false, survivors = emptyList(), failed = true)
         }
+        // The record goes once the user has had the answer (done, or the dialog with the survivors); a failure leaves it for the drain.
+        runCatchingSuspend { db.pendingUserDeleteDao().clear(told) }
+            .onFailure { AppLogger.w(TAG, "Could not clear the pending deletes: ${it.javaClass.simpleName}") }
+        return outcome
+    }
+
+    /** Writes (or widens) the tap's record: [copies] empty means the whole recording, and a whole-recording record is never narrowed. */
+    private suspend fun recordPending(db: RecordingDatabase, name: String, copies: List<String>) {
+        val dao = db.pendingUserDeleteDao()
+        val existing = dao.find(name)
+        val scope = when {
+            copies.isEmpty() -> ""
+            existing != null && existing.copyUris.isEmpty() -> ""
+            else -> (existing?.copyUris?.split('\n').orEmpty().filter { it.isNotEmpty() } + copies).distinct().joinToString("\n")
+        }
+        dao.insertAll(listOf(PendingUserDeleteEntry(name, System.currentTimeMillis(), scope)))
+    }
 
     private fun DeleteLog.Outcome.isGone() = this == DeleteLog.Outcome.DELETED || this == DeleteLog.Outcome.ABSENT
 
@@ -116,23 +148,28 @@ object RecordingDeleter {
         deleteLock.withLock {
             val db = RecordingDatabase.get(context)
             // On record first (#258). If the record cannot be written the delete still runs: the user asked for it.
-            runCatchingSuspend { db.pendingUserDeleteDao().insertAll(names.map { PendingUserDeleteEntry(it, System.currentTimeMillis()) }) }
-                .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
+            names.forEach { n ->
+                runCatchingSuspend { recordPending(db, n, emptyList()) }
+                    .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
+            }
             val completed = ArrayList<String>()
+            val reported = ArrayList<String>()
             // The whole body is guarded: an exception must not crash the caller's scope, skip the spinner's end or clear the record.
-            val outcome = runCatchingSuspend { deleteBody(context, db, names, knownCopies, completed) }.getOrElse {
+            val outcome = runCatchingSuspend { deleteBody(context, db, names, knownCopies, completed, reported) }.getOrElse {
                 AppLogger.w(TAG, "A delete failed part-way: ${it.javaClass.simpleName}")
                 DeleteOutcome(deleted = completed.isNotEmpty(), survivors = emptyList(), failed = true)
             }
-            // The tap's record goes only for a name whose cascade COMPLETED. A name with a surviving copy, or one that failed, stays
-            // pending so the rescan and the drain finish it.
-            runCatchingSuspend { db.pendingUserDeleteDao().clear(completed) }
+            // The tap's record goes once the user has had the answer: a name whose cascade COMPLETED, or one the dialog reported with a
+            // surviving copy (finishing that silently at the next start would contradict "kept"; Retry is a new tap). A name that
+            // failed part-way stays pending so the rescan and the drain finish it.
+            runCatchingSuspend { db.pendingUserDeleteDao().clear(completed + reported) }
                 .onFailure { AppLogger.w(TAG, "Could not clear the pending deletes: ${it.javaClass.simpleName}") }
             outcome
         }
 
     private suspend fun deleteBody(
         context: Context, db: RecordingDatabase, names: List<String>, knownCopies: List<Pair<String, Uri>>, completed: MutableList<String>,
+        reported: MutableList<String>,
     ): DeleteOutcome {
         val prefs = AppPreferences(context)
         // 1. Every copy: the rows' own, the exact files the screen holds, and any same-named audio in the folders.
@@ -165,6 +202,7 @@ object RecordingDeleter {
             }
         }
         // 3. A recording with no copy left goes for good: row, data (USER_DELETE), and its sidecars in one batch.
+        reported += survivingNames
         val finished = names.filter { it !in survivingNames }
         var cascadeFailed = false
         for (n in finished) {
@@ -181,6 +219,16 @@ object RecordingDeleter {
     private fun keyOf(uri: Uri): String =
         runCatching { "${uri.authority}|${DocumentsContract.getDocumentId(uri)}" }.getOrDefault(uri.toString())
 
+    /** What each pending delete covers: the chosen copies' document keys, or an empty set for "the whole recording". */
+    suspend fun pendingScopes(context: Context): Map<String, Set<String>> =
+        runCatchingSuspend {
+            RecordingDatabase.get(context).pendingUserDeleteDao().all()
+                .associate { row -> row.displayName to row.copyUris.split('\n').filter { it.isNotEmpty() }.mapTo(HashSet()) { keyOf(Uri.parse(it)) } }
+        }.getOrDefault(emptyMap())
+
+    /** Whether a pending delete's [scope] covers the copy at [uri] (an empty scope is the whole recording). */
+    fun covers(scope: Set<String>, uri: String): Boolean = scope.isEmpty() || keyOf(Uri.parse(uri)) in scope
+
     /** Names the user deleted whose clean-up did not finish (a process death), for the rescan and the drain. */
     suspend fun pendingNames(context: Context): Set<String> =
         runCatchingSuspend { RecordingDatabase.get(context).pendingUserDeleteDao().names().toSet() }.getOrDefault(emptySet())
@@ -193,10 +241,15 @@ object RecordingDeleter {
         val dao = RecordingDatabase.get(context).pendingUserDeleteDao()
         val pending = runCatchingSuspend { dao.all() }.getOrDefault(emptyList())
         if (pending.isEmpty()) return 0
-        val recent = pending.filter { now - it.createdMs <= PENDING_MAX_AGE_MS }.map { it.displayName }
-        val stale = pending.map { it.displayName } - recent.toSet()
+        val recent = pending.filter { now - it.createdMs <= PENDING_MAX_AGE_MS }
+        val stale = pending.map { it.displayName } - recent.map { it.displayName }.toSet()
         if (stale.isNotEmpty()) runCatchingSuspend { dao.clear(stale) }
-        if (recent.isNotEmpty()) deleteByNames(context, recent, emptyList())
+        // Each row is finished at the scope the user chose: the whole recording, or only the copies written down. Never wider.
+        val whole = recent.filter { it.copyUris.isEmpty() }.map { it.displayName }
+        if (whole.isNotEmpty()) deleteByNames(context, whole, emptyList())
+        recent.filter { it.copyUris.isNotEmpty() }.forEach { row ->
+            deleteCopies(context, row.copyUris.split('\n').filter { it.isNotEmpty() }.map { Uri.parse(it) })
+        }
         return recent.size
     }
 
