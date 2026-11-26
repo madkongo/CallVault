@@ -176,8 +176,6 @@ object VoipRecordingCoordinator {
     /** The finish id the recorder gave this app call's capture at its start; null when it could not be read (an older recorder). */
     @Volatile private var voipStartFinishId: Long? = null
 
-    /** The start's id read did not answer (round 5): this call's end line cannot be told apart, so it is UNKNOWN. */
-    @Volatile private var voipStartIdUnread = false
 
     /** True while an orphan check for a start runs off the main thread; a repeat start signal waits for it. */
     @Volatile private var orphanCheckInFlight = false
@@ -424,10 +422,10 @@ object VoipRecordingCoordinator {
 
         recording = true
         // This capture's own finish id, said by the recorder when it accepted the start (B1-2): only that line is this call's end.
-        // Bounded (round 5): TIMEOUT MEANING no id, so the end reads its line as UNKNOWN rather than guessing.
+        // Bounded (round 5). TIMEOUT MEANING (round 6, R5-3): no id; the end then reads its line by the "newer than last" rule and
+        // still waits while it says UNFINALISED, so an unread id never switches the finish gate off.
         val idRead = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-id", START_ID_READ_CAP_MS) { service.captureDiagnostics() ?: "" }
             as? com.baba.callvault.integrations.adb.BoundedResult.Done
-        voipStartIdUnread = idRead == null
         voipStartFinishId = RecorderFinish.startedId(idRead?.value)
         // C32: the binder this recording started on is watched for its death (a relaunched recorder is another binder).
         startBinderWatch?.close()
