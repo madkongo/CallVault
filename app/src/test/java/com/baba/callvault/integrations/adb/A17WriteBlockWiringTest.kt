@@ -815,4 +815,21 @@ class A17WriteBlockWiringTest {
         assertTrue(touched, touched.contains("CallVault tried to switch it on at"))
         AdbShell.forgetFirstOwnOnWriteForTest()
     }
+
+    @Test
+    fun `a switch-on the user asked for is theirs to keep, WHEN_NEEDED never releases it`() {
+        recorderUp()
+        WirelessDebuggingReading.recordOff(context, nonUser = false)
+        assertTrue(AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(context) })
+        assertEquals(UserWdWish.WANTS_ON, WdLedger.of(context).wish)
+        assertEquals(WirelessDebuggingRelease.LEAVE_USERS_SWITCH, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
+    }
+
+    @Test
+    fun `an automatic switch-on is not the user's wish and is released as before`() {
+        recorderUp()
+        assertTrue(AdbShell.enableWirelessDebugging(context))
+        assertEquals(UserWdWish.NONE, WdLedger.of(context).wish)
+        assertEquals(WirelessDebuggingRelease.SWITCH_OFF, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
+    }
 }

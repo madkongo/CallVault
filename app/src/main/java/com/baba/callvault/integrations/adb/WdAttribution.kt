@@ -51,7 +51,23 @@ object WdAttribution {
         else -> WdActor.UNKNOWN
     }
 
-    private fun decideOff(e: WdEvent, ev: WdEvidence): WirelessDebuggingOffCause = WirelessDebuggingOffCause.of(
+    /** Android's own causes that the user in front of Settings at that moment turns into a question: the two could both be true. */
+    private val ASKED_WHEN_USER_SEEN = setOf(
+        WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, WirelessDebuggingOffCause.ANDROID_NO_WIFI, WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER,
+    )
+
+    /** The causes whose verdict must look at the user-in-front-of-Settings probe before it stands (and so are probed). */
+    val PROBED_CAUSES: Set<WirelessDebuggingOffCause> = ASKED_WHEN_USER_SEEN + WirelessDebuggingOffCause.UNKNOWN
+
+    private fun decideOff(e: WdEvent, ev: WdEvidence): WirelessDebuggingOffCause {
+        val cause = causeOf(e, ev)
+        // The pairing with another tool's on was the only third-party fact and the user was seen at Settings: nothing says which, so it is asked about.
+        if (cause == WirelessDebuggingOffCause.USER && e.followsThirdPartyOn) return WirelessDebuggingOffCause.UNKNOWN
+        // Android's explanation and the user at Settings at once: nothing says which, so it is asked about, never settled as Android's.
+        return if (cause in ASKED_WHEN_USER_SEEN && ev.userSurface == Probe.YES) WirelessDebuggingOffCause.UNKNOWN else cause
+    }
+
+    private fun causeOf(e: WdEvent, ev: WdEvidence): WirelessDebuggingOffCause = WirelessDebuggingOffCause.of(
         weJustTurnedItOff = e.weJustSetIt,
         weJustTurnedItOn = e.weJustTurnedItOn,
         wifi = e.wifi,
@@ -62,7 +78,8 @@ object WdAttribution {
         autoBlockerOff = e.autoBlockerOff,
         duringShutdown = e.duringShutdown,
         networkEvidence = ev.networkChange == Probe.YES,
-        thirdPartyEvidence = ev.thirdParty == Probe.YES || e.followsThirdPartyOn,
+        // The off that follows another tool's on counts only with the probe's word that nobody was at Settings: asked about otherwise.
+        thirdPartyEvidence = ev.thirdParty == Probe.YES || (e.followsThirdPartyOn && ev.userSurface == Probe.NO),
         userEvidence = ev.userSurface == Probe.YES,
     )
 
@@ -85,7 +102,9 @@ object WdAttribution {
      * positive evidence of the user is WANTS_OFF, and nothing is ASKING (unless the user already said something).
      */
     fun wishAfterSettle(pending: WirelessDebuggingOffCause, settled: WirelessDebuggingSettledVerdict, current: UserWdWish): UserWdWish = when {
-        settled != WirelessDebuggingSettledVerdict.USER -> current
+        // Positive evidence of the user, and then Android's explanation too: both could be true, so the user is asked, never overruled.
+        settled != WirelessDebuggingSettledVerdict.USER ->
+            if (pending == WirelessDebuggingOffCause.USER && (current == UserWdWish.NONE || current == UserWdWish.WANTS_ON)) UserWdWish.ASKING else current
         pending == WirelessDebuggingOffCause.USER -> UserWdWish.WANTS_OFF
         current == UserWdWish.NONE || current == UserWdWish.WANTS_ON -> UserWdWish.ASKING
         else -> current

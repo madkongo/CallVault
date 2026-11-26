@@ -44,6 +44,8 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
     /** Runs on the watch thread, never the main looper: it reads through the shell, commits and may wait. */
     fun handle() {
             if (!usesAdb() || wdWatch.stopped) return
+            // Any change makes the last shell answer stale: the next non-blocking read must not use it.
+            WirelessDebuggingReading.forgetResolved()
             // While a recorder is alive, compare the two reads: a build that hides the switch is learnt as early as it can be.
             runCatching { WirelessDebuggingReading.learnRedaction(applicationContext) }
             // The shell's read where the app's own is redacted (QPR3): with only the hidden read, every off looked like an
@@ -98,7 +100,12 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                 AdbShell.userOffPending.clear()
                 val weSetIt = AdbShell.didWeJustSetWirelessDebugging(enabled = true)
                 // The same on reported twice (the value written again, or seen again after a restart) is not a new change: nobody is asked who did it.
-                val repeat = !weSetIt && (previouslySeenOn == true || ledger.lastKnownValueThisBoot() == 1)
+                // The ledger's value stands in only when this process has seen nothing yet, and only while the ledger still vouches for it.
+                val repeat = !weSetIt && (previouslySeenOn == true || (previouslySeenOn == null && ledger.lastKnownValueThisBoot() == 1))
+                // A repeat that is not our own write never makes the switch ours: it may be another tool's write of the same value.
+                if (repeat && ledger.setOnOwnerIf(WdActor.OURS, WdActor.UNKNOWN)) {
+                    TransportTimeline.event(applicationContext, "Wireless debugging reported on again and it is not a write of ours; no longer treated as ours, so it is not switched off by CallVault")
+                }
                 // Who switched it on, by positive evidence only. An on that is not ours is no longer "the user's": it clears nothing
                 // (not the question, not the refusal, not the user's wish to have it off) unless the user is seen doing it.
                 val actor = if (repeat) ledger.onOwner ?: WdActor.UNKNOWN else onActor(weSetIt)
@@ -106,6 +113,11 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                     ledger.recordChange(1, actor, "switched on")
                     val wish = WdAttribution.wishAfterOn(actor, ledger.wish)
                     if (wish != ledger.wish) ledger.setWish(wish, "the user switched it on")
+                    // On again, by someone who proves nothing: there is nothing left to hold, so the question ends (never as "the user wants it on").
+                    if (actor == WdActor.UNKNOWN && ledger.endAskingBackToBefore("the switch came back on and nothing says who")) {
+                        runCatching { SilentFailureNotifier.clearWirelessDebuggingQuestion(applicationContext) }
+                        TransportTimeline.event(applicationContext, "Wireless debugging came back on by someone nothing identifies; the question about who switched it off is withdrawn")
+                    }
                     TransportTimeline.event(applicationContext, "Wireless debugging switched on by $actor; the user's wish is ${ledger.wish}")
                 }
                 postToMain { MicOpAutoHeal.onWayBackMayHaveAppeared(applicationContext, MicOpHealPolicy.Trigger.WIRELESS_DEBUGGING_ON) }
@@ -149,7 +161,9 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
             // Cheap facts first; the recorder is asked only for an off they leave unexplained (UNKNOWN).
             var evidence = WdEvidence.ABSENT
             var verdict = WdAttribution.decide(offEvent, evidence)
-            if (verdict.offCause == WirelessDebuggingOffCause.UNKNOWN) {
+            if (verdict.offCause in WdAttribution.PROBED_CAUSES) {
+                // Judging: nothing writes the switch while the probe runs, and the hold is dropped below for any verdict that does not settle.
+                AdbShell.userOffPending.start()
                 evidence = readEvidence()
                 verdict = WdAttribution.decide(offEvent, evidence)
             }
@@ -204,6 +218,7 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
                     wdWatch.postDelayed(settler, WirelessDebuggingSettledVerdict.SETTLE_WINDOW_MS)
                 }
             }
+            if (offCause != WirelessDebuggingOffCause.USER && offCause != WirelessDebuggingOffCause.UNKNOWN) AdbShell.userOffPending.clear()
             postToMain { updateNotification(isDaemonAlive()) }
     }
 
@@ -218,7 +233,14 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
 
     /** The recorder's look at this moment; never throws, and says why when it cannot look (a word, no numbers). */
     private fun readEvidence(): WdEvidence {
-        val evidence = runCatching { RecorderWdEvidence.read(applicationContext, System.currentTimeMillis(), isScreenOffOrLocked()) }.getOrDefault(WdEvidence.ABSENT)
+        val evidence = try {
+            RecorderWdEvidence.read(applicationContext, System.currentTimeMillis(), isScreenOffOrLocked())
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt() // the caller's own cancellation still stands
+            WdEvidence.ABSENT
+        } catch (e: Exception) {
+            WdEvidence.ABSENT
+        }
         if (evidence.isAbsent) {
             TransportTimeline.event(applicationContext, "Wireless debugging change: probe unavailable (${RecorderWdEvidence.lastUnavailableReason ?: "no answer"}); held as unknown")
         }
@@ -233,7 +255,7 @@ internal class WdChangeHandler(private val host: WdChangeHost, private val settl
     }
 
     private companion object {
-        /** An off this soon after another tool's on is that tool's own. Longer than the probes' 15 s: a Shizuku start-up takes a while. */
-        const val THIRD_PARTY_PAIR_MS = 120_000L
+        /** An off this soon after another tool's on is that tool's own: the probes' own window. A slower pairing needs evidence, not time. */
+        const val THIRD_PARTY_PAIR_MS = 15_000L
     }
 }

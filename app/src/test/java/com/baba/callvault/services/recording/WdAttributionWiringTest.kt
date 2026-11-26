@@ -21,8 +21,10 @@ import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.integrations.adb.AdbSettingsFault
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.JoinToggleMarker
+import com.baba.callvault.integrations.adb.OwnAdbTraffic
 import com.baba.callvault.integrations.adb.RecorderWdEvidence
 import com.baba.callvault.integrations.adb.ShutdownWindow
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.integrations.adb.UserWdWish
 import com.baba.callvault.integrations.adb.WdActor
 import com.baba.callvault.integrations.adb.WdLedger
@@ -62,14 +64,16 @@ class WdAttributionWiringTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
     private val cr get() = app.contentResolver
     private lateinit var recorder: IRecorderService
-    private var wire: String? = "v1;adbmgr=none;tls=none;proc=none;shizuku=none;focus=pkg:com.some.launcher"
+    private var wire: String? = LAUNCHER
     private var wdDump = "0"
+    private var onProbe: () -> Unit = {}
 
     @Before
     fun setUp() {
         app.getSharedPreferences("cv_adb_write_block", android.content.Context.MODE_PRIVATE).edit().clear().commit()
         ShutdownWindow.close(app)
         RecorderWdEvidence.forgetForTest()
+        OwnAdbTraffic.forgetForTest()
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         AdbSettingsFault.set(app, true) // redacted as on QPR3: the shell's read is the truth
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
@@ -77,7 +81,7 @@ class WdAttributionWiringTest {
         recorder = mockk(relaxed = true)
         every { recorder.asBinder().isBinderAlive } returns true
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } answers { wdDump }
-        every { recorder.wdEvidence(any()) } answers { wire }
+        every { recorder.wdEvidence(any()) } answers { onProbe(); wire }
         RecorderConnection.forceClear("test setup")
         RecorderConnection.onBinderReceived(recorder)
         AdbShell.userOffPending.clear()
@@ -100,6 +104,14 @@ class WdAttributionWiringTest {
 
     private val ledger get() = WdLedger.of(app)
 
+    private companion object {
+        const val LAUNCHER = "v2;adbmgr=none;conn=none;cmd=none;proc=none;shizuku=none;focus=pkg:com.some.launcher"
+        const val SETTINGS = "v2;adbmgr=none;conn=none;cmd=none;proc=none;shizuku=none;focus=pkg:com.android.settings"
+        const val ROAM = "v2;adbmgr=net;conn=none;cmd=none;proc=none;shizuku=none;focus=pkg:com.some.launcher"
+        const val ROAM_AND_SETTINGS = "v2;adbmgr=net;conn=none;cmd=none;proc=none;shizuku=none;focus=pkg:com.android.settings"
+        const val FOREIGN_TOOL = "v2;adbmgr=none;conn=-@100;cmd=none;proc=foreign;shizuku=changed;focus=na"
+    }
+
     private fun service() = Robolectric.buildService(DaemonKeepAliveService::class.java).get()
 
     private fun handle(service: DaemonKeepAliveService) {
@@ -119,7 +131,7 @@ class WdAttributionWiringTest {
     @Test
     fun `an off nothing explains writes nothing, holds nothing and asks the user once`() {
         val s = service()
-        wire = "v1;adbmgr=none;tls=none;proc=none;shizuku=none;focus=pkg:com.some.launcher"
+        wire = LAUNCHER
         handle(s)
         assertTrue("held while it settles: nothing is written", AdbShell.userOffPending.isPending())
         settle(s)
@@ -133,7 +145,7 @@ class WdAttributionWiringTest {
     @Test
     fun `an off with the user in front of Settings is the user's and is not asked about`() {
         val s = service()
-        wire = "v1;adbmgr=none;tls=none;proc=none;shizuku=none;focus=pkg:com.android.settings"
+        wire = SETTINGS
         handle(s)
         settle(s)
         assertEquals(UserWdWish.WANTS_OFF, ledger.wish)
@@ -142,20 +154,41 @@ class WdAttributionWiringTest {
     }
 
     @Test
-    fun `a mesh roam is Android's and never the user's, the wish is untouched`() {
+    fun `a mesh roam seen in the system log is Android's, the wish is untouched, and no hold is left`() {
         val s = service()
-        wire = "v1;adbmgr=net;tls=none;proc=none;shizuku=none;focus=pkg:com.android.settings"
+        wire = ROAM
         handle(s)
-        assertFalse("no verdict is waiting", AdbShell.userOffPending.isPending())
+        assertFalse("the judging hold is dropped for a verdict that does not settle", AdbShell.userOffPending.isPending())
         assertEquals(UserWdWish.NONE, ledger.wish)
         assertEquals(WdActor.ANDROID, ledger.lastChange?.by)
         assertFalse(AppPreferences(app).wasWirelessDebuggingTurnedOffByUser())
     }
 
     @Test
+    fun `a roam with the user in front of Settings is asked about, never settled as Android's`() {
+        val s = service()
+        wire = ROAM_AND_SETTINGS
+        handle(s)
+        assertTrue("it settles like any unexplained off", AdbShell.userOffPending.isPending())
+        settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertTrue(ledger.askedForCurrent)
+    }
+
+    @Test
+    fun `nothing writes the switch while the probe runs`() {
+        val s = service()
+        var heldDuringProbe = false
+        onProbe = { heldDuringProbe = AdbShell.userOffPending.isPending() }
+        wire = LAUNCHER
+        handle(s)
+        assertTrue("the hold starts before the probe", heldDuringProbe)
+    }
+
+    @Test
     fun `an off the shutdown broadcast explains after it was seen is Android's at the settle step`() {
         val s = service()
-        wire = "v1;adbmgr=none;tls=none;proc=none;shizuku=none;focus=pkg:com.android.settings"
+        wire = LAUNCHER
         handle(s)                       // the off is seen first
         ShutdownWindow.open(app)        // then the broadcast arrives (it can come after the observer)
         settle(s)
@@ -165,15 +198,26 @@ class WdAttributionWiringTest {
     }
 
     @Test
+    fun `the user seen at Settings and then a shutdown at the settle step is asked about, not overruled`() {
+        val s = service()
+        wire = SETTINGS
+        handle(s)
+        ShutdownWindow.open(app)
+        settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertEquals(WdActor.UNKNOWN, ledger.lastChange?.by)
+    }
+
+    @Test
     fun `Shizuku's boot flip on and off is a third party's, the user's wish never moves`() {
         ledger.setWish(UserWdWish.WANTS_ON, "the user had it on")
         val s = service()
-        wire = "v1;adbmgr=none;tls=foreign;proc=foreign;shizuku=changed;focus=na"
+        wire = FOREIGN_TOOL
         switchTo(true, s)
         assertEquals(WdActor.THIRD_PARTY, ledger.onOwner)
         assertFalse("another tool's on is never ours to switch off", ledger.weOwnCurrentOn)
         ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
-        wire = "v1;adbmgr=none;tls=none;proc=none;shizuku=none;focus=na" // by now only the pairing of on and off says whose it was
+        wire = LAUNCHER // the probe says nobody was at Settings; the pairing with the tool's on does the rest
         switchTo(false, s)
         assertEquals(WdActor.THIRD_PARTY, ledger.lastChange?.by)
         assertFalse("no verdict waits", AdbShell.userOffPending.isPending())
@@ -182,11 +226,37 @@ class WdAttributionWiringTest {
     }
 
     @Test
+    fun `the off after another tool's on is probed even though pairing alone would say third party, and the user at Settings turns it into a question`() {
+        val s = service()
+        wire = FOREIGN_TOOL
+        switchTo(true, s)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(10))
+        var probed = false
+        onProbe = { probed = true }
+        wire = SETTINGS
+        switchTo(false, s)
+        assertTrue("the pairing is never the only fact", probed)
+        settle(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+    }
+
+    @Test
+    fun `an off long after another tool's on is not paired with it`() {
+        val s = service()
+        wire = FOREIGN_TOOL
+        switchTo(true, s)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(20))
+        wire = LAUNCHER
+        switchTo(false, s)
+        assertEquals("only the 15 s window pairs", WdActor.UNKNOWN, ledger.lastChange?.by)
+    }
+
+    @Test
     fun `another tool's on does not clear what the user wanted, nor a refusal`() {
         ledger.setWish(UserWdWish.WANTS_OFF, "the user switched it off")
         WirelessDebuggingRefusalLatch.shared.onRefused("net|aa", 1)
         val s = service()
-        wire = "v1;adbmgr=none;tls=foreign;proc=none;shizuku=none;focus=na"
+        wire = FOREIGN_TOOL
         switchTo(true, s)
         assertEquals(UserWdWish.WANTS_OFF, ledger.wish)
         assertTrue(AppPreferences(app).wasWirelessDebuggingTurnedOffByUser())
@@ -198,7 +268,7 @@ class WdAttributionWiringTest {
     fun `an on nobody explains is unknown, it clears nothing and is never ours`() {
         ledger.setWish(UserWdWish.WANTS_OFF, "the user switched it off")
         val s = service()
-        wire = "v1;adbmgr=none;tls=none;proc=none;shizuku=none;focus=pkg:com.some.launcher"
+        wire = LAUNCHER
         switchTo(true, s)
         assertEquals(WdActor.UNKNOWN, ledger.onOwner)
         assertEquals(UserWdWish.WANTS_OFF, ledger.wish)
@@ -206,15 +276,80 @@ class WdAttributionWiringTest {
     }
 
     @Test
+    fun `an on nobody explains ends the question, back to what the wish was, and withdraws it`() {
+        ledger.setWish(UserWdWish.ASKING, "an unknown off")
+        val s = service()
+        wire = LAUNCHER
+        switchTo(true, s)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        assertTrue(UsbDebuggingEvents.readForReport(app).orEmpty().contains("question about who switched it off is withdrawn"))
+    }
+
+    @Test
+    fun `another tool's on does not end the question`() {
+        ledger.setWish(UserWdWish.ASKING, "an unknown off")
+        val s = service()
+        wire = FOREIGN_TOOL
+        switchTo(true, s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+    }
+
+    @Test
     fun `the user's own on is the user's wish and ends a question and a refusal`() {
         ledger.setWish(UserWdWish.ASKING, "asked")
         WirelessDebuggingRefusalLatch.shared.onRefused("net|aa", 1)
         val s = service()
-        wire = "v1;adbmgr=none;tls=none;proc=none;shizuku=none;focus=pkg:com.android.settings"
+        wire = SETTINGS
         switchTo(true, s)
         assertEquals(UserWdWish.WANTS_ON, ledger.wish)
         assertEquals(WdActor.USER, ledger.onOwner)
         assertFalse(WirelessDebuggingRefusalLatch.shared.isLatched)
+    }
+
+    @Test
+    fun `an on reported again after a process death, with an unseen off and on between, is not ours`() {
+        ledger.recordChange(1, WdActor.OURS, "we switched it on before the process died")
+        val s = service() // a new process: nothing seen yet
+        wire = LAUNCHER
+        switchTo(true, s)
+        assertEquals("a repeat that is not our write never yields ours", WdActor.UNKNOWN, ledger.onOwner)
+    }
+
+    @Test
+    fun `a quick toggle that reads on both times is not ours`() {
+        ledger.recordChange(1, WdActor.OURS, "ours")
+        val s = service()
+        DaemonKeepAliveService::class.java.getDeclaredField("lastSeenWirelessDebuggingOn").apply { isAccessible = true }.set(s, true)
+        wire = LAUNCHER
+        switchTo(true, s)
+        assertEquals(WdActor.UNKNOWN, ledger.onOwner)
+    }
+
+    @Test
+    fun `an unreadable change drops the ledger's value and its ownership`() {
+        ledger.recordChange(1, WdActor.OURS, "ours")
+        val s = service()
+        RecorderConnection.forceClear("nothing can read the switch now") // the fault redacts the app's read, so it is unknown
+        handle(s)
+        assertEquals(WdActor.UNKNOWN, ledger.onOwner)
+        assertNull(ledger.lastKnownValueThisBoot())
+    }
+
+    @Test
+    fun `ASK_USER with an Android settle posts nothing and leaves the wish alone`() {
+        val s = service()
+        val tracker = DaemonKeepAliveService::class.java.getDeclaredField("linkChanges").apply { isAccessible = true }.get(s) as com.baba.callvault.integrations.adb.WifiLinkChangeTracker
+        tracker.note(android.os.SystemClock.elapsedRealtime(), "network lost") // a real change right at the off, screen on: the old rule asks
+        wire = LAUNCHER
+        handle(s)
+        // Wi-Fi is gone by the settle: Android's doing, so nobody is asked.
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val cell = Shadow.newInstanceOf(NetworkCapabilities::class.java)
+        shadowOf(cell).addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+        shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, cell)
+        settle(s)
+        assertFalse("no question for an Android-settled off", ledger.askedForCurrent)
+        assertEquals(UserWdWish.NONE, ledger.wish)
     }
 
     @Test
@@ -225,9 +360,8 @@ class WdAttributionWiringTest {
         handle(s)
         settle(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)
-        assertNull(ledger.wishBeforeAsking.takeIf { it != UserWdWish.NONE })
         // The recorder comes up; the look back finds the network changed at that time.
-        wire = "v1;adbmgr=net;tls=none;proc=none;shizuku=none;focus=na"
+        wire = ROAM
         RecorderConnection.onBinderReceived(recorder)
         assertTrue(WdRetroLook.run(app))
         assertEquals("not the user's act: back to what it was", UserWdWish.NONE, ledger.wish)
@@ -235,11 +369,57 @@ class WdAttributionWiringTest {
     }
 
     @Test
-    fun `an older recorder without the call leaves the change unknown, not no`() {
-        every { recorder.wdEvidence(any()) } throws IllegalStateException("old daemon")
+    fun `the look back is dropped when the switch changed again meanwhile, and records nothing over the newer value`() {
+        RecorderConnection.forceClear("no recorder when the switch went off")
+        AdbSettingsFault.set(app, false)
         val s = service()
         handle(s)
         settle(s)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
+        ledger.recordChange(1, WdActor.USER, "the user switched it on")
+        wire = ROAM
+        RecorderConnection.onBinderReceived(recorder)
+        assertFalse(WdRetroLook.run(app))
+        assertEquals(1, ledger.lastChange?.value)
+        assertEquals(WdActor.USER, ledger.lastChange?.by)
+    }
+
+    @Test
+    fun `a second unknown off a minute later is held as asking again but is the same question inside the rate limit`() {
+        val s = service()
+        wire = LAUNCHER
+        handle(s); settle(s)
+        assertTrue(ledger.askedForCurrent)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
+        switchTo(true, s)  // the user's answer-less on... but nobody proves it: ends the asking
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(30))
+        switchTo(false, s); settle(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertTrue("held as asked: the earlier notification stands", ledger.askedForCurrent)
+    }
+
+    @Test
+    fun `an older recorder without the call, or one that answers nothing or another version, leaves the change unknown, not no`() {
+        val answers = listOf<() -> String?>(
+            { throw IllegalStateException("old daemon") }, { "" }, { null }, { "v1;adbmgr=none;focus=pkg:com.android.settings" },
+        )
+        for (answer in answers) {
+            ledger.setWish(UserWdWish.NONE, "reset")
+            every { recorder.wdEvidence(any()) } answers { answer() }
+            val s = service()
+            handle(s); settle(s)
+            assertEquals(UserWdWish.ASKING, ledger.wish)
+        }
+    }
+
+    @Test
+    fun `the reason a probe had no answer is said, older recorder or no answer`() {
+        every { recorder.wdEvidence(any()) } returns null
+        RecorderWdEvidence.read(app, System.currentTimeMillis(), false)
+        assertEquals("older recorder or no answer", RecorderWdEvidence.lastUnavailableReason)
+        every { recorder.wdEvidence(any()) } returns ""
+        RecorderWdEvidence.read(app, System.currentTimeMillis(), false)
+        assertEquals("older recorder or no answer", RecorderWdEvidence.lastUnavailableReason)
     }
 }

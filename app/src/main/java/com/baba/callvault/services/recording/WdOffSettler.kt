@@ -129,18 +129,25 @@ internal class WdOffSettler(private val host: WdChangeHost) : Runnable, WdChange
             WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(settled))
             val newWish = WdAttribution.wishAfterSettle(pendingOffCause, settled, ledger.wish)
             if (newWish != ledger.wish) ledger.setWish(newWish, "off settled: ${settled.name}")
-            if (settled != WirelessDebuggingSettledVerdict.USER) ledger.recordChange(0, WdActor.ANDROID, "off settled: ${settled.name}")
-            if (attribution == OffAttribution.ASK_USER) {
+            // Positive evidence of the user overruled by an Android explanation is nobody's verdict: it is asked about.
+            val userSeenButAndroidSettled = pendingOffCause == WirelessDebuggingOffCause.USER && settled != WirelessDebuggingSettledVerdict.USER
+            if (settled != WirelessDebuggingSettledVerdict.USER) {
+                ledger.recordChange(0, if (userSeenButAndroidSettled) WdActor.UNKNOWN else WdActor.ANDROID, "off settled: ${settled.name}")
+            }
+            // Only a settled off that may be the user's is asked about; an off Android settled posts nothing and leaves the wish alone.
+            if (attribution == OffAttribution.ASK_USER && settled == WirelessDebuggingSettledVerdict.USER) {
                 // Screen on with a real network change nearby: the user may have tapped. Asked; "turn it back on" is the user's answer.
                 // Until they answer, nothing switches it on: the wish is at least ASKING.
                 if (ledger.wish == UserWdWish.NONE || ledger.wish == UserWdWish.WANTS_ON) ledger.setWish(UserWdWish.ASKING, "a real Wi-Fi change near the off, screen on")
                 askOnce(ledger, unknownCause = false)
             }
             when {
-                newWish == UserWdWish.WANTS_OFF -> WdOffVerdictLines.settledUser(AppPreferences(applicationContext).isWirelessDebuggingEnforced(), LinkChangeAttribution.REAL_CHANGE_WINDOW_MS)
+                settled == WirelessDebuggingSettledVerdict.USER && newWish == UserWdWish.WANTS_OFF -> WdOffVerdictLines.settledUser(AppPreferences(applicationContext).isWirelessDebuggingEnforced(), LinkChangeAttribution.REAL_CHANGE_WINDOW_MS)
                     .let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
-                newWish == UserWdWish.ASKING && settled == WirelessDebuggingSettledVerdict.USER -> {
+                newWish == UserWdWish.ASKING && (settled == WirelessDebuggingSettledVerdict.USER || userSeenButAndroidSettled) -> {
                     WdOffVerdictLines.settledUnknown().let { l -> AdbShell.decision(applicationContext, l.site, l.key, l.text) }
+                    // A NEW unknown off is a new question, even if an older one is still up; the rate limit in WdAsking keeps a burst to one.
+                    if (pendingOffCause == WirelessDebuggingOffCause.UNKNOWN || userSeenButAndroidSettled) ledger.resetAsked()
                     // Nothing proves who switched it off, so nothing is written. Asked now, while the recorder may still be alive.
                     askOnce(ledger, unknownCause = true)
                 }

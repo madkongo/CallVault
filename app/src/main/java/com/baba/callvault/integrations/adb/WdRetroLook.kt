@@ -28,6 +28,11 @@ object WdRetroLook {
         // One look: whatever it finds, the held off is let go.
         ledger.holdForRetroEvidence(0L)
         if (age !in 0..WINDOW_MS || ledger.wish != UserWdWish.ASKING) return false
+        // A newer change of the switch makes the older off history: nothing is looked back at, and nothing is recorded over the newer value.
+        if (ledger.hasChangeNewerThan(at)) {
+            TransportTimeline.event(context, "Wireless debugging: the switch changed again since the unexplained off; the look back is dropped")
+            return false
+        }
         val evidence = RecorderWdEvidence.read(context, System.currentTimeMillis() - age, screenOffOrLocked = null)
         if (evidence.isAbsent) {
             TransportTimeline.event(context, "Wireless debugging: the look back at the unexplained off had no recorder answer; the question stands")
@@ -41,6 +46,8 @@ object WdRetroLook {
             TransportTimeline.event(context, "Wireless debugging: the look back found nothing that explains the off (${WdEvidence.describe(evidence)}); the question stands")
             return false
         }
+        // Checked again after the probe: a change that arrived meanwhile is newer than what was looked at.
+        if (ledger.hasChangeNewerThan(at)) return false
         ledger.recordChange(0, settledBy, "looked back: ${settledBy.name}")
         // Not the user's act, so the wish goes back to what it was before the question.
         ledger.setWish(ledger.wishBeforeAsking, "the look back explained the off")

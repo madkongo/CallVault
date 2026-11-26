@@ -1,6 +1,7 @@
 package com.baba.callvault.integrations.adb
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -37,7 +38,7 @@ class WdAttributionTest {
     @Test
     fun `a mesh roam is Android's, even with the user in front of Settings`() {
         assertEquals(WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, cause(off(), roam))
-        assertEquals(WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, cause(off(), roam.copy(userSurface = Probe.YES)))
+        assertEquals("both could be true: asked, never settled as Android's", WirelessDebuggingOffCause.UNKNOWN, cause(off(), roam.copy(userSurface = Probe.YES)))
         assertEquals(WdActor.ANDROID, WdAttribution.decide(off(), roam).actor)
     }
 
@@ -53,19 +54,27 @@ class WdAttributionTest {
     }
 
     @Test
-    fun `the off that follows another tool's on is that tool's, the Shizuku pair`() {
-        assertEquals(WirelessDebuggingOffCause.THIRD_PARTY, cause(off(pair = true), none))
-        // A person in front of Settings at that moment turns it into a question.
-        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(off(pair = true), WdEvidence(Probe.NO, Probe.NO, Probe.YES)))
+    fun `the off that follows another tool's on is that tool's only when the probe says nobody was at Settings`() {
+        assertEquals(WirelessDebuggingOffCause.THIRD_PARTY, cause(off(pair = true), WdEvidence(Probe.NO, Probe.NO, Probe.NO)))
+        assertEquals("with no probe answer the pair alone is asked about", WirelessDebuggingOffCause.UNKNOWN, cause(off(pair = true), none))
+        assertEquals("a person at Settings turns it into a question", WirelessDebuggingOffCause.UNKNOWN, cause(off(pair = true), WdEvidence(Probe.NO, Probe.NO, Probe.YES)))
+    }
+
+    @Test
+    fun `an Android cause with the user seen at Settings is asked about, for each cause the probe can check`() {
+        for (e in listOf(off(lost = true), off(wifi = WifiState.NOT_CONNECTED), off(blocker = true))) {
+            assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(e, userInSettings))
+        }
+        assertTrue(WirelessDebuggingOffCause.UNKNOWN in WdAttribution.PROBED_CAUSES && WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED in WdAttribution.PROBED_CAUSES)
     }
 
     @Test
     fun `our own off, a refusal, no Wi-Fi, a lost network, Auto Blocker, a revert and an on-off pair keep their causes`() {
         assertEquals(WirelessDebuggingOffCause.OURS, cause(off(ours = true), userInSettings))
         assertEquals(WirelessDebuggingOffCause.ANDROID_REFUSED, cause(off(refused = true), userInSettings))
-        assertEquals(WirelessDebuggingOffCause.ANDROID_NO_WIFI, cause(off(wifi = WifiState.NOT_CONNECTED), userInSettings))
-        assertEquals(WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, cause(off(lost = true), userInSettings))
-        assertEquals(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, cause(off(blocker = true), userInSettings))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_NO_WIFI, cause(off(wifi = WifiState.NOT_CONNECTED), noneKnown))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED, cause(off(lost = true), noneKnown))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, cause(off(blocker = true), noneKnown))
         assertEquals(WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART, cause(off(restarted = true), none))
         assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(off(sinceOn = 1_000L), userInSettings))
         assertEquals(WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF, cause(off(lastOn = false), userInSettings))
@@ -102,9 +111,15 @@ class WdAttributionTest {
     @Test
     fun `a settled off that Android explains never moves the wish`() {
         for (settled in WirelessDebuggingSettledVerdict.values().filter { it != WirelessDebuggingSettledVerdict.USER }) {
-            for (pending in listOf(WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.UNKNOWN)) {
-                assertEquals("$settled/$pending", UserWdWish.WANTS_ON, WdAttribution.wishAfterSettle(pending, settled, UserWdWish.WANTS_ON))
-            }
+            assertEquals("$settled", UserWdWish.WANTS_ON, WdAttribution.wishAfterSettle(WirelessDebuggingOffCause.UNKNOWN, settled, UserWdWish.WANTS_ON))
+        }
+    }
+
+    @Test
+    fun `the user seen and then an Android explanation at the settle step is asked about, whatever the Android verdict`() {
+        for (settled in WirelessDebuggingSettledVerdict.values().filter { it != WirelessDebuggingSettledVerdict.USER }) {
+            assertEquals("$settled", UserWdWish.ASKING, WdAttribution.wishAfterSettle(WirelessDebuggingOffCause.USER, settled, UserWdWish.NONE))
+            assertEquals("what the user already said stays", UserWdWish.WANTS_OFF, WdAttribution.wishAfterSettle(WirelessDebuggingOffCause.USER, settled, UserWdWish.WANTS_OFF))
         }
     }
 

@@ -666,7 +666,8 @@ object AdbShell {
         val ours = AppPreferences(context).wasWirelessDebuggingEnabledByUs()
         // It reads on right now, so a saved "the user turned it off" is stale; left set, the enable below
         // is refused and the cycle ends with adbd stopped (C99).
-        if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), WirelessDebuggingReading.state(context) == WdState.ON)) {
+        // Cleared only when the switch reads on AND the user is the one who switched that on: another tool's or an unknown on never moves the wish (BabApps #434).
+        if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), WirelessDebuggingReading.state(context) == WdState.ON && WdLedger.of(context).onOwner == WdActor.USER)) {
             AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
             AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
         }
@@ -1419,7 +1420,10 @@ object AdbShell {
         if (alreadyOn) unmarkOwnWirelessDebuggingWrite(1)
         val enabled = approvedViaRecorder || write?.written == true || alreadyOn
         decision(context, "enable", "$verdict|${gate.inputs}|$enabled|$alreadyOn", "$decisionText; write ok=$enabled${if (alreadyOn) " (already on, nothing written)" else ""}${if (borrowing) " (borrowed for the loopback listener)" else ""}")
-        if (enabled && userRequest.get() == true) WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
+        if (enabled && userRequest.get() == true) {
+            WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
+            WdLedger.of(context).setWish(UserWdWish.WANTS_ON, "the user asked for it on") // theirs to keep on: WHEN_NEEDED never releases it
+        }
         if (enabled && !alreadyOn) recordOurEnable(context, prefs, borrowing) else if (!enabled) lastEnableGate = "WRITE (the write or the recorder's approval failed)"
         return enabled
     }
