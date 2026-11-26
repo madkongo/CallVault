@@ -43,6 +43,8 @@ object ModeChangeWdRelease {
 
     /** Called by the mode change itself, after the new mode is saved. */
     fun onEnteredShizukuMode(context: Context) = synchronized(lock) {
+        // Another tool holds the switch from here: the ledger's last change goes stale, and ownership must be proved again when built-in mode returns.
+        WdLedger.of(context).markLeftBuiltIn()
         val state = WirelessDebuggingReading.state(context)
         if (state == WdState.OFF) return@synchronized say(context, "already off: nothing to release")
         if (state != WdState.ON) return@synchronized say(context, "kept on: its state cannot be read reliably ($state)")

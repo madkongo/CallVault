@@ -988,6 +988,15 @@ class DaemonKeepAliveService : Service() {
         // The first look after a boot (BabApps #408): needs no recorder where the app's own read can be trusted.
         runCatching { ShutdownWdHook.firstLookAfterBoot(applicationContext, first) }
             .onFailure { AppLogger.w(TAG, "Could not take the first look after the boot: ${it.message}") }
+        // Back from another mode (Shizuku): an on we owned is only ours while it still reads the same; otherwise it is never released (BabApps #434).
+        runCatching {
+            val read = when (first) { WdState.ON -> 1; WdState.OFF -> 0; WdState.UNKNOWN, WdState.NO_INFO -> null }
+            if (com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).onBuiltInWatchStart(read)) {
+                TransportTimeline.event(applicationContext, "Wireless debugging: it changed or cannot be read since built-in mode was last active; no longer treated as ours, so it is not switched off")
+            }
+            // A question that was never put (an old flag migrated to ASKING, or the process died first) goes up now.
+            com.baba.callvault.integrations.adb.WdAsking.askIfDue(applicationContext)
+        }.onFailure { AppLogger.w(TAG, "Could not settle the Wireless debugging ledger at the baseline: ${it.javaClass.simpleName}") }
         when (first) {
             // On: the next off will be seen as one. Off: seen, but nothing says whose it was, so no proof.
             WdState.ON -> { lastSeenWirelessDebuggingOn = true; lastWirelessDebuggingOnAtMs = SystemClock.elapsedRealtime() }
