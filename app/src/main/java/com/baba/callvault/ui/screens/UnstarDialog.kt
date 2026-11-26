@@ -61,8 +61,10 @@ fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit)
     } else {
         stringResource(R.string.unstar_body_unknown, time)
     }
-    val ageLine = parts.ageDays?.takeIf { past != null }?.let {
-        resources.getQuantityString(R.plurals.unstar_age, UnstarWording.clampQuantity(it), UnstarWording.clampQuantity(it))
+    val ageLine = parts.ageDays?.takeIf { past != null }?.let { days ->
+        // Today is its own sentence: "0 days old" reads as a glitch.
+        if (days == 0L) stringResource(R.string.unstar_age_today)
+        else resources.getQuantityString(R.plurals.unstar_age, UnstarWording.clampQuantity(days), UnstarWording.clampQuantity(days))
     }
     AlertDialog(
         onDismissRequest = onKeep,

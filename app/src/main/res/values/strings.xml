@@ -1257,20 +1257,21 @@
     <string name="settings_usb_debugging_unknown">Could not confirm the change. Check USB debugging in Developer options.</string>
     <string name="unstar_title">Unstar this recording?</string>
     <string name="unstar_body_unknown">CallVault could not check whether auto clean-up would delete this recording. If it would, it will be deleted at the next daily clean-up (about %1$s). Starred recordings are never deleted.</string>
-    <string name="unstar_body_ask">Auto clean-up is on. This call matches your clean-up settings (%1$s), so once it is unstarred a clean-up within the next week (the next one about %2$s) can delete it %3$s. Starred recordings are never deleted.</string>
+    <string name="unstar_body_ask">Auto clean-up is on. This call reaches your clean-up settings (%1$s) within the next week (the next clean-up is about %2$s), so once it is unstarred it can be deleted %3$s. Starred recordings are never deleted.</string>
     <plurals name="unstar_age">
         <item quantity="one">This call is %1$d day old.</item>
         <item quantity="other">This call is %1$d days old.</item>
     </plurals>
     <plurals name="unstar_past_device">
-        <item quantity="one">phone period: %1$d day</item>
-        <item quantity="other">phone period: %1$d days</item>
+        <item quantity="one">the %1$d-day phone period</item>
+        <item quantity="other">the %1$d-day phone period</item>
     </plurals>
     <plurals name="unstar_past_drive">
-        <item quantity="one">Drive period: %1$d day</item>
-        <item quantity="other">Drive period: %1$d days</item>
+        <item quantity="one">the %1$d-day Drive period</item>
+        <item quantity="other">the %1$d-day Drive period</item>
     </plurals>
     <string name="unstar_past_cap">near or over the size limit</string>
+    <string name="unstar_age_today">This call is from today.</string>
     <string name="unstar_only_copy">This may be its only copy.</string>
     <string name="unstar_join_two">%1$s and %2$s</string>
     <string name="unstar_join_three">%1$s, %2$s and %3$s</string>

@@ -1062,7 +1062,7 @@
     <string name="settings_usb_debugging_unknown">পরিবর্তন নিশ্চিত করা যায়নি। ডেভেলপার অপশনে USB ডিবাগিং দেখে নিন।</string>
     <string name="unstar_title">এই রেকর্ডিং থেকে তারা সরাবেন?</string>
     <string name="unstar_body_unknown">স্বয়ংক্রিয় ক্লিন-আপ এই রেকর্ডিং মুছবে কি না, CallVault তা যাচাই করতে পারেনি। মুছলে পরবর্তী দৈনিক ক্লিন-আপে (প্রায় %1$s) এটি মুছে যাবে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
-    <string name="unstar_body_ask">স্বয়ংক্রিয় ক্লিন-আপ চালু আছে। এই কলটি আপনার ক্লিন-আপ সেটিংসের (%1$s) সাথে মেলে, তাই তারা সরালে আগামী এক সপ্তাহের মধ্যে কোনো ক্লিন-আপ (পরেরটি প্রায় %2$s) এটি %3$s মুছে দিতে পারে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
+    <string name="unstar_body_ask">স্বয়ংক্রিয় ক্লিন-আপ চালু আছে। আগামী এক সপ্তাহের মধ্যে এই কলটি আপনার ক্লিন-আপ সেটিংসে (%1$s) পৌঁছাবে (পরবর্তী ক্লিন-আপ প্রায় %2$s), তাই তারা সরালে এটি %3$s মুছে ফেলা যেতে পারে। তারকাচিহ্নিত রেকর্ডিং কখনও মোছা হয় না।</string>
     <plurals name="unstar_age">
         <item quantity="one">এই কলের বয়স: %1$d দিন।</item>
         <item quantity="other">এই কলের বয়স: %1$d দিন।</item>
@@ -1076,6 +1076,7 @@
         <item quantity="other">Drive-এ সংরক্ষণ: %1$d দিন</item>
     </plurals>
     <string name="unstar_past_cap">আকারের সীমার কাছাকাছি বা ছাড়িয়ে</string>
+    <string name="unstar_age_today">এই কলটি আজকের।</string>
     <string name="unstar_only_copy">এটিই এর একমাত্র কপি হতে পারে।</string>
     <string name="unstar_join_two">%1$s এবং %2$s</string>
     <string name="unstar_join_three">%1$s, %2$s এবং %3$s</string>

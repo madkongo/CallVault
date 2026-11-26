@@ -1136,7 +1136,7 @@
     <string name="settings_usb_debugging_unknown">تغییر تأیید نشد. اشکال‌زدایی USB را در گزینه‌های توسعه‌دهنده بررسی کنید.</string>
     <string name="unstar_title">ستاره این ضبط برداشته شود؟</string>
     <string name="unstar_body_unknown">CallVault نتوانست بررسی کند که پاک‌سازی خودکار این ضبط را حذف می‌کند یا نه. اگر حذف کند، در پاک‌سازی روزانهٔ بعدی (حدود %1$s) حذف می‌شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
-    <string name="unstar_body_ask">پاک‌سازی خودکار روشن است. این تماس با تنظیمات پاک‌سازی شما (%1$s) مطابقت دارد، پس پس از برداشتن ستاره، یک پاک‌سازی در هفتهٔ آینده (نزدیک‌ترین حدود %2$s) می‌تواند آن را %3$s حذف کند. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
+    <string name="unstar_body_ask">پاک‌سازی خودکار روشن است. این تماس در هفتهٔ آینده به تنظیمات پاک‌سازی شما (%1$s) می‌رسد (پاک‌سازی بعدی حدود %2$s)، پس پس از برداشتن ستاره ممکن است %3$s حذف شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
     <plurals name="unstar_age">
         <item quantity="one">سن این تماس: %1$d روز.</item>
         <item quantity="other">سن این تماس: %1$d روز.</item>
@@ -1150,6 +1150,7 @@
         <item quantity="other">مدت نگهداری در Drive: %1$d روز</item>
     </plurals>
     <string name="unstar_past_cap">نزدیک یا بیش از سقف حجم</string>
+    <string name="unstar_age_today">این تماس مربوط به امروز است.</string>
     <string name="unstar_only_copy">ممکن است این تنها نسخهٔ آن باشد.</string>
     <string name="unstar_join_two">%1$s و %2$s</string>
     <string name="unstar_join_three">%1$s، %2$s و %3$s</string>

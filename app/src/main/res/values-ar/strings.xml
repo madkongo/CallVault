@@ -1085,11 +1085,11 @@
     <string name="settings_usb_debugging_unknown">تعذّر تأكيد التغيير. تحقّق من تصحيح USB في خيارات المطور.</string>
     <string name="unstar_title">إلغاء تمييز هذا التسجيل بنجمة؟</string>
     <string name="unstar_body_unknown">تعذّر على CallVault التحقق مما إذا كان التنظيف التلقائي سيحذف هذا التسجيل. إذا كان سيحذفه، فسيُحذف عند التنظيف اليومي التالي (نحو %1$s). التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
-    <string name="unstar_body_ask">التنظيف التلقائي مفعّل. تطابق هذه المكالمة إعدادات التنظيف لديك (%1$s)، لذا بعد إزالة النجمة يمكن لأي عملية تنظيف خلال الأسبوع القادم (أقربها نحو %2$s) أن تحذفها %3$s. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
+    <string name="unstar_body_ask">التنظيف التلقائي مفعّل. تبلغ هذه المكالمة إعدادات التنظيف لديك (%1$s) خلال الأسبوع القادم (أقرب تنظيف نحو %2$s)، لذا بعد إزالة النجمة يمكن حذفها %3$s. التسجيلات المميزة بنجمة لا تُحذف أبدًا.</string>
     <plurals name="unstar_age">
         <item quantity="zero">عمر هذه المكالمة: %1$d يوم.</item>
         <item quantity="one">عمر هذه المكالمة: %1$d يوم.</item>
-        <item quantity="two">عمر هذه المكالمة: %1$d يومان.</item>
+        <item quantity="two">عمر هذه المكالمة: يومان.</item>
         <item quantity="few">عمر هذه المكالمة: %1$d أيام.</item>
         <item quantity="many">عمر هذه المكالمة: %1$d يومًا.</item>
         <item quantity="other">عمر هذه المكالمة: %1$d يوم.</item>
@@ -1097,7 +1097,7 @@
     <plurals name="unstar_past_device">
         <item quantity="zero">مدة الاحتفاظ على الهاتف: %1$d يوم</item>
         <item quantity="one">مدة الاحتفاظ على الهاتف: %1$d يوم</item>
-        <item quantity="two">مدة الاحتفاظ على الهاتف: %1$d يومان</item>
+        <item quantity="two">مدة الاحتفاظ على الهاتف: يومان</item>
         <item quantity="few">مدة الاحتفاظ على الهاتف: %1$d أيام</item>
         <item quantity="many">مدة الاحتفاظ على الهاتف: %1$d يومًا</item>
         <item quantity="other">مدة الاحتفاظ على الهاتف: %1$d يوم</item>
@@ -1105,12 +1105,13 @@
     <plurals name="unstar_past_drive">
         <item quantity="zero">مدة الاحتفاظ في Drive: %1$d يوم</item>
         <item quantity="one">مدة الاحتفاظ في Drive: %1$d يوم</item>
-        <item quantity="two">مدة الاحتفاظ في Drive: %1$d يومان</item>
+        <item quantity="two">مدة الاحتفاظ في Drive: يومان</item>
         <item quantity="few">مدة الاحتفاظ في Drive: %1$d أيام</item>
         <item quantity="many">مدة الاحتفاظ في Drive: %1$d يومًا</item>
         <item quantity="other">مدة الاحتفاظ في Drive: %1$d يوم</item>
     </plurals>
     <string name="unstar_past_cap">قريب من حد الحجم أو فوقه</string>
+    <string name="unstar_age_today">هذه المكالمة من اليوم.</string>
     <string name="unstar_only_copy">قد تكون هذه هي النسخة الوحيدة.</string>
     <string name="unstar_join_two">%1$s و%2$s</string>
     <string name="unstar_join_three">%1$s و%2$s و%3$s</string>

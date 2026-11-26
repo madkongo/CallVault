@@ -1049,7 +1049,7 @@
     <string name="settings_usb_debugging_unknown">Nie udało się potwierdzić zmiany. Sprawdź debugowanie USB w opcjach programisty.</string>
     <string name="unstar_title">Usunąć gwiazdkę z tego nagrania?</string>
     <string name="unstar_body_unknown">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby to nagranie. Jeśli tak, zostanie usunięte przy następnym codziennym czyszczeniu (około %1$s). Nagrania z gwiazdką nigdy nie są usuwane.</string>
-    <string name="unstar_body_ask">Automatyczne czyszczenie jest włączone. To połączenie spełnia ustawienia czyszczenia (%1$s), więc po usunięciu gwiazdki czyszczenie w ciągu najbliższego tygodnia (najbliższe około %2$s) może je usunąć %3$s. Nagrania z gwiazdką nigdy nie są usuwane.</string>
+    <string name="unstar_body_ask">Automatyczne czyszczenie jest włączone. To połączenie osiągnie ustawienia czyszczenia (%1$s) w ciągu najbliższego tygodnia (następne czyszczenie około %2$s), więc po usunięciu gwiazdki może zostać usunięte %3$s. Nagrania z gwiazdką nigdy nie są usuwane.</string>
     <plurals name="unstar_age">
         <item quantity="one">Wiek tego połączenia: %1$d dzień.</item>
         <item quantity="few">Wiek tego połączenia: %1$d dni.</item>
@@ -1069,6 +1069,7 @@
         <item quantity="other">przechowywanie na Drive: %1$d dnia</item>
     </plurals>
     <string name="unstar_past_cap">blisko limitu rozmiaru lub powyżej niego</string>
+    <string name="unstar_age_today">To połączenie jest z dzisiaj.</string>
     <string name="unstar_only_copy">To może być jedyna kopia.</string>
     <string name="unstar_join_two">%1$s i %2$s</string>
     <string name="unstar_join_three">%1$s, %2$s i %3$s</string>
