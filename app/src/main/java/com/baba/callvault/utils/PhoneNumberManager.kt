@@ -26,7 +26,8 @@ import java.util.Locale
 class PhoneNumberManager private constructor(context: Context) {
     /** Store the application context to avoid passing it around and to prevent memory leaks. */
     private val appContext: Context = context.applicationContext
-    private val phoneUtil: PhoneNumberUtil
+    /** The asset-loaded library; [NumberMatch] reads numbers with it (#192). */
+    internal val phoneUtil: PhoneNumberUtil
 
     /**
      * Initializes the PhoneNumberUtil instance.
@@ -118,6 +119,23 @@ class PhoneNumberManager private constructor(context: Context) {
         if (!simIso.isNullOrBlank()) return simIso.lowercase()
 
         return Locale.getDefault().country.lowercase()
+    }
+
+    /**
+     * The home country for reading a national number, with where it came from (#192, R3-5): the SIM's country first
+     * (the user's own numbering plan, even when roaming), then the network's, then the phone's language setting, which
+     * is only a guess ([HomeRegion.Source.LOCALE]). Read fresh each time: a SIM can be swapped and, after a boot, the
+     * SIM and network answers arrive late.
+     */
+    fun homeRegion(): HomeRegion {
+        val tm = runCatching { appContext.getSystemService(TelephonyManager::class.java) }.getOrNull()
+        runCatching { tm?.simCountryIso }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?.let { return HomeRegion(it.uppercase(Locale.ROOT), HomeRegion.Source.SIM) }
+        runCatching { tm?.networkCountryIso }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?.let { return HomeRegion(it.uppercase(Locale.ROOT), HomeRegion.Source.NETWORK) }
+        Locale.getDefault().country.takeIf { it.isNotBlank() }
+            ?.let { return HomeRegion(it.uppercase(Locale.ROOT), HomeRegion.Source.LOCALE) }
+        return HomeRegion(null, HomeRegion.Source.NONE)
     }
 
     /**

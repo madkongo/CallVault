@@ -12,6 +12,10 @@ import android.content.Context
 import android.net.Uri
 import android.provider.ContactsContract
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.services.call.ContactIgnoreRule
+import com.baba.callvault.utils.HomeRegion
+import com.baba.callvault.utils.NumberMatch
+import com.baba.callvault.utils.PhoneNumberManager
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
 
@@ -42,9 +46,18 @@ object VoipIgnoredCallers {
             selectedNames = if (canReadContacts) numbers.mapNotNull { nameFor(context, it) }.toSet() else emptySet(),
             isKnownNumber = { canReadContacts && nameFor(context, it) != null },
             isKnownName = { folded -> canReadContacts && allContactNames(context).any { VoipIgnoreRule.foldName(it) == folded } },
+            matcher = numberMatcher(context),
         )
         if (ignored) AppLogger.i(TAG, "The app call's caller is on the ignore list")
         return ignored
+    }
+
+    /** #192: the asset-loaded library and the home region read now; a failure leaves every answer UNSURE (not ignored). */
+    private fun numberMatcher(context: Context): ContactIgnoreRule.Matcher {
+        val manager = runCatching { PhoneNumberManager.getInstance(context) }.getOrNull()
+        val util = manager?.let { runCatching { it.phoneUtil }.getOrNull() }
+        val region = manager?.let { runCatching { it.homeRegion() }.getOrNull() } ?: HomeRegion(null, HomeRegion.Source.NONE)
+        return ContactIgnoreRule.Matcher { listed, caller -> NumberMatch.match(util, listed, caller, region) }
     }
 
     private fun nameFor(context: Context, number: String): String? = runCatching {

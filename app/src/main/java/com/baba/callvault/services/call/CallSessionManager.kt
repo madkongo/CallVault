@@ -35,6 +35,8 @@ import com.baba.callvault.services.recording.VoipTelephonyGate
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.HomeRegion
+import com.baba.callvault.utils.NumberMatch
 import com.baba.callvault.utils.PhoneNumberManager
 import com.baba.callvault.utils.PhoneNumberManager.Companion.normalisePhoneNumber
 import com.baba.callvault.utils.RedirectedCall
@@ -384,11 +386,14 @@ class CallSessionManager private constructor(context: Context) {
             // This takes the raw metadata and try to populate advanced fields about the phone number.
             val currentMetadata = session.currentMetadata ?: throw IllegalStateException("Current metadata should not be null at this point. There is a logic error in the flow.")
             val enrichedMetadata = RecordingMetadata.enrichMetadata(appContext, currentMetadata)
+            // The rules read the phone's country (a binder call), parse numbers (metadata loaded from the app's assets on
+            // first use) and may ask the contacts provider: never on the main thread (#192, checklist 8).
+            val autoRecord = withContext(Dispatchers.Default) { shouldAutoRecord(enrichedMetadata) }
 
             // Move to the Main thread (sync) to be thread-safe
             withContext(Dispatchers.Main) {
                 session.currentMetadata = enrichedMetadata
-                evaluateAndStartService()
+                evaluateAndStartService(autoRecord.takeIf { session.currentMetadata == enrichedMetadata })
             }
         }
     }
@@ -396,8 +401,13 @@ class CallSessionManager private constructor(context: Context) {
     /**
      * Evaluates user preferences and contact filtering to decide whether to start recording immediately or go to standby mode,
      * then sends the appropriate command to the recording service.
+     *
+     * @param ruled the rules' answer for the session's metadata, worked out off the main thread; null when the session's
+     *   metadata is not the one it was worked out for (a lock refused the update), and it is then worked out here. That
+     *   case is not reached in practice (the update is the session's own metadata, enriched, and a refused lock means
+     *   the start intent was already sent, which returns above); it is kept so a change there cannot skip the rules.
      */
-    private fun evaluateAndStartService() {
+    private fun evaluateAndStartService(ruled: AutoRecord?) {
         // The master On/Off switch sits above the per-type carrier setting: when the user has turned
         // recording off, do nothing at all — not even the OFFER standby notification.
         val recordingState = preferences.getRecordingState()
@@ -410,13 +420,18 @@ class CallSessionManager private constructor(context: Context) {
             return
         }
         val sessionMetadata = session.currentMetadata ?: throw IllegalStateException("Metadata should have been determined by now. There is a logic error.")
+        val autoRecord = ruled ?: shouldAutoRecord(sessionMetadata).also {
+            CallEndLog.record(appContext, "rules: worked out on the call thread (the session's details changed meanwhile)")
+        }
+        // Written once per call: only this evaluation acts (the start-intent flag above stops a second one).
+        autoRecord.lines.forEach { CallEndLog.record(appContext, it) }
 
         // IGNORE is genuinely "do nothing" — note that the OFFER branch is not: it posts a standby
         // notification with a Record button, on every call. Someone who turned phone-call recording
         // off wants silence, not a prompt each time.
         when (RecordingPolicy.forCarrierCall(
             carrierEnabled = preferences.isCarrierRecordingEnabled(),
-            autoRecord = shouldAutoRecord(sessionMetadata),
+            autoRecord = autoRecord.record,
         )) {
             RecordingPolicy.CarrierAction.IGNORE ->
                 AppLogger.i(TAG, "Phone-call recording is off — ignoring this ${sessionMetadata.direction} call entirely.")
@@ -523,56 +538,59 @@ class CallSessionManager private constructor(context: Context) {
     /**
      * Determines whether the current call session should be automatically recorded based on user preferences.
      */
-    private fun shouldAutoRecord(metadata: RecordingMetadata): Boolean {
+    private fun shouldAutoRecord(metadata: RecordingMetadata): AutoRecord {
         val rawNumber = metadata.rawPhoneNumber?.trim().orEmpty()
         val normalisedNumber = normalisePhoneNumber(rawNumber)
         val isAnonymous = normalisedNumber.isBlank()
+        val matcher = numberMatcher()
 
         when (metadata.direction) {
             RecordingDirection.INCOMING -> {
                 if (!preferences.isAutoRecordIncomingEnabled()) {
                     AppLogger.i(TAG, "Auto-record for incoming call is disabled")
-                    return false
+                    return AutoRecord(record = false)
                 }
 
                 if (isAnonymous) {
                     if (preferences.isIgnoreAnonymousIncomingEnabled()) {
                         AppLogger.i(TAG, "Auto-record is ignoring incoming call since it's anonymous.")
-                        return false
+                        return AutoRecord(record = false, ruleSkip = AutoRecord.RULE_ANONYMOUS)
                     }
                 }
 
                 if (metadata.isCrossCountry && preferences.isIgnoreCrossCountryIncomingEnabled()) {
                     AppLogger.i(TAG, "Auto-record is ignoring incoming call since it's cross-country.")
-                    return false
+                    return AutoRecord(record = false, ruleSkip = AutoRecord.RULE_CROSS_COUNTRY)
                 }
 
-                if (shouldIgnoreContact(normalisedNumber, preferences.getIgnoreContactsModeIncoming(), preferences.getIgnoredContactsIncoming(), preferences.getRecordOnlyContactsIncoming())) {
+                val contacts = ignoreContact(normalisedNumber, preferences.getIgnoreContactsModeIncoming(), preferences.getIgnoredContactsIncoming(), preferences.getRecordOnlyContactsIncoming(), matcher)
+                if (contacts.ignore) {
                     AppLogger.i(TAG, "Auto-record is ignoring incoming call based on contact filtering.")
-                    return false
+                    return AutoRecord(record = false, ruleSkip = contactRule(preferences.getIgnoreContactsModeIncoming()), lines = contacts.lines)
                 }
 
                 AppLogger.i(TAG, "Auto-record is enabled for this incoming call.")
-                return true
+                return AutoRecord(record = true, lines = contacts.lines)
             }
             RecordingDirection.OUTGOING -> {
                 if (!preferences.isAutoRecordOutgoingEnabled()) {
                     AppLogger.i(TAG, "Auto-record for outgoing call is disabled")
-                    return false
+                    return AutoRecord(record = false)
                 }
 
                 if (metadata.isCrossCountry && preferences.isIgnoreCrossCountryOutgoingEnabled()) {
                     AppLogger.i(TAG, "Auto-record is ignoring outgoing call since it's cross-country.")
-                    return false
+                    return AutoRecord(record = false, ruleSkip = AutoRecord.RULE_CROSS_COUNTRY)
                 }
 
-                if (shouldIgnoreContact(normalisedNumber, preferences.getIgnoreContactsModeOutgoing(), preferences.getIgnoredContactsOutgoing(), preferences.getRecordOnlyContactsOutgoing())) {
+                val contacts = ignoreContact(normalisedNumber, preferences.getIgnoreContactsModeOutgoing(), preferences.getIgnoredContactsOutgoing(), preferences.getRecordOnlyContactsOutgoing(), matcher)
+                if (contacts.ignore) {
                     AppLogger.i(TAG, "Auto-record is ignoring outgoing call for based on contact filtering.")
-                    return false
+                    return AutoRecord(record = false, ruleSkip = contactRule(preferences.getIgnoreContactsModeOutgoing()), lines = contacts.lines)
                 }
 
                 AppLogger.i(TAG, "Auto-record is enabled for this outgoing call.")
-                return true
+                return AutoRecord(record = true, lines = contacts.lines)
             }
         }
     }
@@ -580,18 +598,42 @@ class CallSessionManager private constructor(context: Context) {
     /**
      * Determines whether a call from/to a specific phone number should be ignored based on the user's contact filtering preferences.
      */
-    private fun shouldIgnoreContact(
+    private fun ignoreContact(
         normalisedNumber: String,
         mode: AppPreferences.IgnoreContactsMode,
         ignoredNumbers: Set<String>,
         recordOnlyNumbers: Set<String>,
-    ): Boolean = ContactIgnoreRule.shouldIgnore(
-        normalisedNumber = normalisedNumber,
-        mode = mode,
-        ignoredNumbers = ignoredNumbers,
-        isKnownContact = { isSavedContact(normalisedNumber) },
-        recordOnlyNumbers = recordOnlyNumbers,
-    )
+        matcher: RegionMatcher,
+    ): ContactIgnoreRule.Decision {
+        val decision = ContactIgnoreRule.decide(
+            normalisedNumber = normalisedNumber,
+            mode = mode,
+            ignoredNumbers = ignoredNumbers,
+            isKnownContact = { isSavedContact(normalisedNumber) },
+            recordOnlyNumbers = recordOnlyNumbers,
+            matcher = matcher.matcher,
+        )
+        // The region and where it came from go with every line about a match (R3-5): never a number.
+        return decision.copy(lines = decision.lines.map { "$it region=${matcher.region.label}" })
+    }
+
+    private fun contactRule(mode: AppPreferences.IgnoreContactsMode): String =
+        if (mode == AppPreferences.IgnoreContactsMode.ONLY_SELECTED) AutoRecord.RULE_RECORD_ONLY else AutoRecord.RULE_CONTACTS
+
+    /** The matcher and the region it reads national numbers in, for one call's rules. */
+    private class RegionMatcher(val region: HomeRegion, val matcher: ContactIgnoreRule.Matcher)
+
+    /**
+     * The number matcher for one evaluation (#192): the asset-loaded library and the home region read now, never cached
+     * across calls (a SIM can be swapped). A manager that cannot be built leaves the library null, so every answer is
+     * UNSURE (record) with its line, never the old 9-digit tail.
+     */
+    private fun numberMatcher(): RegionMatcher {
+        val manager = runCatching { PhoneNumberManager.getInstance(appContext) }.getOrNull()
+        val util = manager?.let { runCatching { it.phoneUtil }.getOrNull() }
+        val region = manager?.let { runCatching { it.homeRegion() }.getOrNull() } ?: HomeRegion(null, HomeRegion.Source.NONE)
+        return RegionMatcher(region) { listed, caller -> NumberMatch.match(util, listed, caller, region) }
+    }
 
     /**
      * Whether [normalisedNumber] belongs to a saved contact.
