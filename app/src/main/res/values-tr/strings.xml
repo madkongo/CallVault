@@ -1138,7 +1138,9 @@
     <string name="settings_usb_debugging_call">Değiştirilmedi: bir arama sürüyor. Arama bittikten sonra tekrar deneyin.</string>
     <string name="settings_usb_debugging_unknown">Değişiklik doğrulanamadı. Geliştirici seçeneklerinde USB hata ayıklamayı kontrol edin.</string>
     <string name="unstar_title">Bu kayıttaki yıldız kaldırılsın mı?</string>
-    <string name="unstar_body_delete">Saklama sürenizi veya boyut sınırınızı aştığı için otomatik temizlik bu kaydı bir sonraki günlük temizlikte (yaklaşık %1$s) silecek. Yıldızlı kayıtlar asla silinmez.</string>
+    <string name="unstar_body_last_copy">Bir sonraki günlük temizlik (yaklaşık %1$s) bu kaydı kalıcı olarak silecek, çünkü saklama sürenizi veya boyut sınırınızı aşıyor. Yıldızlı kayıtlar asla silinmez.</string>
+    <string name="unstar_body_device_copy">Bir sonraki günlük temizlik (yaklaşık %1$s) bu kaydı bu telefondan kaldıracak, çünkü telefon saklama sürenizi veya boyut sınırınızı aşıyor. Google Drive\'daki kopya kalır. Yıldızlı kayıtlar asla silinmez.</string>
+    <string name="unstar_body_drive_copy">Bir sonraki günlük temizlik (yaklaşık %1$s) bu kaydın kopyasını Google Drive\'dan kaldıracak, çünkü Drive saklama sürenizi aşıyor. Bu telefondaki kopya kalır. Yıldızlı kayıtlar asla silinmez.</string>
     <string name="unstar_body_unknown">CallVault, otomatik temizliğin bu kaydı silip silmeyeceğini denetleyemedi. Silecekse bir sonraki günlük temizlikte (yaklaşık %1$s) silinir. Yıldızlı kayıtlar asla silinmez.</string>
     <string name="unstar_keep">Yıldızı koru</string>
     <string name="unstar_confirm">Yıldızı kaldır</string>

@@ -1046,7 +1046,9 @@
     <string name="settings_usb_debugging_call">Nada foi alterado: há uma chamada em andamento. Tente de novo depois dela.</string>
     <string name="settings_usb_debugging_unknown">Não foi possível confirmar a alteração. Confira a depuração USB nas opções do desenvolvedor.</string>
     <string name="unstar_title">Remover a estrela desta gravação?</string>
-    <string name="unstar_body_delete">A limpeza automática vai apagar esta gravação na próxima limpeza diária (por volta de %1$s), porque ela passou do seu período de retenção ou do limite de tamanho. Gravações com estrela nunca são apagadas.</string>
+    <string name="unstar_body_last_copy">A próxima limpeza diária (por volta de %1$s) vai apagar esta gravação permanentemente, porque ela passou do seu período de retenção ou do limite de tamanho. Gravações com estrela nunca são apagadas.</string>
+    <string name="unstar_body_device_copy">A próxima limpeza diária (por volta de %1$s) vai remover esta gravação deste telefone, porque ela passou do período de retenção no telefone ou do limite de tamanho. A cópia no Google Drive permanece. Gravações com estrela nunca são apagadas.</string>
+    <string name="unstar_body_drive_copy">A próxima limpeza diária (por volta de %1$s) vai remover a cópia desta gravação do Google Drive, porque ela passou do período de retenção no Drive. A cópia neste telefone permanece. Gravações com estrela nunca são apagadas.</string>
     <string name="unstar_body_unknown">O CallVault não conseguiu verificar se a limpeza automática apagaria esta gravação. Se apagasse, ela seria apagada na próxima limpeza diária (por volta de %1$s). Gravações com estrela nunca são apagadas.</string>
     <string name="unstar_keep">Manter a estrela</string>
     <string name="unstar_confirm">Remover estrela</string>

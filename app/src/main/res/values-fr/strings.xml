@@ -1043,7 +1043,9 @@
     <string name="settings_usb_debugging_call">Rien n\'a changé : un appel est en cours. Réessayez après l\'appel.</string>
     <string name="settings_usb_debugging_unknown">Le changement n\'a pas pu être confirmé. Vérifiez le débogage USB dans les options pour les développeurs.</string>
     <string name="unstar_title">Retirer l’étoile de cet enregistrement ?</string>
-    <string name="unstar_body_delete">Le nettoyage automatique supprimera cet enregistrement lors du prochain nettoyage quotidien (vers %1$s), car il dépasse votre durée de conservation ou votre limite de taille. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <string name="unstar_body_last_copy">Le prochain nettoyage quotidien (vers %1$s) supprimera définitivement cet enregistrement, car il dépasse votre durée de conservation ou votre limite de taille. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <string name="unstar_body_device_copy">Le prochain nettoyage quotidien (vers %1$s) retirera cet enregistrement de ce téléphone, car il dépasse votre durée de conservation sur le téléphone ou votre limite de taille. La copie dans Google Drive est conservée. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <string name="unstar_body_drive_copy">Le prochain nettoyage quotidien (vers %1$s) retirera la copie de cet enregistrement de Google Drive, car elle dépasse votre durée de conservation sur Drive. La copie sur ce téléphone est conservée. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
     <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
     <string name="unstar_keep">Garder l’étoile</string>
     <string name="unstar_confirm">Retirer l’étoile</string>

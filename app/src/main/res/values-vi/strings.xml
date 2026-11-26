@@ -1040,7 +1040,9 @@
     <string name="settings_usb_debugging_call">Chưa thay đổi: đang có cuộc gọi. Hãy thử lại sau cuộc gọi.</string>
     <string name="settings_usb_debugging_unknown">Không xác nhận được thay đổi. Hãy kiểm tra Gỡ lỗi USB trong Tùy chọn nhà phát triển.</string>
     <string name="unstar_title">Bỏ gắn sao bản ghi này?</string>
-    <string name="unstar_body_delete">Tính năng tự dọn dẹp sẽ xóa bản ghi này trong lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s) vì nó đã quá thời gian lưu giữ hoặc vượt giới hạn dung lượng. Bản ghi gắn sao không bao giờ bị xóa.</string>
+    <string name="unstar_body_last_copy">Lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s) sẽ xóa vĩnh viễn bản ghi này vì nó đã quá thời gian lưu giữ hoặc vượt giới hạn dung lượng. Bản ghi gắn sao không bao giờ bị xóa.</string>
+    <string name="unstar_body_device_copy">Lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s) sẽ gỡ bản ghi này khỏi điện thoại vì nó đã quá thời gian lưu giữ trên điện thoại hoặc vượt giới hạn dung lượng. Bản sao trên Google Drive vẫn còn. Bản ghi gắn sao không bao giờ bị xóa.</string>
+    <string name="unstar_body_drive_copy">Lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s) sẽ gỡ bản sao của bản ghi này khỏi Google Drive vì nó đã quá thời gian lưu giữ trên Drive. Bản sao trên điện thoại này vẫn còn. Bản ghi gắn sao không bao giờ bị xóa.</string>
     <string name="unstar_body_unknown">CallVault không thể kiểm tra liệu tính năng tự dọn dẹp có xóa bản ghi này không. Nếu có, nó sẽ bị xóa trong lần dọn dẹp hằng ngày tiếp theo (khoảng %1$s). Bản ghi gắn sao không bao giờ bị xóa.</string>
     <string name="unstar_keep">Giữ gắn sao</string>
     <string name="unstar_confirm">Bỏ gắn sao</string>

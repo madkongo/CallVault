@@ -1042,7 +1042,9 @@
     <string name="settings_usb_debugging_call">Nem változott: hívás van folyamatban. Próbálja újra a hívás után.</string>
     <string name="settings_usb_debugging_unknown">A változtatást nem sikerült megerősíteni. Ellenőrizze az USB-hibakeresést a fejlesztői beállításokban.</string>
     <string name="unstar_title">Eltávolítja a csillagot erről a felvételről?</string>
-    <string name="unstar_body_delete">Az automatikus tisztítás a következő napi tisztításkor (kb. %1$s) törli ezt a felvételt, mert túllépte a megőrzési időt vagy a méretkorlátot. A csillagozott felvételeket soha nem törli.</string>
+    <string name="unstar_body_last_copy">A következő napi tisztítás (kb. %1$s) véglegesen törli ezt a felvételt, mert túllépte a megőrzési időt vagy a méretkorlátot. A csillagozott felvételeket soha nem törli.</string>
+    <string name="unstar_body_device_copy">A következő napi tisztítás (kb. %1$s) eltávolítja ezt a felvételt erről a telefonról, mert túllépte a telefonon beállított megőrzési időt vagy a méretkorlátot. A Google Drive-ban lévő másolat megmarad. A csillagozott felvételeket soha nem törli.</string>
+    <string name="unstar_body_drive_copy">A következő napi tisztítás (kb. %1$s) eltávolítja a felvétel másolatát a Google Drive-ból, mert túllépte a Drive megőrzési idejét. A telefonon lévő másolat megmarad. A csillagozott felvételeket soha nem törli.</string>
     <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott felvételeket soha nem törli.</string>
     <string name="unstar_keep">Csillag megtartása</string>
     <string name="unstar_confirm">Csillag eltávolítása</string>
