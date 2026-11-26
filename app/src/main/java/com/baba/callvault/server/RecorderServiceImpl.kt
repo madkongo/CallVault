@@ -320,6 +320,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             .onFailure { AppLogger.d(TAG, "voipCallAppUidSkipping failed: ${it.message}") }
             .getOrDefault(VoipAppIdentity.UID_UNKNOWN)
 
+    override fun voipCallCandidates(excludedUids: IntArray?, readTelecom: Boolean): String =
+        VoipCallCandidatesReads.answer(excludedUids?.toSet().orEmpty(), readTelecom, android.os.Process.myUid())
+
     override fun voipCallerName(packageName: String?): String? =
         runCatching { packageName?.let { VoipCallerName.resolve(it) } }
             .onFailure { AppLogger.d(TAG, "voipCallerName failed: ${it.message}") }

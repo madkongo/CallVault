@@ -42,4 +42,23 @@ class DebugFaultsTest {
         assertTrue(src.contains("BuildConfig.DEBUG"))
         assertTrue(src.contains("debug.cv.fault"))
     }
+
+    @Test
+    fun `the G03-A identity hooks are read, the capture extra with its text value`() {
+        val s = DebugFaults.parse("voip_mode_owner=10395,voip_capture_none,voip_capture_unread,voip_capture_extra=10800:MIC", debug = true)
+        assertEquals(10395L, s.ms(Fault.VOIP_MODE_OWNER))
+        assertTrue(s.has(Fault.VOIP_CAPTURE_NONE))
+        assertTrue(s.has(Fault.VOIP_CAPTURE_UNREAD))
+        assertEquals("10800:MIC", s.text(Fault.VOIP_CAPTURE_EXTRA))
+        val faults = DebugFaults.candidateFaults(s)
+        assertEquals(10395, faults.modeOwner)
+        assertTrue(faults.captureNone && faults.captureUnread)
+        assertEquals(VoipCallCandidates.RawCap(10800, VoipCallCandidates.SOURCE_MIC, null), faults.captureExtra)
+    }
+
+    @Test
+    fun `no hook set gives no candidate fault, and a garbled extra is ignored`() {
+        assertEquals(VoipCallCandidates.NO_FAULTS, DebugFaults.candidateFaults(DebugFaults.NONE))
+        assertEquals(null, DebugFaults.candidateFaults(DebugFaults.parse("voip_capture_extra=garbage", debug = true)).captureExtra)
+    }
 }
