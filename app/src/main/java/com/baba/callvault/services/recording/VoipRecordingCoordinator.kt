@@ -109,6 +109,9 @@ object VoipRecordingCoordinator {
     /** The most the verdict waits for the end-of-call mic read (started at the stop, so it is normally long done). */
     private const val MIC_JOIN_MS = 8_000L
 
+    /** The start's read of its own finish id (round 5). */
+    private const val START_ID_READ_CAP_MS = 2_000L
+
     /** One finish-line read during the gate's wait (round 2): TIMEOUT MEANING "no answer this poll". */
     private const val FINISH_READ_CAP_MS = 2_000L
 
@@ -172,6 +175,9 @@ object VoipRecordingCoordinator {
 
     /** The finish id the recorder gave this app call's capture at its start; null when it could not be read (an older recorder). */
     @Volatile private var voipStartFinishId: Long? = null
+
+    /** The start's id read did not answer (round 5): this call's end line cannot be told apart, so it is UNKNOWN. */
+    @Volatile private var voipStartIdUnread = false
 
     /** True while an orphan check for a start runs off the main thread; a repeat start signal waits for it. */
     @Volatile private var orphanCheckInFlight = false
@@ -418,7 +424,11 @@ object VoipRecordingCoordinator {
 
         recording = true
         // This capture's own finish id, said by the recorder when it accepted the start (B1-2): only that line is this call's end.
-        voipStartFinishId = RecorderFinish.startedId(runCatching { service.captureDiagnostics() }.getOrNull())
+        // Bounded (round 5): TIMEOUT MEANING no id, so the end reads its line as UNKNOWN rather than guessing.
+        val idRead = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-id", START_ID_READ_CAP_MS) { service.captureDiagnostics() ?: "" }
+            as? com.baba.callvault.integrations.adb.BoundedResult.Done
+        voipStartIdUnread = idRead == null
+        voipStartFinishId = RecorderFinish.startedId(idRead?.value)
         // C32: the binder this recording started on is watched for its death (a relaunched recorder is another binder).
         startBinderWatch?.close()
         startBinderWatch = runCatching {
@@ -1258,7 +1268,9 @@ object VoipRecordingCoordinator {
         )
         // BabApps #432 round 2 (B1-1): the capture thread finishes the file after the stop returns. Nothing is published, moved,
         // deleted or ended until the recorder's finish line for this capture is final, or the 7 s bound has passed.
-        val finish = RecorderFinish.atRelease(diagnostics, expectedId = voipStartFinishId, memo = RecorderFinish.sharedMemo, binder = recorder?.asBinder())
+        val finish = if (voipStartIdUnread) RecorderFinish.AtRelease(FinishState.UNKNOWN, waitLate = false, id = null)
+        else RecorderFinish.atRelease(diagnostics, expectedId = voipStartFinishId, memo = RecorderFinish.sharedMemo, binder = recorder?.asBinder())
+        voipStartIdUnread = false
         voipStartFinishId = null
         val staging = saf?.stagingFile
         if (finish.waitLate && finish.id != null && recorder != null && staging != null) {
