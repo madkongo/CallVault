@@ -1041,4 +1041,9 @@
     <string name="notif_autoblocker_action">Auto Blocker öffnen</string>
     <string name="settings_usb_debugging_call">Nicht geändert: Ein Anruf läuft. Versuchen Sie es danach erneut.</string>
     <string name="settings_usb_debugging_unknown">Die Änderung konnte nicht bestätigt werden. Prüfen Sie das USB-Debugging in den Entwickleroptionen.</string>
+    <string name="unstar_title">Stern dieser Aufnahme entfernen?</string>
+    <string name="unstar_body_delete">Die automatische Bereinigung löscht diese Aufnahme bei der nächsten täglichen Bereinigung (etwa %1$s), weil sie über Ihrer Aufbewahrungsdauer oder Ihrem Größenlimit liegt. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <string name="unstar_keep">Stern behalten</string>
+    <string name="unstar_confirm">Stern entfernen</string>
 </resources>

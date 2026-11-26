@@ -1042,4 +1042,9 @@
     <string name="notif_autoblocker_action">Apri Auto Blocker</string>
     <string name="settings_usb_debugging_call">Non modificato: è in corso una chiamata. Riprova dopo la chiamata.</string>
     <string name="settings_usb_debugging_unknown">Non è stato possibile confermare la modifica. Controlla il debug USB nelle opzioni sviluppatore.</string>
+    <string name="unstar_title">Togliere la stella a questa registrazione?</string>
+    <string name="unstar_body_delete">La pulizia automatica eliminerà questa registrazione alla prossima pulizia giornaliera (verso le %1$s), perché supera il periodo di conservazione o il limite di dimensione. Le registrazioni con la stella non vengono mai eliminate.</string>
+    <string name="unstar_body_unknown">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe questa registrazione. In tal caso verrebbe eliminata alla prossima pulizia giornaliera (verso le %1$s). Le registrazioni con la stella non vengono mai eliminate.</string>
+    <string name="unstar_keep">Mantieni la stella</string>
+    <string name="unstar_confirm">Togli la stella</string>
 </resources>

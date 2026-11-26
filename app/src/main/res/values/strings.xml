@@ -1255,4 +1255,9 @@
     <string name="notif_autoblocker_action">Open Auto Blocker</string>
     <string name="settings_usb_debugging_call">Not changed: a call is in progress. Try again after it.</string>
     <string name="settings_usb_debugging_unknown">Could not confirm the change. Check USB debugging in Developer options.</string>
+    <string name="unstar_title">Unstar this recording?</string>
+    <string name="unstar_body_delete">Auto clean-up will delete this recording at the next daily clean-up (about %1$s), because it is past your retention period or over your size limit. Starred recordings are never deleted.</string>
+    <string name="unstar_body_unknown">CallVault could not check whether auto clean-up would delete this recording. If it would, it will be deleted at the next daily clean-up (about %1$s). Starred recordings are never deleted.</string>
+    <string name="unstar_keep">Keep starred</string>
+    <string name="unstar_confirm">Unstar</string>
 </resources>

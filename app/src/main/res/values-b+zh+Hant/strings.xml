@@ -1028,4 +1028,9 @@
     <string name="notif_autoblocker_action">開啟 Auto Blocker</string>
     <string name="settings_usb_debugging_call">未變更：通話進行中。請於通話結束後再試。</string>
     <string name="settings_usb_debugging_unknown">無法確認變更。請在開發人員選項中檢查 USB 偵錯。</string>
+    <string name="unstar_title">要取消這則錄音的星號嗎？</string>
+    <string name="unstar_body_delete">因為這則錄音已超過保留期限或容量上限，自動清理會在下一次每日清理（約 %1$s）時刪除它。加星號的錄音絕不會被刪除。</string>
+    <string name="unstar_body_unknown">CallVault 無法確認自動清理是否會刪除這則錄音。若會，它將在下一次每日清理（約 %1$s）時被刪除。加星號的錄音絕不會被刪除。</string>
+    <string name="unstar_keep">保留星號</string>
+    <string name="unstar_confirm">取消星號</string>
 </resources>

@@ -1042,4 +1042,9 @@
     <string name="notif_autoblocker_action">Abrir Auto Blocker</string>
     <string name="settings_usb_debugging_call">Sin cambios: hay una llamada en curso. Inténtelo de nuevo cuando termine.</string>
     <string name="settings_usb_debugging_unknown">No se pudo confirmar el cambio. Compruebe la depuración USB en las opciones de desarrollador.</string>
+    <string name="unstar_title">¿Quitar la estrella de esta grabación?</string>
+    <string name="unstar_body_delete">La limpieza automática borrará esta grabación en la próxima limpieza diaria (hacia las %1$s), porque supera tu periodo de conservación o tu límite de tamaño. Las grabaciones con estrella nunca se borran.</string>
+    <string name="unstar_body_unknown">CallVault no pudo comprobar si la limpieza automática borraría esta grabación. Si lo hiciera, se borraría en la próxima limpieza diaria (hacia las %1$s). Las grabaciones con estrella nunca se borran.</string>
+    <string name="unstar_keep">Mantener la estrella</string>
+    <string name="unstar_confirm">Quitar estrella</string>
 </resources>

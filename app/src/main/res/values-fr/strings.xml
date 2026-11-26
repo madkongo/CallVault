@@ -1042,4 +1042,9 @@
     <string name="notif_autoblocker_action">Ouvrir Auto Blocker</string>
     <string name="settings_usb_debugging_call">Rien n\'a changé : un appel est en cours. Réessayez après l\'appel.</string>
     <string name="settings_usb_debugging_unknown">Le changement n\'a pas pu être confirmé. Vérifiez le débogage USB dans les options pour les développeurs.</string>
+    <string name="unstar_title">Retirer l’étoile de cet enregistrement ?</string>
+    <string name="unstar_body_delete">Le nettoyage automatique supprimera cet enregistrement lors du prochain nettoyage quotidien (vers %1$s), car il dépasse votre durée de conservation ou votre limite de taille. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <string name="unstar_keep">Garder l’étoile</string>
+    <string name="unstar_confirm">Retirer l’étoile</string>
 </resources>

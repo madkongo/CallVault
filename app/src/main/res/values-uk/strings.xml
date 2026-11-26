@@ -1055,4 +1055,9 @@
     <string name="notif_autoblocker_action">Відкрити Auto Blocker</string>
     <string name="settings_usb_debugging_call">Не змінено: триває дзвінок. Спробуйте ще раз після дзвінка.</string>
     <string name="settings_usb_debugging_unknown">Не вдалося підтвердити зміну. Перевірте налагодження через USB у параметрах розробника.</string>
+    <string name="unstar_title">Зняти зірочку з цього запису?</string>
+    <string name="unstar_body_delete">Автоочищення видалить цей запис під час найближчого щоденного очищення (близько %1$s), бо він старший за термін зберігання або перевищує ліміт розміру. Записи із зірочкою ніколи не видаляються.</string>
+    <string name="unstar_body_unknown">CallVault не зміг перевірити, чи видалить автоочищення цей запис. Якщо видалить, це станеться під час найближчого щоденного очищення (близько %1$s). Записи із зірочкою ніколи не видаляються.</string>
+    <string name="unstar_keep">Залишити зірочку</string>
+    <string name="unstar_confirm">Зняти зірочку</string>
 </resources>

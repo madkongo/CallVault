@@ -1195,4 +1195,9 @@
     <string name="notif_autoblocker_action">Άνοιγμα του Auto Blocker</string>
     <string name="settings_usb_debugging_call">Δεν άλλαξε: υπάρχει κλήση σε εξέλιξη. Δοκιμάστε ξανά μετά την κλήση.</string>
     <string name="settings_usb_debugging_unknown">Δεν ήταν δυνατή η επιβεβαίωση της αλλαγής. Ελέγξτε την αποσφαλμάτωση USB στις επιλογές προγραμματιστή.</string>
+    <string name="unstar_title">Αφαίρεση αστεριού από αυτή την εγγραφή;</string>
+    <string name="unstar_body_delete">Ο αυτόματος καθαρισμός θα διαγράψει αυτή την εγγραφή στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s), επειδή ξεπερνά την περίοδο διατήρησης ή το όριο μεγέθους. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <string name="unstar_body_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε αυτή την εγγραφή. Αν ναι, θα διαγραφεί στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s). Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <string name="unstar_keep">Να μείνει το αστέρι</string>
+    <string name="unstar_confirm">Αφαίρεση αστεριού</string>
 </resources>

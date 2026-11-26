@@ -1041,4 +1041,9 @@
     <string name="notif_autoblocker_action">Auto Blocker megnyitása</string>
     <string name="settings_usb_debugging_call">Nem változott: hívás van folyamatban. Próbálja újra a hívás után.</string>
     <string name="settings_usb_debugging_unknown">A változtatást nem sikerült megerősíteni. Ellenőrizze az USB-hibakeresést a fejlesztői beállításokban.</string>
+    <string name="unstar_title">Eltávolítja a csillagot erről a felvételről?</string>
+    <string name="unstar_body_delete">Az automatikus tisztítás a következő napi tisztításkor (kb. %1$s) törli ezt a felvételt, mert túllépte a megőrzési időt vagy a méretkorlátot. A csillagozott felvételeket soha nem törli.</string>
+    <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott felvételeket soha nem törli.</string>
+    <string name="unstar_keep">Csillag megtartása</string>
+    <string name="unstar_confirm">Csillag eltávolítása</string>
 </resources>

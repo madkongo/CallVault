@@ -1039,4 +1039,9 @@
     <string name="notif_autoblocker_action">打开 Auto Blocker</string>
     <string name="settings_usb_debugging_call">未更改：通话进行中。请在通话结束后再试。</string>
     <string name="settings_usb_debugging_unknown">无法确认更改。请在开发者选项中检查 USB 调试。</string>
+    <string name="unstar_title">要取消这条录音的星标吗？</string>
+    <string name="unstar_body_delete">因为这条录音已超过保留期限或大小上限，自动清理会在下一次每日清理（约 %1$s）时删除它。加星标的录音绝不会被删除。</string>
+    <string name="unstar_body_unknown">CallVault 无法确认自动清理是否会删除这条录音。如果会，它将在下一次每日清理（约 %1$s）时被删除。加星标的录音绝不会被删除。</string>
+    <string name="unstar_keep">保留星标</string>
+    <string name="unstar_confirm">取消星标</string>
 </resources>

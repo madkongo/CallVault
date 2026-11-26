@@ -1134,4 +1134,9 @@
     <string name="notif_autoblocker_action">باز کردن Auto Blocker</string>
     <string name="settings_usb_debugging_call">تغییر نکرد: تماسی در جریان است. پس از پایان تماس دوباره تلاش کنید.</string>
     <string name="settings_usb_debugging_unknown">تغییر تأیید نشد. اشکال‌زدایی USB را در گزینه‌های توسعه‌دهنده بررسی کنید.</string>
+    <string name="unstar_title">ستاره این ضبط برداشته شود؟</string>
+    <string name="unstar_body_delete">پاک‌سازی خودکار این ضبط را در پاک‌سازی روزانهٔ بعدی (حدود %1$s) حذف می‌کند، چون از مدت نگهداری یا سقف حجم شما گذشته است. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
+    <string name="unstar_body_unknown">CallVault نتوانست بررسی کند که پاک‌سازی خودکار این ضبط را حذف می‌کند یا نه. اگر حذف کند، در پاک‌سازی روزانهٔ بعدی (حدود %1$s) حذف می‌شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
+    <string name="unstar_keep">نگه داشتن ستاره</string>
+    <string name="unstar_confirm">برداشتن ستاره</string>
 </resources>

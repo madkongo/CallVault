@@ -1047,4 +1047,9 @@
     <string name="notif_autoblocker_action">Otwórz Auto Blocker</string>
     <string name="settings_usb_debugging_call">Bez zmian: trwa rozmowa. Spróbuj ponownie po rozmowie.</string>
     <string name="settings_usb_debugging_unknown">Nie udało się potwierdzić zmiany. Sprawdź debugowanie USB w opcjach programisty.</string>
+    <string name="unstar_title">Usunąć gwiazdkę z tego nagrania?</string>
+    <string name="unstar_body_delete">Automatyczne czyszczenie usunie to nagranie przy następnym codziennym czyszczeniu (około %1$s), ponieważ przekracza okres przechowywania lub limit rozmiaru. Nagrania z gwiazdką nigdy nie są usuwane.</string>
+    <string name="unstar_body_unknown">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby to nagranie. Jeśli tak, zostanie usunięte przy następnym codziennym czyszczeniu (około %1$s). Nagrania z gwiazdką nigdy nie są usuwane.</string>
+    <string name="unstar_keep">Zostaw gwiazdkę</string>
+    <string name="unstar_confirm">Usuń gwiazdkę</string>
 </resources>

@@ -1137,4 +1137,9 @@
     <string name="notif_autoblocker_action">Auto Blocker\'ı aç</string>
     <string name="settings_usb_debugging_call">Değiştirilmedi: bir arama sürüyor. Arama bittikten sonra tekrar deneyin.</string>
     <string name="settings_usb_debugging_unknown">Değişiklik doğrulanamadı. Geliştirici seçeneklerinde USB hata ayıklamayı kontrol edin.</string>
+    <string name="unstar_title">Bu kayıttaki yıldız kaldırılsın mı?</string>
+    <string name="unstar_body_delete">Saklama sürenizi veya boyut sınırınızı aştığı için otomatik temizlik bu kaydı bir sonraki günlük temizlikte (yaklaşık %1$s) silecek. Yıldızlı kayıtlar asla silinmez.</string>
+    <string name="unstar_body_unknown">CallVault, otomatik temizliğin bu kaydı silip silmeyeceğini denetleyemedi. Silecekse bir sonraki günlük temizlikte (yaklaşık %1$s) silinir. Yıldızlı kayıtlar asla silinmez.</string>
+    <string name="unstar_keep">Yıldızı koru</string>
+    <string name="unstar_confirm">Yıldızı kaldır</string>
 </resources>
