@@ -51,7 +51,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         val runner = CutOffRepairRunner(PhoneEnv(applicationContext) { isStopped })
         val originals = OriginalRepairRunner(OriginalRepairEnv(applicationContext) { isStopped })
         try {
-            when (runBoth(runner::runOnce, originals::runOnce)) {
+            when (runBoth(runner::runOnce, originals::runOnce, FileTurns(File(File(applicationContext.filesDir, ClockChangeLog.DIR), FAIR_TURN_FILE)))) {
                 CutOffRepairRunner.Run.RETRY_CALL, CutOffRepairRunner.Run.RETRY_LATER -> Result.retry()
                 CutOffRepairRunner.Run.MORE -> { kick(applicationContext); Result.success() }
                 CutOffRepairRunner.Run.DONE -> Result.success()
@@ -121,10 +121,31 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
     }
 
     companion object {
-        /** One repair per run, across both queues (design §4a): a pending waiting raw first, then the oldest pending 2.5.1 original. */
-        internal suspend fun runBoth(waiting: suspend () -> CutOffRepairRunner.Run, originals: suspend () -> CutOffRepairRunner.Run): CutOffRepairRunner.Run {
+        /** How many runs in a row the waiting queue took before the originals get a turn (Kotlin review LOW 1). */
+        const val FAIR_TURN_AFTER = 3
+        private const val FAIR_TURN_FILE = "fair_turns"
+
+
+        /**
+         * One repair per run, across both queues (design §4a). A pending waiting raw (a fresh cut-off call) goes first, then the oldest
+         * pending 2.5.1 original. After [FAIR_TURN_AFTER] runs in a row that the waiting queue took without emptying (a raw stuck on no
+         * space or an unsettled publish, or a long stream of fresh calls), the next run serves the originals first, so a stuck raw never
+         * starves them (Kotlin review LOW 1). A call up stops both and counts nothing.
+         */
+        internal suspend fun runBoth(
+            waiting: suspend () -> CutOffRepairRunner.Run, originals: suspend () -> CutOffRepairRunner.Run, turns: RepairTurns = NoTurns,
+        ): CutOffRepairRunner.Run {
+            if (turns.get() >= FAIR_TURN_AFTER) {
+                turns.set(0)
+                val o = originals()
+                if (o != CutOffRepairRunner.Run.DONE) return o
+            }
             val first = waiting()
-            return if (first == CutOffRepairRunner.Run.DONE) originals() else first
+            return when (first) {
+                CutOffRepairRunner.Run.DONE -> { turns.set(0); originals() }
+                CutOffRepairRunner.Run.RETRY_CALL -> first
+                else -> { turns.set(turns.get() + 1); first }
+            }
         }
 
         /** The repair's notice (§5e). Never throws. */
@@ -188,4 +209,15 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             return state
         }
     }
+}
+
+/** The count of runs the waiting queue took in a row, for the originals' fair turn; durable across processes. Unreadable is 0. */
+internal interface RepairTurns { fun get(): Int; fun set(value: Int) }
+
+private object NoTurns : RepairTurns { override fun get() = 0; override fun set(value: Int) = Unit }
+
+/** App-private, the repair worker's only: an unreadable or missing file reads 0, which only delays the originals' turn. */
+private class FileTurns(private val file: java.io.File) : RepairTurns {
+    override fun get(): Int = runCatching { file.readText().trim().toInt() }.getOrDefault(0)
+    override fun set(value: Int) { runCatching { file.parentFile?.mkdirs(); file.writeText(value.toString()) } }
 }

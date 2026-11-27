@@ -38,4 +38,32 @@ class RepairWorkerBothQueuesTest {
     fun `a call up stops both`() {
         assertEquals(Run.RETRY_CALL to 0, both(Run.RETRY_CALL, Run.MORE))
     }
+
+    private class MemTurns(var n: Int = 0) : RepairTurns { override fun get() = n; override fun set(value: Int) { n = value } }
+
+    @Test
+    fun `a stuck waiting raw never starves the originals - after three waiting runs in a row the originals get the next one`() {
+        val turns = MemTurns()
+        var originalRuns = 0
+        val runs = (1..4).map { runBlocking { CutOffRepairWorker.runBoth({ Run.RETRY_LATER }, { originalRuns++; Run.MORE }, turns) } }
+        assertEquals(listOf(Run.RETRY_LATER, Run.RETRY_LATER, Run.RETRY_LATER, Run.MORE), runs)
+        assertEquals(1, originalRuns)
+        assertEquals("the count starts over after the originals' turn", 0, turns.n)
+    }
+
+    @Test
+    fun `the originals' turn with nothing pending gives the run back to the waiting queue`() {
+        val turns = MemTurns(CutOffRepairWorker.FAIR_TURN_AFTER)
+        var waitingRuns = 0
+        val r = runBlocking { CutOffRepairWorker.runBoth({ waitingRuns++; Run.MORE }, { Run.DONE }, turns) }
+        assertEquals(Run.MORE, r)
+        assertEquals(1, waitingRuns)
+    }
+
+    @Test
+    fun `a call up counts nothing`() {
+        val turns = MemTurns()
+        repeat(5) { runBlocking { CutOffRepairWorker.runBoth({ Run.RETRY_CALL }, { Run.MORE }, turns) } }
+        assertEquals(0, turns.n)
+    }
 }
