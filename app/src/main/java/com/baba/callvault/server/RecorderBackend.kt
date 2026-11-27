@@ -806,7 +806,7 @@ object RecorderBackend {
     private fun ensureShizukuRunning(context: Context, bindWaitMs: Long): ShizukuBind =
         underShizukuLock("starting the Shizuku recorder", otherwise = ShizukuBind.LockTimedOut) {
             ensureShizukuRunningLocked(context, bindWaitMs)
-        }.also { lastShizukuBind = it }
+        }.also { lastShizukuBind = it; ShizukuRecorderHealth.onBindOutcome(it) }
 
     /** The mode, re-read at the act (W3-G05 §14.4): a bring-up that waited on the lock while a switch left Shizuku binds nothing. */
     private fun stillShizuku(context: Context): Boolean = savedMode(context)?.needsShizuku == true

@@ -29,7 +29,7 @@ import com.baba.callvault.system.health.MicPrivacy
  * "Call recorder starting up…" forever — #23, #24 and #39 all reported exactly that screen. "Starting"
  * promises it will finish, so it may only be shown while finishing is still possible.
  *
- * Standalone mode only: Shizuku mode does not run this service's readiness notice.
+ * Most values are standalone mode's; the four SHIZUKU_* values are Shizuku mode's only ([ofShizuku], design W3-G07 §3.2).
  */
 enum class ReadinessNotice {
     READY,
@@ -78,7 +78,19 @@ enum class ReadinessNotice {
     MIC_OFF,
 
     /** Recovery keeps failing for a reason these switches do not explain. */
-    STUCK;
+    STUCK,
+
+    /** Shizuku mode: Shizuku is not running (or not installed), read on a worker within the last 3 min, or it just died. */
+    SHIZUKU_NOT_RUNNING,
+
+    /** Shizuku mode: Shizuku runs, but CallVault no longer has its permission. */
+    SHIZUKU_NO_PERMISSION,
+
+    /** Shizuku mode: Shizuku runs and CallVault is permitted, but the recorder service did not answer its bind. */
+    SHIZUKU_NO_BIND,
+
+    /** Shizuku mode: the recorder bound, then died again soon after, at least twice: the phone keeps stopping it. */
+    SHIZUKU_KILLED;
 
     companion object {
         fun of(
@@ -129,29 +141,68 @@ enum class ReadinessNotice {
             recoveryStuck -> STUCK
             else -> STARTING
         }
+
+        /**
+         * Shizuku mode's table (design W3-G07 §3.2), first match wins. [status] is the cached reading, null when unknown (stale or
+         * never read): unknown names no Shizuku cause. [shizukuDied] is Shizuku's binder-death event, newer than any read.
+         * KILLED outranks NO_BIND: a phone that bound and then lost it has proven it can bind.
+         */
+        fun ofShizuku(
+            ready: Boolean,
+            micOff: Boolean,
+            autoBlocked: Boolean,
+            status: com.baba.callvault.server.ShizukuStatus?,
+            counts: com.baba.callvault.server.ShizukuRecorderHealth.Counts,
+            shizukuDied: Boolean,
+            recoveryStuck: Boolean,
+        ): ReadinessNotice = when {
+            ready && micOff -> MIC_OFF
+            ready -> READY
+            // Auto Blocker ends Shizuku too (its server is an adbd child): the same named cause in every mode.
+            autoBlocked -> AUTO_BLOCKER
+            shizukuDied -> SHIZUKU_NOT_RUNNING
+            status == com.baba.callvault.server.ShizukuStatus.NOT_INSTALLED ||
+                status == com.baba.callvault.server.ShizukuStatus.NOT_RUNNING -> SHIZUKU_NOT_RUNNING
+            status == com.baba.callvault.server.ShizukuStatus.NO_PERMISSION -> SHIZUKU_NO_PERMISSION
+            status == com.baba.callvault.server.ShizukuStatus.READY && counts.deathsAfterBind >= KILLED_AFTER_DEATHS -> SHIZUKU_KILLED
+            status == com.baba.callvault.server.ShizukuStatus.READY && counts.bindTimeouts >= NO_BIND_AFTER_TIMEOUTS -> SHIZUKU_NO_BIND
+            recoveryStuck -> STUCK
+            else -> STARTING
+        }
+
+        /** Quick deaths after a bind before the phone is said to keep stopping the recorder: one can be a single kill. */
+        const val KILLED_AFTER_DEATHS = 2
+
+        /** Bind failures in a row before Shizuku is said not to start the recorder: one slow bind after a boot is normal (r2 L5). */
+        const val NO_BIND_AFTER_TIMEOUTS = 2
     }
 }
+
+/** An event newer than any cached reading, passed by the surface that saw it (design W3-G07 §3.2). */
+enum class CauseHint { SHIZUKU_DIED }
 
 /** Reads the switches and picks the strings, so the three places that post this notice cannot drift. */
 object ReadinessNoticeText {
 
-    fun current(context: Context, ready: Boolean): ReadinessNotice {
+    fun current(context: Context, ready: Boolean, hint: CauseHint? = null): ReadinessNotice {
         // In Shizuku mode the debugging switches say nothing reliable — Sui needs neither — so only the
         // mode-independent notices apply there.
         val prefs = AppPreferences(context)
         val standalone = runCatching { !prefs.getPrivilegedMode().needsShizuku }.getOrDefault(true)
-        val stuck = DaemonKeepAliveService.isRecoveryStuck
+        // The streak of the mode in use: Shizuku failures never mark built-in mode stuck, and the reverse (§3.2).
+        val stuck = DaemonKeepAliveService.isRecoveryStuck(shizukuMode = !standalone)
         // The cached reading (no I/O: this runs on the main thread); refreshed by the keep-alive tick, Home and each call start.
         val micOff = MicPrivacy.isBlocked()
         if (!standalone) {
-            return when {
-                ready && micOff -> ReadinessNotice.MIC_OFF
-                ready -> ReadinessNotice.READY
-                // Auto Blocker ends Shizuku too (its server is an adbd child): the same named cause in every mode.
-                AutoBlocker.cachedVerdict().blocking -> ReadinessNotice.AUTO_BLOCKER
-                stuck -> ReadinessNotice.STUCK
-                else -> ReadinessNotice.STARTING
-            }
+            return ReadinessNotice.ofShizuku(
+                ready = ready,
+                micOff = micOff,
+                autoBlocked = AutoBlocker.cachedVerdict().blocking,
+                status = com.baba.callvault.server.ShizukuStatusCache.fresh(android.os.SystemClock.elapsedRealtime()),
+                counts = com.baba.callvault.server.ShizukuRecorderHealth.counts(),
+                shizukuDied = hint == CauseHint.SHIZUKU_DIED,
+                recoveryStuck = stuck,
+            )
         }
         return ReadinessNotice.of(
             ready = ready,
@@ -187,6 +238,16 @@ object ReadinessNoticeText {
             text(notice)
         }
 
+    /**
+     * The words of a recorder-down alert (design W3-G07 §3.1): the notice's own text for a named cause; for no named cause
+     * (STARTING, STUCK) or an unreadable one (null), the generic sentence that is true for every cause, in every mode.
+     */
+    @StringRes
+    fun downTextNow(context: Context, notice: ReadinessNotice?): Int = when (notice) {
+        null, ReadinessNotice.STARTING, ReadinessNotice.STUCK -> R.string.notif_health_down_generic_text
+        else -> textNow(context, notice)
+    }
+
     @StringRes
     fun title(notice: ReadinessNotice): Int = when (notice) {
         ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED -> R.string.notif_readiness_ready_title
@@ -199,7 +260,11 @@ object ReadinessNoticeText {
         ReadinessNotice.WIFI_UP_ALLOW_PROMPT,
         ReadinessNotice.AUTO_BLOCKER,
         ReadinessNotice.MIC_OFF,
-        ReadinessNotice.STUCK -> R.string.notif_readiness_down_title
+        ReadinessNotice.STUCK,
+        ReadinessNotice.SHIZUKU_NOT_RUNNING,
+        ReadinessNotice.SHIZUKU_NO_PERMISSION,
+        ReadinessNotice.SHIZUKU_NO_BIND,
+        ReadinessNotice.SHIZUKU_KILLED -> R.string.notif_readiness_down_title
     }
 
     @StringRes
@@ -220,5 +285,10 @@ object ReadinessNoticeText {
         ReadinessNotice.AUTO_BLOCKER -> R.string.notif_autoblocker_text
         ReadinessNotice.MIC_OFF -> R.string.notif_readiness_mic_off_text
         ReadinessNotice.STUCK -> R.string.notif_readiness_stuck_text
+        // Texts verbatim from design W3-G07 §3.2; no maker list: the words follow what was measured on this phone.
+        ReadinessNotice.SHIZUKU_NOT_RUNNING -> R.string.notif_health_recorder_text_shizuku
+        ReadinessNotice.SHIZUKU_NO_PERMISSION -> R.string.notif_readiness_shizuku_no_permission_text
+        ReadinessNotice.SHIZUKU_NO_BIND -> R.string.notif_readiness_shizuku_no_bind_text
+        ReadinessNotice.SHIZUKU_KILLED -> R.string.notif_readiness_shizuku_killed_text
     }
 }

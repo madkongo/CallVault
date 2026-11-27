@@ -229,9 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">A CallVault bezárult egy hívás közben, de a felvétel folytatódott, és a teljes hívást elmentette ezen a néven: %1$s. A hívás vége után még %2$d másodpercig rögzített.</string>
     <string name="notif_cut_off_saved_title">Egy hívás megszakadt</string>
     <string name="notif_health_channel">Beavatkozást igénylő problémák</string>
-    <string name="notif_health_recorder_text">Addig nem lesz hívásrögzítés, amíg a telefon egyszer nem csatlakozik egy Wi-Fi hálózathoz. Bármelyik hálózat megfelel, és internet sem kell — néhány másodperc elég, utána Wi-Fi nélkül is működik tovább.</string>
     <string name="notif_health_recorder_text_shizuku">Addig nem lesz hívásrögzítés, amíg a Shizuku újra nem fut. Az újraindítás leállítja, ezért a telefon újraindulása után egyszer el kell indítani.</string>
-    <string name="notif_health_recorder_title">A CallVault most nem tud felvenni</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">A hívások nincsenek rögzítve</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

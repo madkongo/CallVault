@@ -32,13 +32,16 @@ object ReadinessRecompute {
         wifiChanges: Flow<Unit>,
         folderChanges: StateFlow<Long>? = null,
         recordingLive: StateFlow<*>? = null,
+        downAlert: StateFlow<Boolean>? = null,
     ): Flow<Unit> {
-        val sources = ArrayList<Flow<Unit>>(4)
+        val sources = ArrayList<Flow<Unit>>(5)
         sources += connected.drop(1).map { }
         sources += wifiChanges
         folderChanges?.let { sources += it.drop(1).map { } }
         // A call starting or ending: the card says "Recording in progress" meanwhile (UI-1).
         recordingLive?.let { sources += it.drop(1).map { } }
+        // The recorder-down alert going up or down (G07-B r2 M1): never Ready under it.
+        downAlert?.let { sources += it.drop(1).map { } }
         return merge(*sources.toTypedArray())
     }
 }

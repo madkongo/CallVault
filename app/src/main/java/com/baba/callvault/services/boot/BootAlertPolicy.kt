@@ -53,6 +53,9 @@ class DeferredBootAlert {
 
     fun cancel() { bootAt.set(NONE) }
 
+    /** A due alert that could not be posted (the keep-alive was stopping): owed again at once, never consumed (G07-B r2b N3). */
+    fun putBack(nowMs: Long) { bootAt.compareAndSet(NONE, nowMs - BootAlertPolicy.BOOT_GRACE_MS) }
+
     /** One keep-alive tick: true when the held-back alert is now due and should be posted (once, even if two ticks race). */
     fun dueOnTick(recorderAlive: Boolean, nowMs: Long): Boolean {
         val at = bootAt.get()

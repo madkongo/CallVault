@@ -229,9 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault se cerró durante una llamada, pero la grabación continuó y guardó la llamada completa como %1$s. Siguió grabando %2$d s después de que terminó la llamada.</string>
     <string name="notif_cut_off_saved_title">Una llamada se cortó</string>
     <string name="notif_health_channel">Problemas que requieren tu atención</string>
-    <string name="notif_health_recorder_text">No se grabarán llamadas hasta que este teléfono se conecte una vez a una red Wi-Fi. Sirve cualquier red y no necesita internet: bastan unos segundos y luego sigue funcionando incluso sin Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">No se grabarán llamadas hasta que Shizuku vuelva a estar en marcha. Un reinicio lo detiene, así que hay que iniciarlo una vez tras reiniciar el teléfono.</string>
-    <string name="notif_health_recorder_title">CallVault no puede grabar ahora</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Las llamadas no se están grabando</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

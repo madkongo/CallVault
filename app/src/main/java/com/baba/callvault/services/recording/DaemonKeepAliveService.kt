@@ -106,6 +106,7 @@ class DaemonKeepAliveService : Service() {
      * again after the notification's guarded read, crash-looping the app on every start.
      */
     private val voipDetector: VoipCallDetector? by lazy {
+        voipDetectorFactoryForTest?.let { return@lazy it(applicationContext) }
         val what = "App-call detection"
         val alwaysOn: (Throwable) -> Unit = { failure ->
             UnavailablePartLog.recordOnce(what, failure) { line -> CallEndLog.record(applicationContext, line) }
@@ -181,11 +182,13 @@ class DaemonKeepAliveService : Service() {
             }
             if (alive) {
                 downStreak = 0
+                ShizukuDownDiagnosis.onRecorderUp()
                 // A live daemon ends any failure streak, however it came back. The streak used to clear only
                 // when OUR relaunch succeeded, so a recorder brought back by something else — a re-pair from
                 // the "Pairing expired" card, or a call's own launch — left Home on "Recording is down" while
                 // it recorded fine (OP9, 2026-09-29).
                 recoveryPolicy.onAttemptSucceeded()
+                shizukuRecovery.onAttemptSucceeded()
                 refusalLatch.clear() // a live recorder ends any remembered refusal (audit #14)
             } else {
                 // Debounce: act only after DOWN_STREAK_THRESHOLD consecutive down reads, so a transient
@@ -195,12 +198,21 @@ class DaemonKeepAliveService : Service() {
                 downStreak = RewarmDecisions.downStreakAfterTick(downStreak, alive = false, firstTickAfterBoot = afterBoot)
                 if (afterBoot) AppLogger.i(TAG, "keep-alive: first tick after a boot start finds the recorder down — relaunching without waiting a second tick")
                 if (downStreak >= DOWN_STREAK_THRESHOLD) maybeRewarm()
+                // Shizuku mode: one status read and the cause line, on the worker (§3.2); coalesced, never on main.
+                if (!usesAdb()) downDiagnosisThread.handler()?.let { h -> h.removeCallbacks(shizukuDiagnosisWork); h.post(shizukuDiagnosisWork) }
             }
             // A boot alert held back for Wi-Fi (audit #13): due once the grace is over and the recorder is still down.
             runCatching {
                 if (com.baba.callvault.services.boot.DeferredBootAlert.shared.dueOnTick(alive, SystemClock.elapsedRealtime())) {
                     AppLogger.i(TAG, "keep-alive: the recorder is still down after the boot grace; posting the held-back alert")
-                    SilentFailureNotifier.warnRecorderUnavailable(applicationContext)
+                    // Off main (the cause read, a binder post and its line). The worker is gone only while this service tears down:
+                    // then the next keep-alive's R1 alert tells the user, and nothing is posted from main (G07-B r2, Kotlin L1).
+                    val held = Runnable { SilentFailureNotifier.warnRecorderDownNow(applicationContext, DownSource.BOOT_HELD) }
+                    if (!downDiagnosisThread.post(held)) {
+                        // Stopping: nothing posted from main, and the alert is put back (owed at the next tick), never consumed.
+                        com.baba.callvault.services.boot.DeferredBootAlert.shared.putBack(SystemClock.elapsedRealtime())
+                        AppLogger.w(TAG, "keep-alive: stopping; the held-back boot alert is put back for the next tick")
+                    }
                 }
             }.onFailure { AppLogger.w(TAG, "Held-back boot alert check failed: ${it.message}") }
             runCatching { downAlert.onTick(alive) }
@@ -249,6 +261,10 @@ class DaemonKeepAliveService : Service() {
      * rebuilds the notification so "Microphone access is off" appears (or goes) without waiting for something else to.
      */
     private val micPrivacyThread = WdWatchThread("cv-mic-privacy")
+
+    /** G07-B: the recorder-down diagnosis (Shizuku status read and cause line, the held-back boot alert) runs here, never on main. */
+    private val downDiagnosisThread = WdWatchThread("cv-down-diagnosis")
+    private val shizukuDiagnosisWork = Runnable { runCatching { ShizukuDownDiagnosis.refresh(applicationContext) } }
     private val micPrivacyRequested = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun requestMicPrivacyCheck() {
@@ -324,14 +340,13 @@ class DaemonKeepAliveService : Service() {
         isSwitchedOff = { AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED },
         nowMs = { SystemClock.elapsedRealtime() },
         describeCause = {
+            // The one diagnosis (§3.1): no sentence picked by mode; the mode is only logged.
             val notice = ReadinessNoticeText.current(this, ready = false)
-            val shizuku = runCatching { AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false)
-            val reasonRes = when {
-                notice == ReadinessNotice.STARTING || notice == ReadinessNotice.STUCK ->
-                    if (shizuku) R.string.notif_health_recorder_text_shizuku else R.string.notif_health_down_generic_text
-                else -> ReadinessNoticeText.textNow(this, notice)
-            }
-            RecorderDownAlertRunner.Cause(notice.name, LocalizedContext.of(this).getString(reasonRes), shizuku)
+            val reason = LocalizedContext.of(this).getString(ReadinessNoticeText.downTextNow(this, notice))
+            RecorderDownAlertRunner.Cause(
+                notice.name, reason,
+                shizukuMode = runCatching { AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false),
+            )
         },
         post = { reason -> SilentFailureNotifier.warnRecorderDown(applicationContext, reason) },
         clear = { SilentFailureNotifier.clearRecorderUnavailable(applicationContext) },
@@ -1200,7 +1215,9 @@ class DaemonKeepAliveService : Service() {
             return START_STICKY
         }
         if (intent?.action == ACTION_VOIP_RECORD_NOW) {
-            voipDetector?.startNow()
+            // The prompt outlives a killed process, so this tap may be what started the service: start detection first, or
+            // the tap meets a detector that has not looked for the call yet (sweep H2). The sync() below is idempotent.
+            voipDetector?.onRecordTap()
         }
         if (intent?.action == ACTION_CARRIER_CALL_STARTED) {
             voipDetector?.abortForCarrierCall()
@@ -1211,6 +1228,9 @@ class DaemonKeepAliveService : Service() {
         RecorderConnection.onDeath = { onDaemonDiedImmediate() }
         // And say "ready" the moment any recorder connects, whoever started it.
         RecorderConnection.onConnected = {
+            // A fresh binder: the Shizuku bind count clears and its 10-minute death window starts (§3.2).
+            com.baba.callvault.server.ShizukuRecorderHealth.onConnected(SystemClock.elapsedRealtime())
+            ShizukuDownDiagnosis.onRecorderUp()
             // Whoever brought it up, the "no connect service" run is over.
             if (ConnectServiceBackoff.shared.recordConnected()) journal("retry backoff ended: the recorder connected")
             // The phone's log around a USB-debugging-off event can only be read once the recorder is back.
@@ -1332,6 +1352,7 @@ class DaemonKeepAliveService : Service() {
             runCatching { TransportTimeline.recorderDied(applicationContext) }
                 .onFailure { AppLogger.w(TAG, "keep-alive: could not write the death line: ${it.message}") }
             downPeriodLogged.shouldWrite(down = true) // the tick must not repeat this period's line
+            if (!usesAdb()) com.baba.callvault.server.ShizukuRecorderHealth.onRecorderDied(SystemClock.elapsedRealtime())
             if (usesAdb()) {
                 TransportTimeline.event(applicationContext, "recorder died")
                 timelineSnapshot(false, "death")
@@ -1683,7 +1704,10 @@ class DaemonKeepAliveService : Service() {
     private fun rebindShizuku(force: Boolean) {
         // Shizuku not running (after a reboot, before the user starts it): asking again every 20 s only fills the log
         // and spends battery. The status notice and R1 alert already say so; resume the moment it is READY.
+        val takenAt = SystemClock.elapsedRealtime() // dated before the read (G07-B r2 L4)
         val status = runCatching { RecorderBackend.shizukuStatus(applicationContext) }.getOrNull()
+        status?.let { com.baba.callvault.server.ShizukuStatusCache.record(it, takenAt) }
+        // Not READY feeds no streak: the cached status already names the cause.
         if (status != null && status != ShizukuStatus.READY) {
             if (status != lastShizukuSkipStatus) {
                 lastShizukuSkipStatus = status
@@ -1696,6 +1720,7 @@ class DaemonKeepAliveService : Service() {
         Thread {
             AppLogger.i(TAG, "keep-alive (Shizuku): recorder down — asking Shizuku for it again (force=$force)")
             val outcome = try { launchDaemonBounded() } finally { rewarmGate.leave() }
+            if (outcome == LaunchOutcome.CONNECTED) shizukuRecovery.onAttemptSucceeded() else shizukuRecovery.onAttemptFailed()
             if (outcome == LaunchOutcome.CONNECTED) watchdogHandler.post { lastReady = true; updateNotification(true) }
         }.apply { isDaemon = true; name = "cv-keepalive-rebind" }.start()
     }
@@ -1848,6 +1873,7 @@ class DaemonKeepAliveService : Service() {
         serviceDestroyed = true
         autoBlockerThread.stop()
         micPrivacyThread.stop()
+        downDiagnosisThread.stop()
         wdWatch.stop() // quits after the stop record above has been written; nothing restarts it
         runCatching { voipDetector?.destroy() }   // G03-A: its start worker is never created again after this
         watchdogHandler.removeCallbacks(watchdog)
@@ -1874,6 +1900,9 @@ class DaemonKeepAliveService : Service() {
          * a second component tracking the same call state.
          */
         const val ACTION_VOIP_RECORD_NOW = "com.baba.callvault.VOIP_RECORD_NOW"
+
+        /** Test seam (G07-B, sweep H2): builds the app-call detector in place of the real one. Always null in the app. */
+        @Volatile internal var voipDetectorFactoryForTest: ((Context) -> VoipCallDetector)? = null
 
         /** Stops an app-call recording from its ongoing notification. */
         /** The system's protected USB-state broadcast; a change of USB mode is what stops adbd on stock Android (audit #4). */
@@ -1913,7 +1942,13 @@ class DaemonKeepAliveService : Service() {
          * Home reads this to say recording is down and why. The original outage was invisible: the app
          * showed nothing at all while recording was dead for hours.
          */
-        val isRecoveryStuck: Boolean get() = stuckRecovery.isStuck
+        fun isRecoveryStuck(shizukuMode: Boolean): Boolean = if (shizukuMode) shizukuRecovery.isStuck else stuckRecovery.isStuck
+
+        /**
+         * Shizuku mode's own failure streak (design W3-G07 §3.2), fed only by the Shizuku relaunch. Kept apart from [stuckRecovery]:
+         * sharing it carried Shizuku failures into built-in mode after a switch and made its first relaunch a rebuild.
+         */
+        val shizukuRecovery = DaemonRecoveryPolicy()
 
         /** True between onCreate and onDestroy of the live keep-alive service (a probe, for review N26 / Q53). */
         @Volatile

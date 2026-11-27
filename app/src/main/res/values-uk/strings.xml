@@ -239,9 +239,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault закрився під час дзвінка, але запис тривав і зберіг увесь дзвінок як %1$s. Запис тривав ще %2$d с після завершення дзвінка.</string>
     <string name="notif_cut_off_saved_title">Запис дзвінка перервано</string>
     <string name="notif_health_channel">Проблеми, які потребують уваги</string>
-    <string name="notif_health_recorder_text">Для відновлення запису підключіть телефон до будь-якої мережі Wi-Fi один раз. Доступ до інтернету не потрібен: достатньо кількох секунд.</string>
     <string name="notif_health_recorder_text_shizuku">Запис не працюватиме, доки Shizuku не буде запущено знову. Після перезавантаження телефону запустіть його вручну.</string>
-    <string name="notif_health_recorder_title">CallVault зараз не може записувати</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Дзвінки не записуються</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

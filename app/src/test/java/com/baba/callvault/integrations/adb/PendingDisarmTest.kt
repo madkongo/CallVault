@@ -166,8 +166,28 @@ class PendingDisarmTest {
     fun `the keep-alive looks at the request when a call ends and on every tick`() {
         val released = keepAlive.substring(keepAlive.indexOf("SharedStatusNotice.onReleased = {"))
         assertTrue(released.take(1500).contains("runPendingDisarmAsync"))
-        val tick = keepAlive.substring(keepAlive.indexOf("private val watchdog = object : Runnable"))
-        assertTrue(tick.take(6000).contains("runPendingDisarmAsync"))
+        val tick = bodyOf(keepAlive, "private val watchdog = object : Runnable")
+        assertTrue("the tick must look at the pending close on every run", tick.contains("OfflineRecording.runPendingDisarmAsync("))
+    }
+
+    /**
+     * The block that follows [marker], from its first `{` to the matching `}`, counted on the source with comments and string
+     * contents blanked ([com.baba.callvault.guards.GuardKit.clean], same offsets), so growth of the block never moves the check
+     * out of a fixed window (G07-B gate fix). Comments inside the block are blanked too: a call only mentioned in a comment does not count.
+     */
+    private fun bodyOf(src: String, marker: String): String {
+        val masked = com.baba.callvault.guards.GuardKit.clean(src).masked
+        val at = masked.indexOf(marker)
+        require(at >= 0) { "marker not found: $marker" }
+        val open = masked.indexOf('{', at)
+        var depth = 0
+        for (i in open until masked.length) {
+            when (masked[i]) {
+                '{' -> depth++
+                '}' -> if (--depth == 0) return masked.substring(open, i + 1)
+            }
+        }
+        error("unbalanced braces after $marker")
     }
 
     @Test

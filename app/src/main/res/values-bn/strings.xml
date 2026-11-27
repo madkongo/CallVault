@@ -756,7 +756,6 @@
     <string name="storage_cap_caption">রেকর্ডিংগুলো এই সীমা ছাড়ালে, দৈনিক পরিষ্কারের সময় এই ফোন থেকে সবচেয়ে পুরোনোগুলো মুছে ফেলা হয় যতক্ষণ না সেগুলো সীমার মধ্যে আসে। তারা দেওয়া রেকর্ডিং কখনো মোছা হয় না, এতে সীমা ছাড়িয়ে গেলেও। যে রেকর্ডিং Drive-এও আছে, সেটির শুধু এখানকার কপি মোছে। আপনার ইমপোর্ট করা অডিও-ও এই সীমার কারণে কখনো মোছা হয় না: Drive-এ এর কোনো কপি নেই, তাই একমাত্র কপিটি এই ফোনেই।</string>
     <string name="storage_cap_confirm_message">সীমা ছাড়ালেই এই ফোন থেকে রেকর্ডিং মুছে ফেলা হবে, সবচেয়ে পুরোনোগুলো আগে। তারা দেওয়া রেকর্ডিং কখনো নেওয়া হয় না। এটি ফেরানো যাবে না।</string>
     <string name="notif_health_channel">যেসব সমস্যায় আপনাকে দরকার</string>
-    <string name="notif_health_recorder_title">CallVault এখন রেকর্ড করতে পারছে না</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">কল রেকর্ড হচ্ছে না</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -767,7 +766,6 @@
     <string name="notif_health_shizuku_restarted_text">CallVault-কে Android-এর ডিবাগিং সার্ভিস আবার চালু করতে হয়েছে, যাতে Shizuku বন্ধ হয়ে যায়, তাই এটি আপনার হয়ে Shizuku আবার চালু করেছে। আপনার কিছু করার নেই।</string>
     <string name="notif_health_shizuku_restart_failed_title">Shizuku বন্ধ হয়ে গেছে</string>
     <string name="notif_health_shizuku_restart_failed_text">CallVault-কে Android-এর ডিবাগিং সার্ভিস আবার চালু করতে হয়েছে, আর তাতে Shizuku বন্ধ হয়ে যায়। এটি Shizuku আবার চালু করার চেষ্টা করেছিল কিন্তু পারেনি — Shizuku খুলে নিজে চালু করুন।</string>
-    <string name="notif_health_recorder_text">এই ফোন অন্তত একবার কোনো Wi-Fi নেটওয়ার্কে যুক্ত না হওয়া পর্যন্ত কল রেকর্ড হবে না। যেকোনো নেটওয়ার্ক চলবে, ইন্টারনেট লাগবে না — কয়েক সেকেন্ডই যথেষ্ট, তারপর Wi-Fi ছাড়াও কাজ করতে থাকে।</string>
     <string name="notif_health_sync_title">রেকর্ডিং Drive-এ পৌঁছাচ্ছে না</string>
     <string name="notif_health_sync_text">Google Drive-এ কপি করা কিছুক্ষণ আগে থেমে গেছে। কিছু হারায়নি — রেকর্ডিংগুলো এখনও এই ফোনে আছে — কিন্তু ব্যাকআপ হচ্ছে না। স্টোরেজ সেটিংস দেখতে CallVault খুলুন।</string>
     <string name="notif_drive_backup_title">Drive ব্যাকআপ কাজ করছে না</string>

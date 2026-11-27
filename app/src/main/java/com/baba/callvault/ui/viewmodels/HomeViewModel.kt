@@ -174,6 +174,16 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         /** Before any call has failed: nothing keeps the app allowed to start the recorder from the background (Q53). A warning, not an error. */
         BATTERY_EXEMPTION_ADVISED(R.string.home_status_battery_title, R.string.home_status_battery_advised_suggestion),
         RECOVERY_STUCK(R.string.home_status_recovery_stuck_title, R.string.home_status_recovery_stuck_suggestion),
+        /** The notice's "tap Allow" cause (#244), in the notification's words; tapping opens Wireless debugging. */
+        WIFI_ALLOW_PROMPT(R.string.notif_readiness_down_title, R.string.notif_readiness_wifi_allow_text),
+        /** Both debugging switches off and no grant to turn one on (#244); tapping opens Developer options. */
+        NO_DEBUGGING(R.string.notif_readiness_down_title, R.string.notif_readiness_no_debugging_text),
+        /** Shizuku runs but never started the recorder (N2-073, G07-B §3.2); tapping opens Settings (the mode). */
+        SHIZUKU_NO_BIND(R.string.notif_readiness_down_title, R.string.notif_readiness_shizuku_no_bind_text),
+        /** Shizuku runs but the phone keeps stopping the recorder (N2-073); tapping opens Settings (the mode). */
+        SHIZUKU_KILLED(R.string.notif_readiness_down_title, R.string.notif_readiness_shizuku_killed_text),
+        /** No named cause, but the recorder-down alert is up (#244): the alert's own generic words, never Ready. */
+        RECORDER_DOWN(R.string.notif_health_down_title, R.string.notif_health_down_generic_text),
         /** The user turned recording off (master switch). Daemon is torn down until they turn it back on. */
         STOPPED(R.string.home_status_stopped_title, R.string.home_status_stopped_suggestion),
         /**
@@ -656,9 +666,14 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun observeReadiness() {
         val wifiChanges = WifiChanges.of(appContext.getSystemService(android.net.ConnectivityManager::class.java))
+        // A 4716 alert left by an earlier process sets the down state again (G07-B r2 L2); off main, the flow recomputes.
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.services.recording.RecorderDownState.seedFromActiveNotifications(appContext) // never throws: the read is guarded inside
+        }
         viewModelScope.launch {
             ReadinessRecompute.triggers(
                 RecorderConnection.connected, wifiChanges, RecordingFolderCheck.changes, SharedStatusNotice.liveFlow,
+                downAlert = com.baba.callvault.services.recording.RecorderDownState.alertedFlow,
             ).collect {
                 _uiState.update { state -> state.copy(status = computeStatus()) }
             }
@@ -687,7 +702,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun observeRecoveryState() {
         viewModelScope.launch {
-            DaemonKeepAliveService.stuckRecovery.stuckState.drop(1).collect {
+            kotlinx.coroutines.flow.merge(
+                DaemonKeepAliveService.stuckRecovery.stuckState.drop(1),
+                DaemonKeepAliveService.shizukuRecovery.stuckState.drop(1),
+            ).collect {
                 _uiState.update { state -> state.copy(status = computeStatus()) }
             }
         }
@@ -1395,7 +1413,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         null -> pickConfiguredStatus(
             recorderDown = ::recorderDownStatus,
             battery = ::batteryExemptionStatus,
-            recoveryStuck = { DaemonKeepAliveService.isRecoveryStuck },
+            recoveryStuck = { DaemonKeepAliveService.isRecoveryStuck(shizukuMode = AppPreferences(appContext).getPrivilegedMode().needsShizuku) },
             micOff = { if (MicPrivacy.isBlocked()) HomeStatus.MIC_OFF else null },
         )
     }
@@ -1429,8 +1447,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     /**
      * The named cause the recorder is down for, using the notification's own rule ([ReadinessNoticeText.current]),
      * so the card never says "Ready" under a notification that says "Calls aren't being recorded" (review C97).
-     * Standalone mode only: [ReadinessNoticeText] answers Shizuku mode without these notices. A live recorder
-     * is never flagged.
+     * Both modes: Shizuku mode's causes come from the same rule (G07-B §3.2). A live recorder is never flagged.
      */
     private fun recorderDownStatus(): HomeStatus? = runCatching {
         if (RecorderConnection.isConnected) return@runCatching null
@@ -1444,6 +1461,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             usbDebuggingOn = notice == ReadinessNotice.WD_OFF_BY_USER && AdbShell.usbDebuggingState(appContext).isOn,
             autoBlockerInferred = com.baba.callvault.integrations.adb.AutoBlocker.cachedVerdict() != com.baba.callvault.integrations.adb.AutoBlockerVerdict.CONFIRMED,
             askingWho = com.baba.callvault.integrations.adb.WdLedger.of(appContext).wish == com.baba.callvault.integrations.adb.UserWdWish.ASKING,
+            recorderDownAlerted = com.baba.callvault.services.recording.RecorderDownState.alerted,
         )
     }.getOrNull()
 
@@ -1784,12 +1802,25 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             usbDebuggingOn: Boolean = false,
             autoBlockerInferred: Boolean = false,
             askingWho: Boolean = false,
+            recorderDownAlerted: Boolean = false,
         ): HomeStatus? = when (notice) {
             ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_TO_RESTART -> HomeStatus.NEEDS_WIFI
             ReadinessNotice.AUTO_BLOCKER -> if (autoBlockerInferred) HomeStatus.AUTO_BLOCKER_MAYBE else HomeStatus.AUTO_BLOCKER
             ReadinessNotice.WD_OFF_BY_USER ->
                 if (askingWho) HomeStatus.WD_OFF_ASKING else if (usbDebuggingOn) HomeStatus.WD_OFF_BY_USER_USB_ON else HomeStatus.WD_OFF_BY_USER
-            else -> null
+            // G07-B §3.3: the card says what the notification says.
+            ReadinessNotice.WIFI_UP_ALLOW_PROMPT -> HomeStatus.WIFI_ALLOW_PROMPT
+            ReadinessNotice.NO_DEBUGGING -> HomeStatus.NO_DEBUGGING
+            // The same card SetupPrerequisites already shows for these, so the two can never disagree.
+            ReadinessNotice.SHIZUKU_NOT_RUNNING, ReadinessNotice.SHIZUKU_NO_PERMISSION -> HomeStatus.SHIZUKU_NOT_READY
+            ReadinessNotice.SHIZUKU_NO_BIND -> HomeStatus.SHIZUKU_NO_BIND
+            ReadinessNotice.SHIZUKU_KILLED -> HomeStatus.SHIZUKU_KILLED
+            // The streak decides (recoveryStuck() -> RECOVERY_STUCK).
+            ReadinessNotice.STUCK -> null
+            // Before the R1 alert an idle relaunch must not flash red; after it, never Ready under "Calls are not being recorded".
+            ReadinessNotice.STARTING -> if (recorderDownAlerted) HomeStatus.RECORDER_DOWN else null
+            // computeStatus shows PAIRING_LOST itself; the ready notices only occur while connected.
+            ReadinessNotice.PAIRING_LOST, ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED, ReadinessNotice.MIC_OFF -> null
         }
 
         /** How many call-log entries "All calls" reads: plenty for scrolling back weeks, bounded for a big log. */

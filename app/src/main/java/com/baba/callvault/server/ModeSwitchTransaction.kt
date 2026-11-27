@@ -17,7 +17,6 @@ import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.services.recording.CallActivity
 import com.baba.callvault.services.recording.DaemonKeepAliveService
-import com.baba.callvault.services.recording.ReadinessNotice
 import com.baba.callvault.services.recording.ReadinessNoticeText
 import com.baba.callvault.services.recording.VoipCaptureController
 import java.util.concurrent.CountDownLatch
@@ -209,12 +208,7 @@ internal object SwitchBringUp {
     /** The cause in the keep-alive notification's own words (§2.4), read after the attempt. */
     private fun readinessCause(app: Context): SwitchCause = runCatching {
         val notice = ReadinessNoticeText.current(app, ready = false)
-        val res = if (notice == ReadinessNotice.STARTING || notice == ReadinessNotice.STUCK) {
-            R.string.notif_health_down_generic_text
-        } else {
-            ReadinessNoticeText.textNow(app, notice)
-        }
-        SwitchCause(notice.name, res)
+        SwitchCause(notice.name, ReadinessNoticeText.downTextNow(app, notice))
     }.getOrDefault(SwitchCause("UNREADABLE", R.string.notif_health_down_generic_text))
 
     fun causeOf(bind: ShizukuBind?): SwitchCause = when (bind) {

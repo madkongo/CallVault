@@ -228,9 +228,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault đã bị đóng trong lúc gọi, nhưng trình ghi vẫn tiếp tục và đã lưu toàn bộ cuộc gọi thành %1$s. Nó vẫn ghi thêm %2$d giây sau khi cuộc gọi kết thúc.</string>
     <string name="notif_cut_off_saved_title">Một cuộc gọi đã bị cắt</string>
     <string name="notif_health_channel">Sự cố cần bạn xử lý</string>
-    <string name="notif_health_recorder_text">Cuộc gọi sẽ không được ghi cho đến khi điện thoại này kết nối một lần vào mạng Wi-Fi. Mạng nào cũng được và không cần internet — vài giây là đủ, sau đó vẫn hoạt động kể cả khi không có Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">Cuộc gọi sẽ không được ghi cho đến khi Shizuku chạy lại. Khởi động lại máy sẽ tắt nó, nên cần bật lại một lần sau mỗi lần khởi động.</string>
-    <string name="notif_health_recorder_title">CallVault hiện không thể ghi âm</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Các cuộc gọi không được ghi âm</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

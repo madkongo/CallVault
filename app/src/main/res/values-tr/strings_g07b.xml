@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-B (rf/g07b) strings, in a group-owned file: what failed in Shizuku mode, said on every recorder-down surface. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_permission_text">Shizuku çalışıyor ancak CallVault artık onun iznine sahip değil. Shizuku’yu açın ve CallVault’a izin verin.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_bind_text">Shizuku çalışıyor ancak bu telefonda CallVault’un kaydedicisini başlatmıyor. CallVault ayarlarından yerleşik moda geçin veya Shizuku’yu yeniden başlatın.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_killed_text">Shizuku çalışıyor ancak bu telefon CallVault’un kaydedicisini sürekli durduruyor. Shizuku’nun arka planda çalışmasına izin verin (pil ve otomatik başlatma ayarları) veya CallVault ayarlarından yerleşik moda geçin.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">İzin Ver’e dokunun</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">Hata ayıklama kapalı</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">Kaydedici başlamıyor</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">Kaydedici sürekli duruyor</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">Kayıt yapılmıyor</string>
+</resources>

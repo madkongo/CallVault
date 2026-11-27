@@ -228,9 +228,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">通话期间 CallVault 被关闭，但录音没有中断，已将完整通话保存为 %1$s。通话结束后录音又持续了 %2$d 秒。</string>
     <string name="notif_cut_off_saved_title">一次通话被中断</string>
     <string name="notif_health_channel">需要你处理的问题</string>
-    <string name="notif_health_recorder_text">在本机连接一次 Wi-Fi 网络之前，通话不会被录制。任何网络都可以，也不需要联网——几秒钟即可，之后即使离开 Wi-Fi 也能继续工作。</string>
     <string name="notif_health_recorder_text_shizuku">在 Shizuku 重新运行之前，通话不会被录制。重启会停止它，因此手机重启后需要再启动一次。</string>
-    <string name="notif_health_recorder_title">CallVault 目前无法录音</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">通话没有被录音</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

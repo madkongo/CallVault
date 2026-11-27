@@ -250,9 +250,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault został zamknięty podczas połączenia, ale nagrywanie trwało dalej i zapisało całe połączenie jako %1$s. Nagrywało jeszcze przez %2$d s po zakończeniu połączenia.</string>
     <string name="notif_cut_off_saved_title">Połączenie zostało przerwane</string>
     <string name="notif_health_channel">Problemy wymagające uwagi</string>
-    <string name="notif_health_recorder_text">Połączenia nie będą nagrywane, dopóki telefon raz nie połączy się z siecią Wi-Fi. Wystarczy dowolna sieć i nie jest potrzebny internet — kilka sekund wystarczy, potem działa dalej także poza Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">Połączenia nie będą nagrywane, dopóki Shizuku znów nie działa. Restart je zatrzymuje, więc po ponownym uruchomieniu telefonu trzeba je raz włączyć.</string>
-    <string name="notif_health_recorder_title">CallVault nie może teraz nagrywać</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Rozmowy nie są nagrywane</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

@@ -825,7 +825,6 @@
     <string name="storage_cap_caption">Kayıtlarınız bunu aştığında, günlük temizlik sığana kadar en eskileri bu telefondan siler. Yıldızlı kayıtlar, aşılsa bile asla silinmez. Drive’da da tutulan bir kayıt yalnızca buradaki kopyasını kaybeder. İçe aktardığınız ses de sınır tarafından asla silinmez: Drive’da kopyası yoktur, bu yüzden tek kopya bu telefondadır.</string>
     <string name="storage_cap_confirm_message">Kayıtlar sınırı aştıkça bu telefondan, en eskiden başlayarak silinecek. Yıldızlı kayıtlar asla alınmaz. Bu geri alınamaz.</string>
     <string name="notif_health_channel">Sizi gerektiren sorunlar</string>
-    <string name="notif_health_recorder_title">CallVault şu anda kaydedemiyor</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Aramalar kaydedilmiyor</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
@@ -836,7 +835,6 @@
     <string name="notif_health_shizuku_restarted_text">CallVault’un Shizuku’yu durduran Android hata ayıklama hizmetini yeniden başlatması gerekti, bu yüzden Shizuku’yu sizin için yeniden başlattı. Yapılacak bir şey yok.</string>
     <string name="notif_health_shizuku_restart_failed_title">Shizuku durduruldu</string>
     <string name="notif_health_shizuku_restart_failed_text">CallVault’un Android’in hata ayıklama hizmetini yeniden başlatması gerekti ve bu Shizuku’yu durdurur. Shizuku’yu yeniden başlatmayı denedi ve başaramadı — Shizuku’yu açıp kendiniz başlatın.</string>
-    <string name="notif_health_recorder_text">Bu telefon bir Wi-Fi ağına bir kez katılana kadar aramalar kaydedilmeyecek. Herhangi bir ağ olur ve internet gerekmez — birkaç saniye yeterli, sonrasında Wi-Fi dışında bile çalışmaya devam eder.</string>
     <string name="notif_health_sync_title">Kayıtlar Drive’a ulaşmıyor</string>
     <string name="notif_health_sync_text">Google Drive’a kopyalama bir süre önce durdu. Hiçbir şey kaybolmadı — kayıtlar hâlâ bu telefonda — ama yedeklenmiyorlar. Depolama ayarlarınızı denetlemek için CallVault’u açın.</string>
     <string name="notif_drive_backup_title">Drive yedeklemesi çalışmıyor</string>

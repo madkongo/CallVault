@@ -16,6 +16,7 @@ import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.ShizukuLifecycleWatcher
+import com.baba.callvault.services.recording.DownSource
 import com.baba.callvault.services.recording.RecordingSwitch
 import io.mockk.every
 import io.mockk.mockkObject
@@ -59,6 +60,7 @@ class RecorderNoticeTest {
     @After
     fun tearDown() {
         unmockkAll()
+        com.baba.callvault.services.recording.RecorderDownState.alerted = false
     }
 
     // ---- C61 ----
@@ -67,7 +69,7 @@ class RecorderNoticeTest {
     fun `no cannot-record warning is posted while the user has recording switched off`() {
         prefs.setRecordingState(RecordingState.STOPPED)
 
-        SilentFailureNotifier.warnRecorderUnavailable(app)
+        SilentFailureNotifier.warnRecorderDownNow(app, DownSource.BOOT)
 
         assertNull(posted(ID_RECORDER_UNAVAILABLE))
     }
@@ -76,7 +78,7 @@ class RecorderNoticeTest {
     fun `the cannot-record warning is still posted while recording is on`() {
         prefs.setRecordingState(RecordingState.ACTIVE)
 
-        SilentFailureNotifier.warnRecorderUnavailable(app)
+        SilentFailureNotifier.warnRecorderDownNow(app, DownSource.BOOT)
 
         assertNotNull(posted(ID_RECORDER_UNAVAILABLE))
     }
@@ -84,7 +86,7 @@ class RecorderNoticeTest {
     @Test
     fun `switching recording off takes down a warning posted before the stop`() {
         prefs.setRecordingState(RecordingState.ACTIVE)
-        SilentFailureNotifier.warnRecorderUnavailable(app)
+        SilentFailureNotifier.warnRecorderDownNow(app, DownSource.BOOT)
         assertNotNull(posted(ID_RECORDER_UNAVAILABLE))
 
         RecordingSwitch.apply(app, RecordingState.STOPPED)
@@ -97,7 +99,7 @@ class RecorderNoticeTest {
     private fun shizukuReturned(ensureRunningAnswer: Boolean) {
         prefs.setPrivilegedMode(PrivilegedMode.SHIZUKU)
         prefs.setRecordingState(RecordingState.ACTIVE)
-        SilentFailureNotifier.warnRecorderUnavailable(app)
+        SilentFailureNotifier.warnRecorderDownNow(app, DownSource.BOOT)
         val asked = CountDownLatch(1)
         mockkObject(RecorderBackend)
         every { RecorderBackend.ensureRunning(any(), any()) } answers { asked.countDown(); ensureRunningAnswer }
@@ -129,7 +131,7 @@ class RecorderNoticeTest {
     fun `good news goes to the quiet notices channel, a warning stays on the loud one`() {
         SilentFailureNotifier.noteShizukuRestarted(app)
         prefs.setRecordingState(RecordingState.ACTIVE)
-        SilentFailureNotifier.warnRecorderUnavailable(app)
+        SilentFailureNotifier.warnRecorderDownNow(app, DownSource.BOOT)
 
         val info = posted(ID_SHIZUKU_STOPPED)!!
         val warning = posted(ID_RECORDER_UNAVAILABLE)!!

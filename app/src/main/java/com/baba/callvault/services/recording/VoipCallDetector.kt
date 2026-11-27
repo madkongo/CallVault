@@ -48,6 +48,17 @@ class VoipCallDetector(private val context: Context) {
     private val executor = Executor { handler.post(it) }
     private var registered = false
 
+    /**
+     * A Record tap that arrived while the first check of a normal-mode candidate was still running (G07-B r2, H1): held, never
+     * dropped, until that check gives an answer ([resolveHeldTap]). Past [TAP_HOLD_MAX_MS] with no answer it stays held for as
+     * long as the candidate (this call's audio) lives, so a slow check's start still uses it (r2b N2). Main thread only.
+     */
+    private var heldTap = false
+
+    /** A Record tap known before detection started ([onRecordTap]); consumed by the start that answers it. Main thread only. */
+    private var coldTap = false
+    private val heldTapDeadline = Runnable { resolveHeldTap(atDeadline = true) }
+
     /** True while we believe a VoIP call is up, so repeat signals don't restart the recording. */
     private var callActive = false
 
@@ -315,6 +326,23 @@ class VoipCallDetector(private val context: Context) {
      * Ignored unless a call is actually up: the prompt is dismissable and the action could arrive
      * late, and starting a capture with no call would produce a file of silence.
      */
+    /**
+     * The prompt's Record tap, possibly the very event that started this process (sweep H2, r2b N4): detection starts with the
+     * tap already known, so a call found by that start takes the tap as its answer (no second prompt), and the tap is then
+     * acted on, held or told like any other. Main thread.
+     */
+    fun onRecordTap() {
+        coldTap = true
+        try {
+            sync()
+        } finally {
+            if (coldTap) {
+                coldTap = false
+                startNow()
+            }
+        }
+    }
+
     fun startNow() {
         val decision = VoipManualStartPolicy.decide(
             callActive, isRecording, normalModeCall, carrierCallUp = !VoipTelephonyGate.mayStartNow(context),
@@ -326,6 +354,23 @@ class VoipCallDetector(private val context: Context) {
         }
         if (decision !is VoipManualStartPolicy.Decision.Start) {
             AppLogger.i(TAG, "Manual app-call start ignored (callActive=$callActive recording=$isRecording)")
+            if (!registered) {
+                // Not watching (detection off, or its start failed): "no call" here is unknown, not proven. The tap is told
+                // always-on and the prompt stays, so the user can tap again once detection runs (sweep H2).
+                CallEndLog.record(context, "app call: Record tapped while app-call detection was not running; not started, the prompt stays")
+                return
+            }
+            if (isRecording) {
+                VoipRecordPrompt.cancel(context)
+                return
+            }
+            // Watching, but the first look at a normal-mode call (HOLD_MS, then the owners judge) has not ended: "no call" is
+            // not known yet. Hold the tap until it ends (sweep H2, G07-B r2 H1).
+            if (normalCandidateSince != 0L) {
+                holdTap()
+                return
+            }
+            CallEndLog.record(context, "record tap: no app call found; the prompt is withdrawn")
             VoipRecordPrompt.cancel(context)
             return
         }
@@ -344,6 +389,50 @@ class VoipCallDetector(private val context: Context) {
             episode = ep, viaNormalMode = viaNormalMode, callDetectedAt = callDetectedAt,
         )
         if (!posted) CallEndLog.record(context, "app call #$ep: Record tapped but the start worker is not running; not started")
+    }
+
+    private fun holdTap() {
+        if (heldTap) return
+        heldTap = true
+        handler.postDelayed(heldTapDeadline, TAP_HOLD_MAX_MS)
+        CallEndLog.record(context, "record tap: held until the first app-call check ends")
+    }
+
+    /**
+     * The first check of the candidate ended (a start, a final no, the pair gone, the fast tries spent) or its deadline passed:
+     * act on a held tap. A call that is up records; a check that found no app call withdraws the prompt; a check still without
+     * an answer keeps the prompt (unknown is not "no call"). Each outcome writes one always-on line. Main thread.
+     */
+    private fun resolveHeldTap(atDeadline: Boolean) {
+        if (!heldTap) return
+        heldTap = false
+        handler.removeCallbacks(heldTapDeadline)
+        if (callActive) {
+            startNow()
+            return
+        }
+        if (atDeadline && normalCandidateSince != 0L) {
+            // Unknown is not "no call": the tap stays the user's answer for this call, and the prompt stays too (r2b N2).
+            heldTap = true
+            CallEndLog.record(context, "record tap: the app-call check had no answer by its deadline; the tap stays held while this call's audio lasts, the prompt stays")
+            return
+        }
+        CallEndLog.record(context, "record tap: no app call found after first check")
+        VoipRecordPrompt.cancel(context)
+    }
+
+    /**
+     * A held tap whose candidate is gone (the pair ended, the mode left NORMAL, the call ended) or whose call another start
+     * claimed: dropped with the always-on no-call line, and the prompt for that call withdrawn. Never kept for a later call.
+     */
+    private fun dropHeldTap(why: String) {
+        if (!heldTap) return
+        heldTap = false
+        handler.removeCallbacks(heldTapDeadline)
+        // Says WHY (G07-B r2d): a call was found and went away, or something else claimed it; "no app call found" is only the
+        // judge's own final no ([resolveHeldTap]).
+        CallEndLog.record(context, "record tap dropped: $why; not started, the prompt is withdrawn")
+        VoipRecordPrompt.cancel(context)
     }
 
     /** The edges the start run needs, bound to this detector. */
@@ -386,8 +475,18 @@ class VoipCallDetector(private val context: Context) {
         if (!run.begin()) CallEndLog.record(context, "app call #$ep: the start worker is not running; not started")
     }
 
+    /** An "Ask me" episode whose answer is a held Record tap: the episode exists for the tap, with no prompt run. Main thread. */
+    private fun openEpisodeForHeldTap() {
+        startRun?.end()
+        startRun = null
+        liveEpisode = ++episodeCounter
+        liveEpisodeAsk = true
+        CallEndLog.record(context, "app call #$liveEpisode: a Record tap held during its check answers the prompt; no second prompt")
+    }
+
     /** The live episode is over: its start run stops, its cache and any wait for the recorder go. Main thread. */
     private fun endEpisode() {
+        dropHeldTap(TAP_DROP_CALL_ENDED) // a call ending takes any tap with it
         startRun?.end()
         startRun = null
         extraStart.clear()
@@ -531,7 +630,28 @@ class VoipCallDetector(private val context: Context) {
      * The body of what used to be inline in [evaluate]; [viaNormalMode] is the only difference (item 108):
      * the call was recognised from its audio, the mode is NORMAL, and the log says so.
      */
-    private fun startAppCall(viaNormalMode: Boolean) {
+    /**
+     * [tapAnswers]: this start is the one a held Record tap was given for (the judge of the tap's own normal-mode candidate).
+     * A held tap belongs to that candidate only: any other start is another call and must ask again (G07-B r2c).
+     */
+    private fun startAppCall(viaNormalMode: Boolean, tapAnswers: Boolean = false) {
+        if (!tapAnswers) dropHeldTap(TAP_DROP_NEW_CALL)
+        try {
+            startAppCallBody(viaNormalMode, answeredByTap = tapAnswers || coldTap)
+        } finally {
+            when {
+                callActive && coldTap -> {
+                    coldTap = false
+                    startNow()
+                }
+                callActive && tapAnswers -> resolveHeldTap(atDeadline = false)
+                // Its own start was refused (a carrier call, the master switch): there is no app call for the tap.
+                tapAnswers -> dropHeldTap(TAP_DROP_PHONE_CALL)
+            }
+        }
+    }
+
+    private fun startAppCallBody(viaNormalMode: Boolean, answeredByTap: Boolean) {
         run {
             // The mode alone does not prove this is an app call. A carrier call carried over IMS
             // (Wi-Fi calling, some VoLTE stacks) can present as MODE_IN_COMMUNICATION too, and acting
@@ -597,6 +717,11 @@ class VoipCallDetector(private val context: Context) {
             // confirmation (two agreeing reads, nothing captured in between), the ignored caller (#51), then the prompt or
             // the start. An ignored caller gets no prompt either: asking "record this?" about someone the user listed to
             // skip would make the list mean nothing.
+            if (action == RecordingPolicy.VoipAction.OFFER && answeredByTap) {
+                // The user already answered "Record" while this call was being checked: no second prompt, the tap records it.
+                openEpisodeForHeldTap()
+                return
+            }
             if (action == RecordingPolicy.VoipAction.OFFER) AppLogger.i(TAG, "App-call auto-start is off — offering to record instead")
             // #469 (Q34): the proof the phone-call service waits for before it stands down. Set before the episode begins, on
             // this (main) thread, so a reader never sees a call this detector holds as "not taken".
@@ -626,7 +751,15 @@ class VoipCallDetector(private val context: Context) {
         val voiceAudio = snap.voiceCallPlayers > 0 || snap.voiceCommRecorders > 0
         if (snap.mode != AudioManager.MODE_NORMAL || !voiceAudio) {
             lastNormalVoiceKey = null
-            clearNormalCandidate()
+            clearNormalCandidate(
+                dropWhy = when (snap.mode) {
+                    AudioManager.MODE_NORMAL -> TAP_DROP_CALL_ENDED
+                    AudioManager.MODE_IN_CALL, AudioManager.MODE_RINGTONE -> TAP_DROP_PHONE_CALL
+                    else -> TAP_DROP_NEW_CALL
+                },
+            )
+            // A mode change is the mode path's to judge (it resolves the tap when it starts); a pair gone in NORMAL is no call.
+            if (snap.mode == AudioManager.MODE_NORMAL) resolveHeldTap(atDeadline = false)
             return
         }
         val both = snap.voiceCallPlayers > 0 && snap.voiceCommRecorders > 0
@@ -654,7 +787,9 @@ class VoipCallDetector(private val context: Context) {
         }
     }
 
-    private fun clearNormalCandidate() {
+    /** The candidate is gone: a tap held for it goes too (no app call found), unless its own start takes it ([keepTap]). */
+    private fun clearNormalCandidate(keepTap: Boolean = false, dropWhy: String = TAP_DROP_CALL_ENDED) {
+        if (!keepTap) dropHeldTap(dropWhy)
         normalCandidateSince = 0L
         normalCandidateJudged = false
         normalJudgeTries = 0
@@ -686,6 +821,7 @@ class VoipCallDetector(private val context: Context) {
         val both = snap.mode == AudioManager.MODE_NORMAL && snap.voiceCallPlayers > 0 && snap.voiceCommRecorders > 0
         if (normalCandidateSince == 0L || normalCandidateJudged || callActive || !both) {
             if (!both) clearNormalCandidate()
+            if (!both && snap.mode == AudioManager.MODE_NORMAL) resolveHeldTap(atDeadline = false)
             return@Runnable
         }
         normalCandidateJudged = true
@@ -787,10 +923,11 @@ class VoipCallDetector(private val context: Context) {
         val why = failure?.name?.lowercase() ?: verdict?.name?.lowercase() ?: "?"
         when (VoipNormalModePolicy.afterJudge(failure, verdict, appSeesPair, normalJudgeTries)) {
             VoipNormalModePolicy.JudgeNext.STARTED -> {
-                clearNormalCandidate()
-                startAppCall(viaNormalMode = true)
+                val tapForThis = heldTap
+                clearNormalCandidate(keepTap = true)
+                startAppCall(viaNormalMode = true, tapAnswers = tapForThis)
             }
-            VoipNormalModePolicy.JudgeNext.FINAL -> Unit   // judged: not looked at again until the pair ends
+            VoipNormalModePolicy.JudgeNext.FINAL -> resolveHeldTap(atDeadline = false)   // judged: not looked at again until the pair ends
             VoipNormalModePolicy.JudgeNext.RETRY_AFTER_LOOKUP -> {
                 normalCandidateJudged = false
                 normalJudgePending = true
@@ -889,6 +1026,11 @@ class VoipCallDetector(private val context: Context) {
 
     /** Stops watching and ends any in-flight recording. Idempotent. */
     fun stop() {
+        if (heldTap) {
+            CallEndLog.record(context, "record tap: detection stopped while the tap was held; not started, the prompt stays")
+        }
+        heldTap = false
+        handler.removeCallbacks(heldTapDeadline)
         handler.removeCallbacks(debouncedEndRunnable)
         handler.removeCallbacks(tailRecheck)
         clearNormalCandidate()
@@ -944,5 +1086,13 @@ class VoipCallDetector(private val context: Context) {
          * holding an encoder, a muxer and the output fd the entire time.
          */
         const val SUSPEND_MAX_MS = 45L * 60L * 1000L
+
+        /** Why a held tap was withdrawn (its always-on line, G07-B r2d). */
+        const val TAP_DROP_CALL_ENDED = "call ended"
+        const val TAP_DROP_PHONE_CALL = "turned out to be a phone call"
+        const val TAP_DROP_NEW_CALL = "new call"
+
+        /** The longest a Record tap is held for the first check: the hold, then every fast judge (G07-B r2, H1). */
+        const val TAP_HOLD_MAX_MS = VoipNormalModePolicy.HOLD_MS + VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES * VoipNormalModePolicy.JUDGE_RETRY_MS
     }
 }

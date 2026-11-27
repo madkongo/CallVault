@@ -35,7 +35,11 @@ class JournalRecordRuleTest {
             i++
             if (i == 0) return@answers MediaCodec.INFO_OUTPUT_FORMAT_CHANGED
             val k = i - 1
-            if (k >= sizes.size) return@answers MediaCodec.INFO_TRY_AGAIN_LATER
+            // After the last buffer the codec answers end of stream, as a real one does once EOS was queued. Answering "try again"
+            // for ever made EncoderPump.finish() spin dequeueOutputBuffer for its whole EOS_DRAIN_MS: about 770 000 calls in 3 s,
+            // each recorded by mockk with a stack trace, ~1.3 GB live in one test JVM (the rf/g07b gate's OutOfMemoryError).
+            if (k == sizes.size) { info.offset = 0; info.size = 0; info.flags = MediaCodec.BUFFER_FLAG_END_OF_STREAM; return@answers k }
+            if (k > sizes.size) return@answers MediaCodec.INFO_TRY_AGAIN_LATER
             info.offset = 0; info.size = sizes[k]; info.flags = flags[k]; info.presentationTimeUs = k * 21_333L
             k
         }
@@ -91,5 +95,7 @@ class JournalRecordRuleTest {
         assertTrue(end.muxStopOk)
         assertEquals(1, lines.size)
         verify(atLeast = 10) { mux.writeSampleData(any(), any(), any()) }
+        // The drain ends on the codec's EOS, not on the EOS_DRAIN_MS deadline: no busy spin (counted, not timed).
+        verify(atMost = 200) { enc.dequeueOutputBuffer(any(), any()) }
     }
 }

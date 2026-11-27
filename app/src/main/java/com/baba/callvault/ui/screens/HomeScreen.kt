@@ -1278,6 +1278,10 @@ fun HomeScreen(
                             }
                             // The recording folder is chosen in Settings (review C98).
                             HomeViewModel.HomeStatus.FOLDER_UNAVAILABLE -> onOpenSettings
+                            // G07-B §3.3: each card opens where its fix is; the mode lives in Settings.
+                            HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT -> { { context.openWirelessDebugging() } }
+                            HomeViewModel.HomeStatus.NO_DEBUGGING -> { { context.openDeveloperSettings() } }
+                            HomeViewModel.HomeStatus.SHIZUKU_NO_BIND, HomeViewModel.HomeStatus.SHIZUKU_KILLED -> onOpenSettings
                             else -> null
                         },
                         onSetRecordingState = { viewModel.setRecordingState(it) },
@@ -2943,6 +2947,9 @@ private fun HeroStatusCard(
         // Error for the same reason: with Shizuku stopped nothing can record, and it stops on every
         // reboot — this is the state a Shizuku user will meet most often and must not read as cosmetic.
         HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> CvTone.Error
+        // Error: the recorder is down and the next call will be missed (G07-B §3.3).
+        HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT, HomeViewModel.HomeStatus.NO_DEBUGGING, HomeViewModel.HomeStatus.SHIZUKU_NO_BIND,
+        HomeViewModel.HomeStatus.SHIZUKU_KILLED, HomeViewModel.HomeStatus.RECORDER_DOWN -> CvTone.Error
         // The user's own choice, not a problem — a calm, neutral pill.
         HomeViewModel.HomeStatus.STOPPED -> CvTone.Neutral
         // Warming up — in progress, neutral while it settles.
@@ -2966,6 +2973,11 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.MIC_OFF -> stringResource(R.string.home_hero_pill_mic_off)
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> stringResource(R.string.home_hero_pill_battery_setting)
         HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> stringResource(R.string.home_hero_pill_shizuku)
+        HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT -> stringResource(R.string.home_hero_pill_wifi_allow)
+        HomeViewModel.HomeStatus.NO_DEBUGGING -> stringResource(R.string.home_hero_pill_no_debugging)
+        HomeViewModel.HomeStatus.SHIZUKU_NO_BIND -> stringResource(R.string.home_hero_pill_shizuku_no_bind)
+        HomeViewModel.HomeStatus.SHIZUKU_KILLED -> stringResource(R.string.home_hero_pill_shizuku_killed)
+        HomeViewModel.HomeStatus.RECORDER_DOWN -> stringResource(R.string.home_hero_pill_recorder_down)
         HomeViewModel.HomeStatus.STOPPED -> stringResource(R.string.home_hero_pill_stopped)
         HomeViewModel.HomeStatus.STARTING -> stringResource(R.string.home_hero_pill_starting)
         HomeViewModel.HomeStatus.RECORDING -> stringResource(R.string.recording_notification_title)
