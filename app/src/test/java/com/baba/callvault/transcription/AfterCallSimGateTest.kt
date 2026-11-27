@@ -70,6 +70,9 @@ class AfterCallSimGateTest {
         /** The recording's declared length; null = undeclared. */
         var lengthMs: Long? = null
         override suspend fun recordingLengthMs(context: Context, displayName: String): Long? = lengthMs
+        /** The merged-away originals; null = unread. */
+        var superseded: Set<String>? = emptySet()
+        override suspend fun supersededNames(context: Context): Set<String>? = superseded
     }
 
     private fun oneSim(sources: FakeSources): FakeSources {
@@ -322,6 +325,46 @@ class AfterCallSimGateTest {
         assertFalse("the file name reached the always-on log", log.contains("0541234567"))
     }
 
+    // -- Gate fix 2026-11-27: the shared superseded predicate (SupersededConsumersTest) ------------------------------
+
+    @Test
+    fun a_superseded_original_is_never_transcribed_after_its_call_and_says_so() = runTest {
+        val fake = oneSim(FakeSources(both, call = CallSim("4", 2, durationSeconds = 30)))
+        fake.superseded = setOf(carrierName)
+
+        val outcome = AfterCallSimGate.evaluate(context, carrierName)
+
+        assertEquals(Reason.SUPERSEDED, outcome.reason)
+        assertTrue(outcome.verdict.skip)
+        assertEquals("the SIM rule was asked for a merged-away original", 0, fake.callReads)
+        assertTrue(com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
+            .contains("after-call run skipped: a merged-away original is not transcribed on its own"))
+    }
+
+    @Test
+    fun the_after_call_worker_does_not_queue_a_superseded_original() = runBlocking {
+        val fake = oneSim(FakeSources(both))
+        fake.superseded = setOf(carrierName)
+        val worker = androidx.work.testing.TestListenableWorkerBuilder<TranscriptionWorker>(context)
+            .setInputData(androidx.work.workDataOf(
+                TranscriptionWorker.KEY_DISPLAY_NAME to carrierName,
+                TranscriptionWorker.KEY_AFTER_CALL to true,
+            )).build()
+
+        // Without the predicate the run goes on and, with no model in a JVM test, waits for one (retry).
+        assertEquals(androidx.work.ListenableWorker.Result.success(), worker.doWork())
+    }
+
+    @Test
+    fun an_unreadable_superseded_list_transcribes_with_a_line() = runTest {
+        val fake = oneSim(FakeSources(both, call = CallSim("4", 2, durationSeconds = 30)))
+        fake.superseded = null
+
+        assertEquals(Reason.CHOSEN, AfterCallSimGate.evaluate(context, carrierName).reason)
+        assertTrue(com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
+            .contains("after-call run: superseded originals unreadable; transcribing"))
+    }
+
     @After
     fun reset() {
         context.getSharedPreferences("cv_transcription_deferrals", Context.MODE_PRIVATE).edit().clear().commit()
@@ -357,8 +400,9 @@ class AfterCallSimGateTest {
     }
 
     @Test
-    fun only_other_skips() {
-        assertEquals(listOf(Verdict.OTHER), Verdict.entries.filter { it.skip })
+    fun only_another_sim_or_a_merged_away_original_skips() {
+        // SUPERSEDED (gate fix 2026-11-27): a merged-away original is never transcribed on its own; nothing else uncertain skips.
+        assertEquals(listOf(Verdict.OTHER, Verdict.SUPERSEDED), Verdict.entries.filter { it.skip })
     }
 
     @Test

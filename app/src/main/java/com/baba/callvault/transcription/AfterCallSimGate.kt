@@ -56,6 +56,8 @@ object AfterCallSimGate {
         fun callAt(context: Context, startedAt: Long, allowRingTime: Boolean): CallSim?
         /** The recording's DECLARED container length in ms, or null when it is not declared or cannot be read (§3.8). */
         suspend fun recordingLengthMs(context: Context, displayName: String): Long? = null
+        /** The merged-away originals (the shared [com.baba.callvault.data.recordings.SupersededOriginals] predicate); null = unread. */
+        suspend fun supersededNames(context: Context): Set<String>? = emptySet()
     }
 
     internal object AndroidSources : Sources {
@@ -65,6 +67,9 @@ object AfterCallSimGate {
             com.baba.callvault.system.permissions.PermissionChecks.hasCallLogPermission(context)
         override fun callAt(context: Context, startedAt: Long, allowRingTime: Boolean): CallSim? =
             SimLabels.forJustEnded(context, startedAt, context.getString(R.string.sim_label_word), allowRingTime)
+        override suspend fun supersededNames(context: Context): Set<String>? =
+            com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(context)
+
         override suspend fun recordingLengthMs(context: Context, displayName: String): Long? {
             val uri = com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.recordings.RecordingCatalog.all(context) }
                 .getOrNull()?.firstOrNull { it.displayName == displayName }?.localUri ?: return null
@@ -83,6 +88,8 @@ object AfterCallSimGate {
         CHOSEN(false),
         UNKNOWN(false),
         OTHER(true),
+        /** A merged-away original: the merged recording is the one transcribed, never this one. */
+        SUPERSEDED(true),
     }
 
     /**
@@ -98,7 +105,7 @@ object AfterCallSimGate {
             .getOrDefault(false)
 
     /** Why the SIM rule transcribed or skipped; logged, and read by tests. */
-    internal enum class Reason { ALL_SIMS, NOT_AFTER_CALL_MODE, CHOSEN_ABSENT, NO_CALL_LOG_PERMISSION, APP_CALL, NO_START_TIME, NO_ROW, ROW_WITHOUT_ACCOUNT, UNRECOGNISED_ACCOUNT, RING_TIME_ONLY, ZERO_DURATION_ROW, CHOSEN, OTHER }
+    internal enum class Reason { SUPERSEDED, ALL_SIMS, NOT_AFTER_CALL_MODE, CHOSEN_ABSENT, NO_CALL_LOG_PERMISSION, APP_CALL, NO_START_TIME, NO_ROW, ROW_WITHOUT_ACCOUNT, UNRECOGNISED_ACCOUNT, RING_TIME_ONLY, ZERO_DURATION_ROW, CHOSEN, OTHER }
 
     internal data class Outcome(val verdict: Verdict, val reason: Reason)
 
@@ -108,6 +115,7 @@ object AfterCallSimGate {
      * the request's deferral entry. UNKNOWN(NO_ROW) is never reused: the row may be written by the next attempt.
      */
     internal suspend fun evaluate(context: Context, displayName: String, workId: java.util.UUID? = null): Outcome {
+        supersededOutcome(context, displayName)?.let { return it }
         val prefs = AppPreferences(context)
         if (!prefs.getTranscriptionMode().transcribesOnCallEnd) return Outcome(Verdict.ALL, Reason.NOT_AFTER_CALL_MODE)
         val raw = prefs.getTranscriptionAutoSim()
@@ -123,6 +131,22 @@ object AfterCallSimGate {
             com.baba.callvault.utils.runCatchingSuspend { TranscriptionDeferrals.storeSimVerdict(context, workId, "${outcome.verdict.name}|${outcome.reason.name}|$choiceId") }
         }
         return outcome
+    }
+
+    /**
+     * The shared superseded predicate, before any SIM rule (gate fix, 2026-11-27): a merged-away original never gets an
+     * after-call transcription of its own. An unreadable answer cannot prove that, so the run goes on (as every other
+     * unknown here does), with a line.
+     */
+    private suspend fun supersededOutcome(context: Context, displayName: String): Outcome? {
+        val superseded = sources.supersededNames(context)
+        if (superseded == null) {
+            com.baba.callvault.system.diagnostics.CallEndLog.record(context, "after-call run: superseded originals unreadable; transcribing")
+            return null
+        }
+        if (displayName !in superseded) return null
+        com.baba.callvault.system.diagnostics.CallEndLog.record(context, "after-call run skipped: a merged-away original is not transcribed on its own")
+        return Outcome(Verdict.SUPERSEDED, Reason.SUPERSEDED)
     }
 
     private fun cached(context: Context, workId: java.util.UUID, choiceId: String): Outcome? {
@@ -195,7 +219,7 @@ object AfterCallSimGate {
             Reason.UNRECOGNISED_ACCOUNT -> "Call-log account matches no SIM in this phone; transcribing (choice=$key)"
             Reason.ZERO_DURATION_ROW -> "Call-log row has duration 0 (maybe a cancelled dial); not skipping on it, transcribing (choice=$key)"
             Reason.RING_TIME_ONLY -> "Only an older ring-time row found; not skipping on a guess, transcribing (choice=$key)"
-            Reason.ALL_SIMS, Reason.NOT_AFTER_CALL_MODE -> return
+            Reason.ALL_SIMS, Reason.NOT_AFTER_CALL_MODE, Reason.SUPERSEDED -> return
         }
         AppLogger.i(TAG, line)
         // Every verdict on the always-on log (§3.8.3): a code and the choice key, never a name or number.
