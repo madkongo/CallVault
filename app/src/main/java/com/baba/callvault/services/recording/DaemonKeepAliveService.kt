@@ -106,6 +106,7 @@ class DaemonKeepAliveService : Service() {
      * again after the notification's guarded read, crash-looping the app on every start.
      */
     private val voipDetector: VoipCallDetector? by lazy {
+        voipDetectorFactoryForTest?.let { return@lazy it(applicationContext) }
         val what = "App-call detection"
         val alwaysOn: (Throwable) -> Unit = { failure ->
             UnavailablePartLog.recordOnce(what, failure) { line -> CallEndLog.record(applicationContext, line) }
@@ -1200,6 +1201,9 @@ class DaemonKeepAliveService : Service() {
             return START_STICKY
         }
         if (intent?.action == ACTION_VOIP_RECORD_NOW) {
+            // The prompt outlives a killed process, so this tap may be what started the service: start detection first, or
+            // the tap meets a detector that has not looked for the call yet (sweep H2). The sync() below is idempotent.
+            voipDetector?.sync()
             voipDetector?.startNow()
         }
         if (intent?.action == ACTION_CARRIER_CALL_STARTED) {
@@ -1874,6 +1878,9 @@ class DaemonKeepAliveService : Service() {
          * a second component tracking the same call state.
          */
         const val ACTION_VOIP_RECORD_NOW = "com.baba.callvault.VOIP_RECORD_NOW"
+
+        /** Test seam (G07-B, sweep H2): builds the app-call detector in place of the real one. Always null in the app. */
+        @Volatile internal var voipDetectorFactoryForTest: ((Context) -> VoipCallDetector)? = null
 
         /** Stops an app-call recording from its ongoing notification. */
         /** The system's protected USB-state broadcast; a change of USB mode is what stops adbd on stock Android (audit #4). */

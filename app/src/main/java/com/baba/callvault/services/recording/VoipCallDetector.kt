@@ -326,6 +326,12 @@ class VoipCallDetector(private val context: Context) {
         }
         if (decision !is VoipManualStartPolicy.Decision.Start) {
             AppLogger.i(TAG, "Manual app-call start ignored (callActive=$callActive recording=$isRecording)")
+            if (!registered) {
+                // Not watching (detection off, or its start failed): "no call" here is unknown, not proven. The tap is told
+                // always-on and the prompt stays, so the user can tap again once detection runs (sweep H2).
+                CallEndLog.record(context, "app call: Record tapped while app-call detection was not running; not started, the prompt stays")
+                return
+            }
             VoipRecordPrompt.cancel(context)
             return
         }
