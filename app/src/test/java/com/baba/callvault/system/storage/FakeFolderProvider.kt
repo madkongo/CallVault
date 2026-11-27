@@ -147,6 +147,10 @@ class FakeRegister : StagedPublish.Reg {
     }
     override fun remove(publishId: String): Boolean { events += "remove"; rows.remove(publishId); return true }
     override fun removeUri(uri: String): Boolean { rows.values.removeAll { it.uri == uri }; return true }
+    override fun supersede(publishId: String): Boolean {
+        rows[publishId] = rows[publishId]?.copy(state = StagingRegister.State.SUPERSEDED) ?: return false
+        return true
+    }
     override fun direct(publishId: String, uri: String): Boolean {
         rows[publishId] = rows[publishId]?.copy(state = StagingRegister.State.DIRECT, uri = uri) ?: return false
         return true

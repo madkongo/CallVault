@@ -86,7 +86,7 @@ object SafPublish {
             // running process-wide; over the cap a new call is UNKNOWN at once, with no new thread.
             if (BoundedCall.runningCount(SLOT_PREFIX) >= MAX_RUNNING_CALLS) {
                 log("publish: $MAX_RUNNING_CALLS folder calls are still running; this one was not started")
-                throw StagedPublish.Unknown("$op: too many folder calls still running")
+                throw StagedPublish.CapReached("$op: too many folder calls still running")
             }
             return when (val r = BoundedCall.run(slot(caller, publishId, op), cap, { log("publish: folder step $op did not answer") }) { work() }) {
                 is BoundedResult.Done -> r.value
@@ -219,6 +219,8 @@ object SafPublish {
                 register.update(publishId, durable) { it.copy(state = StagingRegister.State.STAGED, uri = uri) }
             override fun remove(publishId: String) = register.remove(publishId, durable)
             override fun removeUri(uri: String) = register.removeUri(uri, durable)
+            override fun supersede(publishId: String) =
+                register.update(publishId, durable) { it.copy(state = StagingRegister.State.SUPERSEDED) }
             override fun direct(publishId: String, uri: String) =
                 register.update(publishId, durable) { it.copy(state = StagingRegister.State.DIRECT, uri = uri) }
             override fun all() = register.rowsOrNull()

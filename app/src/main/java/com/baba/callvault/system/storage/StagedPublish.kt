@@ -67,7 +67,10 @@ class StagedPublish(
 ) {
 
     /** A provider call that timed out, was busy or could not run: UNKNOWN, never "absent" or "refused". */
-    class Unknown(why: String) : Exception(why)
+    open class Unknown(why: String) : Exception(why)
+
+    /** The process-wide cap on running provider calls refused this one before it started: nothing can have landed. */
+    class CapReached(why: String) : Unknown(why)
 
     enum class Write { OK, FAILED, STOPPED }
 
@@ -103,6 +106,8 @@ class StagedPublish(
         fun remove(publishId: String): Boolean
         /** Removes every row whose URI is [uri]. */
         fun removeUri(uri: String): Boolean
+        /** Marks an earlier attempt's row SUPERSEDED (its document is only ever removed by URI). */
+        fun supersede(publishId: String): Boolean
         /** Round 3 (L2): the direct path's document under the final name, tracked until its copy is complete. */
         fun direct(publishId: String, uri: String): Boolean
         /** Every row, or null when the register cannot be read (UNKNOWN). */
@@ -190,6 +195,9 @@ class StagedPublish(
         if (!runCatching { register.put(row) }.getOrDefault(false)) return Step.Keep("staging register write failed")
         val staged = try {
             saf.create(stagingName, r.mime)
+        } catch (e: CapReached) {
+            runCatching { register.remove(publishId) } // never started: no create can land, so the row goes at once
+            return Step.Keep("too many folder calls are still running")
         } catch (e: Unknown) {
             return Step.Keep("the staging create did not answer in time") // the CREATING row stays: a late create is still found
         } catch (e: Exception) {
@@ -310,7 +318,11 @@ class StagedPublish(
             if (doc == null) {
                 // Renamed on a path-id provider (its staging URI is gone) before the attempt could record it: this attempt's own
                 // document is recognised in the name family by the key the private copy had THEN (round 3, a regenerated repair).
-                val earlier = row.contentKey?.let { k -> familyByKey(r, row, k) }
+                // Only for the repair (its private file is regenerated) or when the private copy still has that key: a caller never
+                // adopts an older document and then deletes newer private bytes.
+                val earlier = row.contentKey
+                    ?.takeIf { r.caller == StagingRegister.Caller.REPAIR || it == key.value }
+                    ?.let { k -> familyByKey(r, row, k) }
                 if (earlier != null) return Step.Done(adopt(r, PublishToken(row.ownerKey, null, null, row.expectedSize), earlier.first, earlier.second, row.publishId))
                 runCatching { register.remove(row.publishId) }
                 return Step.Next
@@ -385,6 +397,7 @@ class StagedPublish(
         log("publish: adopted an earlier save")
         runCatching { r.onRenamed(t.copy(finalUri = uri)) }
         forget(rowId, t.stagingUri)
+        supersede(t.publishId, uri)
         return Result(uri, doc.name, knownMime(doc, r), adopted = true)
     }
 
@@ -419,6 +432,7 @@ class StagedPublish(
         val mime = doc?.let { knownMime(it, r) } ?: r.mime
         runCatching { r.onRenamed(token.copy(finalUri = renamed)) }
         forget(rowId, token.stagingUri)
+        supersede(token.publishId, renamed)
         return Result(renamed, doc?.name?.takeIf { it.isNotBlank() } ?: r.fileName, mime, adopted)
     }
 
@@ -445,6 +459,9 @@ class StagedPublish(
             if (!runCatching { register.put(row) }.getOrDefault(false)) return Step.Keep("staging register write failed")
             val uri = try {
                 saf.create(r.fileName, r.mime)
+            } catch (e: CapReached) {
+                runCatching { register.remove(rowId) }
+                return Step.Keep("too many folder calls are still running")
             } catch (e: Unknown) {
                 return Step.Keep("the direct create did not answer in time")
             } catch (e: Exception) {
@@ -465,6 +482,22 @@ class StagedPublish(
             runCatching { register.remove(rowId) }
             val doc = try { saf.query(uri) } catch (e: Exception) { null }
             return Step.Done(Result(uri, doc?.name?.takeIf { it.isNotBlank() } ?: r.fileName, doc?.let { knownMime(it, r) } ?: r.mime, adopted = false))
+        }
+    }
+
+    /**
+     * Round 3 follow-up (general R3-L1): once an attempt has finished, every EARLIER attempt of the same owner is superseded. Its
+     * hidden part is removed by its URI (never while its write may still land); a part that cannot be removed now is marked
+     * SUPERSEDED, which the sweep only ever deletes, never finishes. So an old part can never later be published over newer bytes.
+     */
+    private fun supersede(owner: String, published: String) {
+        val rows = runCatching { register.all() }.getOrNull() ?: return
+        for (row in rows) {
+            if (row.ownerKey != owner || row.publishId == attempt || row.uri == published) continue
+            val uri = row.uri
+            val removed = uri != null && !saf.writeRunning(row.publishId) && !saf.createRunning(row.publishId) &&
+                (try { saf.query(uri)?.let { RecordingNames.isHiddenStaging(it.name) && saf.delete(uri) } ?: true } catch (e: Exception) { false })
+            if (removed) runCatching { register.remove(row.publishId) } else runCatching { register.supersede(row.publishId) }
         }
     }
 

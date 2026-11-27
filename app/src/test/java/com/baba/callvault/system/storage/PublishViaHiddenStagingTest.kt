@@ -376,15 +376,43 @@ class PublishViaHiddenStagingTest {
     // ---- round 3 ----------------------------------------------------------------------------------------------------
 
     @Test
-    fun `M1 - a retry never overwrites an earlier attempt's row - its complete other-bytes part stays tracked`() {
+    fun `M1 - a retry never overwrites an earlier attempt's row, and once it finishes the earlier part is superseded by URI`() {
         val saf = FakeFolderProvider(bytes)
         val reg = FakeRegister()
         val old = saf.put(".call.cvpart.ogg", ByteArray(bytes.size) { 7 })
         reg.rows["p0"] = row(old)
-        val r = publisher(saf, reg).publish(request(publishId = "p0"))!!
+        val events = ArrayList<String>()
+        val spy = object : StagedPublish.Reg by reg {
+            override fun put(row: StagingRegister.Row): Boolean { events += "put:" + row.publishId; return reg.put(row) }
+        }
+        val r = StagedPublish(saf, spy, { lines += it }).publish(request(publishId = "p0"))!!
         assertEquals("call.ogg", r.name)
-        assertTrue("the earlier part is still tracked", reg.rows.containsKey("p0"))
+        assertTrue("the new attempt never reused the earlier row's key", events.none { it == "put:p0" })
+        assertTrue("superseded: removed by its URI, never finished", saf.deleted.contains(old))
+        assertTrue(reg.rows.isEmpty())
+    }
+
+    @Test
+    fun `R3-L1 - an earlier part whose write may still land is marked SUPERSEDED, never deleted under it`() {
+        val saf = FakeFolderProvider(bytes)
+        val reg = FakeRegister()
+        val old = saf.put(".call.cvpart.ogg", ByteArray(bytes.size) { 7 })
+        reg.rows["e1"] = row(old, id = "e1", path = "/data/waiting/rec_wait_OLD.tmp").copy(ownerKey = "own")
+        saf.runningWrites += "e1"
+        publisher(saf, reg).publish(request(publishId = "own"))!!
+        assertEquals(StagingRegister.State.SUPERSEDED, reg.rows["e1"]!!.state)
         assertTrue(saf.docs.containsKey(old))
+    }
+
+    @Test
+    fun `a create refused by the thread cap removes its CREATING row at once`() {
+        val inner = FakeFolderProvider(bytes)
+        val reg = FakeRegister()
+        val capped = object : StagedPublish.Saf by inner {
+            override fun create(name: String, mime: String): String? = throw StagedPublish.CapReached("cap")
+        }
+        assertNull(StagedPublish(capped, reg, { lines += it }).publish(request()))
+        assertTrue(reg.rows.isEmpty())
     }
 
     @Test
@@ -400,16 +428,29 @@ class PublishViaHiddenStagingTest {
     }
 
     @Test
-    fun `an earlier attempt renamed before it could record it is adopted by the key the private copy had then`() {
+    fun `a repair's earlier attempt renamed before it could record it is adopted by the key the private copy had then`() {
         val saf = FakeFolderProvider(bytes)
         val reg = FakeRegister()
         val earlier = ByteArray(bytes.size) { 9 }
         saf.put("call.ogg", earlier)
         reg.rows["p0"] = row("content://tree/gone").copy(contentKey = FakeFolderProvider.keyOf(earlier))
-        val r = publisher(saf, reg).publish(request())!!
+        val r = publisher(saf, reg).publish(request(caller = StagingRegister.Caller.REPAIR))!!
         assertTrue(r.adopted)
         assertEquals(1, saf.docs.size)
         assertTrue(reg.rows.isEmpty())
+    }
+
+    @Test
+    fun `R3-L1 - another caller never adopts an older document by an old key (its newer private bytes would be lost)`() {
+        val saf = FakeFolderProvider(bytes)
+        val reg = FakeRegister()
+        val earlier = ByteArray(bytes.size) { 9 }
+        val older = saf.put("call.ogg", earlier)
+        reg.rows["p0"] = row("content://tree/gone").copy(contentKey = FakeFolderProvider.keyOf(earlier))
+        val r = publisher(saf, reg).publish(request(caller = StagingRegister.Caller.WAITING))!!
+        assertFalse(r.adopted)
+        assertEquals("call (1).ogg", r.name)
+        assertTrue(saf.docs.containsKey(older))
     }
 
     @Test

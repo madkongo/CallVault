@@ -39,7 +39,8 @@ class StagingRegister(private val file: File) {
      * CREATING: written before the create, no URI yet. STAGED: the hidden part's URI is known. DIRECT (round 3, L2): the direct path's
      * document under the FINAL name, tracked until its copy is complete, so a partial is never left untracked under that name.
      */
-    enum class State { CREATING, STAGED, DIRECT }
+    /** SUPERSEDED (round 3 follow-up): an earlier attempt of an owner whose newer attempt finished; only ever removed by URI. */
+    enum class State { CREATING, STAGED, DIRECT, SUPERSEDED }
 
     data class Row(
         val publishId: String,
@@ -155,19 +156,44 @@ class StagingRegister(private val file: File) {
             runCatching { failures.delete() } // a successful read starts the count again (a missing file deletes nothing)
             return content
         }
-        val count = (runCatching { failures.readText().trim().toInt() }.getOrDefault(0)) + 1
+        // Spaced (round 3 follow-up): at most one failure counts per FAIL_SPACING_MS, so a burst of reads inside one publish never
+        // moves a register aside that a moment's glitch made unreadable.
+        val now = clock()
+        val (seen, lastAt) = runCatching {
+            failures.readText().trim().split(' ').let { it[0].toInt() to (it.getOrNull(1)?.toLong() ?: 0L) }
+        }.getOrDefault(0 to 0L)
+        if (seen > 0 && now - lastAt < FAIL_SPACING_MS) return null
+        val count = seen + 1
         if (count < MAX_FAILED_READS) {
-            runCatching { failures.writeText(count.toString()) }
+            runCatching { failures.writeText("$count $now") }
             return null
         }
-        val aside = File(file.parentFile, "publish-register.broken-${System.currentTimeMillis()}")
+        val aside = File(file.parentFile, "publish-register.broken-$now")
         val moved = runCatching { file.renameTo(aside) }.getOrDefault(false)
         runCatching { failures.delete() }
+        // Every row that can still be read is carried into the fresh register (written with the next change).
+        val salvaged = if (moved) salvage(aside) else emptyList()
+        // Written at once, so the fresh register holds them even if the next access is a write of only its own row.
+        if (salvaged.isNotEmpty()) StagingNote.writeAtomically(file, salvaged.joinToString("\n") { it.encode() }, durable = false)
         onBroken?.invoke(
-            if (moved) "publish: the staging register could not be read $count times; it was moved aside and a new one started"
+            if (moved) "publish: the staging register could not be read $count times; it was moved aside and a new one started with ${salvaged.size} rows it could still read"
             else "publish: the staging register could not be read $count times and could not be moved aside",
         )
-        return if (moved) Content(emptyList(), emptyList()) else null
+        return if (moved) Content(salvaged, emptyList()) else null
+    }
+
+    /** The rows of [broken] up to the first line that cannot be read. */
+    private fun salvage(broken: File): List<Row> {
+        val rows = ArrayList<Row>()
+        runCatching {
+            broken.bufferedReader().use { reader ->
+                while (true) {
+                    val line = reader.readLine() ?: break
+                    Row.decode(line)?.let { rows += it }
+                }
+            }
+        }
+        return rows
     }
 
     private fun write(durable: Boolean, change: (List<Row>) -> List<Row>): Boolean {
@@ -203,6 +229,12 @@ class StagingRegister(private val file: File) {
 
         /** Round 3 (Kotlin L2): after this many consecutive failed reads the file is moved aside. */
         const val MAX_FAILED_READS = 3
+
+        /** At most one failed read counts per this long. */
+        const val FAIL_SPACING_MS = 10 * 60_000L
+
+        /** Test hook: the wall clock. */
+        @Volatile internal var clock: () -> Long = { System.currentTimeMillis() }
 
         private val NO_ROWS = Content(emptyList(), emptyList())
 

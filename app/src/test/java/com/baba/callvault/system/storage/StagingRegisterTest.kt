@@ -113,18 +113,23 @@ class StagingRegisterTest {
         reg.put(row("p1"), durable = true)
         val lines = ArrayList<String>()
         StagingRegister.onBroken = { lines += it }
+        var now = 1_000_000L
+        StagingRegister.clock = { now }
         StagingRegister.readForTest = { throw java.io.IOException("unreadable") }
         assertNull(reg.rowsOrNull())
+        assertNull("a burst inside one publish counts once", reg.rowsOrNull())
         assertNull(reg.rowsOrNull())
+        now += StagingRegister.FAIL_SPACING_MS
+        assertNull("the second spaced failure", reg.rowsOrNull())
+        assertTrue(f.exists())
+        now += StagingRegister.FAIL_SPACING_MS
+        // The third spaced failure (the count is on disk, so across process starts) moves it aside, carrying the readable rows.
+        assertEquals(listOf("p1"), reg.rowsOrNull()!!.map { it.publishId })
         StagingRegister.readForTest = null
-        f.setReadable(true)
-        // The third consecutive failure (across process starts: the count is on disk) moves it aside.
-        StagingRegister.readForTest = { throw java.io.IOException("unreadable") }
-        assertEquals(emptyList<StagingRegister.Row>(), reg.rowsOrNull())
-        StagingRegister.readForTest = null
+        StagingRegister.clock = { System.currentTimeMillis() }
         assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("publish-register.broken-") })
         assertTrue(reg.put(row("p2"), durable = true))
-        assertEquals(listOf("p2"), reg.rows().map { it.publishId })
+        assertEquals(listOf("p1", "p2"), reg.rows().map { it.publishId })
         assertEquals(1, lines.size)
         StagingRegister.onBroken = null
     }
@@ -134,13 +139,17 @@ class StagingRegisterTest {
         val f = java.io.File(tmp.root, "r.tsv")
         val reg = StagingRegister(f)
         reg.put(row("p1"), durable = true)
+        var now = 1_000_000L
+        StagingRegister.clock = { now }
         StagingRegister.readForTest = { throw java.io.IOException("unreadable") }
-        assertNull(reg.rowsOrNull()); assertNull(reg.rowsOrNull())
+        assertNull(reg.rowsOrNull()); now += StagingRegister.FAIL_SPACING_MS; assertNull(reg.rowsOrNull())
         StagingRegister.readForTest = null
         assertEquals(1, reg.rows().size)
+        now += StagingRegister.FAIL_SPACING_MS
         StagingRegister.readForTest = { throw java.io.IOException("unreadable") }
         assertNull("the count started again", reg.rowsOrNull())
         StagingRegister.readForTest = null
+        StagingRegister.clock = { System.currentTimeMillis() }
         assertTrue(f.exists())
     }
 }

@@ -284,6 +284,16 @@ class HiddenLeftoverByRegisterTest {
     }
 
     @Test
+    fun `R3-L1 - a SUPERSEDED complete part with no other copy is deleted by its URI, never finished`() {
+        val row = leftover(full.copyOf())
+        rows[row.publishId] = row.copy(state = StagingRegister.State.SUPERSEDED)
+        val r = sweep()
+        assertEquals(0, r.finished)
+        assertEquals(1, r.deleted)
+        assertTrue(finished.isEmpty())
+    }
+
+    @Test
     fun `anything not proven is kept and counted`() {
         val row = leftover(full.copyOf())
         privateFiles[row.privatePath] = full.size.toLong() // complete, private intact, no final: the owner republishes it

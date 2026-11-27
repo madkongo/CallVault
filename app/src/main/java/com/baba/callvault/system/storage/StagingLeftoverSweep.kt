@@ -112,6 +112,10 @@ class StagingLeftoverSweep(private val env: Env) {
         }
         val doc = env.query(row, uri) ?: run { env.removeRow(row); return Action.DROP }
         if (row.state == StagingRegister.State.DIRECT) return judgeDirect(row, uri, doc)
+        // An earlier attempt whose owner published a newer one: only ever removed by its URI, never finished.
+        if (row.state == StagingRegister.State.SUPERSEDED) {
+            return if (RecordingNames.isHiddenStaging(doc.name)) deleteByUri(row, uri) else { env.removeRow(row); Action.DROP }
+        }
         // Round 3 (general L4): the URI no longer names a hidden staging document (renamed, on a stable-id provider, after a failed
         // row removal): nothing is left to clean, so the row goes and the document is not touched.
         if (!RecordingNames.isHiddenStaging(doc.name)) { env.removeRow(row); return Action.DROP }
