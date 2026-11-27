@@ -49,15 +49,17 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val runner = CutOffRepairRunner(PhoneEnv(applicationContext) { isStopped })
+        val originals = OriginalRepairRunner(OriginalRepairEnv(applicationContext) { isStopped })
         try {
-            when (runner.runOnce()) {
+            when (runBoth(runner::runOnce, originals::runOnce)) {
                 CutOffRepairRunner.Run.RETRY_CALL, CutOffRepairRunner.Run.RETRY_LATER -> Result.retry()
                 CutOffRepairRunner.Run.MORE -> { kick(applicationContext); Result.success() }
                 CutOffRepairRunner.Run.DONE -> Result.success()
             }
         } catch (e: CancellationException) {
-            // A WorkManager stop or cancellation, not our own call check: one attempt for the raw this run held (E6).
+            // A WorkManager stop or cancellation, not our own call check: one attempt for the raw or original this run held (E6).
             runner.current?.let { com.baba.callvault.utils.runCatchingSuspend { runner.onStopped(it) } }
+            originals.current?.let { com.baba.callvault.utils.runCatchingSuspend { originals.onStopped(it) } }
             throw e
         }
     }
@@ -115,7 +117,18 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             )
         }
 
-        override fun notice(kind: CutOffRepairRunner.Notice) {
+        override fun notice(kind: CutOffRepairRunner.Notice) = postNotice(context, kind)
+    }
+
+    companion object {
+        /** One repair per run, across both queues (design §4a): a pending waiting raw first, then the oldest pending 2.5.1 original. */
+        internal suspend fun runBoth(waiting: suspend () -> CutOffRepairRunner.Run, originals: suspend () -> CutOffRepairRunner.Run): CutOffRepairRunner.Run {
+            val first = waiting()
+            return if (first == CutOffRepairRunner.Run.DONE) originals() else first
+        }
+
+        /** The repair's notice (§5e). Never throws. */
+        fun postNotice(context: Context, kind: CutOffRepairRunner.Notice) {
             val text = context.getString(
                 when (kind) {
                     CutOffRepairRunner.Notice.REPAIRED -> R.string.recording_repaired
@@ -127,9 +140,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             runCatching { com.baba.callvault.services.recording.RecordingNotificationHelper(context).showErrorNotification(text) }
                 .onFailure { AppLogger.w(TAG, "Could not post the repair notice: ${it.message}") }
         }
-    }
 
-    companion object {
         private const val TAG = "CV:CutOffRepair"
         const val WORK_NAME = "cut_off_repair"
 
