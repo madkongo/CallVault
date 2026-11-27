@@ -382,6 +382,17 @@ object AdbShell {
     private fun adbdTcpPort(): Int? = LoopbackPorts.parse(getSystemProperty("service.adb.tcp.port"))
 
     /**
+     * [isOwnLoopbackListenerOpen] for a decision that CLEARS state (rv-g05b-r1 L2): null when the port property cannot be read at all,
+     * so only a positive reading of "not our listener" counts as closed. A property read, no ADB I/O.
+     */
+    internal fun ownLoopbackListenerOpenOrUnknown(context: Context): Boolean? {
+        val raw = runCatching {
+            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "service.adb.tcp.port") as? String
+        }.getOrNull() ?: return null
+        return runCatching { LoopbackPorts.isOurs(AppPreferences(context).getLoopbackAdbPort(), LoopbackPorts.parse(raw)) }.getOrNull()
+    }
+
+    /**
      * Whether adbd is actually running, from Android's own `init.svc.adbd`.
      *
      * The switch settings are not evidence of this: turning USB debugging off stops adbd while Wireless
@@ -1247,6 +1258,22 @@ object AdbShell {
         }
         // ensureConnected may itself have landed us on loopback already (nothing left to arm).
         if (connectLoopback(context)) return@withLockBlocking LoopbackArm.ARMED
+
+        // W3-G05 §6, round 2 (rv-g05b-r1 L1): the last moment before the adbd restart. Reaching Wireless debugging above can take
+        // seconds, and a switch to Shizuku writes the mode under its own lock, not this one: re-read it here. Not a readable
+        // built-in mode → no arm (arming restarts adbd, which stops Shizuku). The user's own button is not vetoed: its toggle is
+        // only offered in built-in mode, and its outcome is what the screen shows.
+        if (userRequest.get() != true) {
+            val mode = com.baba.callvault.server.savedMode(context)
+            if (mode == null || mode.needsShizuku) {
+                TransportTimeline.event(
+                    context,
+                    "off-Wi-Fi listener not armed: the mode is no longer built-in (${mode ?: "unreadable"}) just before the arm; " +
+                        "arming restarts adbd, which stops Shizuku",
+                )
+                return@withLockBlocking LoopbackArm.NO_ADB_SERVICE
+            }
+        }
 
         val port = AppPreferences(context).getLoopbackAdbPort()
         val mgr = AdbConnectionManager.getInstance(context)

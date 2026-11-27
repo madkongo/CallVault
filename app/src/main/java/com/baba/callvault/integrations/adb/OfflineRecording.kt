@@ -175,6 +175,8 @@ object OfflineRecording {
     fun runPendingDisarmIfDue(context: Context, trigger: String) {
         val store = PendingDisarmStore(context)
         if (!store.isPending) return
+        // W3-G05 §6 (G05-B, N2-015): held in Shizuku mode, before any ADB I/O or stamp.
+        if (heldForShizuku(context, store)) return
         // Not while the enable path is arming; the next look tries again.
         if (!transitionLock.tryLock()) return
         try {
@@ -218,13 +220,55 @@ object OfflineRecording {
     /** [runPendingDisarmIfDue] on a thread of its own, for the keep-alive's tick and the end of a call. */
     fun runPendingDisarmAsync(context: Context, trigger: String, callJustEnded: Boolean = false) {
         if (!PendingDisarmStore(context).isPending) return
-        Thread {
-            // Stamped here, on the worker thread: commit() must not run on the caller's (possibly main) thread.
-            if (callJustEnded) PendingDisarmStore(context).recordCallEnded(System.currentTimeMillis())
-            runCatching { runPendingDisarmIfDue(context, trigger) }
-        }
+        Thread { runPendingDisarmNow(context, trigger, callJustEnded) }
             .apply { isDaemon = true; name = "cv-pending-disarm" }.start()
     }
+
+    /** The body of [runPendingDisarmAsync], on its worker thread. */
+    internal fun runPendingDisarmNow(context: Context, trigger: String, callJustEnded: Boolean) {
+        // Held in Shizuku mode before the call-end stamp too (W3-G05 §6): nothing about the close is touched in that mode.
+        PendingDisarmStore(context).let { if (it.isPending && heldForShizuku(context, it)) return }
+        // Stamped here, on the worker thread: commit() must not run on the caller's (possibly main) thread.
+        if (callJustEnded) PendingDisarmStore(context).recordCallEnded(System.currentTimeMillis())
+        runCatching { runPendingDisarmIfDue(context, trigger) }
+    }
+
+    /**
+     * W3-G05 §6 (G05-B, N2-015): true when a pending close must not run now because the mode is Shizuku, or unreadable (treated as
+     * Shizuku). Closing the listener sends `usb:`, which restarts adbd and stops a non-root Shizuku with our recorder in it. No ADB I/O
+     * here, only a property read and the store:
+     * - the listener positively read as not ours (a reboot closed it): the mark is cleared, the policy's DROP, said always-on (r2 L2);
+     * - otherwise the mark is KEPT and the close runs once the phone is back in built-in mode; one always-on line per process;
+     * - either way the call-end time is forgotten (r2 L3): a call made in Shizuku mode is not stamped, so the next built-in look treats
+     *   the end as unknown, records "now" and waits the full quiet period.
+     * [savedMode] is null only on a throw: `getPrivilegedMode()` itself never throws (an unknown key reads as built-in). Called off the
+     * main thread (the tick, the call-end worker).
+     */
+    private fun heldForShizuku(context: Context, store: PendingDisarmStore): Boolean {
+        val mode = com.baba.callvault.server.savedMode(context)
+        if (mode != null && !mode.needsShizuku) return false
+        if (store.callEndedAtWallMs != null) store.forgetCallEnded()
+        if (AdbShell.ownLoopbackListenerOpenOrUnknown(context) == false) {
+            store.clear()
+            val line = "pending close of the off-Wi-Fi listener dropped: the listener is already closed (Shizuku mode)"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(context, line) }
+            return true
+        }
+        if (heldLineWritten.compareAndSet(false, true)) {
+            val why = if (mode == null) "the mode is unreadable, treated as Shizuku" else "Shizuku mode"
+            val line = "pending close of the off-Wi-Fi listener held: $why (closing restarts adbd, which stops Shizuku)"
+            AppLogger.i(TAG, line)
+            runCatching { TransportTimeline.event(context, line) }
+        }
+        return true
+    }
+
+    /** The held line is written once per process (§6), not on every keep-alive tick. */
+    private val heldLineWritten = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() = heldLineWritten.set(false)
 
     /** UI-2: the listener stays open when the disarm was skipped for a call and a listener of ours is really open. */
     internal fun isLeftOpen(mayDisarm: Boolean, ownListenerOpen: Boolean): Boolean = !mayDisarm && ownListenerOpen

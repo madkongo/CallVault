@@ -59,6 +59,16 @@ object ShizukuRestarter {
      */
     private val healing = AtomicBoolean(false)
 
+    /** What a heal is asked for; requests that arrive while one runs are merged into one (sweep M3). */
+    private data class HealRequest(val what: String, val underDialog: Boolean)
+
+    /**
+     * Sweep M3: the requests not yet run. A request that came while a heal was running used to be dropped, and when it came after
+     * that heal had released the heavy lock and told the user, Shizuku stayed down after "restarted". Now the running heal runs
+     * once more for them, however many came. The second run decides afresh: a Shizuku that answers gets no notice.
+     */
+    private val queued = AtomicReference<HealRequest?>(null)
+
     /**
      * Puts Shizuku back after [what] restarted `adbd`. Call only when a server **was** answering before.
      *
@@ -71,25 +81,80 @@ object ShizukuRestarter {
      */
     fun healAfterAdbdRestart(context: Context, what: String, underDialog: Boolean) {
         val appContext = context.applicationContext
+        // Queued BEFORE the flag is tried: a heal that is ending looks at the queue again after it clears the flag, so a request
+        // is either run by that heal or wins the flag and runs here; it is never lost between the two (M3).
+        queued.getAndUpdate { old ->
+            // Under a dialog only when every merged request was: otherwise the user is told as for a request with no dialog.
+            if (old == null) HealRequest(what, underDialog) else HealRequest("${old.what}; $what", old.underDialog && underDialog)
+        }
         if (!healing.compareAndSet(false, true)) {
-            AppLogger.i(TAG, "A Shizuku restart is already running; not starting a second for $what")
+            AppLogger.i(TAG, "A Shizuku restart is already running; it runs once more when it ends, for $what")
+            runCatching { TransportTimeline.event(appContext, "Shizuku restart already running: it runs once more when it ends (another adbd restart came in)") }
             return
         }
-        Thread {
+        healThread = Thread {
             try {
-                healNow(appContext, what, underDialog)
+                healQueued(appContext)
             } catch (t: Throwable) {
-                // A heal that throws must not take anything with it: by here the ADB work the user asked
-                // for has already succeeded, and this is a courtesy to another app.
-                AppLogger.e(TAG, "Restarting Shizuku after $what failed outright: ${t.message}", t)
-                runCatching { SilentFailureNotifier.warnShizukuRestartFailed(appContext) }
-            } finally {
+                // Never leave the flag held: every later request would be queued behind a heal that no longer runs. Nor a request
+                // orphaned in the queue (Kotlin r1 LOW 2): it is dropped here, said always-on, and the next adbd restart asks again.
+                val orphaned = queued.getAndSet(null) != null
                 healing.set(false)
+                AppLogger.e(TAG, "The Shizuku restart loop ended by ${t.javaClass.simpleName}", t)
+                runCatching {
+                    TransportTimeline.event(
+                        appContext,
+                        "Shizuku restart loop ended by an unexpected throw" + if (orphaned) "; a queued restart request was dropped" else "",
+                    )
+                }
             }
-        }.apply { isDaemon = true; name = "cv-shizuku-heal" }.start()
+        }.apply { isDaemon = true; name = "cv-shizuku-heal" }
+        healThread?.start()
     }
 
-    private fun healNow(context: Context, what: String, underDialog: Boolean) {
+    /** Runs the queued heals until none is left, then lets go of [healing] (M3). Bounded: each pass consumes the requests made so far. */
+    private fun healQueued(context: Context) {
+        var pass = 0
+        do {
+            val request = queued.getAndSet(null) ?: continue
+            if (pass++ > 0) AppLogger.i(TAG, "Running the Shizuku restart once more, for requests that came in during the last one")
+            healOne(context, request)
+        } while (queued.get() != null || claimForLateRequest())
+    }
+
+    /** Lets go of the flag; takes it back when a request queued in the meantime and no new heal took it first. */
+    private fun claimForLateRequest(): Boolean {
+        healing.set(false)
+        return queued.get() != null && healing.compareAndSet(false, true)
+    }
+
+    private fun healOne(context: Context, request: HealRequest) {
+        try {
+            healNow(context, request.what, request.underDialog)
+        } catch (t: Throwable) {
+            // A heal that throws must not take anything with it: by here the ADB work the user asked
+            // for has already succeeded, and this is a courtesy to another app.
+            AppLogger.e(TAG, "Restarting Shizuku after ${request.what} failed outright: ${t.message}", t)
+            runCatching { SilentFailureNotifier.warnShizukuRestartFailed(context) }
+        }
+    }
+
+    /** The running heal thread, kept only so a test can wait for it to end (no other reader). */
+    @Volatile private var healThread: Thread? = null
+
+    /** Waits (bounded) for a heal thread from the last test to end, then clears the flag and the queue (Kotlin r1 LOW 3). */
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() {
+        runCatching { healThread?.join(RESET_JOIN_MS) }
+        healThread = null
+        healing.set(false)
+        queued.set(null)
+    }
+
+    private const val RESET_JOIN_MS = 10_000L
+
+    @androidx.annotation.VisibleForTesting
+    internal fun healNow(context: Context, what: String, underDialog: Boolean) {
         var verified = false
         val heal = AdbShell.heavyAdbLock.withLockBlocking("restarting Shizuku") {
             val decision = ShizukuHealPolicy.decide(

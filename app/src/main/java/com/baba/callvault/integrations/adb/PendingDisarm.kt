@@ -60,6 +60,9 @@ class PendingDisarmStore(context: Context) {
 
     fun recordCallEnded(wallMs: Long) { prefs.edit().putLong(CALL_ENDED_KEY, wallMs).commit() }
 
+    /** The call-end time becomes unknown again: the next built-in look records "now" and waits the full quiet period. */
+    fun forgetCallEnded() { prefs.edit().remove(CALL_ENDED_KEY).commit() }
+
     fun set() { prefs.edit().putBoolean(KEY, true).commit() }
 
     fun clear() { prefs.edit().remove(KEY).commit() }

@@ -46,6 +46,9 @@ internal class SwitchTransaction(
             runCatching { DaemonKeepAliveService.start(app, fromSwitch = true) }
             SwitchState.Finished(id, target, SwitchOutcome(ModeSwitchResult.RecorderDidNotStart))
         }
+        // Sweep M1: a keep-alive start skipped during the switch is made up once, whatever the exit, before the state is published (so
+        // no next switch starts between). Never throws.
+        ModeSwitchRunner.payOwedKeepAliveStart(app, id)
         ModeSwitchRunner.publish(end)
     }
 
