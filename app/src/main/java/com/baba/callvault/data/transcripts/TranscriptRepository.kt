@@ -155,10 +155,15 @@ object TranscriptRepository {
 
     /** Removes a transcript, leaving the recording. Someone may want the audio but not the text. */
     suspend fun delete(context: Context, displayName: String) {
-        TranscribeAgainBackup.clear(context, displayName)
-        dao(context).deleteFor(displayName)
+        deleteRows(context, displayName)
         // The .md beside the audio mirrors what was just deleted; rewrite it from what remains (C112).
         TranscriptSidecar.refresh(context, displayName)
+    }
+
+    /** The Room half of [delete]: the rows and the Transcribe-again backup, no file work (G11-A: the sidecar runs outside the FIFO). */
+    suspend fun deleteRows(context: Context, displayName: String) {
+        TranscribeAgainBackup.clear(context, displayName)
+        dao(context).deleteFor(displayName)
     }
 
     /**
@@ -174,9 +179,15 @@ object TranscriptRepository {
      * out is the mistake [LibraryCounts] exists to prevent.
      */
     suspend fun deleteSummary(context: Context, displayName: String) {
-        if (!TranscriptDatabase.exists(context)) return
-        TranscriptDatabase.get(context).summaryDao().deleteFor(displayName)
+        if (!deleteSummaryRows(context, displayName)) return
         TranscriptSidecar.refresh(context, displayName)
+    }
+
+    /** The Room half of [deleteSummary]. False when there is no database, so nothing to remove and no file to touch. */
+    suspend fun deleteSummaryRows(context: Context, displayName: String): Boolean {
+        if (!TranscriptDatabase.exists(context)) return false
+        TranscriptDatabase.get(context).summaryDao().deleteFor(displayName)
+        return true
     }
 
     /**

@@ -17,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,14 +32,16 @@ import kotlinx.coroutines.launch
  * the race, the IME's composing text was reset under it, and letters came out swapped or missing
  * ("hello note" typed over adb read "o otehe"). Reported on 2.4.1 as "you cannot save a note".
  *
- * Saves [debounceMs] after the last keystroke, and at once on [flush] (leaving the screen). A
- * value that changes in the store while nothing is being typed — a merge — replaces the draft.
+ * Saves [debounceMs] after the last keystroke, and at once on [flush] (leaving the screen, or the app). A
+ * value that changes in the store while nothing is being typed — a merge — replaces the draft. [save] must not run in
+ * the composition's scope: recreation cancels it in the same disposal that flushes ([com.baba.callvault.data.UserWrites]).
  */
 class NoteDraft(
     initial: String,
     private val scope: CoroutineScope,
     private val debounceMs: Long,
     private val save: (String) -> Unit,
+    private val clock: () -> Long = { System.nanoTime() / 1_000_000L },
 ) {
     var text by mutableStateOf(initial)
         private set
@@ -47,6 +51,14 @@ class NoteDraft(
         private set
 
     private var pending: Job? = null
+
+    /**
+     * The text last handed to [save] and when (L7). Saves land in order (one FIFO), but an OLDER value's echo can still
+     * reach [stored] after a newer one was queued; adopting it would revert the field. Until the echo of this value
+     * arrives, or [ECHO_WAIT_MS] pass, other store values are ignored; then idle adoption resumes (a merge needs it).
+     */
+    private var lastEnqueued: String? = null
+    private var lastEnqueuedAt = 0L
 
     fun edit(new: String) {
         if (new == text && isSaved) return
@@ -66,19 +78,29 @@ class NoteDraft(
         if (!isSaved) commit()
     }
 
-    /** The store's current value: adopted unless letters are being typed over it. */
+    /** The store's current value: adopted unless letters are being typed over it, or it is an older echo (L7). */
     fun stored(value: String) {
+        val waiting = lastEnqueued
+        if (waiting != null) {
+            if (value != waiting && clock() - lastEnqueuedAt < ECHO_WAIT_MS) return
+            lastEnqueued = null
+        }
         if (isSaved && value != text) text = value
     }
 
     private fun commit() {
         save(text)
+        lastEnqueued = text
+        lastEnqueuedAt = clock()
         isSaved = true
     }
 
     companion object {
         /** Long enough to cover a pause between words, short enough that leaving never waits. */
         const val DEBOUNCE_MS = 600L
+
+        /** How long an older store value is ignored while the echo of the last save is awaited (L7). */
+        const val ECHO_WAIT_MS = 5_000L
     }
 }
 
@@ -100,6 +122,8 @@ fun rememberNoteDraft(stored: String, key: Any?, onSave: (String) -> Unit): Note
     }
     LaunchedEffect(draft, stored) { draft.stored(stored) }
     DisposableEffect(draft) { onDispose { draft.flush() } }
+    // Leaving the app (Home, the app-lock swap, a swipe-kill after ON_STOP) saves too: onDispose may never come (#268).
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { draft.flush() }
     return draft
 }
 

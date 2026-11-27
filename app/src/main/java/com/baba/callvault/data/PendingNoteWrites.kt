@@ -1,0 +1,67 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.data
+
+import android.annotation.SuppressLint
+import android.content.Context
+import com.baba.callvault.utils.DurablePrefs
+import org.json.JSONObject
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * Note texts whose database write failed (G11-A, #268 M5): `(name, text, attempt)`, retried at the next app start, the
+ * next ON_START and the next successful write. Prefs, not a table, on purpose: an entry exists exactly when the database
+ * write failed (SQLiteFull), so the database cannot hold it. Per-device state: G09 keeps it out of settings export.
+ *
+ * Every write is a `commit()`; when even that fails (a full disk) the text is held in memory for the life of the process
+ * and retried the same way. Only [UserWrites]' consumer touches it, on IO.
+ */
+@DurablePrefs(offMain = "only UserWrites' FIFO consumer calls it, on Dispatchers.IO")
+internal object PendingNoteWrites {
+
+    const val PREFS_NAME = "pending_note_writes"
+    private const val FIELD_TEXT = "text"
+    private const val FIELD_ATTEMPT = "attempt"
+
+    data class Entry(val name: String, val text: String, val attempt: Int)
+
+    /** Entries whose prefs commit failed, held for the life of the process. */
+    private val inMemory = ConcurrentHashMap<String, Entry>()
+
+    /** Stores [entry], replacing any older text for the name. False when only the in-memory copy holds it. */
+    fun put(context: Context, entry: Entry): Boolean {
+        val value = JSONObject().put(FIELD_TEXT, entry.text).put(FIELD_ATTEMPT, entry.attempt).toString()
+        val committed = commit(context) { putString(entry.name, value) }
+        if (committed) inMemory.remove(entry.name) else inMemory[entry.name] = entry
+        return committed
+    }
+
+    /** Drops [name]'s entry: its write succeeded, a newer edit replaced it, or the recording is gone. */
+    fun drop(context: Context, name: String) {
+        inMemory.remove(name)
+        if (prefs(context).contains(name)) commit(context) { remove(name) }
+    }
+
+    /** Every entry, the in-memory ones winning. An entry that cannot be parsed is skipped (and kept for a later look). */
+    fun all(context: Context): List<Entry> {
+        val stored = runCatching { prefs(context).all }.getOrDefault(emptyMap<String, Any?>()).mapNotNull { (name, raw) ->
+            runCatching {
+                val json = JSONObject(raw as String)
+                Entry(name, json.getString(FIELD_TEXT), json.optInt(FIELD_ATTEMPT, 1))
+            }.getOrNull()
+        }.associateBy { it.name }
+        return (stored + inMemory).values.toList()
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    @SuppressLint("ApplySharedPref") // Deliberate: the entry must survive process death; called on IO only.
+    private inline fun commit(context: Context, block: android.content.SharedPreferences.Editor.() -> Unit): Boolean =
+        runCatching { prefs(context).edit().apply(block).commit() }.getOrDefault(false)
+}

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A (rf/g11a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="note_save_failed_retrying">Не вдалося зберегти нотатку. CallVault і далі намагатиметься.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="merge_failed_busy">Нотатки ще зберігаються. Спробуйте ще раз за мить.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="library_text_file_kept">Текст видалено, але файл поруч із записом не вдалося оновити, і він досі його містить.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_device_title">Видалити копію на цьому телефоні?</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_drive_title">Видалити копію на Диску?</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copies_changed">Копії цього запису змінилися, поки вікно було відкрите. Виберіть знову.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copy_not_found">Цю копію не знайдено, тому нічого не видалено.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="export_include_note_and_tags">Додати мою нотатку й теги</string>
+</resources>

@@ -215,6 +215,8 @@ class CallVaultApplication : Application() {
         com.baba.callvault.system.storage.repair.RepairScanWorker.schedule(applicationContext)
         // A delete the user made that a process death interrupted is finished now (BabApps #258, #431).
         RecordingDeleter.scheduleDrain(applicationContext)
+        // Note saves that failed in an earlier process (G11-A, #268): retried now, on the writer's own IO consumer.
+        com.baba.callvault.data.UserWrites.retryPending(applicationContext)
         runCatching { SyncScheduler.apply(applicationContext) }
             .onFailure { AppLogger.w(TAG, "Sync scheduler apply failed: ${it.message}") }
 
@@ -343,7 +345,7 @@ class CallVaultApplication : Application() {
                     runCatching { com.baba.callvault.services.recording.OrphanRecorderSession.settle(applicationContext, "app start") }
                         .onFailure { AppLogger.e(TAG, "Orphan recorder check at start failed: ${it.message}", it) }
                 }
-                CoroutineScope(Dispatchers.IO).launch {
+                ProcessScope.scope.launch {
                     SilentFailureNotifier.checkSyncHealth(applicationContext)
                 }
                 // A recording left behind by a call the phone cut off, e.g. by killing this process mid-call.
@@ -388,4 +390,13 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
                 .onFailure { AppLogger.w("CV:CallVaultApplication", "VoIP re-arm failed: ${it.message}") }
         }.apply { isDaemon = true; name = "cv-voip-rearm" }.start()
     }
+}
+
+/**
+ * The threading policy's "Process" scope, owned by [CallVaultApplication]: it lives as long as the process and is never
+ * cancelled. For work that must outlive every screen (a user's note save, a health check at start). IO, supervised, so
+ * one failing job never cancels the others.
+ */
+object ProcessScope {
+    val scope: CoroutineScope = CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.IO)
 }

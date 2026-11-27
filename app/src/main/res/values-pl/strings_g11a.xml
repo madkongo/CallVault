@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A (rf/g11a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="note_save_failed_retrying">Nie udało się zapisać notatki. CallVault będzie próbować dalej.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="merge_failed_busy">Notatki wciąż są zapisywane. Spróbuj ponownie za chwilę.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="library_text_file_kept">Tekst został usunięty, ale pliku obok nagrania nie udało się zaktualizować i nadal go zawiera.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_device_title">Usunąć kopię na tym telefonie?</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_drive_title">Usunąć kopię na Dysku?</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copies_changed">Kopie tego nagrania zmieniły się, gdy to okno było otwarte. Wybierz ponownie.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copy_not_found">Nie znaleziono tej kopii, więc nic nie zostało usunięte.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="export_include_note_and_tags">Dołącz moją notatkę i tagi</string>
+</resources>

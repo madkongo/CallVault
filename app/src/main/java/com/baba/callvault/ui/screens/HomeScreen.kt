@@ -1031,15 +1031,11 @@ fun HomeScreen(
                 summaryState = summaryState,
                 peaks = peaks,
                 note = note,
-                onNoteChange = { text ->
-                    transcriptScope.launch {
-                        RecordingExtrasRepository.saveNote(context, displayName, text)
-                    }
-                },
+                onNoteChange = HomeUserWrites.noteSaver(context, displayName, openItem),
                 flags = flags,
                 onPlayFromFlag = { atMs -> viewModel.playFrom(openItem.uri, atMs.toInt()) },
                 onRemoveFlag = { atMs ->
-                    transcriptScope.launch { FlagRepository.remove(context, displayName, atMs) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { FlagRepository.remove(it, displayName, atMs) }
                 },
                 isFavourite = isFavourite,
                 onToggleFavourite = {
@@ -1048,19 +1044,19 @@ fun HomeScreen(
                 tags = tags,
                 knownTags = knownTags.map { it.tag },
                 onAddTag = { text ->
-                    transcriptScope.launch { TagRepository.add(context, displayName, text) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.add(it, displayName, text) }
                 },
                 onRemoveTag = { tag ->
-                    transcriptScope.launch { TagRepository.remove(context, displayName, tag) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.remove(it, displayName, tag) }
                 },
                 onRenameTag = { tag, newName ->
-                    transcriptScope.launch { TagRepository.rename(context, tag, newName) }
+                    HomeUserWrites.tagWrite(context, null, null) { TagRepository.rename(it, tag, newName) }
                 },
                 onDeleteTagEverywhere = { tag ->
-                    transcriptScope.launch { TagRepository.deleteEverywhere(context, tag) }
+                    HomeUserWrites.tagWrite(context, null, null) { TagRepository.deleteEverywhere(it, tag) }
                 },
                 onDismissSuggestedTag = { tag ->
-                    transcriptScope.launch { TagRepository.dismissSuggestion(context, displayName, tag) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.dismissSuggestion(it, displayName, tag) }
                 },
                 onSummarise = { SummaryScheduler.runNow(context, displayName) },
                 onStopSummary = { SummaryScheduler.stopNow(context) },
@@ -2080,11 +2076,7 @@ fun HomeScreen(
             // The same table, the same key and the same export the playback screen writes to — a
             // second door onto one note, not a second note. It is the ONLY door for a transcript
             // whose recording is gone, which has no playback screen to reach.
-            onNoteChange = { text ->
-                transcriptScope.launch {
-                    RecordingExtrasRepository.saveNote(context, displayName, text)
-                }
-            },
+            onNoteChange = HomeUserWrites.noteSaver(context, displayName, row),
             tags = sheetTags,
             positionMs = if (isThisTrack) playback.positionMs.toLong() else -1L,
             // Before play the sheet showed 0:00 / 0:00 for EVERY recording, a healthy 12 s import included
@@ -2420,7 +2412,7 @@ fun HomeScreen(
                 else -> stringResource(R.string.transcript_delete_confirm_message, label)
             },
             onConfirm = {
-                transcriptScope.launch { TranscriptRepository.delete(context, displayName) }
+                HomeUserWrites.deleteTexts(context, listOf(displayName), LibraryRowActions.Page.Transcripts)
                 // Deleted, so there is nothing to go back to — and nothing left on the page that was
                 // showing it, which is still composed underneath this dialog. Leaving it there would
                 // hold a reader on a page whose text is being removed from under them, and leave the
@@ -2451,7 +2443,7 @@ fun HomeScreen(
             // confirmation that implied otherwise would teach the user to distrust the ones that are.
             message = stringResource(R.string.library_summary_delete_confirm_message, label),
             onConfirm = {
-                transcriptScope.launch { TranscriptRepository.deleteSummary(context, displayName) }
+                HomeUserWrites.deleteTexts(context, listOf(displayName), LibraryRowActions.Page.Summaries)
                 deleteSummaryFor = null
             },
             onDismiss = { deleteSummaryFor = null },
@@ -2476,23 +2468,10 @@ fun HomeScreen(
                 libraryRecordings.none { it.displayName == name }
             },
             onConfirm = {
-                transcriptScope.launch {
-                    // One at a time, in the order they were listed. Each delete is its own
-                    // transaction, so a failure part-way through leaves the ones already removed
-                    // removed rather than rolling back a batch the user has watched disappear.
-                    picked.forEach { name ->
-                        when (page) {
-                            LibraryRowActions.Page.Summaries ->
-                                TranscriptRepository.deleteSummary(context, name)
-
-                            // The TEXT. Never RecordingCatalog.removeName, which runs the cascade
-                            // and would take the recording's note, tags and stars with it — from a
-                            // page about words.
-                            LibraryRowActions.Page.Transcripts ->
-                                TranscriptRepository.delete(context, name)
-                        }
-                    }
-                }
+                // One at a time, in the order they were listed; each row its own transaction, on the process-level writer so
+                // leaving the screen cannot stop the batch halfway (G11-A). The TEXT only, never RecordingCatalog.removeName,
+                // which would take the recording's note, tags and stars with it — from a page about words.
+                HomeUserWrites.deleteTexts(context, picked, page)
                 showLibraryBulkDelete = false
                 librarySelection = LibrarySelection.EMPTY
             },

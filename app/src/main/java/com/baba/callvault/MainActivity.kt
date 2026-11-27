@@ -167,6 +167,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // A note save that failed earlier (a full disk) is tried again whenever the app comes back (G11-A); non-blocking.
+        com.baba.callvault.data.UserWrites.retryPending(this)
         lockEnabled = AppLock.isEnabled(this)
         applySecureFlag()
         if (AppLock.isEnabled(this) && !isUnlocked) promptForUnlock()

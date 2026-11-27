@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A (rf/g11a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="note_save_failed_retrying">یادداشت شما ذخیره نشد. CallVault به تلاش ادامه می‌دهد.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="merge_failed_busy">یادداشت‌ها هنوز در حال ذخیره‌اند. لحظه‌ای بعد دوباره امتحان کنید.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="library_text_file_kept">متن حذف شد، اما فایل کنار ضبط به‌روز نشد و هنوز آن را دارد.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_device_title">نسخهٔ روی این تلفن حذف شود؟</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_drive_title">نسخهٔ موجود در Drive حذف شود؟</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copies_changed">نسخه‌های این ضبط در حالی که این پنجره باز بود تغییر کرد. دوباره انتخاب کنید.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copy_not_found">این نسخه پیدا نشد، بنابراین چیزی حذف نشد.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="export_include_note_and_tags">یادداشت و برچسب‌هایم را هم بگذار</string>
+</resources>

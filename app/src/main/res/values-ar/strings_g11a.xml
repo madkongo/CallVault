@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A (rf/g11a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="note_save_failed_retrying">تعذّر حفظ ملاحظتك. سيواصل CallVault المحاولة.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="merge_failed_busy">لا تزال الملاحظات قيد الحفظ. حاول مرة أخرى بعد لحظة.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="library_text_file_kept">حُذف النص، لكن تعذّر تحديث الملف الموجود بجانب التسجيل ولا يزال يحتويه.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_device_title">هل تريد حذف النسخة الموجودة على هذا الهاتف؟</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_only_copy_drive_title">هل تريد حذف النسخة الموجودة في Drive؟</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copies_changed">تغيّرت نُسخ هذا التسجيل أثناء فتح هذه النافذة. اختر مرة أخرى.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="delete_copy_not_found">تعذّر العثور على هذه النسخة، لذلك لم يُحذف أي شيء.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
+    <string name="export_include_note_and_tags">تضمين ملاحظتي ووسومي</string>
+</resources>
