@@ -84,9 +84,11 @@ class CallStartBudget internal constructor(
 
     fun ended(): Boolean = endReason() != null
 
-    /** R2-L1: this start was ended by a STANDBY announcing the next call (not by a STOP or a newer START). */
-    fun endedByNewCall(): Boolean =
-        serials.stopCount == stopCountAtStart && serials.startSerial != serial && serials.announcedSerial > serial
+    /**
+     * R2-L1 / R3-L1: a STANDBY announcing the next call came after this start began, so its not-recorded notice is due whatever
+     * else came (a STOP after or before the STANDBY included): the notice is a separate notification and cannot touch the next call's.
+     */
+    fun endedByNewCall(): Boolean = serials.announcedSerial > serial
 
     /** The same call start, timed from [nowMs] (M1): the serial and the STOP baseline are kept, so a renewal never revives it. */
     fun renewed(nowMs: Long): CallStartBudget = CallStartBudget(serial, stopCountAtStart, nowMs, serials)

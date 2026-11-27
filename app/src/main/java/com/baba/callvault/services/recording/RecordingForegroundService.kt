@@ -188,6 +188,12 @@ class RecordingForegroundService : Service() {
         @Volatile
         internal var handOffSleep: (Long) -> Unit = { Thread.sleep(it) }
             internal set
+
+        /** Test hook: told of [TEST_EVENT_WAIT_ENTERED] and [TEST_EVENT_ENDED_NOTICE], so a test waits on the event, not on time. */
+        @Volatile
+        internal var testEvents: ((String) -> Unit)? = null
+        internal const val TEST_EVENT_WAIT_ENTERED = "carrier wait entered"
+        internal const val TEST_EVENT_ENDED_NOTICE = "ended-by-new-call notice posted"
     }
 
     // ── Dependencies ──────────────────────────────────────────────────────────
@@ -464,7 +470,10 @@ class RecordingForegroundService : Service() {
         clock = android.os.SystemClock::elapsedRealtime,
         sleep = { Thread.sleep(it) },
         log = { CallEndLog.record(applicationContext, it) },
-        onWaiting = { waiting -> carrierWaitSerial = if (waiting) budget.serial else 0L },
+        onWaiting = { waiting ->
+            carrierWaitSerial = if (waiting) budget.serial else 0L
+            if (waiting) testEvents?.invoke(TEST_EVENT_WAIT_ENTERED)
+        },
     )
 
     /** The device-wide call state (never a per-subscription instance); a missing permission or a throw is UNREAD. A debug fault may fix it. */
@@ -1047,8 +1056,14 @@ class RecordingForegroundService : Service() {
                     // R2-L1: a STANDBY for the next call ended this waiting start. Its "not recorded" notice is still due (Q25): it
                     // is a separate error notice, so it cannot touch the new call's Record notice. Nothing else of the old start's
                     // shared clean-up runs. No capture of any kind follows: both sides or nothing.
-                    CallEndLog.record(applicationContext, "call start #${budget.serial}: ended by the next call's STANDBY while waiting; its not-recorded notice is shown")
-                    notificationHelper.showErrorNotification(e.userFriendlyMessage)
+                    // R3-M1: the notice first; the line then says what happened.
+                    val shown = runCatching { notificationHelper.showErrorNotification(e.userFriendlyMessage) }.isSuccess
+                    CallEndLog.record(
+                        applicationContext,
+                        "call start #${budget.serial}: ended by the next call's STANDBY while waiting; its not-recorded notice " +
+                            if (shown) "is shown" else "could not be posted",
+                    )
+                    testEvents?.invoke(TEST_EVENT_ENDED_NOTICE)
                 } else {
                     ifStillCurrent(budget.serial, "error notice") { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
                 }
