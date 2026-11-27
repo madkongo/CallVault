@@ -467,4 +467,23 @@ interface IRecorderService {
      * its onTransact returns false and the proxy reads 0 from the empty reply, so 0 means "old recorder". Appended last of all.
      */
     int recorderApiLevel();
+
+    /**
+     * What the recorder (as the shell user) saw around a change of Wireless debugging at wall-clock [atEpochMs], within a few seconds
+     * either way (BabApps #434): the access point's hash, whether the system logged a network change, an ADB TLS connect or a new
+     * shell-uid process that is not ours, a Shizuku server that has just started, and which window has the focus. One short line
+     * (`v1;key=value;...`), verdict-sized: never raw log text, names or SSIDs. Every read is bounded; a probe that cannot run answers
+     * `na`. Present in both recorder hosts, as RecorderServiceImpl is shared. Appended last: transaction codes are positional. A daemon
+     * from an older APK lacks it; the app then holds the change as unknown, never as "no".
+     */
+    String wdEvidence(long atEpochMs);
+
+    /**
+     * What the recorder saw of Wireless debugging while the app may have been dead (BabApps #454, G04-A round 6): FACTS only, as versioned lines, at most 64.
+     * The first line is a header `v1;H;<boot>;<lastSeq>;<mode>`, then this boot's records after the cursor ([bootId], [seq]), oldest first, a PAGE of at most 64 (the caller pages
+     * with the last seq it got, until it reaches the header's lastSeq); with a negative [bootId], the newest 64 records of any boot. Answered from memory, never from a file.
+     * Null, empty or another version means "unknown" to the app, never "nothing happened". Present in both recorder hosts, as RecorderServiceImpl is shared.
+     * Appended last: transaction codes are positional.
+     */
+    String[] wdWatchSince(int bootId, long seq);
 }

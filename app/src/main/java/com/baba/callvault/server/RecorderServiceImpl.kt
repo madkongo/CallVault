@@ -118,6 +118,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         // Pre-warm the codec list once, on the worker, so the first call after a recorder boot does not pay for it between
         // the answer and its first frame (BabApps #432, #327). Only a warm-up: the capture start's order is unchanged.
         postJob { com.baba.callvault.server.encoder.EncoderPrewarm.run() }
+        // The recorder keeps watching Wireless debugging while the app is dead (BabApps #454).
+        RecorderWdWatchHost.start()
     }
 
     /**
@@ -533,14 +535,21 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun approveWirelessDebuggingNetwork(alwaysAllow: Boolean): String =
         approvalCalls.approveNetwork { WirelessDebuggingApproval.approveCurrentNetwork(alwaysAllow) }
 
-    override fun setDebuggingSetting(key: String?, value: String?): String =
-        DebuggingSettingWrite.run(key, value, busyReason = ::busyReason, put = WirelessDebuggingApproval::putGlobalSetting, current = WirelessDebuggingApproval::getGlobalSetting)
+    override fun setDebuggingSetting(key: String?, value: String?): String {
+        // Flagged BEFORE the write: the change it causes can be heard before the write returns.
+        if (key == "adb_wifi_enabled") value?.toIntOrNull()?.let { RecorderWdWatchHost.noteOwnWrite(it) }
+        return DebuggingSettingWrite.run(key, value, busyReason = ::busyReason, put = WirelessDebuggingApproval::putGlobalSetting, current = WirelessDebuggingApproval::getGlobalSetting)
+    }
 
     override fun liveZeroRunMs(): Long = LiveCaptureZeroRun.read()
 
     override fun liveAnyChannelZeroRunMs(): Long = LiveCaptureZeroRun.readAny()
 
     override fun liveZeroRunsMs(): LongArray = longArrayOf(LiveCaptureZeroRun.read(), LiveCaptureZeroRun.readAny())
+
+    override fun wdEvidence(atEpochMs: Long): String = WdEvidenceProbe.collect(atEpochMs, com.baba.callvault.BuildConfig.APPLICATION_ID)
+
+    override fun wdWatchSince(bootId: Int, seq: Long): Array<String>? = RecorderWdWatchHost.since(bootId, seq)
 
     override fun allowBatteryUse(): String =
         BatteryAllowListWrite.run(

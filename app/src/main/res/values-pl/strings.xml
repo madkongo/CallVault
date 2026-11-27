@@ -1098,6 +1098,8 @@
     <string name="notif_mic_held_text">Wskaźnik mikrofonu świeci i nie jest to wina CallVault: mikrofon używa inny proces na tym telefonie. Zatrzymanie go wyłączy wskaźnik.</string>
     <string name="notif_wd_off_ask_title">Debugowanie bezprzewodowe zostało wyłączone</string>
     <string name="notif_wd_off_ask_text">Czy to ty? Gdy jest wyłączone, rozmowy mogą nie być nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault nie wie, kto to wyłączył, więc niczego nie zmienił. Jeśli to nie Ty, włącz to ponownie tutaj, w przeciwnym razie rozmowy mogą nie być nagrywane po następnym restarcie.</string>
     <string name="notif_wd_off_ask_yes">Tak, zostaw wyłączone</string>
     <string name="notif_wd_off_ask_no">Nie, włącz ponownie</string>
     <string name="risk_short_mic_own">Przechwytywanie rozmowy nadal działa</string>

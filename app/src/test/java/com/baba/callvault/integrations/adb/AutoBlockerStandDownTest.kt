@@ -67,7 +67,7 @@ class AutoBlockerStandDownTest {
         AutoBlocker.forgetLogStateForTest()
         BoundedCall.forgetForTest()
         AdbShell.forgetFirstOwnOnWriteForTest()
-        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         AdbSettingsWriter.forgetLogThinningForTest()
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
         shadowOf(context as android.app.Application).grantPermissions(

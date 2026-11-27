@@ -178,7 +178,11 @@ object ReadinessNoticeText {
             // Said as a fact only where the key was read; the paired off is worded as what CallVault sees. Cached: this runs on main.
             if (AutoBlocker.cachedVerdict() != AutoBlockerVerdict.CONFIRMED) R.string.notif_autoblocker_maybe_text else R.string.notif_autoblocker_text
         } else if (notice == ReadinessNotice.WD_OFF_BY_USER) {
-            text(notice, usbDebuggingOn = runCatching { AdbShell.usbDebuggingState(context).isOn }.getOrDefault(false))
+            text(
+                notice,
+                usbDebuggingOn = runCatching { AdbShell.usbDebuggingState(context).isOn }.getOrDefault(false),
+                askingWho = runCatching { com.baba.callvault.integrations.adb.WdLedger.of(context).wish == com.baba.callvault.integrations.adb.UserWdWish.ASKING }.getOrDefault(false),
+            )
         } else {
             text(notice)
         }
@@ -199,13 +203,14 @@ object ReadinessNoticeText {
     }
 
     @StringRes
-    fun text(notice: ReadinessNotice, usbDebuggingOn: Boolean = false): Int = when (notice) {
+    fun text(notice: ReadinessNotice, usbDebuggingOn: Boolean = false, askingWho: Boolean = false): Int = when (notice) {
         ReadinessNotice.READY -> R.string.notif_readiness_ready_text
         ReadinessNotice.READY_OFFLINE_PAUSED -> R.string.notif_readiness_offline_paused_text
         // With USB debugging already on, "turn on USB debugging" is no fix: the way back is the switch itself, or
         // "Keep recording off Wi-Fi" (which lets CallVault borrow it). Text only; no relaunch rule reads this.
+        // Asked, not told: while nothing proves who switched it off, the words do not say "you turned it off" (BabApps #434).
         ReadinessNotice.WD_OFF_BY_USER ->
-            if (usbDebuggingOn) R.string.notif_readiness_wd_off_by_user_usb_on_text else R.string.notif_readiness_wd_off_by_user_text
+            if (askingWho) R.string.notif_readiness_wd_off_asking_text else if (usbDebuggingOn) R.string.notif_readiness_wd_off_by_user_usb_on_text else R.string.notif_readiness_wd_off_by_user_text
         ReadinessNotice.STARTING -> R.string.notif_readiness_starting_text
         ReadinessNotice.NO_DEBUGGING -> R.string.notif_readiness_no_debugging_text
         ReadinessNotice.NEEDS_WIFI -> R.string.notif_readiness_needs_wifi_text

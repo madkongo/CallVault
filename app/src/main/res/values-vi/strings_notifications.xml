@@ -48,6 +48,8 @@
     <string name="home_status_mic_off_suggestion">Quyền truy cập micrô đang tắt trong cài đặt nhanh, nên micrô bị tắt đối với các ứng dụng và CallVault không thể ghi giọng nói của bạn. Hãy bật lại.</string>
     <string name="notif_readiness_needs_wifi_restart_text">Trình ghi âm đã dừng và cần Wi-Fi để khởi động lại. Hãy bật “Vẫn ghi âm khi không có Wi-Fi” khi đang dùng Wi-Fi để tránh tình trạng này.</string>
     <string name="notif_readiness_wd_off_by_user_text">Bạn đã tắt gỡ lỗi không dây và CallVault không còn cách nào khác để khởi động lại trình ghi âm. Hãy bật lại hoặc bật gỡ lỗi USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Gỡ lỗi không dây đã bị tắt và CallVault không biết ai đã làm vậy nên không đụng vào. Nếu không phải bạn, hãy bật lại; nếu là bạn, hãy trả lời thông báo.</string>
     <string name="notif_readiness_offline_paused_text">Ghi âm không cần Wi-Fi đang tạm dừng: cần bật gỡ lỗi USB. Cuộc gọi khi có Wi-Fi vẫn được ghi.</string>
     <string name="notif_action_turn_wd_on">Bật gỡ lỗi không dây</string>
     <string name="notif_action_turn_usb_on">Bật gỡ lỗi USB</string>

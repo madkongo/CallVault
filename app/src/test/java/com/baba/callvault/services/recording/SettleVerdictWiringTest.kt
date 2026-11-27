@@ -43,8 +43,8 @@ class SettleVerdictWiringTest {
     }
 
     @Test
-    fun `the USER branch starts the pending flag with a fresh Wi-Fi read`() {
-        val b = body("WirelessDebuggingOffCause.USER -> {")
+    fun `the USER and UNKNOWN branch starts the pending flag with a fresh Wi-Fi read`() {
+        val b = body("WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.UNKNOWN -> {")
         assertTrue(b.contains("AdbShell.userOffPending.start("))
         assertTrue(b.contains("pendingOffWifiIdentity = WifiIdentity.of(applicationContext)"))
     }
@@ -61,8 +61,12 @@ class SettleVerdictWiringTest {
         val a = src.indexOf("// Cleared only in the finally, after the flag write")
         val b = src.indexOf("userOffPending.clear()", a)
         val fin = src.indexOf("} finally {", a)
-        val write = src.indexOf("setWirelessDebuggingTurnedOffByUser(true)", a)
+        val write = src.indexOf("ledger.setWish(newWish", a) // the wish is the flag now (BabApps #434)
         assertTrue(fin in 0..(a + 7000) && write in a until fin)
         assertTrue("clear must sit in the finally", b > fin)
+    }
+
+    @Test fun `the keep-alive's watcher flag is volatile, it is read on the watch and tick threads`() {
+        assertTrue(read("DaemonKeepAliveService.kt").contains("@Volatile private var watchersForAdb"))
     }
 }

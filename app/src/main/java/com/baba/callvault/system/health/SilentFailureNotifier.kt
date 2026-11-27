@@ -229,14 +229,15 @@ object SilentFailureNotifier {
      * It stays the user's until they say otherwise: only "No, turn it back on" (the user-request receiver) lets CallVault
      * switch it on again; "Yes, keep it off" just dismisses.
      */
-    fun askWirelessDebuggingTurnedOff(context: Context): Boolean {
+    fun askWirelessDebuggingTurnedOff(context: Context, nobodyKnows: Boolean = false): Boolean {
         val l = LocalizedContext.of(context)
         return post(
             context,
             id = ID_WD_TURNED_OFF_ASK,
             info = true,
             title = l.getString(R.string.notif_wd_off_ask_title),
-            text = l.getString(R.string.notif_wd_off_ask_text),
+            // "Nobody knows" (BabApps #434): nothing proved who switched it off, so it is not claimed to be the user's.
+            text = l.getString(if (nobodyKnows) R.string.notif_wd_off_ask_unknown_text else R.string.notif_wd_off_ask_text),
             extraActions = listOf(
                 l.getString(R.string.notif_wd_off_ask_yes) to
                     com.baba.callvault.services.recording.WirelessDebuggingActionReceiver.keepOffPendingIntent(context),

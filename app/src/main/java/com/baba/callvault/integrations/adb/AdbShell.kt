@@ -313,7 +313,7 @@ object AdbShell {
     fun usbDebuggingState(context: Context): UsbDebuggingState = UsbDebuggingPolicy.of(
         settingSaysOn = usbDebuggingSettingSaysOn(context),
         adbd = adbdState(),
-        wirelessDebuggingOn = isWirelessDebuggingEnabled(context),
+        wirelessDebuggingOn = WirelessDebuggingReading.isOnWithoutBlocking(context),
         shellSaysOn = UsbDebuggingShellRead.current(),
     )
 
@@ -321,7 +321,7 @@ object AdbShell {
     fun usbDebuggingShellReadNeed(context: Context): ShellReadNeed = UsbDebuggingPolicy.shellReadNeed(
         settingSaysOn = usbDebuggingSettingSaysOn(context),
         adbd = adbdState(),
-        wirelessDebuggingOn = isWirelessDebuggingEnabled(context),
+        wirelessDebuggingOn = WirelessDebuggingReading.isOnWithoutBlocking(context),
     )
 
     /** The app's own `adb_enabled` read. A 1 is the truth; a 0 may be Android 17's redaction. */
@@ -463,11 +463,14 @@ object AdbShell {
             // A switch we may borrow is not a switch that blocks revival: after a reboot the listener is
             // always gone, and refusing here was the second of the three gates that deadlocked a phone on
             // 2026-09-19. See [LoopbackBorrowPolicy].
-            val userOff = (prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()) &&
+            val userOff = (prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || WdWaiting.isWaiting(context)) &&
                 !prefs.isWirelessDebuggingEnforced() &&
                 !mayBorrowWirelessDebugging(context)
             val usbOn = isUsbDebuggingEnabled(context)
-            val wdOn = isWirelessDebuggingEnabled(context)
+            // The shell's read where the app's is redacted (QPR3): a hidden ON is not an off. With nothing to ask it is UNKNOWN, a separate input.
+            val wdState = WirelessDebuggingReading.state(context)
+            val wdOn = wdState == WdState.ON
+            val wdUnknown = wdState == WdState.UNKNOWN || wdState == WdState.NO_INFO
             val wifi = WifiState.of(context)
             val grant = hasWriteSecureSettings(context)
             // Asked every time, not cached: the point of the check is to catch a `init.svc.adbd`
@@ -482,6 +485,7 @@ object AdbShell {
                     usbOn = usbOn,
                     usbSource = usbDebuggingSource(context),
                     wirelessDebuggingOn = wdOn,
+                    wdUnknown = wdUnknown,
                     wifi = wifi,
                     hasGrant = grant,
                     callerMayEnable = mayEnable,
@@ -662,7 +666,8 @@ object AdbShell {
         val ours = AppPreferences(context).wasWirelessDebuggingEnabledByUs()
         // It reads on right now, so a saved "the user turned it off" is stale; left set, the enable below
         // is refused and the cycle ends with adbd stopped (C99).
-        if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), isWirelessDebuggingEnabled(context))) {
+        // Cleared only when the switch reads on AND the user is the one who switched that on: another tool's or an unknown on never moves the wish (BabApps #434).
+        if (StaleWdOffFlag.shouldClear(AppPreferences(context).wasWirelessDebuggingTurnedOffByUser(), WirelessDebuggingReading.state(context) == WdState.ON && WdLedger.of(context).onOwner == WdActor.USER)) {
             AppPreferences(context).setWirelessDebuggingTurnedOffByUser(false)
             AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
         }
@@ -670,7 +675,7 @@ object AdbShell {
         if (!off.proceed) return WdCycle(false, off.text, TraceText.readBack(null), false)
         if (offWaitMs > 0) Thread.sleep(offWaitMs)
         // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
-        val readBack = TraceText.readBack(runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull())
+        val readBack = TraceText.readBack(WirelessDebuggingReading.rawApp(context))
         val enabledOk = asOwnCycle { enableWirelessDebugging(context) }
         if (!enabledOk) AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on; adbd stays stopped")
         // enableWirelessDebugging records the switch as ours; it was not necessarily.
@@ -694,17 +699,17 @@ object AdbShell {
                 CycleOff(true, "write ok")
             }
             WriteOutcome.BLOCKED -> {
-                unmarkOwnWirelessDebuggingWrite()
+                unmarkOwnWirelessDebuggingWrite(0)
                 AdbWriteBlockNotice.askToSwitchOn(context, WdAsk.CYCLE)
                 CycleOff(false, "this build refuses the app's own write, and a shell could not switch it back on (${result.trail})")
             }
             WriteOutcome.REFUSED_CALL -> {
-                unmarkOwnWirelessDebuggingWrite()
+                unmarkOwnWirelessDebuggingWrite(0)
                 CycleOff(false, "a call is in progress")
             }
             WriteOutcome.ALREADY_SET -> {
                 // Already off, and not by us: the cycle's on half would switch it on against whoever turned it off.
-                unmarkOwnWirelessDebuggingWrite()
+                unmarkOwnWirelessDebuggingWrite(0)
                 CycleOff(false, "Wireless debugging already reads off; nothing written (${result.trail})")
             }
             WriteOutcome.FAILED -> {
@@ -782,7 +787,7 @@ object AdbShell {
     /** The typed refusal ([BaseConnect.WIRELESS_DEBUGGING_REFUSED]) is reported to whoever asked for the capture on this thread ([RefusalCapture]). */
     private fun noteWirelessDebuggingRefused() { RefusalCapture.note() }
 
-    private fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
+    internal fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
         connectLock.withLockOrElse(onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY }) {
             connectViaWirelessDebuggingLocked(context)
         }.also { noteBaseConnect(context, it) }
@@ -808,7 +813,7 @@ object AdbShell {
         val mgr = AdbConnectionManager.getInstance(context)
         if (mgr.isConnected) return BaseConnect.CONNECTED
         // Re-enable Wireless debugging if the OEM turned it off on reboot (needs WRITE_SECURE_SETTINGS).
-        if (!isWirelessDebuggingEnabled(context)) {
+        if (WirelessDebuggingReading.state(context) != WdState.ON) {
             // A 0 is not proof: Android 17 can hide the switch from apps while it is on, and the enable below
             // needs a grant that only a first connect brings (C115, GitHub #40). Look for a port first, writing
             // nothing. If WD is really off nothing answers and we fall through to the rules below, unchanged.
@@ -826,14 +831,15 @@ object AdbShell {
             // shows its own "Allow on this network?" prompt instead. Waiting 12 s for an mDNS service that
             // cannot exist is how #39 spent three minutes before giving up. We cannot read
             // service.adb.tls.port instead: SELinux gives it only to adbd and system_server.
-            val readBack = runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled") }.getOrNull()
-            if (WirelessDebuggingRefusal.isRefusal(readBack)) {
+            // Through the shell where the app's read is redacted: a hidden 0 after our own ON is not Android putting it back off.
+            val readBack = WirelessDebuggingReading.stateWithRetry(context, attempts = 2, pauseMs = 500)
+            if (readBack == WdState.OFF) {
                 AppLogger.w(TAG, "Android switched Wireless debugging back off after we turned it on (untrusted network or no Wi-Fi)")
                 noteWirelessDebuggingRefused()
                 return BaseConnect.WIRELESS_DEBUGGING_REFUSED
             }
             // Unreadable (Android 17 hides it, Q04) is not a refusal: carry on to look for the port, as for a switch that reads on.
-            if (readBack == null) trace(context, "wd-readback-hidden", "Wireless debugging reads back unreadable after our write (hidden on Android 17?); not treating it as a refusal")
+            if (readBack != WdState.ON) trace(context, "wd-readback-hidden", "Wireless debugging reads back unreadable after our write (hidden on Android 17?); not treating it as a refusal")
         }
         // Last good port → mDNS → loopback search (#65: some ROMs never advertise the connect service).
         // The search runs under whatever locks the caller holds — heavyOperationLock on the launcher and
@@ -1343,9 +1349,7 @@ object AdbShell {
     /** Reads the adb_wifi_enabled global setting (Wireless debugging). */
     fun isWirelessDebuggingEnabled(context: Context): Boolean =
         // The debug fault redacts this read as Android 17 QPR3 does; decisions use [WirelessDebuggingReading.state].
-        !AdbSettingsFault.isInjected(context) && runCatching {
-            android.provider.Settings.Global.getInt(context.contentResolver, "adb_wifi_enabled", 0) == 1
-        }.getOrDefault(false)
+        !AdbSettingsFault.isInjected(context) && WirelessDebuggingReading.rawApp(context) == 1
 
     /**
      * Turns Wireless debugging on by writing adb_wifi_enabled=1. Requires WRITE_SECURE_SETTINGS.
@@ -1413,10 +1417,14 @@ object AdbShell {
         // retry), but nothing was written and nothing is claimed: the mark made above is dropped, or a user off arriving next
         // would read as ours and be switched on against the user.
         val alreadyOn = write?.alreadySet == true
-        if (alreadyOn) unmarkOwnWirelessDebuggingWrite()
+        if (alreadyOn) unmarkOwnWirelessDebuggingWrite(1)
         val enabled = approvedViaRecorder || write?.written == true || alreadyOn
         decision(context, "enable", "$verdict|${gate.inputs}|$enabled|$alreadyOn", "$decisionText; write ok=$enabled${if (alreadyOn) " (already on, nothing written)" else ""}${if (borrowing) " (borrowed for the loopback listener)" else ""}")
-        if (enabled && userRequest.get() == true) WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
+        if (enabled && userRequest.get() == true) {
+            WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
+            // A button that needs the switch (Pair in setup, off-Wi-Fi recording) is consent for CallVault to MANAGE it, not "keep it on": the owner is ours
+            // (recordOurEnable) and the wish is left as it was. WANTS_ON comes only from an explicit answer ("Turn it back on") or the user's own ON.
+        }
         if (enabled && !alreadyOn) recordOurEnable(context, prefs, borrowing) else if (!enabled) lastEnableGate = "WRITE (the write or the recorder's approval failed)"
         return enabled
     }
@@ -1456,7 +1464,8 @@ object AdbShell {
         val hasGrant = hasWriteSecureSettings(context)
         val wifi = WifiState.of(context)
         // Where the read can be redacted, an off nothing proves was Android's or ours is treated as the user's.
-        val userTurnedOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() ||
+        // WAITING (a crash reboot whose off cannot yet be explained) is a hold on every phone shape, redacted or not.
+        val userTurnedOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || WdWaiting.isWaiting(context) ||
             (!WirelessDebuggingReading.userStateProven(context) && ownCycle.get() != true)
         val enforced = prefs.isWirelessDebuggingEnforced()
         val userRequested = userRequest.get() == true
@@ -1643,7 +1652,7 @@ object AdbShell {
 
     /** True when the user has switched it off (a flag, or a verdict still settling): not ours to switch on again. */
     private fun userSwitchedItOff(context: Context): Boolean =
-        AppPreferences(context).wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending()
+        AppPreferences(context).wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || WdWaiting.isWaiting(context)
 
     /**
      * What the switch reads a moment after a restore write: the success line comes from this, not from the write's answer
@@ -1802,7 +1811,7 @@ object AdbShell {
         }
         val now = System.currentTimeMillis()
         // While the switch was unreadable a change may have gone unseen: the user may have acted, which is not ours to undo.
-        val userOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || marker.changeSeen() || (marker.isUnreadable() && marker.watchGapSeen())
+        val userOff = prefs.wasWirelessDebuggingTurnedOffByUser() || userOffPending.isPending() || WdWaiting.isWaiting(context) || marker.changeSeen() || (marker.isUnreadable() && marker.watchGapSeen())
         val age = marker.ageMs(now)
         val stale = age == null || age !in 0..JoinToggleRecovery.MAX_FRESH_MS
         // Nothing could read the switch: it is never switched on blind (it may be on, or the user's off), and the marker is
@@ -1851,8 +1860,9 @@ object AdbShell {
         )
     }
 
-    private fun unmarkOwnWirelessDebuggingWrite(value: Int) {
-        ownWdWrites.unmark(value)
+    /** A write we marked as ours that never happened must not make the user's next change look like ours: only [value]'s mark goes. */
+    internal fun unmarkOwnWirelessDebuggingWrite(value: Int) {
+        WdLedger.current().unmarkOwn(value)
     }
 
     private const val JOIN_TOGGLE_OFF_MS = 1_000L
@@ -1963,9 +1973,7 @@ object AdbShell {
         }
     }
 
-    /** Our own recent writes of the switch, one per value; see [OwnWriteMarks] for why there are two. */
-    private val ownWdWrites = OwnWriteMarks(clock = { android.os.SystemClock.elapsedRealtime() })
-
+    /** Our own recent writes of the switch, one per value, live in the [WdLedger] (see [OwnWriteMarks] for why there are two). */
     private val firstOwnOnWriteAtMs = java.util.concurrent.atomic.AtomicLong(0L)
 
     /** When CallVault first marked a switch-on write in this process (a process lives from the boot at most), wall clock; null if none. */
@@ -1979,7 +1987,8 @@ object AdbShell {
 
     internal fun markOwnWirelessDebuggingWrite(value: Int) {
         noteOwnOnWrite(value)
-        ownWdWrites.mark(value)
+        WdLedger.attachedContext()?.let { runCatching { WdOwnWriteLog.note(it, value) } }
+        WdLedger.current().markOwn(value)
         // A new Wireless-debugging session means a new adbd port: a failed port search no longer holds.
         ConnectPortFinder.onWirelessDebuggingChanged()
     }
@@ -1987,22 +1996,18 @@ object AdbShell {
     /** Marked before a write that may fail or take long; [confirmOwnWirelessDebuggingWrite] once it returned WRITTEN, [unmarkOwnWirelessDebuggingWrite] if not. */
     internal fun markOwnWirelessDebuggingWritePending(value: Int) {
         noteOwnOnWrite(value)
-        ownWdWrites.markPending(value)
+        WdLedger.attachedContext()?.let { runCatching { WdOwnWriteLog.note(it, value) } }
+        WdLedger.current().markOwnPending(value)
         ConnectPortFinder.onWirelessDebuggingChanged()
     }
 
     internal fun confirmOwnWirelessDebuggingWrite(value: Int) {
-        ownWdWrites.confirm(value)
+        WdLedger.current().confirmOwn(value)
     }
 
     /** True while a join toggle of ours is in its first moments: an off seen now is ours, however late it was read. */
     fun isOwnJoinToggleInFlight(context: Context): Boolean =
         runCatching { JoinToggleMarker(context).inFlight(System.currentTimeMillis()) }.getOrDefault(false)
-
-    /** A write we marked as ours but that never happened must not make the user's next change look like ours. */
-    internal fun unmarkOwnWirelessDebuggingWrite() {
-        ownWdWrites.unmarkAll()
-    }
 
     @Volatile private var ownAdbdRestartAtMs = 0L
 
@@ -2025,7 +2030,7 @@ object AdbShell {
     val userOffPending = UserOffPending()
 
     /** True when the current Wireless-debugging state is one CallVault itself just set. */
-    fun didWeJustSetWirelessDebugging(enabled: Boolean): Boolean = ownWdWrites.isRecent(if (enabled) 1 else 0)
+    fun didWeJustSetWirelessDebugging(enabled: Boolean): Boolean = WdLedger.current().isOwnRecent(if (enabled) 1 else 0)
 
     /**
      * Turns Wireless debugging OFF by writing adb_wifi_enabled=0. Requires WRITE_SECURE_SETTINGS.
@@ -2048,7 +2053,7 @@ object AdbShell {
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "0", WritePlan.APP_FIRST_TO_LEARN)
         if (result.alreadySet) {
             // Already off by the trusted read: nothing written, nothing to undo.
-            unmarkOwnWirelessDebuggingWrite()
+            unmarkOwnWirelessDebuggingWrite(0)
             AppPreferences(context).setWirelessDebuggingEnabledByUs(false)
             return true
         }
@@ -2060,12 +2065,12 @@ object AdbShell {
             runCatching { TransportTimeline.event(context, line) }
         }
         if (result.outcome == WriteOutcome.BLOCKED) {
-            if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite()
+            if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite(0)
             keepBecauseNothingCouldSwitchItOn(context, "the write was refused: ${result.trail}")
             return false
         }
         if (!result.written) {
-            if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite()
+            if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite(0)
             AppLogger.w(TAG, "Failed to disable Wireless debugging: ${result.outcome} (${result.trail})")
             decision(context, "disable", "FAILED|${result.outcome}", "Wireless debugging disable decision FAILED: ${result.outcome} (${result.trail})")
             return false
@@ -2123,7 +2128,8 @@ object AdbShell {
         val prefs = AppPreferences(context)
         return WirelessDebuggingPolicy.releaseDecision(
             plan = plan,
-            weEnabledIt = prefs.wasWirelessDebuggingEnabledByUs() && !JoinToggleMarker(context).treatsSwitchAsUsers(),
+            // Ours, and the user has not said they want it on (the ledger's answer to "may we switch it off").
+            weEnabledIt = WdLedger.of(context).mayReleaseOwnOn && !JoinToggleMarker(context).treatsSwitchAsUsers(),
             neverTurnOff = prefs.isWirelessDebuggingNeverTurnOff(),
             cannotRestore = AdbSettingsWriter.cannotRestoreLater(context),
         )

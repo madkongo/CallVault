@@ -48,6 +48,8 @@
     <string name="home_status_mic_off_suggestion">A mikrofonhozzáférés ki van kapcsolva a gyorsbeállításokban, ezért a mikrofon ki van kapcsolva az alkalmazások számára, és a CallVault nem tudja rögzíteni a hangját. Kapcsolja vissza.</string>
     <string name="notif_readiness_needs_wifi_restart_text">A rögzítő leállt, és Wi-Fi kell az újraindításához. Ennek elkerüléséhez kapcsold be a „Rögzítés Wi-Fi nélkül is” beállítást, amíg Wi-Fi-n vagy.</string>
     <string name="notif_readiness_wd_off_by_user_text">Kikapcsoltad a vezeték nélküli hibakeresést, és a CallVault máshogy nem tudja újraindítani a rögzítőt. Kapcsold vissza, vagy kapcsold be az USB-hibakeresést.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">A vezeték nélküli hibakeresést kikapcsolták, és a CallVault nem tudta megállapítani, ki tette, ezért nem nyúlt hozzá. Ha nem te voltál, kapcsold vissza; ha te voltál, válaszolj az értesítésre.</string>
     <string name="notif_readiness_offline_paused_text">A Wi-Fi nélküli rögzítés szünetel: USB-hibakeresés kell hozzá. A Wi-Fi-n folytatott hívások rögzítése folytatódik.</string>
     <string name="notif_action_turn_wd_on">Vezeték nélküli hibakeresés bekapcsolása</string>
     <string name="notif_action_turn_usb_on">USB-hibakeresés bekapcsolása</string>

@@ -132,4 +132,12 @@ class HomeStatusNeedsWifiTest {
         )
         assertFalse(mic.isReady)
     }
+
+    @Test
+    fun `while nobody knows who switched it off the card asks, with the same tap`() {
+        val s = HomeViewModel.statusForNotice(ReadinessNotice.WD_OFF_BY_USER, usbDebuggingOn = false, askingWho = true)
+        assertEquals(HomeViewModel.HomeStatus.WD_OFF_ASKING, s)
+        assertFalse(HomeViewModel.HomeStatus.WD_OFF_ASKING.isReady)
+        assertEquals(com.baba.callvault.R.string.notif_readiness_wd_off_asking_text, HomeViewModel.HomeStatus.WD_OFF_ASKING.suggestionResId)
+    }
 }

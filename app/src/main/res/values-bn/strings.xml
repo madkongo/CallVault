@@ -1091,6 +1091,8 @@
     <string name="notif_mic_held_text">মাইক্রোফোন সূচক জ্বলছে এবং এর কারণ CallVault নয়: এই ফোনের অন্য একটি প্রসেস মাইক্রোফোন ব্যবহার করছে। সেটি বন্ধ করলে সূচক নিভে যাবে।</string>
     <string name="notif_wd_off_ask_title">ওয়্যারলেস ডিবাগিং বন্ধ হয়ে গেছে</string>
     <string name="notif_wd_off_ask_text">এটা কি আপনি করেছেন? বন্ধ থাকলে কল রেকর্ড নাও হতে পারে।</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">কে এটি বন্ধ করেছে তা CallVault বুঝতে পারছে না, তাই কিছুই বদলায়নি। আপনি না করে থাকলে এখান থেকে আবার চালু করুন, নইলে পরের রিস্টার্টের পর কল রেকর্ড নাও হতে পারে।</string>
     <string name="notif_wd_off_ask_yes">হ্যাঁ, বন্ধ থাকুক</string>
     <string name="notif_wd_off_ask_no">না, আবার চালু করুন</string>
     <string name="risk_short_mic_own">কল ক্যাপচার এখনও চলছে</string>

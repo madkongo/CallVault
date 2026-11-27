@@ -584,6 +584,12 @@ class DaemonKeepAliveService : Service() {
             if (writeSnapshot) runCatching { TransportTimeline.snapshot(applicationContext, alive, why) }
             // Rides this existing off-main thread: a pending join-toggle marker is retried at every tick (item 143).
             if (why == "tick") runCatching { recoverInterruptedToggle("tick") }
+            // The watch of the switch is alive (a throttled mark): what a reboot with no shutdown record is judged against (BabApps #434).
+            if (why == "tick" && watchersForAdb) runCatching { WirelessDebuggingReading.noteWatchAlive(applicationContext) }
+            // A reboot decision waiting for the recorder's records tries again (cheap: nothing runs unless it is waiting).
+            if (why == "tick" && watchersForAdb && com.baba.callvault.integrations.adb.WdWaiting.isWaiting(applicationContext)) {
+                runCatching { ShutdownWdHook.retryWaiting(applicationContext, WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 1, pauseMs = 0)) }
+            }
         }.apply { isDaemon = true; name = "cv-timeline" }.start()
     }
 
@@ -619,6 +625,20 @@ class DaemonKeepAliveService : Service() {
         val interactive = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive }.getOrNull()
         val locked = runCatching { getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked }.getOrNull()
         return interactive == false || locked == true
+    }
+
+    /**
+     * True when the screen is OFF (the user cannot be tapping), false when it is on and unlocked, null when it cannot be told. An awake LOCKED screen is null too:
+     * the Quick Settings tile may toggle from the lock-screen shade, so "locked" is not proof that the user is away. An unreadable screen is never "on and unlocked".
+     */
+    private fun screenAsleepKnown(): Boolean? {
+        val interactive = runCatching { getSystemService(android.os.PowerManager::class.java)?.isInteractive }.getOrNull()
+        val locked = runCatching { getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked }.getOrNull()
+        return when {
+            interactive == false -> true
+            interactive == null || locked == null || locked == true -> null
+            else -> false
+        }
     }
 
     private fun restartObservationWindow(reason: String) {
@@ -682,6 +702,7 @@ class DaemonKeepAliveService : Service() {
         override fun maybeRewarm(force: Boolean) = this@DaemonKeepAliveService.maybeRewarm(force)
         override fun requestAutoBlockerCheck() = this@DaemonKeepAliveService.requestAutoBlockerCheck()
         override fun isScreenOffOrLocked() = this@DaemonKeepAliveService.isScreenOffOrLocked()
+        override fun screenAsleepKnown() = this@DaemonKeepAliveService.screenAsleepKnown()
         override fun wifiLostRecently() = this@DaemonKeepAliveService.wifiLostRecently()
     }
 
@@ -785,7 +806,7 @@ class DaemonKeepAliveService : Service() {
             wirelessDebuggingOffByUser = prefs.wasWirelessDebuggingTurnedOffByUser(),
             hasGrant = AdbShell.hasWriteSecureSettings(applicationContext),
             loopbackArmed = AdbShell.isLoopbackArmed(applicationContext),
-            wirelessDebuggingReadable = runCatching { android.provider.Settings.Global.getInt(contentResolver, "adb_wifi_enabled") }.isSuccess,
+            wirelessDebuggingReadable = WirelessDebuggingReading.rawApp(applicationContext) != null,
             adbMode = usesAdb(),
             callInProgress = isCallInProgressNow(),
             refusalStands = refusalLatch.blocks(WifiIdentity.of(applicationContext), linkChanges.generation),
@@ -956,7 +977,7 @@ class DaemonKeepAliveService : Service() {
     }
 
     /** True while the debugging-switch observers, screen receiver and Wi-Fi callback are registered. */
-    private var watchersForAdb = false
+    @Volatile private var watchersForAdb = false
 
     /** Registers or drops the ADB watchers so they match the mode as it is NOW; one always-on line per change. */
     private fun reconcileAdbWatchers(why: String) {
@@ -982,12 +1003,42 @@ class DaemonKeepAliveService : Service() {
     /** Runs on the watch thread when the watchers have just been registered. */
     private fun baselineWirelessDebugging() {
         if (!usesAdb() || wdWatch.stopped) return
+        // BEFORE the registration: it marks the ledger's value unknown when the earlier watch died (a crash, a reboot).
+        val snapshot = runCatching { com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).also { it.captureBootSnapshot() }.bootSnapshot }.getOrNull()
         WirelessDebuggingReading.onWatchersRegistered(applicationContext)
         WirelessDebuggingReading.learnRedaction(applicationContext)
         val first = WirelessDebuggingReading.stateWithRetry(applicationContext, attempts = 3, pauseMs = 700)
+        // What the recorder saw while this app was not watching, read in order and BEFORE any gap decision (BabApps #454): through the same rule table as a live change.
+        val daemon = runCatching {
+            val value = when (first) { WdState.ON -> 1; WdState.OFF -> 0; WdState.UNKNOWN, WdState.NO_INFO -> null }
+            com.baba.callvault.integrations.adb.WdDaemonRecords.consume(applicationContext, value).also {
+                com.baba.callvault.integrations.adb.WdDaemonReplay.apply(applicationContext, it.unseenChanges)
+                // AFTER the replay is applied: a death in between replays it again instead of losing it.
+                com.baba.callvault.integrations.adb.WdDaemonRecords.commit(applicationContext, it)
+            }
+        }.onFailure { AppLogger.w(TAG, "Could not read the recorder's Wireless debugging records: ${it.javaClass.simpleName}") }.getOrNull()
         // The first look after a boot (BabApps #408): needs no recorder where the app's own read can be trusted.
         runCatching { ShutdownWdHook.firstLookAfterBoot(applicationContext, first) }
             .onFailure { AppLogger.w(TAG, "Could not take the first look after the boot: ${it.message}") }
+        // The process died earlier in THIS boot and the switch reads off where the ledger last saw it on: a gap. Asked about unless the recorder's records PROVE what happened
+        // in it (covered, and the replay above settled it); a recorder that cannot be read, that restarted, or whose copy went stale proves nothing.
+        runCatching {
+            val covered = daemon?.coverage == com.baba.callvault.integrations.adb.WdDaemonRecords.Coverage.COVERED
+            if (WirelessDebuggingReading.lastRegistrationGapThisBoot && first == WdState.OFF && snapshot?.value == 1 && !covered) {
+                ShutdownWdHook.askForGapOff(applicationContext, "the process died earlier in this boot, the switch reads off and the recorder's records do not cover the gap")
+            }
+        }.onFailure { AppLogger.w(TAG, "Could not judge an off found after a process restart: ${it.javaClass.simpleName}") }
+        // Back from another mode (Shizuku): an on we owned is only ours while it still reads the same; otherwise it is never released (BabApps #434).
+        runCatching {
+            val read = when (first) { WdState.ON -> 1; WdState.OFF -> 0; WdState.UNKNOWN, WdState.NO_INFO -> null }
+            // At every start of the watch, not only after another mode: a read that differs from the ledger, or cannot be read, drops ownership.
+            if (com.baba.callvault.integrations.adb.WdLedger.of(applicationContext).reconcileAtWatchStart(read, com.baba.callvault.integrations.adb.WdAwayWatch.takeSawChange())) {
+                TransportTimeline.event(applicationContext, "Wireless debugging: it differs from what was last seen, cannot be read, or changed while another mode held it; no longer treated as ours, so it is not switched off")
+            }
+            com.baba.callvault.integrations.adb.WdAwayWatch.stop(applicationContext)
+            // A question that was never put (an old flag migrated to ASKING, or the process died first) goes up now.
+            com.baba.callvault.integrations.adb.WdAsking.askIfDue(applicationContext)
+        }.onFailure { AppLogger.w(TAG, "Could not settle the Wireless debugging ledger at the baseline: ${it.javaClass.simpleName}") }
         when (first) {
             // On: the next off will be seen as one. Off: seen, but nothing says whose it was, so no proof.
             WdState.ON -> { lastSeenWirelessDebuggingOn = true; lastWirelessDebuggingOnAtMs = SystemClock.elapsedRealtime() }
@@ -1164,6 +1215,9 @@ class DaemonKeepAliveService : Service() {
                 runCatching { WirelessDebuggingReading.learnRedaction(applicationContext) }
                 runCatching { ShutdownWdHook.reportAfterBoot(applicationContext) }
                     .onFailure { AppLogger.w(TAG, "Could not report the shutdown record: ${it.message}") }
+                // An off nothing could explain while no recorder was there to look: the recorder that is up now looks back (BabApps #434).
+                runCatching { com.baba.callvault.integrations.adb.WdRetroLook.run(applicationContext) }
+                    .onFailure { AppLogger.w(TAG, "Could not look back at the Wireless debugging off: ${it.javaClass.simpleName}") }
                 runCatching { SilentFailureNotifier.clearWirelessDebuggingSwitchOnRequest(applicationContext) }
             }.apply { isDaemon = true; name = "cv-usb-off-log" }.start()
 

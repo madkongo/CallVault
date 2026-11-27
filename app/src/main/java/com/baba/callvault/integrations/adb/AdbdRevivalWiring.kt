@@ -19,6 +19,8 @@ data class RevivalReads(
     val usbOn: Boolean,
     val usbSource: String,
     val wirelessDebuggingOn: Boolean,
+    /** Nothing could read the switch (a redacted read and no recorder to ask): not the same as off. Carried for the policy and the log. */
+    val wdUnknown: Boolean = false,
     val wifi: WifiState,
     val hasGrant: Boolean,
     val callerMayEnable: Boolean,
@@ -51,7 +53,7 @@ object AdbdRevivalWiring {
             autoBlocked = reads.autoBlocked,
         )
         val inputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(reads.adbdRaw)} (init.svc.adbd=${reads.adbdRaw}), " +
-            "usbOn=${reads.usbOn} (${reads.usbSource}), wd=${reads.wirelessDebuggingOn}, wifi=${reads.wifi}, grant=${reads.hasGrant}, " +
+            "usbOn=${reads.usbOn} (${reads.usbSource}), wd=${reads.wirelessDebuggingOn}${if (reads.wdUnknown) " (unreadable)" else ""}, wifi=${reads.wifi}, grant=${reads.hasGrant}, " +
             "mayEnable=$mayEnable (callerMayEnable=${reads.callerMayEnable}, userOff=${reads.userTurnedWirelessDebuggingOff}), " +
             "mode=${reads.mode}, shizukuRunning=${reads.shizuku.answers} (${reads.shizuku.identity}), " +
             "autoBlocker=${reads.autoBlocked}, stoppedChecks=${reads.streak.checks}, stoppedFor=${reads.streak.stoppedForMs}ms"

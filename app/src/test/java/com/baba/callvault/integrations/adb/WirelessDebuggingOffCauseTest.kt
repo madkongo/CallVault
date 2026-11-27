@@ -72,42 +72,48 @@ class WirelessDebuggingOffCauseTest {
     }
 
     @Test
-    fun `anything else is the user`() {
-        assertEquals(WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED))
-        assertEquals(WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.UNKNOWN))
+    fun `anything else is unknown, not the user (BabApps #434)`() {
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED))
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.UNKNOWN))
+    }
+
+    @Test
+    fun `only positive evidence of the user makes it the user`() {
+        assertEquals(WirelessDebuggingOffCause.USER, WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED, userEvidence = true))
     }
 
     private fun cause(
         msSinceLastOn: Long? = null,
+        lastOnWasOurs: Boolean = false,
         lastSeenOn: Boolean? = null,
         weJustTurnedItOff: Boolean = false,
         wifi: WifiState = WifiState.CONNECTED,
     ) = WirelessDebuggingOffCause.of(
         weJustTurnedItOff = weJustTurnedItOff, weJustTurnedItOn = false, wifi = wifi,
-        msSinceLastOn = msSinceLastOn, lastSeenOn = lastSeenOn,
+        msSinceLastOn = msSinceLastOn, lastSeenOn = lastSeenOn, lastOnWasOurs = lastOnWasOurs,
     )
 
     @Test
     fun `off 1_4 s after an on we did not make is Android's revert, not the user`() {
         // OP9 C99: the on came from a shell, Wi-Fi read connected, and Android reverted it 1.4 s later.
-        assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(msSinceLastOn = 1_400, lastSeenOn = true))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(msSinceLastOn = 1_400, lastSeenOn = true, lastOnWasOurs = true))
     }
 
     @Test
     fun `off just inside the window is still Android`() {
-        assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(msSinceLastOn = 2_999, lastSeenOn = true))
+        assertEquals(WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON, cause(msSinceLastOn = 2_999, lastSeenOn = true, lastOnWasOurs = true))
     }
 
     @Test
-    fun `off at 3 s or later after an on is the user`() {
-        assertEquals(WirelessDebuggingOffCause.USER, cause(msSinceLastOn = 3_000, lastSeenOn = true))
-        assertEquals(WirelessDebuggingOffCause.USER, cause(msSinceLastOn = 5_000, lastSeenOn = true))
+    fun `off at 3 s or later after an on is no longer a revert, and nothing says it was the user`() {
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(msSinceLastOn = 3_000, lastSeenOn = true))
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(msSinceLastOn = 5_000, lastSeenOn = true))
     }
 
     @Test
-    fun `off with no on ever seen is the user, as before`() {
-        assertEquals(WirelessDebuggingOffCause.USER, cause())
-        assertEquals(WirelessDebuggingOffCause.USER, cause(lastSeenOn = true))
+    fun `off with no on ever seen is unknown, not the user`() {
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause())
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(lastSeenOn = true))
     }
 
     @Test
@@ -161,6 +167,21 @@ class WirelessDebuggingOffCauseTest {
         assertEquals(
             WirelessDebuggingOffCause.OURS,
             WirelessDebuggingOffCause.of(weJustTurnedItOff = true, weJustTurnedItOn = false, wifi = WifiState.CONNECTED, duringShutdown = true),
+        )
+    }
+
+    @Test
+    fun `a quick off after an on that was not ours is not Android's revert`() {
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, cause(msSinceLastOn = 1_400, lastSeenOn = true, lastOnWasOurs = false))
+    }
+
+    @Test
+    fun `a third party needs the user known absent by default, the safe side`() {
+        val base = WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED, thirdPartyEvidence = true)
+        assertEquals(WirelessDebuggingOffCause.UNKNOWN, base)
+        assertEquals(
+            WirelessDebuggingOffCause.THIRD_PARTY,
+            WirelessDebuggingOffCause.of(weJustTurnedItOff = false, weJustTurnedItOn = false, wifi = WifiState.CONNECTED, thirdPartyEvidence = true, userKnownAbsent = true),
         )
     }
 }

@@ -69,7 +69,7 @@ class ShutdownOffAttributionTest {
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } returns "0"
         RecorderConnection.forceClear("test setup")
         RecorderConnection.onBinderReceived(recorder)
-        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         AdbShell.userOffPending.clear()
         JoinToggleMarker(app).clear()
         val cm = app.getSystemService(ConnectivityManager::class.java)

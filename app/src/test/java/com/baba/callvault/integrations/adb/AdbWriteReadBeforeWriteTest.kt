@@ -157,7 +157,7 @@ class AdbWriteReadBeforeWriteTest {
         onWifi()
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
         AppPreferences(context).setWirelessDebuggingEnabledByUs(false)
-        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         recorderUp()
         shellReads = mapOf("adb_wifi_enabled" to "0")
         // The switch came on between the gate's look and the write: the recorder finds it already on.
@@ -172,7 +172,7 @@ class AdbWriteReadBeforeWriteTest {
         onWifi()
         Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
         AppPreferences(context).setWirelessDebuggingEnabledByUs(false)
-        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         recorderUp()
         shellReads = mapOf("adb_wifi_enabled" to "0")
         every { recorder.setDebuggingSetting(any(), any()) } returns "already: adb_wifi_enabled is already 1; nothing written"

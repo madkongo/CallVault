@@ -48,12 +48,16 @@ class WdOffVerdictLinesTest {
 
     @Test
     fun `settled Android lines carry the verdict and the link change, none when absent`() {
-        for (v in WirelessDebuggingSettledVerdict.values().filter { it != WirelessDebuggingSettledVerdict.USER }) {
+        for (v in WirelessDebuggingSettledVerdict.values().filter { it != WirelessDebuggingSettledVerdict.USER && it != WirelessDebuggingSettledVerdict.ANDROID_SHUTDOWN }) {
             val l = WdOffVerdictLines.settledAndroid(v, null)
             assertEquals(v.name, l.key)
             assertTrue(l.text, l.text.contains("($v; link change: none)"))
         }
         assertTrue(WdOffVerdictLines.settledAndroid(WirelessDebuggingSettledVerdict.ANDROID_LINK_CHANGED, "roam").text.contains("link change: roam"))
+        // A shutdown says what happened; it has no Wi-Fi change to report (BabApps #434, N2-033).
+        val shutdown = WdOffVerdictLines.settledAndroid(WirelessDebuggingSettledVerdict.ANDROID_SHUTDOWN, null)
+        assertEquals("ANDROID_SHUTDOWN", shutdown.key)
+        assertTrue(shutdown.text, shutdown.text.contains("shutting down") && !shutdown.text.contains("link change"))
     }
 
     @Test

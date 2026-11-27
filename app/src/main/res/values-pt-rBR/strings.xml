@@ -1076,6 +1076,8 @@
     <string name="notif_mic_held_text">O indicador do microfone está ligado e o CallVault não é a causa: outro processo deste telefone usa o microfone. Pará-lo desliga o indicador.</string>
     <string name="notif_wd_off_ask_title">A depuração sem fio foi desativada</string>
     <string name="notif_wd_off_ask_text">Foi você? Enquanto estiver desativada, as chamadas podem não ser gravadas.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">O CallVault não consegue saber quem o desativou, então não mudou nada. Se não foi você, ative-o novamente aqui; caso contrário, as chamadas podem não ser gravadas após a próxima reinicialização.</string>
     <string name="notif_wd_off_ask_yes">Sim, manter desativada</string>
     <string name="notif_wd_off_ask_no">Não, ativar de novo</string>
     <string name="risk_short_mic_own">A captura da chamada ainda está ativa</string>

@@ -1073,6 +1073,8 @@
     <string name="notif_mic_held_text">El indicador del micrófono está encendido y CallVault no es la causa: otro proceso de este teléfono usa el micrófono. Detenerlo apaga el indicador.</string>
     <string name="notif_wd_off_ask_title">Se desactivó la depuración inalámbrica</string>
     <string name="notif_wd_off_ask_text">¿Fuiste tú? Mientras esté desactivada, es posible que las llamadas no se graben.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault no puede saber quién lo desactivó, así que no cambió nada. Si no fue usted, vuelva a activarlo aquí; de lo contrario, es posible que las llamadas no se graben después del próximo reinicio.</string>
     <string name="notif_wd_off_ask_yes">Sí, dejarla desactivada</string>
     <string name="notif_wd_off_ask_no">No, volver a activarla</string>
     <string name="risk_short_mic_own">La captura de la llamada sigue activa</string>

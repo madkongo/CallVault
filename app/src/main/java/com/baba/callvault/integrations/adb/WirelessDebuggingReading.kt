@@ -72,6 +72,67 @@ object WirelessDebuggingReading {
     private fun realRaw(context: Context): Int? =
         runCatching { Settings.Global.getInt(context.contentResolver, SETTING) }.getOrNull()
 
+    /**
+     * The app's own, raw read of the switch (null = the key is absent). The ONE place the setting is read raw (WdRawReadGuardTest): a 0 here may be
+     * Android 17 QPR3's redaction, so a decision that rests on "it is off" asks [state] instead. For a log line or "is it a 1", this is enough.
+     */
+    fun rawApp(context: Context): Int? = realRaw(context)
+
+    /** [rawApp] with [absent] in place of a missing key (the logs print -1). */
+    fun rawAppOr(context: Context, absent: Int): Int = realRaw(context) ?: absent
+
+    /** The last answer [state] got from the shell, so a caller that must not block (a screen, a policy input) can still see through a redacted read. */
+    private class Resolved(val state: WdState, val atElapsed: Long, val boot: Int)
+    @Volatile private var lastResolved: Resolved? = null
+
+    /**
+     * [state] without waiting: an app read of 1 is ON, a truthful build's read is believed, and on a build that hides the switch the
+     * last shell answer of this boot counts for [RESOLVED_FRESH_MS]. With none, UNKNOWN (never "off"). Safe on the main thread.
+     */
+    fun stateWithoutBlocking(context: Context): WdState {
+        val raw = appRaw(context)
+        if (raw == 1 || !mayBeRedacted(context)) return resolve(raw, mayBeRedacted(context), null)
+        val r = lastResolved ?: return WdState.UNKNOWN
+        val fresh = r.boot == bootCount(context) && android.os.SystemClock.elapsedRealtime() - r.atElapsed in 0..RESOLVED_FRESH_MS
+        return if (fresh) r.state else WdState.UNKNOWN
+    }
+
+    /** [stateWithoutBlocking] as "proven on": what the policy inputs that cannot wait for the shell take as "Wireless debugging is on". */
+    fun isOnWithoutBlocking(context: Context): Boolean = stateWithoutBlocking(context) == WdState.ON
+
+    private const val RESOLVED_FRESH_MS = 120_000L
+
+    /** Any change of the switch makes the remembered shell answer stale: the next non-blocking read must not use it. */
+    fun forgetResolved() { lastResolved = null }
+
+    private const val KEY_ALIVE_WALL = "wd_watch_alive_wall"
+    private const val KEY_ALIVE_BOOT = "wd_watch_alive_boot"
+
+    /** How often the keep-alive tick may write its "the watch is alive" mark: a write per tick would be a disk write a minute for nothing. */
+    const val ALIVE_EVERY_MS = 5 * 60 * 1000L
+
+    /**
+     * The watch of the switch is alive now (called from the keep-alive tick, off the main thread). Kept with commit() every [ALIVE_EVERY_MS] at most: after a reboot with
+     * no shutdown record (a crash, a pulled battery) the gap between this mark and the reboot is the only unwatched stretch in which the user could have switched it off.
+     */
+    fun noteWatchAlive(context: Context, wallMs: Long = System.currentTimeMillis()) {
+        val p = prefs(context)
+        val last = p.getLong(KEY_ALIVE_WALL, 0L)
+        if (last != 0L && wallMs - last in 0 until ALIVE_EVERY_MS && p.getInt(KEY_ALIVE_BOOT, Int.MIN_VALUE) == bootCount(context)) return
+        p.edit().putLong(KEY_ALIVE_WALL, wallMs).putInt(KEY_ALIVE_BOOT, bootCount(context)).commit()
+        runCatching { WdWatchIntervals.mark(context, wallMs) } // the interval the app's watch was running in (BabApps #454)
+    }
+
+    /** The last "the watch is alive" mark (wall time, boot count), or null when none was ever written. */
+    fun lastWatchAlive(context: Context): Pair<Long, Int>? {
+        val p = prefs(context)
+        val wall = p.getLong(KEY_ALIVE_WALL, 0L).takeIf { it != 0L } ?: return null
+        return wall to p.getInt(KEY_ALIVE_BOOT, Int.MIN_VALUE)
+    }
+
+    /** True while the watch of the switch is running (set when it registers, cleared when it stops cleanly): what a shutdown record may rely on. */
+    fun isWatching(context: Context): Boolean = prefs(context).getBoolean(KEY_WATCHING, false)
+
     /** The app's read as the app sees it: the debug fault redacts it as QPR3 does. */
     private fun appRaw(context: Context): Int? = if (AdbSettingsFault.isInjected(context)) 0 else realRaw(context)
 
@@ -118,7 +179,9 @@ object WirelessDebuggingReading {
         val redactable = mayBeRedacted(context)
         if (raw == 1 || !redactable) return resolve(raw, redactable, null)
         return when (val read = AdbSettingsWriter.readShell(WD_DUMP)) {
-            is ShellRead.Value -> resolve(raw, true, read.value)
+            is ShellRead.Value -> resolve(raw, true, read.value).also {
+                lastResolved = Resolved(it, android.os.SystemClock.elapsedRealtime(), bootCount(context))
+            }
             ShellRead.NoRecorder, ShellRead.Unreadable -> WdState.UNKNOWN
             ShellRead.NoInfo -> WdState.NO_INFO
         }
@@ -187,6 +250,10 @@ object WirelessDebuggingReading {
         prefs(context).edit().putBoolean(KEY_NON_USER_OFF, nonUser).putInt(KEY_PROOF_BOOT, bootCount(context)).remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
     }
 
+    /** The last registration found the earlier watch of THIS boot ended without a stop (the process died and restarted): a gap in the same boot. In memory. */
+    @Volatile var lastRegistrationGapThisBoot: Boolean = false
+        private set
+
     /**
      * The watchers have started. Returns true when the earlier watch never stopped cleanly (the process died): a gap in
      * what was seen, logged. The proof always starts empty. Off the main thread.
@@ -197,11 +264,15 @@ object WirelessDebuggingReading {
         val boot = bootCount(context)
         // A "watching" flag left over from before a reboot is no gap in this boot; one from this boot is: time went unwatched.
         val gapThisBoot = gap && p.getInt(KEY_WATCH_BOOT, Int.MIN_VALUE) == boot
+        lastRegistrationGapThisBoot = gapThisBoot
         val edit = p.edit().putBoolean(KEY_WATCHING, true).putBoolean(KEY_NON_USER_OFF, false).putInt(KEY_WATCH_BOOT, boot)
         // A proof taken before an unwatched stretch cannot vouch for it.
         if (gapThisBoot) edit.putInt(KEY_GAP_BOOT, boot).remove(KEY_SHUTDOWN_PROOF_BOOT)
         edit.commit()
+        runCatching { WdWatchIntervals.start(context) }
         if (gap) JoinToggleMarker(context).noteWatchGap() // changes in the gap were not seen
+        // The last value the ledger holds cannot be vouched for across a gap: the baseline read that follows makes it known again.
+        if (gap) runCatching { WdLedger.of(context).markValueUnknown() }
         if (gap) {
             val line = "Wireless debugging watch: the earlier watch ended without a stop (the process died); changes in the gap were not seen, so no off is proven to be Android's"
             AppLogger.i(TAG, line)
@@ -212,6 +283,7 @@ object WirelessDebuggingReading {
 
     fun onWatchersUnregistered(context: Context) {
         JoinToggleMarker(context).noteWatchGap() // from here nothing is watched
+        runCatching { WdWatchIntervals.end(context) }
         prefs(context).edit().putBoolean(KEY_WATCHING, false).putBoolean(KEY_NON_USER_OFF, false).remove(KEY_SHUTDOWN_PROOF_BOOT).commit()
     }
 
@@ -222,6 +294,15 @@ object WirelessDebuggingReading {
     fun onUnreadableChange(context: Context) {
         val ours = AdbShell.didWeJustSetWirelessDebugging(enabled = false) || AdbShell.isOwnJoinToggleInFlight(context)
         recordOff(context, nonUser = ours)
+        // Our own off is a known 0; any other unreadable change leaves the ledger's value, and its ownership, unvouched for (BabApps #434).
+        runCatching {
+            val ledger = WdLedger.of(context)
+            when {
+                ours -> ledger.recordChange(0, WdActor.OURS, "our own off, not readable")
+                AdbShell.didWeJustSetWirelessDebugging(enabled = true) -> ledger.recordChange(1, WdActor.OURS, "our own on, not readable")
+                else -> ledger.markValueUnknown()
+            }
+        }
         // A change nothing could read, not ours (neither of our two recent writes): a join toggle waiting on an unreadable switch learns the user may have acted.
         if (!ours && !AdbShell.didWeJustSetWirelessDebugging(enabled = true)) JoinToggleMarker(context).noteChangeSeen()
         runCatching {
@@ -245,6 +326,7 @@ object WirelessDebuggingReading {
         WirelessDebuggingOffCause.ANDROID_NETWORK_CHANGED,
         WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER,
         WirelessDebuggingOffCause.ANDROID_SHUTDOWN,
+        WirelessDebuggingOffCause.THIRD_PARTY,
         WirelessDebuggingOffCause.AFTER_OUR_ADBD_RESTART -> true
         else -> false
     }

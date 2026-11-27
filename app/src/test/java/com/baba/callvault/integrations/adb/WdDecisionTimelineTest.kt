@@ -40,7 +40,7 @@ class WdDecisionTimelineTest {
         AdbShell.forgetDecisionLogForTest()
         AdbSettingsWriter.forgetLogThinningForTest()
         AdbShell.forgetFirstOwnOnWriteForTest()
-        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
         AdbSettingsFault.set(context, false)
         RecorderConnection.forceClear("test setup")

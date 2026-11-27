@@ -1072,6 +1072,8 @@
     <string name="notif_mic_held_text">Die Mikrofonanzeige ist an, aber nicht wegen CallVault: Ein anderer Prozess auf diesem Telefon belegt das Mikrofon. Wenn er beendet wird, verschwindet die Anzeige.</string>
     <string name="notif_wd_off_ask_title">Das drahtlose Debugging wurde ausgeschaltet</string>
     <string name="notif_wd_off_ask_text">Waren Sie das? Solange es aus ist, werden Anrufe möglicherweise nicht aufgezeichnet.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault kann nicht erkennen, wer es ausgeschaltet hat, und hat deshalb nichts geändert. Falls Sie es nicht waren, schalten Sie es hier wieder ein, sonst werden Anrufe nach dem nächsten Neustart möglicherweise nicht aufgezeichnet.</string>
     <string name="notif_wd_off_ask_yes">Ja, ausgeschaltet lassen</string>
     <string name="notif_wd_off_ask_no">Nein, wieder einschalten</string>
     <string name="risk_short_mic_own">Die Anrufaufnahme läuft noch</string>

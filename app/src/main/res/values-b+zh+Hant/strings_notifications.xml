@@ -47,6 +47,8 @@
     <string name="home_status_mic_off_suggestion">快速設定中的麥克風權限已關閉，因此應用程式無法使用麥克風，CallVault 無法錄製你的聲音。請重新開啟。</string>
     <string name="notif_readiness_needs_wifi_restart_text">錄音器已停止，需要 Wi-Fi 才能重新啟動。在連線 Wi-Fi 時開啟「無 Wi-Fi 時繼續錄音」即可避免這種情況。</string>
     <string name="notif_readiness_wd_off_by_user_text">你關閉了無線偵錯，CallVault 沒有其他方式重新啟動錄音器。請重新開啟它，或開啟 USB 偵錯。</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">無線偵錯已被關閉，CallVault 無法判斷是誰關閉的，因此沒有更動。若不是您關閉的，請重新開啟；若是您，請回覆通知。</string>
     <string name="notif_readiness_offline_paused_text">無 Wi-Fi 錄音已暫停：它需要 USB 偵錯。連線 Wi-Fi 時的通話仍會錄音。</string>
     <string name="notif_action_turn_wd_on">開啟無線偵錯</string>
     <string name="notif_action_turn_usb_on">開啟 USB 偵錯</string>

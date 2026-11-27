@@ -28,7 +28,7 @@ import java.time.Duration
 class OwnWriteMarkRaceTest {
 
     @Before fun clean() {
-        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
     }
 
     private fun advance(ms: Long) = ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
@@ -65,7 +65,7 @@ class OwnWriteMarkRaceTest {
     @Test
     fun `taking a mark back removes it`() {
         AdbShell.markOwnWirelessDebuggingWrite(0)
-        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         assertFalse(AdbShell.didWeJustSetWirelessDebugging(enabled = false))
     }
 

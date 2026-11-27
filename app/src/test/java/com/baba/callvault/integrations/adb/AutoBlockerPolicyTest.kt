@@ -131,7 +131,7 @@ class AutoBlockerPolicyTest {
     @Test fun `an off that Auto Blocker explains is not the user's, and is proof the off was not theirs`() {
         fun cause(autoBlockerOff: Boolean, wifi: WifiState = WifiState.CONNECTED, weTurnedItOff: Boolean = false, weTurnedItOn: Boolean = false) =
             WirelessDebuggingOffCause.of(weTurnedItOff, weTurnedItOn, wifi, autoBlockerOff = autoBlockerOff)
-        assertEquals(WirelessDebuggingOffCause.USER, cause(false))
+        assertEquals("nothing explains it, and nothing proves the user (BabApps #434)", WirelessDebuggingOffCause.UNKNOWN, cause(false))
         assertEquals(WirelessDebuggingOffCause.ANDROID_AUTO_BLOCKER, cause(true))
         assertEquals("our own off stays ours", WirelessDebuggingOffCause.OURS, cause(true, weTurnedItOff = true))
         assertEquals(WirelessDebuggingOffCause.ANDROID_REFUSED, cause(true, weTurnedItOn = true))

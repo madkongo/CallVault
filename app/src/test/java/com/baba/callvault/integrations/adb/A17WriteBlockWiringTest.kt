@@ -60,7 +60,7 @@ class A17WriteBlockWiringTest {
         AdbSettingsWriter.forgetLogThinningForTest()
         BoundedCall.forgetForTest()
         AdbShell.forgetFirstOwnOnWriteForTest()
-        AdbShell.unmarkOwnWirelessDebuggingWrite() // marks are process-wide: an earlier test's write must not look recent
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot() // marks are process-wide: an earlier test's write must not look recent
         AdbSettingsWriter.appShellRoute = { _, _, _ -> false }
         shadowOf(context as android.app.Application).grantPermissions(
             android.Manifest.permission.WRITE_SECURE_SETTINGS, android.Manifest.permission.POST_NOTIFICATIONS,
@@ -814,5 +814,42 @@ class A17WriteBlockWiringTest {
         val touched = ShutdownWdHook.reportAfterBoot(context, readWd = { 1 })!!
         assertTrue(touched, touched.contains("CallVault tried to switch it on at"))
         AdbShell.forgetFirstOwnOnWriteForTest()
+    }
+
+    @Test
+    fun `a switch-on a button asked for (Pair in setup) is consent to manage it, not a wish to keep it on`() {
+        recorderUp()
+        WirelessDebuggingReading.recordOff(context, nonUser = false)
+        assertTrue(AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(context) })
+        assertEquals("a new user who finishes setup", UserWdWish.NONE, WdLedger.of(context).wish)
+        assertEquals(WdActor.OURS, WdLedger.of(context).onOwner)
+        assertEquals(WirelessDebuggingRelease.SWITCH_OFF, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
+    }
+
+    @Test
+    fun `only an explicit answer or the user's own on is a wish to keep it on, and WHEN_NEEDED never releases that`() {
+        recorderUp()
+        AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(context) }
+        WdLedger.of(context).setWish(UserWdWish.WANTS_ON, "the user answered: turn it on")
+        assertEquals(WirelessDebuggingRelease.LEAVE_USERS_SWITCH, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
+    }
+
+    @Test
+    fun `an automatic switch-on is not the user's wish and is released as before`() {
+        recorderUp()
+        assertTrue(AdbShell.enableWirelessDebugging(context))
+        assertEquals(UserWdWish.NONE, WdLedger.of(context).wish)
+        assertEquals(WirelessDebuggingRelease.SWITCH_OFF, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
+    }
+
+    @Test
+    fun `a switch-on borrowed for the loopback listener is not the user's wish even when a button asked for it`() {
+        recorderUp()
+        AppPreferences(context).setOfflineRecordingEnabled(true) // offline recording on, USB debugging on, no listener armed: the switch is borrowed
+        WirelessDebuggingReading.recordOff(context, nonUser = true)
+        assertTrue(AdbShell.asUserRequest { AdbShell.enableWirelessDebugging(context) })
+        assertTrue(events(), events().contains("borrowed for the loopback listener"))
+        assertEquals("it goes straight back off, so it is not held on", UserWdWish.NONE, WdLedger.of(context).wish)
+        assertEquals(WirelessDebuggingRelease.SWITCH_OFF, AdbShell.releaseDecision(context, WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD))
     }
 }

@@ -50,6 +50,7 @@
     <string name="home_status_mic_off_suggestion">Microphone access is off in quick settings, so the microphone is switched off for apps and CallVault cannot record your voice. Turn it back on.</string>
     <string name="notif_readiness_needs_wifi_restart_text">The recorder stopped and needs Wi-Fi to start again. Turning on \"Keep recording off Wi-Fi\" while on Wi-Fi avoids this.</string>
     <string name="notif_readiness_wd_off_by_user_text">You turned Wireless debugging off, and nothing else lets CallVault restart the recorder. Turn it back on, or turn on USB debugging.</string>
+    <string name="notif_readiness_wd_off_asking_text">Wireless debugging was turned off and CallVault couldn\'t tell by whom, so it left it alone. If it wasn\'t you, turn it back on; if it was, answer the notification.</string>
     <string name="notif_readiness_offline_paused_text">Off-Wi-Fi recording is paused: it needs USB debugging. Calls on Wi-Fi still record.</string>
     <string name="notif_action_turn_wd_on">Turn Wireless debugging on</string>
     <string name="notif_action_turn_usb_on">Turn USB debugging on</string>

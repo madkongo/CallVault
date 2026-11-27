@@ -48,6 +48,8 @@
     <string name="home_status_mic_off_suggestion">L’accès au microphone est désactivé dans les réglages rapides ; le microphone est donc coupé pour les applications et CallVault ne peut pas enregistrer votre voix. Réactivez-le.</string>
     <string name="notif_readiness_needs_wifi_restart_text">L\'enregistreur s\'est arrêté et a besoin du Wi-Fi pour redémarrer. Activez « Continuer à enregistrer sans Wi-Fi » lorsque vous êtes en Wi-Fi pour l\'éviter.</string>
     <string name="notif_readiness_wd_off_by_user_text">Vous avez désactivé le débogage sans fil, et CallVault n\'a aucun autre moyen de redémarrer l\'enregistreur. Réactivez-le, ou activez le débogage USB.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_readiness_wd_off_asking_text">Le débogage sans fil a été désactivé et CallVault n\'a pas pu savoir par qui, il n\'y a donc pas touché. Si ce n\'était pas vous, réactivez-le ; si c\'était vous, répondez à la notification.</string>
     <string name="notif_readiness_offline_paused_text">L\'enregistrement hors Wi-Fi est en pause : il nécessite le débogage USB. Les appels en Wi-Fi sont toujours enregistrés.</string>
     <string name="notif_action_turn_wd_on">Activer le débogage sans fil</string>
     <string name="notif_action_turn_usb_on">Activer le débogage USB</string>

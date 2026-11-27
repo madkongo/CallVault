@@ -22,7 +22,10 @@ enum class WirelessDebuggingSettledVerdict {
     ANDROID_NETWORK_CHANGED,
 
     /** A Wi-Fi link change (a mesh roam, new IP) happened near the switch-off, though the identity reads the same (audit #10). */
-    ANDROID_LINK_CHANGED;
+    ANDROID_LINK_CHANGED,
+
+    /** The phone began shutting down between the off and this look (BabApps #434, N2-033): some phones write the switch off then. */
+    ANDROID_SHUTDOWN;
 
     companion object {
         /** About the measured gap between Android's write and Wi-Fi being reported gone (0.18 s), with margin. */
@@ -34,7 +37,10 @@ enum class WirelessDebuggingSettledVerdict {
             wifiNow: WifiState,
             wifiLostInWindow: Boolean,
             linkChange: LinkChangeEvidence? = null,
+            /** [ShutdownWindow] is open now, read again at the settle: the broadcast can arrive after the off was seen. */
+            shutdownOpenNow: Boolean = false,
         ): WirelessDebuggingSettledVerdict = when {
+            shutdownOpenNow -> ANDROID_SHUTDOWN
             wifiLostInWindow || wifiNow == WifiState.NOT_CONNECTED -> ANDROID_WIFI_DROPPED
             identityAtOff != null && identityNow != null && identityAtOff != identityNow -> ANDROID_NETWORK_CHANGED
             linkChange != null -> ANDROID_LINK_CHANGED

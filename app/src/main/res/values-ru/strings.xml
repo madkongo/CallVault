@@ -1096,6 +1096,8 @@
     <string name="notif_mic_held_text">Индикатор микрофона горит, но причина не в CallVault: микрофон использует другой процесс на этом телефоне. Если его остановить, индикатор погаснет.</string>
     <string name="notif_wd_off_ask_title">Беспроводная отладка выключена</string>
     <string name="notif_wd_off_ask_text">Это сделали вы? Пока она выключена, звонки могут не записываться.</string>
+    <!-- 🧪 machine translation 2026-11-26 (rf/g04a), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_text">CallVault не может определить, кто это выключил, поэтому ничего не менял. Если это были не вы, включите снова здесь, иначе после следующей перезагрузки звонки могут не записываться.</string>
     <string name="notif_wd_off_ask_yes">Да, оставить выключенной</string>
     <string name="notif_wd_off_ask_no">Нет, включить снова</string>
     <string name="risk_short_mic_own">Захват звонка всё ещё работает</string>

@@ -57,7 +57,7 @@ class WdMovedCodeWiringTest {
         every { recorder.diagnosticDump("setting_adb_wifi_enabled", any()) } returns "0"
         RecorderConnection.forceClear("test setup")
         RecorderConnection.onBinderReceived(recorder)
-        AdbShell.unmarkOwnWirelessDebuggingWrite()
+        com.baba.callvault.integrations.adb.WdLedger.current().resetForNewBoot()
         AdbShell.userOffPending.clear()
         JoinToggleMarker(app).clear()
         val cm = app.getSystemService(ConnectivityManager::class.java)
@@ -102,8 +102,11 @@ class WdMovedCodeWiringTest {
 
         assertTrue("the observer reached the handler: a user-off is waiting for its verdict", waitFor(10_000) { AdbShell.userOffPending.isPending() })
         // Robolectric's clock is fake on every thread, so the settle window is advanced rather than waited for.
-        shadowOf(watch.handler()!!.looper).idleFor(java.time.Duration.ofSeconds(3))
-        assertTrue("the settle step ran and finished the verdict", waitFor(15_000) { !AdbShell.userOffPending.isPending() })
+        // The pending mark is set BEFORE the evidence read and the settle step is posted after it, so one advance of 3 s can come too early: advance again until the step has run.
+        assertTrue("the settle step ran and finished the verdict", waitFor(15_000) {
+            shadowOf(watch.handler()!!.looper).idleFor(java.time.Duration.ofSeconds(3))
+            !AdbShell.userOffPending.isPending()
+        })
 
         DaemonKeepAliveService::class.java.getDeclaredMethod("unregisterAdbWatchers").apply { isAccessible = true }.invoke(service)
         assertFalse(AdbShell.userOffPending.isPending())
