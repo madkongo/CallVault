@@ -19,29 +19,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.integrations.adb.LoopbackArm
-import com.baba.callvault.integrations.adb.OfflineRecording
 import com.baba.callvault.server.ShizukuBackend
-import kotlinx.coroutines.Dispatchers
+import com.baba.callvault.ui.viewmodels.OfflineToggleRunner
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Whether the dialog is turning off-Wi-Fi recording ON (with a warning gate) or OFF. */
 enum class OfflineDialogMode { ENABLE, DISABLE }
-
-private enum class OfflinePhase { WARNING, WORKING, SUCCESS, FAILED, LEFT_OPEN }
 
 private const val SUCCESS_AUTO_CLOSE_MS = 3_000L
 
@@ -50,101 +40,75 @@ private const val SUCCESS_AUTO_CLOSE_MS = 3_000L
  * ADB work (arming/disarming — a few seconds, incl. a brief Wireless-Debugging blip) is never a silent
  * wait. The dialog itself is the feedback — there is no toast.
  *
- *  - [OfflineDialogMode.ENABLE]:  security warning → a live "enabling…" spinner (no buttons, can't be
- *    dismissed mid-arm) → "it's on" with a Confirm button that also **auto-closes after 3 s**; or a
- *    failure message with OK.
- *  - [OfflineDialogMode.DISABLE]: a live "turning off…" spinner, then it closes on its own.
- *
- * @param onResult Reports the final enabled state (true after a successful arm, false otherwise) so the
- *                 caller can sync its toggle. Always called before the dialog closes.
- * @param onClose  Dismisses the dialog (clear the caller's "show dialog" flag).
+ * What it shows comes from [OfflineToggleRunner] (G11-A, N2-084), which holds the transition for the process: a rotation
+ * mid-arm keeps the spinner, and the result (with the failure's reason) is shown when the screen comes back, until OK.
+ *  - Warning: the security warning, Continue / Cancel. The only local step (the caller keeps it saveable).
+ *  - Working: a live spinner, no buttons, can't be dismissed mid-arm.
+ *  - Succeeded: "it's on", OK, and it **auto-closes after 3 s**.
+ *  - Failed: the reason (see [LoopbackArm]), OK.
+ *  - LeftOpen: a call is being recorded, so the listener stays open until the phone restarts.
  */
 @Composable
 fun OfflineRecordingDialog(
-    mode: OfflineDialogMode,
-    onResult: (enabled: Boolean) -> Unit,
+    view: OfflineToggleRunner.DialogView,
+    onContinue: () -> Unit,
     onClose: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var phase by remember {
-        mutableStateOf(if (mode == OfflineDialogMode.ENABLE) OfflinePhase.WARNING else OfflinePhase.WORKING)
-    }
-    // Which failure to explain, when there is one.
-    var failure by remember { mutableStateOf(LoopbackArm.NO_ADB_SERVICE) }
     // Read once, when the dialog opens: it decides a sentence in the warning, and a Shizuku that starts or
     // stops while the user reads it would make the text change under them for no benefit.
     val shizukuRunning = remember { runCatching { ShizukuBackend.isRunning() }.getOrDefault(false) }
 
-    // DISABLE has no warning gate — start the work immediately and close when it's done.
-    LaunchedEffect(Unit) {
-        if (mode == OfflineDialogMode.DISABLE) {
-            val closed = withContext(Dispatchers.IO) { OfflineRecording.disable(context) }
-            onResult(false)
-            // A call is being recorded, so the listener stays open until the phone restarts: say so (UI-2).
-            if (closed) onClose() else phase = OfflinePhase.LEFT_OPEN
-        }
-    }
-
-    // Auto-close a short moment after a successful enable; the Confirm button can close it sooner.
-    LaunchedEffect(phase) {
-        if (phase == OfflinePhase.SUCCESS) {
+    // Auto-close a short moment after a successful enable; the OK button can close it sooner.
+    if (view is OfflineToggleRunner.DialogView.Succeeded) {
+        LaunchedEffect(view.seq) {
             delay(SUCCESS_AUTO_CLOSE_MS)
             onClose()
         }
     }
 
     val titleContent: (@Composable () -> Unit)? =
-        if (phase == OfflinePhase.WARNING) {
+        if (view == OfflineToggleRunner.DialogView.Warning) {
             { Text(stringResource(R.string.offline_recording_warning_title)) }
         } else {
             null
         }
 
-    // While WORKING the dialog is not dismissable — the arm/disarm must not be interrupted.
-    val dismissable = phase != OfflinePhase.WORKING
+    // While Working the dialog is not dismissable — the arm/disarm must not be interrupted.
+    val dismissable = view !is OfflineToggleRunner.DialogView.Working
 
     AlertDialog(
         onDismissRequest = { if (dismissable) onClose() },
         title = titleContent,
         text = {
-            when (phase) {
+            when (view) {
                 // Two paragraphs when Shizuku is running, one when it is not. Arming restarts adbd, which
                 // stops a Shizuku server that is nothing to do with CallVault — and this dialog is the one
                 // moment the user can still say no, so the cost belongs here rather than in a notification
                 // after the fact. See ShizukuChurnPolicy.
-                OfflinePhase.WARNING -> Text(
+                OfflineToggleRunner.DialogView.Warning -> Text(
                     stringResource(R.string.offline_recording_warning_message) +
                         if (shizukuRunning) "\n\n" + stringResource(R.string.offline_recording_warning_shizuku) else ""
                 )
-                OfflinePhase.WORKING -> WorkingRow(
-                    if (mode == OfflineDialogMode.ENABLE) R.string.home_whatsnew_offline_enabling
+                is OfflineToggleRunner.DialogView.Working -> WorkingRow(
+                    if (view.mode == OfflineDialogMode.ENABLE) R.string.home_whatsnew_offline_enabling
                     else R.string.offline_recording_disabling,
                 )
-                OfflinePhase.SUCCESS -> Text(stringResource(R.string.offline_recording_on))
-                // The reason, not a guess: see LoopbackArm.
-                OfflinePhase.FAILED -> Text(stringResource(failure.messageRes()))
-                OfflinePhase.LEFT_OPEN -> Text(stringResource(R.string.offline_left_open_recording))
+                is OfflineToggleRunner.DialogView.Succeeded -> Text(stringResource(R.string.offline_recording_on))
+                // The reason, not a guess: see LoopbackArm. Shown after a rotation too (N2-084).
+                is OfflineToggleRunner.DialogView.Failed -> Text(stringResource(view.reason.messageRes()))
+                is OfflineToggleRunner.DialogView.LeftOpen -> Text(stringResource(R.string.offline_left_open_recording))
             }
         },
         confirmButton = {
-            when (phase) {
-                OfflinePhase.WARNING -> TextButton(onClick = {
-                    phase = OfflinePhase.WORKING
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { OfflineRecording.enable(context) }
-                        failure = result
-                        onResult(result == LoopbackArm.ARMED)
-                        phase = if (result == LoopbackArm.ARMED) OfflinePhase.SUCCESS else OfflinePhase.FAILED
-                    }
-                }) { Text(stringResource(R.string.offline_recording_warning_continue)) }
-                OfflinePhase.SUCCESS, OfflinePhase.FAILED, OfflinePhase.LEFT_OPEN ->
-                    TextButton(onClick = onClose) { Text(stringResource(R.string.general_ok)) }
-                OfflinePhase.WORKING -> Unit // no button while the work is in flight
+            when (view) {
+                OfflineToggleRunner.DialogView.Warning ->
+                    TextButton(onClick = onContinue) { Text(stringResource(R.string.offline_recording_warning_continue)) }
+                is OfflineToggleRunner.DialogView.Working -> Unit // no button while the work is in flight
+                else -> TextButton(onClick = onClose) { Text(stringResource(R.string.general_ok)) }
             }
         },
         dismissButton = {
-            if (phase == OfflinePhase.WARNING) {
+            if (view == OfflineToggleRunner.DialogView.Warning) {
                 TextButton(onClick = onClose) { Text(stringResource(R.string.general_cancel)) }
             }
         },

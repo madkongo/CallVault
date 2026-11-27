@@ -37,6 +37,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
+import com.baba.callvault.ui.viewmodels.OfflineToggleRunner
 import com.baba.callvault.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -530,26 +535,34 @@ private fun usbModeLabelRes(mode: UsbDefaultMode): Int = when (mode) {
 internal fun OfflineRecordingToggle() {
     val context = LocalContext.current
     val prefs = remember { AppPreferences(context) }
-    var enabled by remember { mutableStateOf(prefs.isOfflineRecordingEnabled()) }
-    // Non-null while the enable/disable dialog is walking the user through the ADB work with live feedback.
-    var dialogMode by remember { mutableStateOf<OfflineDialogMode?>(null) }
+    // The transition belongs to the process (G11-A, N2-084): a rotation mid-arm keeps it, and its result is shown on return.
+    val transition by OfflineToggleRunner.state.collectAsStateWithLifecycle()
+    // The stored opt-in, re-read on every runner emission and on ON_RESUME, never held across a transition.
+    var stored by remember { mutableStateOf(prefs.isOfflineRecordingEnabled()) }
+    LaunchedEffect(transition) { stored = prefs.isOfflineRecordingEnabled() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { stored = prefs.isOfflineRecordingEnabled() }
+    // The only local step: the user tapped the switch on and the warning is up. Saveable, so a rotation keeps it.
+    var asking by rememberSaveable { mutableStateOf<OfflineDialogMode?>(null) }
 
     // Pure embedded-ADB machinery, and Shizuku mode has no embedded ADB connection at all. The switch
     // was already turned off on entering that mode, but it stayed tappable — so it could be turned back
     // on, look on, and do nothing. Greying it says why instead.
     val supported = capabilityAvailable(ModeCapability.OFFLINE_RECORDING)
+    val look = OfflineToggleRunner.toggleLook(transition, stored, supported)
+    val view = OfflineToggleRunner.dialogView(transition, asking)
 
     SettingsToggleRow(
         icon = Icons.Filled.WifiOff,
         label = stringResource(R.string.settings_offline_recording_label),
         description = unavailableReason(ModeCapability.OFFLINE_RECORDING)
             ?: stringResource(R.string.settings_offline_recording_desc),
-        checked = enabled && supported,
-        enabled = supported && dialogMode == null,
+        checked = look.checked,
+        enabled = look.enabled && view == null,
         onCheckedChange = { turnOn ->
-            dialogMode = if (turnOn) OfflineDialogMode.ENABLE else OfflineDialogMode.DISABLE
+            // Off has no warning gate: the work starts at once and its spinner is the feedback.
+            if (turnOn) asking = OfflineDialogMode.ENABLE else OfflineToggleRunner.start(context, OfflineDialogMode.DISABLE)
         },
-        infoExtra = if (enabled && supported) stringResource(R.string.settings_offline_recording_reboot_note) else null,
+        infoExtra = if (look.checked) stringResource(R.string.settings_offline_recording_reboot_note) else null,
     )
 
     // Stated up front, and only to the people it applies to. The listener does not survive a reboot
@@ -557,15 +570,26 @@ internal fun OfflineRecordingToggle() {
     // and every one is shut in AOSP, so this is a platform limit and not a gap we are going to close.
     // Left unsaid it looks like an oversight the first time a call after a reboot is missed; said
     // here it is a known condition with a ten-second fix.
-    if (enabled && supported) {
+    if (look.checked) {
         SettingsExplanation(stringResource(R.string.settings_offline_recording_reboot_note))
     }
 
-    dialogMode?.let { mode ->
+    view?.let { shown ->
         OfflineRecordingDialog(
-            mode = mode,
-            onResult = { nowEnabled -> enabled = nowEnabled },
-            onClose = { dialogMode = null },
+            view = shown,
+            onContinue = {
+                asking = null
+                OfflineToggleRunner.start(context, OfflineDialogMode.ENABLE)
+            },
+            onClose = {
+                asking = null
+                when (shown) {
+                    is OfflineToggleRunner.DialogView.Succeeded -> OfflineToggleRunner.markSeen(shown.seq)
+                    is OfflineToggleRunner.DialogView.Failed -> OfflineToggleRunner.markSeen(shown.seq)
+                    is OfflineToggleRunner.DialogView.LeftOpen -> OfflineToggleRunner.markSeen(shown.seq)
+                    else -> Unit
+                }
+            },
         )
     }
 }

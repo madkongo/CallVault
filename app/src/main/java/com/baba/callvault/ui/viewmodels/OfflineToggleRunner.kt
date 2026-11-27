@@ -1,0 +1,110 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.ui.viewmodels
+
+import android.content.Context
+import com.baba.callvault.ProcessScope
+import com.baba.callvault.integrations.adb.LoopbackArm
+import com.baba.callvault.integrations.adb.OfflineRecording
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.ui.common.OfflineDialogMode
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
+
+/**
+ * The off-Wi-Fi toggle's transition, held by the process (G11-A, N2-084). The arming ran in the dialog's
+ * `rememberCoroutineScope()`: a rotation dropped its result, the failure reason was never shown, and the toggle (having
+ * re-read the opt-in that `enableWithOptIn` sets before arming) stayed ON after a failed arm.
+ *
+ * [start] runs [OfflineRecording.enable] or [OfflineRecording.disable] **unchanged** (G04 owns them) on the process scope,
+ * one at a time, and publishes [Transition.Done] with the result. A Done the user has not seen is shown again after a
+ * recreation or when Settings opens again, until [markSeen]. The runner adds no write of its own: after a process death
+ * mid-arm the toggle shows what the preferences hold.
+ */
+object OfflineToggleRunner {
+
+    sealed interface Transition {
+        object Idle : Transition
+        data class Working(val mode: OfflineDialogMode) : Transition
+        /** [armed]: the enable's result (null for a disable); [closed]: the disable's result (null for an enable). */
+        data class Done(val mode: OfflineDialogMode, val armed: LoopbackArm?, val closed: Boolean?, val seq: Long, val seen: Boolean) : Transition
+    }
+
+    private val _state = MutableStateFlow<Transition>(Transition.Idle)
+    val state: StateFlow<Transition> = _state.asStateFlow()
+    private val seqs = AtomicLong(0)
+
+    /** The ADB work. Seams for tests; always [OfflineRecording] in the app. */
+    @androidx.annotation.VisibleForTesting
+    internal var enable: (Context) -> LoopbackArm = { OfflineRecording.enable(it) }
+
+    @androidx.annotation.VisibleForTesting
+    internal var disable: (Context) -> Boolean = { OfflineRecording.disable(it) }
+
+    /** Starts [mode] unless a transition is already running (single flight). Returns whether it started. */
+    @Synchronized
+    fun start(context: Context, mode: OfflineDialogMode): Boolean {
+        if (_state.value is Transition.Working) return false
+        val app = context.applicationContext
+        _state.value = Transition.Working(mode)
+        ProcessScope.scope.launch {
+            val done = com.baba.callvault.utils.runCatchingSuspend {
+                when (mode) {
+                    OfflineDialogMode.ENABLE -> Transition.Done(mode, enable(app), null, seqs.incrementAndGet(), seen = false)
+                    // A listener closed at once needs no result dialog: it closes on its own, as before.
+                    OfflineDialogMode.DISABLE -> disable(app).let { closed -> Transition.Done(mode, null, closed, seqs.incrementAndGet(), seen = closed) }
+                }
+            }.getOrElse {
+                // OfflineRecording reports its outcomes as values; a throw is unknown, shown as the arm failing.
+                val failureClass = it.javaClass.simpleName
+                CallEndLog.record(app, "off-wifi toggle: transition threw ($failureClass)")
+                Transition.Done(mode, if (mode == OfflineDialogMode.ENABLE) LoopbackArm.NO_ADB_SERVICE else null, if (mode == OfflineDialogMode.DISABLE) false else null, seqs.incrementAndGet(), seen = false)
+            }
+            _state.value = done
+        }
+        return true
+    }
+
+    /** The user saw the result of [seq] (OK, or the success auto-close). */
+    @Synchronized
+    fun markSeen(seq: Long) {
+        val current = _state.value
+        if (current is Transition.Done && current.seq == seq) _state.value = current.copy(seen = true)
+    }
+
+    /** What the toggle shows: `checked` and `enabled` (tappable) for [transition], with the stored opt-in [stored]. */
+    data class ToggleLook(val checked: Boolean, val enabled: Boolean)
+
+    fun toggleLook(transition: Transition, stored: Boolean, supported: Boolean): ToggleLook = when (transition) {
+        is Transition.Working -> ToggleLook(checked = transition.mode == OfflineDialogMode.ENABLE && supported, enabled = false)
+        else -> ToggleLook(checked = stored && supported, enabled = supported)
+    }
+
+    /** What the dialog shows, or null for no dialog. [asking] is the local, saveable "the user tapped the toggle" step. */
+    sealed interface DialogView {
+        object Warning : DialogView
+        data class Working(val mode: OfflineDialogMode) : DialogView
+        data class Succeeded(val seq: Long) : DialogView
+        data class Failed(val reason: LoopbackArm, val seq: Long) : DialogView
+        data class LeftOpen(val seq: Long) : DialogView
+    }
+
+    fun dialogView(transition: Transition, asking: OfflineDialogMode?): DialogView? {
+        if (transition is Transition.Working) return DialogView.Working(transition.mode)
+        if (transition is Transition.Done && !transition.seen) return when {
+            transition.mode == OfflineDialogMode.ENABLE && transition.armed == LoopbackArm.ARMED -> DialogView.Succeeded(transition.seq)
+            transition.mode == OfflineDialogMode.ENABLE -> DialogView.Failed(transition.armed ?: LoopbackArm.NO_ADB_SERVICE, transition.seq)
+            else -> DialogView.LeftOpen(transition.seq)
+        }
+        return if (asking == OfflineDialogMode.ENABLE) DialogView.Warning else null
+    }
+}
