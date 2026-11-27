@@ -160,13 +160,26 @@ internal object VoipCallCandidates {
         }
     }
 
-    /** `mAudioModeOwner: AudioModeInfo: mMode=MODE_IN_COMMUNICATION, mPid=…, mUid=…`; no line or no dump = UNREAD. */
+    /**
+     * The mode owner line, in either measured format (fixtures/g03a, 2026-11-27):
+     * SDK 34 `mAudioModeOwner: AudioModeInfo: mMode=MODE_IN_COMMUNICATION, mPid=…, mUid=…`;
+     * SDK 37 `mAudioModeOwner: AudioDeviceBroker$AudioModeInfo[mMode=3, mPid=…, mUid=…, …]` (3 = MODE_IN_COMMUNICATION).
+     * No line or no dump = UNREAD. Another mode = EMPTY (nobody holds communication mode). A platform uid (< 10000) = EMPTY,
+     * neutral: on SDK 37 Telecom (uid 1000) takes the mode during a self-managed call, which never contradicts the capture
+     * and playback owner; a skip still needs both, CONFIRMED twice.
+     */
     private fun modeFromDump(dump: String?): Mode {
         val line = dump?.lineSequence()?.firstOrNull { it.contains("mAudioModeOwner") } ?: return Mode.Unread
-        if (!line.contains("mMode=MODE_IN_COMMUNICATION")) return Mode.Empty
+        val mode = MODE_VALUE.find(line)?.groupValues?.get(1) ?: return Mode.Unread
+        if (mode != "MODE_IN_COMMUNICATION" && mode != MODE_IN_COMMUNICATION_VALUE) return Mode.Empty
         val uid = MODE_OWNER_LINE.find(line)?.groupValues?.get(1)?.toIntOrNull() ?: return Mode.Unread
         return if (uid >= APP_UID_START) Mode.Owner(uid) else Mode.Empty
     }
+
+    private val MODE_VALUE = Regex("""mMode=(\w+)""")
+
+    /** AudioManager.MODE_IN_COMMUNICATION, as SDK 37 prints it. */
+    private const val MODE_IN_COMMUNICATION_VALUE = "3"
 
     /** Step 3 (CAP fallback): the dump's live recording lines, read with the existing owners parser. */
     private fun capturesFromDump(dump: String, hostUid: Int): Src<RawCap> {

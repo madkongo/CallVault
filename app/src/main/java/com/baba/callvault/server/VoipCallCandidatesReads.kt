@@ -53,10 +53,13 @@ internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
         val service = audioService()
         val captures = runCatching { service?.let(::captures) }.getOrNull()
         val players = runCatching { service?.let(::players) }.getOrNull()
-        // getModeOwnerUid is not on every IAudioService; missing = not read (the dump answers when it matters).
-        val mode = runCatching { service?.javaClass?.getMethod("getModeOwnerUid")?.invoke(service) as? Int }.getOrNull()
+        // AOSP's IAudioService has no getModeOwnerUid (main, checked 2026-11-27); an OEM build might. Looked for ONCE per process,
+        // "absent" cached (A1-2); absent = not read, and the dump answers when a skip is possible.
+        val mode = runCatching { modeOwnerMethod.get()?.invoke(service) as? Int }.getOrNull()
         return VoipCallCandidates.Reflected(captures, players, mode)
     }
+
+    private val modeOwnerMethod = ResolveOnce { Class.forName("android.media.IAudioService").getMethod("getModeOwnerUid") }
 
     private fun audioService(): Any? {
         val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "audio")

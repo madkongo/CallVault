@@ -14,8 +14,10 @@ package com.baba.callvault.server
  * The grammar is the one measured by E0 (2026-11-26) on SDK 30, 31, 34, 35, 36 and 37 with a managed GSM call:
  * `mCalls:` followed by one `[Call id=TC@N, state=S, tpac=ComponentInfo{pkg/cls}, <account>, ...]` line per call. What
  * varies between those versions (the account token `***` or `1`, a trailing `voip=`, the indentation, header lines above
- * `mCalls:`) is never read. No `isSelfManaged` token exists in any measured dump, so none is relied on: the owner of a
- * call is its `tpac` package, which is the app itself for a self-managed call and `com.android.phone` for a carrier call.
+ * `mCalls:`) is never read. The owner of a call is its `tpac` package: the app itself for a self-managed call and
+ * `com.android.phone` for a carrier call. A self-managed call line does carry `prop=[ self_mng]` (measured on cv-a14 and
+ * cv-a17, fixtures/g03a); it is not read, so the parser works whether or not a build prints it. SDK 34 may still show a
+ * self-managed call DIALING after the app made it ACTIVE: every state but DISCONNECTED/DISCONNECTING/ABORTED is live.
  *
  * The dump holds phone numbers. Only package names and states leave this object; the text is never logged.
  */
