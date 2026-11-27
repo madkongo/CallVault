@@ -327,14 +327,25 @@ object LogRedaction {
     }
 
     /**
-     * Security R5 (G12-B0 r2): a `/` joins digit groups only in a phone-shaped run, one that starts with a trunk `0`, a
-     * `+` or a `(` (`054/455/7278`, `030/1234567`, `+1/415/555/1234`). A slash list of values (`480/960/1920`,
-     * `4800/4800/4800`, audio buffer sizes) is ours and stays.
+     * Security R5/S1 (G12-B0 r2-r3): a match is a phone number, except a slash list of values we log (audio buffer and
+     * rate lists): every separator is `/`, it does not start with `0`, `+` or `(`, it has 3 or more groups, and the
+     * groups double each time (each ratio 1.9-2.1: `480/960/1920`, `1024/2048/4096`) or are all equal
+     * (`4800/4800/4800`). Anything else with a slash is a number: `415/555/1234`, `1/415/555/1234`, `415/555-1234`.
+     * A random number passes the progression test about 0.3 % of the time (security review r2).
      */
-    private fun phoneOrValueList(match: MatchResult): String {
-        val value = match.value
-        if (!value.contains('/')) return PHONE_PLACEHOLDER
-        return if (value[0] == '0' || value[0] == '+' || value[0] == '(') PHONE_PLACEHOLDER else value
+    private fun phoneOrValueList(match: MatchResult): String = if (isValueList(match.value)) match.value else PHONE_PLACEHOLDER
+
+    private const val MIN_LIST_GROUPS = 3
+    private const val RATIO_LOW = 1.9
+    private const val RATIO_HIGH = 2.1
+
+    private fun isValueList(value: String): Boolean {
+        if (!value.contains('/') || value[0] == '0' || value[0] == '+' || value[0] == '(') return false
+        if (value.any { it != '/' && it !in '0'..'9' }) return false
+        val groups = value.split('/').map { it.toLongOrNull() ?: return false }
+        if (groups.size < MIN_LIST_GROUPS || groups.any { it == 0L }) return false
+        if (groups.all { it == groups[0] }) return true
+        return groups.zipWithNext().all { (a, b) -> b.toDouble() / a in RATIO_LOW..RATIO_HIGH }
     }
 
     /**

@@ -12,6 +12,7 @@ import com.baba.callvault.utils.RedactionAsserts.assertIdempotent
 import com.baba.callvault.utils.RedactionAsserts.assertRedactsNumber
 import com.baba.callvault.utils.RedactionAsserts.assertSurvives
 import com.baba.callvault.utils.RedactionAsserts.both
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,5 +114,33 @@ class RedactionDigitsTest {
     fun theEpochUnderAnAtKeySurvives() {
         assertSurvives("callAt=1732700000000")
         assertSurvives("startedAt=1732700000000 endedAt=1732700600000")
+    }
+
+    // ---- round 3 (security S1) ----
+
+    @Test
+    fun aSlashNumberWithoutATrunkIsStillANumber() {
+        assertRedactsNumber("4155551234", "call 415/555/1234 ended")
+        assertRedactsNumber("14155551234", "call 1/415/555/1234 ended")
+        assertRedactsNumber("972544557278", "call 972/54/455/7278 ended")
+        assertRedactsNumber("4155551234", "call 415/555-1234 ended")
+        assertRedactsNumber(number, "call 054/455/7278 ended")
+        assertRedactsNumber("0301234567", "Tel 030/1234567")
+        assertRedactsNumber("14155551234", "call +1/415/555/1234")
+    }
+
+    @Test
+    fun onlyADoublingOrEqualSlashListSurvives() {
+        listOf("buffers 480/960/1920 ok", "sizes 1024/2048/4096", "rates 4800/4800/4800", "buffers 480/960/1920/3840 ok", "pid:10399/8170")
+            .forEach { assertSurvives(it) }
+    }
+
+    @Test
+    fun aFingerprintIsRedactedByTheOldRulesAsBefore() {
+        // The security review r2 listed `17/DP11.261030.003/16847878` as surviving "today"; it does not, before or after
+        // this change: the dotted part is the old phone rule's (SetupSnapshot.safeBuild exists for that), and `003/16847878`
+        // starts with a trunk 0. Pinned so the slash change provably did not alter it; the report header prints the
+        // fingerprint unredacted anyway.
+        both("17/DP11.261030.003/16847878").forEach { assertEquals("17/DP[PHONE_REDACTED]/[PHONE_REDACTED]", it) }
     }
 }
