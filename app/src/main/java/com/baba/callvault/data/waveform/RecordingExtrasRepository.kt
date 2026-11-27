@@ -47,8 +47,18 @@ object RecordingExtrasRepository {
         }
     }
 
-    /** Saves [text], or removes the note when it has been emptied. */
+    /**
+     * Saves [text], or removes the note when it has been emptied, then rewrites the sidecar. For a writer that is itself
+     * the owner of the note (merge); every UI save goes through [com.baba.callvault.data.UserWrites], which calls
+     * [writeNoteRow] in its FIFO and [refreshSidecar] outside it (G11-A, #268).
+     */
     suspend fun saveNote(context: Context, displayName: String, text: String) {
+        writeNoteRow(context, displayName, text)
+        refreshSidecar(context, displayName)
+    }
+
+    /** The Room half of a note save: one short write. Throws what Room throws (SQLiteFull), so the caller can keep the text. */
+    suspend fun writeNoteRow(context: Context, displayName: String, text: String) {
         val dao = dao(context)
         if (text.isBlank()) {
             dao.deleteNote(displayName)
@@ -61,11 +71,15 @@ object RecordingExtrasRepository {
                 )
             )
         }
-        // Keep the beside-the-audio transcript/notes file in step with the edited note (no-op when the
-        // sidecar setting is off; never throws). The note is already in Room, so only the timing of the
-        // file changes: off the calling (often main) thread, because listing the folder can take
-        // seconds on a big one, and one rewrite per burst of saves, because the file is rebuilt from
-        // Room when it is written (C74).
+    }
+
+    /**
+     * Keeps the beside-the-audio transcript/notes file in step with the edited note (no-op when the sidecar setting is off
+     * and no file exists; never throws). The note is already in Room, so only the timing of the file changes: off the
+     * calling thread, because listing the folder can take seconds on a big one, and one rewrite per burst of saves,
+     * because the file is rebuilt from Room when it is written (C74).
+     */
+    suspend fun refreshSidecar(context: Context, displayName: String) {
         sidecarWrites.run(displayName) {
             withContext(Dispatchers.IO) { sidecarWriter(context, displayName) }
         }
@@ -75,7 +89,7 @@ object RecordingExtrasRepository {
 
     /** What rewrites the sidecar after a note save. A seam for tests; always [TranscriptSidecar] in the app. */
     internal var sidecarWriter: suspend (Context, String) -> Unit = { context, name ->
-        TranscriptSidecar.writeOrClear(context, name)
+        TranscriptSidecar.applyFor(context, name)
     }
 
     /**

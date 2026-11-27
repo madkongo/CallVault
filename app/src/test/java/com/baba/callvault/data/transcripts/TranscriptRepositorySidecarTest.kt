@@ -11,7 +11,6 @@ package com.baba.callvault.data.transcripts
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
-import androidx.documentfile.provider.DocumentFile
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.transcripts.db.CallSummaryEntry
@@ -19,22 +18,19 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
-import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import com.baba.callvault.system.interop.FakeSidecarFiles
+import com.baba.callvault.system.interop.TranscriptSidecar
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.ByteArrayOutputStream
 
 /** C112: deleting a summary or a transcript must not leave the deleted text in the `.md` beside the audio. */
 @RunWith(RobolectricTestRunner::class)
@@ -43,9 +39,9 @@ class TranscriptRepositorySidecarTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val folderUri: Uri = "content://tree/folder".toUri()
-    private val written = ByteArrayOutputStream()
-    private val oldSidecar = mockk<DocumentFile>(relaxed = true)
-    private val folder = mockk<DocumentFile>(relaxed = true)
+    private val files = FakeSidecarFiles()
+    private val original = TranscriptSidecar.files
+    private val md = "call.md"
 
     @Before
     fun setUp() = runBlocking<Unit> {
@@ -61,22 +57,14 @@ class TranscriptRepositorySidecarTest {
         )
         AppPreferences(context).setRecordingFolderUri(folderUri)
         AppPreferences(context).setWriteTranscriptSidecarEnabled(true)
-        mockkStatic(DocumentFile::class)
-        every { folder.findFile("call.md") } returns oldSidecar
-        every { folder.createFile(any(), any()) } answers {
-            val doc = mockk<DocumentFile>(relaxed = true)
-            val uri = "content://tree/folder/${secondArg<String>()}".toUri()
-            every { doc.uri } returns uri
-            shadowOf(context.contentResolver).registerOutputStream(uri, written)
-            doc
-        }
-        every { DocumentFile.fromTreeUri(any(), any()) } returns folder
-        Unit
+        TranscriptSidecar.files = files
+        files.put(folderUri, md, "old text with Chasing invoice 4021")
+        files.creates = 0
     }
 
     @After
     fun tearDown() = runBlocking<Unit> {
-        unmockkStatic(DocumentFile::class)
+        TranscriptSidecar.files = original
         AppPreferences(context).setWriteTranscriptSidecarEnabled(false)
         TranscriptDatabase.get(context).transcriptDao().deleteFor(CALL)
         TranscriptDatabase.get(context).summaryDao().deleteFor(CALL)
@@ -86,8 +74,7 @@ class TranscriptRepositorySidecarTest {
     fun `deleting the summary rewrites the sidecar without it`() = runBlocking<Unit> {
         TranscriptRepository.deleteSummary(context, CALL)
 
-        verify { oldSidecar.delete() }
-        val text = written.toString()
+        val text = files.textOf(folderUri, md).orEmpty()
         assertTrue("the transcript stays", text.contains("hello there"))
         assertFalse("the deleted summary must be gone", text.contains("Chasing invoice 4021"))
     }
@@ -98,29 +85,27 @@ class TranscriptRepositorySidecarTest {
 
         TranscriptRepository.delete(context, CALL)
 
-        verify { oldSidecar.delete() }
-        verify(exactly = 0) { folder.createFile(any(), any()) }
+        assertNull(files.textOf(folderUri, md))
+        assertEquals(0, files.creates)
     }
 
     @Test
-    fun `deleting the summary does nothing to the folder when sidecars are off`() = runBlocking<Unit> {
+    fun `with sidecars off an existing file still loses the deleted summary, and none is created (R2-M4)`() = runBlocking<Unit> {
         AppPreferences(context).setWriteTranscriptSidecarEnabled(false)
 
         TranscriptRepository.deleteSummary(context, CALL)
 
-        verify(exactly = 0) { folder.createFile(any(), any()) }
-        verify(exactly = 0) { oldSidecar.delete() }
+        assertEquals(0, files.creates)
+        assertFalse(files.textOf(folderUri, md)!!.contains("Chasing invoice 4021"))
     }
 
     @Test
     fun `the sidecar is rewritten off the calling thread`() = runBlocking<Unit> {
         val caller = Thread.currentThread()
-        var workerThread: Thread? = null
-        every { folder.findFile("call.md") } answers { workerThread = Thread.currentThread(); oldSidecar }
 
         TranscriptRepository.deleteSummary(context, CALL)
 
-        assertTrue("folder work must not run on the caller (main) thread", workerThread != null && workerThread !== caller)
+        assertTrue("folder work must not run on the caller (main) thread", files.listThread != null && files.listThread !== caller)
     }
 
     @Test
@@ -129,8 +114,8 @@ class TranscriptRepositorySidecarTest {
 
         TranscriptRepository.resetForRun(context, CALL)
 
-        verify { oldSidecar.delete() }
-        verify(exactly = 0) { folder.createFile(any(), any()) }
+        assertNull(files.textOf(folderUri, md))
+        assertEquals(0, files.creates)
     }
 
     private companion object {
