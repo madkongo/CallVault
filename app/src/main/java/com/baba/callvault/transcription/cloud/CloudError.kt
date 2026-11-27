@@ -19,6 +19,13 @@ class CloudError(
     message: String,
     /** The HTTP status when there was one, for the log line. */
     val httpStatus: Int? = null,
+    /**
+     * What the refusal's body said about the format (G10 §5.2), read once by [FormatRefusal] and kept as our own words
+     * only: the body itself is never kept here.
+     */
+    val refusal: FormatRefusal.Verdict = FormatRefusal.NONE,
+    /** How long the refusal's body was (at most [ErrorBody.MAX_BYTES]), for the `cloud container:` line. Never its text. */
+    val bodyBytes: Int = 0,
 ) : Exception(message) {
 
     enum class Kind(val isRetryable: Boolean) {
@@ -66,23 +73,32 @@ class CloudError(
         private const val HTTP_TOO_MANY = 429
         private const val HTTP_SERVER_ERRORS = 500
 
-        /** The error for a non-2xx [status] from [service]. */
-        fun forHttpStatus(status: Int, service: String): CloudError = when {
+        /**
+         * The error for a non-2xx [status] from [service]. [body] (the refusal's own text, bounded by [ErrorBody]) only
+         * feeds [FormatRefusal]; the message stays ours.
+         */
+        fun forHttpStatus(status: Int, service: String, body: String = ""): CloudError {
+            val refusal = FormatRefusal.classify(status, body)
+            val bytes = body.toByteArray(Charsets.UTF_8).size
+            return forHttpStatus(status, service, refusal, bytes)
+        }
+
+        private fun forHttpStatus(status: Int, service: String, refusal: FormatRefusal.Verdict, bodyBytes: Int): CloudError = when {
             status == HTTP_UNAUTHORIZED || status == HTTP_FORBIDDEN -> CloudError(
                 Kind.BAD_KEY,
                 "$service refused the key (HTTP $status). Check it in Settings, Where to transcribe.",
-                status,
+                status, refusal, bodyBytes,
             )
             status == HTTP_TOO_LARGE -> CloudError(
-                Kind.TOO_LARGE, "$service said the audio was too large (HTTP 413).", status,
+                Kind.TOO_LARGE, "$service said the audio was too large (HTTP 413).", status, refusal, bodyBytes,
             )
             status == HTTP_TOO_MANY || status >= HTTP_SERVER_ERRORS -> CloudError(
-                Kind.RETRY_LATER, "$service is busy or unavailable (HTTP $status); will try again.", status,
+                Kind.RETRY_LATER, "$service is busy or unavailable (HTTP $status); will try again.", status, refusal, bodyBytes,
             )
             else -> CloudError(
                 Kind.REJECTED,
                 "$service refused the request (HTTP $status). Check the model name in Settings.",
-                status,
+                status, refusal, bodyBytes,
             )
         }
 

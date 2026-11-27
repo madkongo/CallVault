@@ -1,0 +1,151 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.transcription.cloud
+
+import com.baba.callvault.transcription.cloud.FormatRefusal.Reading
+import java.io.ByteArrayInputStream
+import java.io.InputStream
+import java.net.SocketTimeoutException
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * G10 §11 "Cloud (E)": `FormatRefusalTest`: every classifier row, including format + model → NONE (M10), "audio too
+ * long" → OTHER/NONE, and a body read timeout → NONE.
+ */
+@RunWith(RobolectricTestRunner::class) // CloudClientTest's fake poster parses a real org.json body
+@Config(sdk = [35])
+class FormatRefusalTest {
+
+    private fun reading(status: Int, body: String) = FormatRefusal.classify(status, body).reading
+
+    @Test
+    fun `a 415 is a format refusal whatever its body says`() {
+        assertEquals(Reading.FORMAT, reading(415, ""))
+        assertEquals(Reading.FORMAT, reading(415, "model not found"))
+    }
+
+    @Test
+    fun `a 400 naming only the format is a format refusal, for every format word`() {
+        listOf(
+            "file format", "audio format", "unsupported file", "invalid file", "could not decode", "codec", "mime",
+            "content type", "content-type", "container", "ogg", "m4a", "opus",
+        ).forEach { word ->
+            assertEquals(word, Reading.FORMAT, reading(400, """{"error":{"message":"Bad: $word here"}}"""))
+            assertEquals("$word, upper case", Reading.FORMAT, reading(400, "BAD: ${word.uppercase()}"))
+        }
+    }
+
+    @Test
+    fun `a 400 naming the language, the model, the length or the size and no format word is OTHER`() {
+        listOf(
+            "language 'xx' is not supported", "The model `whisper-9` does not exist", "audio too long",
+            "maximum duration is 600 seconds", "request size exceeded",
+        ).forEach { body -> assertEquals(body, Reading.OTHER, reading(400, body)) }
+    }
+
+    @Test
+    fun `audio too long is never a format refusal, even next to a format word`() {
+        assertEquals(Reading.OTHER, reading(400, "Audio file is too long"))
+        assertEquals(Reading.NONE, reading(400, "Audio too long for an ogg upload"))
+    }
+
+    @Test
+    fun `a format word next to a model word is NONE (M10)`() {
+        val verdict = FormatRefusal.classify(400, "Invalid file format for model whisper-1")
+        assertEquals(Reading.NONE, verdict.reading)
+        assertEquals("file_format+model", verdict.token)
+    }
+
+    @Test
+    fun `a bare, empty or unknown 400 is NONE, never a format refusal (H8)`() {
+        assertEquals(Reading.NONE, reading(400, ""))
+        assertEquals(Reading.NONE, reading(400, "Bad Request"))
+        assertEquals(Reading.NONE, reading(400, """{"error":{"type":"invalid_request_error"}}"""))
+    }
+
+    @Test
+    fun `statuses other than 400 and 415 are not read as refusals of the format`() {
+        listOf(401, 404, 413, 422, 429, 500, 503).forEach { assertEquals("$it", Reading.NONE, reading(it, "unsupported file format")) }
+    }
+
+    @Test
+    fun `the token is our own word, never text from the body`() {
+        val verdict = FormatRefusal.classify(400, "Secret words: unsupported FILE here, call Dana")
+        assertEquals("unsupported_file", verdict.token)
+        assertEquals(null, FormatRefusal.classify(400, "Dana").token)
+    }
+
+    // ── The body read (ErrorBody) ──────────────────────────────────────────────────────────
+
+    @Test
+    fun `a body read timeout gives an empty body, which is NONE`() {
+        val timingOut = object : InputStream() {
+            override fun read(): Int = throw SocketTimeoutException("Read timed out")
+            override fun read(b: ByteArray, off: Int, len: Int): Int = throw SocketTimeoutException("Read timed out")
+        }
+        val body = ErrorBody.read({ }) { timingOut }
+        assertEquals("", body)
+        assertEquals(Reading.NONE, reading(400, body))
+    }
+
+    @Test
+    fun `the body has its own 5 s read timeout, set before the stream is opened`() {
+        val events = mutableListOf<String>()
+        ErrorBody.read({ events += "timeout=$it" }) { events += "open"; ByteArrayInputStream("x".toByteArray()) }
+        assertEquals(listOf("timeout=5000", "open"), events)
+    }
+
+    @Test
+    fun `the body is capped at 4 KB and a word past the cap is not seen`() {
+        val long = "a".repeat(ErrorBody.MAX_BYTES) + " unsupported file"
+        val body = ErrorBody.read({ }) { ByteArrayInputStream(long.toByteArray()) }
+        assertEquals(ErrorBody.MAX_BYTES, body.length)
+        assertEquals(Reading.NONE, reading(400, body))
+        assertEquals("", ErrorBody.read({ }) { null })
+    }
+
+    // ── Through the client ─────────────────────────────────────────────────────────────────
+
+    private val groq = CloudEndpoint.resolve(TranscriptionService.GROQ, null, null)!!
+
+    private fun refusalOf(reply: HttpReply): CloudError = try {
+        CloudTranscriptionClient { _, _, _ -> reply }.transcribe(groq, "k", byteArrayOf(1), null)
+        throw AssertionError("expected a refusal")
+    } catch (e: CloudError) {
+        e
+    }
+
+    @Test
+    fun `the client classifies the refusal's body and keeps none of its words`() {
+        val error = refusalOf(HttpReply(400, "", errorBody = "Unsupported file: Dana's call"))
+        assertEquals(Reading.FORMAT, error.refusal.reading)
+        assertEquals("Unsupported file: Dana's call".length, error.bodyBytes)
+        assertFalse("the server's words reached the message", error.message!!.contains("Dana"))
+        assertEquals(CloudError.Kind.REJECTED, error.kind)
+    }
+
+    @Test
+    fun `a bare 400 through the client reads NONE and stays a refusal, not a retry`() {
+        val error = refusalOf(HttpReply(400, ""))
+        assertEquals(Reading.NONE, error.refusal.reading)
+        assertFalse(error.isRetryable)
+    }
+
+    @Test
+    fun `a reply printed by mistake shows sizes, never the words`() {
+        val printed = HttpReply(400, "", errorBody = "Dana said").toString()
+        assertTrue(printed, !printed.contains("Dana"))
+    }
+}
