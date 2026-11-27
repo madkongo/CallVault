@@ -233,7 +233,6 @@ internal object KnownLogKeys {
         "screen_unlocked_functions",
         "sdk",
         "self_stop_at",
-        "service",
         "session",
         "set",
         "setting",
