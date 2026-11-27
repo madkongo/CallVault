@@ -58,6 +58,10 @@ class AfterCallSimWiringTest {
 
     @After
     fun tearDown() {
+        // Nothing this class enqueued may outlive it (FIXER-RULES test isolation).
+        runBlocking { TranscriptionScheduler.afterCallCancel?.join() }
+        WorkManager.getInstance(context).cancelAllWork().result.get()
+        WorkManagerTestInitHelper.closeWorkDatabase()
         TranscriptionWorker.afterCallSimSkip = AfterCallSimGate::skipTranscription
         TranscriptionRunGate.reset()
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.MANUAL)
@@ -96,6 +100,11 @@ class AfterCallSimWiringTest {
     }
 
     private fun afterCallFlags(): List<Boolean> {
+        // The DAO is read directly, which skips WorkManager's serial task executor, while every enqueue before it is
+        // still queued there (this test WorkManager sets only the worker executor). A WorkManager query runs on that same
+        // serial executor, so waiting for one first means every earlier enqueue has landed. Without it the read raced the
+        // after-call enqueue (it now follows a kick-job enqueue) and saw no after-call request about 1 run in 3.
+        WorkManager.getInstance(context).getWorkInfosByTag(TranscriptionScheduler.TAG_RUN).get()
         val dao = WorkManagerImpl.getInstance(context).workDatabase.workSpecDao()
         return dao.getAllWorkSpecIds().mapNotNull { dao.getWorkSpec(it) }
             .map { it.input.getBoolean(TranscriptionWorker.KEY_AFTER_CALL, false) }
@@ -116,9 +125,7 @@ class AfterCallSimWiringTest {
 
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)
         TranscriptionScheduler.transcribeAfterCallIfEnabled(context, name)
-        val dao = WorkManagerImpl.getInstance(context).workDatabase.workSpecDao()
-        val dump = dao.getAllWorkSpecIds().mapNotNull { dao.getWorkSpec(it) }.joinToString("; ") { "${it.workerClassName.substringAfterLast('.')} ${it.state} after=${it.input.getBoolean(TranscriptionWorker.KEY_AFTER_CALL, false)}" }
-        assertEquals(dump, 1, afterCallFlags().count { it })
+        assertEquals(1, afterCallFlags().count { it })
         assertTrue(WorkManager.getInstance(context).getWorkInfosForUniqueWork(TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + name).get().isNotEmpty())
     }
 }
