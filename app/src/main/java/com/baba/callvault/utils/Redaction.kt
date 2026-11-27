@@ -94,6 +94,7 @@ object Redaction {
         var t = text
         t = RedactionDigits.unprotectedStamps(t)
         t = RedactionDigits.phoneUris(t)
+        t = RedactionPaths.paths(t)
         if (target == Target.ALWAYS_ON && t.contains("://")) t = URI.replace(t, RedactionDigits.URI_PLACEHOLDER)
         t = RedactionHosts.mdnsSerials(t)
         t = RedactionHosts.hostValuesByKey(t)
