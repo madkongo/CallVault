@@ -24,11 +24,13 @@ internal object RedactionAsserts {
     fun both(text: String): List<String> = listOf(always(text), export(text))
 
     /**
-     * No run of 4 or more digits of [number] (written in ASCII) survives in [out], after folding every Unicode digit in
+     * No run of 4 or more digits of [number] (written in ASCII) survives in [out], after NFKC and folding every Unicode digit in
      * [out] to ASCII, so a number cannot come back in another script.
      */
     fun assertNoNumber(number: String, out: String) {
-        val digits = out.codePoints().toArray().joinToString("") { cp ->
+        // NFKC first, so a circled or fullwidth digit (category No, or a compatibility form) counts as its digit too.
+        val folded = java.text.Normalizer.normalize(out, java.text.Normalizer.Form.NFKC)
+        val digits = folded.codePoints().toArray().joinToString("") { cp ->
             if (Character.getType(cp) == Character.DECIMAL_DIGIT_NUMBER.toInt()) Character.digit(cp, 10).toString()
             else String(Character.toChars(cp))
         }
