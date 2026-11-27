@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
 /**
  * N2-004 (BabApps #431): a reinstall, a data clear or a new phone left an empty database and a folder of calls. Every star and
  * tag was gone, and the next clean-up could delete the calls. The first seeding now reads the user block beside each call
- * and restores them, and rebuilds a merge output's manifest. Through the real seeding step ([RecordingCatalog.seedBatch], one batch of CatalogSeedWorker's seed, G16-B).
+ * and restores them, and rebuilds a merge output's manifest. Through the real seeding step ([seedAndCheck], one batch of CatalogSeedWorker's seed and its sidecar check, G16-B).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -95,7 +95,7 @@ class ReinstallRestoresStarTest {
     }
 
     private fun seed() = runBlocking {
-        RecordingCatalog.seedBatch(
+        seedAndCheck(
             context,
             listOf(entry(starred), entry(tagged), entry(replaced, FileFingerprint(100L, 5L, "newhash")), entry(merged), entry(plain)),
         )

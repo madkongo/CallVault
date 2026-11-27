@@ -68,7 +68,7 @@ class CatalogSeedWorkerTest {
         context,
         plan = { plan },
         inCall = { calls++ >= inCallAfter },
-        reconcile = { reconciled += it.toList() },
+        check = { reconciled += it.toList() },
     )
 
     @Before
@@ -77,12 +77,14 @@ class CatalogSeedWorkerTest {
             context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
-        db.catalogMetaDao().delete(CatalogSeed.KEY)
+        // The seed's keys: the state, and round 2's restart floor and give-up (a run in another test leaves its start stamp).
+        listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP).forEach { db.catalogMetaDao().delete(it) }
     }
 
     @After
     fun tearDown() {
         CatalogSeedWorker.planOverride = null
+        CatalogSeedWorker.copierFactory = null
     }
 
     private var enqueued = 0
@@ -126,7 +128,7 @@ class CatalogSeedWorkerTest {
     }
 
     @Test
-    fun `a seed inserts in batches of 200 with a reconcile per batch, keeps existing rows, and ends DONE`() = runBlocking {
+    fun `a seed inserts in batches of 200, checks the sidecars once for what it inserted, keeps existing rows, and ends DONE`() = runBlocking {
         val existing = entry(3).copy(localUri = "content://kept/3", durationSeconds = 42L)
         dao.upsert(existing)
         db.catalogMetaDao().put(CatalogMetaEntry(CatalogSeed.KEY, "STARTED", 1L))
@@ -136,7 +138,7 @@ class CatalogSeedWorkerTest {
         assertEquals(CatalogSeedRun.Outcome.DONE, out)
         assertEquals(450, dao.count())
         assertEquals("insert-ignore keeps the row that was there", existing, dao.findByName(name(3)))
-        assertEquals(listOf(200, 200, 50), reconciled.map { it.size })
+        assertEquals("one sidecar check per run, for the 449 names this run inserted (round 2, M1)", listOf(449), reconciled.map { it.size })
         assertEquals(CatalogSeed.State.DONE, CatalogSeed.stateOf(db))
         assertFalse(CatalogSeed.seeding.value)
     }
@@ -168,6 +170,7 @@ class CatalogSeedWorkerTest {
     fun `the worker maps the outcomes - retry while tries remain, success after the fifth`() = runBlocking {
         db.catalogMetaDao().put(CatalogMetaEntry(CatalogSeed.KEY, "STARTED", 1L))
         CatalogSeedWorker.planOverride = { SeedPlan(listOf(entry(1)), listOf("drive")) }
+        CatalogSeedWorker.copierFactory = { FakePresenceCopier().apply { listDies = true }.factory()() }
 
         val first = TestListenableWorkerBuilder<CatalogSeedWorker>(context).setRunAttemptCount(0).build().doWork()
         val fifth = TestListenableWorkerBuilder<CatalogSeedWorker>(context).setRunAttemptCount(4).build().doWork()

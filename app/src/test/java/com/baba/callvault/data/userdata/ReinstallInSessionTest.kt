@@ -67,7 +67,7 @@ class ReinstallInSessionTest {
 
     @Test
     fun `seeding 450 calls restores every star without waiting for a new process start`() = runBlocking {
-        RecordingCatalog.seedBatch(context, names.map { RecordingEntry(it, localUri = "$device/document/$it", localSizeBytes = 100L, lastModified = 1_000L) })
+        seedAndCheck(context, names.map { RecordingEntry(it, localUri = "$device/document/$it", localSizeBytes = 100L, lastModified = 1_000L) })
 
         val tdb = TranscriptDatabase.get(context)
         val starred = names.filterIndexed { i, _ -> i % 10 == 0 }

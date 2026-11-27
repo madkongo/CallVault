@@ -408,34 +408,27 @@ object RecordingCatalog {
     /**
      * One batch of the catalog seed ([CatalogSeedWorker], G16 §3.3): inserts [rows] with insert-ignore, so a name already catalogued
      * (a call recorded after a recreate, a row from an earlier batch of a resumed seed) is kept as it is; annotates the Drive copy of a
-     * row that has none; then adopts the batch's user data from the sidecars ([reconcile]: stars, tags, merge manifests, N2-004), which
-     * acts only on names this database knows nothing about. Returns how many rows were inserted. Throws on a database failure (the
-     * worker's run then ends and is retried); a reconcile failure is logged and the next pass of the backfill carries it on.
+     * row that has none. Returns the names it newly inserted.
+     *
+     * Only those names go on G01's sidecar queue (round 2, M1): an existing row is never re-flagged, so a resumed or repeated seed
+     * costs no sidecar reads. The queue lives in transcripts.db, so it cannot share the insert's transaction; it is written FIRST, for
+     * the names absent before the insert. A kill between the two leaves names queued and not yet inserted (inserted by the next run,
+     * harmless), never inserted and not queued (their stars and tags would never be adopted). Throws on a database failure; the run then
+     * ends and is retried.
      */
-    internal suspend fun seedBatch(
-        context: Context,
-        rows: List<RecordingEntry>,
-        reconcile: (suspend (List<String>) -> Unit)? = null,
-    ): Int {
-        if (rows.isEmpty()) return 0
+    internal suspend fun seedBatch(context: Context, rows: List<RecordingEntry>): List<String> {
+        if (rows.isEmpty()) return emptyList()
         val db = RecordingDatabase.get(context)
-        val inserted = db.withTransaction {
+        val absent = rows.map { it.displayName }.distinct().let { names -> names - db.recordingDao().existingNames(names).toSet() }
+        UserDataReconciler.enqueue(context, absent)
+        return db.withTransaction {
             val dao = db.recordingDao()
             val ids = dao.insertSeed(rows)
             for (r in rows) {
                 val drive = r.driveUri ?: continue
                 dao.annotateDriveIfAbsent(r.displayName, drive, r.driveSizeBytes)
             }
-            ids.count { it != -1L }
+            rows.filterIndexed { i, _ -> ids.getOrNull(i)?.let { it != -1L } == true }.map { it.displayName }
         }
-        val names = rows.map { it.displayName }
-        try {
-            if (reconcile != null) reconcile(names) else UserDataReconciler.reconcile(context, names)
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            AppLogger.w(TAG, "Could not read the user data beside the seeded calls: ${e.javaClass.simpleName}")
-        }
-        return inserted
     }
 }

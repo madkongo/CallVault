@@ -119,6 +119,10 @@ interface RecordingDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertSeed(entries: List<RecordingEntry>): List<Long>
 
+    /** Which of [names] are catalogued (the seed queues only the others for the sidecar check). Callers pass at most a few hundred. */
+    @Query("SELECT displayName FROM recordings WHERE displayName IN (:names)")
+    suspend fun existingNames(names: List<String>): List<String>
+
     /**
      * The seed's Drive annotation of a row that has no Drive copy recorded (Both mode, or a row the seed did not insert): only where
      * `driveUri` is null, so a recorded Drive copy is never replaced. Returns how many rows changed.

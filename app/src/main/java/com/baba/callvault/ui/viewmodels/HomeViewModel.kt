@@ -1077,7 +1077,11 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             try {
                 // The Drive presence pass, now, in its own worker (unique, KEEP: a pass already queued is not doubled).
-                withContext(Dispatchers.IO) { DrivePresenceWorker.enqueueNow(appContext) }
+                withContext(Dispatchers.IO) {
+                    DrivePresenceWorker.enqueueNow(appContext)
+                    // A seed that gave up or waits for its hourly floor is started again: the user asked to look (G16-B r2, M1).
+                    com.baba.callvault.data.recordings.CatalogSeed.onPull(appContext)
+                }
                 // The recording folder too, now even when its answer is bad (review C98): the list pass below may be
                 // coalesced into one already running, which would skip this look.
                 lookAtFolderIfStale("pull-to-refresh")

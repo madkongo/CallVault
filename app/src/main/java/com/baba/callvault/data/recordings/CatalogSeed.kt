@@ -9,6 +9,8 @@
 package com.baba.callvault.data.recordings
 
 import android.content.Context
+import androidx.room.withTransaction
+import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.db.CatalogMetaEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.utils.AppLogger
@@ -25,24 +27,34 @@ import kotlinx.coroutines.flow.asStateFlow
  * insert-ignore keeps them. Only the v8 migration writes DONE without a seed (an upgraded install with rows); otherwise only the seed
  * worker writes it, after every folder part was read.
  *
- * **G11's hook.** [seeding] is true while the state is STARTED. G11-B's empty-state input reads it and shows "Finding your recordings…"
- * (`R.string.home_finding_recordings`); G16 does not edit Home's empty-state block (M12).
+ * **Cost (round 2, M1).** A list load restarts a STARTED seed only when its last run started over [RESTART_FLOOR_MS] ago
+ * (`seed_attempted_at`). A seed that gave up after its 5 runs (a folder part never readable) waits, recorded as `seed_gave_up_for` with
+ * the folder setting it gave up on, until that setting changes or the user pulls to refresh ([onPull]).
+ *
+ * **G11's hook.** [seeding] is true while the state is STARTED and the seed has not given up; it is read back from catalog_meta by the
+ * first list load after a cold start ([decide] / [restore]), before that load returns any rows. G11-B's empty-state input reads it and
+ * shows "Finding your recordings…" (`R.string.home_finding_recordings`); G16 does not edit Home's empty-state block (M12).
  */
 object CatalogSeed {
 
     private const val TAG = "CV:CatalogSeed"
 
-    /** The `catalog_meta` key. */
+    /** The `catalog_meta` keys: the state, when the last run started, and the folder setting a seed gave up on. */
     const val KEY = "seed_state"
+    const val KEY_ATTEMPTED = "seed_attempted_at"
+    const val KEY_GAVE_UP = "seed_gave_up_for"
+
+    /** A list load restarts a STARTED seed at most this often. */
+    const val RESTART_FLOOR_MS = 60 * 60_000L
 
     enum class State { NONE, STARTED, DONE }
 
-    /** What a list load decided (T9). */
-    enum class Decision { SEED, RESUME, NOTHING, UNKNOWN }
+    /** What a list load decided (T9). WAITING: STARTED, but its last run is under an hour old. GAVE_UP: waits for a change or a pull. */
+    enum class Decision { SEED, RESUME, WAITING, GAVE_UP, NOTHING, UNKNOWN }
 
     private val _seeding = MutableStateFlow(false)
 
-    /** True while the seed state is STARTED: the folders are being walked into the catalog. */
+    /** True while the seed state is STARTED and the seed has not given up: the folders are being walked into the catalog. */
     val seeding: StateFlow<Boolean> = _seeding.asStateFlow()
 
     /** The seed state; a missing row, or a value this build does not know, is NONE. Throws when the database cannot be read. */
@@ -56,34 +68,111 @@ object CatalogSeed {
         _seeding.value = state == State.STARTED
     }
 
+    /** The folder setting a seed is about: the target and both folders. A seed that gave up retries when this changes. */
+    fun folderKey(context: Context): String {
+        val prefs = AppPreferences(context)
+        return "${prefs.getStorageTarget().key}|${prefs.getRecordingFolderUri()}|${prefs.getDriveFolderUri()}"
+    }
+
     /**
-     * T9: NONE → write STARTED and [enqueue] (a seed); STARTED → [enqueue] again (KEEP resumes the one that is there, or starts one
-     * after a kill); DONE → nothing. An unreadable state decides nothing; the next list load asks again.
+     * T9, with round 2's floors: NONE → write STARTED and [enqueue] (a seed); STARTED → [enqueue] again only if the seed has not given up
+     * on [folderKey] and its last run started at least [RESTART_FLOOR_MS] before [now] (a start stamped in the future has an unknown
+     * age and does not hold it back); DONE → nothing. An unreadable state decides nothing; the next list load asks again.
+     *
+     * The read and the write are ONE transaction, so two list loads cannot both see NONE, and a list load cannot write STARTED over the
+     * worker's DONE (round 2, Kotlin L3); the worker's DONE is written in its own transaction ([markDone]).
      */
-    internal suspend fun decide(db: RecordingDatabase, enqueue: () -> Unit): Decision {
-        val state = try {
-            stateOf(db)
+    internal suspend fun decide(
+        db: RecordingDatabase,
+        folderKey: String = "",
+        now: Long = System.currentTimeMillis(),
+        enqueue: () -> Unit,
+    ): Decision {
+        val decision = try {
+            db.withTransaction { decideLocked(db, folderKey, now) }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            AppLogger.w(TAG, "The seed state could not be read (${e.javaClass.simpleName}); nothing decided this time")
+            val errorClass = e.javaClass.simpleName
+            AppLogger.w(TAG, "The seed state could not be read ($errorClass); nothing decided this time")
             return Decision.UNKNOWN
         }
-        return when (state) {
+        _seeding.value = decision == Decision.SEED || decision == Decision.RESUME || decision == Decision.WAITING
+        if (decision == Decision.SEED || decision == Decision.RESUME) enqueue()
+        return decision
+    }
+
+    private suspend fun decideLocked(db: RecordingDatabase, folderKey: String, now: Long): Decision {
+        val meta = db.catalogMetaDao()
+        return when (stateOf(db)) {
             State.NONE -> {
-                write(db, State.STARTED)
-                enqueue()
+                meta.put(CatalogMetaEntry(KEY, State.STARTED.name, now))
                 Decision.SEED
             }
             State.STARTED -> {
-                _seeding.value = true
-                enqueue()
-                Decision.RESUME
+                val attempted = meta.value(KEY_ATTEMPTED)?.toLongOrNull()
+                when {
+                    meta.value(KEY_GAVE_UP) == folderKey -> Decision.GAVE_UP
+                    attempted != null && attempted <= now && now - attempted < RESTART_FLOOR_MS -> Decision.WAITING
+                    else -> Decision.RESUME
+                }
             }
-            State.DONE -> {
-                _seeding.value = false
-                Decision.NOTHING
-            }
+            State.DONE -> Decision.NOTHING
+        }
+    }
+
+    /** Sets [seeding] from catalog_meta without enqueuing anything (a cold start, or the worker's own start). */
+    internal suspend fun restore(db: RecordingDatabase, folderKey: String) {
+        val meta = db.catalogMetaDao()
+        _seeding.value = stateOf(db) == State.STARTED && meta.value(KEY_GAVE_UP) != folderKey
+    }
+
+    /** A run starts: the restart floor counts from now. */
+    internal suspend fun markAttempt(db: RecordingDatabase, now: Long = System.currentTimeMillis()) {
+        db.catalogMetaDao().put(CatalogMetaEntry(KEY_ATTEMPTED, now.toString(), now))
+    }
+
+    /** The run gave up on [folderKey] (a part never readable after its tries): STARTED stays, nothing restarts it until a change or a pull. */
+    internal suspend fun markGaveUp(db: RecordingDatabase, folderKey: String, now: Long = System.currentTimeMillis()) {
+        db.catalogMetaDao().put(CatalogMetaEntry(KEY_GAVE_UP, folderKey, now))
+        _seeding.value = false
+    }
+
+    /** Every part was read: DONE, in one transaction that only moves STARTED forward, and the floors are forgotten. */
+    internal suspend fun markDone(db: RecordingDatabase, now: Long = System.currentTimeMillis()) {
+        db.withTransaction {
+            if (stateOf(db) == State.STARTED) db.catalogMetaDao().put(CatalogMetaEntry(KEY, State.DONE.name, now))
+            db.catalogMetaDao().delete(KEY_ATTEMPTED)
+            db.catalogMetaDao().delete(KEY_GAVE_UP)
+        }
+        _seeding.value = false
+    }
+
+    /**
+     * Pull-to-refresh, the user's own request: a STARTED seed that gave up or waits for its floor is started now ([enqueue] replaces a
+     * queued run). Nothing for NONE (the list load decides that) or DONE.
+     */
+    internal suspend fun onPull(db: RecordingDatabase, enqueue: () -> Unit) {
+        val started = db.withTransaction {
+            if (stateOf(db) != State.STARTED) return@withTransaction false
+            db.catalogMetaDao().delete(KEY_GAVE_UP)
+            db.catalogMetaDao().delete(KEY_ATTEMPTED)
+            true
+        }
+        if (!started) return
+        _seeding.value = true
+        enqueue()
+    }
+
+    /** [onPull] for the app: never throws. */
+    suspend fun onPull(context: Context) {
+        try {
+            onPull(RecordingDatabase.get(context)) { CatalogSeedWorker.enqueue(context, replace = true) }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val errorClass = e.javaClass.simpleName
+            AppLogger.w(TAG, "The seed could not be restarted from a pull ($errorClass)")
         }
     }
 
@@ -92,12 +181,18 @@ object CatalogSeed {
      * a failed write is logged and decides nothing (the state stays as it was, so the next list load asks again).
      */
     suspend fun onListLoad(context: Context): Decision = try {
-        decide(RecordingDatabase.get(context)) { CatalogSeedWorker.enqueue(context) }
+        decide(RecordingDatabase.get(context), folderKey(context)) { CatalogSeedWorker.enqueue(context) }
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
     } catch (e: Exception) {
-        AppLogger.w(TAG, "The seed decision failed (${e.javaClass.simpleName}); the next list load tries again")
+        val errorClass = e.javaClass.simpleName
+        AppLogger.w(TAG, "The seed decision failed ($errorClass); the next list load tries again")
         Decision.UNKNOWN
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() {
+        _seeding.value = false
     }
 
 }
