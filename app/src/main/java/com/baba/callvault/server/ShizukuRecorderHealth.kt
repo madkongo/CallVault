@@ -60,6 +60,8 @@ object ShizukuRecorderHealth {
         if (age <= DEATH_WINDOW_MS) deathsAfterBind++ else deathsAfterBind = 0
     }
 
+    fun onShizukuDied(nowMs: Long) = Unit
+
     @Synchronized
     fun counts(): Counts = Counts(bindTimeouts, deathsAfterBind)
 

@@ -57,6 +57,12 @@ object ShizukuDownDiagnosis {
         return "shizuku cause: ${notice.name} (status=$shown, bindTimeouts=${counts.bindTimeouts}, deathsAfterBind=${counts.deathsAfterBind})"
     }
 
+    /** The recorder is back: the next outage writes its cause line even when the cause is the same (G07-B r2 L3). */
+    @Synchronized
+    fun onRecorderUp() {
+        lastKey = null
+    }
+
     @Synchronized
     internal fun resetForTest() {
         lastKey = null

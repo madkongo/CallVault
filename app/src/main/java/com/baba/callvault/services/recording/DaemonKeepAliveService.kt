@@ -182,6 +182,7 @@ class DaemonKeepAliveService : Service() {
             }
             if (alive) {
                 downStreak = 0
+                ShizukuDownDiagnosis.onRecorderUp()
                 // A live daemon ends any failure streak, however it came back. The streak used to clear only
                 // when OUR relaunch succeeded, so a recorder brought back by something else — a re-pair from
                 // the "Pairing expired" card, or a call's own launch — left Home on "Recording is down" while
@@ -1225,6 +1226,7 @@ class DaemonKeepAliveService : Service() {
         RecorderConnection.onConnected = {
             // A fresh binder: the Shizuku bind count clears and its 10-minute death window starts (§3.2).
             com.baba.callvault.server.ShizukuRecorderHealth.onConnected(SystemClock.elapsedRealtime())
+            ShizukuDownDiagnosis.onRecorderUp()
             // Whoever brought it up, the "no connect service" run is over.
             if (ConnectServiceBackoff.shared.recordConnected()) journal("retry backoff ended: the recorder connected")
             // The phone's log around a USB-debugging-off event can only be read once the recorder is back.
