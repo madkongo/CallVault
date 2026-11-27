@@ -80,7 +80,7 @@ object RepairFolder {
         out.use { o ->
             src.inputStream().use { input ->
                 val buf = ByteArray(CHUNK)
-                val crashAt = if (RepairDebugFaults.take(File(context.filesDir, ClockChangeLog.DIR), RepairDebugFaults.Fault.REPAIR_CRASH_MID_COPY)) src.length() / 2 else -1L
+                val crashAt = if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(File(context.filesDir, ClockChangeLog.DIR), RepairDebugFaults.Fault.REPAIR_CRASH_MID_COPY)) src.length() / 2 else -1L
                 var copied = 0L
                 var n = input.read(buf)
                 while (n >= 0) { // ends at the source's end: bounded by its length

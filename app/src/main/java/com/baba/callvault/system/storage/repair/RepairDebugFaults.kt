@@ -12,8 +12,8 @@ import java.io.File
 
 /**
  * Debug-build faults for the coordinator's device runs (G02-E §7: runs 5, 6, 9, 10). Armed by a file in `filesDir/repair/`, e.g.
- * `adb shell run-as com.baba.callvault touch files/repair/fault_repair_force_fail`. Release builds never read them ([enabled] is
- * BuildConfig.DEBUG). One-shot faults remove their file when they fire, so a crash fault cannot repeat on the next start.
+ * `adb shell run-as com.baba.callvault touch files/repair/fault_repair_force_fail`. Release builds never read them ([take] is gated on
+ * BuildConfig.DEBUG, a compile-time constant). One-shot faults remove their file when they fire, so a crash fault cannot repeat on the next start.
  */
 object RepairDebugFaults {
     enum class Fault(val oneShot: Boolean) {
@@ -27,13 +27,17 @@ object RepairDebugFaults {
         REPAIR_CRASH_MID_COPY(true),
     }
 
-    @Volatile internal var enabled: Boolean = com.baba.callvault.BuildConfig.DEBUG
-
     fun file(dir: File, fault: Fault): File = File(dir, "fault_" + fault.name.lowercase())
 
-    /** Whether [fault] is armed; a one-shot fault is disarmed (its file removed) as it is reported. */
-    fun take(dir: File, fault: Fault): Boolean {
-        if (!enabled) return false
+    /**
+     * Whether [fault] is armed in a debug build. The gate is the compile-time constant BuildConfig.DEBUG, never a mutable flag, so
+     * R8 folds this to false in release; every call site also tests `BuildConfig.DEBUG &&` itself, so the hook's body (the
+     * killProcess, the sleep) is dropped there too (pinned by RepairDebugFaultsTest).
+     */
+    fun take(dir: File, fault: Fault): Boolean = com.baba.callvault.BuildConfig.DEBUG && armed(dir, fault)
+
+    /** The file check behind [take], without the build gate: the unit-test seam. A one-shot fault is disarmed (its file removed) as it is reported. */
+    internal fun armed(dir: File, fault: Fault): Boolean {
         val f = file(dir, fault)
         if (!f.exists()) return false
         if (fault.oneShot) f.delete()

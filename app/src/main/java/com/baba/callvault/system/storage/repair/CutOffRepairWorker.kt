@@ -80,10 +80,10 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
 
         override fun repair(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
             val dir = repairDir()
-            if (RepairDebugFaults.take(dir, RepairDebugFaults.Fault.REPAIR_FORCE_FAIL)) {
+            if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(dir, RepairDebugFaults.Fault.REPAIR_FORCE_FAIL)) {
                 return RepairOutcome(RepairOutcome.Result.FAILED, RepairOutcome.Reason.VERIFY, format = "fault")
             }
-            val slow = RepairDebugFaults.take(dir, RepairDebugFaults.Fault.REPAIR_SLOW)
+            val slow = com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(dir, RepairDebugFaults.Fault.REPAIR_SLOW)
             val stop: () -> Boolean = if (!slow) shouldStop else { { Thread.sleep(1_000L); shouldStop() } }
             return repairWith(raw, out, stop)
         }
@@ -106,7 +106,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             RepairFolder.publish(context, folder, raw, out, name, mime, repairId, budgetMs, shouldStop)
 
         override suspend fun afterPublished(raw: File, uri: String, name: String, mime: String) {
-            if (RepairDebugFaults.take(repairDir(), RepairDebugFaults.Fault.REPAIR_CRASH_AFTER_PUBLISH)) android.os.Process.killProcess(android.os.Process.myPid())
+            if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(repairDir(), RepairDebugFaults.Fault.REPAIR_CRASH_AFTER_PUBLISH)) android.os.Process.killProcess(android.os.Process.myPid())
             val note = StagingNote.fileFor(raw).takeIf { it.exists() }?.let { com.baba.callvault.utils.runCatchingSuspend { StagingNote.decode(it.readText()) }.getOrNull() }
             val bytes = DocumentFile.fromSingleUri(context, uri.toUri())?.length() ?: 0L
             CutOffRescueWorker.afterPublished(
