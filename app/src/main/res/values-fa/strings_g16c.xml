@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">از سایر فایل‌های صوتی این پوشه هم پشتیبان بگیر</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d فایل اینجا با CallVault ضبط نشده است. برای پشتیبان‌گیری از آن در Drive روشن کنید.</item>
+        <item quantity="other">%d فایل اینجا با CallVault ضبط نشده‌اند. برای پشتیبان‌گیری از آن‌ها در Drive روشن کنید.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d فایل اینجا با CallVault ضبط نشده است. برای بارگذاری در Drive و حذف از این گوشی روشن کنید.</item>
+        <item quantity="other">%d فایل اینجا با CallVault ضبط نشده‌اند. برای بارگذاری در Drive و حذف از این گوشی روشن کنید.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">این فایل‌ها در Drive بارگذاری و سپس از این گوشی حذف می‌شوند. ادامه می‌دهید؟</string>
+    <string name="settings_other_audio_confirm_ok">بارگذاری و حذف</string>
+    <string name="settings_other_audio_needs_confirm">برای حذف آن‌ها از این گوشی تأیید کنید</string>
+</resources>

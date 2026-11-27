@@ -76,6 +76,9 @@ class AppPreferences(context: Context) {
             "retention_linked", "retention_local_days", "retention_drive_days",
             "retention_time_hour", "retention_time_minute", "storage_cap_bytes", "min_duration_seconds",
             "write_metadata_file", "write_transcript_sidecar", "hide_recordings", "keep_originals_after_merge",
+            // What goes to Drive (G16 §4.2): the user's choice to back up audio CallVault did not write. Its Drive-only confirmation is
+            // pinned to this phone's folders and is never exported.
+            "backup_other_audio",
             // Sync schedule
             "sync_schedule_mode", "sync_time_hour", "sync_time_minute", "sync_day_of_week",
             // Transcription + summary policy
@@ -280,6 +283,8 @@ class AppPreferences(context: Context) {
         const val WRITE_TRANSCRIPT_SIDECAR = false
         // Off. Hiding recordings from every media app is a privacy choice for the user to make.
         const val HIDE_RECORDINGS = false
+        // Off (G16 §4.2, #343): a file another app put in the recording folder is not uploaded until the user says so.
+        const val BACKUP_OTHER_AUDIO = false
         // Off. Issue #51 asked for it off by default: matching app calls by a notification's name is
         // looser than matching a number, and a wrong match skips a call for good.
         const val VOIP_APPLY_IGNORED_CONTACTS = false
@@ -424,6 +429,12 @@ class AppPreferences(context: Context) {
         SHOW_SIM_LABEL("show_sim_label"),
         WRITE_TRANSCRIPT_SIDECAR("write_transcript_sidecar"),
         HIDE_RECORDINGS("hide_recordings"),
+        // G16 §4.2: "Also back up other audio in this folder" (exported), its Drive-only confirmation (device-only, pinned to the target
+        // and both folder URIs) and the foreign count of the last backup run with its time (state, refreshed by every sweep).
+        BACKUP_OTHER_AUDIO("backup_other_audio"),
+        BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED("backup_other_audio_drive_confirmed"),
+        FOREIGN_AUDIO_COUNT("foreign_audio_count"),
+        FOREIGN_AUDIO_COUNT_AT("foreign_audio_count_at"),
         NOMEDIA_CREATED_BY_US("nomedia_created_by_us"),
         VOIP_EXCLUDED_PACKAGES("voip_excluded_packages"),
         VOIP_APPLY_IGNORED_CONTACTS("voip_apply_ignored_contacts"),
@@ -945,8 +956,42 @@ class AppPreferences(context: Context) {
     /** Gets the storage routing target (Local / Drive / Both). */
     fun getStorageTarget(): StorageTarget = StorageTarget.fromKey(getString(Key.STORAGE_TARGET, DefaultsValue.STORAGE_TARGET) ?: DefaultsValue.STORAGE_TARGET)
 
-    /** Sets the storage routing target. */
-    fun setStorageTarget(target: StorageTarget) = setString(Key.STORAGE_TARGET, target.key)
+    /**
+     * Sets the storage routing target. A changed target drops the "other audio" Drive-only confirmation (G16 §4.2, M9b): a later
+     * switch to Drive-only asks again before any foreign file leaves the phone.
+     */
+    fun setStorageTarget(target: StorageTarget) {
+        if (getStorageTarget() != target) prefs.edit { remove(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED.id) }
+        setString(Key.STORAGE_TARGET, target.key)
+    }
+
+    /** "Also back up other audio in this folder" (G16 §4.2). Turning it off also drops its Drive-only confirmation. */
+    fun isBackupOtherAudioEnabled(): Boolean = getBoolean(Key.BACKUP_OTHER_AUDIO, DefaultsValue.BACKUP_OTHER_AUDIO)
+
+    fun setBackupOtherAudioEnabled(enabled: Boolean) {
+        if (!enabled) prefs.edit { remove(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED.id) }
+        setBoolean(Key.BACKUP_OTHER_AUDIO, enabled)
+    }
+
+    /**
+     * Whether the user confirmed that foreign files may be uploaded AND removed from this phone (checklist 9): true only while the
+     * stored confirmation was given for the current setup, Drive-only with these two folders. Any change of the three reads false.
+     */
+    fun isBackupOtherAudioDriveConfirmed(): Boolean =
+        getStorageTarget() == StorageTarget.DRIVE && getString(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED) == otherAudioPin()
+
+    fun setBackupOtherAudioDriveConfirmed(confirmed: Boolean) =
+        if (confirmed) setString(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED, otherAudioPin())
+        else prefs.edit { remove(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED.id) }
+
+    private fun otherAudioPin(): String = "${getStorageTarget().key}|${getRecordingFolderUri()}|${getDriveFolderUri()}"
+
+    /** How many files CallVault did not write the last backup run met (0 before any), and when. */
+    fun getForeignAudioCount(): Int = getInt(Key.FOREIGN_AUDIO_COUNT, 0)
+
+    fun getForeignAudioCountAt(): Long = getLong(Key.FOREIGN_AUDIO_COUNT_AT, 0L)
+
+    fun setForeignAudioCount(count: Int, at: Long) = prefs.edit { putInt(Key.FOREIGN_AUDIO_COUNT.id, count); putLong(Key.FOREIGN_AUDIO_COUNT_AT.id, at) }
 
     /** Gets the user-selected Google Drive SAF folder URI for routing copies. */
     fun getDriveFolderUri(): Uri? = getString(Key.DRIVE_FOLDER_URI, DefaultsValue.DRIVE_FOLDER_URI)?.toUri()

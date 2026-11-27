@@ -16,6 +16,9 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.server.DebugFaults
+import com.baba.callvault.system.storage.FileOwnership
+import com.baba.callvault.system.storage.Ownership
+import com.baba.callvault.system.storage.RetentionPolicy
 import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
@@ -75,12 +78,18 @@ class OwnWriteFailureNotForeignTest {
         // The rescan meets the file before the drain ran: UNKNOWN, never FOUND.
         DeviceFolderRescan.recordFound(context, name, uri, 100L, 1L)
         assertEquals(RecordingOrigin.UNKNOWN, row()!!.origin)
+        // T5 says UNKNOWN (copied, never moved or deleted: ForeignFileSweepTest), and retention keeps it like a foreign row.
+        assertEquals(Ownership.UNKNOWN, FileOwnership.load(context)!!.classOf(name))
+        assertEquals(Ownership.UNKNOWN, FileOwnership.classOfOne(context, name))
+        assertFalse("retention keeps an UNKNOWN row like a foreign one", RetentionPolicy.isOursToSweep(row()!!, "{date}", emptySet()))
+        assertTrue("its authored name alone would have let retention sweep it", RetentionPolicy.isOursToSweep(name, "{date}", emptySet()))
 
         OwnPublishDrain.lookupForTest = { OwnPublishDrain.Doc.Found(name, 100L, 1L) }
         val r = OwnPublishDrain.drain(context)
         assertEquals(1, r.recorded)
         assertEquals(RecordingOrigin.RECORDED, row()!!.origin)
         assertTrue(OwnPublishLedger.read(context)!!.entries.isEmpty())
+        assertEquals(Ownership.OWN, FileOwnership.load(context)!!.classOf(name))
     }
 
     @Test

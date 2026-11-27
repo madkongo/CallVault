@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Auch andere Audiodateien in diesem Ordner sichern</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d Datei hier wurde nicht von CallVault aufgenommen. Einschalten, um sie ebenfalls in Drive zu sichern.</item>
+        <item quantity="other">%d Dateien hier wurden nicht von CallVault aufgenommen. Einschalten, um sie ebenfalls in Drive zu sichern.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d Datei hier wurde nicht von CallVault aufgenommen. Einschalten, um sie in Drive hochzuladen und von diesem Telefon zu entfernen.</item>
+        <item quantity="other">%d Dateien hier wurden nicht von CallVault aufgenommen. Einschalten, um sie in Drive hochzuladen und von diesem Telefon zu entfernen.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Diese Dateien werden in Drive hochgeladen und dann von diesem Telefon gelöscht. Fortfahren?</string>
+    <string name="settings_other_audio_confirm_ok">Hochladen und entfernen</string>
+    <string name="settings_other_audio_needs_confirm">Bestätigen, um sie von diesem Telefon zu entfernen</string>
+</resources>

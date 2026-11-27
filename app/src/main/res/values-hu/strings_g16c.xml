@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">A mappában lévő többi hangfájlról is készüljön mentés</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">Itt %d fájlt nem a CallVault rögzített. Kapcsolja be, hogy erről is készüljön mentés a Drive-ra.</item>
+        <item quantity="other">Itt %d fájlt nem a CallVault rögzített. Kapcsolja be, hogy ezekről is készüljön mentés a Drive-ra.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">Itt %d fájlt nem a CallVault rögzített. Kapcsolja be a Drive-ra töltéshez és a telefonról való eltávolításhoz.</item>
+        <item quantity="other">Itt %d fájlt nem a CallVault rögzített. Kapcsolja be a Drive-ra töltésükhöz és a telefonról való eltávolításukhoz.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Ezek a fájlok feltöltődnek a Drive-ra, majd törlődnek erről a telefonról. Folytatja?</string>
+    <string name="settings_other_audio_confirm_ok">Feltöltés és eltávolítás</string>
+    <string name="settings_other_audio_needs_confirm">Erősítse meg, hogy eltávolítsuk őket erről a telefonról</string>
+</resources>

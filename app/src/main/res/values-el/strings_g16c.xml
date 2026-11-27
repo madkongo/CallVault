@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Αντίγραφο ασφαλείας και για άλλους ήχους σε αυτόν τον φάκελο</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d αρχείο εδώ δεν ηχογραφήθηκε από το CallVault. Ενεργοποιήστε για αντίγραφο και αυτού στο Drive.</item>
+        <item quantity="other">%d αρχεία εδώ δεν ηχογραφήθηκαν από το CallVault. Ενεργοποιήστε για αντίγραφο και αυτών στο Drive.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d αρχείο εδώ δεν ηχογραφήθηκε από το CallVault. Ενεργοποιήστε για μεταφόρτωση στο Drive και αφαίρεση από αυτό το τηλέφωνο.</item>
+        <item quantity="other">%d αρχεία εδώ δεν ηχογραφήθηκαν από το CallVault. Ενεργοποιήστε για μεταφόρτωση στο Drive και αφαίρεση από αυτό το τηλέφωνο.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Αυτά τα αρχεία θα μεταφορτωθούν στο Drive και μετά θα διαγραφούν από αυτό το τηλέφωνο. Συνέχεια;</string>
+    <string name="settings_other_audio_confirm_ok">Μεταφόρτωση και αφαίρεση</string>
+    <string name="settings_other_audio_needs_confirm">Επιβεβαιώστε για να αφαιρεθούν από αυτό το τηλέφωνο</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Fazer backup também de outros áudios desta pasta</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d arquivo aqui não foi gravado pelo CallVault. Ative para fazer backup dele no Drive também.</item>
+        <item quantity="other">%d arquivos aqui não foram gravados pelo CallVault. Ative para fazer backup deles no Drive também.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d arquivo aqui não foi gravado pelo CallVault. Ative para enviá-lo ao Drive e removê-lo deste celular.</item>
+        <item quantity="other">%d arquivos aqui não foram gravados pelo CallVault. Ative para enviá-los ao Drive e removê-los deste celular.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Estes arquivos serão enviados ao Drive e depois apagados deste celular. Continuar?</string>
+    <string name="settings_other_audio_confirm_ok">Enviar e remover</string>
+    <string name="settings_other_audio_needs_confirm">Confirme para removê-los deste celular</string>
+</resources>

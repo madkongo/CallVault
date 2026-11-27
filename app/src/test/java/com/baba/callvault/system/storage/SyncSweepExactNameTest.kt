@@ -40,6 +40,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SyncSweepExactNameTest {
+    // G16-C: the sweep uploads only files the catalog says CallVault wrote (T5); these recordings are catalogued as such.
+    @get:org.junit.Rule val dbRule = com.baba.callvault.testing.IsolatedDbRule()
 
     /** The device recording folder: a tree "root" holding the files in [FILES] (name to size). */
     class SourceProvider : ContentProvider() {
@@ -116,6 +118,12 @@ class SyncSweepExactNameTest {
         )
         val copier = FakeCopier(drive)
         SyncSweepWorker.copierFactory = { copier }
+        FILES.forEach { (name, size) ->
+            com.baba.callvault.data.recordings.RecordingCatalog.recordLocal(
+                context, name, android.provider.DocumentsContract.buildDocumentUriUsingTree("content://$SOURCE/tree/root".toUri(), name), size, 1_000L,
+                com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED,
+            )
+        }
 
         TestListenableWorkerBuilder<SyncSweepWorker>(context).build().doWork()
 

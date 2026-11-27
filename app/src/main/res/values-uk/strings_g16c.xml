@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Також зберігати інші аудіофайли з цієї папки</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d файл тут записано не CallVault. Увімкніть, щоб також зберегти його на Диск.</item>
+        <item quantity="few">%d файли тут записано не CallVault. Увімкніть, щоб також зберегти їх на Диск.</item>
+        <item quantity="many">%d файлів тут записано не CallVault. Увімкніть, щоб також зберегти їх на Диск.</item>
+        <item quantity="other">%d файлу тут записано не CallVault. Увімкніть, щоб також зберегти їх на Диск.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d файл тут записано не CallVault. Увімкніть, щоб завантажити його на Диск і видалити з цього телефона.</item>
+        <item quantity="few">%d файли тут записано не CallVault. Увімкніть, щоб завантажити їх на Диск і видалити з цього телефона.</item>
+        <item quantity="many">%d файлів тут записано не CallVault. Увімкніть, щоб завантажити їх на Диск і видалити з цього телефона.</item>
+        <item quantity="other">%d файлу тут записано не CallVault. Увімкніть, щоб завантажити їх на Диск і видалити з цього телефона.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Ці файли буде завантажено на Диск, а потім видалено з цього телефона. Продовжити?</string>
+    <string name="settings_other_audio_confirm_ok">Завантажити й видалити</string>
+    <string name="settings_other_audio_needs_confirm">Підтвердьте, щоб видалити їх із цього телефона</string>
+</resources>

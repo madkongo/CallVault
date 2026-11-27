@@ -356,6 +356,16 @@ object RecordingCatalog {
             AppLogger.w(TAG, "allOrNull() failed: ${it.message}"); null
         }
 
+    /** The names of merge outputs, or null when they cannot be read. Never throws (cancellation aside). */
+    suspend fun mergedNamesOrNull(context: Context): Set<String>? =
+        runCatchingSuspend { RecordingDatabase.get(context).mergePartDao().allMergedNames().toSet() }.getOrElse {
+            AppLogger.w(TAG, "mergedNamesOrNull() failed: ${it.javaClass.simpleName}"); null
+        }
+
+    /** The row named [displayName] (null inside a success: no row), or a failure when the catalog cannot be read. */
+    suspend fun findResult(context: Context, displayName: String): Result<RecordingEntry?> =
+        runCatchingSuspend { dao(context).findByName(displayName) }
+
     /** All catalogued recordings, newest-first. Never throws (returns empty on failure). */
     suspend fun all(context: Context): List<RecordingEntry> =
         runCatching { dao(context).getAll() }.getOrElse {

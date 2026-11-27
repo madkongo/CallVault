@@ -140,7 +140,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             // The same delete would therefore destroy the only copy of something the user handed us.
             if (!RetentionPolicy.agesOut(entry.displayName)) continue
             // Catalogued is not authored: the rescan lists other apps' audio too (review C10).
-            if (!RetentionPolicy.isOursToSweep(entry.displayName, template, mergedNames)) {
+            if (!RetentionPolicy.isOursToSweep(entry, template, mergedNames)) {
                 keptForeign++
                 continue
             }

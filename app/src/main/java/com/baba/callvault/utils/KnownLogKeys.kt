@@ -105,6 +105,7 @@ internal object KnownLogKeys {
         "fmt",
         "folder",
         "force",
+        "foreign",
         "format",
         "free",
         "freed",

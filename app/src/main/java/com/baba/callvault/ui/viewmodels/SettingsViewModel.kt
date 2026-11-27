@@ -85,6 +85,9 @@ interface SettingsActions {
     fun setMinDurationSeconds(seconds: Int)
 
     fun setWriteMetadataFileEnabled(enabled: Boolean)
+
+    /** "Also back up other audio" (G16 §4.2); [confirmDrive]: the user accepted upload-and-remove for this Drive-only setup. */
+    fun setBackupOtherAudio(enabled: Boolean, confirmDrive: Boolean)
     fun setShowSimLabelEnabled(enabled: Boolean)
     fun setRecordStereoEnabled(enabled: Boolean)
     fun setHideRecordingsEnabled(enabled: Boolean)
@@ -395,6 +398,12 @@ class SettingsViewModel(application: Application) : AndroidViewModel(application
 
     override fun setWriteMetadataFileEnabled(enabled: Boolean) {
         preferences.setWriteMetadataFileEnabled(enabled)
+        refresh()
+    }
+
+    override fun setBackupOtherAudio(enabled: Boolean, confirmDrive: Boolean) {
+        preferences.setBackupOtherAudioEnabled(enabled)
+        if (enabled && confirmDrive) preferences.setBackupOtherAudioDriveConfirmed(true)
         refresh()
     }
 

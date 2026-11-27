@@ -175,6 +175,17 @@ object CloudCopyPolicy {
     fun mayGoToCloud(displayName: String): Boolean = !ImportedRecording.isImported(displayName)
 
     /**
+     * T5 step 5 (G16 §4.2): whether a copied file's device copy may be removed in Drive-only mode, by who wrote it. An own file, yes; a
+     * foreign file only when the "other audio" switch is on AND was confirmed for Drive-only ([otherAudioConfirmed]); an UNKNOWN one
+     * never (an own write whose catalog row failed: copied, never moved).
+     */
+    fun mayLeaveThePhone(owner: Ownership, otherAudioConfirmed: Boolean): Boolean = when (owner) {
+        Ownership.OWN -> true
+        Ownership.FOREIGN -> otherAudioConfirmed
+        Ownership.UNKNOWN -> false
+    }
+
+    /**
      * Why the Drive sweep must not copy [displayName], or null when it may (review N10): an audio file under
      * [CutOffRescuePolicy.NO_AUDIO_BELOW_BYTES] is a header-only stub from a call that never connected and holds no
      * audio. Ownership is NOT judged here: for copying, the safe direction is to copy (a name the grammar misses, a

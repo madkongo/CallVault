@@ -76,7 +76,7 @@ object StorageCapPolicy {
             // Counted toward the total, never evicted: until Drive holds it, this is the only copy (C7).
             isOnlyCopy = !RetentionPolicy.deviceCopyMayGo(target, entry),
             // Counted, never evicted: catalogued is not authored (review C10).
-            isForeign = !RetentionPolicy.isOursToSweep(entry.displayName, template, mergedNames),
+            isForeign = !RetentionPolicy.isOursToSweep(entry, template, mergedNames),
         )
     }
 

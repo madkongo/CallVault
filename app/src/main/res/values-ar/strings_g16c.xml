@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">نسخ الملفات الصوتية الأخرى في هذا المجلد احتياطيًا أيضًا</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="zero">لا توجد ملفات هنا لم يسجلها CallVault (%d). شغِّل الخيار لنسخها احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="one">ملف واحد هنا (%d) لم يسجله CallVault. شغِّل الخيار لنسخه احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="two">ملفان هنا (%d) لم يسجلهما CallVault. شغِّل الخيار لنسخهما احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="few">%d ملفات هنا لم يسجلها CallVault. شغِّل الخيار لنسخها احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="many">%d ملفًا هنا لم يسجلها CallVault. شغِّل الخيار لنسخها احتياطيًا إلى Drive أيضًا.</item>
+        <item quantity="other">%d ملف هنا لم يسجلها CallVault. شغِّل الخيار لنسخها احتياطيًا إلى Drive أيضًا.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="zero">لا توجد ملفات هنا لم يسجلها CallVault (%d). شغِّل الخيار لرفعها إلى Drive وحذفها من هذا الهاتف.</item>
+        <item quantity="one">ملف واحد هنا (%d) لم يسجله CallVault. شغِّل الخيار لرفعه إلى Drive وحذفه من هذا الهاتف.</item>
+        <item quantity="two">ملفان هنا (%d) لم يسجلهما CallVault. شغِّل الخيار لرفعهما إلى Drive وحذفهما من هذا الهاتف.</item>
+        <item quantity="few">%d ملفات هنا لم يسجلها CallVault. شغِّل الخيار لرفعها إلى Drive وحذفها من هذا الهاتف.</item>
+        <item quantity="many">%d ملفًا هنا لم يسجلها CallVault. شغِّل الخيار لرفعها إلى Drive وحذفها من هذا الهاتف.</item>
+        <item quantity="other">%d ملف هنا لم يسجلها CallVault. شغِّل الخيار لرفعها إلى Drive وحذفها من هذا الهاتف.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">سيتم رفع هذه الملفات إلى Drive ثم حذفها من هذا الهاتف. هل تريد المتابعة؟</string>
+    <string name="settings_other_audio_confirm_ok">رفع وحذف</string>
+    <string name="settings_other_audio_needs_confirm">أكِّد لحذفها من هذا الهاتف</string>
+</resources>

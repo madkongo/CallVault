@@ -125,4 +125,11 @@ object RetentionPolicy {
      */
     fun isOursToSweep(displayName: String, activeTemplate: String, mergedNames: Set<String>): Boolean =
         displayName in mergedNames || AuthoredName.isCallVaultName(displayName, activeTemplate)
+
+    /**
+     * [isOursToSweep] for a catalogued row: a row whose origin is UNKNOWN (an own write whose catalog row failed, G16 §4.2) is kept
+     * like a foreign one, whatever its name: never deleted automatically until the drain proves it.
+     */
+    fun isOursToSweep(entry: RecordingEntry, activeTemplate: String, mergedNames: Set<String>): Boolean =
+        entry.origin != com.baba.callvault.data.recordings.db.RecordingOrigin.UNKNOWN && isOursToSweep(entry.displayName, activeTemplate, mergedNames)
 }

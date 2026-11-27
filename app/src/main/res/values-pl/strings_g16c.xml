@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Twórz też kopię innych plików audio w tym folderze</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d plik tutaj nie został nagrany przez CallVault. Włącz, aby też skopiować go na Dysk.</item>
+        <item quantity="few">%d pliki tutaj nie zostały nagrane przez CallVault. Włącz, aby też skopiować je na Dysk.</item>
+        <item quantity="many">%d plików tutaj nie zostało nagranych przez CallVault. Włącz, aby też skopiować je na Dysk.</item>
+        <item quantity="other">%d pliku tutaj nie nagrał CallVault. Włącz, aby też skopiować je na Dysk.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d plik tutaj nie został nagrany przez CallVault. Włącz, aby przesłać go na Dysk i usunąć z tego telefonu.</item>
+        <item quantity="few">%d pliki tutaj nie zostały nagrane przez CallVault. Włącz, aby przesłać je na Dysk i usunąć z tego telefonu.</item>
+        <item quantity="many">%d plików tutaj nie zostało nagranych przez CallVault. Włącz, aby przesłać je na Dysk i usunąć z tego telefonu.</item>
+        <item quantity="other">%d pliku tutaj nie nagrał CallVault. Włącz, aby przesłać je na Dysk i usunąć z tego telefonu.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Te pliki zostaną przesłane na Dysk, a następnie usunięte z tego telefonu. Kontynuować?</string>
+    <string name="settings_other_audio_confirm_ok">Prześlij i usuń</string>
+    <string name="settings_other_audio_needs_confirm">Potwierdź, aby usunąć je z tego telefonu</string>
+</resources>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">同时备份此文件夹中的其他音频</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">此处有 %d 个文件不是 CallVault 录制的。开启即可一并备份到 Drive。</item>
+        <item quantity="other">此处有 %d 个文件不是 CallVault 录制的。开启即可一并备份到 Drive。</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">此处有 %d 个文件不是 CallVault 录制的。开启即可上传到 Drive 并从这部手机中移除。</item>
+        <item quantity="other">此处有 %d 个文件不是 CallVault 录制的。开启即可上传到 Drive 并从这部手机中移除。</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">这些文件将上传到 Drive，然后从这部手机中删除。要继续吗？</string>
+    <string name="settings_other_audio_confirm_ok">上传并移除</string>
+    <string name="settings_other_audio_needs_confirm">请确认以从这部手机中移除</string>
+</resources>

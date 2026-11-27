@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <string name="settings_other_audio_label">Also back up other audio in this folder</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d file here was not recorded by CallVault. Turn on to back it up to Drive too.</item>
+        <item quantity="other">%d files here were not recorded by CallVault. Turn on to back them up to Drive too.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d file here was not recorded by CallVault. Turn on to upload it to Drive and remove it from this phone.</item>
+        <item quantity="other">%d files here were not recorded by CallVault. Turn on to upload them to Drive and remove them from this phone.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">These files will be uploaded to Drive and then deleted from this phone. Continue?</string>
+    <string name="settings_other_audio_confirm_ok">Upload and remove</string>
+    <string name="settings_other_audio_needs_confirm">Confirm to remove them from this phone</string>
+</resources>

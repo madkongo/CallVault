@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Bu klasördeki diğer sesleri de yedekle</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">Buradaki %d dosya CallVault tarafından kaydedilmedi. Drive\'a da yedeklemek için açın.</item>
+        <item quantity="other">Buradaki %d dosya CallVault tarafından kaydedilmedi. Drive\'a da yedeklemek için açın.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">Buradaki %d dosya CallVault tarafından kaydedilmedi. Drive\'a yükleyip bu telefondan kaldırmak için açın.</item>
+        <item quantity="other">Buradaki %d dosya CallVault tarafından kaydedilmedi. Drive\'a yükleyip bu telefondan kaldırmak için açın.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Bu dosyalar Drive\'a yüklenecek ve ardından bu telefondan silinecek. Devam edilsin mi?</string>
+    <string name="settings_other_audio_confirm_ok">Yükle ve kaldır</string>
+    <string name="settings_other_audio_needs_confirm">Bu telefondan kaldırmak için onaylayın</string>
+</resources>

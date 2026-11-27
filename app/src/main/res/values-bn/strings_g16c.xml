@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">এই ফোল্ডারের অন্যান্য অডিওরও ব্যাকআপ নিন</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">এখানে %d টি ফাইল CallVault রেকর্ড করেনি। এটিরও Drive-এ ব্যাকআপ নিতে চালু করুন।</item>
+        <item quantity="other">এখানে %d টি ফাইল CallVault রেকর্ড করেনি। সেগুলোরও Drive-এ ব্যাকআপ নিতে চালু করুন।</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">এখানে %d টি ফাইল CallVault রেকর্ড করেনি। এটি Drive-এ আপলোড করে এই ফোন থেকে সরাতে চালু করুন।</item>
+        <item quantity="other">এখানে %d টি ফাইল CallVault রেকর্ড করেনি। সেগুলো Drive-এ আপলোড করে এই ফোন থেকে সরাতে চালু করুন।</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">এই ফাইলগুলো Drive-এ আপলোড করা হবে, তারপর এই ফোন থেকে মুছে ফেলা হবে। চালিয়ে যাবেন?</string>
+    <string name="settings_other_audio_confirm_ok">আপলোড করে সরান</string>
+    <string name="settings_other_audio_needs_confirm">এই ফোন থেকে সরাতে নিশ্চিত করুন</string>
+</resources>

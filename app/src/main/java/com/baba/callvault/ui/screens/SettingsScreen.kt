@@ -386,6 +386,7 @@ private fun SettingsScreenPreview() {
             override fun setRetentionLinked(linked: Boolean) {}
             override fun setMinDurationSeconds(seconds: Int) {}
             override fun setWriteMetadataFileEnabled(enabled: Boolean) {}
+            override fun setBackupOtherAudio(enabled: Boolean, confirmDrive: Boolean) {}
             override fun setShowSimLabelEnabled(enabled: Boolean) {}
             override fun setRecordStereoEnabled(enabled: Boolean) {}
             override fun setHideRecordingsEnabled(enabled: Boolean) {}

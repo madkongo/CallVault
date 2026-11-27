@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-C (rf/g16c) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16c), needs a native-speaker check -->
+    <string name="settings_other_audio_label">Sao lưu cả âm thanh khác trong thư mục này</string>
+    <plurals name="settings_other_audio_desc_both">
+        <item quantity="one">%d tệp ở đây không do CallVault ghi. Bật để sao lưu cả tệp đó lên Drive.</item>
+        <item quantity="other">%d tệp ở đây không do CallVault ghi. Bật để sao lưu cả các tệp đó lên Drive.</item>
+    </plurals>
+    <plurals name="settings_other_audio_desc_drive">
+        <item quantity="one">%d tệp ở đây không do CallVault ghi. Bật để tải lên Drive và xóa khỏi điện thoại này.</item>
+        <item quantity="other">%d tệp ở đây không do CallVault ghi. Bật để tải lên Drive và xóa khỏi điện thoại này.</item>
+    </plurals>
+    <string name="settings_other_audio_confirm_text">Các tệp này sẽ được tải lên Drive rồi xóa khỏi điện thoại này. Tiếp tục?</string>
+    <string name="settings_other_audio_confirm_ok">Tải lên và xóa</string>
+    <string name="settings_other_audio_needs_confirm">Xác nhận để xóa chúng khỏi điện thoại này</string>
+</resources>

@@ -130,7 +130,12 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val verified = CloudCopyPolicy.mayDeleteLocal(driveSize, SafHelper.fileSize(applicationContext, src))
         // The "Drive copy" may be the device file reached through a second provider (review C55): then it is the only copy.
         val isSameFile = deleteLocal && FolderOverlap.isSameFile(applicationContext, src, driveUri)
-        val localDocument = if (deleteLocal && verified && !isSameFile) {
+        // T5 step 5 (G16 §4.2): only an own file leaves the phone. The after-call copy never carries a foreign file (Immediate mode
+        // never uploads one), but an UNKNOWN one (an own write whose catalog row failed) and an unreadable catalog keep the device copy.
+        // A sidecar belongs to its recording, which CallVault wrote.
+        val owner = if (deleteLocal && verified && !isSameFile && !isSidecar) FileOwnership.classOfOne(applicationContext, name) else Ownership.OWN
+        val mayLeave = CloudCopyPolicy.mayLeaveThePhone(owner, otherAudioConfirmed = false)
+        val localDocument = if (deleteLocal && verified && !isSameFile && mayLeave) {
             DocumentFile.fromSingleUri(applicationContext, src)
         } else null
         // Drive's own length, or none: the device size here would let retention treat an unconfirmed upload
@@ -160,6 +165,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 "device copy of '$name' " + when {
                     deletedLocally -> "DELETED after Drive reported $driveSize bytes (after the call)"
                     isSameFile -> "KEPT: the Drive copy is the same file as the device file (or could not be told apart from it; after the call)"
+                    verified && !mayLeave -> "KEPT: its origin is ${owner.name.lowercase()}, so it is copied only (after the call)"
                     !verified -> "KEPT: Drive reports $driveSize bytes, which does not match the device file (not verified; after the call)"
                     else -> "KEPT: the provider refused the delete (after the call)"
                 },
