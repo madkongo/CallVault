@@ -54,6 +54,9 @@ class RfsAppCallStartTest {
         mockkObject(VoipTelephonyGate)
         every { VoipTelephonyGate.managedCallInProgress(any()) } returns false
         every { VoipTelephonyGate.managedCallOrNull(any()) } returns false
+        // The keep-alive start is accepted (a real phone in the foreground); with no detector in this test it never arms.
+        mockkObject(DaemonKeepAliveService.Companion)
+        every { DaemonKeepAliveService.startOnce(any(), any(), any(), any()) } returns true
     }
 
     @After
@@ -94,7 +97,7 @@ class RfsAppCallStartTest {
         assertFalse("never a phone-call capture of an app call", state(service) is RecordingServiceState.Starting)
         awaitLog("#469 hand-off not proven")
         assertTrue(log().contains("#469 start: looks like an app call; hand off"))
-        assertTrue(log(), log().contains("no phone-call capture of an app call"))
+        assertTrue(log(), log().contains("#469 hand-off not proven: the app-call detector did not start; no phone-call capture of an app call"))
         val nm = app.getSystemService(NotificationManager::class.java)
         assertTrue("the user is told", shadowOf(nm).allNotifications.isNotEmpty())
     }
@@ -118,18 +121,52 @@ class RfsAppCallStartTest {
         assertFalse(state(service) is RecordingServiceState.Starting)
     }
 
+    private fun serials(service: RecordingForegroundService) =
+        RecordingForegroundService::class.java.getDeclaredField("serials").apply { isAccessible = true }.get(service) as com.baba.callvault.server.CallStartSerials
+
     @Test
-    fun `R31-M1 a STANDBY during a carrier wait ends the wait and never overwrites Starting`() {
+    fun `R31-M1 and general M3 - a STANDBY during a carrier wait ends the waiting start and is applied, so the new call keeps its Record notice`() {
         val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
         val cls = RecordingForegroundService::class.java
-        cls.getDeclaredField("carrierWaitSerial").apply { isAccessible = true }.setLong(service, 7L)
-        val meta = RecordingMetadata("+15555550123", RecordingDirection.INCOMING)
-        cls.getDeclaredField("currentState").apply { isAccessible = true }.set(service, RecordingServiceState.Starting(meta))
+        val callA = RecordingMetadata("+15555550123", RecordingDirection.INCOMING)
+        val callB = RecordingMetadata("+15555550999", RecordingDirection.INCOMING)
+        val waiting = serials(service).onAcceptedStart(0)
+        cls.getDeclaredField("carrierWaitSerial").apply { isAccessible = true }.setLong(service, waiting.serial)
+        cls.getDeclaredField("currentState").apply { isAccessible = true }.set(service, RecordingServiceState.Starting(callA))
         service.onStartCommand(Intent(app, cls).apply {
             action = RecordingForegroundService.ACTION_STANDBY
-            putExtra(RecordingMetadata.EXTRA_METADATA, meta)
+            putExtra(RecordingMetadata.EXTRA_METADATA, callB)
         }, 0, 2)
-        assertEquals(7L, cls.getDeclaredField("newCallAnnouncedFor").apply { isAccessible = true }.getLong(service))
-        assertTrue("Starting kept", state(service) is RecordingServiceState.Starting)
+        assertEquals("the waiting start ends at its next turn", "a new call was announced", waiting.endReason())
+        assertFalse("its shared clean-up (notice, Standby, service stop) is skipped", serials(service).isCurrent(waiting.serial))
+        val st = state(service)
+        assertTrue("the new call's standby is applied", st is RecordingServiceState.Standby && st.metadata == callB)
+    }
+
+    // ---- General M5 / brief C1: RFS's real late-start gate ----
+
+    private fun gate(service: RecordingForegroundService): String? =
+        RecordingForegroundService::class.java.getDeclaredMethod("lateStartGate").apply { isAccessible = true }.invoke(service) as String?
+
+    @Test
+    fun `C1 - a WhatsApp call (app calls on, app-call mode, no managed call) never gets a carrier late start`() {
+        val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
+        assertEquals("it looks like an app call", gate(service))
+    }
+
+    @Test
+    fun `R31-L2 - app calls off and Telecom reporting no managed call - no carrier late start`() {
+        AppPreferences(app).setVoipRecordingEnabled(false)
+        val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
+        assertEquals("Telecom does not report a phone call", gate(service))
+    }
+
+    @Test
+    fun `a managed phone call with no app call - the gate is open`() {
+        every { VoipTelephonyGate.managedCallInProgress(any()) } returns true
+        every { VoipTelephonyGate.managedCallOrNull(any()) } returns true
+        app.getSystemService(AudioManager::class.java).mode = AudioManager.MODE_IN_CALL
+        val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
+        assertEquals(null, gate(service))
     }
 }

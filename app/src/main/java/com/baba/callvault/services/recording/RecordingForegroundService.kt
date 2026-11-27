@@ -441,8 +441,8 @@ class RecordingForegroundService : Service() {
     /** W3-G06 §2.8: the serial of the start waiting for the recorder, 0 when none waits. Main writes it only through [carrierWaitFor]'s callback. */
     @Volatile private var carrierWaitSerial = 0L
 
-    /** R31-M1: the serial whose wait a STANDBY ended; read by that wait's next turn. */
-    @Volatile private var newCallAnnouncedFor = 0L
+    /** Makes a START's acceptance and a start's final Active write one step each against the other (general L2). */
+    private val startLock = Any()
 
     /** Sources a carrier-wait nudge reads, kept to see a change between turns. */
     @Volatile private var lastTransport: String? = null
@@ -455,7 +455,8 @@ class RecordingForegroundService : Service() {
     private fun carrierWaitFor(budget: com.baba.callvault.server.CallStartBudget): CarrierRecorderWait = CarrierRecorderWait(
         budget = budget,
         line = ::readCallLine,
-        newCallAnnounced = { newCallAnnouncedFor == budget.serial },
+        // A STANDBY for a new call ends the wait through the budget (a new serial, general M3).
+        newCallAnnounced = { false },
         bringUp = { b -> com.baba.callvault.server.BringUpDeadline.withStop(b::ended) { RecorderBackend.ensureRunning(this) } },
         connected = { com.baba.callvault.server.RecorderConnection.isConnected },
         nudged = ::transportChanged,
@@ -747,9 +748,13 @@ class RecordingForegroundService : Service() {
                 }
 
                 stopRequested = false
-                val budget = serials.onAcceptedStart(android.os.SystemClock.elapsedRealtime())
-                currentBudget = budget
-                currentState = RecordingServiceState.Starting(currentMeta)
+                // One step with the Active write's check (general L2, B1 L2): a start is accepted and marked Starting together.
+                val budget = synchronized(startLock) {
+                    serials.onAcceptedStart(android.os.SystemClock.elapsedRealtime()).also {
+                        currentBudget = it
+                        currentState = RecordingServiceState.Starting(currentMeta)
+                    }
+                }
 
                 // IO dispatcher: AdbShell.ensureConnected + ScrcpyLauncher do real network I/O over the
                 // ADB TLS socket (and block on a socket-readiness retry loop). Running on the main thread
@@ -795,11 +800,11 @@ class RecordingForegroundService : Service() {
             ACTION_STANDBY -> {
                 val waitingSerial = carrierWaitSerial
                 if (waitingSerial != 0L) {
-                    // R31-M1: a start is waiting for the recorder. This STANDBY announces a new call: it ends that wait at its next
-                    // turn, and must not overwrite the waiting start's Starting state (the C86 hole of r2 NH3).
-                    newCallAnnouncedFor = waitingSerial
-                    CallEndLog.record(applicationContext, "carrier wait #$waitingSerial: a new call was announced (STANDBY); the wait ends")
-                    return START_NOT_STICKY
+                    // R31-M1 and general M3: a start is waiting for the recorder and a new call is announced. The STANDBY ends that
+                    // start (a new serial, so its notice, state write and service stop are all skipped) and is then applied as
+                    // usual: the new call keeps its Record notice.
+                    synchronized(startLock) { serials.onNewCallAnnounced() }
+                    CallEndLog.record(applicationContext, "carrier wait #$waitingSerial: a new call was announced (STANDBY); the wait ends and the standby is applied")
                 }
                 currentState = RecordingServiceState.Standby(currentMeta, quiet = quietStandby)
                 serviceScope.launch(Dispatchers.IO) {

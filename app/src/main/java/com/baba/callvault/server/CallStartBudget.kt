@@ -39,6 +39,20 @@ class CallStartSerials(private val userStopped: () -> Boolean = { false }) {
         return CallStartBudget(startSerial, stopCount, nowMs, this)
     }
 
+    /** The serial a STANDBY for a new call made current while a start waited (general M3); 0 when none. */
+    @Volatile
+    var announcedSerial: Long = 0L
+        private set
+
+    /**
+     * General M3 (G06-B2 r2): a STANDBY for a new call arrived while a start waited for the recorder. It ends that start (a new
+     * serial), so the old start's shared clean-up is skipped and the new call's standby, applied by the caller, stays.
+     */
+    fun onNewCallAnnounced() {
+        startSerial++
+        announcedSerial = startSerial
+    }
+
     /** Whether [serial] is still the live start: its shared writes may go ahead. */
     fun isCurrent(serial: Long): Boolean = startSerial == serial
 
@@ -62,7 +76,8 @@ class CallStartBudget internal constructor(
     /** Why [ended] is true, for the always-on line; null while the start is live. */
     fun endReason(): String? = when {
         serials.stopCount != stopCountAtStart -> "a STOP arrived"
-        serials.startSerial != serial -> "a newer START was accepted"
+        serials.startSerial != serial ->
+            if (serials.announcedSerial > serial) "a new call was announced" else "a newer START was accepted"
         serials.userStoppedNow() -> "recording was switched off"
         else -> null
     }
