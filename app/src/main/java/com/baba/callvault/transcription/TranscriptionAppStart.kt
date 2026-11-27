@@ -1,0 +1,105 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.transcription
+
+import android.content.Context
+import androidx.work.WorkInfo
+import com.baba.callvault.BuildConfig
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.DurablePrefs
+import com.baba.callvault.utils.runCatchingSuspend
+import java.util.UUID
+
+/**
+ * The transcription queue's app-start pass, on the existing release thread (G10 §3.7 order, r3 R3-1):
+ * 1. the deferral-counter prune (and the rename-forwarding prune);
+ * 2. [TranscriptionQueue.releaseStaleWork];
+ * 3. the 2.5.1 work line, once per upgrade (§3.10);
+ * 4. the app-start kick (§3.9), which then reads deferral counts the prune kept for every live request.
+ * Each step on its own: a failure in one never skips the next. Blocking; off the main thread only.
+ */
+internal object TranscriptionAppStart {
+
+    private const val TAG = "CV:TranscriptionAppStart"
+
+    /** Returns how many stale rows were released. */
+    suspend fun run(context: Context): Int {
+        runCatchingSuspend { RenameForwarding.prune(context) }
+            .onFailure { AppLogger.w(TAG, "Pruning the rename forwarding failed: ${it.javaClass.simpleName}") }
+        runCatchingSuspend { pruneDeferrals(context) }
+            .onFailure { AppLogger.w(TAG, "Pruning the deferral counts failed: ${it.javaClass.simpleName}") }
+        val released = runCatchingSuspend { TranscriptionQueue.releaseStaleWork(context) }
+            .getOrElse { AppLogger.w(TAG, "Releasing stale transcription rows failed: ${it.javaClass.simpleName}"); 0 }
+        runCatchingSuspend { LegacyTranscriptionWork.reportOnce(context) }
+            .onFailure { AppLogger.w(TAG, "Reading the 2.5.1 work failed: ${it.javaClass.simpleName}") }
+        runCatchingSuspend { TranscriptionKick.kick(context, TranscriptionKick.Reason.APP_START) }
+            .onFailure { AppLogger.w(TAG, "The app-start kick failed: ${it.javaClass.simpleName}") }
+        return released
+    }
+
+    /**
+     * Drops the deferral entries (and their cached SIM verdicts) of work that is finished or unknown (§3.7, N2-149). One
+     * bounded read; UNREAD prunes nothing (a stale count only lowers the cloud retry budget's count of deferrals).
+     */
+    fun pruneDeferrals(context: Context): Int {
+        val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: run {
+            AppLogger.i(TAG, "Deferral counts kept: the work list could not be read")
+            return 0
+        }
+        val live = work.filterNot { it.state.isFinished }.mapTo(mutableSetOf<UUID>()) { it.id }
+        // Only transcription entries are judged here; the summaries' `summary:<id>` entries are left to their own reader.
+        val pruned = TranscriptionDeferrals.prune(context, live)
+        if (pruned > 0) AppLogger.i(TAG, "Pruned $pruned deferral entr(ies) of finished or unknown work")
+        return pruned
+    }
+}
+
+/**
+ * Work queued by 2.5.1 (G10 §3.10, M1). WorkManager cannot add tags to it or show its inputs, so it is only counted, once
+ * per upgrade, on an always-on line; it drains on its own back-off and §3.4 keeps every row while it waits.
+ */
+@DurablePrefs(offMain = "TranscriptionAppStart.run runs on the app-start release thread")
+internal object LegacyTranscriptionWork {
+
+    private const val FILE = "cv_transcription_legacy"
+    private const val KEY_CHECKED = "checked_version"
+
+    /** The 2.5.1 summary chain (SummaryScheduler.WORK_NAME); read only. */
+    private const val LEGACY_SUMMARY_WORK = "cv_summary_now"
+
+    /** Test seam: the version a check is recorded against. */
+    @androidx.annotation.VisibleForTesting
+    internal var versionCode: () -> Int = { BuildConfig.VERSION_CODE }
+
+    /** Returns the line it wrote, or null (nothing found, already checked, or unread). */
+    fun reportOnce(context: Context): String? {
+        val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val version = versionCode()
+        if (prefs.getInt(KEY_CHECKED, -1) == version) return null
+        val run = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: return null
+        val taps = TranscriptionWorkList.byUniqueName(context, TranscriptionScheduler.MANUAL_WORK_NAME) ?: return null
+        val summaries = TranscriptionWorkList.byUniqueName(context, LEGACY_SUMMARY_WORK) ?: return null
+        val retry = TranscriptionWorkList.byUniqueName(context, TranscriptionScheduler.SWEEP_RETRY_WORK_NAME) ?: return null
+        fun List<WorkInfo>.legacy() = filter { !it.state.isFinished && !TranscriptionTags.parse(it.tags).isTagged }
+        val tapIds = taps.legacy().mapTo(mutableSetOf()) { it.id }
+        val retryIds = retry.legacy().mapTo(mutableSetOf()) { it.id }
+        val afterCall = run.legacy().count {
+            it.id !in tapIds && it.id !in retryIds && TranscriptionScheduler.TAG_PERIODIC !in it.tags
+        }
+        val summary = summaries.count { !it.state.isFinished && it.tags.none { tag -> tag.startsWith("cv_summary_all") } }
+        val line = if (tapIds.size + afterCall + summary > 0) {
+            "legacy transcription work found: ${tapIds.size} tap, $afterCall after-call, $summary summary".also {
+                CallEndLog.record(context, it)
+            }
+        } else null
+        prefs.edit().putInt(KEY_CHECKED, version).commit()
+        return line
+    }
+}

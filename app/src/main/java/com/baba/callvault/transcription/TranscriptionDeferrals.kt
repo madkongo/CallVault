@@ -19,7 +19,7 @@ import com.baba.callvault.utils.DurablePrefs
  * next passing cloud error mark the recording FAILED. Written with commit() so a count survives a process kill (checklist 5);
  * both callers are in the worker, which runs off the main thread.
  */
-@DurablePrefs(offMain = "TranscriptionWorker.doWork runs on a WorkManager background thread")
+@DurablePrefs(offMain = "TranscriptionWorker.doWork, the kick job and the app-start release thread all run off the main thread")
 internal object TranscriptionDeferrals {
     private const val FILE = "cv_transcription_deferrals"
 
@@ -33,7 +33,42 @@ internal object TranscriptionDeferrals {
 
     fun count(context: Context, id: UUID): Int = prefs(context).getInt(id.toString(), 0)
 
-    fun clear(context: Context, id: UUID) { prefs(context).edit().remove(id.toString()).commit() }
+    /**
+     * The count for the kick guard (G10 §3.9): null when it cannot be read, so a kick can never take "unknown" for
+     * "all deferrals". An absent entry is 0 (no deferral was ever recorded).
+     */
+    fun countOrNull(context: Context, id: UUID): Int? = runCatching { prefs(context).getInt(id.toString(), 0) }.getOrNull()
+
+    /** Clears [id]'s count and its cached SIM verdict (§3.8: the cache lives as long as its work id). */
+    fun clear(context: Context, id: UUID) {
+        prefs(context).edit().remove(id.toString()).remove(SIM_PREFIX + id).commit()
+    }
+
+    /** The after-call SIM verdict cached for work [id] (§3.8), or null. */
+    fun simVerdict(context: Context, id: UUID): String? = runCatching { prefs(context).getString(SIM_PREFIX + id, null) }.getOrNull()
+
+    fun storeSimVerdict(context: Context, id: UUID, value: String) {
+        prefs(context).edit().putString(SIM_PREFIX + id, value).commit()
+    }
+
+    /**
+     * App-start prune (§3.7): drops the transcription entries (a bare id and its `sim:` entry) whose id is not in [liveIds],
+     * the unfinished transcription work. Entries of any other shape (the summaries' `summary:<id>`, G10-D) are not this
+     * reader's to judge and are kept. Returns how many entries were removed.
+     */
+    fun prune(context: Context, liveIds: Set<UUID>): Int {
+        val p = prefs(context)
+        val drop = p.all.keys.filter { key ->
+            val id = runCatching { UUID.fromString(key.removePrefix(SIM_PREFIX)) }.getOrNull()
+            id != null && (key == id.toString() || key == SIM_PREFIX + id) && id !in liveIds
+        }
+        if (drop.isEmpty()) return 0
+        val edit = p.edit()
+        drop.forEach(edit::remove)
+        return if (edit.commit()) drop.size else 0
+    }
+
+    private const val SIM_PREFIX = "sim:"
 
     /** The attempts that were real failures. */
     fun realAttempts(runAttemptCount: Int, deferrals: Int): Int = (runAttemptCount - deferrals).coerceAtLeast(0)
