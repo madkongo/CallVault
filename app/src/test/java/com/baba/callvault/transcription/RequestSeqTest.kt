@@ -59,6 +59,9 @@ class RequestSeqTest {
         FakeNativeAbort.install()
         QueueTestKit.reset(context, rows = names, catalogued = names)
         QueueTestKit.startWorkManager(context, script)
+        // Its own database (review r2 L1): a delete on a phone with no transcripts.db deletes nothing and stamps nothing, so this
+        // class must never depend on an earlier class having created it.
+        TranscriptDatabase.get(context)
         TextDeleteTestKit.reset(context)
         DeleteStamps.reader = DeleteStamps.RoomReader
         LibraryTextDeleter.enqueueWorker = { _, _ -> }
@@ -90,6 +93,7 @@ class RequestSeqTest {
     @Test
     fun `a tap reads the sequence when requested - a delete before it does not block, a delete after it stores nothing`() = runBlocking {
         catalogued("a.ogg"); catalogued("b.ogg")
+        listOf("a.ogg", "b.ogg").forEach { db.transcriptDao().upsertTranscript(TranscriptEntry(it, TranscriptState.DONE, "m", "he", 5L, null)) }
         // "a" was transcribed and its text deleted yesterday; the user now taps Transcribe on it again.
         LibraryTextDeleter.deleteNow(context, listOf("a.ogg"), LibraryRowActions.Page.Transcripts, seq = 1L)
         val stampBefore = db.textDeleteDao().maxId()!!
