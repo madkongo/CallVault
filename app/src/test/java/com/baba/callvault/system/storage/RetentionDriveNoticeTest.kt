@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.TestListenableWorkerBuilder
@@ -101,7 +102,7 @@ class RetentionDriveNoticeTest {
     @Test
     fun `before a Drive sweep has re-confirmed sizes since the clear, the notice is left alone`() = runBlocking {
         prefs.setStorageTarget(StorageTarget.BOTH)
-        dao.upsert(RecordingEntry(unsynced, localUri = "content://dev/$unsynced", localSizeBytes = 500L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(unsynced, localUri = "content://dev/$unsynced", localSizeBytes = 500L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
 
         sweep()
 
@@ -113,7 +114,7 @@ class RetentionDriveNoticeTest {
         RecordingCatalog.forgetUnconfirmedDriveSizesOnce(context)
         RecordingCatalog.markDriveSizesReconfirmed(context)
         prefs.setStorageTarget(StorageTarget.BOTH)
-        dao.upsert(RecordingEntry(unsynced, localUri = "content://dev/$unsynced", localSizeBytes = 500L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(unsynced, localUri = "content://dev/$unsynced", localSizeBytes = 500L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
 
         sweep()
 
@@ -123,7 +124,7 @@ class RetentionDriveNoticeTest {
     @Test
     fun `a sweep that keeps nothing for Drive clears it`() = runBlocking {
         prefs.setStorageTarget(StorageTarget.LOCAL)
-        dao.upsert(RecordingEntry(unsynced, localUri = "content://dev/$unsynced", localSizeBytes = 500L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(unsynced, localUri = "content://dev/$unsynced", localSizeBytes = 500L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
 
         sweep()
 
@@ -136,7 +137,7 @@ class RetentionDriveNoticeTest {
         RecordingCatalog.markDriveSizesReconfirmed(context)
         prefs.setStorageTarget(StorageTarget.BOTH)
         prefs.setStorageCapBytes(100L)
-        dao.upsert(RecordingEntry(unsynced, localUri = "content://dev/$unsynced", localSizeBytes = 500L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(unsynced, localUri = "content://dev/$unsynced", localSizeBytes = 500L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
         // The keep rule for the device folder cannot read the stars (its first read), so the age pass and the size cap sit this run out.
         mockkObject(FavouriteRepository)
         coEvery { FavouriteRepository.snapshot(any()) } throws IllegalStateException("db locked") andThen emptyList<String>()

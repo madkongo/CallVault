@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -72,7 +73,7 @@ class BothModeRenameTest {
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         // The user renamed the device file in a file manager: dev/from is gone, dev/to is there; Drive still has the old name.
         TwoFoldersProvider.files += listOf("dev/$to", "drive/$from")
-        dao.upsert(RecordingEntry(from, localUri = uri("dev", from).toString(), driveUri = uri("drive", from).toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(from, localUri = uri("dev", from).toString(), driveUri = uri("drive", from).toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
         TranscriptDatabase.get(context).noteDao().upsertNote(RecordingNoteEntry(from, "note", 1L))
         mockkObject(StorageRouter)
         justRun { StorageRouter.route(any(), any(), any(), any()) }
@@ -144,7 +145,7 @@ class BothModeRenameTest {
     @Test
     fun `a new name that already has its own Drive copy keeps that one and touches the old copy not at all`() = runBlocking {
         TwoFoldersProvider.files += "drive/$to"
-        dao.upsert(RecordingEntry(to, driveUri = uri("drive", to).toString(), driveSizeBytes = 100L, lastModified = 1_000L))
+        dao.upsert(RecordingEntry(to, driveUri = uri("drive", to).toString(), driveSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
 
         DeviceFolderRescan.applyRename(context, rename())
 
@@ -160,10 +161,10 @@ class BothModeRenameTest {
         DeviceFolderRescan.applyRename(context, rename())
         TwoFoldersProvider.files += "drive/$to" // the sweep uploaded the new name
 
-        RecordingCatalog.markDrive(context, to, uri("drive", to), driveSizeBytes = 55L, deleteLocalAfter = false)
+        RecordingCatalog.markDrive(context, to, uri("drive", to), driveSizeBytes = 55L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         assertTrue("size not proven against the device copy: the stale one stays", "drive/$from" in TwoFoldersProvider.files)
 
-        RecordingCatalog.markDrive(context, to, uri("drive", to), driveSizeBytes = 100L, deleteLocalAfter = false)
+        RecordingCatalog.markDrive(context, to, uri("drive", to), driveSizeBytes = 100L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
 
         val row = dao.findByName(to)!!
         assertFalse(row.driveNameStale)

@@ -77,7 +77,7 @@ object UnrepairedRecordings {
             CallEndLog.record(context, "repair: saving the raw file ${CallEndLog.safeName(raw.name)} into the folder did not settle; it stays here, tap again later")
             return@locked false
         }
-        if (saveRawPublishForTest == null) RecordingCatalog.recordLocal(context, result.name, android.net.Uri.parse(result.uri), raw.length(), f["started"]?.toLongOrNull() ?: raw.lastModified())
+        if (saveRawPublishForTest == null) RecordingCatalog.recordLocal(context, result.name, android.net.Uri.parse(result.uri), raw.length(), f["started"]?.toLongOrNull() ?: raw.lastModified(), com.baba.callvault.data.recordings.db.RecordingOrigin.REPAIRED)
         RepairState.update(raw, mapOf(RepairState.KEY to RepairState.SAVED_RAW))
         CallEndLog.record(context, "repair: ${CallEndLog.safeName(raw.name)} saved into the folder as not playable, at the user's tap; the private raw file is kept")
         true

@@ -30,7 +30,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * every recording, so a drop turns the first launch after an update into the slowest one — the exact
  * complaint [MIGRATION_1_2] exists to end.
  */
-@Database(entities = [RecordingEntry::class, MergePartEntry::class, PendingUserDeleteEntry::class, SidecarCacheEntry::class, RepairPendingEntry::class, RepairSupersededEntry::class, RepairScanStateEntry::class, CatalogMetaEntry::class, DriveCheckBackoffEntry::class], version = RecordingDatabase.SCHEMA_VERSION, exportSchema = true)
+@Database(entities = [RecordingEntry::class, MergePartEntry::class, PendingUserDeleteEntry::class, SidecarCacheEntry::class, RepairPendingEntry::class, RepairSupersededEntry::class, RepairScanStateEntry::class, CatalogMetaEntry::class, DriveCheckBackoffEntry::class, DriveCatchUpEntry::class], version = RecordingDatabase.SCHEMA_VERSION, exportSchema = true)
+@androidx.room.TypeConverters(RecordingOriginConverter::class)
 abstract class RecordingDatabase : RoomDatabase() {
 
     abstract fun recordingDao(): RecordingDao
@@ -38,6 +39,8 @@ abstract class RecordingDatabase : RoomDatabase() {
     abstract fun catalogMetaDao(): CatalogMetaDao
 
     abstract fun driveCheckBackoffDao(): DriveCheckBackoffDao
+
+    abstract fun driveCatchUpDao(): DriveCatchUpDao
 
     abstract fun mergePartDao(): MergePartDao
 
@@ -54,7 +57,7 @@ abstract class RecordingDatabase : RoomDatabase() {
          * [ALL_MIGRATIONS]; RecordingDatabaseMigrationChainTest fails otherwise, because the
          * destructive fallback below would drop the merge manifests (C136).
          */
-        const val SCHEMA_VERSION = 8
+        const val SCHEMA_VERSION = 9
 
         /**
          * Adds the remembered length. Additive and nullable, so every existing row keeps its URIs,
@@ -175,7 +178,25 @@ abstract class RecordingDatabase : RoomDatabase() {
                 "CASE WHEN (SELECT COUNT(*) FROM recordings) > 0 THEN 'DONE' ELSE 'NONE' END, CAST(strftime('%s','now') AS INTEGER) * 1000",
         )
 
-        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+        /**
+         * G16-C (BabApps #446): who put each file in the folder (`origin`; every existing row is LEGACY, so files 2.5.1 already catalogued
+         * keep 2.5.1's behaviour, M9d), the first of the two Drive sightings (`driveSeenEqualAt`) and the Immediate-mode catch-up's
+         * back-off (`drive_catchup`). Additive; every row keeps everything. The SQL default matches the entity's `@ColumnInfo` (L7).
+         */
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_8_9_SQL.forEach(db::execSQL)
+            }
+        }
+
+        internal val MIGRATION_8_9_SQL: List<String> = listOf(
+            "ALTER TABLE recordings ADD COLUMN origin TEXT NOT NULL DEFAULT 'LEGACY'",
+            "ALTER TABLE recordings ADD COLUMN driveSeenEqualAt INTEGER",
+            "CREATE TABLE IF NOT EXISTS `drive_catchup` (`displayName` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `nextAt` INTEGER NOT NULL, " +
+                "`notifiedEpisode` INTEGER NOT NULL, PRIMARY KEY(`displayName`))",
+        )
+
+        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
 
         @Volatile
         private var INSTANCE: RecordingDatabase? = null

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -196,7 +197,7 @@ class CloudRunTest {
             .last().constraints.requiredNetworkType
 
     private suspend fun catalogued(name: String) {
-        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L)
+        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L, origin = RecordingOrigin.RECORDED)
     }
 
     private suspend fun transcript(name: String) =

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage.repair
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.storage.repair.RepairOutcome.Result
 import org.junit.Assert.assertEquals
@@ -22,7 +23,7 @@ class ReferenceConfigTest {
     @get:Rule val tmp = TemporaryFolder()
     private val local = "content://com.android.externalstorage.documents/document/"
     private fun row(name: String, at: Long, duration: Long? = 30L, uri: String? = local + name) =
-        RecordingEntry(name, localUri = uri, lastModified = at, durationSeconds = duration)
+        RecordingEntry(name, localUri = uri, lastModified = at, durationSeconds = duration, origin = RecordingOrigin.RECORDED)
     private val csd = byteArrayOf(0x11, 0x90.toByte())
 
     @Test

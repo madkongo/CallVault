@@ -68,4 +68,15 @@ data class RecordingEntry(
      * copy (G16 §4.4). Written only by the presence pass; read by G16-C (the catch-up and sweep skip, Settings "Upload again").
      */
     val driveGoneAt: Long? = null,
+    /**
+     * When a Drive listing first showed this name with a size equal to the device copy (G16 §4.3, M1a, the first of the two sightings).
+     * Set by a listing with an equal size while null; cleared by a listing that shows the name absent or with a different size. A
+     * Drive-only move needs it at least 24 h old AND a VERIFIED proof in the same run.
+     */
+    val driveSeenEqualAt: Long? = null,
+    /**
+     * Who put the file in the folder (G16 §4.2, H1). Deliberately no Kotlin default: every construction states it (OriginRequiredTest).
+     * The SQL default `'LEGACY'` exists only for the rows the v9 migration found.
+     */
+    @ColumnInfo(defaultValue = "'LEGACY'") val origin: RecordingOrigin,
 )

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording.aftercall
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.Manifest
@@ -184,7 +185,7 @@ class AfterCallDecisionTest {
 
     @Test
     fun `the real delete removes the catalog row and ends the wait`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
 
         AfterCallDecision.deleteNow(context, name, fromUnansweredCheck = false)
@@ -195,7 +196,7 @@ class AfterCallDecisionTest {
 
     @Test
     fun `a refused delete leaves the recording held for a retry`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L)
+        RecordingCatalog.recordLocal(context, name, uri, 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         AfterCallDecisions.hold(context, name, uri, "audio/ogg", isVoip = false)
         val realDeleter = AfterCallDecision.recordingDeleter
         val realExists = AfterCallDecision.fileStillExists

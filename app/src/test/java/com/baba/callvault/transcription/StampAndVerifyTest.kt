@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -85,7 +86,7 @@ class StampAndVerifyTest {
     }
 
     private suspend fun catalogued(name: String) =
-        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L)
+        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L, origin = RecordingOrigin.RECORDED)
 
     private suspend fun stored(name: String) = dao.observe(name).first()
 

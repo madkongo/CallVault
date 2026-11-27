@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
@@ -69,7 +70,7 @@ class SeedAfterFallbackWithRowTest {
         // The state a recreate leaves: no rows and no meta row.
         db.recordingDao().getAll().forEach { db.recordingDao().deleteByName(it.displayName) }
         db.catalogMetaDao().delete(CatalogSeed.KEY)
-        RecordingCatalog.recordLocal(context, "20260101_101010.000+0200_in_0501111111.ogg", "content://dev/x".toUri(), 100L, 5L)
+        RecordingCatalog.recordLocal(context, "20260101_101010.000+0200_in_0501111111.ogg", "content://dev/x".toUri(), 100L, 5L, origin = RecordingOrigin.RECORDED)
 
         RecordingsRepository.listRecordings(context)
 

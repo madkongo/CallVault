@@ -1,5 +1,6 @@
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -16,7 +17,7 @@ class StorageCapCandidateForTest {
     private val ours = "20260804_101010.123+0300_in_5551234.ogg"
 
     private fun entry(name: String = ours, local: String? = "content://d/x", size: Long? = 10L, drive: String? = null, driveSize: Long? = null) =
-        RecordingEntry(displayName = name, localUri = local, driveUri = drive, localSizeBytes = size, driveSizeBytes = driveSize, lastModified = 5L)
+        RecordingEntry(displayName = name, localUri = local, driveUri = drive, localSizeBytes = size, driveSizeBytes = driveSize, lastModified = 5L, origin = RecordingOrigin.RECORDED)
 
     private fun cand(e: RecordingEntry, fav: Boolean = false, target: StorageTarget = StorageTarget.LOCAL, merged: Set<String> = emptySet()) =
         StorageCapPolicy.candidateFor(e, fav, target, template, merged)

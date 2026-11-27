@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
@@ -69,7 +70,7 @@ class RecordingDeleterTest {
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         listOf(a, b).forEach { n ->
             TwoFoldersProvider.files += listOf("dev/$n", "drive/$n", "dev/${n.substringBeforeLast('.')}.json", "drive/${n.substringBeforeLast('.')}.json")
-            dao.upsert(RecordingEntry(n, localUri = uri("dev", n).toString(), driveUri = uri("drive", n).toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L))
+            dao.upsert(RecordingEntry(n, localUri = uri("dev", n).toString(), driveUri = uri("drive", n).toString(), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
             tdb.noteDao().upsertNote(RecordingNoteEntry(n, "note for $n", 1L))
             tdb.favouriteDao().add(n)
         }
@@ -141,7 +142,7 @@ class RecordingDeleterTest {
     @Test
     fun `five hundred names clean their sidecars with one pass over the batch`() = runBlocking {
         val items = (0 until 500).map { i -> "20240${(i % 9) + 1}01_1010${"%02d".format(i % 60)}.000+0200_in_050$i.ogg" }.distinct().map { n ->
-            dao.upsert(RecordingEntry(n, localUri = uri("dev", n).toString(), localSizeBytes = 100L, lastModified = 1_000L))
+            dao.upsert(RecordingEntry(n, localUri = uri("dev", n).toString(), localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
             TwoFoldersProvider.files += "dev/$n"
             item(n)
         }

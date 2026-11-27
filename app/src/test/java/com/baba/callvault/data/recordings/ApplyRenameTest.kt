@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import androidx.core.net.toUri
@@ -48,7 +49,7 @@ class ApplyRenameTest {
     )
 
     private suspend fun seed() {
-        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L)
+        RecordingCatalog.recordLocal(context, from, "content://dev/$from".toUri(), 900L, 5L, origin = RecordingOrigin.RECORDED)
         TranscriptDatabase.get(context).noteDao().upsertNote(RecordingNoteEntry(from, "keep me", 1L))
     }
 

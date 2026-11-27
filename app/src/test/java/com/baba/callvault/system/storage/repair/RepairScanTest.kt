@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage.repair
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.storage.repair.RepairScan.Check
 import org.junit.Assert.assertEquals
@@ -22,7 +23,7 @@ import org.junit.Test
 class RepairScanTest {
     private val local = "content://com.android.externalstorage.documents/tree/primary%3ACallVault/document/primary%3ACallVault%2F"
     private fun row(name: String, uri: String? = local + name, duration: Long? = null, drive: String? = null) =
-        RecordingEntry(name, localUri = uri, driveUri = drive, localSizeBytes = 100L, durationSeconds = duration)
+        RecordingEntry(name, localUri = uri, driveUri = drive, localSizeBytes = 100L, durationSeconds = duration, origin = RecordingOrigin.RECORDED)
 
     private fun scan(
         rows: List<RecordingEntry>, merged: Set<String> = emptySet(), superseded: Set<String> = emptySet(), queued: Set<String> = emptySet(),

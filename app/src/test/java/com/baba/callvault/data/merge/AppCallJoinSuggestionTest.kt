@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -95,7 +96,7 @@ class AppCallJoinSuggestionTest {
     }
 
     private suspend fun catalogue(name: String, seconds: Long) {
-        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 1_000L, 1L)
+        RecordingCatalog.recordLocal(context, name, "content://dev/$name".toUri(), 1_000L, 1L, origin = RecordingOrigin.RECORDED)
         RecordingCatalog.setDuration(context, name, seconds)
     }
 
@@ -167,7 +168,7 @@ class AppCallJoinSuggestionTest {
     fun `a part that is only in Drive is not offered`() = runBlocking {
         catalogue(partA, 600)
         catalogue(phone, 300)
-        RecordingCatalog.markDrive(context, partB, "content://drive/b".toUri(), 1_000L, deleteLocalAfter = false)
+        RecordingCatalog.markDrive(context, partB, "content://drive/b".toUri(), 1_000L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         RecordingCatalog.setDuration(context, partB, 600)
 
         assertEquals(0, AppCallJoinSuggestion.run(context))

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -85,7 +86,7 @@ class RequestSeqTest {
         context.getSharedPreferences("cv_transcribe_again", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    private suspend fun catalogued(name: String) = RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L)
+    private suspend fun catalogued(name: String) = RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L, origin = RecordingOrigin.RECORDED)
 
     /** The request the worker would build from the enqueued run's inputs (TranscriptionWorker's own reading). */
     private fun requestOf(input: Data) = RunRequest(

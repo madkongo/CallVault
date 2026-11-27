@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -74,7 +75,7 @@ class UnstarRiskMatchesSweepTest {
         prefs.setRetentionLocalDays(365)
         prefs.setStorageCapBytes(0L)
         listOf(old to 1_000L, recent to System.currentTimeMillis()).forEach { (n, modified) ->
-            dao.upsert(RecordingEntry(n, localUri = "$folder/document/$n", localSizeBytes = 500L, lastModified = modified))
+            dao.upsert(RecordingEntry(n, localUri = "$folder/document/$n", localSizeBytes = 500L, lastModified = modified, origin = RecordingOrigin.RECORDED))
             io.put(folder, n, "audio")
             com.baba.callvault.data.transcripts.FavouriteRepository.add(context, n)
             com.baba.callvault.data.userdata.UserSidecar(context).writeFor(n)

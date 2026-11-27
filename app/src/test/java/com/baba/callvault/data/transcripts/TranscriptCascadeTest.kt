@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.transcripts
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -66,7 +67,7 @@ class TranscriptCascadeTest {
         // BabApps #431: the clean-up protects starred calls before it gets here; this is the last line if one slips through.
         val starred = "retention-starred.ogg"
         val plain = "retention-plain.ogg"
-        listOf(starred, plain).forEach { RecordingCatalog.recordLocal(context, it, "content://local/$it".toUri(), 10L, 0L); seedTranscript(it) }
+        listOf(starred, plain).forEach { RecordingCatalog.recordLocal(context, it, "content://local/$it".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED); seedTranscript(it) }
         com.baba.callvault.data.transcripts.db.TranscriptDatabase.get(context).favouriteDao().add(starred)
 
         TranscriptCascade.deleteFor(context, listOf(starred, plain), CascadeReason.RETENTION_DELETE)
@@ -79,7 +80,7 @@ class TranscriptCascadeTest {
     fun a_user_delete_takes_a_starred_recordings_data() = runBlocking {
         // The user deleting it is the one thing that does.
         val starred = "user-starred.ogg"
-        RecordingCatalog.recordLocal(context, starred, "content://local/$starred".toUri(), 10L, 0L)
+        RecordingCatalog.recordLocal(context, starred, "content://local/$starred".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED)
         seedTranscript(starred)
         com.baba.callvault.data.transcripts.db.TranscriptDatabase.get(context).favouriteDao().add(starred)
 
@@ -93,7 +94,7 @@ class TranscriptCascadeTest {
     fun deleting_the_recording_being_transcribed_stops_the_run() = runBlocking {
         // Arrange
         val name = "in-flight.ogg"
-        RecordingCatalog.recordLocal(context, name, "content://local/9".toUri(), 10L, 0L)
+        RecordingCatalog.recordLocal(context, name, "content://local/9".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED)
         seedTranscript(name)
         TranscriptionInFlight.claim(name)
 
@@ -111,7 +112,7 @@ class TranscriptCascadeTest {
         // Arrange
         val running = "keep-running.ogg"
         val deleted = "unrelated.ogg"
-        RecordingCatalog.recordLocal(context, deleted, "content://local/10".toUri(), 10L, 0L)
+        RecordingCatalog.recordLocal(context, deleted, "content://local/10".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED)
         seedTranscript(deleted)
         TranscriptionInFlight.claim(running)
 
@@ -127,7 +128,7 @@ class TranscriptCascadeTest {
     fun deleting_a_recording_by_name_deletes_its_transcript() = runBlocking {
         // Arrange
         val name = "cascade-by-name.ogg"
-        RecordingCatalog.recordLocal(context, name, "content://local/1".toUri(), 10L, 0L)
+        RecordingCatalog.recordLocal(context, name, "content://local/1".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED)
         seedTranscript(name)
         assertNotNull("precondition: transcript was seeded", transcript(name))
 
@@ -144,7 +145,7 @@ class TranscriptCascadeTest {
         // recordings actually take.
         val name = "cascade-last-copy.ogg"
         val uri = "content://local/2".toUri()
-        RecordingCatalog.recordLocal(context, name, uri, 10L, 0L)
+        RecordingCatalog.recordLocal(context, name, uri, 10L, 0L, origin = RecordingOrigin.RECORDED)
         seedTranscript(name)
 
         // Act
@@ -160,8 +161,8 @@ class TranscriptCascadeTest {
         // so its transcript must survive.
         val name = "cascade-one-of-two.ogg"
         val localUri = "content://local/3".toUri()
-        RecordingCatalog.recordLocal(context, name, localUri, 10L, 0L)
-        RecordingCatalog.markDrive(context, name, "content://drive/3".toUri(), 10L, deleteLocalAfter = false)
+        RecordingCatalog.recordLocal(context, name, localUri, 10L, 0L, origin = RecordingOrigin.RECORDED)
+        RecordingCatalog.markDrive(context, name, "content://drive/3".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         seedTranscript(name)
 
         // Act
@@ -176,7 +177,7 @@ class TranscriptCascadeTest {
         // R48: the label row holds the contact name and date; it must not outlive the call.
         val name = "cascade-label.ogg"
         val other = "cascade-label-kept.ogg"
-        RecordingCatalog.recordLocal(context, name, "content://local/20".toUri(), 10L, 0L)
+        RecordingCatalog.recordLocal(context, name, "content://local/20".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED)
         seedTranscript(name)
         val labels = TranscriptDatabase.get(context).labelDao()
         labels.upsertAll(
@@ -198,7 +199,7 @@ class TranscriptCascadeTest {
     @Test
     fun deleting_a_recording_that_was_never_transcribed_is_harmless() = runBlocking {
         val name = "cascade-never-transcribed.ogg"
-        RecordingCatalog.recordLocal(context, name, "content://local/4".toUri(), 10L, 0L)
+        RecordingCatalog.recordLocal(context, name, "content://local/4".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED)
 
         // Act / Assert — must not throw.
         RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)

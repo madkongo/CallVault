@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -51,7 +52,7 @@ class TranscriptSidecarFolderListingTest {
     fun setUp() = runBlocking {
         TranscriptSidecar.files = files
         names.forEach {
-            RecordingCatalog.recordLocal(context, it, "content://local/$it".toUri(), 10L, 1L)
+            RecordingCatalog.recordLocal(context, it, "content://local/$it".toUri(), 10L, 1L, origin = RecordingOrigin.RECORDED)
             RecordingExtrasRepository.saveNote(context, it, "note for $it")
         }
         AppPreferences(context).setRecordingFolderUri(folderUri)

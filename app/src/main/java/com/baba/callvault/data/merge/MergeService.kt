@@ -229,7 +229,7 @@ object MergeService {
         //    the metadata is copied from the parts, so it has to be read while they exist.
         RecordingCatalog.recordLocal(
             context, mergedName, published, size,
-            entries.first().lastModified.takeIf { it > 0 } ?: System.currentTimeMillis()
+            entries.first().lastModified.takeIf { it > 0 } ?: System.currentTimeMillis(), com.baba.callvault.data.recordings.db.RecordingOrigin.MERGED,
         )
         RecordingCatalog.setDuration(context, mergedName, boundaries.sumOf { it.durationUs } / 1_000_000L)
         val stamped = manifest.map { it.copy(mergedName = mergedName) }
@@ -481,7 +481,7 @@ object MergeService {
             before += part.partName to previous
             val uri = published[i]
             val failure = RecordingCatalog.recordLocalReporting(
-                context, part.partName, uri, SafHelper.fileSize(context, uri), part.originalLastModified
+                context, part.partName, uri, SafHelper.fileSize(context, uri), part.originalLastModified, com.baba.callvault.data.recordings.db.RecordingOrigin.MERGED,
             )
             if (failure != null) {
                 return RowFailure(part.partName, failure.message ?: failure.javaClass.simpleName, undoRows(context, before))

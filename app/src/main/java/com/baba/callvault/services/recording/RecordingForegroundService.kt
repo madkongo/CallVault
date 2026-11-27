@@ -1905,7 +1905,7 @@ class RecordingForegroundService : Service() {
             try {
                 CallEndLog.record(applicationContext, CallEndLog.catalogStart(name, sizeBytes))
                 val catalogStartedAt = android.os.SystemClock.elapsedRealtime()
-                val catalogFailure = RecordingCatalog.recordLocalReporting(applicationContext, name, uri, sizeBytes, lastModified)
+                val catalogFailure = RecordingCatalog.recordLocalReporting(applicationContext, name, uri, sizeBytes, lastModified, com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED)
                 CallEndLog.record(
                     applicationContext,
                     CallEndLog.catalogEnd(name, sizeBytes, android.os.SystemClock.elapsedRealtime() - catalogStartedAt, catalogFailure)

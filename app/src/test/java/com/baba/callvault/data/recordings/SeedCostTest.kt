@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -116,7 +117,7 @@ class SeedCostTest {
 
     @Test
     fun `only newly inserted names are queued, and a resume over a seeded catalog lists nothing for the sidecar check`() = runBlocking {
-        dao.upsert(RecordingEntry(name(1), localUri = "content://kept/1", lastModified = 1L))
+        dao.upsert(RecordingEntry(name(1), localUri = "content://kept/1", lastModified = 1L, origin = RecordingOrigin.RECORDED))
         val tdb = TranscriptDatabase.get(context)
         tdb.userSyncDao().clearReconcile(listOf(name(1)))
         db.catalogMetaDao().put(CatalogMetaEntry(CatalogSeed.KEY, "STARTED", 1L))
@@ -169,7 +170,7 @@ class SeedCostTest {
 
     @Test
     fun `ten runs with no validated network count no tries, and the seed finishes when the network returns`() = runBlocking {
-        val offline = SeedPlan(listOf(RecordingEntry(name(1), localUri = "$device/document/${name(1)}", lastModified = 1L)), listOf(SeedPlan.DRIVE_OFFLINE))
+        val offline = SeedPlan(listOf(RecordingEntry(name(1), localUri = "$device/document/${name(1)}", lastModified = 1L, origin = RecordingOrigin.RECORDED)), listOf(SeedPlan.DRIVE_OFFLINE))
         repeat(10) { i ->
             val out = CatalogSeedRun(context, plan = { offline }, inCall = { false }, openCopier = copier, check = {}).run(attempt = i)
             assertEquals("run $i waits for the network", CatalogSeedRun.Outcome.RETRY, out)

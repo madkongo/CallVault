@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.userdata
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -73,7 +74,7 @@ class ResumableReconcileTest {
         AppPreferences(context).setDriveFolderUri(null)
     }
 
-    private fun entry(n: String) = RecordingEntry(n, localUri = "$device/document/$n", localSizeBytes = 100L, lastModified = 1_000L)
+    private fun entry(n: String) = RecordingEntry(n, localUri = "$device/document/$n", localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED)
 
     @Test
     fun `a reinstall with 600 sidecars and 40 starred restores all 40, however many reads one pass may make`() = runBlocking {
@@ -103,7 +104,7 @@ class ResumableReconcileTest {
         val n = name(1)
         io.put(device, n, "audio")
         io.put(device, json(n), UserBlockFormat.write(null, UserBlock(null, true, emptyList(), 4, 0L)))
-        RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 100L, 1_000L)
+        RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
 
         TagRepository.add(context, n, "work")
         UserSidecar(context).writeFor(n)
@@ -119,8 +120,8 @@ class ResumableReconcileTest {
         AppPreferences(context).setDriveFolderUri(Uri.parse(drive))
         val n = name(2)
         io.put(device, n, "audio"); io.put(drive, n, "audio")
-        RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 100L, 1_000L)
-        RecordingCatalog.markDrive(context, n, Uri.parse("$drive/document/$n"), 100L, deleteLocalAfter = false)
+        RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
+        RecordingCatalog.markDrive(context, n, Uri.parse("$drive/document/$n"), 100L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         TagRepository.add(context, n, "a")
         UserSidecar(context).writeFor(n) // this phone's last write: not starred, tag a
         // the other phone stars it on the shared folder, at a higher revision
@@ -140,7 +141,7 @@ class ResumableReconcileTest {
     fun `only our own unstar clears a star - the in-app unstar still does`() = runBlocking {
         val n = name(3)
         io.put(device, n, "audio")
-        RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 100L, 1_000L)
+        RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
         FavouriteRepository.add(context, n)
         UserSidecar(context).writeFor(n)
 
@@ -154,7 +155,7 @@ class ResumableReconcileTest {
     fun `a user-only file another phone wrote is not deleted by an empty block of ours`() = runBlocking {
         val n = name(4)
         io.put(device, n, "audio")
-        RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 100L, 1_000L)
+        RecordingCatalog.recordLocal(context, n, Uri.parse("$device/document/$n"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
         // the other phone's file: not starred, one tag of its own, a revision this phone never wrote
         io.put(device, json(n), UserBlockFormat.write(null, UserBlock(null, false, listOf("theirs"), 77, 5L)))
         tdb.userSyncDao().ensure(n, 0L); tdb.userSyncDao().bump(n, 1L) // ours is dirty with nothing in it

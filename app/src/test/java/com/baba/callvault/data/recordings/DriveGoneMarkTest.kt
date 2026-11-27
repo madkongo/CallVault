@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.core.net.toUri
@@ -62,8 +63,8 @@ class DriveGoneMarkTest {
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         DrivePresenceStamps.clearForTest(context)
         AppPreferences(context).setDriveFolderUri("content://drive.test/tree/root".toUri())
-        dao.upsert(RecordingEntry(call, localUri = "content://dev/$call", driveUri = driveUri, localSizeBytes = 9L, driveSizeBytes = 9L, lastModified = 5L))
-        dao.upsert(RecordingEntry(listedOther, driveUri = "content://drive.test/tree/root/document/$listedOther", lastModified = 5L))
+        dao.upsert(RecordingEntry(call, localUri = "content://dev/$call", driveUri = driveUri, localSizeBytes = 9L, driveSizeBytes = 9L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
+        dao.upsert(RecordingEntry(listedOther, driveUri = "content://drive.test/tree/root/document/$listedOther", lastModified = 5L, origin = RecordingOrigin.RECORDED))
         copier.answers[driveUri] = Answer.Of(Presence.GONE)
     }
 

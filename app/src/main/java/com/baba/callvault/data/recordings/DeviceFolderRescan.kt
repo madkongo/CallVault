@@ -147,7 +147,7 @@ object DeviceFolderRescan {
             }
             val newNames = plan.add.filter { it.name !in renamedTo && it.name !in heldBackTo }
             newNames.forEach {
-                RecordingCatalog.recordLocal(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified)
+                RecordingCatalog.recordLocal(context, it.name, it.uri.toUri(), it.sizeBytes, it.lastModified, com.baba.callvault.data.recordings.db.RecordingOrigin.FOUND)
             }
             // A file met under a new name brings its star and tags with it, from the user block beside it, whether it was renamed
             // outside the app (matched by content key) or copied in from another phone (N2-004, #247; BabApps #431).

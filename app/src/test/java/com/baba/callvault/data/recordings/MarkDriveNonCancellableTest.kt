@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -48,11 +49,11 @@ class MarkDriveNonCancellableTest {
 
     @Test
     fun `a job that is being stopped still records the Drive copy`() = runBlocking {
-        RecordingCatalog.recordLocal(context, name, "content://local/1".toUri(), 10L, 0L)
+        RecordingCatalog.recordLocal(context, name, "content://local/1".toUri(), 10L, 0L, origin = RecordingOrigin.RECORDED)
 
         launch {
             cancel() // the worker is stopped just as the copy finished
-            RecordingCatalog.markDrive(context, name, "content://drive/1".toUri(), 10L, deleteLocalAfter = false)
+            RecordingCatalog.markDrive(context, name, "content://drive/1".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         }.join()
 
         val row = RecordingDatabase.get(context).recordingDao().findByName(name)

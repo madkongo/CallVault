@@ -13,6 +13,9 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.data.recordings.db.RecordingOrigin
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.userdata.UserDataReconciler
 import com.baba.callvault.data.transcripts.TranscriptCascade
@@ -45,9 +48,12 @@ object RecordingCatalog {
     /**
      * Records (or refreshes) the device-folder copy of a finished recording, preserving any Drive copy
      * already stamped on the same-named row. Called at record-finish for every storage target.
+     *
+     * [origin] says who put the file there (G16 §4.2); a writer passes its own origin and [localUri] is the URI its publish returned,
+     * which is the proof [RecordingOrigin.merge] needs to replace a FOUND, DRIVE_SEEN, UNKNOWN or LEGACY row.
      */
-    suspend fun recordLocal(context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long) {
-        recordLocalReporting(context, displayName, localUri, sizeBytes, lastModified)
+    suspend fun recordLocal(context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long, origin: RecordingOrigin) {
+        recordLocalReporting(context, displayName, localUri, sizeBytes, lastModified, origin)
     }
 
     /**
@@ -55,21 +61,29 @@ object RecordingCatalog {
      * [recordLocal] swallows. For the end-of-call log, which has to say whether the write really happened.
      */
     suspend fun recordLocalReporting(
-        context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long
+        context: Context, displayName: String, localUri: Uri, sizeBytes: Long, lastModified: Long, origin: RecordingOrigin,
     ): Throwable? {
         return runCatching {
-            val dao = dao(context)
-            val existing = dao.findByName(displayName)
-            val merged = (existing ?: RecordingEntry(displayName)).copy(
-                localUri = localUri.toString(),
-                localSizeBytes = sizeBytes.takeIf { it > 0L },
-                lastModified = lastModified.takeIf { it > 0L } ?: existing?.lastModified ?: 0L,
-                // The fingerprint describes one file: kept only while it is still that file.
-                fingerprint = existing?.fingerprint?.takeIf {
-                    existing.localUri == localUri.toString() && existing.localSizeBytes == sizeBytes.takeIf { s -> s > 0L }
-                },
-            )
-            dao.upsert(merged)
+            val db = RecordingDatabase.get(context)
+            val conflict = db.withTransaction {
+                val dao = db.recordingDao()
+                // The origin first, against the row's OLD device copy: the proof is "that copy is unknown or is the URI we published".
+                val provenUri = localUri.toString().takeIf { origin.isOwnWriter || origin == RecordingOrigin.IMPORTED }
+                val outcome = dao.mergeOrigin(displayName, origin, provenUri)
+                val existing = dao.findByName(displayName)
+                val merged = (existing ?: RecordingEntry(displayName, origin = origin)).copy(
+                    localUri = localUri.toString(),
+                    localSizeBytes = sizeBytes.takeIf { it > 0L },
+                    lastModified = lastModified.takeIf { it > 0L } ?: existing?.lastModified ?: 0L,
+                    // The fingerprint describes one file: kept only while it is still that file.
+                    fingerprint = existing?.fingerprint?.takeIf {
+                        existing.localUri == localUri.toString() && existing.localSizeBytes == sizeBytes.takeIf { s -> s > 0L }
+                    },
+                )
+                dao.upsert(merged)
+                outcome == RecordingOrigin.MergeOutcome.CONFLICT
+            }
+            if (conflict) UsbDebuggingEvents.record(context, "catalog: origin conflict ${CallEndLog.safeName(displayName)}")
             // An app call: the two halves of one cut by a phone call are joined later, off this path (audit #7).
             com.baba.callvault.data.merge.AppCallJoinSuggestion.scheduleIfAppCall(context, displayName)
             FingerprintBackfill.schedule(context)
@@ -164,6 +178,9 @@ object RecordingCatalog {
      * refuses to age out (it will not delete a recording whose age it cannot establish), so a Drive-only
      * row created without it would never expire. The sync path leaves it at 0 as before: it always stamps
      * Drive onto a row [recordLocal] has already dated.
+     *
+     * [origin] is written only when this inserts a row (every caller passes [RecordingOrigin.DRIVE_SEEN]: a file first met in Drive
+     * carries no proof that CallVault wrote it, G16 §4.2); an existing row's origin is never changed here.
      */
     suspend fun markDrive(
         context: Context,
@@ -171,6 +188,7 @@ object RecordingCatalog {
         driveUri: Uri,
         driveSizeBytes: Long?,
         deleteLocalAfter: Boolean,
+        origin: RecordingOrigin,
         lastModified: Long = 0L,
     ) = withContext(NonCancellable) {
         // Not cancellable: by the time this runs the file IS in Drive. A worker stopped at this moment
@@ -211,6 +229,7 @@ object RecordingCatalog {
                         driveUri = driveUri.toString(),
                         driveSizeBytes = size,
                         lastModified = lastModified.takeIf { it > 0L } ?: 0L,
+                        origin = origin,
                     )
                 )
             } else {

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.DeviceFolderRescan.Listed
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -24,7 +25,7 @@ class DeviceFolderRescanRenameTest {
     private val print = FileFingerprint(900L, 1L, "h1")
 
     private fun entry(name: String, size: Long?, fingerprint: FileFingerprint? = print) =
-        RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = size, lastModified = 1L, fingerprint = fingerprint?.encode())
+        RecordingEntry(name, localUri = "content://dev/$name", localSizeBytes = size, lastModified = 1L, fingerprint = fingerprint?.encode(), origin = RecordingOrigin.RECORDED)
     private fun listed(name: String, size: Long, mtime: Long = 1L) = Listed(name, "content://dev/$name", size, mtime)
 
     private fun plan(audio: List<Listed>, names: Set<String>?, catalog: List<RecordingEntry>, prints: Map<String, FileFingerprint> = emptyMap()) =

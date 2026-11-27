@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage.repair
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -109,7 +110,7 @@ class OriginalRepairWiringTest {
         clearAll()
         TwoFoldersProvider.files += listOf("dev/$original", "drive/$original")
         io.put(dev, original, "audio"); io.put(drive, original, "audio")
-        rdb.recordingDao().upsert(RecordingEntry(original, localUri = uri("dev", original), driveUri = uri("drive", original), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L))
+        rdb.recordingDao().upsert(RecordingEntry(original, localUri = uri("dev", original), driveUri = uri("drive", original), localSizeBytes = 100L, driveSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED))
         tdb.transcriptDao().upsertTranscript(TranscriptEntry(original, TranscriptState.DONE, modelId = "m"))
         tdb.noteDao().upsertNote(RecordingNoteEntry(original, "ring back Friday", 1L))
         tdb.favouriteDao().add(original)
@@ -233,7 +234,7 @@ class OriginalRepairWiringTest {
         repairNow()
         // A new phone: no database travelled, only the folders.
         clearAll()
-        listOf(original, repaired).forEach { rdb.recordingDao().upsert(RecordingEntry(it, localUri = uri("dev", it), localSizeBytes = 100L, lastModified = 1_000L)) }
+        listOf(original, repaired).forEach { rdb.recordingDao().upsert(RecordingEntry(it, localUri = uri("dev", it), localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED)) }
         UserDataReconciler.reconcile(context, listOf(original, repaired), io)
         assertNotNull("the superseded row is recreated from superseded_by", rdb.repairDao().findSuperseded(original))
         assertEquals(repaired, rdb.repairDao().findSuperseded(original)!!.repairedName)

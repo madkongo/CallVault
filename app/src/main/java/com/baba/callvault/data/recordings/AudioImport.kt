@@ -210,6 +210,7 @@ object AudioImport {
             // The IMPORT time, never the source's. See this object's KDoc, and the note in
             // RetentionSweepWorker that asked for it.
             lastModified = importedAtMillis,
+            origin = com.baba.callvault.data.recordings.db.RecordingOrigin.IMPORTED,
         )
         // Read once and remembered, exactly as a recording's is, so the list never has to open the
         // file for it — the cost that made the library slower the more of it there was.

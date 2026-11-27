@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.DeviceFolderRescan.Listed
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -23,7 +24,7 @@ class DeviceFolderRescanTest {
     private val import = "20261106_101010.123+0200_import_voice-note.ogg"
 
     private fun listed(name: String) = Listed(name, "content://dev/$name", 100L, 1L)
-    private fun local(name: String, at: Long = 0L) = RecordingEntry(name, localUri = "content://dev/$name", lastModified = at)
+    private fun local(name: String, at: Long = 0L) = RecordingEntry(name, localUri = "content://dev/$name", lastModified = at, origin = RecordingOrigin.RECORDED)
     private val now = 10_000_000L
     private val anywhere: (String) -> Boolean = { true }
 
@@ -46,7 +47,7 @@ class DeviceFolderRescanTest {
 
     @Test
     fun `a Drive-only row gets its device copy when the file is in the folder`() {
-        val driveOnly = RecordingEntry(call, driveUri = "content://drive/x")
+        val driveOnly = RecordingEntry(call, driveUri = "content://drive/x", origin = RecordingOrigin.RECORDED)
         val plan = plan(StorageTarget.BOTH, listOf(listed(call)), setOf(call), listOf(driveOnly))
         assertEquals(listOf(call), plan.add.map { it.name })
     }
@@ -73,7 +74,7 @@ class DeviceFolderRescanTest {
 
     @Test
     fun `a Drive-only row is never a device candidate`() {
-        val driveOnly = RecordingEntry(other, driveUri = "content://drive/x")
+        val driveOnly = RecordingEntry(other, driveUri = "content://drive/x", origin = RecordingOrigin.RECORDED)
         val plan = plan(StorageTarget.BOTH, emptyList(), emptySet(), listOf(driveOnly))
         assertTrue(plan.forgetCandidates.isEmpty())
     }

@@ -151,7 +151,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val deletedLocally = CloudCopyPolicy.stampAndDelete(
             isSidecar = isSidecar,
             mayDelete = localDocument != null,
-            stamp = { clearLocal -> RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal) },
+            stamp = { clearLocal -> RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN) },
             delete = { SafHelper.deleteDocument(localDocument!!, "the device copy of '$name'") },
         )
         if (deleteLocal) {

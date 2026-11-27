@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -116,7 +117,7 @@ class StampCheckTest {
 
     @Test
     fun `a SUMMARY stamp does not block the transcript`() = runBlocking {
-        RecordingCatalog.recordLocal(context, "A.ogg", "content://local/A.ogg".toUri(), 10L, 100L)
+        RecordingCatalog.recordLocal(context, "A.ogg", "content://local/A.ogg".toUri(), 10L, 100L, origin = RecordingOrigin.RECORDED)
         marks.stamp("A.ogg", TextKind.SUMMARY, 1L)
 
         TranscriptionRunner(context, audioDurationMs = { 60_000L }, onFinished = { _, _ -> }) { _, _, _, _, _, _, _ ->

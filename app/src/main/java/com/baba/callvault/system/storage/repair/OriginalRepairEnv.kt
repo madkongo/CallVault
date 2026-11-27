@@ -75,7 +75,7 @@ internal open class OriginalRepairEnv(private val context: Context, private val 
         RepairFolder.publish(context, AppPreferences(context).getRecordingFolderUri(), raw, out, name, mime, repairId, budgetMs, shouldStop)
 
     override suspend fun recordCatalog(name: String, uri: String, size: Long, lastModified: Long): Boolean =
-        RecordingCatalog.recordLocalReporting(context, name, Uri.parse(uri), size, lastModified) == null
+        RecordingCatalog.recordLocalReporting(context, name, Uri.parse(uri), size, lastModified, com.baba.callvault.data.recordings.db.RecordingOrigin.REPAIRED) == null
 
     override suspend fun dataRows(name: String): Int? = RepairOriginals.dataRows(context, name)
     override suspend fun rename(from: String, to: String): Boolean = TranscriptRekey.rename(context, from, to)

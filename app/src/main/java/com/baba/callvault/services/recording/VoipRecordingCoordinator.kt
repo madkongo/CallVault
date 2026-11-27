@@ -1722,7 +1722,7 @@ object VoipRecordingCoordinator {
                         CallEndLog.record(context, CallEndLog.catalogStart(name, size))
                         val catalogStartedAt = android.os.SystemClock.elapsedRealtime()
                         val catalogFailure =
-                            RecordingCatalog.recordLocalReporting(context, name, safUri, size, System.currentTimeMillis())
+                            RecordingCatalog.recordLocalReporting(context, name, safUri, size, System.currentTimeMillis(), com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED)
                         CallEndLog.record(
                             context,
                             CallEndLog.catalogEnd(name, size, android.os.SystemClock.elapsedRealtime() - catalogStartedAt, catalogFailure)

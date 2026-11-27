@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -68,8 +69,8 @@ class DriveRepairParksTest {
         AppPreferences(context).setRecordingFolderUri(null)
         DrivePresenceStamps.clearForTest(context)
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
-        dao.upsert(RecordingEntry(driveOnly, driveUri = driveUri(driveOnly), driveSizeBytes = 900L, lastModified = 5L))
-        dao.upsert(RecordingEntry(stillThere, driveUri = driveUri(stillThere), driveSizeBytes = 900L, lastModified = 5L))
+        dao.upsert(RecordingEntry(driveOnly, driveUri = driveUri(driveOnly), driveSizeBytes = 900L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
+        dao.upsert(RecordingEntry(stillThere, driveUri = driveUri(stillThere), driveSizeBytes = 900L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
         tdb.noteDao().upsertNote(RecordingNoteEntry(driveOnly, "ring back Friday", 1L))
         tdb.favouriteDao().add(driveOnly)
         copier.listing = listOf(stillThere)
@@ -126,7 +127,7 @@ class DriveRepairParksTest {
 
     @Test
     fun `a call that still has its device copy keeps its Drive reference on one listed GONE, and loses only the reference on a blind one`() = runBlocking {
-        dao.upsert(RecordingEntry(driveOnly, localUri = "content://dev/$driveOnly", driveUri = driveUri(driveOnly), localSizeBytes = 900L, driveSizeBytes = 900L, lastModified = 5L))
+        dao.upsert(RecordingEntry(driveOnly, localUri = "content://dev/$driveOnly", driveUri = driveUri(driveOnly), localSizeBytes = 900L, driveSizeBytes = 900L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
 
         pass().run()
         assertEquals("one listed reading proves nothing (r3 N1)", driveUri(driveOnly), dao.findByName(driveOnly)!!.driveUri)

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -72,11 +73,12 @@ class RetentionKeepsUnsyncedTest {
         prefs.setDriveFolderUri(null)
         prefs.setStorageTarget(StorageTarget.BOTH)
         prefs.setRetentionDriveDays(0)
-        dao.upsert(RecordingEntry(unsynced, localUri = local(unsynced), localSizeBytes = 500L, lastModified = old))
+        dao.upsert(RecordingEntry(unsynced, localUri = local(unsynced), localSizeBytes = 500L, lastModified = old, origin = RecordingOrigin.RECORDED))
         dao.upsert(
             RecordingEntry(
                 synced, localUri = local(synced), driveUri = "content://drive/$synced",
                 localSizeBytes = 500L, driveSizeBytes = 500L, lastModified = old + 1,
+                origin = RecordingOrigin.RECORDED,
             )
         )
         // A Drive copy that stopped short: not proof that the call reached Drive.
@@ -84,6 +86,7 @@ class RetentionKeepsUnsyncedTest {
             RecordingEntry(
                 halfSynced, localUri = local(halfSynced), driveUri = "content://drive/$halfSynced",
                 localSizeBytes = 500L, driveSizeBytes = 120L, lastModified = old + 2,
+                origin = RecordingOrigin.RECORDED,
             )
         )
         mockkObject(RecordingsRepository)

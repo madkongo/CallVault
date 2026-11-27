@@ -8,6 +8,7 @@
 
 package com.baba.callvault.testing
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Constraints
@@ -89,7 +90,7 @@ class IsolationRulesTest {
     @Test
     fun `catalog rows and the seed flag left by a test are gone for the next one`() = runBlocking {
         val leaked = RecordingDatabase.get(context)
-        leaked.recordingDao().upsert(RecordingEntry("20260101_100000.000+0200_in_5550000.ogg", localUri = "content://x/1"))
+        leaked.recordingDao().upsert(RecordingEntry("20260101_100000.000+0200_in_5550000.ogg", localUri = "content://x/1", origin = RecordingOrigin.RECORDED))
         RecordingsRepository.durationProbe = { _, _ -> 1L }
 
         IsolatedDbRule.reset()
@@ -115,7 +116,7 @@ class IsolationRulesTest {
     @Test
     fun `an instance a test already holds is emptied, not closed, before the test`() = runBlocking {
         val held = RecordingDatabase.get(context)
-        held.recordingDao().upsert(RecordingEntry("20260101_100000.000+0200_in_5550001.ogg", localUri = "content://x/2"))
+        held.recordingDao().upsert(RecordingEntry("20260101_100000.000+0200_in_5550001.ogg", localUri = "content://x/2", origin = RecordingOrigin.RECORDED))
 
         val insideTheRule = object : Statement() {
             override fun evaluate() {

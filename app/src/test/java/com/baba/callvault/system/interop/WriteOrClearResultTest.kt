@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -54,7 +55,7 @@ class WriteOrClearResultTest {
         TranscriptSidecar.files = files
         AppPreferences(context).setRecordingFolderUri(folder)
         AppPreferences(context).setStorageTarget(StorageTarget.LOCAL)
-        RecordingCatalog.recordLocal(context, name, Uri.parse("content://local/$name"), 10L, 1L)
+        RecordingCatalog.recordLocal(context, name, Uri.parse("content://local/$name"), 10L, 1L, origin = RecordingOrigin.RECORDED)
         // A sidecar may exist (written while the setting was on): the setting-off rows then do their I/O (r2 marks).
         context.getSharedPreferences("sidecar_marks", Context.MODE_PRIVATE).edit().clear().commit()
         SidecarMarks.settle(context) // settled: a mark cleared later reads NONE, not UNKNOWN

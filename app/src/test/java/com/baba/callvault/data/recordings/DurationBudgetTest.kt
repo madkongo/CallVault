@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
@@ -71,6 +72,7 @@ class DurationBudgetTest {
 
     private fun row(i: Int, tag: String) = RecordingEntry(
         "20260101_10%04d.000+0200_voip-WhatsApp_$tag.ogg".format(i), localUri = "content://dev/$tag/$i", localSizeBytes = 100L + i, lastModified = 5L,
+        origin = RecordingOrigin.RECORDED,
     )
 
     @Before

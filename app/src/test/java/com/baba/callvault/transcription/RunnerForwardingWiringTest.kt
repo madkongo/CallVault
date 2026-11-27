@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
@@ -45,7 +46,7 @@ class RunnerForwardingWiringTest {
     @Before
     fun setUp() = runBlocking {
         QueueTestKit.reset(context, rows = listOf(OLD, NEW), catalogued = listOf(OLD, NEW))
-        RecordingCatalog.recordLocal(context, NEW, "content://local/$NEW".toUri(), 10L, 100L)
+        RecordingCatalog.recordLocal(context, NEW, "content://local/$NEW".toUri(), 10L, 100L, origin = RecordingOrigin.RECORDED)
     }
 
     @After

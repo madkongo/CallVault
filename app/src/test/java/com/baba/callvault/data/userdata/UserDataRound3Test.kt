@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.userdata
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -76,8 +77,8 @@ class UserDataRound3Test {
     private fun bothModeCall(x: String) = runBlocking {
         AppPreferences(context).setDriveFolderUri(Uri.parse(drive))
         io.put(device, x, "audio"); io.put(drive, x, "audio")
-        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L)
-        RecordingCatalog.markDrive(context, x, Uri.parse("$drive/document/$x"), 100L, deleteLocalAfter = false)
+        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
+        RecordingCatalog.markDrive(context, x, Uri.parse("$drive/document/$x"), 100L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
     }
 
     // ---- N1 / N4: cleared only after every folder was listed AND read
@@ -87,7 +88,7 @@ class UserDataRound3Test {
         AppPreferences(context).setDriveFolderUri(Uri.parse(drive))
         io.put(drive, x, "audio")
         io.put(drive, json(x), UserBlockFormat.write(null, UserBlock(null, true, emptyList(), 4, 0L)))
-        RecordingCatalog.markDrive(context, x, Uri.parse("$drive/document/$x"), 100L, deleteLocalAfter = false)
+        RecordingCatalog.markDrive(context, x, Uri.parse("$drive/document/$x"), 100L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         io.failFolders += drive
 
         UserDataReconciler.reconcile(context, listOf(x), io)
@@ -172,7 +173,7 @@ class UserDataRound3Test {
     fun `another phone's star with the same revision number is adopted, not erased`() = runBlocking {
         val x = n(6)
         io.put(device, x, "audio")
-        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L)
+        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
         TagRepository.add(context, x, "a")
         UserSidecar(context).writeFor(x)
         val ours = (UserBlockFormat.read(io.text(device, json(x))) as UserRead.Present).block
@@ -190,7 +191,7 @@ class UserDataRound3Test {
     fun `a second write of the same call in one run never makes a copy named (1)`() = runBlocking {
         val x = n(7)
         io.put(device, x, "audio")
-        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L)
+        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
         FavouriteRepository.add(context, x)
         val session = UserSidecar.Session()
         val writer = UserSidecar(context)
@@ -208,7 +209,7 @@ class UserDataRound3Test {
     fun `a star on our own block is restored when the database lost it without an unstar`() = runBlocking {
         val x = n(8)
         io.put(device, x, "audio")
-        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L)
+        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
         FavouriteRepository.add(context, x)
         UserSidecar(context).writeFor(x)
         tdb.favouriteDao().deleteFor(x) // lost by something that is not the user's unstar: no intent in the ledger
@@ -224,7 +225,7 @@ class UserDataRound3Test {
     fun `reconciling a call whose own block is starred keeps the star the database lost`() = runBlocking {
         val x = n(9)
         io.put(device, x, "audio")
-        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L)
+        RecordingCatalog.recordLocal(context, x, Uri.parse("$device/document/$x"), 100L, 1_000L, origin = RecordingOrigin.RECORDED)
         FavouriteRepository.add(context, x)
         TagRepository.add(context, x, "t")
         UserSidecar(context).writeFor(x)

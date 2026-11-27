@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.interop
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -67,7 +68,7 @@ class SidecarMarksTest {
         SidecarMarks.scheduleCheck = { checks++ }
         context.getSharedPreferences("sidecar_marks", Context.MODE_PRIVATE).edit().clear().commit()
         AppPreferences(context).apply { setRecordingFolderUri(folder); setStorageTarget(StorageTarget.LOCAL); setDriveFolderUri(null) }
-        RecordingCatalog.recordLocal(context, name, Uri.parse("content://local/$name"), 10L, 1L)
+        RecordingCatalog.recordLocal(context, name, Uri.parse("content://local/$name"), 10L, 1L, origin = RecordingOrigin.RECORDED)
         RecordingExtrasRepository.saveNote(context, name, "a note")
         files.listings = 0
         checks = 0

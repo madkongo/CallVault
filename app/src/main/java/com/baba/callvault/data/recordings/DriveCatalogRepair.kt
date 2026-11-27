@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.transcripts.TranscriptRekey
@@ -71,6 +72,7 @@ object DriveCatalogRepair {
                             driveUri = match.uri,
                             driveSizeBytes = match.sizeBytes.takeIf { it > 0L },
                             deleteLocalAfter = false,
+                            origin = RecordingOrigin.DRIVE_SEEN,
                             lastModified = row.lastModified,
                         )
                         repointed++

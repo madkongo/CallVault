@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -115,8 +116,8 @@ class TranscriptionQueueTest {
         // would then mark it FAILED, hiding it from a later run made after it syncs back down.
         val name = "drive-only.ogg"
         val local = "content://local/only".toUri()
-        RecordingCatalog.recordLocal(context, name, local, 10L, 100L)
-        RecordingCatalog.markDrive(context, name, "content://drive/only".toUri(), 10L, deleteLocalAfter = false)
+        RecordingCatalog.recordLocal(context, name, local, 10L, 100L, origin = RecordingOrigin.RECORDED)
+        RecordingCatalog.markDrive(context, name, "content://drive/only".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
         RecordingCatalog.removeCopyByUri(context, local, CascadeReason.USER_DELETE)
 
         assertFalse(TranscriptionQueue.pending(context).contains(name))
@@ -223,7 +224,7 @@ class TranscriptionQueueTest {
     }
 
     private suspend fun catalogued(name: String, lastModified: Long) {
-        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, lastModified)
+        RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, lastModified, origin = RecordingOrigin.RECORDED)
     }
 
     private suspend fun state(name: String, state: TranscriptState) {

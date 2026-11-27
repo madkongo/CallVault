@@ -113,9 +113,9 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(repairDir(), RepairDebugFaults.Fault.REPAIR_CRASH_AFTER_PUBLISH)) android.os.Process.killProcess(android.os.Process.myPid())
             val note = StagingNote.fileFor(raw).takeIf { it.exists() }?.let { com.baba.callvault.utils.runCatchingSuspend { StagingNote.decode(it.readText()) }.getOrNull() }
             val bytes = DocumentFile.fromSingleUri(context, uri.toUri())?.length() ?: 0L
-            // G02-E §5c step 3 writes its own library entry (G16 L1; the REPAIRED origin with its publish URI lands with G16-C), so the
+            // G02-E §5c step 3 writes its own library entry (G16 L1): REPAIRED, with its publish URI as the proof (G16 §4.2), so the
             // after-save step is told it is catalogued: no second upsert.
-            RecordingCatalog.recordLocal(context, name, uri.toUri(), bytes, note?.startedAtMillis ?: raw.lastModified())
+            RecordingCatalog.recordLocal(context, name, uri.toUri(), bytes, note?.startedAtMillis ?: raw.lastModified(), com.baba.callvault.data.recordings.db.RecordingOrigin.REPAIRED)
             CutOffRescueWorker.afterPublished(
                 context, name, uri.toUri(), mime, bytes, note?.startedAtMillis, raw.lastModified(),
                 ranOnSeconds = note?.ranOnSeconds ?: 0, appCall = note?.appCall ?: false,

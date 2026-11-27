@@ -296,7 +296,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 // The size Drive listed (just checked equal to the device file), never the device's own.
                 RecordingCatalog.markDrive(
                     applicationContext, name, alreadyThere.uri,
-                    CloudCopyPolicy.driveSizeToRecord(alreadyThere.sizeBytes), deleteLocalAfter = false,
+                    CloudCopyPolicy.driveSizeToRecord(alreadyThere.sizeBytes), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN,
                 )
                 continue
             }
@@ -412,7 +412,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                     // A failed SAF delete leaves the local recording intact, so keep the
                     // catalog pointer to it. Only clear that pointer on confirmed deletion.
                     // Stamp the Drive copy before the device copy goes (review C50); the final stamp below clears the local link.
-                    RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize), deleteLocalAfter = false)
+                    RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
                     deletedLocally = SafHelper.deleteDocument(file, "the device copy of '$name'")
                     if (deletedLocally) deleted++ else kept++
                     journal("device copy of '$name' ${if (deletedLocally) "DELETED after Drive reported $driveSize bytes" else "KEPT: the provider refused the delete"}")
@@ -421,7 +421,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             // Drive's reported length, or none when it reported none (the UNVERIFIED line above says so): the device
             // size here would let retention take an unconfirmed upload as proof (review C7).
             RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize),
-                CloudCopyPolicy.shouldClearLocalReference(deleteLocal, deletedLocally))
+                CloudCopyPolicy.shouldClearLocalReference(deleteLocal, deletedLocally), origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
         }
 
         if (stoppedByUser) {

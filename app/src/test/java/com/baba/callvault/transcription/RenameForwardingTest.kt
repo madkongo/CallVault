@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
@@ -108,7 +109,7 @@ class RenameForwardingTest {
     @Test
     fun `the rescan writes the forwarding when it re-links a rename`() = runBlocking {
         RenameForwarding.catalogContains = { c, n -> RecordingCatalog.contains(c, n) }
-        RecordingCatalog.recordLocal(context, "old.ogg", android.net.Uri.parse("content://local/old.ogg"), 10L, 100L)
+        RecordingCatalog.recordLocal(context, "old.ogg", android.net.Uri.parse("content://local/old.ogg"), 10L, 100L, origin = RecordingOrigin.RECORDED)
         val rename = RenameMatcher.Rename(
             RenameMatcher.Gone("old.ogg", "content://local/old.ogg", 10L, 100L, null),
             Listed("new.ogg", "content://local/new.ogg", 10L, 100L),

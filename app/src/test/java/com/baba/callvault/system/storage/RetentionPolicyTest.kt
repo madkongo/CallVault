@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -123,6 +124,7 @@ class RetentionPolicyTest {
     private fun row(drive: String?, local: Long?, driveSize: Long?) = com.baba.callvault.data.recordings.db.RecordingEntry(
         "20260804_101010.123+0300_in_5551234.ogg", localUri = "content://dev/x", driveUri = drive,
         localSizeBytes = local, driveSizeBytes = driveSize,
+        origin = RecordingOrigin.RECORDED,
     )
 
     @Test

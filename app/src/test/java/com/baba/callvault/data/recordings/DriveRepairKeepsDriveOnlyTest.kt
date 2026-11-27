@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -58,9 +59,9 @@ class DriveRepairKeepsDriveOnlyTest {
     @Before
     fun setUp(): Unit = runBlocking {
         AppPreferences(context).setDriveFolderUri(Uri.parse(newFolder))
-        dao.upsert(RecordingEntry(driveOnly, driveUri = oldDoc(driveOnly), driveSizeBytes = 300L, lastModified = 5L))
-        dao.upsert(RecordingEntry(withLocal, localUri = "content://dev/$withLocal", driveUri = oldDoc(withLocal), lastModified = 5L))
-        dao.upsert(RecordingEntry(moved, driveUri = oldDoc(moved), driveSizeBytes = 300L, lastModified = 5L))
+        dao.upsert(RecordingEntry(driveOnly, driveUri = oldDoc(driveOnly), driveSizeBytes = 300L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
+        dao.upsert(RecordingEntry(withLocal, localUri = "content://dev/$withLocal", driveUri = oldDoc(withLocal), lastModified = 5L, origin = RecordingOrigin.RECORDED))
+        dao.upsert(RecordingEntry(moved, driveUri = oldDoc(moved), driveSizeBytes = 300L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
         mockkObject(RecordingsRepository)
     }
 

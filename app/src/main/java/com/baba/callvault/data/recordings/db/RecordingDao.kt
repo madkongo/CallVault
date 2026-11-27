@@ -149,6 +149,22 @@ interface RecordingDao {
     )
     suspend fun dropDriveAsGone(displayName: String, driveUri: String, at: Long): Int
 
+    @Query("UPDATE recordings SET origin = :origin WHERE displayName = :displayName AND origin IS NOT :origin")
+    suspend fun setOrigin(displayName: String, origin: RecordingOrigin): Int
+
+    /**
+     * The one origin merge (G16 §4.2, H1): applies [RecordingOrigin.merge] to the row [displayName] for a writer reporting [incoming]
+     * with [provenUri], the URI its own publish returned (null: no proof). Runs inside the caller's transaction when there is one, so
+     * the read and the write see the same row. Returns what it did; null when there is no row (the caller inserts one with [incoming]).
+     */
+    @androidx.room.Transaction
+    suspend fun mergeOrigin(displayName: String, incoming: RecordingOrigin, provenUri: String?): RecordingOrigin.MergeOutcome? {
+        val row = findByName(displayName) ?: return null
+        val (origin, outcome) = RecordingOrigin.merge(row.origin, row.localUri, incoming, provenUri)
+        if (origin != row.origin) setOrigin(displayName, origin)
+        return outcome
+    }
+
     /** Drop rows whose every copy is gone (housekeeping after partial deletes). */
     @Query("DELETE FROM recordings WHERE localUri IS NULL AND driveUri IS NULL")
     suspend fun deleteEmpty()

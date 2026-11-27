@@ -408,7 +408,7 @@ object RecordingsRepository {
                 if (!seedsFromDevice(target, item.displayName)) continue
                 byName.putIfAbsent(
                     item.displayName,
-                    RecordingEntry(item.displayName, localUri = item.uri.toString(), localSizeBytes = item.sizeBytes.takeIf { it > 0L }, lastModified = item.lastModified),
+                    RecordingEntry(item.displayName, localUri = item.uri.toString(), localSizeBytes = item.sizeBytes.takeIf { it > 0L }, lastModified = item.lastModified, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.FOUND),
                 )
             }
         }
@@ -421,7 +421,7 @@ object RecordingsRepository {
                 if (target == StorageTarget.DRIVE) {
                     byName.putIfAbsent(
                         item.displayName,
-                        RecordingEntry(item.displayName, driveUri = item.uri.toString(), driveSizeBytes = size, lastModified = item.lastModified),
+                        RecordingEntry(item.displayName, driveUri = item.uri.toString(), driveSizeBytes = size, lastModified = item.lastModified, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN),
                     )
                 } else {
                     val existing = byName[item.displayName] ?: continue

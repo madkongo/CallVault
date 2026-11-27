@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.recordings
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
@@ -53,7 +54,7 @@ class PlaybackErrorPruneTest {
 
     @Before
     fun setUp(): Unit = runBlocking {
-        dao.upsert(RecordingEntry(name, localUri = localUri.toString(), driveUri = driveUri.toString(), lastModified = 1L))
+        dao.upsert(RecordingEntry(name, localUri = localUri.toString(), driveUri = driveUri.toString(), lastModified = 1L, origin = RecordingOrigin.RECORDED))
         mockkObject(SafHelper)
     }
 

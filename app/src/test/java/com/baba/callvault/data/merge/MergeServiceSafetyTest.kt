@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
@@ -70,7 +71,7 @@ class MergeServiceSafetyTest {
         prefs.setKeepOriginalsAfterMerge(false)
         listOf(partA, partB).forEach { name ->
             val file = File(context.filesDir, name).apply { writeBytes(ByteArray(50)) }
-            RecordingCatalog.recordLocal(context, name, Uri.fromFile(file), 50L, 1_000L)
+            RecordingCatalog.recordLocal(context, name, Uri.fromFile(file), 50L, 1_000L, origin = RecordingOrigin.RECORDED)
         }
         staging = File(context.filesDir, "merge-staging.tmp").apply { delete() }
 

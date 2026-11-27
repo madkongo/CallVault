@@ -8,6 +8,7 @@
 
 package com.baba.callvault.data.userdata
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import android.net.Uri
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
@@ -73,7 +74,7 @@ class ReinstallInSessionTest {
 
     @Test
     fun `seeding 450 calls restores every star without waiting for a new process start`() = runBlocking {
-        seedAndCheck(context, names.map { RecordingEntry(it, localUri = "$device/document/$it", localSizeBytes = 100L, lastModified = 1_000L) })
+        seedAndCheck(context, names.map { RecordingEntry(it, localUri = "$device/document/$it", localSizeBytes = 100L, lastModified = 1_000L, origin = RecordingOrigin.RECORDED) })
 
         val tdb = TranscriptDatabase.get(context)
         val starred = names.filterIndexed { i, _ -> i % 10 == 0 }

@@ -7,6 +7,7 @@
  */
 package com.baba.callvault.data.merge
 
+import com.baba.callvault.data.recordings.db.RecordingOrigin
 import com.baba.callvault.data.transcripts.CascadeReason
 
 import android.content.Context
@@ -71,7 +72,7 @@ abstract class MergeHarness {
         prefs.setKeepOriginalsAfterMerge(false)
         listOf(partA, partB, partC).forEach { name ->
             val file = File(context.filesDir, name).apply { writeBytes(ByteArray(50)) }
-            RecordingCatalog.recordLocal(context, name, Uri.fromFile(file), 50L, 1_000L)
+            RecordingCatalog.recordLocal(context, name, Uri.fromFile(file), 50L, 1_000L, origin = RecordingOrigin.RECORDED)
         }
         mockkObject(SafHelper, AudioConcat, AudioSplit, MergeFormat, StorageRouter)
         every { SafHelper.createAudioFile(any(), any(), any(), any(), any()) } answers {
