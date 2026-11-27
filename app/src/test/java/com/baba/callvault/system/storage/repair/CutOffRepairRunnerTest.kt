@@ -70,6 +70,10 @@ class CutOffRepairRunnerTest {
         override fun newId() = "id${repaired.size}"
         override fun record(line: String) { lines += line }
         override fun kickPublisher() { kicks++ }
+        var failDeletes = 0
+        var failStates = 0
+        override fun deleteRaw(raw: File): Boolean = if (failDeletes-- > 0) false else RepairState.deleteRaw(raw)
+        override fun setState(raw: File, state: String): Boolean = if (failStates-- > 0) false else RepairState.update(raw, mapOf(RepairState.KEY to state))
 
         fun raw(n: Int, state: String? = RepairState.PENDING, mtime: Long = n * 1000L): File {
             val f = File(waiting, "rec_wait_$n.tmp").apply { writeBytes(ByteArray(100)); setLastModified(mtime) }
@@ -289,5 +293,31 @@ class CutOffRepairRunnerTest {
         env.raw(1); env.raw(2)
         assertEquals(Run.MORE, CutOffRepairRunner(env).run1())
         assertEquals(Run.DONE, CutOffRepairRunner(env).run1())
+    }
+
+    // ---- Kotlin L1 (r1b): a last step that fails is no progress, and the notice is posted once per repair id ----
+
+    @Test
+    fun `REPAIRED whose raw cannot be removed is RETRY_LATER, the notice posted once across retries`() {
+        val env = Env().apply { failDeletes = 1 }
+        val r = env.raw(1)
+        assertEquals(Run.RETRY_LATER, CutOffRepairRunner(env).run1())
+        assertTrue(r.exists())
+        assertEquals(Run.DONE, CutOffRepairRunner(env).run1()) // resumed: removed now
+        assertTrue(!r.exists())
+        assertEquals(listOf(CutOffRepairRunner.Notice.REPAIRED), env.notices)
+        assertEquals(1, env.repaired.size)
+    }
+
+    @Test
+    fun `UNVERIFIED whose state cannot be written is RETRY_LATER, the notice posted once`() {
+        val env = Env({ _, out -> out.writeBytes(ByteArray(5)); RepairOutcome(Result.REPAIRED_UNVERIFIED, output = out) }).apply { failStates = 1 }
+        val r = env.raw(1)
+        assertEquals(Run.RETRY_LATER, CutOffRepairRunner(env).run1())
+        assertEquals(RepairState.PENDING, RepairState.state(r))
+        CutOffRepairRunner(env).run1()
+        assertEquals(RepairState.UNVERIFIED, RepairState.state(r))
+        assertEquals(listOf(CutOffRepairRunner.Notice.UNVERIFIED), env.notices)
+        assertEquals(1, env.repaired.size) // the resume never repairs again
     }
 }

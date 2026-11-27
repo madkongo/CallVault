@@ -41,6 +41,12 @@ class CutOffRepairRunner(private val env: Env) {
         fun record(line: String)
         /** Asks the waiting publisher to look again (a raw that plays as it is). */
         fun kickPublisher()
+
+        /** Deletes the raw, its note and journal (a seam for tests). */
+        fun deleteRaw(raw: File): Boolean = RepairState.deleteRaw(raw)
+
+        /** Writes the raw's final repair state (a seam for tests). */
+        fun setState(raw: File, state: String): Boolean = RepairState.update(raw, mapOf(RepairState.KEY to state))
     }
 
     enum class Notice { REPAIRED, FAILED, UNVERIFIED, PARTIAL }
@@ -202,17 +208,26 @@ class CutOffRepairRunner(private val env: Env) {
         if (kind == Result.REPAIRED) {
             // D2/D3 only: the published file holds every sample the raw held. The raw goes last.
             out.delete()
-            val removed = RepairState.deleteRaw(raw)
-            env.record("repair: $safe id=$id result=${if (resumed) "RESUMED " else ""}REPAIRED published; the raw file ${if (removed) "was removed" else "could not be removed and stays"}")
-            env.notice(Notice.REPAIRED)
-            return true
+            noticeOnce(raw, id, Notice.REPAIRED)
+            val removed = env.deleteRaw(raw)
+            env.record("repair: $safe id=$id result=${if (resumed) "RESUMED " else ""}REPAIRED published; the raw file ${if (removed) "was removed" else "could not be removed and stays; tried again later"}")
+            // A raw that could not be removed is no progress (Kotlin L1): retried later, the notice not repeated.
+            return removed
         }
         // D17/D5: the raw stays until the user taps "Sounds right". No timed clean-up anywhere.
         val state = if (kind == Result.PARTIAL) RepairState.PARTIAL else RepairState.UNVERIFIED
-        if (RepairState.update(raw, mapOf(RepairState.KEY to state))) out.delete()
-        env.record("repair: $safe id=$id result=${if (resumed) "RESUMED " else ""}$kind published; the raw file is kept until the user checks it")
-        env.notice(if (kind == Result.PARTIAL) Notice.PARTIAL else Notice.UNVERIFIED)
-        return true
+        val wrote = env.setState(raw, state)
+        if (wrote) out.delete()
+        env.record("repair: $safe id=$id result=${if (resumed) "RESUMED " else ""}$kind published; the raw file is kept until the user checks it" + if (wrote) "" else "; its state could not be written, tried again later")
+        noticeOnce(raw, id, if (kind == Result.PARTIAL) Notice.PARTIAL else Notice.UNVERIFIED)
+        return wrote
+    }
+
+    /** Posts [notice] once per repair id (stored in the note), so a retry after a failed last step never repeats it (Kotlin L1). */
+    private fun noticeOnce(raw: File, id: String, notice: Notice) {
+        if (RepairState.fields(raw)?.get(RepairState.KEY_NOTICED) == id) return
+        env.notice(notice)
+        RepairState.update(raw, mapOf(RepairState.KEY_NOTICED to id))
     }
 
     private fun finishFailed(raw: File, reason: RepairOutcome.Reason, safe: String, line: String): Boolean {
