@@ -120,6 +120,110 @@ object CloudAudioSource {
         }
     }
 
+    /**
+     * The whole recording as container pieces, read once from the start with no seek (G10 §5.1): for a recording whose
+     * length is not declared. See [SequentialRemux] for the cut. The pieces are written under [dir], which the caller
+     * deletes with them; on a refusal or a stop nothing is left there.
+     */
+    internal fun remuxSequential(
+        context: Context,
+        uri: Uri,
+        outputFormat: Int,
+        dir: File,
+        stop: () -> Boolean,
+    ): SequentialRemux.Outcome {
+        val extractor = MediaExtractor()
+        try {
+            context.contentResolver.openFileDescriptor(uri, "r")?.use { extractor.setDataSource(it.fileDescriptor) }
+                ?: return SequentialRemux.Outcome.Refused("recording not opened")
+            val track = audioTrack(extractor) ?: return SequentialRemux.Outcome.Refused("no audio track")
+            extractor.selectTrack(track)
+            val format = extractor.getTrackFormat(track)
+            val buffer = ByteBuffer.allocate(BUFFER_BYTES)
+            val source = SequentialRemux.PacketSource {
+                buffer.clear()
+                val size = extractor.readSampleData(buffer, 0)
+                val timeUs = extractor.sampleTime
+                if (size < 0 || timeUs < 0) return@PacketSource null
+                val bytes = ByteArray(size)
+                buffer.position(0)
+                buffer.get(bytes, 0, size)
+                val flags = SampleFlags.toBufferFlags(extractor.sampleFlags)
+                extractor.advance()
+                SequentialRemux.Packet(timeUs, bytes, flags)
+            }
+            return SequentialRemux.cut(source, { index -> MuxerPiece.open(File(dir, "piece-$index.bin"), format, outputFormat) }, stop)
+        } catch (e: java.io.IOException) {
+            return SequentialRemux.Outcome.Refused(e.javaClass.simpleName)
+        } catch (e: IllegalArgumentException) {
+            return SequentialRemux.Outcome.Refused(e.javaClass.simpleName)
+        } catch (e: IllegalStateException) {
+            return SequentialRemux.Outcome.Refused(e.javaClass.simpleName)
+        } finally {
+            extractor.release()
+        }
+    }
+
+    /** One piece written by a [MediaMuxer]. */
+    private class MuxerPiece private constructor(
+        private val file: File,
+        private val muxer: MediaMuxer,
+        private val track: Int,
+    ) : SequentialRemux.PieceWriter {
+        private val info = MediaCodec.BufferInfo()
+
+        override fun write(packet: SequentialRemux.Packet, pieceTimeUs: Long) {
+            info.set(0, packet.bytes.size, pieceTimeUs, packet.flags)
+            muxer.writeSampleData(track, ByteBuffer.wrap(packet.bytes), info)
+        }
+
+        override fun finish(): File {
+            try {
+                muxer.stop()
+            } finally {
+                muxer.release()
+            }
+            return file
+        }
+
+        override fun abandon() {
+            runCatching { muxer.release() }
+            file.delete()
+        }
+
+        companion object {
+            fun open(file: File, format: MediaFormat, outputFormat: Int): MuxerPiece {
+                val muxer = MediaMuxer(file.absolutePath, outputFormat)
+                var opened = false
+                try {
+                    val track = muxer.addTrack(format)
+                    muxer.start()
+                    opened = true
+                    return MuxerPiece(file, muxer, track)
+                } finally {
+                    // A muxer that did not start is released here; a started one by finish() or abandon().
+                    if (!opened) {
+                        muxer.release()
+                        file.delete()
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * A fresh folder for one run's pieces, under the app's cache. Folders a killed process left behind are removed
+     * once they are [STALE_PIECES_MS] old (a running run's folder is never that old: a piece is sent within minutes).
+     */
+    fun newPiecesDir(cacheDir: File, nowMs: Long = System.currentTimeMillis()): File {
+        val root = File(cacheDir, PIECES_DIR)
+        root.listFiles()?.filter { nowMs - it.lastModified() > STALE_PIECES_MS }?.forEach { it.deleteRecursively() }
+        return File(root, "run-$nowMs-${java.util.UUID.randomUUID()}").apply { mkdirs() }
+    }
+
+    private const val PIECES_DIR = "cloud-pieces"
+    private const val STALE_PIECES_MS = 6L * 60 * 60 * 1000
+
     private fun audioTrack(extractor: MediaExtractor): Int? = (0 until extractor.trackCount).firstOrNull { i ->
         extractor.getTrackFormat(i).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true
     }

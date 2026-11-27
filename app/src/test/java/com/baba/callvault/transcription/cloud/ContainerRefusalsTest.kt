@@ -29,6 +29,19 @@ class ContainerRefusalsTest {
     }
 
     @Test
+    fun `only a 400 or 415 refusal is read for the container, and a bare 400 is not a format refusal (H8)`() {
+        // Replaces the old `isFormatRefusal` row (400 counted as a format refusal); the classifier rows are FormatRefusalTest's.
+        assertEquals(FormatRefusal.Reading.NONE, CloudError.forHttpStatus(400, "X").containerReading)
+        assertEquals(FormatRefusal.Reading.FORMAT, CloudError.forHttpStatus(415, "X").containerReading)
+        assertEquals(FormatRefusal.Reading.FORMAT, CloudError.forHttpStatus(400, "X", "unsupported file").containerReading)
+        assertEquals(null, CloudError.forHttpStatus(404, "X").containerReading) // a model the service does not have
+        assertEquals(null, CloudError.forHttpStatus(422, "X").containerReading)
+        assertEquals(null, CloudError.forHttpStatus(429, "X").containerReading)
+        assertEquals(null, CloudError.forHttpStatus(401, "X").containerReading)
+        assertEquals(null, CloudError.notSetUp("X").containerReading)
+    }
+
+    @Test
     fun `a refusal is remembered for that address and model only`() {
         var now = 1_000L
         val refusals = ContainerRefusals(prefs, { now })

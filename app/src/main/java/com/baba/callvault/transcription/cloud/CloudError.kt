@@ -51,11 +51,16 @@ class CloudError(
     val isRetryable: Boolean get() = kind.isRetryable
 
     /**
-     * Whether the service refused the recording's container (Ogg or M4A) rather than the request: 400 or 415 only.
-     * A 404 or 422 is usually a model the service does not have, which WAV would not fix (review 2026-11-20, R21).
+     * What a refusal of the request (400 or 415 only) said about the container (G10 §5.2): [FormatRefusal.Reading.FORMAT]
+     * only on a positive reading, NONE for a bare or ambiguous 400. Null for every other error: a 404 or 422 is usually a
+     * model the service does not have, which WAV would not fix (review 2026-11-20, R21).
      */
-    val isFormatRefusal: Boolean
-        get() = kind == Kind.REJECTED && (httpStatus == HTTP_BAD_REQUEST || httpStatus == HTTP_UNSUPPORTED_MEDIA)
+    val containerReading: FormatRefusal.Reading?
+        get() = if (kind == Kind.REJECTED && (httpStatus == HTTP_BAD_REQUEST || httpStatus == HTTP_UNSUPPORTED_MEDIA)) {
+            refusal.reading
+        } else {
+            null
+        }
 
     /** How long a 429 or 503 asked us to wait (its Retry-After header), when it said. */
     var retryAfterMs: Long? = null
@@ -120,6 +125,27 @@ class CloudError(
             Kind.NO_SEGMENTS,
             "$service answered without timings, so the words cannot be lined up with the call. " +
                 "Pick a model that returns segments.",
+        )
+
+        /**
+         * The service refused the recording's own container AND its WAV (G10 §5.2, r2 H8): the audio itself was refused,
+         * not the format, so a retry cannot help and no refusal mark is set.
+         */
+        fun refusedBothFormats(service: String, status: Int?): CloudError = CloudError(
+            Kind.REJECTED,
+            "$service refused this recording's audio in both its own format and WAV (HTTP ${status ?: HTTP_BAD_REQUEST}).",
+            status,
+        )
+
+        /**
+         * The service refused the recording's own container without saying why, and its first pass as WAV would be over
+         * [UploadFormat.SINGLE_UPLOAD_MAX_BYTES], so WAV was not tried (G10 §5.2).
+         */
+        fun refusedNoWavTried(service: String, status: Int?): CloudError = CloudError(
+            Kind.REJECTED,
+            "$service refused this recording's audio in its own format (HTTP ${status ?: HTTP_BAD_REQUEST}), " +
+                "and it is too large to try as WAV.",
+            status,
         )
 
         fun notSetUp(service: String): CloudError = CloudError(
