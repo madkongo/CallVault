@@ -156,6 +156,12 @@ object SilentFailureNotifier {
         downLine(context, "recorder-down alert SHOWN source=$source cause=$cause posted=$shown")
         // Home never reads Ready under this alert (G07-B §3.3).
         com.baba.callvault.services.recording.RecorderDownState.alerted = true
+        // A late binder may have connected (and cleared) while the cause was read off main: then this alert is false (G07-B r2 L1).
+        if (com.baba.callvault.server.RecorderConnection.isConnected) {
+            clearRecorderUnavailable(context)
+            downLine(context, "recorder-down alert CLEARED source=$source reason=the recorder connected while it was posted")
+            return false
+        }
         return shown
     }
 
