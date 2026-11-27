@@ -1,6 +1,5 @@
 # G-4: an always-on sink line interpolates .message or a name / number / ssid / uri / path value without describe() or safeName().
 # Format: path count # reason. See docs/dev-notes/guard-baselines.md.
-data/recordings/RecordingsRepository.kt 1 # interpolates item.displayName (a recording file name): AlwaysOnRedactor tokenises the contact part of the file-name shapes it knows, but a name with no date around it would pass; wrap in CallEndLog.safeName() when next edited
 server/RecorderBackend.kt 3 # $caller is a literal label from our own call sites naming the code path, never a person; the process list uses recorderProcessLines (pid/ppid columns kept)
 server/RecorderServerLauncher.kt 2 # $caller is a literal label from our own call sites naming the code path, never a person
 services/call/RecordingServiceCommander.kt 2 # ${it.message} of a notification-post failure and a class simpleName (matched on the word name); no recording or contact name goes into either; wrap the message in describe() when next edited

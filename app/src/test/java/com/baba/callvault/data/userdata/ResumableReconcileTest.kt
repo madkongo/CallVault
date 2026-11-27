@@ -80,7 +80,7 @@ class ResumableReconcileTest {
             io.put(device, json(n), UserBlockFormat.write(null, UserBlock(null, n in starred, emptyList(), 3, 0L)))
         }
 
-        RecordingCatalog.importIfEmpty(context) { all.map(::entry) }
+        seedAndCheck(context, all.map(::entry))
         var rounds = 0
         while (UserSidecarBackfill.runBatches(context).moreWaiting && rounds++ < 20) Unit
         UserSidecarBackfill.runBatches(context)

@@ -144,7 +144,11 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
 
     /** Sends [what] with [data] and waits at most [timeoutMs] for the answer. */
     override suspend fun call(what: Int, data: Bundle, timeoutMs: Long): Outcome {
-        val label = if (what == DriveCopyProtocol.MSG_LIST) "LIST" else "COPY"
+        val label = when (what) {
+            DriveCopyProtocol.MSG_LIST -> "LIST"
+            DriveCopyProtocol.MSG_PRESENCE -> "PRESENCE"
+            else -> "COPY"
+        }
         if (service == null) {
             if (!bind()) {
                 return fail(Outcome.Died, "bindService refused (the system would not start the :drive process)")

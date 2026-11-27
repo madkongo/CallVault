@@ -75,7 +75,8 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // the catalog pass fails on it for ever while the untracked pass skips the file as already
         // known. Repair those first, so both halves below see a catalog that matches reality.
         DriveCatalogRepair.reconcile(applicationContext)
-        DriveCatalogRepair.forgetDeletedIfDue(applicationContext)
+        // Copies deleted in Drive itself: the presence pass, enqueued as its own worker when due (G16 §3.1), never run inline here.
+        com.baba.callvault.data.recordings.DrivePresenceWorker.enqueueIfDue(applicationContext)
 
         var deletedLocal = 0
         var deletedDrive = 0

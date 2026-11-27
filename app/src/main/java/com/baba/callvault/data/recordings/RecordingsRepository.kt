@@ -178,8 +178,8 @@ object RecordingsRepository {
 
     suspend fun listRecordings(context: Context): List<RecordingItem> = withContext(Dispatchers.IO) {
         runCatching {
-            // One-time seed for pre-catalog recordings; no-op once any row exists.
-            RecordingCatalog.importIfEmpty(context) { scanFolders(context) }
+            // The seed decision only (G16 §3.3): the walk itself runs in CatalogSeedWorker, never on this path.
+            CatalogSeed.onListLoad(context)
             // Sidecar rows that Drive sync created in earlier versions (BabApps item 6).
             RecordingCatalog.removeStaleSidecarRows(context)
 
@@ -200,7 +200,7 @@ object RecordingsRepository {
             // How long each call lasted, from the system call log — one query for the whole list. It
             // cannot account for every recording: an **app call is never in the call log at all**, and
             // neither is one older than the log keeps.
-            val callLog = CallDurationLookup.matchesFor(context, items.mapNotNull { it.startedAtMillis })
+            val callLog = CallLogLength.read(context, items.mapNotNull { it.startedAtMillis })
             // A merged recording keeps the timestamp of the call it began with, so the system call
             // log answers for that ONE call — 5 minutes for a conversation that is now twenty-five.
             // The log cannot know about merging, so for these the stored length is the only truth.
@@ -209,11 +209,15 @@ object RecordingsRepository {
             }.getOrDefault(emptySet())
 
             var probes = 0
+            // At most 20 probes or 1500 ms per pass (G16 §3.3); the rest goes to DurationBackfillWorker.
+            val budget = DurationBackfill.Budget(probeClock ?: android.os.SystemClock::elapsedRealtime)
+            var leftForBackfill = 0
             val startedAtNs = System.nanoTime()
 
             items.map { item ->
                 val logged = item.startedAtMillis?.let { callLog[it] }
-                val fromCallLog = if (item.displayName in mergedNames) null else logged?.durationSeconds
+                // The one call-log rule, shared with the backfill (G11-B's carrier-only rule goes there).
+                val fromCallLog = CallLogLength.forRow(item.displayName, item.startedAtMillis, callLog, mergedNames)
                 // Fall back to the recording's own container duration. It is not a guess: it is the
                 // length of the audio actually captured, which is the more direct answer for a list of
                 // recordings. Without it every WhatsApp row showed a blank where its length should be,
@@ -234,40 +238,39 @@ object RecordingsRepository {
                 //
                 // Only for a device copy: the Drive one would be a network read per row.
                 val known = preferredKnownSeconds(fromCallLog, item.durationSeconds)
+                val localUri = item.localUri
                 val seconds = when {
                     // The recording's own stored length (a rescue, an import, a merge, an earlier probe) wins: the call
                     // log knows only the call it logged, not a file that holds more or less (review N9).
                     known != null -> known
+                    // The one selection rule, shared with the backfill (G11-B's hook): only a device copy is read.
+                    localUri == null || !DurationBackfill.needsProbe(item.durationSeconds, fromCallLog, hasLocalCopy = true) -> null
                     // A file whose length could not be read is not opened again on every pass (R46): it is
                     // marked by size and modified time and tried again when either changes or after a wait.
-                    item.localUri != null && failedProbes.shouldSkip(
+                    DurationBackfill.failedProbes.shouldSkip(
                         item.displayName, item.sizeBytes, item.lastModified, android.os.SystemClock.elapsedRealtime()
                     ) -> null
-                    else -> item.localUri?.let { uri ->
+                    // Over this pass's budget: the backfill worker reads it, in batches, off the list path.
+                    !budget.allows() -> {
+                        leftForBackfill++
+                        null
+                    }
+                    else -> {
+                        budget.spend()
                         probes++
-                        val probeStartedAt = android.os.SystemClock.elapsedRealtime()
-                        val probedMs = AudioDecoder.durationMs(context, uri)
-                        // Logging only: a probe over two seconds is what stalls the one-piece list emit.
-                        CallEndLog.slowRowProbe(
-                            item.displayName, item.sizeBytes, android.os.SystemClock.elapsedRealtime() - probeStartedAt, probedMs
-                        )?.let { CallEndLog.record(context, it) }
-                        val read = probedMs.takeIf { it > 0 }?.let { (it + 500) / 1000 }
-                        // A failed read stays uncached, so a transient failure cannot become a
-                        // permanent wrong answer.
-                        if (read != null) {
-                            failedProbes.clear(item.displayName)
-                            RecordingCatalog.setDuration(context, item.displayName, read)
-                        } else if (failedProbes.markFailed(
-                                item.displayName, item.sizeBytes, item.lastModified, android.os.SystemClock.elapsedRealtime()
-                            )
-                        ) {
-                            // Once per file (and per retry), in the always-on log: why a row has no length.
-                            CallEndLog.record(
-                                context,
-                                "Duration unreadable for ${item.displayName} (${item.sizeBytes} bytes); not retried until it changes or in ${FAILED_PROBE_RETRY_MIN} min"
-                            )
-                        }
-                        read
+                        // A failed read stays uncached, so a transient failure cannot become a permanent wrong answer.
+                        DurationBackfill.probeOne(
+                            context, item.displayName, localUri, item.sizeBytes, item.lastModified, android.os.SystemClock.elapsedRealtime(),
+                            probe = { uri ->
+                                val probeStartedAt = android.os.SystemClock.elapsedRealtime()
+                                val probedMs = (durationProbe ?: AudioDecoder::durationMs)(context, uri)
+                                // Logging only: a probe over two seconds is what stalls the one-piece list emit.
+                                CallEndLog.slowRowProbe(
+                                    item.displayName, item.sizeBytes, android.os.SystemClock.elapsedRealtime() - probeStartedAt, probedMs
+                                )?.let { CallEndLog.record(context, it) }
+                                probedMs
+                            },
+                        ) { name, s -> RecordingCatalog.setDuration(context, name, s) }
                     }
                 }
                 val withDuration = (seconds?.let { item.copy(durationSeconds = it) } ?: item).let { row ->
@@ -300,7 +303,8 @@ object RecordingsRepository {
                 // One line, always, so a "the list is slow" report can be answered with a number
                 // instead of a guess. After the first pass `probes` is 0 and this is the cheap path.
                 val ms = (System.nanoTime() - startedAtNs) / 1_000_000
-                AppLogger.i(TAG, "Listed ${it.size} recordings in ${ms}ms ($probes duration probe(s))")
+                AppLogger.i(TAG, "Listed ${it.size} recordings in ${ms}ms ($probes duration probe(s), $leftForBackfill left for the backfill)")
+                if (leftForBackfill > 0) DurationBackfillWorker.enqueue(context)
             }
         }.getOrElse { e ->
             AppLogger.w(TAG, "Failed to list recordings: ${e.message}")
@@ -345,62 +349,6 @@ object RecordingsRepository {
     }
 
     /**
-     * Enumerates the configured SAF folders into catalog rows for the one-time [RecordingCatalog]
-     * seed. The device folder is CallVault's source of truth for LOCAL and BOTH (it always keeps the
-     * local copy), so in BOTH mode a Drive copy only ANNOTATES a name that also exists locally; a
-     * Drive-ONLY name in BOTH mode is a deleted/orphaned file (e.g. a stale Google Drive listing-cache
-     * "phantom") and is intentionally NOT seeded. In DRIVE mode the local copy is removed after sync,
-     * so Drive is the source of truth and is enumerated directly. No Drive document is ever opened.
-     */
-    private fun scanFolders(context: Context): List<RecordingEntry> {
-        val prefs = AppPreferences(context)
-        val target = prefs.getStorageTarget()
-        val deviceFolder = prefs.getRecordingFolderUri()
-        val driveFolder = prefs.getDriveFolderUri()
-        val byName = LinkedHashMap<String, RecordingEntry>()
-
-        // The device folder is walked for EVERY storage target now; what is taken from it is what
-        // depends on the target. See [seedsFromDevice].
-        if (deviceFolder != null) {
-            for (item in enumerateFolder(context, deviceFolder)) {
-                if (!seedsFromDevice(target, item.displayName)) continue
-                byName.putIfAbsent(
-                    item.displayName,
-                    RecordingEntry(
-                        displayName = item.displayName,
-                        localUri = item.uri.toString(),
-                        localSizeBytes = item.sizeBytes.takeIf { it > 0L },
-                        lastModified = item.lastModified
-                    )
-                )
-            }
-        }
-        if (target == StorageTarget.DRIVE && driveFolder != null) {
-            for (item in enumerateFolder(context, driveFolder)) {
-                byName.putIfAbsent(
-                    item.displayName,
-                    RecordingEntry(
-                        displayName = item.displayName,
-                        driveUri = item.uri.toString(),
-                        driveSizeBytes = item.sizeBytes.takeIf { it > 0L },
-                        lastModified = item.lastModified
-                    )
-                )
-            }
-        }
-        if (target == StorageTarget.BOTH && driveFolder != null) {
-            for (item in enumerateFolder(context, driveFolder)) {
-                val existing = byName[item.displayName] ?: continue
-                byName[item.displayName] = existing.copy(
-                    driveUri = item.uri.toString(),
-                    driveSizeBytes = item.sizeBytes.takeIf { it > 0L }
-                )
-            }
-        }
-        return byName.values.toList()
-    }
-
-    /**
      * Whether a file found in the DEVICE folder belongs in a catalog re-seed.
      *
      * For LOCAL and BOTH the device folder is the source of truth and everything in it counts. For
@@ -415,6 +363,80 @@ object RecordingsRepository {
      */
     internal fun seedsFromDevice(target: StorageTarget, displayName: String): Boolean =
         target != StorageTarget.DRIVE || ImportedRecording.isImported(displayName)
+
+    /** Tests only: the length probe (ms). Null (the real [AudioDecoder.durationMs]) in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var durationProbe: ((Context, Uri) -> Long)? = null
+
+    /** Tests only: the call log read (start time -> match). Null (the real [CallDurationLookup.matchesFor]) in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var callLogOverride: ((Context, List<Long>) -> Map<Long, CallDurationLookup.CallMatch>)? = null
+
+    /** Tests only: the elapsed-time clock of the probe budget. Null (SystemClock.elapsedRealtime) in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var probeClock: (() -> Long)? = null
+
+    /**
+     * What the seed walks ([CatalogSeedWorker], G16 §3.3), per [target] (the rules of the old one-time scan, unchanged): the device
+     * folder for every target, taking only imports from it in Drive-only mode ([seedsFromDevice]); in Drive-only mode the Drive folder
+     * as the source of truth; in Both mode the Drive folder only ANNOTATES names found on the device (a Drive-only name there is a
+     * stale-listing phantom). A folder [list] cannot read (null) is an unknown part, and so is the Drive part when [driveAllowed] is false
+     * (no validated network). No Drive document is ever opened.
+     */
+    internal fun seedPlan(
+        target: StorageTarget,
+        deviceFolder: Uri?,
+        driveFolder: Uri?,
+        driveAllowed: Boolean,
+        list: (Uri) -> List<RecordingItem>?,
+    ): SeedPlan {
+        val byName = LinkedHashMap<String, RecordingEntry>()
+        val unknown = ArrayList<String>()
+        if (deviceFolder != null) {
+            val items = list(deviceFolder)
+            if (items == null) unknown += PART_DEVICE
+            for (item in items.orEmpty()) {
+                if (!seedsFromDevice(target, item.displayName)) continue
+                byName.putIfAbsent(
+                    item.displayName,
+                    RecordingEntry(item.displayName, localUri = item.uri.toString(), localSizeBytes = item.sizeBytes.takeIf { it > 0L }, lastModified = item.lastModified),
+                )
+            }
+        }
+        if (target != StorageTarget.LOCAL && driveFolder != null) {
+            val items = if (driveAllowed) list(driveFolder) else null
+            // No validated network is not a failure of the folder: its own reason, never counted against the tries (round 3).
+            if (items == null) unknown += if (driveAllowed) PART_DRIVE else SeedPlan.DRIVE_OFFLINE
+            for (item in items.orEmpty()) {
+                val size = item.sizeBytes.takeIf { it > 0L }
+                if (target == StorageTarget.DRIVE) {
+                    byName.putIfAbsent(
+                        item.displayName,
+                        RecordingEntry(item.displayName, driveUri = item.uri.toString(), driveSizeBytes = size, lastModified = item.lastModified),
+                    )
+                } else {
+                    val existing = byName[item.displayName] ?: continue
+                    byName[item.displayName] = existing.copy(driveUri = item.uri.toString(), driveSizeBytes = size)
+                }
+            }
+        }
+        return SeedPlan(byName.values.toList(), unknown)
+    }
+
+    /** [seedPlan] for the current settings: one query per folder; the Drive part only on a validated network. */
+    internal fun seedPlan(context: Context): SeedPlan {
+        val prefs = AppPreferences(context)
+        return seedPlan(
+            target = prefs.getStorageTarget(),
+            deviceFolder = prefs.getRecordingFolderUri(),
+            driveFolder = prefs.getDriveFolderUri(),
+            driveAllowed = runCatching { com.baba.callvault.system.storage.DocumentProbe.networkValidated(context) }.getOrDefault(false),
+            list = { enumerateFolderOrNull(context, it) },
+        )
+    }
+
+    private const val PART_DEVICE = "device"
+    private const val PART_DRIVE = "drive"
 
     /**
      * Deletes the recording represented by [item] everywhere the app surfaces it: the [item]'s own
@@ -540,8 +562,6 @@ object RecordingsRepository {
         }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     private val contactNames = ContactNameCache()
-    private val failedProbes = FailedProbeMarks()
-    private const val FAILED_PROBE_RETRY_MIN = 30
 
     private fun lookupContactNameOrThrow(context: Context, phoneNumber: String): String? = run {
         val lookupUri = Uri.withAppendedPath(
@@ -558,84 +578,50 @@ object RecordingsRepository {
     }
 
     /**
-     * Enumerates one SAF folder, filtering to audio files. Never throws.
+     * One SAF folder's recordings, in ONE provider query ([SafHelper.listFolder], G16 §3.2, #381), or null when the folder could
+     * not be listed (no cursor, a throw, or still loading): "unknown", never "empty". For callers that must tell the two apart, such
+     * as the retention sweep's "kept for Drive" count (review N3) and the seed. Never throws.
      *
-     * Phantom defense lives in [listRecordings], not here: in BOTH mode a Drive-only name (the shape a
-     * stale Google Drive listing-cache "phantom" takes) is never surfaced because the device folder is
-     * authoritative. We deliberately do NOT open Drive documents to probe them — that makes the Google
-     * Drive app raise its own "synchronization issue" toast. The cheap metadata check below still drops
-     * obviously-dead/zero-byte entries.
-     */
-    /**
-     * [enumerateFolder], but null when the folder could not be listed, where [enumerateFolder] answers an empty list
-     * (and DocumentFile.listFiles turns a failed query into "no files"). For callers that must tell "failed" from
-     * "empty", such as the retention sweep's "kept for Drive" count (review N3). The other callers keep the old
-     * answer. Logs the reason; never throws.
+     * Phantom defense lives elsewhere: in Both mode a Drive-only name (a stale Google Drive listing's "phantom") is never surfaced,
+     * because the device folder is authoritative. No document is opened here: that makes the Google Drive app raise its own
+     * "synchronization issue" toast. The listing's own columns drop obviously dead or empty entries ([isRecordingEntry]).
      */
     internal fun enumerateFolderOrNull(context: Context, folderUri: Uri): List<RecordingItem>? {
-        val listable = runCatching {
-            // walk-filter: a listability probe only; it reads no names (the listing below filters).
-            val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
-                folderUri, android.provider.DocumentsContract.getTreeDocumentId(folderUri),
-            )
-            context.contentResolver.query(
-                children, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null,
-            )?.use { true } ?: false
-        }.getOrElse { e ->
-            AppLogger.w(TAG, "Folder $folderUri could not be queried: ${e.message}")
-            false
-        }
-        if (!listable) {
-            AppLogger.w(TAG, "Folder $folderUri could not be listed; reporting it as unknown, not empty")
+        val listing = SafHelper.listFolder(context, folderUri) ?: run {
+            AppLogger.w(TAG, "A folder could not be listed; reporting it as unknown, not empty")
             return null
         }
-        return runCatching {
-            val tree = DocumentFile.fromTreeUri(context, folderUri) ?: error("no document for the tree")
-            tree.listFiles().filter { it.isFile && !com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it.name ?: "") && isAudio(it) && isUsable(it) }.map { toItem(it) }
-        }.getOrElse { e ->
-            AppLogger.w(TAG, "Failed to enumerate folder $folderUri: ${e.message}")
-            null
-        }
-    }
-
-    internal fun enumerateFolder(context: Context, folderUri: Uri): List<RecordingItem> {
-        val result = mutableListOf<RecordingItem>()
-        runCatching {
-            val tree = DocumentFile.fromTreeUri(context, folderUri)
-            val files = tree?.listFiles() ?: emptyArray()
-            for (doc in files) {
-                // A hidden or staging document (the publish's .<base>.cvpart.<ext>) is never a recording (G16 §2.4).
-                if (doc.isFile && !com.baba.callvault.system.storage.RecordingNames.isNeverARecording(doc.name ?: "") && isAudio(doc) && isUsable(doc)) {
-                    result.add(toItem(doc))
-                }
-            }
-        }.onFailure { e ->
-            AppLogger.w(TAG, "Failed to enumerate folder $folderUri: ${e.message}")
-        }
-        return result
+        return listing.entries.filter(::isRecordingEntry).map(::toItem)
     }
 
     /**
-     * True if [doc] still exists and is non-empty per its metadata — drops obviously-dead and
-     * zero-byte entries. Best-effort: treats a thrown query as not-usable. (Stale cloud-cache phantoms,
-     * whose metadata can still look valid, are handled structurally in [listRecordings].)
+     * [enumerateFolderOrNull] for the callers that keep the old answer: an empty list when the folder could not be listed (logged).
+     * Safe for DeviceFolderRescan, where every missing row still needs its own `isGone` proof.
      */
-    private fun isUsable(doc: DocumentFile): Boolean = runCatching {
-        doc.exists() && doc.canRead() && doc.length() > 0L
-    }.getOrDefault(false)
+    internal fun enumerateFolder(context: Context, folderUri: Uri): List<RecordingItem> =
+        enumerateFolderOrNull(context, folderUri) ?: run {
+            AppLogger.w(TAG, "A folder could not be listed; walked as empty this time")
+            emptyList()
+        }
 
-    /** True if the document looks like a CallVault audio file (by extension or an audio mime type). */
-    private fun isAudio(doc: DocumentFile): Boolean {
-        if (isAudioName(doc.name)) return true
-        return doc.type?.startsWith("audio/") == true
+    /**
+     * Whether one listing entry is a recording, with today's DocumentFile filter kept row by row (T11): `isFile` and the MIME half of
+     * `canRead` (a MIME type that is neither empty nor a directory); `isAudio` (the extension, else an `audio/` MIME type); `exists`
+     * (it is a row of the listing, the grant allowed the listing); `length() > 0` (an unknown size reads as 0, as COLUMN_SIZE did).
+     * A dot-name or staging name never reaches here ([SafHelper.listFolder] drops it).
+     */
+    internal fun isRecordingEntry(e: SafHelper.FolderListing.Entry): Boolean {
+        val mime = e.mime
+        if (mime.isNullOrEmpty() || mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) return false
+        if (!isAudioName(e.name) && !mime.startsWith("audio/")) return false
+        return (e.size ?: 0L) > 0L
     }
 
     /**
      * Whether [displayName] alone is enough to call a file audio.
      *
-     * Split out from [isAudio] so the extension half can be proved without a [DocumentFile]. It is
-     * the half that matters: the MIME fallback below it depends on a provider reporting a useful
-     * type, and several file managers report `application/octet-stream` for a perfectly good `.mp3`.
+     * The extension half of [isRecordingEntry], provable without a listing. It is the half that matters: the MIME fallback depends
+     * on a provider reporting a useful type, and several file managers report `application/octet-stream` for a perfectly good `.mp3`.
      */
     internal fun isAudioName(displayName: String?): Boolean {
         val name = displayName?.lowercase().orEmpty()
@@ -665,14 +651,13 @@ object RecordingsRepository {
         return s.count { it.isDigit() } >= MIN_NUMBER_DIGITS
     }
 
-    private fun toItem(doc: DocumentFile): RecordingItem {
-        val name = doc.name ?: "recording"
-        val parsed = parseName(name)
+    private fun toItem(e: SafHelper.FolderListing.Entry): RecordingItem {
+        val parsed = parseName(e.name)
         return RecordingItem(
-            uri = doc.uri,
-            displayName = name,
-            sizeBytes = doc.length().coerceAtLeast(0L),
-            lastModified = doc.lastModified().coerceAtLeast(0L),
+            uri = e.uri,
+            displayName = e.name,
+            sizeBytes = (e.size ?: 0L).coerceAtLeast(0L),
+            lastModified = (e.mtime ?: 0L).coerceAtLeast(0L),
             direction = parsed.direction,
             displayDate = parsed.displayDate,
             startedAtMillis = parsed.startedAtMillis,

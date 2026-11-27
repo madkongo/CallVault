@@ -30,10 +30,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * every recording, so a drop turns the first launch after an update into the slowest one — the exact
  * complaint [MIGRATION_1_2] exists to end.
  */
-@Database(entities = [RecordingEntry::class, MergePartEntry::class, PendingUserDeleteEntry::class, SidecarCacheEntry::class, RepairPendingEntry::class, RepairSupersededEntry::class, RepairScanStateEntry::class], version = RecordingDatabase.SCHEMA_VERSION, exportSchema = true)
+@Database(entities = [RecordingEntry::class, MergePartEntry::class, PendingUserDeleteEntry::class, SidecarCacheEntry::class, RepairPendingEntry::class, RepairSupersededEntry::class, RepairScanStateEntry::class, CatalogMetaEntry::class, DriveCheckBackoffEntry::class], version = RecordingDatabase.SCHEMA_VERSION, exportSchema = true)
 abstract class RecordingDatabase : RoomDatabase() {
 
     abstract fun recordingDao(): RecordingDao
+
+    abstract fun catalogMetaDao(): CatalogMetaDao
+
+    abstract fun driveCheckBackoffDao(): DriveCheckBackoffDao
 
     abstract fun mergePartDao(): MergePartDao
 
@@ -50,7 +54,7 @@ abstract class RecordingDatabase : RoomDatabase() {
          * [ALL_MIGRATIONS]; RecordingDatabaseMigrationChainTest fails otherwise, because the
          * destructive fallback below would drop the merge manifests (C136).
          */
-        const val SCHEMA_VERSION = 7
+        const val SCHEMA_VERSION = 8
 
         /**
          * Adds the remembered length. Additive and nullable, so every existing row keeps its URIs,
@@ -147,20 +151,45 @@ abstract class RecordingDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
+        /**
+         * G16-B (BabApps #446): the catalog's own facts (`catalog_meta`, with the seed state), the Drive-check back-off
+         * (`drive_check_backoff`) and the two Drive-gone marks on each row. Additive; every row keeps everything.
+         *
+         * The seed state is written HERE for an upgraded install, and only here without a seed: DONE when the catalog already has rows
+         * (today's "no-op once rows exist"), NONE when it is empty. A database recreated by the destructive fallback has no row, which
+         * reads as NONE, so it is seeded again (§3.3, T9).
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                MIGRATION_7_8_SQL.forEach(db::execSQL)
+            }
+        }
+
+        internal val MIGRATION_7_8_SQL: List<String> = listOf(
+            "CREATE TABLE IF NOT EXISTS `catalog_meta` (`key` TEXT NOT NULL, `value` TEXT NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`key`))",
+            "CREATE TABLE IF NOT EXISTS `drive_check_backoff` (`displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `unknownCount` INTEGER NOT NULL, " +
+                "`nextAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `kind`))",
+            "ALTER TABLE recordings ADD COLUMN driveGoneFirstAt INTEGER",
+            "ALTER TABLE recordings ADD COLUMN driveGoneAt INTEGER",
+            "INSERT OR REPLACE INTO catalog_meta(`key`, `value`, `updated_at`) SELECT 'seed_state', " +
+                "CASE WHEN (SELECT COUNT(*) FROM recordings) > 0 THEN 'DONE' ELSE 'NONE' END, CAST(strftime('%s','now') AS INTEGER) * 1000",
+        )
+
+        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
 
         @Volatile
         private var INSTANCE: RecordingDatabase? = null
 
         fun get(context: Context): RecordingDatabase =
             INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    RecordingDatabase::class.java,
-                    "recordings.db"
-                ).addMigrations(*ALL_MIGRATIONS.toTypedArray())
-                    .fallbackToDestructiveMigration(dropAllTables = true)
-                    .build().also { INSTANCE = it }
+                INSTANCE ?: build(context, "recordings.db").also { INSTANCE = it }
             }
+
+        /** The one builder configuration (migrations plus the destructive fallback), so a test opens a file exactly as the app does. */
+        internal fun build(context: Context, fileName: String): RecordingDatabase =
+            Room.databaseBuilder(context.applicationContext, RecordingDatabase::class.java, fileName)
+                .addMigrations(*ALL_MIGRATIONS.toTypedArray())
+                .fallbackToDestructiveMigration(dropAllTables = true)
+                .build()
     }
 }

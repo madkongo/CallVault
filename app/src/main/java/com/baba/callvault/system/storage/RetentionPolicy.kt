@@ -104,9 +104,13 @@ object RetentionPolicy {
      * the device copy is the only one until the upload lands, so it may go only once the catalog holds a Drive
      * copy of exactly the same, known size. An upload that failed, has not run yet, or stopped short leaves the
      * device copy in place, to be swept on a later run after the Drive copy is proven.
+     *
+     * A Drive copy a presence pass has once found missing from a complete listing (`driveGoneFirstAt`, G16-B) is no proof either: its
+     * reference is kept for a day until a second reading decides (r3 N1), and in that day the device copy may be the only one left.
      */
     fun deviceCopyMayGo(target: StorageTarget, entry: RecordingEntry): Boolean {
         if (target == StorageTarget.LOCAL) return true
+        if (entry.driveGoneFirstAt != null) return false
         val local = entry.localSizeBytes ?: return false
         return entry.driveUri != null && local > 0L && entry.driveSizeBytes == local
     }
