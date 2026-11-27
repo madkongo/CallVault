@@ -214,9 +214,15 @@ object RecorderServerLauncher {
 
         // A daemon that outlived the app (Active apps -> Stop) hands its binder over when our process starts. Give it a
         // moment before going to ADB, which kills that daemon and cannot launch another away from Wi-Fi (BabApps item 115).
-        if (awaitLiveDaemon()) {
-            applyWdPolicy(context, refreshUsbDefault = !AppPauseWatch.preferRecorderCapture(context))
-            return true
+        when (awaitLiveDaemon()) {
+            Poll.CONNECTED -> {
+                applyWdPolicy(context, refreshUsbDefault = !AppPauseWatch.preferRecorderCapture(context))
+                return true
+            }
+            // General M1: a STOP during the hand-over wait is not "none came". Launching now would go through ADB and kill the
+            // outlived daemon whose hand-over may still come (BabApps item 115), for a call that is over.
+            Poll.STOPPED -> return stoppedByCall(context, launch, "while waiting for a running recorder's hand-over")
+            Poll.NONE -> Unit
         }
 
         val apk = context.applicationInfo.sourceDir
@@ -237,24 +243,26 @@ object RecorderServerLauncher {
     }
 
     /** Waits briefly, in a young app process, for a running daemon's hand-over. True when its binder arrived. */
-    private fun awaitLiveDaemon(): Boolean {
+    private fun awaitLiveDaemon(): Poll {
         val processAgeMs = SystemClock.elapsedRealtime() - android.os.Process.getStartElapsedRealtime()
         val sawDie = RecorderConnection.sawRecorderDie
         val waitMs = DaemonReuse.waitForRedeliveryMs(processAgeMs, SystemClock.elapsedRealtime(), sawDie)
         if (sawDie && processAgeMs < DaemonReuse.FRESH_PROCESS_MS) {
             AppLogger.i(TAG, "Not waiting for a hand-over: this process saw its recorder die, and no other one can send it")
         }
-        if (waitMs <= 0L) return false
-        val ok = pollConnected(waitMs)
-        AppLogger.i(TAG, "Waited up to ${waitMs}ms for a running recorder to hand over its binder (process age ${processAgeMs}ms): " +
-            if (ok) "it did; no launch needed" else "none came; launching")
-        return ok
+        if (BringUpDeadline.current()()) return Poll.STOPPED
+        if (waitMs <= 0L) return Poll.NONE
+        val got = pollConnected(waitMs)
+        AppLogger.i(TAG, "Waited up to ${waitMs}ms for a running recorder to hand over its binder (process age ${processAgeMs}ms): $got")
+        return got
     }
 
     private fun launchWithAttempts(context: Context, launch: LaunchContext, apk: String, perAttemptMs: Long): Boolean {
 
         repeat(MAX_LAUNCH_ATTEMPTS) { attempt ->
             val n = attempt + 1
+            // General M1: the call's STOP ends the launch: no further attempt (each one reconnects, relaunches and clears).
+            if (BringUpDeadline.current()()) return stoppedByCall(context, launch, "before attempt $n")
             // A prior attempt's daemon may have delivered its binder late; if so, don't kill+relaunch it.
             if (RecorderConnection.isConnected) {
                 AppLogger.i(TAG, "Recorder daemon connected before attempt $n; reusing binder")
@@ -327,17 +335,21 @@ object RecorderServerLauncher {
                 // would put two recorders on the audio input, so stop here; its hand-over may still be on its way, and
                 // the daemon sends it again when it sees this app's process die while recording.
                 launch.sparedDaemon = true
-                val ok = pollConnected(SPARED_WAIT_MS)
+                val ok = pollConnected(SPARED_WAIT_MS) == Poll.CONNECTED
                 if (ok) launch.sparedDaemon = false
                 AppLogger.w(TAG, "Attempt $n: left a recording daemon alone, no second one launched; its binder ${if (ok) "arrived" else "has NOT arrived yet"}")
                 if (ok) applyWdPolicy(context)
                 return ok
             }
 
-            if (pollConnected(perAttemptMs)) {
-                AppLogger.i(TAG, "Recorder daemon connected on attempt $n; binder available")
-                applyWdPolicy(context)
-                return true
+            when (pollConnected(perAttemptMs)) {
+                Poll.CONNECTED -> {
+                    AppLogger.i(TAG, "Recorder daemon connected on attempt $n; binder available")
+                    applyWdPolicy(context)
+                    return true
+                }
+                Poll.STOPPED -> return stoppedByCall(context, launch, "during attempt $n's wait for the binder")
+                Poll.NONE -> Unit
             }
             AppLogger.w(TAG, "Attempt $n/$MAX_LAUNCH_ATTEMPTS: binder not delivered within ${perAttemptMs}ms")
         }
@@ -548,27 +560,39 @@ object RecorderServerLauncher {
             log = { AppLogger.w(TAG, it) },
         )
 
-    /** Polls [RecorderConnection.isConnected] up to [waitMs]. Returns true as soon as connected. */
     /**
-     * Waits for the binder. Stamps [LaunchProgress] once a second (a poll that is moving is progress) and when the binder arrives;
+     * Polls [RecorderConnection.isConnected] up to [waitMs]: CONNECTED as soon as it is. Waits for the binder. Stamps [LaunchProgress] once a second (a poll that is moving is progress) and when the binder arrives;
      * a call's stop ([BringUpDeadline]) ends it at the next poll (W3-G06 §2.6).
      */
-    private fun pollConnected(waitMs: Long): Boolean {
+    private fun pollConnected(waitMs: Long): Poll {
         val deadline = System.currentTimeMillis() + waitMs
         val stop = BringUpDeadline.current()
         var nextTick = System.currentTimeMillis() + POLL_PROGRESS_TICK_MS
         while (System.currentTimeMillis() < deadline) {
             if (RecorderConnection.isConnected) {
                 LaunchProgress.stamp("binder arrived")
-                return true
+                return Poll.CONNECTED
             }
-            if (stop()) return RecorderConnection.isConnected
+            if (stop()) return Poll.STOPPED
             if (System.currentTimeMillis() >= nextTick) {
                 LaunchProgress.stamp("binder poll tick")
                 nextTick += POLL_PROGRESS_TICK_MS
             }
             runCatching { Thread.sleep(POLL_INTERVAL_MS) }
         }
+        return if (RecorderConnection.isConnected) Poll.CONNECTED else Poll.NONE
+    }
+
+    /** What a binder wait ended on (general M1): the binder, nothing within the wait, or the call's STOP (never read as "no binder"). */
+    internal enum class Poll { CONNECTED, NONE, STOPPED }
+
+    /**
+     * General M1: the call's STOP ended this launch. One always-on line; no further attempt and no launch. A daemon launched a
+     * moment ago may still deliver its binder, and is left to do so.
+     */
+    private fun stoppedByCall(context: Context, launch: LaunchContext, where: String): Boolean {
+        launch.stoppedByCall = true
+        timeline(context, "daemon launch for ${launch.caller}: the call's start ended $where; not launching further (a launched daemon may still deliver)")
         return RecorderConnection.isConnected
     }
 

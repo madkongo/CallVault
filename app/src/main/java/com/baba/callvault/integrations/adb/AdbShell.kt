@@ -124,6 +124,11 @@ object AdbShell {
     // W3-G06 §2.6 (M3): a call start waiting to enter leaves at its STOP within one slice; other callers wait as before.
     private val connectLock = BoundedEntryLock(CONNECT_ENTRY_WAIT_MS) { com.baba.callvault.server.BringUpDeadline.current()() }
 
+    /** General L3 (G06-B2): the call's STOP ended the wait for the connect lock; not a busy lock. */
+    private fun logConnectStopped(what: String) {
+        AppLogger.i(TAG, "$what: the call's start ended while waiting for the ADB connect lock; not connecting")
+    }
+
     private fun logConnectBusy(what: String, holder: String?) {
         AppLogger.w(
             TAG,
@@ -150,7 +155,7 @@ object AdbShell {
      * @return true if already connected or newly connected successfully; false on failure.
      */
     fun ensureConnected(context: Context): Boolean =
-        connectLock.withLockOrElse(onBusy = { logConnectBusy("ensureConnected", it); false }) {
+        connectLock.withLockOrElse(onBusy = { logConnectBusy("ensureConnected", it); false }, onStopped = { logConnectStopped("ensureConnected"); false }) {
             ensureConnectedLocked(context)
         }
 
@@ -792,7 +797,10 @@ object AdbShell {
     private fun noteWirelessDebuggingRefused() { RefusalCapture.note() }
 
     internal fun connectViaWirelessDebuggingWithReason(context: Context): BaseConnect =
-        connectLock.withLockOrElse(onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY }) {
+        connectLock.withLockOrElse(
+            onBusy = { logConnectBusy("Wireless-debugging connect", it); BaseConnect.CONNECT_LOCK_BUSY },
+            onStopped = { logConnectStopped("Wireless-debugging connect"); BaseConnect.CONNECT_LOCK_BUSY },
+        ) {
             connectViaWirelessDebuggingLocked(context)
         }.also { noteBaseConnect(context, it) }
 
@@ -972,7 +980,7 @@ object AdbShell {
      * @return true if a live connection is up after the reconnect attempt.
      */
     fun forceReconnect(context: Context): Boolean =
-        connectLock.withLockOrElse(onBusy = { logConnectBusy("forceReconnect", it); false }) {
+        connectLock.withLockOrElse(onBusy = { logConnectBusy("forceReconnect", it); false }, onStopped = { logConnectStopped("forceReconnect"); false }) {
             runCatching { AdbConnectionManager.getInstance(context).disconnect() }
                 .onFailure { AppLogger.d(TAG, "forceReconnect disconnect ignored: ${it.message}") }
             ensureConnected(context)
