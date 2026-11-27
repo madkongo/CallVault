@@ -434,6 +434,8 @@ object TranscriptionScheduler {
         parked.forEach {
             TranscriptionParking.clear(context, it.key)
             workManager.cancelUniqueWork(PARKED_WORK_PREFIX + it.key)
+            // The dropped run will not resume: its finished passes go (G10-C r1 L7).
+            it.displayName?.let { name -> PassCheckpoint.deleteFor(context, listOf(name)) }
         }
         val cancelled = (waiting?.size ?: 0) + parked.size
         if (cancelled > 0) AppLogger.i(TAG, "Mode change: $cancelled waiting after-call run(s) cancelled")

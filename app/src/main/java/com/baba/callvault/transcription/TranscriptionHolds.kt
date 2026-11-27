@@ -77,11 +77,12 @@ internal object TranscriptionHolds {
                 TranscriptionScheduler.enqueueSweepRetry(app, onCharger = reason == YieldReason.SAVER)
                 if (reason == YieldReason.SAVER) Listeners.armSaver(app, sweep = true)
             } else {
-                rehold(app, parked.copy(holdReason = holdReasonOf(reason), storageKey = null))
+                rehold(app, parked.copy(holdReason = holdReasonOf(reason), storageKey = null, heldAtMs = nowMs(), toldAtMs = null))
             }
         }.onFailure {
-            AppLogger.w(TAG, "A held run could not be recorded: ${it.javaClass.simpleName}")
-            CallEndLog.record(app, "transcription hold not recorded: ${CallEndLog.describe(it)}")
+            AppLogger.w(TAG, "A held run could not be recorded in full: ${it.javaClass.simpleName}")
+            // The record may be written with its release not armed (r1 L3): the app start re-arms what a record holds.
+            CallEndLog.record(app, "transcription hold not fully recorded: ${CallEndLog.describe(it)}")
         }
     }
 
@@ -96,11 +97,11 @@ internal object TranscriptionHolds {
                 Listeners.armSaver(app, sweep = false)
             }
             HoldReason.CALL -> {
-                scheduleHeldCheck(app, ExistingWorkPolicy.KEEP)
+                scheduleHeldCheck(app, policyForHold(app))
                 Listeners.armMode(app)
             }
             HoldReason.HOT -> {
-                scheduleHeldCheck(app, ExistingWorkPolicy.KEEP)
+                scheduleHeldCheck(app, policyForHold(app))
                 Listeners.armThermal(app)
             }
             HoldReason.MOBILE_DATA -> Unit
@@ -115,6 +116,23 @@ internal object TranscriptionHolds {
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(HELD_CHECK_WORK_NAME, policy, request)
     }
+
+    /** Test seam: whether the held check is RUNNING now; null when WorkManager does not answer. */
+    @androidx.annotation.VisibleForTesting
+    internal var heldCheckRunning: (Context) -> Boolean? = { context ->
+        TranscriptionWorkList.byUniqueName(context, HELD_CHECK_WORK_NAME)?.any { it.state == androidx.work.WorkInfo.State.RUNNING }
+    }
+
+    /**
+     * KEEP for a hold, so a check already waiting stays; but a check RUNNING now may already have read the store without this
+     * hold and end with no check queued (r1 L4, Kotlin LOW), so then (or unread) the new one is appended after it.
+     */
+    private fun policyForHold(context: Context): ExistingWorkPolicy =
+        if (heldCheckRunning(context) != false) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
+
+    /** Test seam: the wall clock (a hold's age, for the stale-signal re-check). */
+    @androidx.annotation.VisibleForTesting
+    internal var nowMs: () -> Long = { System.currentTimeMillis() }
 
     /** KEEP from a hold (a check already waiting stays); APPEND_OR_REPLACE from the check itself, which is still RUNNING. */
     fun scheduleHeldCheck(context: Context, policy: ExistingWorkPolicy) {
@@ -137,8 +155,10 @@ internal object TranscriptionHolds {
 
     /**
      * Releases the held runs [trigger] ends: each is queued again under the current rules (REPLACE under its own unique
-     * name) and its record removed. Returns how many. Off the main thread; never throws.
+     * name) and its record removed. Returns how many. Off the main thread; never throws. Serialised (r1 L5): the kick job and
+     * the held check never both queue one record, which would REPLACE a run that had just started.
      */
+    @Synchronized
     fun release(context: Context, trigger: Trigger): Int {
         val app = context.applicationContext
         val held = runCatching { TranscriptionParking.all(app) }.getOrNull()?.filter { it.holdReason != HoldReason.MOBILE_DATA }
@@ -157,10 +177,11 @@ internal object TranscriptionHolds {
         for (record in held) {
             val due = when (trigger) {
                 Trigger.CALL_END -> record.holdReason == HoldReason.CALL || (record.holdReason == HoldReason.SAVER && saverOver)
-                Trigger.COOLED -> record.holdReason == HoldReason.HOT
+                // The listener reports the status it is registered with: only a phone no longer hot releases (r1 L1, E5).
+                Trigger.COOLED -> record.holdReason == HoldReason.HOT && yieldsNow(app, kindOf(record)) != YieldReason.HOT
                 Trigger.SAVER_OFF -> record.holdReason == HoldReason.SAVER && saverOver
                 Trigger.APP_START, Trigger.HELD_CHECK ->
-                    if (record.holdReason == HoldReason.SAVER) saverOver else yieldsNow(app, kindOf(record)) == null
+                    if (record.holdReason == HoldReason.SAVER) saverOver else recheck(app, record, trigger)
             }
             if (!due) continue
             if (runCatching { releaseOne(app, record) }.onFailure {
@@ -170,6 +191,22 @@ internal object TranscriptionHolds {
         if (released > 0) CallEndLog.record(app, "transcription held runs released: $released ($trigger)")
         rearm(app)
         return released
+    }
+
+    /**
+     * The fallback and app-start re-check of a CALL or HOT hold: true when it is due. A run that would yield for another
+     * reason now is held under that one (r1 L2: a call hold that is now a Saver hold costs no 15 min checks). A CALL hold older
+     * than an hour is verified by [StaleCallSignal] (r1 M3): a signal with no call on the phone releases it.
+     */
+    private fun recheck(context: Context, record: Parked, trigger: Trigger): Boolean {
+        val now = yieldsNow(context, kindOf(record)) ?: return true
+        val reason = holdReasonOf(now)
+        if (reason != record.holdReason) {
+            rehold(context, record.copy(holdReason = reason, heldAtMs = nowMs(), toldAtMs = null))
+            return false
+        }
+        if (reason != HoldReason.CALL || trigger != Trigger.HELD_CHECK) return false
+        return StaleCallSignal.verify(context, record, nowMs())
     }
 
     /** Queued first, then forgotten: a process death in between leaves the record, which the next release queues again. */
@@ -204,6 +241,12 @@ internal object TranscriptionHolds {
         val chargerSweep = TranscriptionWorkList.byUniqueName(context, SWEEP_RETRY_CHARGER_WORK_NAME)
         if (chargerSweep?.any { !it.state.isFinished } == true) Listeners.armSaver(context, sweep = true)
         release(context, Trigger.APP_START)
+        // A Saver hold whose charger request is missing (a death between the record and the request, or a failed enqueue,
+        // r1 L3) would have no trigger left: its request is queued again. Unread work list: left as it is.
+        runCatching { TranscriptionParking.all(context) }.getOrNull().orEmpty().filter { it.holdReason == HoldReason.SAVER }.forEach { saver ->
+            val work = TranscriptionWorkList.byUniqueName(context, TranscriptionScheduler.PARKED_WORK_PREFIX + saver.key) ?: return@forEach
+            if (work.none { !it.state.isFinished }) TranscriptionScheduler.enqueueParked(context, saver, forceCharging = true)
+        }
         val remaining = runCatching { TranscriptionParking.all(context) }.getOrNull().orEmpty()
         if (remaining.any { it.holdReason == HoldReason.CALL || it.holdReason == HoldReason.HOT }) {
             scheduleHeldCheck(context, ExistingWorkPolicy.KEEP)
@@ -232,7 +275,7 @@ internal object TranscriptionHolds {
 
         @Volatile private var thermal: PowerManager.OnThermalStatusChangedListener? = null
         @Volatile private var saver: BroadcastReceiver? = null
-        /** An AudioManager.OnModeChangedListener (API 31), kept as Any so this object loads on API 30. */
+        /** A ModeChangeSubscription (API 31), kept as Any so this object loads on API 30. */
         @Volatile private var mode: Any? = null
 
         /** A Saver-held sweep retry exists (it writes no record, so this process remembers it). */
@@ -298,19 +341,21 @@ internal object TranscriptionHolds {
 
         @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.S)
         private fun armModeS(app: Context) {
-            val listener = AudioManager.OnModeChangedListener { m ->
-                if (m == AudioManager.MODE_NORMAL) TranscriptionKick.request(app, TranscriptionKick.Reason.CALL_END)
+            // The listener is made inside the API-31 class the call path already uses (ModeChangeSubscription).
+            runCatching {
+                com.baba.callvault.services.recording.ModeChangeSubscription(requireNotNull(app.getSystemService(AudioManager::class.java)), executor(app)) { m ->
+                    if (m == AudioManager.MODE_NORMAL) TranscriptionKick.request(app, TranscriptionKick.Reason.CALL_END)
+                }
             }
-            runCatching { app.getSystemService(AudioManager::class.java)?.addOnModeChangedListener(executor(app), listener) }
-                .onSuccess { mode = listener }
+                .onSuccess { mode = it }
                 .onFailure { AppLogger.w(TAG, "The audio mode listener could not be added: ${it.javaClass.simpleName}; the call-end kick covers it") }
         }
 
         @Synchronized
         fun disarmMode(context: Context) {
             val listener = mode ?: return
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S && listener is AudioManager.OnModeChangedListener) {
-                runCatching { context.applicationContext.getSystemService(AudioManager::class.java)?.removeOnModeChangedListener(listener) }
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                runCatching { (listener as? com.baba.callvault.services.recording.ModeChangeSubscription)?.cancel() }
             }
             mode = null
         }

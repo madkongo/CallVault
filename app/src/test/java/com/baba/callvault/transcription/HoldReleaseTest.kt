@@ -33,6 +33,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -66,12 +67,19 @@ class HoldReleaseTest {
         QueueTestKit.reset(context)
         TranscriptionHolds.Listeners.resetForTest(context)
         TranscriptionHolds.heldCheckEnqueue = defaultHeldCheck
-        RunYield.EpisodeStore.write(context, null)
+        TranscriptionHolds.heldCheckRunning = defaultRunning
+        TranscriptionHolds.nowMs = { System.currentTimeMillis() }
+        StaleCallSignal.read = { com.baba.callvault.services.recording.CallActivity.readDetailed(it) }
+        com.baba.callvault.services.recording.SharedStatusNotice.release(com.baba.callvault.services.recording.SharedStatusNotice.Owner.CARRIER)
+        shadowOf(context.getSystemService(android.telephony.TelephonyManager::class.java)).setCallState(android.telephony.TelephonyManager.CALL_STATE_IDLE)
+        context.getSharedPreferences(RunYield.EpisodeStore.FILE, Context.MODE_PRIVATE).edit().clear().commit()
+        PassCheckpoint.root(context).deleteRecursively()
         RunYield.reader = RunYield::readPlatform
         DebugFaults.readForTest = null
     }
 
     private val defaultHeldCheck = TranscriptionHolds.heldCheckEnqueue
+    private val defaultRunning = TranscriptionHolds.heldCheckRunning
 
     private fun faults(value: String?) { DebugFaults.readForTest = { value } }
 
@@ -287,5 +295,150 @@ class HoldReleaseTest {
         val calls = YieldTicker(RunYield.Watch(RunKind.TAP)) { token }
         repeat(4) { assertNull(calls.tick(context)) }
         assertEquals(YieldReason.CALL, calls.tick(context))
+    }
+
+    // ── Round 2 ──────────────────────────────────────────────────────────────────────────────
+
+    private fun noticeClaimed() = com.baba.callvault.services.recording.SharedStatusNotice.claim(
+        com.baba.callvault.services.recording.SharedStatusNotice.Owner.CARRIER,
+        androidx.core.app.NotificationCompat.Builder(context, "test").build(),
+    )
+
+    @Test
+    fun `the carrier service giving the notice back releases a call hold written after the call-end kick (M1)`() = runBlocking {
+        val asked = mutableListOf<TranscriptionKick.Reason>()
+        TranscriptionKick.install(context)
+        TranscriptionKick.requester = { c, r, _ -> asked += r; runBlocking { TranscriptionKick.kick(c, r) } }
+        // The late finish: the call-end kick ran, then the after-call run starts while our notice is still claimed.
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.CALL_END)
+        noticeClaimed()
+        assertEquals(ListenableWorker.Result.success(), afterCallWorker().doWork())
+        assertEquals(HoldReason.CALL, held().single().holdReason)
+
+        com.baba.callvault.services.recording.SharedStatusNotice.release(com.baba.callvault.services.recording.SharedStatusNotice.Owner.CARRIER)
+
+        assertEquals(listOf(TranscriptionKick.Reason.CALL_END), asked)
+        assertTrue("released by the notice, not left to the 15 min check", held().isEmpty())
+        assertEquals(1, waiting(afterCallKey).size)
+    }
+
+    @Test
+    fun `the app call's recording stopping posts the call-end kick (M1)`() {
+        val src = java.io.File("src/main/java/com/baba/callvault/services/recording/VoipRecordingCoordinator.kt").readText()
+        val body = blockOf(src, "private fun endRecording(")
+        val stop = body.indexOf("recording = false")
+        assertTrue(stop >= 0)
+        assertTrue(Regex("""TranscriptionKick\.request\([^)]*Reason\.CALL_END""").containsMatchIn(body.substring(stop)))
+        // A sample that must trip it.
+        assertTrue(Regex("""TranscriptionKick\.request\([^)]*Reason\.CALL_END""").containsMatchIn("TranscriptionKick.request(context, TranscriptionKick.Reason.CALL_END)"))
+    }
+
+    private fun blockOf(src: String, signature: String): String {
+        val start = src.indexOf(signature).also { check(it >= 0) { "$signature not found" } }
+        val open = src.indexOf('{', start)
+        var depth = 0
+        for (i in open until src.length) {
+            if (src[i] == '{') depth++
+            if (src[i] == '}') { depth--; if (depth == 0) return src.substring(open, i + 1) }
+        }
+        error("unbalanced")
+    }
+
+    @Test
+    fun `a call hold older than an hour on our own stuck notice is released, says so, and the notice is not trusted again (M3)`() {
+        val now = 10L * 60 * 60 * 1000
+        TranscriptionHolds.nowMs = { now }
+        TranscriptionHolds.heldCheckEnqueue = { _, _ -> }
+        noticeClaimed() // stuck: no call on the phone (telephony idle, mode NORMAL)
+        TranscriptionParking.park(context, TranscriptionParking.Parked(name, null, false, null, afterCall = true, holdReason = HoldReason.CALL, heldAtMs = now - 61 * 60 * 1000))
+
+        TranscriptionHolds.check(context)
+
+        assertTrue(held().isEmpty())
+        assertEquals(1, waiting(afterCallKey).size)
+        assertTrue(QueueTestKit.timeline(context).contains("transcription hold released: call signal notice on for 1 h with no call on the phone"))
+        assertNull("the stuck notice no longer holds a run", RunYield.Watch(RunKind.AFTER_CALL).reason(context))
+    }
+
+    @Test
+    fun `a call hold older than an hour with a call on the phone is kept and told once an hour (M3)`() {
+        var now = 10L * 60 * 60 * 1000
+        TranscriptionHolds.nowMs = { now }
+        TranscriptionHolds.heldCheckEnqueue = { _, _ -> }
+        shadowOf(context.getSystemService(android.telephony.TelephonyManager::class.java)).setCallState(android.telephony.TelephonyManager.CALL_STATE_OFFHOOK)
+        TranscriptionParking.park(context, TranscriptionParking.Parked(name, null, false, null, afterCall = true, holdReason = HoldReason.CALL, heldAtMs = now - 2 * 60 * 60 * 1000))
+        fun told() = QueueTestKit.timeline(context).split("transcription still held: CALL for").size - 1
+        val before = told()
+
+        TranscriptionHolds.check(context)
+        now += 15 * 60 * 1000
+        TranscriptionHolds.check(context)
+
+        assertEquals(HoldReason.CALL, held().single().holdReason)
+        assertEquals("once an hour", before + 1, told())
+        assertTrue(QueueTestKit.timeline(context).contains("transcription still held: CALL for 2 h (signals: telephony)"))
+        now += 60 * 60 * 1000
+        TranscriptionHolds.check(context)
+        assertEquals(before + 2, told())
+    }
+
+    @Test
+    fun `a cooled kick on a phone still hot keeps the heat hold (r1 L1, the E5 loop)`() = runBlocking {
+        faults("tx_thermal=4")
+        afterCallWorker().doWork()
+
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.COOLED)
+
+        assertEquals(HoldReason.HOT, held().single().holdReason)
+        assertTrue(parkedWork(afterCallKey).isEmpty())
+    }
+
+    @Test
+    fun `a call hold that is now a Saver hold is held as one, with its charger request and no checks (r1 L2)`() = runBlocking {
+        faults("tx_call_up=true")
+        afterCallWorker().doWork()
+        faults("tx_saver=on")
+
+        TranscriptionHolds.check(context)
+
+        assertEquals(HoldReason.SAVER, held().single().holdReason)
+        assertTrue(waiting(afterCallKey).single().constraints.requiresCharging())
+    }
+
+    @Test
+    fun `the app start queues a Saver hold's missing charger request (r1 L3)`() = runBlocking {
+        faults("tx_saver=on")
+        TranscriptionParking.park(context, TranscriptionParking.Parked(name, null, false, null, afterCall = true, holdReason = HoldReason.SAVER))
+        assertTrue(parkedWork(afterCallKey).isEmpty())
+
+        TranscriptionAppStart.run(context)
+
+        assertTrue(waiting(afterCallKey).single().constraints.requiresCharging())
+    }
+
+    @Test
+    fun `a hold made while the check runs always leaves a check queued (r1 L4)`() = runBlocking {
+        val policies = mutableListOf<ExistingWorkPolicy>()
+        TranscriptionHolds.heldCheckEnqueue = { _, policy -> policies += policy }
+        faults("tx_call_up=true")
+
+        TranscriptionHolds.heldCheckRunning = { true }
+        afterCallWorker().doWork()
+        TranscriptionHolds.heldCheckRunning = { false }
+        afterCallWorker().doWork()
+
+        assertEquals(listOf(ExistingWorkPolicy.APPEND_OR_REPLACE, ExistingWorkPolicy.KEEP), policies)
+    }
+
+    @Test
+    fun `the pill's Stop deletes a held tap's checkpoint (r1 L7)`() = runBlocking {
+        faults("tx_call_up=true")
+        tapWorker().doWork()
+        PassCheckpoint.open(context, name, "k", 1L)!!.write(PassCheckpoint.Pass(0, 0, 0, emptyList()))
+
+        TranscriptionStops.stopWhatRuns(context)
+
+        assertTrue(held().isEmpty())
+        assertFalse(java.io.File(PassCheckpoint.root(context), PassCheckpoint.sha256(name)).exists())
     }
 }

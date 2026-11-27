@@ -45,6 +45,10 @@ internal object TranscriptionParking {
         val requestSeq: Long? = null,
         val requestSeqUnread: Boolean = false,
         val holdReason: HoldReason = HoldReason.MOBILE_DATA,
+        /** When it was held (wall clock, an age bound only: the stale-signal re-check); null for a network parking. */
+        val heldAtMs: Long? = null,
+        /** When a still-held line was last written for it (once an hour, r1 M3); null before the first. */
+        val toldAtMs: Long? = null,
         /** The key it was read under, when read from the file (an older after-call record is under `n:`); null = derived. */
         val storageKey: String? = null,
     ) {
@@ -77,6 +81,8 @@ internal object TranscriptionParking {
             .put("requestSeq", parked.requestSeq ?: JSONObject.NULL)
             .put("requestSeqUnread", parked.requestSeqUnread)
             .put("holdReason", parked.holdReason.name)
+            .put("heldAtMs", parked.heldAtMs ?: JSONObject.NULL)
+            .put("toldAtMs", parked.toldAtMs ?: JSONObject.NULL)
         // Committed: a parked run that a process kill forgets is a run nobody ever starts. Callers are on a worker or IO thread.
         prefs(context).edit().putString(parked.key, json.toString()).commit()
     }
@@ -109,6 +115,8 @@ internal object TranscriptionParking {
                 requestSeqUnread = json.optBoolean("requestSeqUnread", false),
                 // An older build's record has none: MOBILE_DATA, the only reason it held for. An unknown name too.
                 holdReason = json.optString("holdReason").let { r -> HoldReason.entries.firstOrNull { it.name == r } } ?: HoldReason.MOBILE_DATA,
+                heldAtMs = if (json.has("heldAtMs") && !json.isNull("heldAtMs")) json.getLong("heldAtMs") else null,
+                toldAtMs = if (json.has("toldAtMs") && !json.isNull("toldAtMs")) json.getLong("toldAtMs") else null,
                 // Only when it differs from the derived key (an older after-call record under `n:`).
                 storageKey = key.takeIf { it != keyOf(name, afterCall) },
             )

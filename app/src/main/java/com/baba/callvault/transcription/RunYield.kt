@@ -157,7 +157,8 @@ internal object RunYield {
             reason(context, includeHotSaver)?.let { YieldVerdict.Yield(it) } ?: YieldVerdict.Continue
 
         fun reason(context: Context, includeHotSaver: Boolean = true): YieldReason? {
-            val reading = reader(context, includeHotSaver)
+            val raw = reader(context, includeHotSaver)
+            val reading = raw.copy(signals = withoutStale(context, raw.signals))
             val decision = synchronized(EpisodeStore) {
                 val before = EpisodeStore.read(context)
                 reasonNow(
@@ -174,6 +175,22 @@ internal object RunYield {
             }
             return decision.reason?.takeIf { includeHotSaver || it == YieldReason.CALL }
         }
+    }
+
+    /**
+     * Our own signals that [StaleCallSignal] found on with no call on the phone are read as off, until each reads off once
+     * (then it is trusted again, so a later real recording counts).
+     */
+    private fun withoutStale(context: Context, signals: CallSignals): CallSignals {
+        val stale = EpisodeStore.stale(context)
+        if (stale.isEmpty()) return signals
+        val stillOn = stale.filterTo(mutableSetOf()) { signals.strong[it] == true }
+        if (stillOn != stale) EpisodeStore.setStale(context, stillOn)
+        return signals.copy(
+            recordingNotice = if ("notice" in stillOn) false else signals.recordingNotice,
+            voipRecording = if ("voip" in stillOn) false else signals.voipRecording,
+            voipRing = if ("ring" in stillOn) false else signals.voipRing,
+        )
     }
 
     /** One-shot: a fresh line memory per call. */
@@ -249,9 +266,22 @@ internal object RunYield {
             )
         }.onFailure { AppLogger.w(TAG, "The mode-only episode could not be read: ${it.javaClass.simpleName}") }.getOrNull()
 
+        private const val KEY_STALE = "stale"
+
+        /** Our own signals found stuck on with no call on the phone (StaleCallSignal); empty when none or unreadable. */
+        fun stale(context: Context): Set<String> =
+            runCatching { prefs(context).getStringSet(KEY_STALE, emptySet()).orEmpty().toSet() }.getOrDefault(emptySet())
+
+        fun setStale(context: Context, signals: Set<String>) {
+            runCatching { prefs(context).edit().putStringSet(KEY_STALE, signals.toSet()).commit() }
+        }
+
+        fun addStale(context: Context, signals: Set<String>) = setStale(context, stale(context) + signals)
+
         fun write(context: Context, episode: Episode?) {
             runCatching {
-                val edit = prefs(context).edit().clear()
+                val stale = stale(context)
+                val edit = prefs(context).edit().clear().putStringSet(KEY_STALE, stale)
                 if (episode != null) {
                     episode.bootCount?.let { edit.putInt(KEY_BOOT, it) }
                     edit.putLong(KEY_SINCE, episode.sinceElapsedMs)

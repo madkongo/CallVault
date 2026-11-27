@@ -126,6 +126,8 @@ internal object TranscriptionKick {
         )
         HeavyModelPermit.addReleaseHook(hooks.permit)
         TranscriptionRunGate.addLeaveHook(hooks.gate)
+        // The carrier service's late finish gives the notice back after the call-end kick ran (G10-C r2, M1).
+        com.baba.callvault.services.recording.SharedStatusNotice.onRecordingsReleased = { request(app, Reason.CALL_END) }
         installed = hooks
     }
 
@@ -135,6 +137,7 @@ internal object TranscriptionKick {
         installed?.let {
             HeavyModelPermit.removeReleaseHook(it.permit)
             TranscriptionRunGate.removeLeaveHook(it.gate)
+            com.baba.callvault.services.recording.SharedStatusNotice.onRecordingsReleased = null
         }
         installed = null
         requester = ::enqueueJob
