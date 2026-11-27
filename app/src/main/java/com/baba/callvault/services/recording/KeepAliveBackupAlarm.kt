@@ -170,12 +170,12 @@ internal object KeepAliveBackupAlarm {
 
     // ---- the work (worker thread) ----
 
-    internal fun arm(context: Context, why: String) {
+    internal fun arm(context: Context, why: String, afterAcceptedStart: Boolean = false) {
         if (recordingStopped(context)) return
         val now = SystemClock.elapsedRealtime()
         val boot = CaptureClock.bootCount(context)
         val key = exemptKey(context)
-        apply(context, planArm(read(context).getOrNull(), now, boot, key), why)
+        apply(context, planArm(read(context).getOrNull(), now, boot, key), why, afterAcceptedStart)
     }
 
     /**
@@ -225,7 +225,7 @@ internal object KeepAliveBackupAlarm {
             log(context, "backup alarm: keep-alive was down, started (exempt=${exempt ?: "unknown"}${if (setupDone == null) " setup=unknown" else ""})")
             // Accepted is not yet up: the back-off resets only once onStartCommand reached the foreground (onStartedAsync).
             // Until then the step is kept, so a service that fails in onStartCommand still backs off.
-            arm(context, "started from the backup alarm")
+            arm(context, "started from the backup alarm", afterAcceptedStart = true)
             return
         }
         KeepAliveDownNotice.evaluateAndPost(context, KeepAliveDownNotice.Trigger.BACKUP_ALARM)
@@ -243,9 +243,11 @@ internal object KeepAliveBackupAlarm {
     }
 
     private val armFailureLogged = AtomicBoolean(false)
+    private val notToldAccepted = AtomicBoolean(false)
+    private val notToldRunning = AtomicBoolean(false)
 
     /** Sets the alarm, then stores the plan; a failure is an always-on line (once per process) and never a crash. */
-    private fun apply(context: Context, state: State, why: String) {
+    private fun apply(context: Context, state: State, why: String, afterAcceptedStart: Boolean = false) {
         logScaleOnce(context)
         lastArmedAt = state.armedAtElapsed
         val set = runCatching {
@@ -258,8 +260,18 @@ internal object KeepAliveBackupAlarm {
                 log(context, "backup alarm: could not arm ($why): $cls; the next tick or process start tries again")
             }
             // Told, never silent (r2 L3, Q25): Home has no keep-alive health card with a cause slot, so the down notice carries
-            // it: posted now when the keep-alive is down, and its line names the unarmed alarm at every later post.
-            if (!DaemonKeepAliveService.isRunning) KeepAliveDownNotice.evaluateAndPost(context, KeepAliveDownNotice.Trigger.BACKUP_NOT_ARMED)
+            // it, and its line names the unarmed alarm at every later post. Posted ONLY when the keep-alive is down and no start
+            // was just accepted: 4741 says "could not be started", which would be false then (r3). Otherwise one line, and the
+            // next tick (which re-arms) checks again.
+            when {
+                afterAcceptedStart -> if (notToldAccepted.compareAndSet(false, true)) {
+                    log(context, "backup alarm: not armed, not told now: a start was just accepted; the next tick re-arms and checks again")
+                }
+                DaemonKeepAliveService.isRunning -> if (notToldRunning.compareAndSet(false, true)) {
+                    log(context, "backup alarm: not armed, not told now: the keep-alive is running; the next tick re-arms and checks again")
+                }
+                else -> KeepAliveDownNotice.evaluateAndPost(context, KeepAliveDownNotice.Trigger.BACKUP_NOT_ARMED)
+            }
             return
         }
         val stored = runCatching {
@@ -294,7 +306,7 @@ internal object KeepAliveBackupAlarm {
 
     private fun prefs(context: Context) = (context.applicationContext ?: context).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun forgetForTest() { lastArmedAt = NEVER; tickQueued.set(false); armFailureLogged.set(false); forgetScaleForTest() }
+    fun forgetForTest() { lastArmedAt = NEVER; tickQueued.set(false); armFailureLogged.set(false); notToldAccepted.set(false); notToldRunning.set(false); forgetScaleForTest() }
 
     private fun log(context: Context, line: String) {
         AppLogger.i(TAG, line)

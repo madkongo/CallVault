@@ -53,6 +53,7 @@ import java.time.Duration
 @Config(sdk = [35])
 class KeepAliveAlarmNotArmedTest {
 
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val nm get() = context.getSystemService(NotificationManager::class.java)
@@ -120,4 +121,26 @@ class KeepAliveAlarmNotArmedTest {
     }
 
     // ---- 5. the 4733 race ----
+
+    @Test
+    fun `an unarmed alarm right after an accepted start is only logged, never a false could-not-be-started`() {
+        KeepAliveBackupAlarm.onDelivered(NoAlarms(context)) // the start is accepted; the re-arm then fails
+        val t = drain()
+        assertTrue(t, t.contains("backup alarm: keep-alive was down, started"))
+        assertNull("no 4741 after an accepted start", down())
+        assertTrue(t, t.contains("backup alarm: not armed, not told now: a start was just accepted"))
+    }
+
+    @Test
+    fun `an unarmed alarm while the keep-alive runs is only logged`() {
+        val controller = Robolectric.buildService(DaemonKeepAliveService::class.java, Intent(context, DaemonKeepAliveService::class.java)).create()
+        try {
+            KeepAliveBackupAlarm.arm(NoAlarms(context), "tick")
+            val t = drain()
+            assertNull(down())
+            assertTrue(t, t.contains("backup alarm: not armed, not told now: the keep-alive is running"))
+        } finally {
+            controller.destroy()
+        }
+    }
 }
