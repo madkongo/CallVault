@@ -95,9 +95,6 @@ interface TranscriptDao {
     @Query("SELECT * FROM transcripts")
     suspend fun allTranscripts(): List<TranscriptEntry>
 
-    @Query("SELECT * FROM transcripts WHERE displayName IN (:displayNames)")
-    fun observeAll(displayNames: List<String>): Flow<List<TranscriptEntry>>
-
     /**
      * The state of every transcript row, with no bound arguments. Home maps this against the names it lists: binding
      * those names into an IN list made the query throw "too many SQL variables" on Android 11 (SQLite 3.28 caps a

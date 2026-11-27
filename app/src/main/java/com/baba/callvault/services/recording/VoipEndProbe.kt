@@ -13,8 +13,14 @@ import android.media.AudioManager
 import android.media.MediaRecorder
 
 /**
- * DIAGNOSTIC ONLY (#53): writes what the app can see of an app call's audio to the debug log, and
- * decides nothing.
+ * Snapshots what the app can see of an app call's audio, and writes it to the debug log (#53). It began as
+ * a diagnostic; changing a field now changes call decisions, not only logs. The snapshot is read by:
+ *  - [VoipCallDetector]: `handBackToPairWatchIfLive` and `pairLiveNow` (keep a normal-mode call alive),
+ *    `watchNormalMode` / `watchNormalModeCall`, `normalConfirmRunnable` and `judgeNormalCandidate` (start
+ *    and end of normal-mode app calls), the `END` branch and `vcPlayersNow` (voice-player evidence and
+ *    the extra start);
+ *  - `OrphanRecorderSession`: whether a call is still in progress;
+ *  - `WifiCallRoute`: the Wi-Fi-call route inputs (#45).
  *
  * On one Honor phone WhatsApp keeps the audio mode after the far side hangs up, so our recording runs
  * on until the user leaves the chat. The mode is the only end signal we trust (muting must never end a

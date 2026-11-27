@@ -189,4 +189,74 @@ class ChineseScriptTest {
         val hk = Locale.forLanguageTag("zh-HK")
         assertEquals(hk, ChineseScript.chooseLocale(hk, Locale.US))
     }
+
+
+    // ---- moved from CantoneseScriptTest (BabApps #445, N2-162): through the production mapping -----------
+
+    /** What a pinned-Cantonese transcript goes through: `forTranscript("yue")`, on a phone whose locale does not matter. */
+    private fun yue(text: String): String =
+        ChineseScript.convert(text, ChineseScript.forTranscript("yue", locale("en")))
+
+    @Test
+    fun `the line whisper returned in Simplified comes out Traditional`() {
+        // What whisper-cli -l yue gave on large-v3-turbo-q8_0 for a Cantonese test sentence.
+        assertEquals(
+            // 下週, not 下周: the phrase list knows 周 is 週 in "next week" (BabApps item 125).
+            "今日天氣好好,我們一起去飲茶啦,哥密靖改左去明日下週三點",
+            yue("今日天气好好,我们一起去饮茶啦,哥密靖改左去明日下周三点"),
+        )
+    }
+
+    @Test
+    fun `Latin letters, digits and text that is already Traditional are untouched`() {
+        val text = "個 meeting 改咗去聽日下晝 3 點，我哋飲茶 OK"
+        assertEquals(text, yue(text))
+    }
+
+    @Test
+    fun `the Cantonese word for is stays 係 instead of 系`() {
+        assertEquals("佢係邊個", yue("佢系边个"))
+        assertEquals("係咪", yue("系咪"))
+    }
+
+    @Test
+    fun `words where 系 really is 系 keep it`() {
+        assertEquals("系統", yue("系统"))
+        assertEquals("關係", yue("关系"))
+    }
+
+    @Test
+    fun `a character with two Traditional forms follows the word it sits in`() {
+        assertEquals("頭髮", yue("头发"))
+        assertEquals("發生", yue("发生"))
+        assertEquals("麵包", yue("面包"))
+        assertEquals("乾淨", yue("干净"))
+        assertEquals("這裏", yue("这里"))
+    }
+
+    @Test
+    fun `it is deterministic and idempotent`() {
+        val once = yue("我们开会，关系很好，什么时候去饮茶")
+        assertEquals(once, yue(once))
+        assertEquals(once, yue("我们开会，关系很好，什么时候去饮茶"))
+    }
+
+    @Test
+    fun `a segment and the lines inside it are both converted, timings kept`() {
+        val part = TranscriptSegment(1_000, 2_000, "我们")
+        val segment = TranscriptSegment(1_000, 4_000, "我们开会", parts = listOf(part))
+        val out = ChineseScript.convert(segment, ChineseScript.forTranscript("yue", locale("en")))
+        assertEquals("我們開會", out.text)
+        assertEquals("我們", out.parts.single().text)
+        assertEquals(1_000L, out.startMs)
+        assertEquals(4_000L, out.endMs)
+    }
+
+    @Test
+    fun `天气 and 们 become 天氣 and 們 while the Cantonese wording is kept`() {
+        val out = yue("今日天气好好,我们一起去饮茶啦,哥密靖改左去明日下周三点")
+        assertTrue(out.contains("天氣"))
+        assertTrue(out.contains("我們"))
+        assertTrue(out.contains("改左"))
+    }
 }

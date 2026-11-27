@@ -369,8 +369,7 @@ internal fun NavigationRow(
 
 /**
  * A switch row styled for the Signal cards: optional leading icon, label + supporting text, and a
- * teal [Switch]. Tapping anywhere on the row toggles it. Mirrors the behavior of the shared
- * ToggleListItem while matching the redesigned row anatomy.
+ * teal [Switch]. Tapping anywhere on the row toggles it.
  */
 @Composable
 internal fun SettingsToggleRow(
