@@ -1098,6 +1098,10 @@
     <string name="unstar_title">Togliere la stella a questa registrazione?</string>
     <string name="unstar_body_unknown">CallVault non ha potuto verificare se la pulizia automatica eliminerebbe questa registrazione. In tal caso verrebbe eliminata alla prossima pulizia giornaliera (verso le %1$s). Le registrazioni con la stella non vengono mai eliminate.</string>
     <string name="unstar_body_ask">La pulizia automatica è attiva. Questa chiamata raggiunge le tue impostazioni di pulizia (%1$s) entro la prossima settimana (prossima pulizia verso le %2$s), quindi, tolta la stella, può essere eliminata %3$s. Le registrazioni con la stella non vengono mai eliminate.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">oggi alle %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">domani alle %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Questa chiamata ha %1$d giorno.</item>
         <item quantity="many">Questa chiamata ha %1$d giorni.</item>

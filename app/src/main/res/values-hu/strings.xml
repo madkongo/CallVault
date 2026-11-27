@@ -1096,6 +1096,10 @@
     <string name="unstar_title">Eltávolítja a csillagot erről a felvételről?</string>
     <string name="unstar_body_unknown">A CallVault nem tudta ellenőrizni, hogy az automatikus tisztítás törölné-e ezt a felvételt. Ha igen, a következő napi tisztításkor (kb. %1$s) törlődik. A csillagozott felvételeket soha nem törli.</string>
     <string name="unstar_body_ask">Az automatikus tisztítás be van kapcsolva. Ez a hívás a következő héten eléri a tisztítási beállításait (%1$s) (a következő tisztítás kb. %2$s), ezért a csillag eltávolítása után törölhető %3$s. A csillagozott felvételeket soha nem törli.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">ma %1$s-kor</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">holnap %1$s-kor</string>
     <plurals name="unstar_age">
         <item quantity="one">A hívás kora: %1$d nap.</item>
         <item quantity="other">A hívás kora: %1$d nap.</item>

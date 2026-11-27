@@ -1097,6 +1097,10 @@
     <string name="unstar_title">¿Quitar la estrella de esta grabación?</string>
     <string name="unstar_body_unknown">CallVault no pudo comprobar si la limpieza automática borraría esta grabación. Si lo hiciera, se borraría en la próxima limpieza diaria (hacia las %1$s). Las grabaciones con estrella nunca se borran.</string>
     <string name="unstar_body_ask">La limpieza automática está activada. Esta llamada alcanza tu configuración de limpieza (%1$s) dentro de la próxima semana (la próxima limpieza, hacia las %2$s), así que al quitarle la estrella puede borrarse %3$s. Las grabaciones con estrella nunca se borran.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">hoy a las %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">mañana a las %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Esta llamada tiene %1$d día.</item>
         <item quantity="many">Esta llamada tiene %1$d días.</item>

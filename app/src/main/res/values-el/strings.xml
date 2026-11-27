@@ -1250,6 +1250,10 @@
     <string name="unstar_title">Αφαίρεση αστεριού από αυτή την εγγραφή;</string>
     <string name="unstar_body_unknown">Το CallVault δεν μπόρεσε να ελέγξει αν ο αυτόματος καθαρισμός θα διέγραφε αυτή την εγγραφή. Αν ναι, θα διαγραφεί στον επόμενο ημερήσιο καθαρισμό (περίπου %1$s). Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
     <string name="unstar_body_ask">Ο αυτόματος καθαρισμός είναι ενεργός. Η κλήση αυτή φτάνει τις ρυθμίσεις καθαρισμού σας (%1$s) μέσα στην επόμενη εβδομάδα (ο επόμενος καθαρισμός περίπου %2$s), οπότε μετά την αφαίρεση του αστεριού μπορεί να διαγραφεί %3$s. Οι εγγραφές με αστέρι δεν διαγράφονται ποτέ.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">σήμερα στις %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">αύριο στις %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Η κλήση αυτή είναι %1$d ημέρα παλιά.</item>
         <item quantity="other">Η κλήση αυτή είναι %1$d ημέρες παλιά.</item>

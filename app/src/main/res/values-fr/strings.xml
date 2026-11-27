@@ -1097,6 +1097,10 @@
     <string name="unstar_title">Retirer l’étoile de cet enregistrement ?</string>
     <string name="unstar_body_unknown">CallVault n’a pas pu vérifier si le nettoyage automatique supprimerait cet enregistrement. Si c’est le cas, il sera supprimé lors du prochain nettoyage quotidien (vers %1$s). Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
     <string name="unstar_body_ask">Le nettoyage automatique est activé. Cet appel atteint vos réglages de nettoyage (%1$s) dans la semaine à venir (prochain nettoyage vers %2$s) ; une fois l’étoile retirée, il peut être supprimé %3$s. Les enregistrements marqués d’une étoile ne sont jamais supprimés.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">aujourd’hui à %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">demain à %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Cet appel date de %1$d jour.</item>
         <item quantity="many">Cet appel date de %1$d jours.</item>

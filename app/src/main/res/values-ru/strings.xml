@@ -1120,6 +1120,10 @@
     <string name="unstar_title">Снять звёздочку с этой записи?</string>
     <string name="unstar_body_unknown">CallVault не смог проверить, удалит ли автоочистка эту запись. Если удалит, это произойдёт при ближайшей ежедневной очистке (около %1$s). Записи со звёздочкой никогда не удаляются.</string>
     <string name="unstar_body_ask">Автоочистка включена. Этот звонок достигнет ваших настроек очистки (%1$s) в течение ближайшей недели (ближайшая очистка около %2$s), поэтому после снятия звёздочки он может быть удалён %3$s. Записи со звёздочкой никогда не удаляются.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">сегодня в %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">завтра в %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Возраст этого звонка: %1$d день.</item>
         <item quantity="few">Возраст этого звонка: %1$d дня.</item>

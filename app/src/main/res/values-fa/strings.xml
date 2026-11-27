@@ -1189,6 +1189,10 @@
     <string name="unstar_title">ستاره این ضبط برداشته شود؟</string>
     <string name="unstar_body_unknown">CallVault نتوانست بررسی کند که پاک‌سازی خودکار این ضبط را حذف می‌کند یا نه. اگر حذف کند، در پاک‌سازی روزانهٔ بعدی (حدود %1$s) حذف می‌شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
     <string name="unstar_body_ask">پاک‌سازی خودکار روشن است. این تماس در هفتهٔ آینده به تنظیمات پاک‌سازی شما (%1$s) می‌رسد (پاک‌سازی بعدی حدود %2$s)، پس پس از برداشتن ستاره ممکن است %3$s حذف شود. ضبط‌های ستاره‌دار هرگز حذف نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">امروز ساعت %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">فردا ساعت %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">سن این تماس: %1$d روز.</item>
         <item quantity="other">سن این تماس: %1$d روز.</item>

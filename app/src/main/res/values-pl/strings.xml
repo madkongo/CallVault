@@ -1122,6 +1122,10 @@
     <string name="unstar_title">Usunąć gwiazdkę z tego nagrania?</string>
     <string name="unstar_body_unknown">CallVault nie mógł sprawdzić, czy automatyczne czyszczenie usunęłoby to nagranie. Jeśli tak, zostanie usunięte przy następnym codziennym czyszczeniu (około %1$s). Nagrania z gwiazdką nigdy nie są usuwane.</string>
     <string name="unstar_body_ask">Automatyczne czyszczenie jest włączone. To połączenie osiągnie ustawienia czyszczenia (%1$s) w ciągu najbliższego tygodnia (następne czyszczenie około %2$s), więc po usunięciu gwiazdki może zostać usunięte %3$s. Nagrania z gwiazdką nigdy nie są usuwane.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">dziś o %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">jutro o %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Wiek tego połączenia: %1$d dzień.</item>
         <item quantity="few">Wiek tego połączenia: %1$d dni.</item>

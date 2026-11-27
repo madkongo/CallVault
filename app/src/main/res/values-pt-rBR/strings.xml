@@ -1100,6 +1100,10 @@
     <string name="unstar_title">Remover a estrela desta gravação?</string>
     <string name="unstar_body_unknown">O CallVault não conseguiu verificar se a limpeza automática apagaria esta gravação. Se apagasse, ela seria apagada na próxima limpeza diária (por volta de %1$s). Gravações com estrela nunca são apagadas.</string>
     <string name="unstar_body_ask">A limpeza automática está ativada. Esta chamada atinge as suas configurações de limpeza (%1$s) na próxima semana (próxima limpeza por volta de %2$s); sem a estrela, ela pode ser apagada %3$s. Gravações com estrela nunca são apagadas.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">hoje às %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">amanhã às %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Esta chamada tem %1$d dia.</item>
         <item quantity="many">Esta chamada tem %1$d dias.</item>

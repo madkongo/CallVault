@@ -22,7 +22,9 @@ import com.baba.callvault.R
 import com.baba.callvault.system.storage.UnstarGuard
 import com.baba.callvault.system.storage.UnstarRisk
 import com.baba.callvault.system.storage.UnstarWording
-import java.util.Calendar
+import com.baba.callvault.system.storage.UnstarWhen
+import com.baba.callvault.ui.common.BidiText
+import java.util.Date
 
 /**
  * Asked when removing a star would let a clean-up in the coming week delete the recording (BabApps #426). "Keep starred" is
@@ -31,8 +33,16 @@ import java.util.Calendar
 @Composable
 fun UnstarDialog(ask: UnstarGuard.Ask, onKeep: () -> Unit, onUnstar: () -> Unit) {
     val context = LocalContext.current
-    val time = android.text.format.DateFormat.getTimeFormat(context).format(
-        Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, ask.hour); set(Calendar.MINUTE, ask.minute) }.time,
+    // The day ("today" / "tomorrow") and the locale's own time both come from the scheduler's next-run instant (O1,
+    // BabApps #441). The time is isolated so a Latin "AM/PM" or digits keep their order inside an Arabic or Persian sentence.
+    val next = UnstarWhen.of(ask.nextSweepAtMillis, ask.hour, ask.minute, System.currentTimeMillis())
+    val clock = BidiText.isolate(android.text.format.DateFormat.getTimeFormat(context).format(Date(next.atMillis)))
+    val time = stringResource(
+        when (next.day) {
+            UnstarWhen.Day.TODAY -> R.string.unstar_when_today
+            UnstarWhen.Day.TOMORROW -> R.string.unstar_when_tomorrow
+        },
+        clock,
     )
     val resources = context.resources
     // The parts come from settings (UnstarWording). Counts use plurals, joiners are per-locale patterns.

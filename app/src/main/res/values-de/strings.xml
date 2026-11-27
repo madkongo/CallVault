@@ -1096,6 +1096,10 @@
     <string name="unstar_title">Stern dieser Aufnahme entfernen?</string>
     <string name="unstar_body_unknown">CallVault konnte nicht prüfen, ob die automatische Bereinigung diese Aufnahme löschen würde. Falls ja, wird sie bei der nächsten täglichen Bereinigung (etwa %1$s) gelöscht. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
     <string name="unstar_body_ask">Die automatische Bereinigung ist aktiv. Dieser Anruf erreicht Ihre Bereinigungseinstellungen (%1$s) innerhalb der nächsten Woche (nächste Bereinigung etwa %2$s); nach dem Entfernen des Sterns kann er %3$s gelöscht werden. Mit Stern markierte Aufnahmen werden nie gelöscht.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_today">heute um %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11d), needs a native-speaker check -->
+    <string name="unstar_when_tomorrow">morgen um %1$s</string>
     <plurals name="unstar_age">
         <item quantity="one">Dieser Anruf ist %1$d Tag alt.</item>
         <item quantity="other">Dieser Anruf ist %1$d Tage alt.</item>
