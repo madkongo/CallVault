@@ -154,6 +154,48 @@ class UserDeletedTextTest {
     }
 
     @Test
+    fun `review r2 M1 - a merge with one deleted part is DONE and keeps the kept words through the start and Stop clean-up`() = runBlocking {
+        recordingWithTranscript("a.ogg")
+        delete("a.ogg")
+        recordingWithTranscript("b.ogg")
+
+        MergeMetadata.onMerge(context, "merged.ogg", listOf(
+            MergePartEntry("merged.ogg", 1, "a.ogg", 0, 236, 0L, 5_000_000L, 1L, 21_333L, 0L),
+            MergePartEntry("merged.ogg", 2, "b.ogg", 236, 142, 5_000_000L, 3_000_000L, 2L, 21_333L, 0L),
+        ))
+        assertEquals("the hole is the user's own deletion, not missing work", TranscriptState.DONE, db.transcriptDao().findTranscript("merged.ogg")?.state)
+
+        TranscriptionQueue.releaseStaleWork(context) // the app-start clean-up
+        TranscriptionScheduler.stopNow(context)       // the pill's Stop clean-up
+
+        assertEquals("the kept part's words were deleted", listOf("secret words"), db.transcriptDao().segmentsFor("merged.ogg").map { it.text })
+        assertNotNull(marks.userDeleted("merged.ogg"))
+    }
+
+    @Test
+    fun `a merge where an unfinished part was NOT deleted by the user stays QUEUED for the missing stretch`() = runBlocking {
+        recordingWithTranscript("b.ogg")
+        RecordingCatalog.recordLocal(context, "a.ogg", "content://local/a.ogg".toUri(), 10L, 100L) // never transcribed
+
+        MergeMetadata.onMerge(context, "merged.ogg", listOf(
+            MergePartEntry("merged.ogg", 1, "a.ogg", 0, 236, 0L, 5_000_000L, 1L, 21_333L, 0L),
+            MergePartEntry("merged.ogg", 2, "b.ogg", 236, 142, 5_000_000L, 3_000_000L, 2L, 21_333L, 0L),
+        ))
+
+        assertEquals(TranscriptState.QUEUED, db.transcriptDao().findTranscript("merged.ogg")?.state)
+    }
+
+    @Test
+    fun `review r2 L2 - a full delete of the recording clears its lasting mark`() = runBlocking {
+        recordingWithTranscript("a.ogg")
+        delete("a.ogg")
+
+        com.baba.callvault.data.transcripts.TranscriptCascade.deleteFor(context, listOf("a.ogg"), com.baba.callvault.data.transcripts.CascadeReason.USER_DELETE)
+
+        assertNull(marks.userDeleted("a.ogg"))
+    }
+
+    @Test
     fun `a Summaries delete sets no lasting mark`() = runBlocking {
         recordingWithTranscript("a.ogg")
         LibraryTextDeleter.deleteNow(context, listOf("a.ogg"), LibraryRowActions.Page.Summaries, seq = 1L)
