@@ -1259,6 +1259,22 @@ object AdbShell {
         // ensureConnected may itself have landed us on loopback already (nothing left to arm).
         if (connectLoopback(context)) return@withLockBlocking LoopbackArm.ARMED
 
+        // W3-G05 §6, round 2 (rv-g05b-r1 L1): the last moment before the adbd restart. Reaching Wireless debugging above can take
+        // seconds, and a switch to Shizuku writes the mode under its own lock, not this one: re-read it here. Not a readable
+        // built-in mode → no arm (arming restarts adbd, which stops Shizuku). The user's own button is not vetoed: its toggle is
+        // only offered in built-in mode, and its outcome is what the screen shows.
+        if (userRequest.get() != true) {
+            val mode = com.baba.callvault.server.savedMode(context)
+            if (mode == null || mode.needsShizuku) {
+                TransportTimeline.event(
+                    context,
+                    "off-Wi-Fi listener not armed: the mode is no longer built-in (${mode ?: "unreadable"}) just before the arm; " +
+                        "arming restarts adbd, which stops Shizuku",
+                )
+                return@withLockBlocking LoopbackArm.NO_ADB_SERVICE
+            }
+        }
+
         val port = AppPreferences(context).getLoopbackAdbPort()
         val mgr = AdbConnectionManager.getInstance(context)
         AppLogger.i(TAG, "Arming loopback tcpip on :$port (adbd will restart)…")

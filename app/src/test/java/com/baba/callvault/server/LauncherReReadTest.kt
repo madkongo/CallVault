@@ -100,4 +100,41 @@ class LauncherReReadTest {
         verify(atLeast = 1) { AdbShell.armLoopbackIfNeeded(any()) }
         assertFalse(timeline().contains(noArm))
     }
+
+    // ---- round 2 (rv-g05b-r1 general L1): the arm itself checks the mode at the last moment ----
+
+    private fun armLocked(): com.baba.callvault.integrations.adb.LoopbackArm {
+        val m = AdbShell::class.java.getDeclaredMethod("armLoopbackLocked", Context::class.java).apply { isAccessible = true }
+        return m.invoke(AdbShell, app) as com.baba.callvault.integrations.adb.LoopbackArm
+    }
+
+    private fun armReachesTheRestart(mode: PrivilegedMode) {
+        AppPreferences(app).setPrivilegedMode(mode)
+        every { AdbShell["connectLoopback"](any<Context>()) } returnsMany listOf(false, false, true)
+        every { AdbShell.connectViaWirelessDebuggingWithReason(any()) } returns AdbShell.BaseConnect.CONNECTED
+        every { AdbShell.isLoopbackArmed(any()) } returns true
+        mockkObject(com.baba.callvault.integrations.adb.AdbConnectionManager.Companion)
+        every { com.baba.callvault.integrations.adb.AdbConnectionManager.getInstance(any()) } returns io.mockk.mockk(relaxed = true)
+        mockkObject(com.baba.callvault.integrations.adb.AdbdChurnNotice)
+        every { com.baba.callvault.integrations.adb.AdbdChurnNotice.around<Any?>(any(), any(), any(), any()) } returns Unit
+    }
+
+    @Test
+    fun `the arm refuses at the last moment when the mode is no longer built-in, and says so`() {
+        armReachesTheRestart(PrivilegedMode.SHIZUKU)
+
+        armLocked()
+
+        verify(exactly = 0) { com.baba.callvault.integrations.adb.AdbdChurnNotice.around<Any?>(any(), any(), any(), any()) }
+        assertTrue(timeline(), timeline().contains("off-Wi-Fi listener not armed: the mode is no longer built-in"))
+    }
+
+    @Test
+    fun `the arm in built-in mode goes on to the restart as today`() {
+        armReachesTheRestart(PrivilegedMode.STANDALONE)
+
+        armLocked()
+
+        verify(exactly = 1) { com.baba.callvault.integrations.adb.AdbdChurnNotice.around<Any?>(any(), any(), any(), any()) }
+    }
 }
