@@ -13,6 +13,7 @@ import androidx.annotation.VisibleForTesting
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
+import androidx.work.ListenableWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -48,13 +49,24 @@ import kotlinx.coroutines.flow.flowOf
  * | FAILED_KEPT, STOOD_DOWN (not decided) | kept, `attempts + 1`, `retry()` |
  * | a listing failed | every mark kept, `retry()` (a failed listing is never "no file") |
  *
- * Checklist Q35: offline is not a failure (a CONNECTED constraint when Drive is in use); real failures back off exponentially
+ * Two works (review r1 MED): the DEVICE pass ([TextSidecarRefreshWorker], no network constraint) runs at once, offline included.
+ * With Drive in use it brings only the device `.md` in line and never clears a mark; the DRIVE pass
+ * ([TextSidecarDriveRefreshWorker], CONNECTED) does both sides and clears. With no Drive in use the device pass is the whole
+ * pass and clears.
+ *
+ * Checklist Q35: offline is not a failure (only the Drive pass waits for a network); real failures back off exponentially
  * (WorkManager caps it near 5 h) with no attempt cap and no per-boot stop; the app start queues it again while marks remain;
  * a stand-down never counts as done.
  */
 object TextSidecarRefresh {
 
     const val WORK_NAME = "cv_text_sidecar_refresh"
+    const val DRIVE_WORK_NAME = "cv_text_sidecar_refresh_drive"
+
+    /** Which pass: [DEVICE] runs with no network; [DRIVE] is the full pass, queued only while Drive is in use. */
+    enum class Side { DEVICE, DRIVE }
+
+    private const val WORK_QUERY_SECONDS = 5L
 
     /** A mark older than this shows the Transcripts page's notice. */
     val NOTICE_AFTER_MS: Long = TimeUnit.MINUTES.toMillis(10)
@@ -70,18 +82,44 @@ object TextSidecarRefresh {
     /** The last (pending, failed) pair logged: a line only when it changes (logs by decision key, checklist 12). */
     @Volatile private var lastLogged: Pass? = null
 
-    /** Queues the worker. [policy] APPEND_OR_REPLACE after a delete, KEEP at app start. No input: it reads the table. */
+    /**
+     * Queues the device pass and, while Drive is in use, the Drive pass. [policy] APPEND_OR_REPLACE after a delete, KEEP at app
+     * start. After a delete, a pass that is only WAITING to retry (backing off) is replaced instead, so a fresh delete never waits
+     * hours behind it (review r1 LOW); the compare-and-set clear makes a restarted pass safe. No input: they read the table.
+     * Blocking (one bounded WorkManager query per work): callers are off main (the FIFO consumer, app start on IO).
+     */
     fun enqueue(context: Context, policy: ExistingWorkPolicy) {
-        val prefs = AppPreferences(context)
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(if (driveFolder(prefs) != null) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED)
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            WORK_NAME, policy,
-            OneTimeWorkRequestBuilder<TextSidecarRefreshWorker>().setConstraints(constraints)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build(),
-        )
+        val wm = WorkManager.getInstance(context)
+        enqueueOne(wm, WORK_NAME, policy, OneTimeWorkRequestBuilder<TextSidecarRefreshWorker>(), NetworkType.NOT_REQUIRED)
+        if (driveFolder(AppPreferences(context)) != null) {
+            enqueueOne(wm, DRIVE_WORK_NAME, policy, OneTimeWorkRequestBuilder<TextSidecarDriveRefreshWorker>(), NetworkType.CONNECTED)
+        }
     }
+
+    private fun enqueueOne(
+        wm: WorkManager, name: String, requested: ExistingWorkPolicy,
+        builder: androidx.work.OneTimeWorkRequest.Builder, network: NetworkType,
+    ) {
+        val request = builder.setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build()
+        wm.enqueueUniqueWork(name, policyFor(wm, name, requested), request)
+    }
+
+    /** REPLACE when the existing work is enqueued only to retry; an unread answer keeps [requested] (never a guess). */
+    private fun policyFor(wm: WorkManager, name: String, requested: ExistingWorkPolicy): ExistingWorkPolicy {
+        if (requested != ExistingWorkPolicy.APPEND_OR_REPLACE) return requested
+        return policyFor(runCatching { wm.getWorkInfosForUniqueWork(name).get(WORK_QUERY_SECONDS, TimeUnit.SECONDS) }.getOrNull(), requested)
+    }
+
+    /** The rule alone: [infos] null (unread, timed out) keeps [requested]. */
+    internal fun policyFor(infos: List<androidx.work.WorkInfo>?, requested: ExistingWorkPolicy): ExistingWorkPolicy {
+        if (requested != ExistingWorkPolicy.APPEND_OR_REPLACE || infos == null) return requested
+        val waitingToRetry = infos.any { it.state == androidx.work.WorkInfo.State.ENQUEUED && it.runAttemptCount > 0 }
+        return if (waitingToRetry) ExistingWorkPolicy.REPLACE else requested
+    }
+
+    /** Whether the sidecar's Drive side is in use now. */
+    fun driveInUse(context: Context): Boolean = driveFolder(AppPreferences(context)) != null
 
     /** The Drive folder the sidecar's Drive side uses now, or null when Drive is not in use (TranscriptSidecar.applyDrive). */
     private fun driveFolder(prefs: AppPreferences): android.net.Uri? {
@@ -92,7 +130,33 @@ object TextSidecarRefresh {
     }
 
     /** One pass over the marks, on IO (folder listings are provider round trips). Never creates the database (L1). */
-    suspend fun runOnce(context: Context): Pass = withContext(Dispatchers.IO) { pass(context) }
+    suspend fun runOnce(context: Context, side: Side = Side.DRIVE): Pass = withContext(Dispatchers.IO) {
+        if (side == Side.DEVICE && driveFolder(AppPreferences(context)) != null) devicePass(context) else pass(context)
+    }
+
+    /**
+     * The device `.md` only, while Drive is in use: never clears a mark (the Drive pass owns it). [Pass.pending] is the marks held,
+     * [Pass.failed] the device failures (a failed listing fails them all).
+     */
+    private suspend fun devicePass(context: Context): Pass {
+        if (!TranscriptDatabase.exists(context)) return Pass(0, 0)
+        val marks = TranscriptDatabase.get(context).textDeleteDao().allDirty()
+        if (marks.isEmpty()) return Pass(0, 0)
+        val prefs = AppPreferences(context)
+        val folder = prefs.getRecordingFolderUri() ?: return Pass(marks.size, 0)
+        val listing = TranscriptSidecar.files.list(context, folder) ?: run {
+            CallEndLog.record(context, "text sidecar refresh: device folder unread; the device pass retries")
+            return Pass(marks.size, marks.size)
+        }
+        val local = TranscriptSidecar.FolderIndex(folder, listing)
+        val settingOn = prefs.isWriteTranscriptSidecarEnabled()
+        val failed = marks.count { mark ->
+            val r = TranscriptSidecar.applyFor(context, mark.displayName, settingOn, index = local, drive = false)
+            r == TranscriptSidecar.SidecarApply.FAILED_KEPT || r == TranscriptSidecar.SidecarApply.STOOD_DOWN
+        }
+        if (failed > 0) CallEndLog.record(context, "text sidecar refresh: device pass, $failed file(s) not brought in line; retried")
+        return Pass(marks.size, failed)
+    }
 
     private suspend fun pass(context: Context): Pass {
         if (!TranscriptDatabase.exists(context)) return Pass(0, 0)
@@ -159,23 +223,35 @@ object TextSidecarRefresh {
     }
 }
 
-/** The worker for [TextSidecarRefresh]. Its input is ignored on purpose: the marks are the to-do list. */
+/**
+ * The device pass of [TextSidecarRefresh] (no network constraint). Its input is ignored on purpose: the marks are the to-do list.
+ * While Drive is in use it succeeds once the device files are in line (the Drive pass holds the marks); otherwise it is the full pass.
+ */
 class TextSidecarRefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
-    override suspend fun doWork(): Result {
-        repeat(MAX_PASSES) {
-            val pass = runCatchingSuspend { TextSidecarRefresh.runOnce(applicationContext) }.getOrElse {
-                val failureClass = it.javaClass.simpleName
-                CallEndLog.record(applicationContext, "text sidecar refresh: marks unread ($failureClass); retried")
-                return Result.retry()
-            }
-            if (pass.pending == 0) return Result.success()
-            // A failure backs off; marks a delete added during this pass (nothing failed) are taken at once.
-            if (pass.failed > 0) return Result.retry()
-        }
-        return Result.retry()
-    }
+    override suspend fun doWork(): Result = TextSidecarPasses.run(applicationContext, TextSidecarRefresh.Side.DEVICE)
+}
 
-    private companion object {
-        const val MAX_PASSES = 3
+/** The Drive pass of [TextSidecarRefresh] (CONNECTED): both sides, and it clears the marks. Its input is ignored. */
+class TextSidecarDriveRefreshWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result = TextSidecarPasses.run(applicationContext, TextSidecarRefresh.Side.DRIVE)
+}
+
+internal object TextSidecarPasses {
+    private const val MAX_PASSES = 3
+
+    suspend fun run(context: Context, side: TextSidecarRefresh.Side): ListenableWorker.Result {
+        val driveOwnsMarks = side == TextSidecarRefresh.Side.DEVICE && TextSidecarRefresh.driveInUse(context)
+        repeat(MAX_PASSES) {
+            val pass = runCatchingSuspend { TextSidecarRefresh.runOnce(context, side) }.getOrElse {
+                val failureClass = it.javaClass.simpleName
+                CallEndLog.record(context, "text sidecar refresh: marks unread ($failureClass); retried")
+                return ListenableWorker.Result.retry()
+            }
+            if (pass.failed > 0) return ListenableWorker.Result.retry()
+            // The device pass while Drive is in use: the device files are in line; the Drive pass clears the marks.
+            if (driveOwnsMarks || pass.pending == 0) return ListenableWorker.Result.success()
+            // Marks a delete added during this pass (nothing failed) are taken at once.
+        }
+        return ListenableWorker.Result.retry()
     }
 }

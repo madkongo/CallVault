@@ -127,8 +127,13 @@ class LibraryTextDeleterTest {
         return withTimeout(10_000) { LibraryTextDeleter.results.filterNotNull().first { it.seq == seq } }
     }
 
+    /** The device pass (no network). */
     private suspend fun runWorker(input: androidx.work.Data = androidx.work.Data.EMPTY): ListenableWorker.Result =
         TestListenableWorkerBuilder<TextSidecarRefreshWorker>(context).setInputData(input).build().doWork()
+
+    /** The Drive pass (CONNECTED), queued only while Drive is in use. */
+    private suspend fun runDriveWorker(): ListenableWorker.Result =
+        TestListenableWorkerBuilder<com.baba.callvault.system.interop.TextSidecarDriveRefreshWorker>(context).build().doWork()
 
     // --- the transaction ---
 
@@ -245,7 +250,7 @@ class LibraryTextDeleterTest {
         files.put(drive, "a.md", "hello there")
         deleteAndWait(listOf("a.ogg"), LibraryRowActions.Page.Transcripts)
 
-        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(ListenableWorker.Result.success(), runDriveWorker())
 
         assertNull(files.textOf(rec, "a.md"))
         assertNull(files.textOf(drive, "a.md"))
@@ -280,7 +285,7 @@ class LibraryTextDeleterTest {
         assertNotNull("the mark is written whatever the setting", marks.dirty("a.ogg"))
         files.creates = 0
 
-        assertEquals(ListenableWorker.Result.success(), runWorker())
+        assertEquals(ListenableWorker.Result.success(), runDriveWorker())
 
         assertFalse("REWROTE: the device file lost the summary", files.textOf(rec, "a.md")!!.contains("Chasing invoice 4021"))
         assertFalse("REWROTE in place on Drive (R3-M3)", files.textOf(drive, "a.md")!!.contains("Chasing invoice 4021"))
@@ -331,10 +336,31 @@ class LibraryTextDeleterTest {
         files.unlistable += drive
         deleteAndWait(listOf("a.ogg"), LibraryRowActions.Page.Transcripts)
 
-        assertEquals(ListenableWorker.Result.retry(), runWorker())
+        assertEquals(ListenableWorker.Result.retry(), runDriveWorker())
 
         assertEquals("hello there", files.textOf(drive, "a.md"))
         assertNotNull(marks.dirty("a.ogg"))
+    }
+
+    @Test
+    fun `review r1 MED - Drive in use and offline, the device md is cleaned at once by the pass that needs no network`() = runBlocking {
+        useDrive()
+        transcript("a.ogg")
+        files.put(rec, "a.md", "hello there")
+        files.put(drive, "a.md", "hello there")
+        files.unlistable += drive
+        deleteAndWait(listOf("a.ogg"), LibraryRowActions.Page.Transcripts)
+
+        assertEquals("the device pass waited for Drive", ListenableWorker.Result.success(), runWorker())
+
+        assertNull("the device md still holds the deleted text", files.textOf(rec, "a.md"))
+        assertEquals("hello there", files.textOf(drive, "a.md"))
+        assertNotNull("the Drive pass still owns the mark", marks.dirty("a.ogg"))
+
+        files.unlistable.clear()
+        assertEquals(ListenableWorker.Result.success(), runDriveWorker())
+        assertNull(files.textOf(drive, "a.md"))
+        assertNull(marks.dirty("a.ogg"))
     }
 
     @Test
