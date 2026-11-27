@@ -188,7 +188,7 @@ internal fun SettingsContactPicker(
                     else stringResource(R.string.settings_select_contacts_outgoing)
             },
             contacts = picker.contacts,
-            initialSelection = picker.selectedNumbers,
+            edits = picker.edits,
             onConfirm = onConfirmContacts,
             onDismiss = onDismissContacts
         )

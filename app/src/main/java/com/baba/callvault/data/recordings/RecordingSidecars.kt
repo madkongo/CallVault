@@ -81,6 +81,8 @@ object RecordingSidecars {
                 val text = runCatchingSuspend { io.read(uri) }.getOrNull()
                 if (text == null) { ok = false; return@forEach }
                 val body = if (new.endsWith(".json", ignoreCase = true)) com.baba.callvault.data.userdata.UserBlockFormat.forCopy(text) else text
+                // A transcript `.md` under a new name is marked BEFORE it exists (r3), or a setting-off delete would skip it.
+                if (TranscriptSidecar.isSidecarName(new) && !com.baba.callvault.system.interop.SidecarMarks.markMayExist(context, new)) { ok = false; return@forEach }
                 if (runCatchingSuspend { io.put(folder, new, null, body) }.getOrNull() == null) ok = false
             }
         }
@@ -103,6 +105,9 @@ object RecordingSidecars {
             var renamed = 0
             renamePlan(listing.names, fromAudio, toAudio).forEach { (old, new) ->
                 val uri = listing.uris[listing.names.indexOf(old)]
+                // A transcript `.md` under a new name is marked BEFORE the rename (r3); without the mark it stays under its old
+                // name and the next rescan tries again.
+                if (TranscriptSidecar.isSidecarName(new) && !com.baba.callvault.system.interop.SidecarMarks.markMayExist(context, new)) return@forEach
                 // renameDocument answers null when the provider refused (it hands back the same URI when the document kept it).
                 val ok = runCatching { android.provider.DocumentsContract.renameDocument(context.contentResolver, uri, new) }.getOrNull() != null
                 if (ok) renamed++ else com.baba.callvault.system.storage.DriveCopyJournal.record(context, "rename re-link: a sidecar of a renamed recording was not renamed; it stays under its old name")

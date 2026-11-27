@@ -20,6 +20,8 @@ import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.db.PendingUserDeleteEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.services.recording.aftercall.AfterCallDecision
+import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
@@ -71,6 +73,9 @@ object RecordingDeleter {
     /** One delete at a time; the app-start drain waits for a user's delete and the other way round (round 2, Kotlin L4). */
     private val deleteLock = Mutex()
 
+    /** Whether a delete holds the lock now. For the test that proves the after-call withdraw runs after it is released. */
+    internal val isBusy: Boolean get() = deleteLock.isLocked
+
     /** Deletes every copy of [items] in every configured folder, the way a whole-recording delete always did, per copy. */
     suspend fun deleteRecordings(context: Context, items: List<RecordingItem>): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
@@ -87,14 +92,19 @@ object RecordingDeleter {
     suspend fun deleteCopies(context: Context, uris: List<Uri>): DeleteOutcome =
         withContext(Dispatchers.IO + NonCancellable) {
             if (uris.isEmpty()) return@withContext DeleteOutcome(false, emptyList())
-            deleteLock.withLock { deleteCopiesLocked(context, uris.distinct()) }
+            val marks = RunMarks()
+            val outcome = deleteLock.withLock { deleteCopiesLocked(context, uris.distinct(), marks) }
+            // After the lock is released (Q8): the withdraw does no provider I/O, but it must never hold up the next delete.
+            withdrawAfter(context, marks)
+            outcome
         }
 
-    private suspend fun deleteCopiesLocked(context: Context, uris: List<Uri>): DeleteOutcome {
+    private suspend fun deleteCopiesLocked(context: Context, uris: List<Uri>, marks: RunMarks): DeleteOutcome {
         val db = RecordingDatabase.get(context)
         // Which recording each copy belongs to, read BEFORE anything is deleted.
         val found = uris.mapNotNull { u -> runCatchingSuspend { db.recordingDao().findByUri(u.toString()) }.getOrNull()?.let { it to u } }
         val byName = found.groupBy({ it.first.displayName }, { it.second })
+        markHeldDeleteStarted(context, byName.keys) // N2-083: the user's intent, on record before any copy is touched
         found.groupBy({ it.first.displayName }, { (row, u) -> PendingCopy.line(u.toString(), PendingCopy.sizeOf(row, u.toString())) }).forEach { (name, lines) ->
             runCatchingSuspend { recordPending(db, name, lines) }
                 .onFailure { AppLogger.w(TAG, "Could not record the delete before it ran: ${it.javaClass.simpleName}") }
@@ -107,17 +117,20 @@ object RecordingDeleter {
             var deleted = false
             for (uri in uris) {
                 val result = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
+                val owner = found.firstOrNull { it.second == uri }?.first?.displayName
                 if (result.isGone()) {
                     deleted = deleted || result == DeleteLog.Outcome.DELETED
+                    if (result == DeleteLog.Outcome.DELETED && owner != null) marks.deleted(owner, keyOf(uri))
                     // The data goes only if this was the recording's last copy (removeCopyByUri says so).
                     RecordingCatalog.removeCopyByUri(context, uri, CascadeReason.USER_DELETE)?.let { orphaned += it }
                 } else {
                     AppLogger.w(TAG, "A copy survives: the provider refused or could not answer; its row and data are kept")
                     survivors += CopyPlace(kindOf(context, uri), uri, unknown = result == DeleteLog.Outcome.UNKNOWN)
-                    if (result == DeleteLog.Outcome.UNKNOWN) found.firstOrNull { it.second == uri }?.let { unknownNames += it.first.displayName }
+                    if (result == DeleteLog.Outcome.UNKNOWN) owner?.let { unknownNames += it } else owner?.let { marks.survived += it }
                 }
             }
             RecordingSidecars.deleteOrphanedFor(context, orphaned)
+            marks.completed += orphaned
             told += byName.keys - unknownNames
             DeleteOutcome(deleted, survivors)
         }.getOrElse {
@@ -168,9 +181,18 @@ object RecordingDeleter {
     private fun kindOf(context: Context, uri: Uri) =
         if (RecordingsRepository.copyLabelOf(context, uri) == DeleteLog.DRIVE) CopyKind.DRIVE else CopyKind.DEVICE
 
-    private suspend fun deleteByNames(context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>): DeleteOutcome =
-        deleteLock.withLock {
+    private suspend fun deleteByNames(context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>): DeleteOutcome {
+        val marks = RunMarks()
+        val outcome = deleteLock.withLock { deleteByNamesLocked(context, names, knownCopies, marks) }
+        // After the lock is released (Q8); see deleteCopies.
+        withdrawAfter(context, marks)
+        return outcome
+    }
+
+    private suspend fun deleteByNamesLocked(context: Context, names: List<String>, knownCopies: List<Pair<String, Uri>>, marks: RunMarks): DeleteOutcome =
+        run {
             val db = RecordingDatabase.get(context)
+            markHeldDeleteStarted(context, names) // N2-083: the user's intent, on record before any copy is touched
             // On record first (#258). If the record cannot be written the delete still runs: the user asked for it.
             names.forEach { n ->
                 runCatchingSuspend { recordPending(db, n, emptyList()) }
@@ -179,7 +201,7 @@ object RecordingDeleter {
             val completed = ArrayList<String>()
             val reported = ArrayList<String>()
             // The whole body is guarded: an exception must not crash the caller's scope, skip the spinner's end or clear the record.
-            val outcome = runCatchingSuspend { deleteBody(context, db, names, knownCopies, completed, reported) }.getOrElse {
+            val outcome = runCatchingSuspend { deleteBody(context, db, names, knownCopies, completed, reported, marks) }.getOrElse {
                 AppLogger.w(TAG, "A delete failed part-way: ${it.javaClass.simpleName}")
                 DeleteOutcome(deleted = completed.isNotEmpty(), survivors = emptyList(), failed = true)
             }
@@ -188,12 +210,14 @@ object RecordingDeleter {
             // failed part-way stays pending so the rescan and the drain finish it.
             runCatchingSuspend { db.pendingUserDeleteDao().clear(completed + reported) }
                 .onFailure { AppLogger.w(TAG, "Could not clear the pending deletes: ${it.javaClass.simpleName}") }
+            marks.completed += completed
+            marks.survived += reported
             outcome
         }
 
     private suspend fun deleteBody(
         context: Context, db: RecordingDatabase, names: List<String>, knownCopies: List<Pair<String, Uri>>, completed: MutableList<String>,
-        reported: MutableList<String>,
+        reported: MutableList<String>, marks: RunMarks,
     ): DeleteOutcome {
         val prefs = AppPreferences(context)
         // 1. Every copy: the rows' own, the exact files the screen holds, and any same-named audio in the folders.
@@ -219,6 +243,7 @@ object RecordingDeleter {
             val outcome = RecordingsRepository.deleteOne(context, uri, RecordingsRepository.copyLabelOf(context, uri))
             if (outcome.isGone()) {
                 deleted = deleted || outcome == DeleteLog.Outcome.DELETED
+                if (outcome == DeleteLog.Outcome.DELETED) marks.deleted(name, keyOf(uri))
                 // The row loses this copy only; its data stays until the last one is gone.
                 RecordingCatalog.removeCopyByUri(context, uri, reason = null)
             } else {
@@ -241,8 +266,49 @@ object RecordingDeleter {
         return DeleteOutcome(deleted, survivors, failed = cascadeFailed)
     }
 
+    /**
+     * What one delete run did, per name, for the after-call withdraw and the note writer (N2-083, §2.1 M5): the document keys
+     * whose copy got [DeleteLog.Outcome.DELETED] (`doc.delete()` returned true; ABSENT does not count, it rests on `exists()`),
+     * the names whose cascade COMPLETED, and the names the user was told survive.
+     */
+    internal class RunMarks {
+        val deletedKeys = HashMap<String, MutableSet<String>>()
+        val completed = LinkedHashSet<String>()
+        val survived = LinkedHashSet<String>()
+        fun deleted(name: String, key: String) { deletedKeys.getOrPut(name) { HashSet() } += key }
+    }
+
+    /**
+     * Identity of every recording whose cascade completed in THIS process: name to the document keys of the copies deleted
+     * (R2-M3). Read by [com.baba.callvault.data.UserWrites] to drop a queued note write for a recording the user just deleted.
+     * It never overrides a recording that exists now: presence read from the catalog or the transcript table wins.
+     */
+    private val completedThisProcess = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+
+    /** The document keys deleted with [name]'s completed cascade in this process, or null when there was none. */
+    fun completedThisProcess(name: String): Set<String>? = completedThisProcess[name]
+
+    /** Records the run, then hands the after-call hold the names it may withdraw. Called with the deleter's lock released. */
+    private fun withdrawAfter(context: Context, marks: RunMarks) {
+        marks.completed.forEach { n -> completedThisProcess.merge(n, marks.deletedKeys[n].orEmpty()) { a, b -> a + b } }
+        runCatching { withdrawer(context, marks.completed.associateWith { marks.deletedKeys[it].orEmpty() }, marks.survived - marks.completed) }
+            .onFailure { AppLogger.w(TAG, "Could not settle the after-call questions of deleted calls: ${it.javaClass.simpleName}") }
+    }
+
+    /** The after-call withdraw. A seam for tests; always [AfterCallDecision.withdrawDeleted] in the app. */
+    @androidx.annotation.VisibleForTesting
+    internal var withdrawer: (Context, Map<String, Set<String>>, Set<String>) -> Unit = { context, done, survived ->
+        AfterCallDecision.withdrawDeleted(context, done, survived)
+    }
+
+    /** Marks every held name in [names] as "the user started a delete" (one prefs commit each, no provider I/O). */
+    private fun markHeldDeleteStarted(context: Context, names: Collection<String>) {
+        val held = AfterCallDecisions.pendingNames(context)
+        names.filter { it in held }.forEach { AfterCallDecisions.setUserDeleteStarted(context, it, started = true) }
+    }
+
     /** A copy's identity: the document, not the URI text (a row's URI and a folder listing's name the same file differently). */
-    private fun keyOf(uri: Uri): String =
+    fun keyOf(uri: Uri): String =
         runCatching { "${uri.authority}|${DocumentsContract.getDocumentId(uri)}" }.getOrDefault(uri.toString())
 
     /** What each pending delete covers: the chosen copies' document keys, or an empty set for "the whole recording". */
@@ -260,6 +326,10 @@ object RecordingDeleter {
      */
     fun covers(scope: Map<String, Long?>, uri: String, size: Long?): Boolean =
         scope.isEmpty() || (size != null && scope[keyOf(Uri.parse(uri))] == size)
+
+    /** Whether [name] has a pending user-delete row; null when the table could not be read (never "no row"). */
+    suspend fun isPending(context: Context, name: String): Boolean? =
+        runCatchingSuspend { RecordingDatabase.get(context).pendingUserDeleteDao().find(name) != null }.getOrNull()
 
     /** Names the user deleted whose clean-up did not finish (a process death), for the rescan and the drain. */
     suspend fun pendingNames(context: Context): Set<String> =

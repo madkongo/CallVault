@@ -183,7 +183,7 @@ object RunStore {
             db.verifyPendingDao().clear(name, runId)
         }
         TranscribeAgainBackup.clear(context, name)
-        runCatchingSuspend { TranscriptSidecar.writeOrClear(context, name) }
+        runCatchingSuspend { TranscriptSidecar.applyFor(context, name) }
             .onFailure { AppLogger.w(TAG, "Could not clear the sidecar of a discarded transcript: ${it.javaClass.simpleName}") }
     }
 

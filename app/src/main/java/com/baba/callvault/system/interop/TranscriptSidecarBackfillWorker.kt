@@ -26,8 +26,8 @@ import com.baba.callvault.utils.AppLogger
 class TranscriptSidecarBackfillWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
-        TranscriptSidecar.backfillAll(applicationContext)
-        return Result.success()
+        // A folder that could not be listed is retried with backoff, never read as "no files" (G11-A).
+        return if (TranscriptSidecar.backfillAll(applicationContext)) Result.success() else Result.retry()
     }
 
     companion object {

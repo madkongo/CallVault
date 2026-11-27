@@ -185,6 +185,8 @@ import com.baba.callvault.ui.common.rememberPageSearch
 import com.baba.callvault.ui.common.MergeCallsDialog
 import com.baba.callvault.ui.common.UnMergeDialog
 import com.baba.callvault.ui.common.MergeProgressState
+import com.baba.callvault.data.transcripts.export.ExportParts
+import com.baba.callvault.ui.common.DeleteAction
 import com.baba.callvault.ui.common.DeleteCopiesDialog
 import com.baba.callvault.ui.common.ListPlayback
 import com.baba.callvault.ui.common.ListSeekBar
@@ -1031,15 +1033,11 @@ fun HomeScreen(
                 summaryState = summaryState,
                 peaks = peaks,
                 note = note,
-                onNoteChange = { text ->
-                    transcriptScope.launch {
-                        RecordingExtrasRepository.saveNote(context, displayName, text)
-                    }
-                },
+                onNoteChange = HomeUserWrites.noteSaver(context, displayName, openItem),
                 flags = flags,
                 onPlayFromFlag = { atMs -> viewModel.playFrom(openItem.uri, atMs.toInt()) },
                 onRemoveFlag = { atMs ->
-                    transcriptScope.launch { FlagRepository.remove(context, displayName, atMs) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { FlagRepository.remove(it, displayName, atMs) }
                 },
                 isFavourite = isFavourite,
                 onToggleFavourite = {
@@ -1048,19 +1046,19 @@ fun HomeScreen(
                 tags = tags,
                 knownTags = knownTags.map { it.tag },
                 onAddTag = { text ->
-                    transcriptScope.launch { TagRepository.add(context, displayName, text) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.add(it, displayName, text) }
                 },
                 onRemoveTag = { tag ->
-                    transcriptScope.launch { TagRepository.remove(context, displayName, tag) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.remove(it, displayName, tag) }
                 },
                 onRenameTag = { tag, newName ->
-                    transcriptScope.launch { TagRepository.rename(context, tag, newName) }
+                    HomeUserWrites.tagWrite(context, null, null) { TagRepository.rename(it, tag, newName) }
                 },
                 onDeleteTagEverywhere = { tag ->
-                    transcriptScope.launch { TagRepository.deleteEverywhere(context, tag) }
+                    HomeUserWrites.tagWrite(context, null, null) { TagRepository.deleteEverywhere(it, tag) }
                 },
                 onDismissSuggestedTag = { tag ->
-                    transcriptScope.launch { TagRepository.dismissSuggestion(context, displayName, tag) }
+                    HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.dismissSuggestion(it, displayName, tag) }
                 },
                 onSummarise = { SummaryScheduler.runNow(context, displayName) },
                 onStopSummary = { SummaryScheduler.stopNow(context) },
@@ -1378,7 +1376,7 @@ fun HomeScreen(
             onShare = { displayName ->
                 openShare(listOf(displayName), LibraryRowActions.Page.Transcripts.sharePart, libraryTitleOf(displayName))
             },
-            onSave = { displayName, format ->
+            onSave = { displayName, format, includeNote ->
                 transcriptScope.launch {
                     saveLibraryRow(
                         context = context,
@@ -1387,6 +1385,7 @@ fun HomeScreen(
                         format = format,
                         speakers = librarySpeakerLabels,
                         exportLabels = libraryExportLabels,
+                        parts = ExportParts.forTranscriptPage(includeNote),
                     )
                 }
             },
@@ -1466,6 +1465,8 @@ fun HomeScreen(
                         format = format,
                         speakers = librarySpeakerLabels,
                         exportLabels = libraryExportLabels,
+                        // The summary alone, never the transcript, the note or the tags (N2-085).
+                        parts = ExportParts.SUMMARY_ONLY,
                     )
                 }
             },
@@ -1572,6 +1573,7 @@ fun HomeScreen(
                 onSeek = { viewModel.seekTo(it) },
                 onDeleteAll = { viewModel.deleteRecording(item) },
                 onDeleteUri = { uri -> viewModel.deleteUri(uri) },
+                onDeletePinned = { viewModel.deletePinnedCopy(item, it) },
                 transcriptStatus = transcriptStatuses[item.displayName] ?: TranscriptStatus.NONE,
                 // Only the recording actually in hand gets the number; every other row that
                 // happens to be queued keeps spinning, because none of them has started.
@@ -1986,6 +1988,7 @@ fun HomeScreen(
         // a null row?.uri would call an idle player "this recording".
         val isThisTrack = row != null && playback.activeUri == row.uri
 
+        val noteSavesFailed by com.baba.callvault.data.UserWrites.failedNotes.collectAsStateWithLifecycle()
         val sheetSummary by rememberSummaryState(displayName)
         // forName, not the raw name: this page is the ordinary destination for a transcript whose
         // recording is gone — every finished transcribe-only import is one — and without it the
@@ -2080,11 +2083,8 @@ fun HomeScreen(
             // The same table, the same key and the same export the playback screen writes to — a
             // second door onto one note, not a second note. It is the ONLY door for a transcript
             // whose recording is gone, which has no playback screen to reach.
-            onNoteChange = { text ->
-                transcriptScope.launch {
-                    RecordingExtrasRepository.saveNote(context, displayName, text)
-                }
-            },
+            onNoteChange = HomeUserWrites.noteSaver(context, displayName, row),
+            noteSaveFailed = displayName in noteSavesFailed,
             tags = sheetTags,
             positionMs = if (isThisTrack) playback.positionMs.toLong() else -1L,
             // Before play the sheet showed 0:00 / 0:00 for EVERY recording, a healthy 12 s import included
@@ -2213,17 +2213,13 @@ fun HomeScreen(
             DeleteCopiesDialog(
                 item = row,
                 name = RecordingLabel.of(row) ?: RecordingLabel.forName(displayName),
-                onConfirm = { scope ->
+                onConfirm = { action ->
                     confirmDeleteFor = null
                     // Leave the screen only once it is settled: the recording is about to stop
                     // existing, and the list is where the result belongs. Cancelling stays put.
                     playbackFor = null
-                    deleteByScope(
-                        item = row,
-                        scope = scope,
-                        onDeleteAll = { viewModel.deleteRecording(row) },
-                        onDeleteUri = { viewModel.deleteUri(it) }
-                    )
+                    deletePinned(action, onDeleteAll = { viewModel.deleteRecording(row) },
+                        onDeletePinned = { viewModel.deletePinnedCopy(row, it) })
                 },
                 onDismiss = { confirmDeleteFor = null }
             )
@@ -2420,7 +2416,7 @@ fun HomeScreen(
                 else -> stringResource(R.string.transcript_delete_confirm_message, label)
             },
             onConfirm = {
-                transcriptScope.launch { TranscriptRepository.delete(context, displayName) }
+                HomeUserWrites.deleteTexts(context, listOf(displayName), LibraryRowActions.Page.Transcripts)
                 // Deleted, so there is nothing to go back to — and nothing left on the page that was
                 // showing it, which is still composed underneath this dialog. Leaving it there would
                 // hold a reader on a page whose text is being removed from under them, and leave the
@@ -2451,7 +2447,7 @@ fun HomeScreen(
             // confirmation that implied otherwise would teach the user to distrust the ones that are.
             message = stringResource(R.string.library_summary_delete_confirm_message, label),
             onConfirm = {
-                transcriptScope.launch { TranscriptRepository.deleteSummary(context, displayName) }
+                HomeUserWrites.deleteTexts(context, listOf(displayName), LibraryRowActions.Page.Summaries)
                 deleteSummaryFor = null
             },
             onDismiss = { deleteSummaryFor = null },
@@ -2476,23 +2472,10 @@ fun HomeScreen(
                 libraryRecordings.none { it.displayName == name }
             },
             onConfirm = {
-                transcriptScope.launch {
-                    // One at a time, in the order they were listed. Each delete is its own
-                    // transaction, so a failure part-way through leaves the ones already removed
-                    // removed rather than rolling back a batch the user has watched disappear.
-                    picked.forEach { name ->
-                        when (page) {
-                            LibraryRowActions.Page.Summaries ->
-                                TranscriptRepository.deleteSummary(context, name)
-
-                            // The TEXT. Never RecordingCatalog.removeName, which runs the cascade
-                            // and would take the recording's note, tags and stars with it — from a
-                            // page about words.
-                            LibraryRowActions.Page.Transcripts ->
-                                TranscriptRepository.delete(context, name)
-                        }
-                    }
-                }
+                // One at a time, in the order they were listed; each row its own transaction, on the process-level writer so
+                // leaving the screen cannot stop the batch halfway (G11-A). The TEXT only, never RecordingCatalog.removeName,
+                // which would take the recording's note, tags and stars with it — from a page about words.
+                HomeUserWrites.deleteTexts(context, picked, page)
                 showLibraryBulkDelete = false
                 librarySelection = LibrarySelection.EMPTY
             },
@@ -3927,34 +3910,24 @@ private sealed interface DeleteTarget {
 }
 
 /**
- * Applies a chosen [DeleteScope] to one recording.
+ * Applies a confirmed single delete (G11-A, N2-026) to one recording.
  *
  * Shared by the row's overflow menu and the playback screen so the two cannot drift into deleting
- * different files from the same answer to the same question.
+ * different files from the same answer to the same question. A one-copy row never takes the
+ * delete-every-same-named-copy path (a stale catalogue could hide a second copy the row never showed),
+ * and never deletes a bare URI either (a stale URI reads "missing" and would cascade the data away
+ * while the audio survives): like one side of a BOTH row, it is resolved against its pin first, and
+ * nothing is deleted when it cannot be found. A BOTH row with "both" keeps the long-standing name walk.
  */
-private fun deleteByScope(
-    item: RecordingItem,
-    scope: DeleteScope,
+private fun deletePinned(
+    action: DeleteAction,
     onDeleteAll: () -> Unit,
-    onDeleteUri: (Uri) -> Unit
+    onDeletePinned: (DeleteAction.PinnedCopy) -> Unit,
 ) {
-    when {
-        // One copy: delete exactly the file this row stands for, and nothing else.
-        //
-        // NOT the delete-every-same-named-copy path, even though it would usually agree. The card
-        // says this recording is in one place; if the catalogue is stale and a second copy exists
-        // that the row never showed, deleting it would destroy a file the user was not told about.
-        item.source != RecordingSource.BOTH -> onDeleteUri(item.uri)
-
-        // Both copies: the long-standing delete-everything-by-this-name path, unchanged. It is a
-        // superset of the two URIs below, which is what "delete this recording" has always meant.
-        scope == DeleteScope.BOTH -> onDeleteAll()
-
-        // One side of a two-copy recording. Delegated rather than hand-rolled: RecordingSelection
-        // is where the bulk delete works out which files a scope means, it is free of Compose, and
-        // it is under test — the last property being the one that matters when the answer is a
-        // list of files about to be destroyed.
-        else -> RecordingSelection.urisToDelete(listOf(item), scope).forEach(onDeleteUri)
+    when (action) {
+        DeleteAction.WholeRecording -> onDeleteAll()
+        is DeleteAction.PinnedCopy -> onDeletePinned(action)
+        DeleteAction.Nothing -> Unit
     }
 }
 
@@ -3992,6 +3965,7 @@ private fun RecordingRow(
     onSeek: (Int) -> Unit,
     onDeleteAll: () -> Unit,
     onDeleteUri: (Uri) -> Unit,
+    onDeletePinned: (DeleteAction.PinnedCopy) -> Unit,
     transcriptStatus: TranscriptStatus,
     onTranscribe: () -> Unit,
     onOpenTranscript: () -> Unit,
@@ -4046,9 +4020,9 @@ private fun RecordingRow(
             DeleteCopiesDialog(
                 item = item,
                 name = primaryLabel,
-                onConfirm = { scope ->
+                onConfirm = { action ->
                     deleteTarget = null
-                    deleteByScope(item, scope, onDeleteAll, onDeleteUri)
+                    deletePinned(action, onDeleteAll, onDeletePinned)
                 },
                 onDismiss = { deleteTarget = null }
             )

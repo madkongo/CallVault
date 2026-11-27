@@ -1,0 +1,8 @@
+# G11 CH04: plain remember { mutableStateOf } in a @Composable *Dialog, or in a G11 dialog file; it is lost on recreation.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+ui/common/MergeCallsDialog.kt 1 # the picked order (`picked`) of the merge dialog; nothing is destroyed by losing it (the merge has its own confirm); not in G11-A's §2.6 list, owned by a later G11 batch
+ui/common/SummaryRequirementsDialog.kt 1 # the "don't ask again" tick (`dontAskAgain`) seeded from the setting; losing it re-shows the default, nothing is destroyed; not in G11-A's §2.6 list
+ui/common/TranscribeAgainDialog.kt 3 # language, service and delete-summary picks, each keyed and re-seeded from the call's own settings; nothing is destroyed until Confirm; not in G11-A's §2.6 list
+ui/common/TranscribeConfirmDialog.kt 1 # the "don't ask again" tick; losing it re-shows the default; not in G11-A's §2.6 list
+ui/common/TranscribeLanguageDialog.kt 1 # the language pick, keyed on the setting it is seeded from; not in G11-A's §2.6 list
+ui/screens/PlaybackScreen.kt 2 # the add-tag and rename-tag text fields' typed text (TagDialogs); a short label, re-typed; not in G11-A's §2.6 list

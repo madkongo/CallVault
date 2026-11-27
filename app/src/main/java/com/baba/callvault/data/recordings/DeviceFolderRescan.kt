@@ -122,8 +122,13 @@ object DeviceFolderRescan {
             FingerprintBackfill.schedule(context, delayMinutes = 0L)
             val fingerprintOf = { file: Listed -> FileFingerprint.of(context, file.uri.toUri(), file.sizeBytes, file.lastModified) }
             val catalog = RecordingCatalog.all(context)
+            val names = listedNames(context, folder)
+            // Any transcript `.md` in the folder (ours, copied in by hand, or restored) may hold text a later delete must clear (r3).
+            names?.filter { com.baba.callvault.system.interop.TranscriptSidecar.isSidecarName(it) }?.let {
+                com.baba.callvault.system.interop.SidecarMarks.markFound(context, it)
+            }
             val plan = plan(
-                prefs.getStorageTarget(), audio, listedNames(context, folder), catalog,
+                prefs.getStorageTarget(), audio, names, catalog,
                 inFolder, System.currentTimeMillis(), fingerprintOf,
             )
             val gone = plan.forgetCandidates.filter { isGone(context, it.toUri()) }.toSet()

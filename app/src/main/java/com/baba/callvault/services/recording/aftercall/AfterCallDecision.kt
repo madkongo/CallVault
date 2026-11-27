@@ -14,12 +14,17 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingsRepository
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.ui.screens.AfterCallOverlay
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -229,6 +234,60 @@ object AfterCallDecision {
     }
 
     /**
+     * N2-083: the user deleted held recordings in the app. Called by [RecordingDeleter] after its lock is released, with
+     * [done] = every name whose cascade COMPLETED in that run and the document keys of its copies that got
+     * [com.baba.callvault.data.recordings.DeleteLog.Outcome.DELETED] (`doc.delete()` returned true). Never reads the
+     * provider (H1): `DocumentFile.exists()` is false on any provider error, so it is no proof of "gone".
+     *
+     * A held name is withdrawn only when its held copy's document key is among the DELETED keys and its Delete was not
+     * tapped on the question (that flow owns it). [survived] are names the user was told survive: their intent mark is
+     * cleared (L7), so a later unrelated loss of the row is never read as a user delete.
+     */
+    fun withdrawDeleted(context: Context, done: Map<String, Set<String>>, survived: Set<String>) {
+        survived.forEach { name ->
+            val held = AfterCallDecisions.peek(context, name) ?: return@forEach
+            if (held.userDeleteStarted) AfterCallDecisions.setUserDeleteStarted(context, name, started = false)
+        }
+        done.forEach { (name, deletedKeys) ->
+            val held = AfterCallDecisions.peek(context, name) ?: return@forEach
+            if (held.deleteRequested) return@forEach
+            if (RecordingDeleter.keyOf(held.uri) !in deletedKeys) return@forEach
+            withdraw(context, name)
+        }
+    }
+
+    /** Ends the wait for a recording the user deleted in the app: no hand-offs, no question, no delete work left. */
+    private fun withdraw(context: Context, name: String) {
+        val held = AfterCallDecisions.release(context, name) ?: return
+        AfterCallWork.cancelDelete(context, name)
+        AfterCallWork.cancelUnansweredCheck(context, name)
+        AfterCallNotifier.cancel(context, held.notificationId)
+        CallEndLog.record(context, "after-call question withdrawn: deleted in the app")
+    }
+
+    /**
+     * The start-up half of the withdraw (N2-083): only an entry with the user's own delete intent and no Delete tapped on the
+     * question, and only when our own bookkeeping says the delete finished: the catalog row READ absent AND no pending
+     * user-delete row. Either read failing is UNKNOWN: the question is kept. Returns whether it withdrew.
+     */
+    internal suspend fun withdrawIfDeletedByUser(context: Context, entry: AfterCallDecisions.Held): Boolean {
+        if (!entry.userDeleteStarted || entry.deleteRequested) return false
+        val inCatalog = catalogPresence(context, entry.displayName)
+        val pending = RecordingDeleter.isPending(context, entry.displayName)
+        if (inCatalog == null || pending == null) {
+            CallEndLog.record(context, "after-call withdraw: state unknown; question kept")
+            return false
+        }
+        if (inCatalog || pending) return false
+        withdraw(context, entry.displayName)
+        return true
+    }
+
+    /** Whether the catalog has a row for the name; null when unread. A seam for tests. */
+    @androidx.annotation.VisibleForTesting
+    internal var catalogPresence: suspend (Context, String) -> Boolean? = { context, name -> RecordingCatalog.contains(context, name) }
+
+    /**
      * Puts back what a killed process or a reboot can take away from a held recording: its 24-hour check
      * (KEEP, so a scheduled one is never pushed back; with what is left of the 24 hours, so an overdue one
      * runs now), its pending delete, and its question — unless the user swiped that away. Idempotent: run at
@@ -242,22 +301,43 @@ object AfterCallDecision {
             if (kept > 0) AppLogger.i(TAG, "Asking is off; kept $kept waiting recording(s) at start")
         }
         val now = System.currentTimeMillis()
-        val held = AfterCallDecisions.all(context)
-        held.forEach { entry ->
-            runCatching {
-                val name = entry.displayName
-                AfterCallWork.scheduleUnansweredCheck(
-                    context, name, AfterCallPolicy.remainingUnansweredDelayMs(entry.askedAt, now), replace = false,
-                )
-                if (entry.deleteRequested) {
-                    AfterCallWork.scheduleDelete(context, name, AfterCallPolicy.DELETE_UNDO_WINDOW_MS, replace = false)
-                }
-                if (AfterCallPolicy.shouldRepostQuestion(entry.deleteRequested, entry.dismissed)) {
-                    repostIfStillWaiting(context, entry)
-                }
-            }.onFailure { AppLogger.w(TAG, "Could not restore a held recording's question: ${it.message}") }
-        }
+        // A held recording the user deleted in the app, whose delete finished by our own bookkeeping, loses its question
+        // (N2-083). Its two reads are database reads, so those entries are settled on the process scope; every other entry is
+        // restored here as before. A candidate that is not withdrawn is restored there, the same way.
+        val (candidates, held) = AfterCallDecisions.all(context).partition { it.userDeleteStarted && !it.deleteRequested }
+        held.forEach { restore(context, it, now) }
         if (held.isNotEmpty()) AppLogger.i(TAG, "Restored ${held.size} held recording(s) at start")
+        if (candidates.isNotEmpty()) lastWithdrawCheck = com.baba.callvault.ProcessScope.scope.launch {
+            candidates.forEach { entry ->
+                val withdrawn = runCatchingSuspend { withdrawIfDeletedByUser(context, entry) }.getOrElse { e ->
+                    val failureClass = e.javaClass.simpleName
+                    CallEndLog.record(context, "after-call withdraw: state unknown; question kept ($failureClass)")
+                    false
+                }
+                if (!withdrawn) restore(context, entry, now)
+            }
+        }
+    }
+
+    /** The start-up withdraw check's job, so a test can wait for it. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var lastWithdrawCheck: kotlinx.coroutines.Job? = null
+
+    /** Puts back one held entry's 24-hour check, its pending delete and its question (see [reconcile]). */
+    private fun restore(context: Context, entry: AfterCallDecisions.Held, now: Long) {
+        runCatching {
+            val name = entry.displayName
+            AfterCallWork.scheduleUnansweredCheck(
+                context, name, AfterCallPolicy.remainingUnansweredDelayMs(entry.askedAt, now), replace = false,
+            )
+            if (entry.deleteRequested) {
+                AfterCallWork.scheduleDelete(context, name, AfterCallPolicy.DELETE_UNDO_WINDOW_MS, replace = false)
+            }
+            if (AfterCallPolicy.shouldRepostQuestion(entry.deleteRequested, entry.dismissed)) {
+                repostIfStillWaiting(context, entry)
+            }
+        }.onFailure { AppLogger.w(TAG, "Could not restore a held recording's question: ${it.message}") }
     }
 
     /**

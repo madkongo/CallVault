@@ -33,7 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -67,11 +67,12 @@ fun FileNameFormatDialog(
     onDismiss: () -> Unit
 ) {
     val startsCustom = !CustomFileNameTemplate.isPreset(initialFormat)
-    var selectedKey by remember {
+    // Saveable (N2-139): a rotation or a theme change keeps the choice and what was typed.
+    var selectedKey by rememberSaveable {
         mutableStateOf(if (startsCustom) CUSTOM_KEY else presetForTemplateOrFirst(initialFormat).template)
     }
     // Opening Custom from a preset starts from that preset, so there is something to edit.
-    var customText by remember { mutableStateOf(initialFormat) }
+    var customText by rememberSaveable { mutableStateOf(initialFormat) }
     val isCustom = selectedKey == CUSTOM_KEY
     val template = if (isCustom) customText.trim() else selectedKey
     val problem = if (isCustom) CustomFileNameTemplate.problemOf(customText) else null

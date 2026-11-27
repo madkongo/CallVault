@@ -19,7 +19,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.baba.callvault.R
@@ -42,7 +43,8 @@ fun DeleteRecordingDialog(
     onDismiss: () -> Unit,
     message: String = stringResource(R.string.home_delete_confirm_message, name),
     title: String = stringResource(R.string.home_delete_confirm_title),
-    body: (@Composable () -> Unit)? = null
+    body: (@Composable () -> Unit)? = null,
+    confirmEnabled: Boolean = true,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -55,7 +57,7 @@ fun DeleteRecordingDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onConfirm) {
+            TextButton(onClick = onConfirm, enabled = confirmEnabled) {
                 Text(text = stringResource(R.string.home_delete))
             }
         },
@@ -80,29 +82,38 @@ fun DeleteRecordingDialog(
  * for the same reason recorded there: three destructive actions laid out side by side turn a single
  * decision into a wall of them, and put the dangerous option next to the safe one.
  *
- * @param onConfirm receives the chosen scope. For a recording that exists in only one place it is
- *                  always [DeleteScope.BOTH] — "everything there is" — so callers need no special
- *                  case for the unambiguous kind.
+ * **Pinned to its copies (G11-A, N2-026, H2).** The dialog remembers the copy URIs and sizes it opened with, saved across
+ * recreation with the choice. If the row's copies change while it is open (a copy vanished, an upload added one, a size
+ * changed) it asks again with nothing pre-selected, so a choice made for two copies is never applied to the one left. The
+ * plain one-copy dialog names the copy it deletes.
+ *
+ * @param onConfirm receives what to delete; [DeleteAction.Nothing] is never passed.
  */
 @Composable
 fun DeleteCopiesDialog(
     item: RecordingItem,
     name: String,
-    onConfirm: (DeleteScope) -> Unit,
+    onConfirm: (DeleteAction) -> Unit,
     onDismiss: () -> Unit
 ) {
-    if (item.source != RecordingSource.BOTH) {
+    var saved by rememberSaveable(item.displayName, stateSaver = DeleteDialogStateSaver) {
+        mutableStateOf(DeleteDialogState.opened(item))
+    }
+    val state = DeleteDialogState.settle(saved, item)
+    if (state != saved) SideEffect { saved = state }
+    val pin = state.pin ?: return
+    val confirm = { DeleteAction.of(state, item).takeIf { it != DeleteAction.Nothing }?.let(onConfirm) ?: Unit }
+
+    if (!pin.isBoth) {
         DeleteRecordingDialog(
             name = name,
-            onConfirm = { onConfirm(DeleteScope.BOTH) },
-            onDismiss = onDismiss
+            title = stringResource(if (pin.device != null) R.string.delete_only_copy_device_title else R.string.delete_only_copy_drive_title),
+            onConfirm = { confirm() },
+            onDismiss = onDismiss,
+            body = if (state.reasked) { { ChangedLine() } } else null,
         )
         return
     }
-
-    // Both copies by default: it is what deleting one of these rows has always done, so the option
-    // that changes nothing is the one already selected. Nothing is destroyed until Delete is pressed.
-    var scope by remember { mutableStateOf(DeleteScope.BOTH) }
 
     val options = listOf(
         DeleteScope.BOTH to R.string.home_bulk_delete_both,
@@ -122,26 +133,29 @@ fun DeleteCopiesDialog(
 
     // What survives, named. A copy the user believed they had deleted — or one they destroyed
     // without meaning to — is the outcome that must never be discovered later from the list.
-    val kept = when (scope) {
+    val kept = when (state.scope) {
         DeleteScope.DEVICE -> stringResource(R.string.home_bulk_delete_kept_drive, name)
         DeleteScope.DRIVE -> stringResource(R.string.home_bulk_delete_kept_device, name)
-        DeleteScope.BOTH -> null
+        DeleteScope.BOTH, null -> null
     }
 
     DeleteRecordingDialog(
         name = name,
         title = stringResource(R.string.home_delete_confirm_title),
         message = stringResource(R.string.home_delete_scope_message),
-        onConfirm = { onConfirm(scope) },
+        onConfirm = { confirm() },
         onDismiss = onDismiss,
+        // Nothing is chosen after a re-ask: Delete waits for the user's new choice.
+        confirmEnabled = state.scope != null,
         body = {
+            if (state.reasked) ChangedLine()
             // No spacer before it: M3DropdownField carries its own vertical padding, and the two
             // together leave an empty band that makes the dialog taller than its content.
             M3DropdownField(
                 label = stringResource(R.string.home_bulk_delete_scope_label),
-                selected = options.first { it.key == scope.name },
+                selected = options.firstOrNull { it.key == state.scope?.name } ?: OptionItem(key = "", label = ""),
                 options = options,
-                onOptionSelected = { scope = DeleteScope.valueOf(it.key) }
+                onOptionSelected = { saved = state.copy(scope = DeleteScope.valueOf(it.key)) }
             )
             if (kept != null) {
                 Text(
@@ -151,6 +165,16 @@ fun DeleteCopiesDialog(
                 )
             }
         }
+    )
+}
+
+/** "The copies of this recording changed while this was open. Choose again." */
+@Composable
+private fun ChangedLine() {
+    Text(
+        text = stringResource(R.string.delete_copies_changed),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
     )
 }
 

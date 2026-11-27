@@ -320,7 +320,7 @@ private fun LazyListScope.summaryRows(
                         menu = menu,
                         formats = LibraryRowActions.formatsFor(LibraryRowActions.Page.Summaries),
                         onShare = { onShare(displayName) },
-                        onSave = { format -> onSave(displayName, format) },
+                        onSave = { format, _ -> onSave(displayName, format) },
                         onDelete = { onDelete(displayName) },
                     )
                 }

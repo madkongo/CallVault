@@ -70,6 +70,7 @@ import com.baba.callvault.R
 import com.baba.callvault.data.ChannelMap
 import com.baba.callvault.data.SpeakerNames
 import com.baba.callvault.data.transcripts.export.ExportDocument
+import com.baba.callvault.data.transcripts.export.ExportParts
 import com.baba.callvault.data.transcripts.export.TranscriptExport
 import com.baba.callvault.data.transcripts.export.TranscriptFormat
 import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
@@ -193,6 +194,8 @@ fun TranscriptView(
      * name) and the same export: this is a second door onto one note, never a second note.
      */
     onNoteChange: ((String) -> Unit)? = null,
+    /** The note's last save failed and waits for a retry (r2): the note dialog keeps the text and says so. */
+    noteSaveFailed: Boolean = false,
     tags: List<String> = emptyList(),
     onDelete: () -> Unit,
     /**
@@ -254,6 +257,7 @@ fun TranscriptView(
             onExport = onExport,
             note = note,
             onNoteChange = onNoteChange,
+            noteSaveFailed = noteSaveFailed,
             tags = tags,
             onDelete = onDelete,
             speakerNames = speakerNames,
@@ -362,6 +366,7 @@ private fun ColumnScope.TranscriptBody(
     onExport: (TranscriptFormat, ExportDocument) -> Unit,
     note: String,
     onNoteChange: ((String) -> Unit)?,
+    noteSaveFailed: Boolean,
     tags: List<String>,
     onDelete: () -> Unit,
     speakerNames: SpeakerNames,
@@ -542,6 +547,9 @@ private fun ColumnScope.TranscriptBody(
         // sentence — is both what people actually reach for and impossible to do from a button.
         Box {
             var formatsShown by remember { mutableStateOf(false) }
+            // "Include my note and tags" (N2-085): off each time the menu opens; offered only when there is either.
+            var includeNote by remember(formatsShown) { mutableStateOf(false) }
+            val noteOffered = note.isNotBlank() || tags.isNotEmpty()
             TextButton(onClick = { formatsShown = true }, enabled = segments.isNotEmpty()) {
                 Text(stringResource(R.string.transcript_share))
             }
@@ -558,6 +566,7 @@ private fun ColumnScope.TranscriptBody(
                         onShare(plain)
                     }
                 )
+                if (noteOffered) NoteAndTagsTick(checked = includeNote, onToggle = { includeNote = !includeNote })
                 TranscriptFormat.entries.forEach { format ->
                     DropdownMenuItem(
                         text = { Text(format.label) },
@@ -565,7 +574,7 @@ private fun ColumnScope.TranscriptBody(
                             formatsShown = false
                             onExport(
                                 format,
-                                ExportDocument(
+                                ExportParts.forTranscriptPage(noteOffered && includeNote).applyTo(ExportDocument(
                                     title = title,
                                     segments = segments,
                                     speakerNames = speakerNames,
@@ -577,7 +586,7 @@ private fun ColumnScope.TranscriptBody(
                                     tags = tags,
                                     language = transcript?.transcript?.language,
                                     model = transcript?.transcript?.modelId
-                                )
+                                ))
                             )
                         }
                     )
@@ -589,7 +598,7 @@ private fun ColumnScope.TranscriptBody(
         // every time it grew. Its label says whether there is already a note, which is the only
         // sign there is — for a transcript with no recording there is no playback screen to show one.
         if (onNoteChange != null) {
-            var noteOpen by remember { mutableStateOf(false) }
+            var noteOpen by rememberSaveable { mutableStateOf(false) }
             TextButton(onClick = { noteOpen = true }) {
                 Text(
                     stringResource(
@@ -603,6 +612,7 @@ private fun ColumnScope.TranscriptBody(
                     note = note,
                     onNoteChange = onNoteChange,
                     onDismiss = { noteOpen = false },
+                    saveFailed = noteSaveFailed,
                 )
             }
         }
@@ -663,10 +673,11 @@ private fun TranscriptNoteDialog(
     note: String,
     onNoteChange: (String) -> Unit,
     onDismiss: () -> Unit,
+    saveFailed: Boolean = false,
 ) {
     // One draft per dialog: saved a moment after the typing pauses and when the dialog closes,
     // rather than on every keystroke.
-    val draft = rememberNoteDraft(stored = note, key = Unit, onSave = onNoteChange)
+    val draft = rememberNoteDraft(stored = note, key = Unit, onSave = onNoteChange, saveFailed = saveFailed)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -680,6 +691,7 @@ private fun TranscriptNoteDialog(
                 value = draft.text,
                 onValueChange = draft::edit,
                 placeholder = { Text(stringResource(R.string.transcript_note_hint)) },
+                supportingText = if (draft.retrying) { { Text(stringResource(R.string.note_not_saved_retrying)) } } else null,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
                 // Content direction: a note is written in the language the call was in, not the
                 // app's.

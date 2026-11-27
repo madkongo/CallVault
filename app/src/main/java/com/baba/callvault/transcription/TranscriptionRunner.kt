@@ -16,7 +16,6 @@ import androidx.core.net.toUri
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.TranscriptSidecar
-import com.baba.callvault.system.storage.StorageRouter
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.TranscribeOnlyAudio
@@ -444,17 +443,10 @@ class TranscriptionRunner(
                 }
                 TranscribeAgainBackup.clear(context, displayName)
                 // Mirror the finished transcript (+ notes/summary) to a file beside the audio, when the
-                // user has turned on sidecar backups. Guarded inside; NonCancellable so a stopping worker
-                // still writes it.
-                withContext(NonCancellable) { TranscriptSidecar.writeOrClear(context, displayName) }
-                // Now that the .md exists, route it to Drive too (issue #49). Transcription runs AFTER
-                // the audio was uploaded, so this is the only point the transcript sidecar can be sent.
-                // IMMEDIATE only (the sweep covers DAILY/WEEKLY); no-op if sidecar backups are off.
-                runCatching {
-                    StorageRouter.routeSidecar(
-                        context, displayName, TranscriptSidecar.sidecarNameFor(displayName), "text/markdown"
-                    )
-                }.onFailure { AppLogger.w(TAG, "Could not route the transcript sidecar to Drive: ${it.message}") }
+                // user has turned on sidecar backups, and on to Drive (issue #49: transcription runs AFTER the
+                // audio was uploaded, so this is the only point the transcript sidecar can be sent). One writer,
+                // device and Drive (G11-A applyFor); guarded inside; NonCancellable so a stopping worker still writes it.
+                withContext(NonCancellable) { TranscriptSidecar.applyFor(context, displayName) }
                 // A file the user imported to read rather than to keep loses its audio HERE, and
                 // nowhere else — after the words and the DONE row are both written, on the success
                 // path alone. Every other way out of this function (a stop, an abort, a failure, a

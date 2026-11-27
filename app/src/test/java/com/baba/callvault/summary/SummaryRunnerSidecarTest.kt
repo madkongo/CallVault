@@ -11,28 +11,23 @@ package com.baba.callvault.summary
 import android.content.Context
 import android.net.Uri
 import androidx.core.net.toUri
-import androidx.documentfile.provider.DocumentFile
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
-import io.mockk.every
-import io.mockk.mockk
-import io.mockk.mockkStatic
-import io.mockk.unmockkStatic
-import io.mockk.verify
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
+import com.baba.callvault.system.interop.FakeSidecarFiles
+import com.baba.callvault.system.interop.TranscriptSidecar
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.io.ByteArrayOutputStream
 
 /**
  * C112: with "save transcript and notes beside the recording" on, storing a summary must rewrite the
@@ -52,12 +47,15 @@ class SummaryRunnerSidecarTest {
         dao.replaceSegments(CALL, listOf(TranscriptSegmentEntry(displayName = CALL, startMs = 0L, endMs = 1000L, text = "hello there", speaker = null)))
         AppPreferences(context).setRecordingFolderUri(folderUri)
         AppPreferences(context).setWriteTranscriptSidecarEnabled(true)
-        mockkStatic(DocumentFile::class)
+        TranscriptSidecar.files = files
     }
+
+    private val files = FakeSidecarFiles()
+    private val original = TranscriptSidecar.files
 
     @After
     fun tearDown() = runBlocking {
-        unmockkStatic(DocumentFile::class)
+        TranscriptSidecar.files = original
         AppPreferences(context).setWriteTranscriptSidecarEnabled(false)
         TranscriptDatabase.get(context).transcriptDao().deleteFor(CALL)
         TranscriptDatabase.get(context).summaryDao().deleteFor(CALL)
@@ -65,17 +63,6 @@ class SummaryRunnerSidecarTest {
 
     @Test
     fun `storing a summary rewrites the transcript sidecar so it carries the summary`() = runBlocking {
-        val written = ByteArrayOutputStream()
-        val folder = mockk<DocumentFile>(relaxed = true)
-        every { folder.findFile(any()) } returns null
-        every { folder.createFile(any(), any()) } answers {
-            val doc = mockk<DocumentFile>(relaxed = true)
-            val uri = "content://tree/folder/${secondArg<String>()}".toUri()
-            every { doc.uri } returns uri
-            shadowOf(context.contentResolver).registerOutputStream(uri, written)
-            doc
-        }
-        every { DocumentFile.fromTreeUri(any(), any()) } returns folder
         val host = object : SummaryModelHost {
             override suspend fun run(modelPath: String, block: suspend (SummarySession) -> CallSummary?): CallSummary? =
                 block { _, _, _ ->
@@ -85,8 +72,8 @@ class SummaryRunnerSidecarTest {
 
         SummaryRunner(context, host, wasAborted = { false }).run(CALL, "m", "/p", "en", now = 1L)
 
-        verify(exactly = 1) { folder.createFile(any(), "call.md") }
-        assertTrue("the sidecar must carry the summary", written.toString().contains("Chasing invoice 4021"))
+        assertEquals(1, files.creates)
+        assertTrue("the sidecar must carry the summary", files.textOf(folderUri, "call.md").orEmpty().contains("Chasing invoice 4021"))
     }
 
     private companion object {

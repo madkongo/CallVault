@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A (rf/g11a) strings, in a group-owned file. -->
+<resources>
+    <string name="note_save_failed_retrying">Your note couldn\'t be saved. CallVault will keep trying.</string>
+    <string name="merge_failed_busy">Notes are still being saved. Try again in a moment.</string>
+    <string name="library_text_file_kept">The text was deleted, but the file beside the recording couldn\'t be updated and may still hold it.</string>
+    <string name="delete_only_copy_device_title">Delete the copy on this phone?</string>
+    <string name="delete_only_copy_drive_title">Delete the copy in Drive?</string>
+    <string name="delete_copies_changed">The copies of this recording changed while this was open. Choose again.</string>
+    <string name="delete_copy_not_found">This copy couldn\'t be found, so nothing was deleted.</string>
+    <string name="export_include_note_and_tags">Include my note and tags</string>
+    <string name="note_not_saved_retrying">Not saved yet. CallVault will keep trying.</string>
+    <string name="offline_toggle_result_unknown">CallVault couldn\'t confirm whether this finished. Check the switch and try again.</string>
+</resources>

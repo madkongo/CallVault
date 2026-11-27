@@ -42,6 +42,7 @@ import com.baba.callvault.ui.theme.CallVaultTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.baba.callvault.R
+import com.baba.callvault.ui.viewmodels.ContactPickerEdits
 
 /**
  * A single device contact entry shown in [ContactSelectionDialog].
@@ -61,7 +62,7 @@ data class ContactEntry(
  *
  * @param title            Heading text shown at the top of the dialog.
  * @param contacts         Full list of device contacts to display.
- * @param initialSelection Numbers that should be pre-checked when the dialog opens.
+ * @param edits            The ticks and search of this open picker, held by the ViewModel (N2-139).
  * @param onConfirm        Called with the final [Set] of selected numbers when the user taps OK.
  * @param onDismiss        Called when the user taps Cancel or dismisses the dialog.
  * @param modifier         Optional layout modifier for the dialog [Surface].
@@ -71,7 +72,7 @@ data class ContactEntry(
 fun ContactSelectionDialog(
     title: String,
     contacts: List<ContactEntry>,
-    initialSelection: Set<String>,
+    edits: ContactPickerEdits,
     onConfirm: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
@@ -83,7 +84,7 @@ fun ContactSelectionDialog(
         ContactSelectionContent(
             title = title,
             contacts = contacts,
-            initialSelection = initialSelection,
+            edits = edits,
             onConfirm = onConfirm,
             onDismiss = onDismiss,
             modifier = modifier
@@ -99,7 +100,7 @@ fun ContactSelectionDialog(
  *
  * @param title            Heading text shown at the top of the dialog.
  * @param contacts         Full list of device contacts to display.
- * @param initialSelection Numbers that should be pre-checked when the dialog opens.
+ * @param edits            The ticks and search of this open picker, held by the ViewModel (N2-139).
  * @param onConfirm        Called with the final [Set] of selected numbers when the user taps OK.
  * @param onDismiss        Called when the user taps Cancel or dismisses the dialog.
  * @param modifier         Optional layout modifier for the root [Surface].
@@ -108,19 +109,14 @@ fun ContactSelectionDialog(
 fun ContactSelectionContent(
     title: String,
     contacts: List<ContactEntry>,
-    initialSelection: Set<String>,
+    edits: ContactPickerEdits,
     onConfirm: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var searchQuery by remember { mutableStateOf("") }
-
-    // mutableStateListOf gives Compose per-item granularity: toggling one row only
-    // triggers a refresh (recompose) for that row, not the entire list.
-    // Keyed on initialSelection so the checked state resets if the dialog re-opens with new data.
-    val selectedNumbers = remember(initialSelection) {
-        mutableStateListOf<String>().apply { addAll(initialSelection) }
-    }
+    // The ticks and the search live in the ViewModel's open picker (N2-139), so a rotation keeps them.
+    val searchQuery = edits.query
+    val selectedNumbers = edits.ticks
 
     val filteredContacts = remember(searchQuery, contacts) {
         if (searchQuery.isBlank()) contacts
@@ -146,7 +142,7 @@ fun ContactSelectionContent(
 
             OutlinedTextField(
                 value = searchQuery,
-                onValueChange = { searchQuery = it },
+                onValueChange = { edits.query = it },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 8.dp),
@@ -349,7 +345,7 @@ fun PreviewContactSelectionDialog() {
         ContactSelectionContent(
             title = stringResource(R.string.settings_select_contacts, selectedContacts.count()),
             contacts = dummyContacts,
-            initialSelection = selectedContacts,
+            edits = ContactPickerEdits(selectedContacts),
             onConfirm = {},
             onDismiss = {}
         )

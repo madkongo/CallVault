@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import com.baba.callvault.R
@@ -165,7 +166,7 @@ internal fun IgnoreContactsOutgoingRow(
 @Composable
 internal fun FileNameTemplateRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
     val fileNameFormat = remember(updateTrigger) { preferences.getFileNameTemplate() }
-    var showFileNameFormatDialog by remember { mutableStateOf(false) }
+    var showFileNameFormatDialog by rememberSaveable { mutableStateOf(false) }
     NavigationRow(
         icon = Icons.Filled.DriveFileRenameOutline,
         label = stringResource(R.string.settings_file_name_template),
