@@ -122,7 +122,7 @@ internal object KeepAliveDownNotice {
             if (callNoticeUp == null) append(" refusedCallNotice=unknown")
         }
         val shown = runCatching {
-            SilentFailureNotifier.warnKeepAliveDown(app, restartIntent(app), allowIntent(app))
+            SilentFailureNotifier.warnKeepAliveDown(app, exempt, restartIntent(app), allowIntent(app))
         }.getOrElse { AppLogger.w(TAG, "Could not post the keep-alive-down notice: ${it.javaClass.simpleName}"); false }
         if (shown) {
             log(app, "keepalive-down notice: posted trigger=${trigger.key} exempt=$exemptText$unknowns")

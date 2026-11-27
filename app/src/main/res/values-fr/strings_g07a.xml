@@ -3,10 +3,12 @@
 <resources>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_title">Les appels risquent de ne pas être enregistrés</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
-    <string name="keepalive_down_text">Android a arrêté le service d’arrière-plan de CallVault et ne le laissera pas redémarrer tout seul. Appuyez sur « Redémarrer maintenant ». Pour éviter que cela se reproduise, autorisez CallVault à utiliser la batterie sans restriction.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">Le service d’arrière-plan de CallVault ne fonctionne pas et n’a pas pu être démarré en arrière-plan. Appuyez sur « Redémarrer maintenant ». Pour l’aider à redémarrer tout seul, autorisez CallVault à utiliser la batterie sans restriction.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_restart">Redémarrer maintenant</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_allow">Autoriser en arrière-plan</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">Le service d’arrière-plan de CallVault ne fonctionne pas et n’a pas pu être démarré en arrière-plan. Appuyez sur « Redémarrer maintenant ».</string>
 </resources>

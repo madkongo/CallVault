@@ -3,10 +3,12 @@
 <resources>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_title">Előfordulhat, hogy a hívások nem kerülnek rögzítésre</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
-    <string name="keepalive_down_text">Az Android leállította a CallVault háttérszolgáltatását, és nem engedi, hogy magától újrainduljon. Koppintson az „Újraindítás most” gombra. Hogy ez ne ismétlődjön meg, engedélyezze a CallVault számára a korlátlan akkumulátorhasználatot.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">A CallVault háttérszolgáltatása nem fut, és nem sikerült a háttérben elindítani. Koppintson az „Újraindítás most” gombra. Hogy magától újra tudjon indulni, engedélyezze a CallVault számára a korlátlan akkumulátorhasználatot.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_restart">Újraindítás most</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_allow">Engedélyezés a háttérben</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">A CallVault háttérszolgáltatása nem fut, és nem sikerült a háttérben elindítani. Koppintson az „Újraindítás most” gombra.</string>
 </resources>

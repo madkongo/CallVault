@@ -103,22 +103,24 @@ object SilentFailureNotifier {
     )
 
     /**
-     * 4741 (design G07 §2.1): the keep-alive is down and Android will not start it by itself. [restart] is a notification
-     * action (a foreground-start exemption), [allow] the system's own battery prompt. Quiet when posted again within a day.
-     * Returns whether it was actually shown.
+     * 4741 (design G07 §2.1, r2 M1): the keep-alive is down and a start just failed. The text states only the present, and is
+     * chosen by the battery exemption read at post time ([exempt]): not exempt → the battery advice and Allow in background;
+     * exempt → no advice and no Allow action (it is already on); unknown → no advice, the Allow action kept. [restart] is a
+     * notification action (a foreground-start exemption). Quiet when posted again within a day. Returns whether it was shown.
      */
-    fun warnKeepAliveDown(context: Context, restart: PendingIntent, allow: PendingIntent): Boolean {
+    fun warnKeepAliveDown(context: Context, exempt: Boolean?, restart: PendingIntent, allow: PendingIntent): Boolean {
         val loc = LocalizedContext.of(context)
+        val actions = buildList {
+            add(loc.getString(R.string.keepalive_down_action_restart) to restart)
+            if (exempt != true) add(loc.getString(R.string.keepalive_down_action_allow) to allow)
+        }
         return post(
             context,
             id = ID_KEEPALIVE_DOWN,
             quietRepeat = true,
             title = loc.getString(R.string.keepalive_down_title),
-            text = loc.getString(R.string.keepalive_down_text),
-            extraActions = listOf(
-                loc.getString(R.string.keepalive_down_action_restart) to restart,
-                loc.getString(R.string.keepalive_down_action_allow) to allow,
-            ),
+            text = loc.getString(if (exempt == false) R.string.keepalive_down_text else R.string.keepalive_down_text_exempt),
+            extraActions = actions,
         )
     }
 

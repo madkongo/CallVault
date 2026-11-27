@@ -3,10 +3,12 @@
 <resources>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_title">Le chiamate potrebbero non essere registrate</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
-    <string name="keepalive_down_text">Android ha interrotto il servizio in background di CallVault e non gli permetterà di riavviarsi da solo. Tocca «Riavvia ora». Per evitare che succeda di nuovo, consenti a CallVault l’uso della batteria senza restrizioni.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">Il servizio in background di CallVault non è in esecuzione e non è stato possibile avviarlo in background. Tocca «Riavvia ora». Per aiutarlo a riavviarsi da solo, consenti a CallVault l’uso della batteria senza restrizioni.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_restart">Riavvia ora</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_allow">Consenti in background</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">Il servizio in background di CallVault non è in esecuzione e non è stato possibile avviarlo in background. Tocca «Riavvia ora».</string>
 </resources>

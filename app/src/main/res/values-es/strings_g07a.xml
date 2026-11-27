@@ -3,10 +3,12 @@
 <resources>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_title">Puede que las llamadas no se graben</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
-    <string name="keepalive_down_text">Android detuvo el servicio en segundo plano de CallVault y no dejará que vuelva a iniciarse por sí solo. Toca «Reiniciar ahora». Para evitar que vuelva a pasar, permite a CallVault el uso de batería sin restricciones.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">El servicio en segundo plano de CallVault no se está ejecutando y no se pudo iniciar en segundo plano. Toca «Reiniciar ahora». Para ayudar a que se reinicie solo, permite a CallVault el uso de batería sin restricciones.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_restart">Reiniciar ahora</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_allow">Permitir en segundo plano</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">El servicio en segundo plano de CallVault no se está ejecutando y no se pudo iniciar en segundo plano. Toca «Reiniciar ahora».</string>
 </resources>

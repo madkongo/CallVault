@@ -3,10 +3,12 @@
 <resources>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_title">Anrufe werden möglicherweise nicht aufgenommen</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
-    <string name="keepalive_down_text">Android hat den Hintergrunddienst von CallVault beendet und lässt ihn nicht von selbst wieder starten. Tippe auf „Jetzt neu starten“. Damit das nicht wieder passiert, erlaube CallVault die uneingeschränkte Akkunutzung.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">Der Hintergrunddienst von CallVault läuft nicht und konnte im Hintergrund nicht gestartet werden. Tippe auf „Jetzt neu starten“. Damit er von selbst wieder starten kann, erlaube CallVault die uneingeschränkte Akkunutzung.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_restart">Jetzt neu starten</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_allow">Im Hintergrund erlauben</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">Der Hintergrunddienst von CallVault läuft nicht und konnte im Hintergrund nicht gestartet werden. Tippe auf „Jetzt neu starten“.</string>
 </resources>

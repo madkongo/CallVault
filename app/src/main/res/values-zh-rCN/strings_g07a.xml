@@ -3,10 +3,12 @@
 <resources>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_title">通话可能不会被录音</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
-    <string name="keepalive_down_text">Android 已停止 CallVault 的后台服务，并且不会让它自行重新启动。请点按“立即重启”。为避免再次发生，请允许 CallVault 不受限制地使用电池。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">CallVault 的后台服务未在运行，且无法在后台启动。请点按“立即重启”。为了帮助它自行重新启动，请允许 CallVault 不受限制地使用电池。</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_restart">立即重启</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_allow">允许在后台运行</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">CallVault 的后台服务未在运行，且无法在后台启动。请点按“立即重启”。</string>
 </resources>

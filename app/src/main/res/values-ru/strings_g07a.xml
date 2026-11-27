@@ -3,10 +3,12 @@
 <resources>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_title">Звонки могут не записываться</string>
-    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
-    <string name="keepalive_down_text">Android остановил фоновую службу CallVault и не позволит ей снова запуститься самостоятельно. Нажмите «Перезапустить сейчас». Чтобы это не повторялось, разрешите CallVault неограниченное использование батареи.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">Фоновая служба CallVault не работает, и её не удалось запустить в фоне. Нажмите «Перезапустить сейчас». Чтобы она могла перезапускаться сама, разрешите CallVault неограниченное использование батареи.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_restart">Перезапустить сейчас</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
     <string name="keepalive_down_action_allow">Разрешить в фоне</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">Фоновая служба CallVault не работает, и её не удалось запустить в фоне. Нажмите «Перезапустить сейчас».</string>
 </resources>
