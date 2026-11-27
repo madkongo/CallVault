@@ -413,8 +413,8 @@ class VoipCallDetector(private val context: Context) {
      * MODE_IN_COMMUNICATION, the mode never changes when the phone call starts, so nothing would fire
      * and the capture would run on through it. The telephony broadcast is the signal that does arrive.
      */
-    fun abortForCarrierCall() {
-        if (!callActive) return
+    fun abortForCarrierCall(): Boolean {
+        if (!callActive) return false   // no app call held: nothing ended here (the caller says so, review L3)
         handler.removeCallbacks(debouncedEndRunnable)
         endDeferredAsRingDip = false
 
@@ -438,6 +438,7 @@ class VoipCallDetector(private val context: Context) {
         VoipRecordingCoordinator.endInBackground(context, endSeen.take() ?: android.os.SystemClock.elapsedRealtime())
         isRecording = false
         onRecordingStateChanged?.invoke()
+        return true
     }
 
     /**
@@ -868,7 +869,13 @@ class VoipCallDetector(private val context: Context) {
             VoipArmState.abortForCarrierCall = {
                 // On the main thread (the phone-state broadcast) it runs now, so it is done before the phone-call service's start,
                 // which reaches the same looper later. From any other thread it is posted.
-                if (Looper.myLooper() == Looper.getMainLooper()) abortForCarrierCall() else handler.post { abortForCarrierCall() }
+                // Answers whether it ended a held app call; null when posted (not run yet, so not known).
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    abortForCarrierCall()
+                } else {
+                    handler.post { abortForCarrierCall() }
+                    null
+                }
             }
             AppLogger.i(TAG, "VoIP call detection active")
             // G03-B r2 (M1): the ignore check at a call's start may not load the number data on main; warm it on IO now.

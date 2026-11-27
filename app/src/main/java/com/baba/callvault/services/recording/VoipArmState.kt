@@ -46,10 +46,11 @@ object VoipArmState {
 
     /**
      * The detector's own abort for "a carrier call was answered" (sweep H3), set while it is registered. Called in process by the
-     * call-session manager instead of a fire-and-forget service start; it posts to the detector's main thread.
+     * call-session manager instead of a fire-and-forget service start. Answers true when it ended an app call it held, false when it
+     * held none (so nothing was ended there, review L3), null when called off the main thread and posted (not known yet).
      */
     @Volatile
-    internal var abortForCarrierCall: (() -> Unit)? = null
+    internal var abortForCarrierCall: (() -> Boolean?)? = null
 
     fun snapshot(): Snapshot = current
 
