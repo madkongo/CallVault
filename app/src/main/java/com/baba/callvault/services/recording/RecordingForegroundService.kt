@@ -84,6 +84,7 @@ import com.baba.callvault.data.transcripts.CapturedSpeakerTurns
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
@@ -394,9 +395,10 @@ class RecordingForegroundService : Service() {
     /**
      * BabApps #469: the START's answer to "does the app-call path own this call?". The wide read ([isVoipCallInProgress]) only
      * says it LOOKS like an app call; standing down also needs the receiver proven ([VoipArmState], Q34), else the call is handed
-     * over. Logged on every branch except the plain phone call.
+     * over. Returns the always-on line for every branch except the plain phone call; the caller writes it off the main thread,
+     * after the foreground post (Kotlin L3), so no file write runs before `startForeground`.
      */
-    private fun appCallAtStart(): RecordingPolicy.AppCallAtStart {
+    private fun appCallAtStart(): Pair<RecordingPolicy.AppCallAtStart, String?> {
         val voipEnabled = AppPreferences(this).isVoipRecordingEnabled()
         val recording = VoipRecordingCoordinator.isRecording
         val arm = VoipArmState.snapshot()
@@ -407,20 +409,23 @@ class RecordingForegroundService : Service() {
             modeIsInCommunication = modeIsInCommunication(),
             armPhase = arm.phase,
         )
-        if (verdict != RecordingPolicy.AppCallAtStart.CARRIER) {
-            val decided = if (verdict == RecordingPolicy.AppCallAtStart.STAND_DOWN) "stand down" else "hand off"
-            val holds = when (arm.phase) {
-                VoipArmState.Phase.ARMED -> "an armed call"
-                VoipArmState.Phase.EXCLUDED_BY_RULE -> "a call the user's rule excludes"
-                VoipArmState.Phase.IDLE -> "no call"
-            }
-            CallEndLog.record(
-                applicationContext,
-                "#469 start: looks like an app call; $decided (app-call recording=$recording, " +
-                    "detector registered=${arm.registered}, holds $holds)",
-            )
+        if (verdict == RecordingPolicy.AppCallAtStart.CARRIER) return verdict to null
+        val decided = if (verdict == RecordingPolicy.AppCallAtStart.STAND_DOWN) "stand down" else "hand off"
+        val holds = when (arm.phase) {
+            VoipArmState.Phase.ARMED -> "an armed call"
+            VoipArmState.Phase.EXCLUDED_BY_RULE -> "a call the user's rule excludes"
+            VoipArmState.Phase.IDLE -> "no call"
         }
-        return verdict
+        return verdict to "#469 start: looks like an app call; $decided (app-call recording=$recording, " +
+            "detector registered=${arm.registered}, holds $holds)"
+    }
+
+    /**
+     * One always-on line written off the main thread (Kotlin L3). ATOMIC: it starts even if the service is destroyed (and its scope
+     * cancelled) right after, and the write itself does not suspend, so the line is never lost to a quick stop.
+     */
+    private fun logOffMain(line: String) {
+        serviceScope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) { CallEndLog.record(applicationContext, line) }
     }
 
     /**
@@ -794,7 +799,7 @@ class RecordingForegroundService : Service() {
         quietStandby: Boolean = false,
     ): RecordingPolicy.AppCallAtStart {
         val isStartRequest = action == ACTION_START_RECORDING || action == ACTION_MANUAL_START
-        val appCall = if (isStartRequest) appCallAtStart() else RecordingPolicy.AppCallAtStart.CARRIER
+        val (appCall, appCallLine) = if (isStartRequest) appCallAtStart() else RecordingPolicy.AppCallAtStart.CARRIER to null
         // A hand-off posts the same benign placeholder as a stand-down: this service records nothing for an app call either way.
         val voipCall = appCall != RecordingPolicy.AppCallAtStart.CARRIER
         if (isStartRequest) sharesStatusNotice = !voipCall
@@ -819,6 +824,7 @@ class RecordingForegroundService : Service() {
             notificationHelper.getNotification(openingState)
         }
         startForegroundWithType(notification)
+        appCallLine?.let(::logOffMain)
         return appCall
     }
 
