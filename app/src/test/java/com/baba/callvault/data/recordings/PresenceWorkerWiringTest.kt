@@ -99,11 +99,26 @@ class PresenceWorkerWiringTest {
     }
 
     @Test
+    fun `a pull replaces a pass waiting in its retry back-off, a list load keeps it`() {
+        assertTrue(DrivePresenceWorker.enqueueIfDue(context))
+        val wm = WorkManager.getInstance(context)
+        val queued = wm.getWorkInfosForUniqueWork(DrivePresenceWorker.WORK_NAME).get().single { !it.state.isFinished }.id
+        DrivePresenceStamps.clearForTest(context)
+
+        DrivePresenceWorker.enqueueIfDue(context)
+        assertEquals("KEEP for an automatic trigger", queued, wm.getWorkInfosForUniqueWork(DrivePresenceWorker.WORK_NAME).get().single { !it.state.isFinished }.id)
+
+        DrivePresenceWorker.enqueueNow(context)
+        val now = wm.getWorkInfosForUniqueWork(DrivePresenceWorker.WORK_NAME).get().single { !it.state.isFinished }.id
+        assertTrue("REPLACE for the user's pull: a new pass, now", now != queued)
+    }
+
+    @Test
     fun `a list load and a pull share one unique work, and a list load inside the stamps does not enqueue`() {
         assertTrue(DrivePresenceWorker.enqueueIfDue(context))
         DrivePresenceWorker.enqueueNow(context)
         val infos = WorkManager.getInstance(context).getWorkInfosForUniqueWork(DrivePresenceWorker.WORK_NAME).get()
-        assertEquals("KEEP: one unique work, not two", 1, infos.size)
+        assertEquals("one unique work, not two", 1, infos.count { !it.state.isFinished })
 
         DrivePresenceStamps.recordAttempt(context, System.currentTimeMillis())
         assertFalse(DrivePresenceWorker.enqueueIfDue(context))

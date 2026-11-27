@@ -86,16 +86,20 @@ class DrivePresenceWorker(context: Context, params: WorkerParameters) : Coroutin
             return true
         }
 
-        /** Pull-to-refresh: a pass now, whatever the stamps say. Nothing waits for it; the catalog watch shows its result. */
-        fun enqueueNow(context: Context) = enqueue(context)
+        /**
+         * Pull-to-refresh, the user's own request: a pass now, whatever the stamps say, REPLACING one that waits in its retry back-off
+         * (round 2, L6). Nothing waits for it; the catalog watch shows its result.
+         */
+        fun enqueueNow(context: Context) = enqueue(context, replace = true)
 
-        private fun enqueue(context: Context) {
+        /** KEEP for the automatic triggers (list load, retention); REPLACE only for a pull. */
+        private fun enqueue(context: Context, replace: Boolean = false) {
             runCatching {
                 val request = OneTimeWorkRequestBuilder<DrivePresenceWorker>()
                     .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.NOT_ROAMING).build())
                     .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_MINUTES, TimeUnit.MINUTES)
                     .build()
-                WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+                WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP, request)
             }.onFailure { AppLogger.w(TAG, "Could not queue the Drive presence pass: ${it.javaClass.simpleName}") }
         }
     }
