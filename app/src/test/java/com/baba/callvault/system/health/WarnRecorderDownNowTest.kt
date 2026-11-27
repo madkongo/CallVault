@@ -74,6 +74,7 @@ class WarnRecorderDownNowTest {
     }
 
     private fun clean() {
+        com.baba.callvault.services.recording.RecorderDownState.alerted = false
         ShizukuStatusCache.resetForTest()
         ShizukuRecorderHealth.reset()
         ShizukuDownDiagnosis.resetForTest()

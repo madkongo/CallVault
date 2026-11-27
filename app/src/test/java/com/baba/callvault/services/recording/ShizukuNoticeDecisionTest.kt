@@ -68,6 +68,7 @@ class ShizukuNoticeDecisionTest {
     fun tearDown() = clean()
 
     private fun clean() {
+        RecorderDownState.alerted = false
         ShizukuStatusCache.resetForTest()
         ShizukuRecorderHealth.reset()
         ShizukuDownDiagnosis.resetForTest()

@@ -60,6 +60,7 @@ class RecorderNoticeTest {
     @After
     fun tearDown() {
         unmockkAll()
+        com.baba.callvault.services.recording.RecorderDownState.alerted = false
     }
 
     // ---- C61 ----

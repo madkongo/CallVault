@@ -72,6 +72,7 @@ class ShizukuHealthWiringTest {
     }
 
     private fun clean() {
+        RecorderDownState.alerted = false
         ShizukuRecorderHealth.reset()
         ShizukuStatusCache.resetForTest()
         ShizukuDownDiagnosis.resetForTest()
