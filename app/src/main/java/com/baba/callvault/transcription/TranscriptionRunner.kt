@@ -397,6 +397,7 @@ class TranscriptionRunner(
                 // The store (§2.2 step 3.1): stamp check, words, DONE row and verify mark in ONE transaction. A throw stores
                 // nothing and leaves the run resumable (the §2.5 system-stop row), never FAILED on a guess.
                 val labelled = segments.labelled(displayName)
+                var verified = RunStore.Outcome.KEPT
                 val stored = try {
                     withContext(NonCancellable) {
                         RunStore.store(context, token, labelled) { at ->
@@ -425,7 +426,8 @@ class TranscriptionRunner(
                     is RunStore.Stored -> {
                         // Verify (step 3.2): a delete that landed during the store, or a recording gone without a cascade,
                         // undoes this run's rows; an unreadable catalog keeps them with the durable mark.
-                        if (!withContext(NonCancellable) { RunStore.verify(context, token, stored) }) return false
+                        verified = withContext(NonCancellable) { RunStore.verify(context, token, stored) }
+                        if (verified == RunStore.Outcome.UNDONE) return false
                     }
                 }
                 // The summary of the transcript this one replaces goes only now that the new one is stored, and
@@ -463,7 +465,9 @@ class TranscriptionRunner(
                 // runs the worker may already be stopping, and a half-done delete would leave a file
                 // with no catalog row — invisible to the app and to every sweep that walks the
                 // catalog rather than the folder.
-                withContext(NonCancellable) {
+                // Only once the recording is confirmed (r2 H1g): a pending verify keeps the import's audio, and the
+                // app-start settle deletes it when the mark clears.
+                if (verified == RunStore.Outcome.KEPT) withContext(NonCancellable) {
                     TranscribeOnlyAudio.deleteAfterTranscript(context, displayName)
                 }
                 // Whether the audio is gone is asked of the CATALOG, not of that call's return value.
@@ -542,7 +546,8 @@ class TranscriptionRunner(
                     // The recording (or its text) is gone: nothing of this run stays, and the backup is never restored.
                     dao.deleteFor(displayName)
                     TranscribeAgainBackup.clear(context, displayName)
-                    CallEndLog.record(context, "transcription stopped: recording deleted ($safe, kind=${token.kind})")
+                    val what = if (stop.scope == Interrupt.Delete.Scope.TEXT) "text deleted" else "recording deleted"
+                    CallEndLog.record(context, "transcription stopped: $what ($safe, kind=${token.kind})")
                 }
                 Interrupt.UserStop -> {
                     // Today's stop path. A "transcribe again" (#72) gets its previous transcript back: its words never
@@ -556,7 +561,9 @@ class TranscriptionRunner(
                 }
                 is Interrupt.SystemStop, is Interrupt.Yield -> {
                     // Resumable: the row waits in the queue, the backup of a redo is untouched, and the retry is a deferral.
-                    mark(displayName, TranscriptState.QUEUED, modelId, language)
+                    // Updates an existing row only, never inserts one (r2 item 4): a cascade that deleted the row
+                    // during the run must not see it come back.
+                    dao.requeue(displayName, System.currentTimeMillis())
                     systemStopped = true
                     CallEndLog.record(
                         context,

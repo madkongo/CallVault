@@ -269,7 +269,10 @@ class StampAndVerifyTest {
         var reads = 0
         assertEquals(RunStore.Verdict.KEEP, RunStore.verdict(t()) { true })
         assertEquals(RunStore.Verdict.UNDO, RunStore.verdict(t(Interrupt.Delete(Interrupt.Delete.Scope.TEXT))) { true })
-        assertEquals(RunStore.Verdict.UNDO, RunStore.verdict(t()) { false })
+        // "No catalog row" is not evidence of deletion (r2 H1g): kept, pending.
+        assertEquals(RunStore.Verdict.KEEP_PENDING, RunStore.verdict(t()) { false })
+        assertEquals(RunStore.Verdict.KEEP, RunStore.verdict(t(), contains = { false }, hiddenPart = { true }))
+        assertEquals(RunStore.Verdict.PARK, RunStore.verdict(t(), contains = { false }, forgotten = { true }))
         assertEquals(RunStore.Verdict.KEEP, RunStore.verdict(t(Interrupt.SystemStop("x"))) { true })
         assertEquals(RunStore.Verdict.KEEP, RunStore.verdict(t(Interrupt.Yield(YieldReason.CALL))) { true })
         assertEquals(RunStore.Verdict.KEEP_PENDING, RunStore.verdict(t()) { reads++; null })
@@ -286,7 +289,7 @@ class StampAndVerifyTest {
         TranscribeAgainBackup.save(context, TranscriptEntry("del.ogg", TranscriptState.DONE, updatedAt = 1L))
         token.interrupt(Interrupt.Delete(Interrupt.Delete.Scope.RECORDING))
 
-        assertFalse(RunStore.verify(context, token, result))
+        assertEquals(RunStore.Outcome.UNDONE, RunStore.verify(context, token, result))
 
         assertNull(stored("del.ogg"))
         assertNull(TranscribeAgainBackup.peek(context, "del.ogg"))
@@ -308,13 +311,13 @@ class StampAndVerifyTest {
         dao.upsertTranscript(TranscriptEntry("later.ogg", TranscriptState.DONE, updatedAt = 99L))
         val answers = mapOf("here.ogg" to true, "gone.ogg" to false, "unknown.ogg" to null, "later.ogg" to false)
 
-        RunStore.settlePending(context) { answers.getValue(it) }
+        RunStore.settlePending(context, contains = { answers.getValue(it) }, hiddenPart = { false }, forgottenKey = { null }, afterConfirmed = {})
 
         assertNotNull(stored("here.ogg"))
-        assertNull(stored("gone.ogg"))
+        assertNotNull("no catalog row is not a delete (r2 H1g)", stored("gone.ogg"))
         assertNotNull(stored("unknown.ogg"))
         assertNotNull("a later run's rows were undone", stored("later.ogg"))
-        assertEquals(listOf("unknown.ogg"), db.verifyPendingDao().all().map { it.displayName })
+        assertEquals(setOf("gone.ogg", "unknown.ogg", "later.ogg"), db.verifyPendingDao().all().map { it.displayName }.toSet())
     }
 
     @Test
@@ -323,9 +326,93 @@ class StampAndVerifyTest {
         db.verifyPendingDao().insert(VerifyPendingEntry("st.ogg", 1L, 10L, 2L))
         stamps["st.ogg"] = 3
 
-        RunStore.settlePending(context) { true }
+        RunStore.settlePending(context, contains = { true }, hiddenPart = { false }, forgottenKey = { null }, afterConfirmed = {})
 
         assertNull(stored("st.ogg"))
+    }
+
+    // --- r2 H1g: positive evidence only ---
+
+    @Test
+    fun `a catalog re-seed during the store never undoes a finished transcribe-again`() = runBlocking {
+        catalogued("re.ogg")
+        dao.upsertTranscript(TranscriptEntry("re.ogg", TranscriptState.DONE, updatedAt = 5L))
+        dao.replaceSegments("re.ogg", listOf(TranscriptSegmentEntry(displayName = "re.ogg", startMs = 0, endMs = 1, text = "old")))
+        TranscribeAgainBackup.save(context, dao.findTranscript("re.ogg")!!)
+        dao.upsertTranscript(TranscriptEntry("re.ogg", TranscriptState.QUEUED, updatedAt = 6L))
+        // The catalog is dropped and not yet re-seeded while the redo decodes: no row, but nothing was deleted.
+        val r = runner(onDecode = { RecordingCatalog.forgetName(context, "re.ogg") })
+
+        r.runBatch(MODEL, PATH, "he", listOf("re.ogg"), request = named())
+
+        val row = stored("re.ogg")!!
+        assertEquals(TranscriptState.DONE, row.transcript.state)
+        assertEquals(listOf("שלום עולם"), row.segments.map { it.text })
+        assertEquals("the verify stays pending until the recording is confirmed", listOf("re.ogg"), db.verifyPendingDao().all().map { it.displayName })
+    }
+
+    @Test
+    fun `settle - a hidden merge part is present, and an import's audio goes only once its verify clears`() = runBlocking {
+        dao.upsertTranscript(TranscriptEntry("part.ogg", TranscriptState.DONE, updatedAt = 10L))
+        db.verifyPendingDao().insert(VerifyPendingEntry("part.ogg", 1L, 10L, 0L))
+        dao.upsertTranscript(TranscriptEntry("import.ogg", TranscriptState.DONE, updatedAt = 11L))
+        db.verifyPendingDao().insert(VerifyPendingEntry("import.ogg", 2L, 11L, 0L))
+        val audioDeleted = mutableListOf<String>()
+        var importPresent = false
+
+        RunStore.settlePending(context, contains = { if (it == "import.ogg") importPresent else false },
+            hiddenPart = { it == "part.ogg" }, forgottenKey = { null }, afterConfirmed = { audioDeleted += it })
+
+        assertNotNull(stored("part.ogg"))
+        assertEquals(listOf("import.ogg"), db.verifyPendingDao().all().map { it.displayName })
+        assertTrue("an import lost its audio while its verify was pending", "import.ogg" !in audioDeleted)
+
+        importPresent = true
+        RunStore.settlePending(context, contains = { if (it == "import.ogg") importPresent else false },
+            hiddenPart = { false }, forgottenKey = { null }, afterConfirmed = { audioDeleted += it })
+
+        assertEquals(listOf("part.ogg", "import.ogg"), audioDeleted)
+        assertTrue(db.verifyPendingDao().all().isEmpty())
+    }
+
+    @Test
+    fun `settle - a forgotten file is positive evidence and the rows move into its parked record`() = runBlocking {
+        dao.upsertTranscript(TranscriptEntry("lost.ogg", TranscriptState.DONE, updatedAt = 12L))
+        dao.replaceSegments("lost.ogg", listOf(TranscriptSegmentEntry(displayName = "lost.ogg", startMs = 0, endMs = 1, text = "w")))
+        db.verifyPendingDao().insert(VerifyPendingEntry("lost.ogg", 3L, 12L, 0L))
+        val key = "forgotten:test:lost.ogg"
+
+        RunStore.settlePending(context, contains = { false }, hiddenPart = { false }, forgottenKey = { key }, afterConfirmed = {})
+
+        assertNull("a later file named lost.ogg would inherit the rows", stored("lost.ogg"))
+        assertEquals(listOf("w"), stored(key)!!.segments.map { it.text })
+        assertTrue(db.verifyPendingDao().all().isEmpty())
+    }
+
+    @Test
+    fun `verify stops at the first decisive read`() = runBlocking {
+        val reads = ArrayDeque(listOf<Boolean?>(true, false, false))
+        var asked = 0
+        val v = RunStore.verdict(RunToken(RunKind.TAP, "a.ogg", RunEngine.ON_DEVICE), contains = { asked++; reads.removeFirst() })
+
+        assertEquals(RunStore.Verdict.KEEP, v)
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun `a sweep whose sequence could not be read retries silently and a tap is told`() = runBlocking {
+        val told = mutableListOf<String>()
+        fun r() = TranscriptionRunner(context, audioDurationMs = { 60_000L }, onFinished = { n, _ -> told += n }) { _, _, _, _, _, _, _ -> decodes++; emptyList() }
+        catalogued("sweep.ogg"); catalogued("tap.ogg")
+        failing = true
+
+        val sweep = r(); sweep.runBatch(MODEL, PATH, "he", listOf("sweep.ogg"))
+        failing = false
+        r().runBatch(MODEL, PATH, "he", listOf("tap.ogg"), request = named(unread = true))
+
+        assertEquals(0, decodes)
+        assertTrue(sweep.systemStopped)
+        assertEquals(listOf("tap.ogg"), told)
     }
 
     private companion object {

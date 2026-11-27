@@ -130,6 +130,20 @@ class RunnerInterruptTest {
     }
 
     @Test
+    fun `a system stop never re-creates a row the delete cascade removed during the run`() = runBlocking {
+        catalogued("gone.ogg")
+        val r = runner { _, _, _, _, _, _, _ ->
+            dao.deleteFor("gone.ogg")
+            RunToken.required().interrupt(Interrupt.SystemStop("stopReason=1"))
+            emptyList()
+        }
+
+        r.runBatch(MODEL, PATH, "he", listOf("gone.ogg"))
+
+        assertNull(stored("gone.ogg"))
+    }
+
+    @Test
     fun `the worker stopping with no token reason is a system stop, never a user Stop`() = runBlocking {
         catalogued("w.ogg")
         redoOf("w.ogg")
