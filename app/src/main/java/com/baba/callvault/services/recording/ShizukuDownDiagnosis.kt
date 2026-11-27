@@ -36,8 +36,10 @@ object ShizukuDownDiagnosis {
         nowMs: () -> Long = { SystemClock.elapsedRealtime() },
     ) {
         if (!inShizukuMode(context)) return
+        // Dated when the read BEGAN (G07-B r2 L4): a read that started before Shizuku died cannot outdate the death's mark.
         // A failed read records nothing: the cache ages into unknown, which claims no cause.
-        readStatus()?.let { ShizukuStatusCache.record(it, nowMs()) }
+        val takenAt = nowMs()
+        readStatus()?.let { ShizukuStatusCache.record(it, takenAt) }
         logCause(context, nowMs())
     }
 

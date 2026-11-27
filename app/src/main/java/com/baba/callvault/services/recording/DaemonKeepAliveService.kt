@@ -1700,8 +1700,9 @@ class DaemonKeepAliveService : Service() {
     private fun rebindShizuku(force: Boolean) {
         // Shizuku not running (after a reboot, before the user starts it): asking again every 20 s only fills the log
         // and spends battery. The status notice and R1 alert already say so; resume the moment it is READY.
+        val takenAt = SystemClock.elapsedRealtime() // dated before the read (G07-B r2 L4)
         val status = runCatching { RecorderBackend.shizukuStatus(applicationContext) }.getOrNull()
-        status?.let { com.baba.callvault.server.ShizukuStatusCache.record(it, SystemClock.elapsedRealtime()) }
+        status?.let { com.baba.callvault.server.ShizukuStatusCache.record(it, takenAt) }
         // Not READY feeds no streak: the cached status already names the cause.
         if (status != null && status != ShizukuStatus.READY) {
             if (status != lastShizukuSkipStatus) {

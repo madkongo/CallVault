@@ -79,8 +79,9 @@ object ShizukuLifecycleWatcher {
                 .onFailure { AppLogger.w(TAG, "Could not start the recorder after Shizuku returned: ${it.message}") }
                 .getOrDefault(false)
             // Read after the attempt, on this thread: the freshest status for the cause (the bind outcome is already counted).
+            val takenAt = SystemClock.elapsedRealtime() // dated before the read (G07-B r2 L4)
             runCatching { RecorderBackend.shizukuStatus(context) }.getOrNull()
-                ?.let { ShizukuStatusCache.record(it, SystemClock.elapsedRealtime()) }
+                ?.let { ShizukuStatusCache.record(it, takenAt) }
             if (up) {
                 SilentFailureNotifier.clearRecorderUnavailable(context)
             } else {
