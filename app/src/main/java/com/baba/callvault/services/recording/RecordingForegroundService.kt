@@ -188,6 +188,12 @@ class RecordingForegroundService : Service() {
         @Volatile
         internal var handOffSleep: (Long) -> Unit = { Thread.sleep(it) }
             internal set
+
+        /** Test hook: told of [TEST_EVENT_WAIT_ENTERED] and [TEST_EVENT_ENDED_NOTICE], so a test waits on the event, not on time. */
+        @Volatile
+        internal var testEvents: ((String) -> Unit)? = null
+        internal const val TEST_EVENT_WAIT_ENTERED = "carrier wait entered"
+        internal const val TEST_EVENT_ENDED_NOTICE = "ended-by-new-call notice posted"
     }
 
     // ── Dependencies ──────────────────────────────────────────────────────────
@@ -438,6 +444,81 @@ class RecordingForegroundService : Service() {
     /** Written and cleared on the main thread only. */
     @Volatile private var handOff: HandOffRun? = null
 
+    /** W3-G06 §2.8: the serial of the start waiting for the recorder, 0 when none waits. Main writes it only through [carrierWaitFor]'s callback. */
+    @Volatile private var carrierWaitSerial = 0L
+
+    /** Makes a START's acceptance and a start's final Active write one step each against the other (general L2). */
+    private val startLock = Any()
+
+    /** Sources a carrier-wait nudge reads, kept to see a change between turns. */
+    @Volatile private var lastTransport: String? = null
+
+    /**
+     * W3-G06 §2.8: the carrier wait for this START. Reads RFS's own session (the [budget], a STANDBY while waiting), the device-wide
+     * call state, and, right before a late start, the gate: no app-call recording, not an app call by the wide read (C1), and
+     * Telecom reporting a managed call (R31-L2).
+     */
+    private fun carrierWaitFor(budget: com.baba.callvault.server.CallStartBudget): CarrierRecorderWait = CarrierRecorderWait(
+        budget = budget,
+        line = ::readCallLine,
+        // A STANDBY for a new call ends the wait through the budget (a new serial, general M3).
+        newCallAnnounced = { false },
+        bringUp = { b -> com.baba.callvault.server.BringUpDeadline.withStop(b::ended) { RecorderBackend.ensureRunning(this) } },
+        connected = { com.baba.callvault.server.RecorderConnection.isConnected },
+        nudged = ::transportChanged,
+        gate = ::lateStartGate,
+        clock = android.os.SystemClock::elapsedRealtime,
+        sleep = { Thread.sleep(it) },
+        log = { CallEndLog.record(applicationContext, it) },
+        onWaiting = { waiting ->
+            carrierWaitSerial = if (waiting) budget.serial else 0L
+            if (waiting) testEvents?.invoke(TEST_EVENT_WAIT_ENTERED)
+        },
+    )
+
+    /** The device-wide call state (never a per-subscription instance); a missing permission or a throw is UNREAD. A debug fault may fix it. */
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun readCallLine(): CarrierRecorderWait.Line {
+        com.baba.callvault.server.DebugFaults.current().text(com.baba.callvault.server.DebugFaults.Fault.CARRIER_CALL_STATE)?.let { forced ->
+            return when (forced) {
+                "offhook" -> CarrierRecorderWait.Line.OFFHOOK
+                "idle" -> CarrierRecorderWait.Line.IDLE
+                "ringing" -> CarrierRecorderWait.Line.RINGING
+                else -> CarrierRecorderWait.Line.UNREAD
+            }
+        }
+        return runCatching {
+            when (getSystemService(android.telephony.TelephonyManager::class.java)?.callState) {
+                android.telephony.TelephonyManager.CALL_STATE_OFFHOOK -> CarrierRecorderWait.Line.OFFHOOK
+                android.telephony.TelephonyManager.CALL_STATE_RINGING -> CarrierRecorderWait.Line.RINGING
+                android.telephony.TelephonyManager.CALL_STATE_IDLE -> CarrierRecorderWait.Line.IDLE
+                else -> CarrierRecorderWait.Line.UNREAD
+            }
+        }.getOrDefault(CarrierRecorderWait.Line.UNREAD)
+    }
+
+    /** Null when a late carrier start may open now; otherwise why not. */
+    private fun lateStartGate(): String? = when {
+        VoipRecordingCoordinator.isRecording -> "an app call is being recorded"
+        isVoipCallInProgress() -> "it looks like an app call"
+        VoipTelephonyGate.managedCallOrNull(this) != true -> "Telecom does not report a phone call"
+        else -> null
+    }
+
+    /** True when Wi-Fi or either debugging switch changed since the last turn (a reason to retry at once). */
+    private fun transportChanged(): Boolean {
+        val now = runCatching {
+            val cr = contentResolver
+            val wifi = getSystemService(android.net.ConnectivityManager::class.java)?.let { cm ->
+                cm.getNetworkCapabilities(cm.activeNetwork)?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+            }
+            "${com.baba.callvault.integrations.adb.WirelessDebuggingReading.rawAppOr(this, -1)}/${android.provider.Settings.Global.getInt(cr, android.provider.Settings.Global.ADB_ENABLED, -1)}/$wifi"
+        }.getOrNull() ?: return false
+        val before = lastTransport
+        lastTransport = now
+        return before != null && before != now
+    }
+
     /**
      * BabApps #469: the call looks like an app call and no app-call recorder has it. Start the keep-alive plainly (its `sync()`
      * starts the detector, which applies the user's per-app rules) and wait, bounded and stop-aware, for the proof. Proven: stand
@@ -676,9 +757,13 @@ class RecordingForegroundService : Service() {
                 }
 
                 stopRequested = false
-                val budget = serials.onAcceptedStart(android.os.SystemClock.elapsedRealtime())
-                currentBudget = budget
-                currentState = RecordingServiceState.Starting(currentMeta)
+                // One step with the Active write's check (general L2, B1 L2): a start is accepted and marked Starting together.
+                val budget = synchronized(startLock) {
+                    serials.onAcceptedStart(android.os.SystemClock.elapsedRealtime()).also {
+                        currentBudget = it
+                        currentState = RecordingServiceState.Starting(currentMeta)
+                    }
+                }
 
                 // IO dispatcher: AdbShell.ensureConnected + ScrcpyLauncher do real network I/O over the
                 // ADB TLS socket (and block on a socket-readiness retry loop). Running on the main thread
@@ -722,6 +807,14 @@ class RecordingForegroundService : Service() {
             }
 
             ACTION_STANDBY -> {
+                val waitingSerial = carrierWaitSerial
+                if (waitingSerial != 0L) {
+                    // R31-M1 and general M3: a start is waiting for the recorder and a new call is announced. The STANDBY ends that
+                    // start (a new serial, so its notice, state write and service stop are all skipped) and is then applied as
+                    // usual: the new call keeps its Record notice.
+                    synchronized(startLock) { serials.onNewCallAnnounced() }
+                    CallEndLog.record(applicationContext, "carrier wait #$waitingSerial: a new call was announced (STANDBY); the wait ends and the standby is applied")
+                }
                 currentState = RecordingServiceState.Standby(currentMeta, quiet = quietStandby)
                 serviceScope.launch(Dispatchers.IO) {
                     // Warm the persistent daemon at ring/dial so the call records instantly over binder.
@@ -890,7 +983,7 @@ class RecordingForegroundService : Service() {
                 .getOrDefault(WifiCallRoute.Route.CALL_SOURCE)
             // The budget, not the resettable flag: a STOP after this start began ends it even if a later START cleared
             // stopRequested (N2-017). It reads no call state.
-            val started = activeSession.startPipeline(this, metadata, budget::ended, wanted)
+            val started = activeSession.startPipeline(this, metadata, budget::ended, wanted, carrierWait = carrierWaitFor(budget))
             if (!serials.isCurrent(budget.serial)) {
                 // R3-M1: the pipeline started after a STOP and a newer START: this capture is the old call's, begun after
                 // it ended. Its own resources go; nothing shared (the state, the notice, the service) is touched.
@@ -916,7 +1009,23 @@ class RecordingForegroundService : Service() {
             val startedWallMs = captureStartedWallMs
             callEvidence.set(CallEvidence(serial = serial, uptimeAtStartMs = android.os.SystemClock.elapsedRealtime()))
             serviceScope.launch(Dispatchers.IO) { gatherCallEvidence(serial, startedWallMs) }
-            currentState = RecordingServiceState.Active(activeSession, false, metadata)
+            val becameActive = synchronized(startLock) {
+                serials.isCurrent(budget.serial).also { current ->
+                    if (current) currentState = RecordingServiceState.Active(activeSession, false, metadata)
+                }
+            }
+            if (!becameActive) {
+                // General L2: a newer start was accepted just before this one became Active. Its own capture goes; nothing shared.
+                CallEndLog.record(applicationContext, "call start #${budget.serial}: a newer start was accepted just before this one became active; discarding it (R3-M1)")
+                activeSession.cancel(this)
+                activeSession.abandonClaim()
+                return
+            }
+            // W3-G06 §2.9: a FAST bring-up's deferred work, on this service's scope, tied to this call's budget (Kotlin M1, M2).
+            if (activeSession.consumePostStartWorkDue() && PostStartWork.claim(applicationContext)) {
+                serviceScope.launch(Dispatchers.IO) { PostStartWork.run(applicationContext, budget::ended) }
+                    .invokeOnCompletion { PostStartWork.release() }
+            }
             AppLogger.i(TAG, "Recording pipeline started successfully")
             FreeSpaceMonitor.checkAsync(applicationContext, logLine = true)
             CallEndLog.record(
@@ -943,7 +1052,21 @@ class RecordingForegroundService : Service() {
                 AppLogger.i(TAG, "Not starting a second recording: ${e.message}")
             } else {
                 AppLogger.e(TAG, e.message ?: "", e.cause ?: e)
-                ifStillCurrent(budget.serial, "error notice") { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
+                if (budget.endedByNewCall()) {
+                    // R2-L1: a STANDBY for the next call ended this waiting start. Its "not recorded" notice is still due (Q25): it
+                    // is a separate error notice, so it cannot touch the new call's Record notice. Nothing else of the old start's
+                    // shared clean-up runs. No capture of any kind follows: both sides or nothing.
+                    // R3-M1: the notice first; the line then says what happened.
+                    val shown = runCatching { notificationHelper.showErrorNotification(e.userFriendlyMessage) }.isSuccess
+                    CallEndLog.record(
+                        applicationContext,
+                        "call start #${budget.serial}: ended by the next call's STANDBY while waiting; its not-recorded notice " +
+                            if (shown) "is shown" else "could not be posted",
+                    )
+                    testEvents?.invoke(TEST_EVENT_ENDED_NOTICE)
+                } else {
+                    ifStillCurrent(budget.serial, "error notice") { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
+                }
             }
             // Ensure partial resources are cleaned up: this start's own engine, always (R3-M1).
             activeSession.cancel(this)

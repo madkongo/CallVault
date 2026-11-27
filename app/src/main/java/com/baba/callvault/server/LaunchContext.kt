@@ -30,6 +30,11 @@ class LaunchContext(val caller: String) {
     @Volatile
     var sparedDaemon: Boolean = false
         internal set
+
+    /** General M1 (G06-B2): the call's STOP ended this run; it is "stopped", never "no binder". */
+    @Volatile
+    var stoppedByCall: Boolean = false
+        internal set
 }
 
 /** One finished standalone run: whether a binder is available, and the run's own [LaunchContext]. */

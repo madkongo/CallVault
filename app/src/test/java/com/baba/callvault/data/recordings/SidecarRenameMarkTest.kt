@@ -17,6 +17,7 @@ import com.baba.callvault.system.interop.SidecarMarks
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +46,26 @@ class SidecarRenameMarkTest {
             setStorageTarget(StorageTarget.LOCAL)
         }
         context.getSharedPreferences("sidecar_marks", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    /**
+     * The rescan test catalogues what it lists into the process-wide recordings database, which outlives this class in the JVM. Left
+     * there, those rows showed up in OriginalRepairWiringTest's library when the two shared a test fork (found on rf/g06b2, BabApps
+     * #436). Every name these tests can catalogue is removed again.
+     */
+    @After
+    fun tearDown() = runBlocking {
+        val dao = com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).recordingDao()
+        CATALOGUED_HERE.forEach { dao.deleteByName(it) }
+        TwoFoldersProvider.reset()
+    }
+
+    private companion object {
+        val CATALOGUED_HERE = listOf(
+            "20240101_101010.000+0200_in_0501111111.ogg", "copied-by-hand.md", "restored-later.md",
+            "new_20261127.ogg", "old_20261127.ogg", "new_20261127.md", "old_20261127.md",
+            "orig_20261127.ogg", "fixed_20261127.ogg", "orig_20261127.md", "fixed_20261127.md",
+        )
     }
 
     @Test

@@ -70,4 +70,25 @@ class CallStartBudgetTest {
         serials.onStop()
         assertFalse(serials.onAcceptedStart(0).ended())
     }
+
+    @Test
+    fun `R2-L1 - a start ended by the next call's STANDBY is told apart from a STOP or a newer START`() {
+        val serials = CallStartSerials()
+        val waiting = serials.onAcceptedStart(0)
+        serials.onNewCallAnnounced()
+        assertTrue(waiting.endedByNewCall())
+        val other = CallStartSerials()
+        val stoppedAfter = other.onAcceptedStart(0)
+        other.onNewCallAnnounced()
+        other.onStop()
+        assertTrue("R3-L1: a STOP after the STANDBY keeps the notice due", stoppedAfter.endedByNewCall())
+        val plain = CallStartSerials()
+        val stopped = plain.onAcceptedStart(0)
+        plain.onStop()
+        assertFalse("a plain STOP is the ordinary end", stopped.endedByNewCall())
+        val replaced = CallStartSerials()
+        val old = replaced.onAcceptedStart(0)
+        replaced.onAcceptedStart(1)
+        assertFalse(old.endedByNewCall())
+    }
 }
