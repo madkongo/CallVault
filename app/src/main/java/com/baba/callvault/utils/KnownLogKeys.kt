@@ -207,6 +207,7 @@ internal object KnownLogKeys {
         "recording",
         "records",
         "region",
+        "registered",
         "regranted",
         "removed",
         "replied",
