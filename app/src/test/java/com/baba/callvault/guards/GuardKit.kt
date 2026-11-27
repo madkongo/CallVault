@@ -31,6 +31,13 @@ object GuardKit {
     val moduleDir: File = listOf(File("."), File("app")).first { File(it, "src/main/java/com/baba/callvault").isDirectory }
     val mainRoot = File(moduleDir, "src/main/java/com/baba/callvault")
     val baselineDir = File(moduleDir, "src/test/resources/guards")
+    val testRoot = File(moduleDir, "src/test/java/com/baba/callvault")
+
+    /** Baselines whose paths are relative to [testRoot] (guards that scan the TEST sources, BabApps #470); all others are main paths. */
+    val TEST_SOURCE_BASELINES = setOf("TestIsolation", "SourceTextWindow")
+
+    /** The source root a baseline's paths are relative to. */
+    fun rootOf(baselineName: String): File = if (baselineName in TEST_SOURCE_BASELINES) testRoot else mainRoot
 
     const val SEED_REASON = "pre-W0 baseline; the wave that owns this file lowers it"
 
@@ -38,6 +45,13 @@ object GuardKit {
     fun mainSources(): List<Pair<String, String>> = mainRoot.walkTopDown()
         .filter { it.isFile && it.name.endsWith(".kt") }
         .map { it.relativeTo(mainRoot).path to it.readText() }
+        .sortedBy { it.first }
+        .toList()
+
+    /** Every Kotlin file under the test source tree: path relative to the callvault package, and its text. */
+    fun testSources(): List<Pair<String, String>> = testRoot.walkTopDown()
+        .filter { it.isFile && it.name.endsWith(".kt") }
+        .map { it.relativeTo(testRoot).path to it.readText() }
         .sortedBy { it.first }
         .toList()
 

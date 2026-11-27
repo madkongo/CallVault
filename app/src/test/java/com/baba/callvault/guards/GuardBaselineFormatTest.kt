@@ -23,7 +23,7 @@ class GuardBaselineFormatTest {
     fun everyBaselinePathExists() {
         val missing = GuardKit.baselineDir.listFiles { f -> f.extension == "txt" }.orEmpty().flatMap { f ->
             f.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore(' ') }
-                .filter { !java.io.File(GuardKit.mainRoot, it).isFile }.map { "${f.name}: $it" }
+                .filter { !java.io.File(GuardKit.rootOf(f.nameWithoutExtension), it).isFile }.map { "${f.name}: $it" }
         }
         assertTrue("Baseline names a file that does not exist (run tightenGuardBaselines):\n${missing.joinToString("\n")}", missing.isEmpty())
     }
