@@ -215,6 +215,8 @@ class CallSessionManager private constructor(context: Context) {
             }
             ({ job.cancel() })
         }
+        // #469 (round 4b): the hand-off record on disk is written and cleared off main, on this scope.
+        com.baba.callvault.services.recording.AppCallMissWatch.io = { work -> managerScope.launch(Dispatchers.IO) { work() } }
     }
 
     /**
@@ -308,6 +310,10 @@ class CallSessionManager private constructor(context: Context) {
             UpdateReadyNotice.onAnyCallEnded(appContext)
             // #469 (M1): an app call handed over at its start, and never proven taken, is judged now that it is over.
             com.baba.callvault.services.recording.AppCallMissWatch.onPhoneIdle(appContext)
+            // Round 4b: a hand-off record left by a process that is gone (restarted during the call) is decided now, off main.
+            managerScope.launch(Dispatchers.IO) {
+                com.baba.callvault.services.recording.AppCallMissWatch.checkLeftover(appContext, atStart = false)
+            }
             // The recorder is checked for a session nobody owns: a call this process never saw start (killed and
             // restarted mid-call) left its recording running (C2). A moment later, so our own session's stop (sent
             // below) has claimed it and the audio mode has left the call; and only then is a call-free moment

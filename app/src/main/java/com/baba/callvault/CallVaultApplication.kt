@@ -329,6 +329,8 @@ class CallVaultApplication : Application() {
         // start raced an unbound recorder.
         if (AppPreferences(applicationContext).isPrivilegedTransportSetUp()) {
             Thread {
+                // #469 (round 4b): a hand-off record left by a process that died during a call is decided (and told) now.
+                com.baba.callvault.services.recording.AppCallMissWatch.checkLeftover(applicationContext, atStart = true)
                 // The boot count, once per process, for the cut-off repair's elapsed reading (G02-E §3c.3), off the call path.
                 com.baba.callvault.system.storage.repair.CaptureClock.prime(applicationContext)
                 // Raws an earlier process kept unfinished, or left pending, are queued again (G02-E §4a: the queue is on disk).

@@ -454,6 +454,8 @@ class RecordingForegroundService : Service() {
         val watchToken = AppCallMissWatch.onHandOffStarted(applicationContext, startedAtMs)
         serviceScope.launch(Dispatchers.IO) {
             try {
+                // Round 4b: on disk before the wait begins, so a restart during the call is still decided (and told).
+                AppCallMissWatch.persistStarted(applicationContext, watchToken, startedAtMs)
                 val outcome = AppCallHandOff(
                     startKeepAlive = ::startKeepAliveForHandOff,
                     voipRecording = { VoipRecordingCoordinator.isRecording },

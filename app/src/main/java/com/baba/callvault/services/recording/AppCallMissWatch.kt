@@ -191,6 +191,99 @@ object AppCallMissWatch {
     /** Hard cap of the repeating read (R3-L1): a call whose IDLE never arrives does not read forever. */
     const val MAX_SAMPLING_MS = 4L * 60L * 60L * 1_000L
 
+    // ---- Round 4b: the marker on disk (HandOffRecordStore), so a restart during the call is still told. ----
+
+    /** Drawn once per process: a record from another process (a restart, a reboot) is told apart from this one's. */
+    @Volatile
+    private var processId = kotlin.random.Random.nextLong()
+
+    /** A leftover record older than this is stale: cleared with a line, no notice. */
+    const val STALE_RECORD_MS = 24L * 60L * 60L * 1_000L
+
+    /** Two clocks agreeing within this mean the record is from this boot (its elapsedRealtime can be compared). */
+    private const val SAME_BOOT_SLACK_MS = 60_000L
+
+    /** The unknown that a restart leaves: the in-memory evidence and outcome were lost with the process. */
+    const val RESTARTED = "process restarted during the call"
+
+    /** Runs disk work off the main thread: the call-session manager's IO scope, registered by it; inline when unset (tests). */
+    @Volatile
+    internal var io: ((() -> Unit) -> Unit)? = null
+
+    /** Wall clock, for the record's age. Replaced in tests only. */
+    @Volatile
+    internal var wallClock: () -> Long = { System.currentTimeMillis() }
+
+    /** Whether a phone call is up now (the device call state); at a process start a record is left for the IDLE while it is. */
+    @Volatile
+    internal var callUp: (Context) -> Boolean = { ctx -> deviceCallUp(ctx) }
+
+    private fun deviceCallUp(ctx: Context): Boolean = run {
+        runCatching {
+            @Suppress("DEPRECATION")
+            ctx.getSystemService(android.telephony.TelephonyManager::class.java)?.callState != android.telephony.TelephonyManager.CALL_STATE_IDLE
+        }.getOrDefault(false)
+    }
+
+    private fun runIo(block: () -> Unit) {
+        val runner = io
+        if (runner == null) runCatching(block) else runner { runCatching(block) }
+    }
+
+    /**
+     * Writes the record of hand-off [token] BEFORE its wait begins. Called on the hand-off's IO coroutine, never on main. A failed
+     * write is said: a restart during this call would then not be told.
+     */
+    fun persistStarted(context: Context, token: Long, sinceMs: Long) {
+        val ok = runCatching {
+            HandOffRecordStore(context).write(HandOffRecordStore.Record(token, processId, sinceMs, wallClock()))
+        }.getOrDefault(false)
+        if (!ok) CallEndLog.record(context, "#469 the hand-off record could not be written; a restart during this call would not be told")
+    }
+
+    /** Clears this process's record of [token] once it is decided (or dropped). Off main. */
+    private fun forget(context: Context, token: Long) {
+        val pid = processId
+        runIo { HandOffRecordStore(context).clearIf(token, pid) }
+    }
+
+    /**
+     * A leftover record: at every main-process start ([atStart], on the app-start thread) and at every IDLE (on the call-session
+     * manager's IO scope). Never on main.
+     * - this process's own record whose marker is gone (decided here, cleared late): cleared quietly;
+     * - older than [STALE_RECORD_MS]: cleared, a line, no notice;
+     * - at a start while a phone call is still up: left for that call's IDLE;
+     * - otherwise its call ended in a process that is gone: decided as unknown, so the notice, "#469 notice: process restarted
+     *   during the call" (unless a stamp of this boot or the user's settings decide it otherwise), then cleared.
+     */
+    fun checkLeftover(context: Context, atStart: Boolean) {
+        val store = HandOffRecordStore(context)
+        val r = runCatching { store.read() }.getOrNull() ?: return
+        if (r.processId == processId) {
+            val live = synchronized(lock) { pending?.token == r.token }
+            if (!live) store.clearIf(r.token, r.processId)
+            return
+        }
+        val wallNow = wallClock()
+        val age = wallNow - r.wallMs
+        if (age > STALE_RECORD_MS || age < 0) {
+            store.clear()
+            CallEndLog.record(context, "#469 a hand-off record older than 24 h (or from a clock that moved back) is cleared; no notice (stale)")
+            return
+        }
+        if (atStart && callUp(context)) {
+            CallEndLog.record(context, "#469 a hand-off record from a process that is gone; a call is still up, so it is decided at its end")
+            return
+        }
+        val now = clock()
+        val sameBoot = now >= r.sinceElapsedMs && kotlin.math.abs((now - r.sinceElapsedMs) - age) < SAME_BOOT_SLACK_MS
+        // Another boot: its elapsed stamps cannot be compared, so none count, and its length is unknown (never "too short").
+        val since = if (sameBoot) r.sinceElapsedMs else Long.MAX_VALUE - TOO_SHORT_MS
+        val end = if (sameBoot) now else Long.MAX_VALUE
+        finish(context, since, end, reason = null, evidence = Evidence.INCOMPLETE, incomplete = RESTARTED)
+        store.clear()
+    }
+
     /** The read clock (elapsedRealtime, the same as the hand-off's start and the call's end). Replaced in tests only. */
     @Volatile
     internal var clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
@@ -270,6 +363,7 @@ object AppCallMissWatch {
             val p = pending?.takeIf { it.token == token } ?: return
             if (outcome is AppCallHandOff.Outcome.Proven) {
                 pending = null
+                forget(p.context, token)
                 return
             }
             val now = if (outcome is AppCallHandOff.Outcome.NotProven) p.copy(reason = outcome.reason) else p
@@ -297,7 +391,10 @@ object AppCallMissWatch {
         noRepeat?.let {
             CallEndLog.record(it, "#469 hand-off: no call-session owner to read the call evidence after the wait; the evidence is incomplete (told at the end)")
         }
-        endedBefore?.let { CallEndLog.record(it.context, line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason)) }
+        endedBefore?.let {
+            CallEndLog.record(it.context, line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason))
+            forget(it.context, it.token)
+        }
     }
 
     /**
@@ -317,6 +414,7 @@ object AppCallMissWatch {
         }
         if (dropped != null) {
             CallEndLog.record(context, "#469 a hand-off marker of an earlier call was never decided by that call's end; dropped undecided (R2-L1)")
+            forget(context, dropped.token)
         }
     }
 
@@ -330,7 +428,7 @@ object AppCallMissWatch {
         arm: VoipArmState.Snapshot = VoipArmState.snapshot(),
     ) {
         var waits = false
-        var foreign = false
+        var foreign: Long? = null
         val due = synchronized(lock) {
             stopSamplingLocked()   // the call is over: its evidence is what was seen during it
             val endingCall = callSeq
@@ -339,7 +437,7 @@ object AppCallMissWatch {
             if (p.idleAtMs == null && p.callSeq != 0L && p.callSeq != endingCall) {
                 // R2-L1: another call's IDLE never decides this marker.
                 pending = null
-                foreign = true
+                foreign = p.token
                 return@synchronized null
             }
             if (arm.phase == VoipArmState.Phase.ARMED) {
@@ -351,8 +449,9 @@ object AppCallMissWatch {
                 p
             }
         }
-        if (foreign) {
+        foreign?.let {
             CallEndLog.record(context, "#469 a hand-off marker of an earlier call was never decided by that call's end; dropped undecided (R2-L1)")
+            forget(context, it)
             return
         }
         if (waits) {
@@ -375,7 +474,12 @@ object AppCallMissWatch {
     }
 
     private fun conclude(p: Pending, endMs: Long) {
-        val context = p.context
+        val (evidence, incomplete) = p.evidence.summary(endMs)
+        finish(p.context, p.sinceMs, endMs, p.reason, evidence, incomplete)
+        forget(p.context, p.token)
+    }
+
+    private fun finish(context: Context, sinceMs: Long, endMs: Long, reason: String?, evidence: Evidence, incomplete: String?) {
         val settingsRecord = runCatching {
             val prefs = AppPreferences(context)
             AppCallHandOff.shouldHaveBeenRecorded(
@@ -386,9 +490,9 @@ object AppCallMissWatch {
         }
         // Unreadable settings are not "the user said no": decided as if they record (checklist 1), and said so.
         val unreadable = settingsRecord.isFailure
-        val (evidence, incomplete) = p.evidence.summary(endMs)
-        val d = decide(p.sinceMs, endMs, VoipArmState.marks(), settingsRecord.getOrDefault(true), evidence, incomplete)
-        CallEndLog.record(context, line(d, p.reason) + if (unreadable) " (the settings could not be read; taken as recording)" else "")
+        val d = decide(sinceMs, endMs, VoipArmState.marks(), settingsRecord.getOrDefault(true), evidence, incomplete)
+        val restarted = if (incomplete == RESTARTED && d.verdict != Verdict.TELL) " ($RESTARTED)" else ""
+        CallEndLog.record(context, line(d, reason) + restarted + if (unreadable) " (the settings could not be read; taken as recording)" else "")
         if (d.verdict != Verdict.TELL) return
         runCatching { tell(context) }
             .onFailure { CallEndLog.record(context, "#469 could not post the missed-app-call notice: ${CallEndLog.describe(it)}") }
@@ -402,7 +506,9 @@ object AppCallMissWatch {
         Verdict.TOO_SHORT -> "#469 call end: the call ended ${d.afterMs} ms after the hand-off began, under ${TOO_SHORT_MS} ms; no notice"
         Verdict.ENDED_BEFORE_HAND_OFF -> "#469 call end: the call had already ended when the hand-off began (${reason ?: "no reason yet"}); no notice"
         Verdict.NO_CALL_EVIDENCE -> "#469 no notice: unanswered (no call capture seen)"
-        Verdict.TELL -> if (d.evidence == Evidence.INCOMPLETE) {
+        Verdict.TELL -> if (d.incomplete == RESTARTED) {
+            "#469 notice: $RESTARTED; the hand-off's outcome was lost with that process"
+        } else if (d.evidence == Evidence.INCOMPLETE) {
             "#469 notice: evidence incomplete (${d.incomplete}); no app-call recorder took this call (${reason ?: "the hand-off had not finished"})"
         } else {
             "#469 call end: no app-call recorder took this call (${reason ?: "the hand-off had not finished"}); the user is told (" +
@@ -422,5 +528,14 @@ object AppCallMissWatch {
         readEvidence = CallEvidence::activeCaptureSources
         sampleEvery = null
         clock = { android.os.SystemClock.elapsedRealtime() }
+        io = null
+        wallClock = { System.currentTimeMillis() }
+        callUp = { ctx -> deviceCallUp(ctx) }
+    }
+
+    /** Test hook: the process is gone and a new one starts (the in-memory marker is lost; the record on disk stays). */
+    internal fun simulateRestartForTest() {
+        resetForTest()
+        processId = kotlin.random.Random.nextLong()
     }
 }
