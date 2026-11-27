@@ -185,6 +185,17 @@ class WaitingPublisherTest {
     }
 
     @Test
+    fun `a recording with no note is recovered and then published, never left for ever (G16 T1 row 9)`() = runBlocking {
+        val f = waiting("n.ogg", 500, finished = false, ageMs = CutOffRescuePolicy.QUIET_MS, withNote = false)
+        f.writeBytes("OggS".toByteArray() + ByteArray(496)); f.setLastModified(now - CutOffRescuePolicy.QUIET_MS)
+        val env = FakeEnv(listOf(f), now = now)
+        WaitingPublisher.run(env)
+        WaitingPublisher.run(env)
+        assertEquals(1, env.published.size)
+        assertTrue(env.published.single().startsWith("CallVault_recovered_"))
+    }
+
+    @Test
     fun `nothing asks the folder's provider while a call is up`() = runBlocking {
         // Review 2026-11-20: no provider query at call time; a process started for a call must not run one.
         val f = waiting("a.ogg", 500, finished = true)

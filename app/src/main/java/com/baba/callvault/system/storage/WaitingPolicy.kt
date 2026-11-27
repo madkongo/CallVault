@@ -76,8 +76,17 @@ object WaitingPolicy {
         /** It holds no audio: remove it. */
         DISCARD_EMPTY,
 
-        /** No note beside it, so no name or type: leave it, never delete audio (logged). */
+        /** A recovery was tried and its note could not be written (T1 row 10): left in place, never deleted; retried next run. */
         LEAVE,
+
+        /** No readable note, but the note temp a kill left decodes (T1 row 7). */
+        RECOVER_FROM_TMP,
+
+        /** No readable note, but the staging note `adopt` left names this file (T1 row 8). */
+        RECOVER_FROM_STAGING_NOTE,
+
+        /** No readable note and nothing that names it: a note from the file itself (T1 row 9). */
+        RECOVER_FROM_FILE,
     }
 
     /** Whether a new call may be kept, given what waits already and the phone's free space. */
@@ -99,12 +108,23 @@ object WaitingPolicy {
      * cut-off rescue's rule: only when no call is up and it has been quiet for [CutOffRescuePolicy.QUIET_MS].
      * A recording still owned by a live call in this process ([live]) is never touched.
      */
-    fun publishDecision(hasNote: Boolean, sizeBytes: Long, finished: Boolean, ageMs: Long, callActive: Boolean, live: Boolean): Publish = when {
+    /**
+     * T1 (G16 §2.3), first match wins. [sizeBytes] null: reading it threw (UNKNOWN → WAIT, row 11). A file with no readable note is
+     * recovered (rows 7-9) or, empty, discarded (row 6); it is never left for ever. [tmpNote] / [stagingNote]: a usable note temp
+     * or orphaned staging note exists for it.
+     */
+    fun publishDecision(
+        hasNote: Boolean, sizeBytes: Long?, finished: Boolean, ageMs: Long, callActive: Boolean, live: Boolean,
+        tmpNote: Boolean = false, stagingNote: Boolean = false,
+    ): Publish = when {
         live -> Publish.WAIT
         !finished && (callActive || ageMs < CutOffRescuePolicy.QUIET_MS) -> Publish.WAIT
-        !hasNote -> Publish.LEAVE
+        sizeBytes == null -> Publish.WAIT
         sizeBytes <= 0L -> Publish.DISCARD_EMPTY
-        else -> Publish.NOW
+        hasNote -> Publish.NOW
+        tmpNote -> Publish.RECOVER_FROM_TMP
+        stagingNote -> Publish.RECOVER_FROM_STAGING_NOTE
+        else -> Publish.RECOVER_FROM_FILE
     }
 }
 

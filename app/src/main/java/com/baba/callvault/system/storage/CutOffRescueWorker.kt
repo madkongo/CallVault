@@ -66,7 +66,9 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         val dir = SafHelper.stagingDirOrNull(applicationContext) ?: return Result.success()
         val files = dir.listFiles().orEmpty()
         // A note whose recording is gone was left by a normal finish (callers delete only the staged file).
+        // Except one that names a waiting file with no readable note (G16 T1 row 8): the waiting publisher recovers its name from it.
         files.filter { it.name.endsWith(StagingNote.SUFFIX) && !File(dir, it.name.removeSuffix(StagingNote.SUFFIX)).exists() }
+            .filterNot { namesNotelessWaiting(applicationContext, it) }
             .forEach { runCatching { it.delete() } }
         // A note write cut short by a kill leaves its temp; a live write lasts milliseconds, so a minute-old one is stray.
         files.filter { StagingNote.isStrayNoteTemp(it) && System.currentTimeMillis() - it.lastModified() > STRAY_NOTE_TEMP_MS }
@@ -140,6 +142,12 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         }
         return Result.success()
     }
+
+    private fun namesNotelessWaiting(context: Context, note: File): Boolean = runCatching {
+        val target = StagingNote.fields(note.readText())[WaitingRecovery.KEY_MOVED_TO] ?: return@runCatching false
+        val waiting = WaitingRecordings.dirOrNull(context)?.let { File(it, target) } ?: return@runCatching false
+        waiting.isFile && WaitingNote.read(waiting) == null
+    }.getOrDefault(true) // unreadable: keep it, a note costs nothing
 
     private fun sameFile(file: File, path: String): Boolean =
         runCatching { file.canonicalPath == File(path).canonicalPath }.getOrDefault(file.absolutePath == path)

@@ -251,9 +251,14 @@ object WaitingRecordings {
     ): File? {
         val stagingNoteFile = StagingNote.fileFor(staged)
         val stagingNote = stagingNoteFile.takeIf { it.exists() }?.let { runCatching { StagingNote.decode(it.readText()) }.getOrNull() }
+        val targetFile = File(dir(context), "$PREFIX${System.nanoTime()}$SUFFIX")
+        // T1 row 8's link (G16 §2.3): the staging note names the waiting file BEFORE the move, so if the waiting note cannot be
+        // written below, the publisher still finds this note and its real name. A few bytes, atomic; durable only from a worker.
+        if (stagingNote != null) {
+            WaitingNoteStore.updateFields(staged, durable, mapOf(WaitingRecovery.KEY_MOVED_TO to targetFile.name))
+        }
         val target = runCatching {
-            val t = File(dir(context), "$PREFIX${System.nanoTime()}$SUFFIX")
-            if (staged.renameTo(t)) t else null
+            if (staged.renameTo(targetFile)) targetFile else null
         }.onFailure { AppLogger.e(TAG, "Moving ${staged.name} into waiting storage threw; it stays in staging", it) }.getOrNull()
         if (target == null) {
             CallEndLog.record(context, "$kind: could not move the unsaved recording into waiting storage; it stays in staging")
@@ -267,7 +272,8 @@ object WaitingRecordings {
         // The audio has moved: from here the new file is returned whatever else fails (second review 2026-11-20, S4).
         // The waiting note is written BEFORE the staging note is removed, so a kill in between leaves a named recording.
         val noteWritten = runCatching {
-            val base = (stagingNote ?: StagingNote("none", name, mimeType, target.lastModified())).copy(fileName = name, mimeType = mimeType)
+            val base = (stagingNote ?: StagingNote("none", name, mimeType, target.lastModified()))
+                .let { it.copy(fileName = name, mimeType = mimeType, extra = it.extra - WaitingRecovery.KEY_MOVED_TO + (WaitingRecovery.KEY_FROM to staged.path)) }
             WaitingNoteStore.update(target, durable) { WaitingNote(base, null).encode() } &&
                 rename(target, name, mimeType, durable) // never the name of a call already waiting
         }.onFailure { AppLogger.w(TAG, "Could not write the note of the moved recording ${target.name}: ${it.javaClass.simpleName}") }

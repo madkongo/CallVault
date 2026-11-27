@@ -14,6 +14,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -65,5 +66,13 @@ class WaitingCutOffReachesDriveTest {
         assertEquals(listOf("sidecar", "transcribe", "waveform", "length", "health", "route"), steps.calls)
         assertEquals("route", steps.calls.last())
         assertFalse(steps.calls.contains("ask"))
+    }
+
+    @Test
+    fun `a recovered note's mtime start is never passed as a recording start`() = runBlocking {
+        val steps = SavedCallStepsTableTest.RecordingSteps()
+        val env = Env(listOf(cutOff(mapOf(WaitingRecovery.KEY_STARTED_FROM to WaitingRecovery.STARTED_FROM_MTIME))), now, steps)
+        WaitingPublisher.run(env)
+        assertNull(env.healthStarts.single())
     }
 }

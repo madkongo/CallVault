@@ -160,7 +160,8 @@ class WaitingRecordingsTest {
         assertEquals(WaitingPolicy.Publish.WAIT, d(finished = false, age = CutOffRescuePolicy.QUIET_MS - 1, call = false))
         assertEquals(WaitingPolicy.Publish.NOW, d(finished = false, age = CutOffRescuePolicy.QUIET_MS, call = false))
         assertEquals(WaitingPolicy.Publish.DISCARD_EMPTY, d(finished = true, age = 0L, call = false, size = 0L))
-        assertEquals(WaitingPolicy.Publish.LEAVE, d(finished = true, age = 0L, call = false, note = false))
+        // G16 T1: a file with no readable note is recovered, never left for ever (NotelessWaitingRecoveredTest has every row).
+        assertEquals(WaitingPolicy.Publish.RECOVER_FROM_FILE, d(finished = true, age = 0L, call = false, note = false))
     }
 
     // ---- review 2026-11-20: handled like normal calls; folder lost mid-call -------------------------------------

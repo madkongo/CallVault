@@ -61,6 +61,7 @@ class WaitingRecordingsWorker(ctx: Context, params: WorkerParameters) : Coroutin
         private val folder: Uri? = AppPreferences(context).getRecordingFolderUri()
         override val files: List<File> = WaitingRecordings.files(context)
         override val now: Long = System.currentTimeMillis()
+        override val stagingDir: File? get() = SafHelper.stagingDirOrNull(context)
 
         override fun folderProblem(): String? = SafHelper.folderProblem(context, folder).also { problem ->
             if (problem != null) AppLogger.i(TAG, "${files.size} call(s) waiting; the recording folder is still not usable: $problem")

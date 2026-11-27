@@ -56,7 +56,15 @@ object WaitingPublisher {
 
         /** One always-on line. */
         fun record(line: String)
+
+        /** The staging directory, for T1 row 8's orphaned staging note; null when there is none (tests). */
+        val stagingDir: File? get() = null
+
+        /** The phone's zone, for a recovered note's name. */
+        val zone: java.time.ZoneId get() = java.time.ZoneId.systemDefault()
     }
+
+    private fun notelessWaiting(env: Env): List<File> = env.files.filter { WaitingNote.read(it) == null }
 
     /** What a document already in the folder under a candidate name is, to a waiting call about to be saved. */
     enum class Existing {
@@ -175,27 +183,49 @@ object WaitingPublisher {
     /** Files already said to be unplayable in this process, so the line is written once per file, not every run. */
     private val unplayableLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /** Files whose recovered note could not be written, so the line is written once per file per process (T1 row 10). */
+    private val recoverFailLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private suspend fun one(env: Env, file: File, callActive: Boolean): Outcome {
         val waitingNote = WaitingNote.read(file)
-        val bytes = file.length()
+        // A size that cannot be read is unknown (row 11): never "empty", never "audio"; look again later.
+        val bytes: Long? = runCatching { java.nio.file.Files.size(file.toPath()) }
+            .onFailure { env.record("waiting recording ${CallEndLog.safeName(file.name)}: its size could not be read (${it.javaClass.simpleName}); looked at again later") }
+            .getOrNull()
+        val noNote = waitingNote == null
         val decision = WaitingPolicy.publishDecision(
-            hasNote = waitingNote != null,
+            hasNote = !noNote,
             sizeBytes = bytes,
             finished = waitingNote?.finishedAt != null,
             ageMs = env.now - file.lastModified(),
             callActive = callActive,
             live = LiveStagingFiles.isLive(file),
+            tmpNote = noNote && WaitingRecovery.tmpNote(file) != null,
+            stagingNote = noNote && WaitingRecovery.orphanStagingNote(file, env.stagingDir, notelessWaiting(env)) != null,
         )
         return when (decision) {
             WaitingPolicy.Publish.WAIT -> Outcome.RETRY
-            WaitingPolicy.Publish.LEAVE -> {
-                env.record("waiting recording ${file.name} has no note, so no name or type; left in place, not deleted")
-                Outcome.DONE
-            }
+            WaitingPolicy.Publish.LEAVE -> Outcome.DONE
             WaitingPolicy.Publish.DISCARD_EMPTY -> {
                 StagingNote.deleteWithNote(file)
-                env.record("waiting recording ${file.name} holds no audio; removed")
+                env.record(
+                    "waiting recording ${CallEndLog.safeName(file.name)} holds no audio; removed" + if (noNote) " (it had no readable note)" else "",
+                )
                 Outcome.DONE
+            }
+            WaitingPolicy.Publish.RECOVER_FROM_TMP, WaitingPolicy.Publish.RECOVER_FROM_STAGING_NOTE, WaitingPolicy.Publish.RECOVER_FROM_FILE -> {
+                val others = env.files.filter { it.absolutePath != file.absolutePath }.mapNotNull { WaitingNote.read(it)?.note?.fileName }.toSet()
+                val recovered = WaitingRecovery.recover(file, decision, others, env.stagingDir, notelessWaiting(env), env.zone)
+                if (recovered == null) {
+                    if (recoverFailLogged.add(file.absolutePath)) {
+                        env.record("waiting recording ${CallEndLog.safeName(file.name)} has no note and could not write a recovered note; left in place, not deleted, tried again next run")
+                    }
+                    return Outcome.RETRY
+                }
+                env.record(
+                    "waiting: recovered a recording with no note: ${CallEndLog.safeName(recovered.name)} fmt=${recovered.format} from=${recovered.source.tag}",
+                )
+                Outcome.RETRY // the next pass decides it by rows 4-5, like any waiting call
             }
             WaitingPolicy.Publish.NOW -> {
                 // Round 4 (B3-1, M3): an unfinished file (a cut-off, a crash partial, an app call whose finish was never confirmed) is
@@ -212,7 +242,7 @@ object WaitingPublisher {
                     }
                     return Outcome.DONE
                 }
-                save(env, file, waitingNote!!, bytes)
+                save(env, file, waitingNote!!, bytes!!)
             }
         }
     }

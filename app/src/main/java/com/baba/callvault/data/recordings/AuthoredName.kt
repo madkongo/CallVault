@@ -39,13 +39,24 @@ internal object AuthoredName {
 
     private val TAG = Regex("""\{[^{}]*\}""")
 
+    /** The waiting publisher's recovered-note name (G16 §2.3 row 9): `CallVault_recovered_<yyyy-MM-dd_HH-mm-ss>`. */
+    private val RECOVERED = Regex("""CallVault_recovered_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}""")
+
+    /** G02-E's repaired copy: `<base> (repaired)`. */
+    private const val REPAIRED = " (repaired)"
+
+    /** A provider's clash number at the end: ` (1)`. */
+    private val NUMBERED = Regex(""" \(\d{1,3}\)$""")
+
     private val BUILT_IN_DATE_PRESETS = FILE_NAME_TEMPLATE_PRESETS.map { it.template }
         .filter { it.contains(FileNamePlaceholder.DATE.tag) }
         .map(::compile)
 
     /** True when [displayName] (with its extension) matches a grammar CallVault writes; see the class comment. */
     fun isCallVaultName(displayName: String, activeTemplate: String): Boolean {
-        val base = displayName.substringBeforeLast('.')
+        // A provider's clash number and G02-E's repaired copy keep the name they were given (G16 §2.3, L3, M9c).
+        val base = displayName.substringBeforeLast('.').replace(NUMBERED, "").removeSuffix(REPAIRED).replace(NUMBERED, "")
+        if (RECOVERED.matches(base)) return true
         if (VOIP.matches(base)) return true
         if (BUILT_IN_DATE_PRESETS.any { it.matches(base) }) return true
         return compile(activeTemplate).matches(base)
