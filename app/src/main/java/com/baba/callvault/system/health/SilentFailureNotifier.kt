@@ -398,6 +398,11 @@ object SilentFailureNotifier {
     fun clearPairingLost(context: Context) = clear(context, ID_PAIRING_LOST)
 
     /** The recorder came up. Clears any standing warning. */
+    /** Whether the recorder-down alert (4716) is on screen now; null when the notification list cannot be read. */
+    fun isRecorderDownAlertShown(context: Context): Boolean? = runCatching {
+        context.getSystemService(NotificationManager::class.java).activeNotifications.any { it.id == ID_RECORDER_UNAVAILABLE }
+    }.getOrNull()
+
     fun clearRecorderUnavailable(context: Context) {
         com.baba.callvault.services.recording.RecorderDownState.alerted = false
         clear(context, ID_RECORDER_UNAVAILABLE)
