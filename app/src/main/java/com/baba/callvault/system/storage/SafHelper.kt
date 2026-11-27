@@ -581,6 +581,47 @@ object SafHelper {
     }
 
     /**
+     * One folder, in ONE provider query (G16 §3.2, #381): every child's name, URI, size, modified time and MIME type, from
+     * [listChildrenWithReason] (its loading wait included). Null when the folder could not be read: no cursor, a throw, or still
+     * loading after [loadingWaitMs]. Null is "unknown", never "empty"; an empty folder is an empty listing.
+     *
+     * A name for which [RecordingNames.isNeverARecording] is true (a dot-name, a publish's `.cvpart` staging name) is dropped HERE,
+     * so no walk built on this can take one for a recording (r3 N3).
+     */
+    fun listFolder(
+        context: Context,
+        folder: Uri,
+        loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS,
+    ): FolderListing? {
+        val (listing, why) = listChildrenWithReason(context, folder, loadingWaitMs)
+        if (listing == null) {
+            AppLogger.w(TAG, "A folder could not be listed: ${why ?: "no reason given"}")
+            return null
+        }
+        val entries = listing.names.indices.mapNotNull { i ->
+            val name = listing.names[i]
+            if (RecordingNames.isNeverARecording(name)) return@mapNotNull null
+            FolderListing.Entry(
+                name = name,
+                uri = listing.uris[i],
+                size = listing.sizes[i].takeIf { it >= 0L },
+                mtime = listing.lastModified.getOrNull(i)?.takeIf { it >= 0L },
+                mime = listing.mimes.getOrNull(i),
+            )
+        }
+        return FolderListing(entries)
+    }
+
+    /** What [listFolder] read: one [Entry] per child, in the provider's order. */
+    class FolderListing(val entries: List<Entry>) {
+        /** One child. [size] and [mtime] are null when the provider did not say; [mime] is null when it gave none. */
+        data class Entry(val name: String, val uri: Uri, val size: Long?, val mtime: Long?, val mime: String?)
+    }
+
+    /** How a listing's reason starts when the provider was still loading the folder at the end of the wait (G16 T3: no listing). */
+    const val STILL_LOADING = "the provider was still loading the folder"
+
+    /**
      * One read of a folder's children: the rows, whether the provider says it is still loading them, a way to
      * wait (up to a limit) for the provider's next change notification, and the cursor's close.
      */
@@ -614,7 +655,7 @@ object SafHelper {
                 }
                 val left = deadline - now()
                 if (left <= 0) {
-                    val why = "the provider was still loading the folder after ${waitMs}ms ($reads reads, " +
+                    val why = "$STILL_LOADING after ${waitMs}ms ($reads reads, " +
                         "${r.listing.names.size} entries so far); a partial listing is not used"
                     AppLogger.w(TAG, why)
                     return null to why
@@ -634,6 +675,7 @@ object SafHelper {
                 DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_SIZE,
                 DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
             ),
             null, null, null,
         ) ?: return null
@@ -642,14 +684,17 @@ object SafHelper {
             val uris = ArrayList<Uri>()
             val sizes = ArrayList<Long>()
             val modified = ArrayList<Long>()
+            val mimes = ArrayList<String?>()
             // By name, not position: a provider (or a test cursor) may answer fewer columns than were asked for.
             val modifiedAt = c.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+            val mimeAt = c.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
             while (c.moveToNext()) {
                 val name = c.getString(1) ?: continue
                 names += name
                 uris += DocumentsContract.buildDocumentUriUsingTree(folderUri, c.getString(0))
                 sizes += if (c.isNull(2)) -1L else c.getLong(2)
                 modified += if (modifiedAt < 0 || c.isNull(modifiedAt)) -1L else c.getLong(modifiedAt)
+                mimes += if (mimeAt < 0 || c.isNull(mimeAt)) null else c.getString(mimeAt)
             }
             val loading = isLoading(c)
             // Registered before the wait, on the cursor itself: the provider notifies whatever URI it set on it.
@@ -660,7 +705,7 @@ object SafHelper {
                 })
             }
             return ChildrenRead(
-                DriveCopyProtocol.Listing(names, uris, sizes, modified), loading,
+                DriveCopyProtocol.Listing(names, uris, sizes, modified, mimes), loading,
                 awaitChange = { left -> changed.await(left, TimeUnit.MILLISECONDS) },
                 close = { c.close() },
             )

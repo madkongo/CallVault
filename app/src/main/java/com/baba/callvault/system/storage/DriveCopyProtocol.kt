@@ -67,6 +67,8 @@ object DriveCopyProtocol {
         val sizes: List<Long>,
         /** Each file's last-modified time, or -1 when the provider did not say. Empty from the copier protocol (additive, BabApps #431). */
         val lastModified: List<Long> = emptyList(),
+        /** Each file's MIME type, or null when the provider did not say. Empty from the copier protocol (additive, G16-B). */
+        val mimes: List<String?> = emptyList(),
     )
 
     /**

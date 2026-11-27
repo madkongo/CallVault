@@ -1,6 +1,5 @@
 # G-6: .exists() / .canRead() / .isFile() in main; on a DocumentFile they are false for any provider error, not only for 'gone'.
 # Format: path count # reason. See docs/dev-notes/guard-baselines.md.
-data/recordings/RecordingsRepository.kt 2 # isUsable: a DocumentFile list filter that hides a dead or empty row from the list; a provider error only hides it until the next pass, nothing is deleted or removed on it (the delete path now uses DocumentProbe)
 data/transcripts/db/TranscriptDatabase.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 data/transcripts/export/TranscriptExportFile.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 integrations/adb/AdbConnectionManager.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved

@@ -558,84 +558,50 @@ object RecordingsRepository {
     }
 
     /**
-     * Enumerates one SAF folder, filtering to audio files. Never throws.
+     * One SAF folder's recordings, in ONE provider query ([SafHelper.listFolder], G16 §3.2, #381), or null when the folder could
+     * not be listed (no cursor, a throw, or still loading): "unknown", never "empty". For callers that must tell the two apart, such
+     * as the retention sweep's "kept for Drive" count (review N3) and the seed. Never throws.
      *
-     * Phantom defense lives in [listRecordings], not here: in BOTH mode a Drive-only name (the shape a
-     * stale Google Drive listing-cache "phantom" takes) is never surfaced because the device folder is
-     * authoritative. We deliberately do NOT open Drive documents to probe them — that makes the Google
-     * Drive app raise its own "synchronization issue" toast. The cheap metadata check below still drops
-     * obviously-dead/zero-byte entries.
-     */
-    /**
-     * [enumerateFolder], but null when the folder could not be listed, where [enumerateFolder] answers an empty list
-     * (and DocumentFile.listFiles turns a failed query into "no files"). For callers that must tell "failed" from
-     * "empty", such as the retention sweep's "kept for Drive" count (review N3). The other callers keep the old
-     * answer. Logs the reason; never throws.
+     * Phantom defense lives elsewhere: in Both mode a Drive-only name (a stale Google Drive listing's "phantom") is never surfaced,
+     * because the device folder is authoritative. No document is opened here: that makes the Google Drive app raise its own
+     * "synchronization issue" toast. The listing's own columns drop obviously dead or empty entries ([isRecordingEntry]).
      */
     internal fun enumerateFolderOrNull(context: Context, folderUri: Uri): List<RecordingItem>? {
-        val listable = runCatching {
-            // walk-filter: a listability probe only; it reads no names (the listing below filters).
-            val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
-                folderUri, android.provider.DocumentsContract.getTreeDocumentId(folderUri),
-            )
-            context.contentResolver.query(
-                children, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null,
-            )?.use { true } ?: false
-        }.getOrElse { e ->
-            AppLogger.w(TAG, "Folder $folderUri could not be queried: ${e.message}")
-            false
-        }
-        if (!listable) {
-            AppLogger.w(TAG, "Folder $folderUri could not be listed; reporting it as unknown, not empty")
+        val listing = SafHelper.listFolder(context, folderUri) ?: run {
+            AppLogger.w(TAG, "A folder could not be listed; reporting it as unknown, not empty")
             return null
         }
-        return runCatching {
-            val tree = DocumentFile.fromTreeUri(context, folderUri) ?: error("no document for the tree")
-            tree.listFiles().filter { it.isFile && !com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it.name ?: "") && isAudio(it) && isUsable(it) }.map { toItem(it) }
-        }.getOrElse { e ->
-            AppLogger.w(TAG, "Failed to enumerate folder $folderUri: ${e.message}")
-            null
-        }
-    }
-
-    internal fun enumerateFolder(context: Context, folderUri: Uri): List<RecordingItem> {
-        val result = mutableListOf<RecordingItem>()
-        runCatching {
-            val tree = DocumentFile.fromTreeUri(context, folderUri)
-            val files = tree?.listFiles() ?: emptyArray()
-            for (doc in files) {
-                // A hidden or staging document (the publish's .<base>.cvpart.<ext>) is never a recording (G16 §2.4).
-                if (doc.isFile && !com.baba.callvault.system.storage.RecordingNames.isNeverARecording(doc.name ?: "") && isAudio(doc) && isUsable(doc)) {
-                    result.add(toItem(doc))
-                }
-            }
-        }.onFailure { e ->
-            AppLogger.w(TAG, "Failed to enumerate folder $folderUri: ${e.message}")
-        }
-        return result
+        return listing.entries.filter(::isRecordingEntry).map(::toItem)
     }
 
     /**
-     * True if [doc] still exists and is non-empty per its metadata — drops obviously-dead and
-     * zero-byte entries. Best-effort: treats a thrown query as not-usable. (Stale cloud-cache phantoms,
-     * whose metadata can still look valid, are handled structurally in [listRecordings].)
+     * [enumerateFolderOrNull] for the callers that keep the old answer: an empty list when the folder could not be listed (logged).
+     * Safe for DeviceFolderRescan, where every missing row still needs its own `isGone` proof.
      */
-    private fun isUsable(doc: DocumentFile): Boolean = runCatching {
-        doc.exists() && doc.canRead() && doc.length() > 0L
-    }.getOrDefault(false)
+    internal fun enumerateFolder(context: Context, folderUri: Uri): List<RecordingItem> =
+        enumerateFolderOrNull(context, folderUri) ?: run {
+            AppLogger.w(TAG, "A folder could not be listed; walked as empty this time")
+            emptyList()
+        }
 
-    /** True if the document looks like a CallVault audio file (by extension or an audio mime type). */
-    private fun isAudio(doc: DocumentFile): Boolean {
-        if (isAudioName(doc.name)) return true
-        return doc.type?.startsWith("audio/") == true
+    /**
+     * Whether one listing entry is a recording, with today's DocumentFile filter kept row by row (T11): `isFile` and the MIME half of
+     * `canRead` (a MIME type that is neither empty nor a directory); `isAudio` (the extension, else an `audio/` MIME type); `exists`
+     * (it is a row of the listing, the grant allowed the listing); `length() > 0` (an unknown size reads as 0, as COLUMN_SIZE did).
+     * A dot-name or staging name never reaches here ([SafHelper.listFolder] drops it).
+     */
+    internal fun isRecordingEntry(e: SafHelper.FolderListing.Entry): Boolean {
+        val mime = e.mime
+        if (mime.isNullOrEmpty() || mime == android.provider.DocumentsContract.Document.MIME_TYPE_DIR) return false
+        if (!isAudioName(e.name) && !mime.startsWith("audio/")) return false
+        return (e.size ?: 0L) > 0L
     }
 
     /**
      * Whether [displayName] alone is enough to call a file audio.
      *
-     * Split out from [isAudio] so the extension half can be proved without a [DocumentFile]. It is
-     * the half that matters: the MIME fallback below it depends on a provider reporting a useful
-     * type, and several file managers report `application/octet-stream` for a perfectly good `.mp3`.
+     * The extension half of [isRecordingEntry], provable without a listing. It is the half that matters: the MIME fallback depends
+     * on a provider reporting a useful type, and several file managers report `application/octet-stream` for a perfectly good `.mp3`.
      */
     internal fun isAudioName(displayName: String?): Boolean {
         val name = displayName?.lowercase().orEmpty()
@@ -665,14 +631,13 @@ object RecordingsRepository {
         return s.count { it.isDigit() } >= MIN_NUMBER_DIGITS
     }
 
-    private fun toItem(doc: DocumentFile): RecordingItem {
-        val name = doc.name ?: "recording"
-        val parsed = parseName(name)
+    private fun toItem(e: SafHelper.FolderListing.Entry): RecordingItem {
+        val parsed = parseName(e.name)
         return RecordingItem(
-            uri = doc.uri,
-            displayName = name,
-            sizeBytes = doc.length().coerceAtLeast(0L),
-            lastModified = doc.lastModified().coerceAtLeast(0L),
+            uri = e.uri,
+            displayName = e.name,
+            sizeBytes = (e.size ?: 0L).coerceAtLeast(0L),
+            lastModified = (e.mtime ?: 0L).coerceAtLeast(0L),
             direction = parsed.direction,
             displayDate = parsed.displayDate,
             startedAtMillis = parsed.startedAtMillis,
