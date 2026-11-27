@@ -35,7 +35,7 @@ object DriveWifiWait {
     /** How many waiting calls the notice names, or 0 for no notice. Pure. */
     fun waitingCount(
         wifiOnly: Boolean, target: StorageTarget, mode: SyncScheduleMode, lastScheduledAt: Long?, unmeteredSeenAt: Long,
-        rows: List<RecordingEntry>, ownership: FileOwnership, held: Set<String>,
+        rows: List<RecordingEntry>, ownership: FileOwnership, held: Set<String>, now: Long = Long.MAX_VALUE,
     ): Int {
         if (!wifiOnly || target == StorageTarget.LOCAL) return 0
         val waiting = rows.filter {
@@ -48,6 +48,9 @@ object DriveWifiWait {
             return if (unmeteredSeenAt < oldest) waiting.size else 0
         }
         val due = lastScheduledAt ?: return 0
+        // A scheduled sweep that WorkManager or the phone delays a little is not "waiting for Wi-Fi" (round 3, R2-L1): only after a
+        // grace window past the scheduled time.
+        if (now - due < SCHEDULE_GRACE_MS) return 0
         val dueRows = waiting.filter { it.lastModified in 1 until due }
         return if (dueRows.isNotEmpty() && unmeteredSeenAt < due) dueRows.size else 0
     }
@@ -79,10 +82,13 @@ object DriveWifiWait {
         val n = waitingCount(
             true, prefs.getStorageTarget(), mode,
             lastScheduledAt(mode, prefs.getSyncTimeHour(), prefs.getSyncTimeMinute(), prefs.getSyncDayOfWeek(), now),
-            prefs.getUnmeteredSeenAt(), rows, ownership, AfterCallDecisions.pendingNames(context),
+            prefs.getUnmeteredSeenAt(), rows, ownership, AfterCallDecisions.pendingNames(context), now,
         )
         if (n > 0) SilentFailureNotifier.warnDriveWaitingForWifi(context, n) else SilentFailureNotifier.clearDriveWaitingForWifi(context)
     }
 
     private const val DAYS_PER_WEEK = 7
+
+    /** How long past its scheduled time a Daily/Weekly sweep may be late before the notice counts its calls (R2-L1). */
+    const val SCHEDULE_GRACE_MS = 2 * 60 * 60_000L
 }

@@ -218,6 +218,24 @@ object DriveCatchUp {
         context: Context, now: Long, rows: List<RecordingEntry>, ownership: FileOwnership, held: Set<String>,
         isStopped: () -> Boolean, onFirstProof: suspend () -> Unit,
     ) {
+        // One move step at a time in this process (round 3, R2-L2): two catch-ups (periodic and now) never prove or upload one name twice.
+        if (!moveLock.tryLock()) {
+            UsbDebuggingEvents.record(context, "drive catch-up: another move step is running; this one skips its moves")
+            return
+        }
+        try {
+            moveStepLocked(context, now, rows, ownership, held, isStopped, onFirstProof)
+        } finally {
+            moveLock.unlock()
+        }
+    }
+
+    private val moveLock = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun moveStepLocked(
+        context: Context, now: Long, rows: List<RecordingEntry>, ownership: FileOwnership, held: Set<String>,
+        isStopped: () -> Boolean, onFirstProof: suspend () -> Unit,
+    ) {
         val skips = MoveSkips.load(context, rows, now)
         val candidates = rows.filter {
             it.localUri != null && it.driveUri != null && !RecordingCatalog.isSidecarFile(it.displayName) &&

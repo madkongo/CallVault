@@ -26,6 +26,21 @@ internal object GoneUpload {
 
     /** True when a fresh copy was made and stamped (without touching the device copy). */
     suspend fun upload(context: Context, copier: DriveCopier, c: MoveProof.Candidate, driveFolder: Uri, journal: (String) -> Unit): Boolean {
+        // One upload per name at a time (round 3, R2-L2): a sweep and a catch-up, or two catch-ups, never upload one name twice at once.
+        if (!synchronized(inFlight) { inFlight.add(c.name) }) {
+            journal("copy ${CallEndLog.safeName(c.name)} after a GONE proof: another upload of it is running; skipped")
+            return false
+        }
+        try {
+            return uploadOnce(context, copier, c, driveFolder, journal)
+        } finally {
+            synchronized(inFlight) { inFlight.remove(c.name) }
+        }
+    }
+
+    private val inFlight = HashSet<String>()
+
+    private suspend fun uploadOnce(context: Context, copier: DriveCopier, c: MoveProof.Candidate, driveFolder: Uri, journal: (String) -> Unit): Boolean {
         val mime = com.baba.callvault.utils.runCatchingSuspend { DocumentFile.fromSingleUri(context, c.deviceUri)?.type }.getOrNull() ?: DEFAULT_MIME
         val request = DriveCopyProtocol.Request(c.deviceUri, driveFolder, c.name, mime, c.deviceSize, existing = null, existingSize = -1L, staging = null, lookup = false)
         val outcome = copier.call(DriveCopyProtocol.MSG_COPY, DriveCopyProtocol.copyRequest(request), CloudCopyPolicy.fileTimeoutMs(c.deviceSize))
