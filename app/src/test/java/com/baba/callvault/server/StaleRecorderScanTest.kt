@@ -42,14 +42,18 @@ class StaleRecorderScanTest {
         BoundedCall.forgetForTest()
     }
 
-    private fun process(pid: Int, vararg argv: String, ppid: Int = 1) {
+    private fun process(pid: Int, vararg argv: String, ppid: Int = 1, start: Long = 4242, uid: Int = 2000) {
         val dir = File(proc, "$pid").apply { mkdirs() }
         File(dir, "cmdline").writeText(argv.joinToString(nul, postfix = nul))
-        File(dir, "stat").writeText("$pid (x) S $ppid 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4242 0")
+        File(dir, "stat").writeText("$pid (x) S $ppid ${"0 ".repeat(17)}$start 0")
+        File(dir, "status").writeText("Name:\tx\nUmask:\t0077\nState:\tS\nUid:\t$uid\t$uid\t$uid\t$uid\nGid:\t$uid\t$uid\t$uid\t$uid\n")
     }
 
-    private fun scan(kill: (Int) -> Unit = { killed += it }, capMs: Long = 1_500) =
-        StaleRecorderScan(myPid = 100, kill = kill, log = { lines += it }, warn = { lines += it }, procRoot = proc, capMs = capMs)
+    private fun scan(kill: (Int) -> Unit = { killed += it }, capMs: Long = 1_500, betweenWalkAndKills: () -> Unit = {}) =
+        StaleRecorderScan(
+            myPid = 100, kill = kill, log = { lines += it }, warn = { lines += it }, procRoot = proc, capMs = capMs,
+            betweenWalkAndKillsForTest = betweenWalkAndKills,
+        )
 
     private val daemon = arrayOf("app_process", "/", "com.baba.callvault.server.RecorderServer", "/data/app/x/base.apk")
 
@@ -64,13 +68,13 @@ class StaleRecorderScanTest {
         val answer = scan().clear()
 
         assertEquals(listOf(201, 202, 203), killed.sorted())
-        assertEquals("v1;cleared=3;failed=0", answer)
+        assertEquals("v1;cleared=3;failed=0;unreadable=0", answer)
     }
 
     @Test
     fun `the adb launcher shell that only mentions the class is left alone`() {
         process(201, "sh", "-c", "setsid sh -c 'CLASSPATH=/a/base.apk exec app_process / com.baba.callvault.server.RecorderServer /a/base.apk' >/dev/null & sleep 3")
-        assertEquals("v1;cleared=0;failed=0", scan().clear())
+        assertEquals("v1;cleared=0;failed=0;unreadable=0", scan().clear())
         assertTrue(killed.isEmpty())
         assertTrue(lines.toString(), lines.any { it.contains("launcher process") })
     }
@@ -79,14 +83,14 @@ class StaleRecorderScanTest {
     fun `another app's recorder process is not ours and is never killed`() {
         process(201, "com.example.voicememo:recorder")
         process(202, "org.other.app:recorder")
-        assertEquals("v1;cleared=0;failed=0", scan().clear())
+        assertEquals("v1;cleared=0;failed=0;unreadable=0", scan().clear())
         assertTrue(killed.isEmpty())
     }
 
     @Test
     fun `a self-check process is not a recorder host`() {
         process(201, "app_process", "/", "com.baba.callvault.server.RecorderServer", "--selfcheck")
-        assertEquals("v1;cleared=0;failed=0", scan().clear())
+        assertEquals("v1;cleared=0;failed=0;unreadable=0", scan().clear())
         assertTrue(killed.isEmpty())
     }
 
@@ -95,7 +99,7 @@ class StaleRecorderScanTest {
         process(201, *daemon)
         File(proc, "202").mkdirs() // no cmdline file: the process ended mid-walk
         File(proc, "203").mkdirs()
-        assertEquals("v1;cleared=1;failed=0", scan().clear())
+        assertEquals("a blind walk is told apart from a clean one", "v1;cleared=1;failed=0;unreadable=2", scan().clear())
         assertEquals(listOf(201), killed)
         assertEquals(1, lines.count { it.contains("could not be read") })
         assertTrue(lines.first { it.contains("could not be read") }.contains("2 "))
@@ -106,7 +110,7 @@ class StaleRecorderScanTest {
         process(201, *daemon)
         process(202, *daemon)
         val answer = scan(kill = { pid -> if (pid == 201) throw SecurityException("EPERM") else killed += pid }).clear()
-        assertEquals("v1;cleared=1;failed=1", answer)
+        assertEquals("v1;cleared=1;failed=1;unreadable=0", answer)
         assertTrue(lines.any { it.contains("Could not kill 201") })
     }
 
@@ -137,5 +141,53 @@ class StaleRecorderScanTest {
         assertFalse(RecorderProcessFilter.isRecorderHost("app_process$nul/${nul}com.baba.callvault.server.RecorderServer$nul--selfcheck$nul"))
         assertTrue(RecorderProcessFilter.isRecorderHost("app_process$nul/${nul}com.baba.callvault.server.RecorderServer$nul/a/base.apk$nul"))
         assertTrue(RecorderProcessFilter.isRecorderHost(null))
+    }
+
+    // ---- round 2: the pid is re-verified right before each kill (never the wrong process) ----
+
+    @Test
+    fun `a pid reused by another program between the walk and the kill is not killed`() {
+        process(201, *daemon)
+        val answer = scan(betweenWalkAndKills = { process(201, "com.example.music", start = 9999, uid = 10123) }).clear()
+        assertTrue("no kill of a reused pid", killed.isEmpty())
+        assertEquals("v1;cleared=0;failed=0;unreadable=0", answer)
+        assertTrue(lines.toString(), lines.any { it.contains("changed since the scan") })
+    }
+
+    @Test
+    fun `a pid whose start time changed (same command line) is not killed`() {
+        process(201, *daemon)
+        scan(betweenWalkAndKills = { process(201, *daemon, start = 5555) }).clear()
+        assertTrue(killed.isEmpty())
+    }
+
+    @Test
+    fun `a pid that vanished before the kill is not killed and counts as unreadable`() {
+        process(201, *daemon)
+        val answer = scan(betweenWalkAndKills = { File(proc, "201").deleteRecursively() }).clear()
+        assertTrue(killed.isEmpty())
+        assertEquals("v1;cleared=0;failed=0;unreadable=1", answer)
+    }
+
+    @Test
+    fun `a matching process under an app uid is never a recorder and is not killed`() {
+        process(201, *daemon, uid = 10123)
+        assertEquals("v1;cleared=0;failed=0;unreadable=0", scan().clear())
+        assertTrue(killed.isEmpty())
+    }
+
+    @Test
+    fun `a root host is a recorder uid and is cleared`() {
+        process(201, "com.baba.callvault:recorder", uid = 0)
+        assertEquals("v1;cleared=1;failed=0;unreadable=0", scan().clear())
+        assertEquals(listOf(201), killed)
+    }
+
+    @Test
+    fun `a matched process whose uid cannot be read is skipped as unreadable`() {
+        process(201, *daemon)
+        File(proc, "201/status").delete()
+        assertEquals("v1;cleared=0;failed=0;unreadable=1", scan().clear())
+        assertTrue(killed.isEmpty())
     }
 }
