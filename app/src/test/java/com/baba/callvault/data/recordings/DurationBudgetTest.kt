@@ -49,10 +49,18 @@ class DurationBudgetTest {
 
     @Before
     fun setUp(): Unit = runBlocking {
+        // Its own preconditions, whatever an earlier class in the fork left (twice broken by another class's leftovers): a leftover
+        // WorkManager's waiting work is cancelled and its database closed before a fresh one starts; the catalog is emptied; the
+        // probe seams and the failed-probe marks of its rows are reset.
+        runCatching { WorkManager.getInstance(context).cancelAllWork().result.get() }
+        runCatching { WorkManagerTestInitHelper.closeWorkDatabase() }
         WorkManagerTestInitHelper.initializeTestWorkManager(
-            context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
+            // Both executors synchronous: the list pass's enqueue is done when it returns, under any load or leftover threads.
+            context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor())
+                .setTaskExecutor(SynchronousExecutor()).build(),
         )
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
+        clearFailedProbeMarks()
         RecordingsRepository.durationProbe = { _, _ -> probes++; clockMs += 10; 10_000L }
         RecordingsRepository.probeClock = { clockMs }
     }
@@ -62,6 +70,14 @@ class DurationBudgetTest {
         RecordingsRepository.durationProbe = null
         RecordingsRepository.probeClock = null
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
+        clearFailedProbeMarks()
+        runCatching { WorkManager.getInstance(context).cancelAllWork().result.get() }
+        runCatching { WorkManagerTestInitHelper.closeWorkDatabase() }
+    }
+
+    /** The failed-probe marks are process-wide: none of this class's rows may start marked. */
+    private fun clearFailedProbeMarks() {
+        listOf("count", "time", "fill", "sel").forEach { tag -> (1..120).forEach { DurationBackfill.failedProbes.clear(row(it, tag).displayName) } }
     }
 
     @Test
