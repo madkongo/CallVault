@@ -53,6 +53,8 @@ internal object CallAppIdentity {
         val capUnread: Boolean,
         /** `cap=[…] play=[…] mode=[…] tel=… -> KIND(why)`: package names and uids only. */
         val summary: String,
+        /** An excluded app owned the call voice (CONFIRMED) but the mode was unreadable, so the skip was blocked (A1-2). */
+        val modeBlockedPkg: String? = null,
     ) {
         val isSkipCandidate: Boolean get() = skipCandidate != null
     }
@@ -106,7 +108,8 @@ internal object CallAppIdentity {
         val nonExcluded = (vcCap + players).any { it.pkg == null || it.pkg !in excluded }
         val summary = "cap=${capText(c, capApps)} play=${appsText(c.playState, players)} mode=${modeText(c, modeApp)} " +
             "tel=${telText(c)} -> ${identity.kind}${identity.why?.let { "($it)" } ?: ""}"
-        return Verdict(identity, skip, nonExcluded, c.capState == State.UNREAD, summary)
+        val modeBlocked = confirmedPkg?.takeIf { it in excluded && !modeAllowsSkip }
+        return Verdict(identity, skip, nonExcluded, c.capState == State.UNREAD, summary, modeBlocked)
     }
 
     private fun capText(c: CallCandidatesAnswer.Parsed, caps: List<Pair<App, CallCandidatesAnswer.Cap>>): String = when (c.capState) {

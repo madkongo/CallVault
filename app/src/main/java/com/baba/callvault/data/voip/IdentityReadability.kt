@@ -41,7 +41,9 @@ object IdentityReadability {
         val p = prefs(context)
         val before = p.getInt(KEY_STREAK, 0)
         if (!capUnread) {
-            if (before != 0 || p.getBoolean(KEY_DISMISSED, false)) p.edit().putInt(KEY_STREAK, 0).putBoolean(KEY_DISMISSED, false).commit()
+            if (before != 0 || p.getBoolean(KEY_DISMISSED, false) || p.getStringSet(KEY_PKG_STREAKS, emptySet()).orEmpty().isNotEmpty()) {
+                p.edit().putInt(KEY_STREAK, 0).putStringSet(KEY_PKG_STREAKS, emptySet()).putBoolean(KEY_DISMISSED, false).commit()
+            }
             return Note(0, false)
         }
         val streak = before + 1
@@ -49,11 +51,37 @@ object IdentityReadability {
         return Note(if (written) streak else before, written && streak == THRESHOLD)
     }
 
+    /**
+     * A call where [pkg] (switched off) owned the call-voice capture and playback but an unreadable mode blocked its skip
+     * (A1-2): the user's switch did nothing for it. [THRESHOLD] such calls in a row for one package show the same Home row.
+     * [blocked] false is a readable call of it: every streak resets.
+     */
+    @Synchronized
+    fun notePackage(context: Context, pkg: String, blocked: Boolean): Note {
+        val p = prefs(context)
+        if (!blocked) {
+            p.edit().putInt(KEY_STREAK, 0).putStringSet(KEY_PKG_STREAKS, emptySet()).putBoolean(KEY_DISMISSED, false).commit()
+            return Note(0, false)
+        }
+        val streaks = decode(p.getStringSet(KEY_PKG_STREAKS, emptySet()).orEmpty())
+        val n = (streaks[pkg] ?: 0) + 1
+        val written = p.edit().putStringSet(KEY_PKG_STREAKS, encode(streaks + (pkg to n))).commit()
+        return Note(if (written) n else n - 1, written && n == THRESHOLD)
+    }
+
+    private const val KEY_PKG_STREAKS = "pkg_streaks"
+    private fun encode(m: Map<String, Int>): Set<String> = m.map { (k, v) -> "$k|$v" }.toSet()
+    private fun decode(raw: Set<String>): Map<String, Int> = raw.mapNotNull { s ->
+        val bar = s.lastIndexOf('|'); val n = if (bar > 0) s.substring(bar + 1).toIntOrNull() else null
+        if (n == null) null else s.substring(0, bar) to n
+    }.toMap()
+
     /** Show the Home row: the streak stands, the user has an app switched off, and has not dismissed it for this streak. */
     @Synchronized
     fun shouldShowRow(context: Context, anyAppSwitchedOff: Boolean): Boolean {
         val p = prefs(context)
-        return anyAppSwitchedOff && p.getInt(KEY_STREAK, 0) >= THRESHOLD && !p.getBoolean(KEY_DISMISSED, false)
+        val pkgStreak = decode(p.getStringSet(KEY_PKG_STREAKS, emptySet()).orEmpty()).values.maxOrNull() ?: 0
+        return anyAppSwitchedOff && maxOf(p.getInt(KEY_STREAK, 0), pkgStreak) >= THRESHOLD && !p.getBoolean(KEY_DISMISSED, false)
     }
 
     @Synchronized

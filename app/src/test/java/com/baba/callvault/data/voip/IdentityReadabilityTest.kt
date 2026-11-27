@@ -57,4 +57,18 @@ class IdentityReadabilityTest {
         repeat(3) { IdentityReadability.note(app, true) }
         assertTrue(IdentityReadability.shouldShowRow(app, true))
     }
+
+    @Test fun `per package - three calls of a switched-off app whose skip the unreadable mode blocked show the row`() {
+        repeat(2) { IdentityReadability.notePackage(app, "com.microsoft.teams", blocked = true) }
+        assertFalse(IdentityReadability.shouldShowRow(app, true))
+        IdentityReadability.notePackage(app, "com.microsoft.teams", blocked = true)
+        assertTrue(IdentityReadability.shouldShowRow(app, true))
+        assertFalse(IdentityReadability.shouldShowRow(app, false))
+    }
+
+    @Test fun `per package - any readable call resets it`() {
+        repeat(3) { IdentityReadability.notePackage(app, "com.microsoft.teams", blocked = true) }
+        IdentityReadability.note(app, capUnread = false)
+        assertFalse(IdentityReadability.shouldShowRow(app, true))
+    }
 }
