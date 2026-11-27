@@ -79,7 +79,7 @@ class SidecarMarksTest {
 
     @Test
     fun `setting off and mark NONE - no listing at all`() = runBlocking {
-        assertEquals(emptyList<String>(), SidecarMarks.settle(context)) // positively listed: nothing there, nothing skipped
+        assertTrue(SidecarMarks.settle(context)) // positively listed: nothing there
         files.listings = 0
         assertEquals(Mark.NONE, SidecarMarks.markOf(context, md))
         assertEquals(SidecarApply.SKIPPED_BY_SETTING, apply())
@@ -93,7 +93,8 @@ class SidecarMarksTest {
         assertEquals(0, files.listings)
         assertEquals(1, checks)
         // The check lists once, finds the file, and hands back the skipped name to bring up to date.
-        assertEquals(listOf(name), SidecarMarks.settle(context))
+        assertTrue(SidecarMarks.settle(context))
+        assertEquals(listOf(name), SidecarMarks.skippedNames(context))
         assertEquals(Mark.MAY_EXIST, SidecarMarks.markOf(context, md))
         assertEquals(SidecarApply.WROTE, apply())
         assertFalse(files.textOf(folder, md)!!.contains("old deleted words"))
@@ -102,7 +103,7 @@ class SidecarMarksTest {
     @Test
     fun `a failed listing settles nothing - the mark stays UNKNOWN`() = runBlocking {
         files.unlistable += folder
-        assertNull(SidecarMarks.settle(context))
+        assertFalse(SidecarMarks.settle(context))
         assertEquals(Mark.UNKNOWN, SidecarMarks.markOf(context, md))
     }
 
@@ -110,7 +111,7 @@ class SidecarMarksTest {
     fun `a Drive listing that fails settles nothing either`() = runBlocking {
         AppPreferences(context).apply { setDriveFolderUri(drive); setStorageTarget(StorageTarget.BOTH) }
         files.unlistable += drive
-        assertNull(SidecarMarks.settle(context))
+        assertFalse(SidecarMarks.settle(context))
         assertEquals(Mark.UNKNOWN, SidecarMarks.markOf(context, md))
     }
 
@@ -158,6 +159,65 @@ class SidecarMarksTest {
         late.await(); deleteRun.await()
         assertFalse("the deleted text must not survive in the .md", files.textOf(folder, md)!!.contains("secret words"))
         assertTrue(calls >= 2)
+    }
+
+    // ---- r3: the to-do hand-off, the settle race, our own renames ----
+
+    private fun runWorker(attempt: Int = 0) = runBlocking {
+        androidx.work.testing.TestListenableWorkerBuilder<SidecarMarkCheckWorker>(context).setRunAttemptCount(attempt).build().doWork()
+    }
+
+    @Test
+    fun `r3 - a text delete on UNKNOWN plus a failing check keeps the to-do, and the retry cleans the md and its Drive copy`() = runBlocking {
+        AppPreferences(context).apply { setDriveFolderUri(drive); setStorageTarget(StorageTarget.BOTH) }
+        files.put(folder, md, "deleted words")
+        files.put(drive, md, "deleted words")
+        RecordingExtrasRepository.writeNoteRow(context, name, "") // the text delete commits
+        assertEquals(SidecarApply.SKIPPED_BY_SETTING, apply()) // UNKNOWN: a to-do, no I/O
+        assertEquals(listOf(name), SidecarMarks.skippedNames(context))
+        assertTrue(SidecarMarks.settle(context)) // the folders were listed once; the files are there: MAY_EXIST
+        files.unlistable += drive // then Drive goes offline before the to-do runs
+        assertEquals(androidx.work.ListenableWorker.Result.retry(), runWorker())
+        assertEquals("the to-do stays", listOf(name), SidecarMarks.skippedNames(context))
+        files.unlistable -= drive
+        assertEquals(androidx.work.ListenableWorker.Result.success(), runWorker(attempt = 1))
+        assertEquals(emptyList<String>(), SidecarMarks.skippedNames(context))
+        assertNull(files.textOf(folder, md))
+        assertNull(files.textOf(drive, md))
+    }
+
+    @Test
+    fun `r3 - the check gives up after five runs for this boot, never success, and keeps the to-do`() {
+        apply()
+        files.unlistable += folder
+        assertEquals(androidx.work.ListenableWorker.Result.failure(), runWorker(attempt = SidecarMarkCheckWorker.MAX_ATTEMPTS - 1))
+        assertEquals(listOf(name), SidecarMarks.skippedNames(context))
+    }
+
+    @Test
+    fun `r3 - markMayExist before the first settle keeps the owed to-dos`() {
+        apply() // UNKNOWN: a to-do
+        assertTrue(SidecarMarks.markMayExist(context, "other.md"))
+        assertEquals(listOf(name), SidecarMarks.skippedNames(context))
+    }
+
+    @Test
+    fun `r3 - a mark set while the check lists the folders is never wiped`() = runBlocking {
+        TranscriptSidecar.files = object : SidecarFiles by files {
+            override fun list(context: Context, folder: Uri): Map<String, Uri>? {
+                SidecarMarks.markMayExist(context, md) // a write lands while the listing runs
+                return files.list(context, folder)
+            }
+        }
+        assertTrue(SidecarMarks.settle(context))
+        assertEquals(Mark.MAY_EXIST, SidecarMarks.markOf(context, md))
+    }
+
+    @Test
+    fun `r3 - the rescan marks any md it finds`() = runBlocking {
+        assertTrue(SidecarMarks.settle(context))
+        assertTrue(SidecarMarks.markFound(context, listOf("copied-by-hand.md")))
+        assertEquals(Mark.MAY_EXIST, SidecarMarks.markOf(context, "copied-by-hand.md"))
     }
 
     private companion object {

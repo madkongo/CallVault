@@ -122,7 +122,9 @@ object TranscriptSidecar {
             when (SidecarMarks.markOf(context, name)) {
                 SidecarMarks.Mark.NONE -> return SidecarApply.SKIPPED_BY_SETTING
                 SidecarMarks.Mark.UNKNOWN -> {
-                    SidecarMarks.noteSkipped(context, displayName)
+                    // A durable to-do BEFORE this returns (r3): the check worker owns the work from here and clears it only
+                    // after this name's own run succeeded.
+                    if (!SidecarMarks.noteSkipped(context, displayName)) CallEndLog.record(context, "text sidecar: to-do not recorded; the next save records it")
                     SidecarMarks.scheduleCheck(context)
                     return SidecarApply.SKIPPED_BY_SETTING
                 }

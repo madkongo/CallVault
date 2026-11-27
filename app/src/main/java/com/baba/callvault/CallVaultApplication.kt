@@ -217,6 +217,10 @@ class CallVaultApplication : Application() {
         RecordingDeleter.scheduleDrain(applicationContext)
         // Note saves that failed in an earlier process (G11-A, #268): retried now, on the writer's own IO consumer.
         com.baba.callvault.data.UserWrites.retryPending(applicationContext)
+        // Transcript-sidecar to-dos owed from an earlier process (G11-A r3): queued again unless the check gave up this boot.
+        ProcessScope.scope.launch {
+            com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.system.interop.SidecarMarks.scheduleIfOwed(applicationContext) }
+        }
         runCatching { SyncScheduler.apply(applicationContext) }
             .onFailure { AppLogger.w(TAG, "Sync scheduler apply failed: ${it.message}") }
 

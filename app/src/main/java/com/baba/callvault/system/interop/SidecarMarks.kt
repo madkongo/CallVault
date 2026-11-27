@@ -61,65 +61,137 @@ object SidecarMarks {
         return "${prefs.getRecordingFolderUri()}|${prefs.getDriveFolderUri()}|${prefs.getStorageTarget().key}"
     }
 
+    private const val KEY_SEQ = "seq"
+    private const val KEY_GAVE_UP_BOOT = "gaveUpBoot"
+
     fun markOf(context: Context, sidecarName: String): Mark {
         val p = prefs(context)
         if (p.getString(KEY_FOLDERS, null) != foldersKey(context)) return Mark.UNKNOWN
-        if (p.getBoolean(MAY + sidecarName, false)) return Mark.MAY_EXIST
+        if (p.contains(MAY + sidecarName)) return Mark.MAY_EXIST
         return if (p.getBoolean(KEY_SETTLED, false)) Mark.NONE else Mark.UNKNOWN
     }
 
-    /** A sidecar is about to be written, or was found. Committed; false when the commit failed (the caller then does not create). */
-    fun markMayExist(context: Context, sidecarName: String): Boolean {
+    /**
+     * A sidecar is about to be written, renamed or copied under [sidecarName], or was found. Committed; false when the commit
+     * failed (the caller then does not create). Each mark carries a fresh sequence number, so a check that listed the folders
+     * before this write can tell the mark is newer than its listing (r3, the settle race). Never touches the to-do marks.
+     */
+    @Synchronized
+    fun markMayExist(context: Context, sidecarName: String): Boolean = markFound(context, listOf(sidecarName))
+
+    /** [markMayExist] for many names in one commit (the rescan's listing). */
+    @Synchronized
+    fun markFound(context: Context, sidecarNames: Collection<String>): Boolean {
+        if (sidecarNames.isEmpty()) return true
         val p = prefs(context)
-        if (p.getString(KEY_FOLDERS, null) != foldersKey(context)) return commit(p) { clear(); putString(KEY_FOLDERS, foldersKey(context)); putBoolean(MAY + sidecarName, true) }
-        return commit(p) { putBoolean(MAY + sidecarName, true) }
+        val key = foldersKey(context)
+        val stale = p.getString(KEY_FOLDERS, null) != key
+        var seq = p.getLong(KEY_SEQ, 0L)
+        return commit(p) {
+            if (stale) {
+                // Other folders: their marks mean nothing here. The to-do marks stay (r3): they are work owed, not state.
+                p.all.keys.filter { it.startsWith(MAY) }.forEach { remove(it) }
+                remove(KEY_SETTLED)
+                putString(KEY_FOLDERS, key)
+            }
+            sidecarNames.forEach { putLong(MAY + it, ++seq) }
+            putLong(KEY_SEQ, seq)
+        }
     }
 
     /** Every side was positively listed and holds no `.md` for it. Only meaningful once settled; before that UNKNOWN stays. */
+    @Synchronized
     fun markNone(context: Context, sidecarName: String) {
         val p = prefs(context)
         if (p.getString(KEY_FOLDERS, null) != foldersKey(context)) return
         if (p.contains(MAY + sidecarName)) commit(p) { remove(MAY + sidecarName) }
     }
 
-    /** A name skipped while UNKNOWN: brought up to date by the check once it is settled. */
-    fun noteSkipped(context: Context, displayName: String) {
+    /**
+     * A to-do: [displayName] was skipped while UNKNOWN. Committed BEFORE the save returns, cleared only by the check worker after
+     * that name's own run succeeded ([clearSkip]). False when even the commit failed; the caller then logs it.
+     */
+    @Synchronized
+    fun noteSkipped(context: Context, displayName: String): Boolean {
         val p = prefs(context)
-        if (!p.getBoolean(SKIPPED + displayName, false)) commit(p) { putBoolean(SKIPPED + displayName, true) }
+        return p.getBoolean(SKIPPED + displayName, false) || commit(p) { putBoolean(SKIPPED + displayName, true) }
+    }
+
+    fun skippedNames(context: Context): List<String> =
+        prefs(context).all.keys.filter { it.startsWith(SKIPPED) }.map { it.removePrefix(SKIPPED) }
+
+    @Synchronized
+    fun clearSkip(context: Context, displayName: String) {
+        val p = prefs(context)
+        if (p.contains(SKIPPED + displayName)) commit(p) { remove(SKIPPED + displayName) }
+    }
+
+    fun isSettled(context: Context): Boolean {
+        val p = prefs(context)
+        return p.getString(KEY_FOLDERS, null) == foldersKey(context) && p.getBoolean(KEY_SETTLED, false)
     }
 
     /**
-     * The one-time check: lists the recording folder and (when it is in use) the Drive folder ONCE, marks every `.md` found
-     * MAY_EXIST, and every other name NONE. Returns the skipped names to bring up to date, or null when a listing failed
-     * (nothing is settled; the worker retries with backoff).
+     * The one-time check: lists the recording folder and (when it is in use) the Drive folder ONCE. Compare-and-set per name
+     * (r3): a mark that existed when the listing began and whose `.md` was not found is removed only if it has not been set
+     * again since; marks set during the listing are never touched; every `.md` found is marked. Returns false when a listing
+     * failed or the folders changed meanwhile (nothing settled; the worker retries, bounded).
      */
-    suspend fun settle(context: Context): List<String>? = runCatchingSuspend {
+    suspend fun settle(context: Context): Boolean = runCatchingSuspend {
+        val key = foldersKey(context)
+        val before: Map<String, Any?> = prefs(context).all.filterKeys { it.startsWith(MAY) }
         val prefs = AppPreferences(context)
         val found = HashSet<String>()
         prefs.getRecordingFolderUri()?.let { folder ->
-            found += TranscriptSidecar.files.list(context, folder)?.keys ?: return@runCatchingSuspend null
+            found += TranscriptSidecar.files.list(context, folder)?.keys ?: return@runCatchingSuspend false
         }
         val drive = prefs.getDriveFolderUri()
         if (drive != null && prefs.getStorageTarget() != StorageTarget.LOCAL && !FolderOverlap.overlaps(prefs.getRecordingFolderUri(), drive)) {
-            found += TranscriptSidecar.files.list(context, drive)?.keys ?: return@runCatchingSuspend null
+            found += TranscriptSidecar.files.list(context, drive)?.keys ?: return@runCatchingSuspend false
         }
-        val p = prefs(context)
-        val keys = p.all.keys
-        val skipped = keys.filter { it.startsWith(SKIPPED) }.map { it.removePrefix(SKIPPED) }
-        val ok = commit(p) {
-            // Only what was read is replaced: a name skipped while the folders were being listed keeps its skip mark.
-            keys.filter { it.startsWith(MAY) }.forEach { remove(it) }
-            skipped.forEach { remove(SKIPPED + it) }
-            putString(KEY_FOLDERS, foldersKey(context))
-            putBoolean(KEY_SETTLED, true)
-            found.filter { TranscriptSidecar.isSidecarName(it) }.forEach { putBoolean(MAY + it, true) }
-        }
-        if (!ok) null else skipped
+        commitSettle(context, key, before, found.filter { TranscriptSidecar.isSidecarName(it) }.toSet())
     }.getOrElse {
         val failureClass = it.javaClass.simpleName
         CallEndLog.record(context, "text sidecar marks: check failed ($failureClass)")
-        null
+        false
     }
+
+    @Synchronized
+    private fun commitSettle(context: Context, key: String, before: Map<String, Any?>, found: Set<String>): Boolean {
+        val p = prefs(context)
+        if (foldersKey(context) != key) return false // the folders changed while listing: this listing proves nothing
+        val sameFolders = p.getString(KEY_FOLDERS, null) == key
+        var seq = p.getLong(KEY_SEQ, 0L)
+        val now = p.all
+        return commit(p) {
+            if (!sameFolders) {
+                now.keys.filter { it.startsWith(MAY) && it !in before.keys }.forEach { remove(it) }
+                putString(KEY_FOLDERS, key)
+            }
+            // Gone since the listing began, and not marked again meanwhile: NONE.
+            before.forEach { (k, stamp) -> if (k.removePrefix(MAY) !in found && now[k] == stamp) remove(k) }
+            found.forEach { if (!now.containsKey(MAY + it)) putLong(MAY + it, ++seq) }
+            putLong(KEY_SEQ, seq)
+            putBoolean(KEY_SETTLED, true)
+        }
+    }
+
+    /** At app start: queues the check when to-dos are owed, unless it already gave up during this boot. */
+    fun scheduleIfOwed(context: Context) {
+        if (skippedNames(context).isEmpty()) return
+        if (prefs(context).getInt(KEY_GAVE_UP_BOOT, -1) == bootCount(context) && bootCount(context) >= 0) return
+        scheduleCheck(context)
+    }
+
+    /** The check gave up for this boot: the to-dos stay for the next one (never "success"). */
+    @Synchronized
+    fun gaveUpThisBoot(context: Context) {
+        val p = prefs(context)
+        commit(p) { putInt(KEY_GAVE_UP_BOOT, bootCount(context)) }
+    }
+
+    private fun bootCount(context: Context): Int =
+        runCatching { android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
 
     /** Queues the one-time check. A seam for tests; WorkManager in the app. */
     @androidx.annotation.VisibleForTesting
@@ -129,7 +201,10 @@ object SidecarMarks {
                 SidecarMarkCheckWorker.WORK_NAME, ExistingWorkPolicy.KEEP,
                 OneTimeWorkRequestBuilder<SidecarMarkCheckWorker>().setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build(),
             )
-        }.onFailure { AppLogger.w("CV:SidecarMarks", "Could not queue the sidecar check: ${it.javaClass.simpleName}") }
+        }.onFailure {
+            val failureClass = it.javaClass.simpleName
+            CallEndLog.record(context, "text sidecar marks: check not queued ($failureClass); the next save queues it again")
+        }
     }
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -139,15 +214,39 @@ object SidecarMarks {
         runCatching { p.edit().apply(block).commit() }.getOrDefault(false)
 }
 
-/** The one-time sidecar check (see [SidecarMarks]); a failed listing retries with backoff, never settles. */
+/**
+ * The one-time sidecar check (see [SidecarMarks]) and the owed to-dos. Settles the folders when needed, then runs `applyFor` for
+ * every skipped name and clears a name's to-do only after its run did not fail. A failure keeps the to-do and retries with
+ * backoff, at most [MAX_ATTEMPTS] runs; then it gives up for this boot with a logged line (never "success") and the next app
+ * start in a new boot queues it again. Names skipped while it runs are picked up in a further pass.
+ */
 class SidecarMarkCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
-        val skipped = SidecarMarks.settle(applicationContext) ?: return Result.retry()
-        skipped.forEach { TranscriptSidecar.applyFor(applicationContext, it) }
-        return Result.success()
+        val context = applicationContext
+        if (!SidecarMarks.isSettled(context) && !SidecarMarks.settle(context)) return retryOrGiveUp("folders unread")
+        repeat(MAX_PASSES) {
+            val todo = SidecarMarks.skippedNames(context)
+            if (todo.isEmpty()) return Result.success()
+            var failed = 0
+            todo.forEach { name ->
+                if (TranscriptSidecar.applyFor(context, name) == TranscriptSidecar.SidecarApply.FAILED_KEPT) failed++
+                else SidecarMarks.clearSkip(context, name)
+            }
+            if (failed > 0) return retryOrGiveUp("$failed to-do(s) failed")
+        }
+        return if (SidecarMarks.skippedNames(context).isEmpty()) Result.success() else retryOrGiveUp("to-dos keep arriving")
+    }
+
+    private fun retryOrGiveUp(why: String): Result {
+        if (runAttemptCount + 1 < MAX_ATTEMPTS) return Result.retry()
+        CallEndLog.record(applicationContext, "text sidecar marks: gave up for this boot after $MAX_ATTEMPTS runs ($why); to-dos kept")
+        SidecarMarks.gaveUpThisBoot(applicationContext)
+        return Result.failure()
     }
 
     companion object {
         const val WORK_NAME = "cv_text_sidecar_mark_check"
+        const val MAX_ATTEMPTS = 5
+        private const val MAX_PASSES = 3
     }
 }
