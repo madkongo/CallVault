@@ -52,20 +52,40 @@ object AppCallMissWatch {
 
     /**
      * What the call-evidence samples showed (review R2-M1, issue #29's [CallEvidence]): any call-only capture seen, any sample that
-     * could not be read, how many were taken. Sampled DURING the call, because at its end the capture is already closed.
+     * could not be read, how many were taken, and (review R3-M1) WHEN: the last read's time and the longest stretch without one.
+     * Sampled DURING the call, because at its end the capture is already closed. [noReader]: the repeating read never ran.
      */
-    private data class Samples(val seen: Boolean = false, val unreadable: Boolean = false, val taken: Int = 0) {
-        fun with(sources: List<Int>?): Samples = Samples(
+    private data class Samples(
+        val seen: Boolean = false,
+        val unreadable: Boolean = false,
+        val taken: Int = 0,
+        val lastAtMs: Long? = null,
+        val maxGapMs: Long = 0L,
+        val noReader: Boolean = false,
+    ) {
+        /** One read taken at [atMs]; the first one's gap is measured from the hand-off's start [sinceMs]. */
+        fun with(sources: List<Int>?, atMs: Long, sinceMs: Long): Samples = copy(
             seen = seen || CallEvidence.corroboratesCall(sources),
             unreadable = unreadable || sources == null,
             taken = taken + 1,
+            lastAtMs = atMs,
+            maxGapMs = maxOf(maxGapMs, atMs - (lastAtMs ?: sinceMs)),
         )
 
-        /** Seen once is a call; nothing read, or a read that failed, is not known (told); every read clean and none seen is NONE. */
-        fun summary(): Evidence = when {
-            seen -> Evidence.SEEN
-            unreadable || taken == 0 -> Evidence.UNREADABLE
-            else -> Evidence.NONE
+        /**
+         * Seen once is a call. A read that failed, or none taken, is UNREADABLE. A history with a hole is INCOMPLETE (R3-M1): no reader
+         * ran, or more than [MAX_EVIDENCE_GAP_MS] passed without a read (a frozen process, a stalled loop), including up to [endMs].
+         * Only a complete, gap-free, clean history is NONE. Missing evidence is unknown, never "clean".
+         */
+        fun summary(endMs: Long): Pair<Evidence, String?> {
+            val gap = maxOf(maxGapMs, lastAtMs?.let { endMs - it } ?: 0L)
+            return when {
+                seen -> Evidence.SEEN to null
+                unreadable || taken == 0 -> Evidence.UNREADABLE to null
+                noReader -> Evidence.INCOMPLETE to "no reader"
+                gap > MAX_EVIDENCE_GAP_MS -> Evidence.INCOMPLETE to "gap $gap ms"
+                else -> Evidence.NONE to null
+            }
         }
     }
 
@@ -79,6 +99,9 @@ object AppCallMissWatch {
 
         /** A read failed, or none was taken: not known, so the user is told (a missing warning only when evidence says so). */
         UNREADABLE,
+
+        /** The reads did not cover the call (a gap, or no repeating reader): not known, so the user is told (R3-M1). */
+        INCOMPLETE,
     }
 
     enum class Verdict {
@@ -107,7 +130,7 @@ object AppCallMissWatch {
         TELL,
     }
 
-    data class Decision(val verdict: Verdict, val afterMs: Long?, val evidence: Evidence = Evidence.UNREADABLE)
+    data class Decision(val verdict: Verdict, val afterMs: Long?, val evidence: Evidence = Evidence.UNREADABLE, val incomplete: String? = null)
 
     /** Below this, a call that ended is not reported (the same 3 s as the hand-off's wait and the recorder's own rule). */
     const val TOO_SHORT_MS = AppCallHandOff.PROOF_WAIT_MS
@@ -122,6 +145,7 @@ object AppCallMissWatch {
         marks: VoipArmState.Marks,
         settingsRecord: Boolean,
         evidence: Evidence = Evidence.UNREADABLE,
+        incomplete: String? = null,
     ): Decision {
         fun after(at: Long?): Long? = at?.takeIf { it >= sinceMs }?.let { it - sinceMs }
         after(marks.recordingAtMs)?.let { return Decision(Verdict.TAKEN_LATE, it) }
@@ -130,7 +154,7 @@ object AppCallMissWatch {
         after(marks.receiverToldAtMs)?.let { return Decision(Verdict.RECEIVER_TOLD, it) }
         if (endMs - sinceMs < TOO_SHORT_MS) return Decision(Verdict.TOO_SHORT, endMs - sinceMs)
         if (evidence == Evidence.NONE) return Decision(Verdict.NO_CALL_EVIDENCE, null, evidence)
-        return Decision(Verdict.TELL, null, evidence)
+        return Decision(Verdict.TELL, null, evidence, incomplete)
     }
 
     private val lock = Any()
@@ -161,6 +185,13 @@ object AppCallMissWatch {
     /** How often the evidence is read after the hand-off's wait, until the call ends. */
     const val EVIDENCE_EVERY_MS = 1_000L
 
+    /** Longer than this without a read (2.5 x the 1 s pace) and the history has a hole: INCOMPLETE, told (R3-M1). */
+    const val MAX_EVIDENCE_GAP_MS = 2_500L
+
+    /** The read clock (elapsedRealtime, the same as the hand-off's start and the call's end). Replaced in tests only. */
+    @Volatile
+    internal var clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
+
     /**
      * Starts a repeating read on the call-session manager's scope (its owner: the calls' phone state, process-long; threading
      * policy, no thread of its own) and returns its cancel. Registered by the manager when it is created; null before that, when the
@@ -185,9 +216,10 @@ object AppCallMissWatch {
     fun sample(token: Long) {
         val context = synchronized(lock) { pending?.takeIf { it.token == token && it.idleAtMs == null }?.context } ?: return
         val sources = readEvidence(context)
+        val at = clock()
         synchronized(lock) {
             val p = pending?.takeIf { it.token == token && it.idleAtMs == null } ?: return
-            pending = p.copy(evidence = p.evidence.with(sources))
+            pending = p.copy(evidence = p.evidence.with(sources, at, p.sinceMs))
         }
     }
 
@@ -231,14 +263,18 @@ object AppCallMissWatch {
                 endedBefore = now
                 return@synchronized
             }
-            pending = now
-            // R2-M1: keep reading the call evidence, once a second, until the call ends (IDLE stops it).
             stopSamplingLocked()
+            // R2-M1: keep reading the call evidence, once a second, until the call ends (IDLE stops it).
             stopSampling = sampleEvery?.invoke(EVIDENCE_EVERY_MS, Runnable { sample(token) })
-            if (stopSampling == null) noRepeat = now.context
+            if (stopSampling == null) {
+                noRepeat = now.context
+                pending = now.copy(evidence = now.evidence.copy(noReader = true))   // R3-M1: the history cannot cover the call
+            } else {
+                pending = now
+            }
         }
         noRepeat?.let {
-            CallEndLog.record(it, "#469 hand-off: no call-session owner to read the call evidence after the wait; only the wait's reads count")
+            CallEndLog.record(it, "#469 hand-off: no call-session owner to read the call evidence after the wait; the evidence is incomplete (told at the end)")
         }
         endedBefore?.let { CallEndLog.record(it.context, line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason)) }
     }
@@ -328,7 +364,8 @@ object AppCallMissWatch {
         }
         // Unreadable settings are not "the user said no": decided as if they record (checklist 1), and said so.
         val unreadable = settingsRecord.isFailure
-        val d = decide(p.sinceMs, endMs, VoipArmState.marks(), settingsRecord.getOrDefault(true), p.evidence.summary())
+        val (evidence, incomplete) = p.evidence.summary(endMs)
+        val d = decide(p.sinceMs, endMs, VoipArmState.marks(), settingsRecord.getOrDefault(true), evidence, incomplete)
         CallEndLog.record(context, line(d, p.reason) + if (unreadable) " (the settings could not be read; taken as recording)" else "")
         if (d.verdict != Verdict.TELL) return
         runCatching { tell(context) }
@@ -343,8 +380,12 @@ object AppCallMissWatch {
         Verdict.TOO_SHORT -> "#469 call end: the call ended ${d.afterMs} ms after the hand-off began, under ${TOO_SHORT_MS} ms; no notice"
         Verdict.ENDED_BEFORE_HAND_OFF -> "#469 call end: the call had already ended when the hand-off began (${reason ?: "no reason yet"}); no notice"
         Verdict.NO_CALL_EVIDENCE -> "#469 no notice: unanswered (no call capture seen)"
-        Verdict.TELL -> "#469 call end: no app-call recorder took this call (${reason ?: "the hand-off had not finished"}); the user is told (" +
-            (if (d.evidence == Evidence.SEEN) "call capture seen" else "evidence unreadable") + ")"
+        Verdict.TELL -> if (d.evidence == Evidence.INCOMPLETE) {
+            "#469 notice: evidence incomplete (${d.incomplete}); no app-call recorder took this call (${reason ?: "the hand-off had not finished"})"
+        } else {
+            "#469 call end: no app-call recorder took this call (${reason ?: "the hand-off had not finished"}); the user is told (" +
+                (if (d.evidence == Evidence.SEEN) "call capture seen" else "evidence unreadable") + ")"
+        }
     }
 
     /** Test hook: no marker, the real notice. */
@@ -358,5 +399,6 @@ object AppCallMissWatch {
         tell = postNotice
         readEvidence = CallEvidence::activeCaptureSources
         sampleEvery = null
+        clock = { android.os.SystemClock.elapsedRealtime() }
     }
 }

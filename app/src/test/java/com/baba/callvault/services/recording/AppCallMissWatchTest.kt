@@ -37,6 +37,7 @@ class AppCallMissWatchTest {
     private val voiceCall = listOf(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION)
     private val repeating = mutableListOf<Runnable>()
     private var cancelled = 0
+    private var now = 1_000L
     private val none = Marks(null, null, null, null)
     private val idleArm = VoipArmState.Snapshot(registered = false, phase = VoipArmState.Phase.IDLE, callDetectedAtMs = 0)
 
@@ -47,6 +48,7 @@ class AppCallMissWatchTest {
         AppCallMissWatch.tell = { told++ }
         AppCallMissWatch.readEvidence = { voiceCall }   // an answered call, unless a test says otherwise
         AppCallMissWatch.sampleEvery = { _, task -> repeating += task; { cancelled++ } }
+        AppCallMissWatch.clock = { now }
         AppPreferences(context).setRecordingState(RecordingState.ACTIVE)
         AppPreferences(context).setVoipRecordingEnabled(true)
         AppPreferences(context).setVoipAutoStartEnabled(true)
@@ -198,14 +200,21 @@ class AppCallMissWatchTest {
 
     // Review R2-M1: an unanswered ring-out is not a missed call (issue #29's CallEvidence, sampled during the call).
 
-    /** A hand-off whose wait turns read [during], then the repeating read after the wait reads [after]; the call ends at 60 s. */
-    private fun ringFor(during: List<Int>?, after: List<Int>?) {
+    /**
+     * A hand-off at 1 s whose 30 wait turns (every 100 ms) read [during], then the repeating read once a second reads [after]
+     * from 4 s, except while the clock is in [frozen] (no read: a frozen process); the call ends at 60 s.
+     */
+    private fun ringFor(during: List<Int>?, after: List<Int>?, frozen: LongRange = LongRange.EMPTY) {
         AppCallMissWatch.readEvidence = { during }
-        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
-        repeat(30) { AppCallMissWatch.sample(token) }
+        now = 1_000L
+        val token = AppCallMissWatch.onHandOffStarted(context, now)
+        repeat(30) { AppCallMissWatch.sample(token); now += 100 }
         AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the keep-alive start was refused"))
         AppCallMissWatch.readEvidence = { after }
-        repeat(5) { repeating.forEach(Runnable::run) }
+        for (t in 4_000L..60_000L step 1_000L) {
+            now = t
+            if (t !in frozen) repeating.forEach(Runnable::run)
+        }
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
     }
 
@@ -276,5 +285,30 @@ class AppCallMissWatchTest {
         AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
         assertEquals(1, told)
+    }
+
+    // Review R3-M1: missing evidence is unknown, never "clean".
+
+    @Test
+    fun `R3-M1 - a 10 s hole in the reads (a frozen process) is not a clean history - the notice, with the gap`() {
+        ringFor(during = emptyList(), after = emptyList(), frozen = 13_000L..22_000L)
+        assertEquals(1, told)
+        assertTrue(log().contains("#469 notice: evidence incomplete (gap 11000 ms)"))
+    }
+
+    @Test
+    fun `R3-M1 - reads that stop and a call answered while nobody read - the notice`() {
+        // Clean reads to 13 s, then the process is frozen to the IDLE: the answer at 20 s was never seen.
+        ringFor(during = emptyList(), after = emptyList(), frozen = 14_000L..60_000L)
+        assertEquals(1, told)
+        assertTrue(log().contains("#469 notice: evidence incomplete (gap 47000 ms)"))
+    }
+
+    @Test
+    fun `R3-M1 - no repeating reader registered - the notice, said so`() {
+        AppCallMissWatch.sampleEvery = null
+        ringFor(during = emptyList(), after = emptyList())
+        assertEquals(1, told)
+        assertTrue(log().contains("#469 notice: evidence incomplete (no reader)"))
     }
 }
