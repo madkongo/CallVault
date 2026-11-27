@@ -578,7 +578,9 @@ object RecorderBackend {
                 // Our own detached ADB daemon survives the app and is not stopped by anything here —
                 // so without this, both backends run and either may hold the binder the app talks to.
                 // Measured on the OP9: an app in Shizuku mode recorded through the leftover daemon.
-                RecorderConnection.service?.let { clearLeftovers(it) }?.let { AppLogger.w(TAG, "Shizuku recorder start: $it") }
+                // Always on (G06-A r2): the Shizuku host's clear result, like the standalone bring-up's.
+                RecorderConnection.service?.let { clearLeftovers(it) }
+                    ?.let { runCatching { TransportTimeline.event(context, "Shizuku recorder start: $it") } }
                 return true
             }
             Thread.sleep(POLL_MS)

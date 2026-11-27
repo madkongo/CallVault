@@ -36,8 +36,14 @@ internal object StaleClearLine {
         val fields = answer.split(';').mapNotNull { f -> f.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1].toIntOrNull() } }.toMap()
         val cleared = fields["cleared"]
         val failed = fields["failed"]
-        if (!answer.startsWith("v1;") || cleared == null || failed == null) return "the recorder's count could not be read"
-        if (cleared == 0 && failed == 0) return null
-        return "cleared $cleared other recorder process(es), $failed could not be killed"
+        // Absent in a recorder from round 1 of G06-A (two fields): read as 0, as that recorder never counted it.
+        val unreadable = if ("unreadable" in fields) fields["unreadable"] else 0
+        if (!answer.startsWith("v1;") || cleared == null || failed == null || unreadable == null) return "the recorder's count could not be read"
+        val parts = listOfNotNull(
+            "cleared $cleared other recorder process(es), $failed could not be killed".takeIf { cleared > 0 || failed > 0 },
+            // A walk that could not read some entries must not look like a clean one (r2 M-1).
+            "$unreadable process entries could not be read".takeIf { unreadable > 0 },
+        )
+        return parts.joinToString("; ").ifEmpty { null }
     }
 }

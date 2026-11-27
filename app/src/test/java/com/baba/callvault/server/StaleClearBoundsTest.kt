@@ -25,6 +25,7 @@ import io.mockk.unmockkAll
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -122,5 +123,39 @@ class StaleClearBoundsTest {
         bringUpWith(recorder { every { diagnosticDump(StaleRecorderScan.DUMP_KEY, null) } returns "v1;cleared=0;failed=0" }, launched = false)
         timedBringUp()
         assertTrue(timeline(), !timeline().contains("other recorder process"))
+    }
+
+    // ---- round 2 ----
+
+    @Test
+    fun `entries the recorder could not read reach the timeline even when nothing was cleared`() {
+        bringUpWith(recorder { every { diagnosticDump(StaleRecorderScan.DUMP_KEY, null) } returns "v1;cleared=0;failed=0;unreadable=3" }, launched = false)
+        timedBringUp()
+        assertTrue(timeline(), timeline().contains("3 process entries could not be read"))
+    }
+
+    @Test
+    fun `the old two-field answer is still read`() {
+        assertEquals(null, StaleClearLine.describe("v1;cleared=0;failed=0"))
+        assertEquals("cleared 1 other recorder process(es), 0 could not be killed", StaleClearLine.describe("v1;cleared=1;failed=0"))
+        assertEquals("2 process entries could not be read", StaleClearLine.describe("v1;cleared=0;failed=0;unreadable=2"))
+        assertEquals("cleared 1 other recorder process(es), 1 could not be killed; 2 process entries could not be read", StaleClearLine.describe("v1;cleared=1;failed=1;unreadable=2"))
+    }
+
+    @Test
+    fun `in Shizuku mode a host that never answers the clear does not hold the start, and it is said always-on`() {
+        AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
+        val host = recorder {
+            every { hostApkPath() } returns app.applicationInfo.sourceDir
+            every { killStaleRecorders() } answers { Thread.sleep(15_000) }
+        }
+        mockkObject(ShizukuBackend)
+        every { ShizukuBackend.isRunning() } returns true
+        every { ShizukuBackend.hasPermission() } returns true
+        every { ShizukuBackend.isInstalled(any()) } returns true
+        every { ShizukuBackend.start() } answers { RecorderConnection.onBinderReceived(host); true }
+        val took = timedBringUp()
+        assertTrue("bounded at about 2 s, took $took ms", took < 4_000)
+        assertTrue(timeline(), timeline().contains("Shizuku recorder start: clearing other recorder processes did not answer"))
     }
 }
