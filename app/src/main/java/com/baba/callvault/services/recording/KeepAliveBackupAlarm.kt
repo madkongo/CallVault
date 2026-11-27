@@ -174,7 +174,12 @@ internal object KeepAliveBackupAlarm {
         apply(context, planArm(read(context).getOrNull(), now, boot, key), why)
     }
 
+    /**
+     * Only for a keep-alive that is running and not stopped by the user: a tick queued between stop() and onDestroy, or an
+     * onStartedAsync after a stop, must not arm the alarm again after the user's stop (r2 L1).
+     */
     internal fun rearmHealthy(context: Context) {
+        if (!DaemonKeepAliveService.isRunning || recordingStopped(context)) return
         val now = SystemClock.elapsedRealtime()
         apply(context, planHealthy(now, CaptureClock.bootCount(context), exemptKey(context)), "keep-alive alive")
     }
