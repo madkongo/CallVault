@@ -156,11 +156,11 @@ object RecorderServerLauncher {
     fun ensureServerRunning(context: Context, launch: LaunchContext, timeoutMs: Long = 24_000): Boolean =
         // Serialize with the update installer (and other daemon launches) on the shared ADB lock, so
         // a launch's reconnect/WD-toggle never tears down an in-flight update install stream.
-        // The only waiting entry (G06-A). `stop` is { false } until G06-B passes the call's own stop, so it waits for the
-        // holder exactly as the old monitor did; onBusy is reached only once a stop is passed.
+        // The only waiting entry (G06-A). A call's start passes its own stop (BringUpDeadline, G06-B): a STOP ends the wait within
+        // one slice and onBusy says so. Every other caller passes none and waits for the holder exactly as the old monitor did.
         AdbShell.heavyAdbLock.withLockWaiting(
             "the daemon launch",
-            stop = { false },
+            stop = BringUpDeadline.current(),
             onBusy = { holder ->
                 AppLogger.w(TAG, "Not launching: the heavy ADB lock is held by ${holder ?: "someone"} and this caller stopped waiting")
                 false

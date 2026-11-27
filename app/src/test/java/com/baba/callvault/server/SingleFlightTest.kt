@@ -148,4 +148,53 @@ class SingleFlightTest {
             }
         }
     }
+
+    // ---- G06-B (W3-G06 §2.5): a call's joiner checks its stop between slices ----
+
+    @Test
+    fun `a call joiner whose stop fires leaves the run it joined and the leader carries on`() {
+        val flight = SingleFlight<Int>()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val stopped = java.util.concurrent.atomic.AtomicBoolean(false)
+        val joinedFlag = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val leader = pool.submit<Int> { flight.run { started.countDown(); release.await(30, TimeUnit.SECONDS); 5 } }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val joiner = pool.submit<Int> {
+                flight.run(onJoin = { joinedFlag.countDown() }, joinStop = { stopped.get() }, onJoinStopped = { -1 }) { 9 }
+            }
+            assertTrue(joinedFlag.await(5, TimeUnit.SECONDS))
+            stopped.set(true)
+            assertEquals("the stopped joiner's own answer, not the run's", -1, joiner.get(20, TimeUnit.SECONDS))
+            assertTrue("the leader is still running", flight.isRunning)
+            release.countDown()
+            assertEquals(5, leader.get(5, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `a call joiner that is not stopped gets the run's result`() {
+        val flight = SingleFlight<Int>()
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val joinedFlag = CountDownLatch(1)
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val leader = pool.submit<Int> { flight.run { started.countDown(); release.await(30, TimeUnit.SECONDS); 5 } }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            val joiner = pool.submit<Int> { flight.run(onJoin = { joinedFlag.countDown() }, joinStop = { false }, onJoinStopped = { -1 }) { 9 } }
+            assertTrue(joinedFlag.await(5, TimeUnit.SECONDS))
+            release.countDown()
+            assertEquals(5, joiner.get(20, TimeUnit.SECONDS))
+            assertEquals(5, leader.get(5, TimeUnit.SECONDS))
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
 }

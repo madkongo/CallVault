@@ -1619,7 +1619,7 @@ class DaemonKeepAliveService : Service() {
      * Runs [RecorderServerLauncher.ensureServerRunning] under a hard time bound, so this service can
      * never be left waiting on it forever.
      *
-     * `ensureServerRunning` takes `AdbShell.heavyOperationLock` and then `AdbShell.ensureConnected`,
+     * `ensureServerRunning` takes `AdbShell.heavyAdbLock` and then `AdbShell.ensureConnected`,
      * which is unbounded: on a `CLOSE_WAIT` socket it blocks with no timeout. On 2026-07-30 that cost a
      * device ~21 hours of silently missed recordings — one hung call latched the old `rewarming` flag
      * and the watchdog never relaunched again.
@@ -1627,7 +1627,7 @@ class DaemonKeepAliveService : Service() {
      * On timeout the worker is abandoned (it is a daemon thread), its stack goes to the log, and the caller
      * — after recording the failure — drops the ADB connection, which unblocks its read so it can die and
      * release the lock. Without that drop the abandoned thread keeps
-     * `heavyOperationLock` and every later attempt piles up behind it — bounded, but never succeeding.
+     * `heavyAdbLock` and every later attempt piles up behind it — bounded, but never succeeding.
      */
     private fun launchDaemonBounded(
         noWirelessDebuggingEnable: Boolean = false,

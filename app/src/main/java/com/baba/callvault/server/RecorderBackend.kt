@@ -104,6 +104,9 @@ object RecorderBackend {
     /** The one standalone bring-up in progress, shared by every caller. See [SingleFlight]. */
     private val adbBringUp = SingleFlight<LaunchResult>()
 
+    /** This app-side class's one door to the always-on transport timeline (it runs in the app process, never in the daemon). */
+    private fun timeline(context: Context, line: String) = TransportTimeline.event(context, line)
+
     /**
      * The last standalone run that COMPLETED (G06-A, review M5), or null in Shizuku mode. Written only by the run's own
      * leader, as its last step, so a run still in flight never changes what a caller of [recordingDaemonSpared] reads.
@@ -130,7 +133,7 @@ object RecorderBackend {
                 ?: "before clearing leftovers, ${MicOpDiagnostics.recorderProcessLines((ps as BoundedResult.Done).value)}"
         }
         val said = listOfNotNull(psLine, clearLeftovers(service)).joinToString("; ")
-        if (said.isNotEmpty()) runCatching { TransportTimeline.event(context, "recorder bring-up by $caller: $said") }
+        if (said.isNotEmpty()) runCatching { timeline(context, "recorder bring-up by $caller: $said") }
     }
 
     /**
@@ -190,8 +193,17 @@ object RecorderBackend {
                 // ONE bring-up at a time for every caller (BabApps #95): the launch and the clearing of leftovers that
                 // follows it. A caller that arrives meanwhile waits for that run and shares its result, instead of
                 // running its own "clear other recorder processes" against the host the first one just started.
+                // A call's start joins stop-aware (W3-G06 §2.5): its STOP ends the wait at the next slice; other callers wait as before.
+                val callStop = BringUpDeadline.current()
                 adbBringUp.run(
-                    onJoin = { TransportTimeline.event(context, "recorder bring-up: $caller joined the one already running") },
+                    onJoin = { timeline(context, "recorder bring-up: $caller joined the one already running") },
+                    joinStop = callStop,
+                    onJoinStopped = if (BringUpDeadline.isSet()) {
+                        {
+                            timeline(context, "recorder bring-up: $caller stopped waiting for the run it joined (the call's start ended)")
+                            LaunchResult(false, LaunchContext(caller))
+                        }
+                    } else null,
                 ) {
                     // This run's own context (G06-A): the launcher writes only here, so no other run can read or reset it.
                     val launch = LaunchContext(caller)
@@ -217,7 +229,7 @@ object RecorderBackend {
         if (!stillStandalone) {
             launch.sparedDaemon = false
             AppLogger.w(TAG, "The mode changed to Shizuku while a standalone launch ran; its result is not used")
-            TransportTimeline.event(context, "recorder bring-up by $caller: mode changed during the launch; its result is not used")
+            timeline(context, "recorder bring-up by $caller: mode changed during the launch; its result is not used")
             return LaunchResult(false, launch)
         }
         // Symmetric with the Shizuku branch: our daemon clears any Shizuku-hosted recorder left
@@ -760,7 +772,7 @@ object RecorderBackend {
                 // Measured on the OP9: an app in Shizuku mode recorded through the leftover daemon.
                 // Always on (G06-A r2): the Shizuku host's clear result, like the standalone bring-up's.
                 RecorderConnection.service?.let { clearLeftovers(it) }
-                    ?.let { runCatching { TransportTimeline.event(context, "Shizuku recorder start: $it") } }
+                    ?.let { runCatching { timeline(context, "Shizuku recorder start: $it") } }
                 return if (stillShizuku(context)) ShizukuBind.ReadyBound else ShizukuBind.ModeChanged
             }
             Thread.sleep(POLL_MS)
