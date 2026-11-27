@@ -118,6 +118,19 @@ class HeavyModelPermitTest {
     }
 
     @Test
+    fun `tryAcquire is one atomic check and take`() = runBlocking {
+        val a = token(name = "a")
+        val b = token(name = "b")
+
+        assertTrue(HeavyModelPermit.tryAcquire(a))
+        assertFalse("a second run took a held permit", HeavyModelPermit.tryAcquire(b))
+        HeavyModelPermit.release(a)
+        assertTrue(HeavyModelPermit.tryAcquire(b))
+        HeavyModelPermit.release(b)
+        assertFalse(HeavyModelPermit.isHeld)
+    }
+
+    @Test
     fun `assertHeldBy fails fast outside the permit`() {
         assertTrue(runCatching { HeavyModelPermit.assertHeldBy(token()) }.isFailure)
     }

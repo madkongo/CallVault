@@ -40,7 +40,8 @@ object RunPreCheck {
     const val STORE_UNREAD_REASON = "could not read the transcript store"
 
     suspend fun check(context: Context, token: RunToken, dao: () -> TranscriptDao): Result {
-        if (token.requestSeqUnread) return Blocked(LINE_UNCONFIRMED, tellUser = true)
+        // A tap is told (it can be tapped again); a sweep's own unreadable pick retries silently (r2 L1g).
+        if (token.requestSeqUnread && token.kind != RunKind.SWEEP) return Blocked(LINE_UNCONFIRMED, tellUser = true)
         if (!TranscriptDatabase.exists(context)) return Proceed(null)
         val current = try {
             dao().findTranscript(token.name)
@@ -49,6 +50,7 @@ object RunPreCheck {
         } catch (_: Exception) {
             return StoreUnread(rowExists = false)
         }
+        if (token.requestSeqUnread) return StoreUnread(rowExists = current != null)
         return when (val stamp = DeleteStamps.newestId(context, token.name, DeleteStamps.Kind.TRANSCRIPT)) {
             is DeleteStamps.Read -> if (stamp.id > token.requestSeq) Blocked(LINE_DELETED, tellUser = false) else Proceed(current)
             DeleteStamps.None -> Proceed(current)

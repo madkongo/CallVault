@@ -70,6 +70,24 @@ object HeavyModelPermit {
     }
 
     /**
+     * Takes the permit now, or answers false at once when anyone holds it: the check and the take are one atomic step
+     * (`Mutex.tryLock`), so a clip cannot slip in between a Busy check and a lock (r2). Pair with [release].
+     */
+    fun tryAcquire(token: RunToken): Boolean {
+        if (!mutex.tryLock(token)) return false
+        holderFlow.value = token
+        return true
+    }
+
+    /** Releases a permit taken by [tryAcquire], exactly once, and runs the release hooks. */
+    fun release(token: RunToken) {
+        check(holderFlow.value === token) { "release by a run that does not hold the permit" }
+        holderFlow.value = null
+        mutex.unlock(token)
+        fireReleaseHooks()
+    }
+
+    /**
      * Called after every release, off the release path's lock. G10-B wires the kick (§3.9) here; A only exposes it.
      * A hook must not block: it runs on the releasing run's thread.
      */

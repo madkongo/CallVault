@@ -76,9 +76,10 @@ object ClipTranscriber {
             is TranscriptionEngineChoice.Run -> chosen
             TranscriptionEngineChoice.WaitForModel, TranscriptionEngineChoice.CloudNotSetUp -> return Outcome.NotSetUp
         }
-        // Busy = the permit is held by anyone (§2.3 table): a clip never waits behind an hour-long decode.
-        if (!engine.isCloud && HeavyModelPermit.isHeld) return Outcome.Busy
         val token = RunToken(RunKind.CLIP, sourceName, if (engine.isCloud) RunEngine.CLOUD else RunEngine.ON_DEVICE)
+        // Busy = the permit is held by anyone (§2.3 table): a clip never waits behind an hour-long decode. The check and the
+        // take are one atomic tryLock (r2), so nothing can take the permit between them.
+        if (!engine.isCloud && !HeavyModelPermit.tryAcquire(token)) return Outcome.Busy
         EngineRuns.register(token)
         progressPercent = engine.progressPercent
         val language = TranscriptionLanguageChoice.resolve(chosen = null, setting = prefs.getTranscriptionLanguage())
@@ -86,8 +87,7 @@ object ClipTranscriber {
         return try {
             val segments = stoppedWithScreen(token) {
                 withContext(token) {
-                    if (engine.isCloud) decode(engine, context, uri, language)
-                    else HeavyModelPermit.withPermit(token) { decode(engine, context, uri, language) }
+                    decode(engine, context, uri, language)
                 }
             }
             when (val stop = token.interrupt) {
@@ -111,6 +111,7 @@ object ClipTranscriber {
             Outcome.Failed(e.message ?: e.javaClass.simpleName)
         } finally {
             EngineRuns.unregister(token)
+            if (!engine.isCloud) HeavyModelPermit.release(token)
             progressPercent = { 0 }
         }
     }
@@ -126,7 +127,9 @@ object ClipTranscriber {
      */
     private suspend fun <T> stoppedWithScreen(token: RunToken, block: suspend () -> T): T = coroutineScope {
         val finished = java.util.concurrent.atomic.AtomicBoolean(false)
-        val watcher = launch {
+        // UNDISPATCHED: the watcher is inside its try before block() starts, so a cancel that lands at once still reaches
+        // its finally and stops the clip (a not-yet-started coroutine never runs its finally, r2).
+        val watcher = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             try { awaitCancellation() } finally { if (!finished.get()) token.interrupt(Interrupt.UserStop) }
         }
         try {

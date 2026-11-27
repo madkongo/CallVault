@@ -91,6 +91,28 @@ class ClipTokenTest {
     }
 
     @Test
+    fun `leaving the screen stops the clip's own run at once`() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        var sawInterrupt = false
+        onDevice { _, _, _, _, _, _, _ ->
+            val t = RunToken.required()
+            started.complete(Unit)
+            val until = System.currentTimeMillis() + 3_000
+            while (!t.isInterrupted && System.currentTimeMillis() < until) Thread.sleep(10)
+            sawInterrupt = t.interrupt == Interrupt.UserStop
+            emptyList()
+        }
+        val job = launch(Dispatchers.Default) { ClipTranscriber.transcribe(context, clip, range, "call.ogg") }
+        started.await()
+
+        job.cancel()
+        job.join()
+
+        assertTrue("a screen cancel did not stop the clip", sawInterrupt)
+        assertTrue(!HeavyModelPermit.isHeld)
+    }
+
+    @Test
     fun `a clip that yields for a call says so`() = runBlocking {
         onDevice { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.Yield(YieldReason.CALL)); emptyList() }
 
