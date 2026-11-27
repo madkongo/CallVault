@@ -209,6 +209,9 @@ object RecordingsRepository {
             }.getOrDefault(emptySet())
 
             var probes = 0
+            // At most 20 probes or 1500 ms per pass (G16 §3.3); the rest goes to DurationBackfillWorker.
+            val budget = DurationBackfill.Budget(probeClock ?: android.os.SystemClock::elapsedRealtime)
+            var leftForBackfill = 0
             val startedAtNs = System.nanoTime()
 
             items.map { item ->
@@ -234,40 +237,39 @@ object RecordingsRepository {
                 //
                 // Only for a device copy: the Drive one would be a network read per row.
                 val known = preferredKnownSeconds(fromCallLog, item.durationSeconds)
+                val localUri = item.localUri
                 val seconds = when {
                     // The recording's own stored length (a rescue, an import, a merge, an earlier probe) wins: the call
                     // log knows only the call it logged, not a file that holds more or less (review N9).
                     known != null -> known
+                    // The one selection rule, shared with the backfill (G11-B's hook): only a device copy is read.
+                    localUri == null || !DurationBackfill.needsProbe(item.durationSeconds, fromCallLog, hasLocalCopy = true) -> null
                     // A file whose length could not be read is not opened again on every pass (R46): it is
                     // marked by size and modified time and tried again when either changes or after a wait.
-                    item.localUri != null && failedProbes.shouldSkip(
+                    DurationBackfill.failedProbes.shouldSkip(
                         item.displayName, item.sizeBytes, item.lastModified, android.os.SystemClock.elapsedRealtime()
                     ) -> null
-                    else -> item.localUri?.let { uri ->
+                    // Over this pass's budget: the backfill worker reads it, in batches, off the list path.
+                    !budget.allows() -> {
+                        leftForBackfill++
+                        null
+                    }
+                    else -> {
+                        budget.spend()
                         probes++
-                        val probeStartedAt = android.os.SystemClock.elapsedRealtime()
-                        val probedMs = AudioDecoder.durationMs(context, uri)
-                        // Logging only: a probe over two seconds is what stalls the one-piece list emit.
-                        CallEndLog.slowRowProbe(
-                            item.displayName, item.sizeBytes, android.os.SystemClock.elapsedRealtime() - probeStartedAt, probedMs
-                        )?.let { CallEndLog.record(context, it) }
-                        val read = probedMs.takeIf { it > 0 }?.let { (it + 500) / 1000 }
-                        // A failed read stays uncached, so a transient failure cannot become a
-                        // permanent wrong answer.
-                        if (read != null) {
-                            failedProbes.clear(item.displayName)
-                            RecordingCatalog.setDuration(context, item.displayName, read)
-                        } else if (failedProbes.markFailed(
-                                item.displayName, item.sizeBytes, item.lastModified, android.os.SystemClock.elapsedRealtime()
-                            )
-                        ) {
-                            // Once per file (and per retry), in the always-on log: why a row has no length.
-                            CallEndLog.record(
-                                context,
-                                "Duration unreadable for ${item.displayName} (${item.sizeBytes} bytes); not retried until it changes or in ${FAILED_PROBE_RETRY_MIN} min"
-                            )
-                        }
-                        read
+                        // A failed read stays uncached, so a transient failure cannot become a permanent wrong answer.
+                        DurationBackfill.probeOne(
+                            context, item.displayName, localUri, item.sizeBytes, item.lastModified, android.os.SystemClock.elapsedRealtime(),
+                            probe = { uri ->
+                                val probeStartedAt = android.os.SystemClock.elapsedRealtime()
+                                val probedMs = (durationProbe ?: AudioDecoder::durationMs)(context, uri)
+                                // Logging only: a probe over two seconds is what stalls the one-piece list emit.
+                                CallEndLog.slowRowProbe(
+                                    item.displayName, item.sizeBytes, android.os.SystemClock.elapsedRealtime() - probeStartedAt, probedMs
+                                )?.let { CallEndLog.record(context, it) }
+                                probedMs
+                            },
+                        ) { name, s -> RecordingCatalog.setDuration(context, name, s) }
                     }
                 }
                 val withDuration = (seconds?.let { item.copy(durationSeconds = it) } ?: item).let { row ->
@@ -300,7 +302,8 @@ object RecordingsRepository {
                 // One line, always, so a "the list is slow" report can be answered with a number
                 // instead of a guess. After the first pass `probes` is 0 and this is the cheap path.
                 val ms = (System.nanoTime() - startedAtNs) / 1_000_000
-                AppLogger.i(TAG, "Listed ${it.size} recordings in ${ms}ms ($probes duration probe(s))")
+                AppLogger.i(TAG, "Listed ${it.size} recordings in ${ms}ms ($probes duration probe(s), $leftForBackfill left for the backfill)")
+                if (leftForBackfill > 0) DurationBackfillWorker.enqueue(context)
             }
         }.getOrElse { e ->
             AppLogger.w(TAG, "Failed to list recordings: ${e.message}")
@@ -553,8 +556,6 @@ object RecordingsRepository {
         }.getOrNull()?.takeIf { it.isNotEmpty() }
 
     private val contactNames = ContactNameCache()
-    private val failedProbes = FailedProbeMarks()
-    private const val FAILED_PROBE_RETRY_MIN = 30
 
     private fun lookupContactNameOrThrow(context: Context, phoneNumber: String): String? = run {
         val lookupUri = Uri.withAppendedPath(
