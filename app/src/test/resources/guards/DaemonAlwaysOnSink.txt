@@ -3,4 +3,4 @@
 server/RecorderBackend.kt 4 # app-side: it orchestrates the recorder connection from the app process; the daemon's process list and stale-clear counts reach it as text over the binder (diagnosticDump) and are logged here with the app's salt; the 4th is the Shizuku start's clear result (G06-A r2, coordinator decision L-2)
 server/RecorderBinderProvider.kt 3 # app-side: the provider that receives the daemon's binder inside the app process (it uses the app Context)
 server/RecorderConnection.kt 1 # app-side: holds the daemon's binder in the app process and marks the setup journal
-server/RecorderServerLauncher.kt 3 # app-side: starts the daemon from the app over ADB and logs the launch in the app's always-on timeline
+server/RecorderServerLauncher.kt 1 # app-side: starts the daemon from the app over ADB and logs the launch in the app's always-on timeline
