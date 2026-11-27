@@ -64,6 +64,12 @@ enum class ModeSwitchResult(@param:StringRes val messageRes: Int, val isReady: B
     /** The old recorder's destroy() did not answer within its bound (§15.2): the switch aborted and the keep-alive restarted. */
     OldRecorderDidNotStop(R.string.mode_switch_old_recorder_did_not_stop),
 
+    /**
+     * The built-in daemon did not answer destroy() and the launcher's re-verified clear spared it, because its session file is still
+     * growing (r2, general M1): nothing was switched and nothing restarts it.
+     */
+    OldRecorderMayBeRecording(R.string.mode_switch_old_recorder_may_be_recording),
+
     /** The restore found the target's late recorder recording (§14.2 step 2): it was kept. */
     TargetLateRecording(R.string.mode_switch_target_late_recording),
 

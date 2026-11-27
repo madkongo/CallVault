@@ -220,6 +220,12 @@ internal object KeepAliveBackupAlarm {
             log(context, "backup alarm: keep-alive down, setup is not finished; not starting it and not re-armed (the next start arms it)")
             return
         }
+        if (com.baba.callvault.server.ModeSwitchRunner.isSwitchRunning()) {
+            // Not a refusal (r2): the switch starts the keep-alive at its end. Same step, nothing posted.
+            log(context, "backup alarm: keep-alive down while a mode switch runs; the switch starts it, re-armed at the same step")
+            arm(context, "a mode switch is running")
+            return
+        }
         val exempt = KeepAliveAppStartGate.exemptNow(context)
         if (DaemonKeepAliveService.startOnce(context, retryAttempt = 0)) {
             log(context, "backup alarm: keep-alive was down, started (exempt=${exempt ?: "unknown"}${if (setupDone == null) " setup=unknown" else ""})")

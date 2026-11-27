@@ -65,7 +65,7 @@ class ModeSwitchTransactionTest {
         ModeSwitchRunner.execute = { r -> Thread(r, "test-switch").apply { start(); join(60_000) } }
         BoundedCall.forgetForTest()
         RecorderConnection.forceClear("test setup")
-        mockkObject(ShizukuBackend, CallActivity, DaemonKeepAliveService.Companion, RecorderBackend, AdbShell, VoipCaptureController)
+        mockkObject(ShizukuBackend, CallActivity, DaemonKeepAliveService.Companion, RecorderBackend, AdbShell, VoipCaptureController, RecorderServerLauncher)
         every { ShizukuBackend.isRunning() } returns true
         every { ShizukuBackend.hasPermission() } returns true
         every { ShizukuBackend.isInstalled(any()) } returns true
@@ -377,5 +377,84 @@ class ModeSwitchTransactionTest {
         assertTrue(finished().outcome.result.isReady)
         assertTrue(finished().outcome.listenerLeftOpen)
         assertTrue(timeline(), timeline().contains("our off-Wi-Fi listener is open"))
+    }
+
+    // ---- round 2 ----
+
+    @Test
+    fun `M1 - a built-in daemon whose destroy never answers is ended by pid and dropped, so the next switch is not stuck`() {
+        val wedged = host(recording = { release.await(30, TimeUnit.SECONDS); false }, destroy = { release.await(30, TimeUnit.SECONDS) })
+        serving(PrivilegedMode.STANDALONE, wedged)
+        // The phone positively says no call, so the gate passes the silent host (§14.1 row 4). The kill ends the process: the hung calls return.
+        every { RecorderServerLauncher.clearStaleDaemonsForSwitch(any()) } answers { release.countDown(); true }
+
+        ModeSwitchRunner.request(app, PrivilegedMode.SHIZUKU)
+
+        assertEquals(ModeSwitchResult.OldRecorderDidNotStop, finished().outcome.result)
+        verify { RecorderServerLauncher.clearStaleDaemonsForSwitch(any()) }
+        assertFalse("the wedged binder is dropped, so the keep-alive's start launches a fresh daemon", RecorderConnection.isConnected)
+        verify { DaemonKeepAliveService.start(any(), true) }
+        assertEquals(PrivilegedMode.STANDALONE, prefs.getPrivilegedMode())
+
+        shizukuUp = { RecorderConnection.onBinderReceived(host()); true }
+        ModeSwitchRunner.request(app, PrivilegedMode.SHIZUKU)
+        assertTrue(finished().outcome.result.isReady)
+        assertEquals(PrivilegedMode.SHIZUKU, prefs.getPrivilegedMode())
+    }
+
+    @Test
+    fun `M1 - a wedged daemon the re-verified clear spares (a session is recording) is kept and nothing is said to restart`() {
+        val wedged = host(destroy = { release.await(30, TimeUnit.SECONDS) })
+        serving(PrivilegedMode.STANDALONE, wedged)
+        every { RecorderServerLauncher.clearStaleDaemonsForSwitch(any()) } returns false
+
+        ModeSwitchRunner.request(app, PrivilegedMode.SHIZUKU)
+
+        assertEquals(ModeSwitchResult.OldRecorderMayBeRecording, finished().outcome.result)
+        assertTrue(RecorderConnection.isConnected)
+    }
+
+    @Test
+    fun `if the job cannot be started, the switch is not left Running and the toggle is free`() {
+        ModeSwitchRunner.execute = { throw java.util.concurrent.RejectedExecutionException("no thread") }
+        prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)
+
+        assertFalse(ModeSwitchRunner.request(app, PrivilegedMode.SHIZUKU))
+
+        assertFalse(ModeSwitchRunner.state.value is SwitchState.Running)
+        assertFalse(ModeSwitchRunner.isSwitchRunning())
+    }
+
+    @Test
+    fun `a VoIP arm slot still held by an earlier hung arm is not a timeout - no restore`() {
+        serving(PrivilegedMode.STANDALONE)
+        prefs.setVoipRecordingEnabled(true)
+        shizukuUp = { RecorderConnection.onBinderReceived(host()); true }
+        every { VoipCaptureController.sync(any()) } returns true
+        val holding = CountDownLatch(1)
+        val hung = Thread {
+            BoundedCall.run("cv-switch-voip-arm", 60_000) { holding.countDown(); release.await(30, TimeUnit.SECONDS); true }
+        }.apply { start() }
+        assertTrue(holding.await(5, TimeUnit.SECONDS))
+
+        ModeSwitchRunner.request(app, PrivilegedMode.SHIZUKU)
+
+        assertEquals(ModeSwitchResult.VoipNotArmed, finished().outcome.result)
+        assertEquals(PrivilegedMode.SHIZUKU, prefs.getPrivilegedMode())
+        release.countDown()
+        hung.join(5_000)
+    }
+
+    @Test
+    fun `L4 - once the teardown aborts, deliveries are judged against the mode the switch stays in`() {
+        var reads = 0
+        serving(PrivilegedMode.SHIZUKU, host(recording = { reads++ > 0 }))
+        var verdictAtRestart: DeliveryVerdict? = null
+        every { DaemonKeepAliveService.start(any(), true) } answers { verdictAtRestart = ModeSwitchRunner.shizukuDeliveryVerdict(true) }
+
+        ModeSwitchRunner.request(app, PrivilegedMode.STANDALONE)
+
+        assertEquals(ModeSwitchResult.RefusedCall, finished().outcome.result)
+        assertEquals(DeliveryVerdict.ACCEPT, verdictAtRestart)
     }
 }

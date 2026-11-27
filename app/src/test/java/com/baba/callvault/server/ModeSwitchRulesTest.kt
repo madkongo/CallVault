@@ -121,8 +121,14 @@ class ModeSwitchRulesTest {
         }
 
     @Test
-    fun `a switch that ends in built-in refuses and removes a Shizuku delivery in every phase`() {
-        for (phase in SwitchPhase.entries - SwitchPhase.IDLE) {
+    fun `a switch that ends in built-in keeps a Shizuku delivery for the act's recording check, then refuses and removes`() {
+        // r2 (Kotlin L2): before the teardown's recording check at the act, a delivery may be a recording host: it is held (saved mode
+        // is still Shizuku), so the act reads it. From the act on, it is refused and removed.
+        for (phase in listOf(SwitchPhase.GATE, SwitchPhase.TEARDOWN)) {
+            assertEquals("$phase", DeliveryVerdict.ACCEPT, verdictIn(phase, PrivilegedMode.STANDALONE, saved = true))
+            assertEquals("$phase unreadable", DeliveryVerdict.REFUSE_KEEP, verdictIn(phase, PrivilegedMode.STANDALONE, saved = null))
+        }
+        for (phase in SwitchPhase.entries - setOf(SwitchPhase.IDLE, SwitchPhase.GATE, SwitchPhase.TEARDOWN)) {
             for (saved in listOf(true, false, null)) {
                 assertEquals("$phase saved=$saved", DeliveryVerdict.REFUSE_REMOVE, verdictIn(phase, PrivilegedMode.STANDALONE, saved))
             }
@@ -131,7 +137,7 @@ class ModeSwitchRulesTest {
 
     @Test
     fun `a switch that ends in Shizuku takes only the new host, after the teardown`() {
-        for (phase in listOf(SwitchPhase.GATE, SwitchPhase.TEARDOWN, SwitchPhase.RESTORE_TEARDOWN)) {
+        for (phase in listOf(SwitchPhase.GATE, SwitchPhase.TEARDOWN, SwitchPhase.RETIRING, SwitchPhase.RESTORE_TEARDOWN)) {
             assertEquals("$phase", DeliveryVerdict.REFUSE_KEEP, verdictIn(phase, PrivilegedMode.SHIZUKU, saved = true))
         }
         for (phase in listOf(SwitchPhase.BRING_UP, SwitchPhase.VOIP, SwitchPhase.RESTORE_BRING_UP)) {
@@ -198,11 +204,11 @@ class ModeSwitchRulesTest {
     private fun liveBinder(): IBinder = mockk(relaxed = true) { every { pingBinder() } returns true }
 
     @Test
-    fun `R2-L2 - a bind started before the retire, delivered during a teardown to built-in, is refused and removed`() {
+    fun `R2-L2 - a bind started before the retire, delivered once the act has passed, is refused and removed`() {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
         val conn = bindAndCapture()
         ModeSwitchRunner.underSwitchLock {
-            ModeSwitchRunner.enterPhase(app, 7, SwitchPhase.TEARDOWN, PrivilegedMode.STANDALONE, 10_000)
+            ModeSwitchRunner.enterPhase(app, 7, SwitchPhase.RETIRING, PrivilegedMode.STANDALONE, 10_000)
             conn.onServiceConnected(name, liveBinder())
         }
         assertFalse(RecorderConnection.isConnected)
@@ -210,15 +216,15 @@ class ModeSwitchRulesTest {
     }
 
     @Test
-    fun `MED-4 - a Shizuku delivery in the gate of a switch to built-in, before the mode write, is refused and removed`() {
+    fun `Kotlin L2 - a delivery in the gate of a switch to built-in is held for the act, never removed before it`() {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
         val conn = bindAndCapture()
         ModeSwitchRunner.underSwitchLock {
             ModeSwitchRunner.enterPhase(app, 7, SwitchPhase.GATE, PrivilegedMode.STANDALONE, 10_000)
             conn.onServiceConnected(name, liveBinder())
         }
-        assertFalse(RecorderConnection.isConnected)
-        verify { Shizuku.unbindUserService(any(), conn, true) }
+        assertTrue(RecorderConnection.isConnected)
+        verify(exactly = 0) { Shizuku.unbindUserService(any(), conn, true) }
     }
 
     @Test

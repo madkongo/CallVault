@@ -223,15 +223,26 @@ internal object SwitchBringUp {
         else -> SwitchCause(bind?.code ?: "NO_ANSWER", R.string.mode_switch_cause_no_answer)
     }
 
+    /** r2 (L3): how long a VoIP arm waits once for a slot an earlier hung arm still holds, before it tries again. */
+    const val VOIP_BUSY_WAIT_MS = 500L
+
     data class VoipArm(val armed: Boolean, val timedOut: Boolean)
 
     /** §15.2: the switch's VoIP step, bounded at 5 s. A timeout makes the target "not up" (restore and ask, R3-L1 wording). */
     fun armVoip(app: Context, connected: Boolean): VoipArm {
         if (!connected) return VoipArm(armed = false, timedOut = false)
         if (!runCatching { AppPreferences(app).isVoipRecordingEnabled() }.getOrDefault(false)) return VoipArm(armed = true, timedOut = false)
-        return when (val r = BoundedCall.run("cv-switch-voip-arm", ModeSwitchRunner.VOIP_BOUND_MS) { VoipCaptureController.sync(app) }) {
+        val arm = { BoundedCall.run("cv-switch-voip-arm", ModeSwitchRunner.VOIP_CAP_MS) { VoipCaptureController.sync(app) } }
+        var r = arm()
+        if (r is BoundedResult.Busy) {
+            // Busy = an EARLIER arm still holds the slot; this recorder was never asked, so it is not "did not answer". Once more.
+            runCatching { Thread.sleep(VOIP_BUSY_WAIT_MS) }
+            r = arm()
+        }
+        return when (r) {
             is BoundedResult.Done -> VoipArm(r.value, timedOut = false)
-            BoundedResult.TimedOut, BoundedResult.Busy -> VoipArm(armed = false, timedOut = true)
+            BoundedResult.TimedOut -> VoipArm(armed = false, timedOut = true)
+            // Still busy, threw, or no value: not armed (the readiness and VoIP notices say so), never a restore.
             else -> VoipArm(armed = false, timedOut = false)
         }
     }

@@ -23,6 +23,7 @@
     <string name="mode_switch_target_late_recording">The new mode\'s recorder started late and is recording a call, so CallVault kept it.</string>
     <string name="mode_switch_target_late_unknown">The new mode\'s recorder started late and did not answer, so CallVault kept it.</string>
     <string name="mode_switch_old_recorder_did_not_stop">The current recorder did not answer, so nothing was switched. CallVault is starting it again.</string>
+    <string name="mode_switch_old_recorder_may_be_recording">The current recorder did not answer and may still be recording, so nothing was switched.</string>
     <string name="mode_switch_timed_out">The switch is taking longer than it should. The status on the home screen shows which recorder is running.</string>
     <string name="mode_switch_cause_no_answer">it did not answer in time</string>
     <string name="mode_switch_cause_start_refused">Shizuku did not accept the start request</string>

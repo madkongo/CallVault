@@ -134,6 +134,12 @@ object KeepAliveRetry {
                 "; start retry $attempt ran ${(lateByMs + plannedMs) / 60_000} min after it was queued (planned ${plannedMs / 60_000} min): the system deferred it"
             } else ""
             log(app, "keep-alive: start retry $attempt of $MAX_ATTEMPTS$lateNote")
+            if (com.baba.callvault.server.ModeSwitchRunner.isSwitchRunning()) {
+                // Not a refusal (r2): the switch starts the keep-alive at its end. The same attempt again, nothing counted or posted.
+                log(app, "keep-alive: start retry $attempt deferred: a mode switch is running")
+                schedule(app, attempt, "a mode switch is running")
+                return Result.success()
+            }
             val accepted = DaemonKeepAliveService.startOnce(app, attempt)
             if (accepted) {
                 log(app, "keep-alive: start retry $attempt allowed: the foreground start was accepted (batteryExempt=${KeepAliveAppStartGate.exemptNow(app) ?: "unknown"})")

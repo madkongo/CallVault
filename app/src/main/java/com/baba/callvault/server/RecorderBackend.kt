@@ -81,6 +81,7 @@ object RecorderBackend {
 
     /** The bound on a host's `destroy()` inside the switch and the restore (W3-G05 §15.2). A timeout aborts the switch. */
     private const val DESTROY_CAP_MS = 3_000L
+    private const val DESTROY_QUEUE_MS = 500L
 
     /** How the last Shizuku bring-up ended (W3-G05 §3.4), for the switch's cause and for G07-B. */
     @Volatile
@@ -411,7 +412,9 @@ object RecorderBackend {
         check(ModeSwitchRunner.holdsLock()) { "completeSwitch runs only inside ModeSwitchRunner's transaction" }
         val teardown = switchTo(context, to, id, trigger)
         if (teardown is Teardown.Aborted) {
-            // Nothing was written: the old mode's keep-alive comes back as the switch's own start (§14.1).
+            // Nothing was written: deliveries go back to the old mode at once (r2, L4), and the old mode's keep-alive comes back as
+            // the switch's own start (§14.1).
+            ModeSwitchRunner.stopJudgingDeliveries()
             runCatching { DaemonKeepAliveService.start(context, fromSwitch = true) }
                 .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after an aborted switch: ${it.message}") }
             return SwitchRun(teardown)
@@ -468,7 +471,7 @@ object RecorderBackend {
             return Teardown.Done()
         }
         ModeSwitchRunner.enterPhase(context, id, SwitchPhase.TEARDOWN, to, ModeSwitchRunner.TEARDOWN_BOUND_MS)
-        val teardown = tearDownForSwitch(context, from, to)
+        val teardown = tearDownForSwitch(context, from, to, id)
         if (teardown is Teardown.Aborted) return teardown
         return Teardown.Done(writeModeAfterTeardown(context, from, to, trigger))
     }
@@ -477,7 +480,7 @@ object RecorderBackend {
      * The teardown of the mode being left. Its recording check is the switch gate read at the act, after every lock wait (§14.1, H3):
      * any refusal, a lock that times out, or a `destroy()` that does not answer within [DESTROY_CAP_MS] aborts, and nothing is written.
      */
-    private fun tearDownForSwitch(context: Context, from: PrivilegedMode, to: PrivilegedMode): Teardown {
+    private fun tearDownForSwitch(context: Context, from: PrivilegedMode, to: PrivilegedMode, id: Long): Teardown {
         // Stop the keep-alive BEFORE tearing anything down, not after.
         //
         // It watches for binder death and relaunches our daemon *immediately* on that signal — which is
@@ -498,7 +501,8 @@ object RecorderBackend {
                 AppLogger.i(TAG, "Leaving standalone mode; stopping our daemon")
                 val host = RecorderConnection.service
                 gateRefusal(context, host)?.let { return it }
-                if (!destroyBounded(host)) return Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, "destroy did not answer")
+                ModeSwitchRunner.enterPhase(context, id, SwitchPhase.RETIRING, to, ModeSwitchRunner.TEARDOWN_BOUND_MS)
+                if (!destroyBounded(host)) return endWedgedDaemon(context)
                 awaitTeardown(reason)
                 Teardown.Done()
             }
@@ -509,6 +513,7 @@ object RecorderBackend {
                     // Read at the act, after the lock wait: the host held NOW, whoever delivered it.
                     val host = RecorderConnection.service
                     gateRefusal(context, host)?.let { return@underShizukuLock it }
+                    ModeSwitchRunner.enterPhase(context, id, SwitchPhase.RETIRING, to, ModeSwitchRunner.TEARDOWN_BOUND_MS)
                     if (!destroyBounded(host)) {
                         // Its own mode's host, and the mode is unchanged: Shizuku ends the wedged process; the next bind replaces it.
                         runCatching { ShizukuBackend.stop(remove = true) }
@@ -524,6 +529,23 @@ object RecorderBackend {
         }
     }
 
+    /**
+     * r2 (general M1): a built-in daemon that did not answer `destroy()` while the gate saw no call. Ended by pid through the
+     * launcher's re-verified clear (a daemon whose session file is still growing is spared), then dropped, so the switch's own
+     * keep-alive start launches a fresh daemon and "CallVault is starting it again" is true. Without this the wedged binder stayed
+     * held: the launcher answered "already connected" for ever, and every later switch hung on the same busy slots.
+     */
+    private fun endWedgedDaemon(context: Context): Teardown.Aborted {
+        val ended = runCatching { RecorderServerLauncher.clearStaleDaemonsForSwitch(context) }
+            .onFailure { AppLogger.w(TAG, "Could not clear the wedged daemon: ${it.javaClass.simpleName}") }
+            .getOrDefault(false)
+        if (!ended) {
+            return Teardown.Aborted(ModeSwitchResult.OldRecorderMayBeRecording, "destroy did not answer; its session is still growing or the clear failed, so it was left")
+        }
+        RecorderConnection.forceClear("the built-in daemon did not answer destroy() and was ended by pid")
+        return Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, "destroy did not answer; ended by pid and dropped")
+    }
+
     private fun gateRefusal(context: Context, host: IRecorderService?): Teardown.Aborted? {
         val gate = ModeSwitchGate.check(context, host)
         if (gate.passes) return null
@@ -534,7 +556,8 @@ object RecorderBackend {
     /** `destroy()` = stop + exit, bounded (§15.2). False only when it did not answer in time; a throw means the host is gone. */
     private fun destroyBounded(host: IRecorderService?): Boolean {
         if (host == null) return true
-        val r = BoundedCall.run("cv-switch-destroy", DESTROY_CAP_MS, log = { AppLogger.w(TAG, it) }) { host.destroy() }
+        // A slot still held by an earlier hung destroy is waited for briefly; still held = no answer, like a timeout.
+        val r = BoundedCall.run("cv-switch-destroy", DESTROY_CAP_MS, log = { AppLogger.w(TAG, it) }, queueMs = DESTROY_QUEUE_MS) { host.destroy() }
         return r !is BoundedResult.TimedOut && r !is BoundedResult.Busy
     }
 

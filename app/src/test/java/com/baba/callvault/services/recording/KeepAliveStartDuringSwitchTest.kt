@@ -86,4 +86,35 @@ class KeepAliveStartDuringSwitchTest {
         }
         assertTrue("the lease is gone when the transaction ends", DaemonKeepAliveService.startOnce(app, retryAttempt = 0))
     }
+
+    // ---- round 2: a skipped start is not a platform refusal ----
+
+    @Test
+    fun `a backup-alarm delivery during a switch keeps its back-off step and starts nothing`() {
+        // Set up, so the delivery really reaches its start (a phone that is not set up returns before it).
+        AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
+        KeepAliveBackupAlarm.arm(app, "test")
+        val before = KeepAliveBackupAlarm.read(app).getOrNull()?.step
+        ModeSwitchRunner.underSwitchLock {
+            ModeSwitchRunner.enterPhase(app, 3, SwitchPhase.TEARDOWN, PrivilegedMode.STANDALONE, ModeSwitchRunner.TEARDOWN_BOUND_MS)
+            KeepAliveBackupAlarm.onDelivered(app, emptyList())
+        }
+        assertEquals(before, KeepAliveBackupAlarm.read(app).getOrNull()?.step)
+        assertNull(started())
+    }
+
+    @Test
+    fun `a start skipped by a switch queues no 3-minute retry`() {
+        io.mockk.mockkObject(KeepAliveRetry)
+        try {
+            ModeSwitchRunner.underSwitchLock {
+                ModeSwitchRunner.enterPhase(app, 3, SwitchPhase.TEARDOWN, PrivilegedMode.STANDALONE, ModeSwitchRunner.TEARDOWN_BOUND_MS)
+                DaemonKeepAliveService.start(app)
+                DaemonKeepAliveService.startAfterBoot(app)
+            }
+            io.mockk.verify(exactly = 0) { KeepAliveRetry.schedule(any(), any(), any(), any()) }
+        } finally {
+            io.mockk.unmockkObject(KeepAliveRetry)
+        }
+    }
 }

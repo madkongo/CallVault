@@ -25,7 +25,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -52,11 +54,20 @@ import kotlinx.coroutines.delay
  * process, so a rotation or leaving the screen neither drops the dialog nor starts a second switch. [onSettled] runs once when a
  * switch the user saw ends (Finished or a question), so the screen re-reads the mode.
  */
+/** One dialog for the one switch, whichever switch screens are composed (r2, general L2). */
+private val dialogOwner = ModeSwitchDialogOwner()
+
 @Composable
 fun ModeSwitchHost(onSettled: () -> Unit = {}) {
     val context = LocalContext.current
     val state by ModeSwitchRunner.state.collectAsStateWithLifecycle()
+    val token = remember { Any() }
+    DisposableEffect(token) {
+        dialogOwner.claim(token)
+        onDispose { dialogOwner.release(token) }
+    }
     val shown = state ?: return
+    if (!dialogOwner.owns(token)) return
     LaunchedEffect(shown) { if (shown !is SwitchState.Running) onSettled() }
     ModeSwitchDialog(
         state = shown,
@@ -114,10 +125,8 @@ private fun RunningDialog(state: SwitchState.Running) {
         while (true) {
             val end = ModeSwitchRunner.leaseEndsAt
             val now = SystemClock.elapsedRealtime()
-            if (end in 1..now) {
-                overdue = true
-                break
-            }
+            // Clears again when a later step renews the lease (r2, L5); the loop ends with the composable.
+            overdue = end in 1..now
             delay(if (end > now) end - now else LEASE_RECHECK_MS)
         }
     }

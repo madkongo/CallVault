@@ -45,8 +45,11 @@ sealed class SwitchState {
 /** The buttons of [SwitchState.AskingAfterFailure] (§14.2). Back, dismiss and leaving the screen are [KEEP]. */
 enum class AfterFailureChoice { KEEP, TRY_AGAIN, USE_ANYWAY }
 
-/** Where the transaction is (§15.1, §16.2). Each phase's bound, lock waits included, renews the lease when the phase begins. */
-enum class SwitchPhase { IDLE, GATE, TEARDOWN, BRING_UP, VOIP, RESTORE_TEARDOWN, RESTORE_BRING_UP }
+/**
+ * Where the transaction is (§15.1, §16.2). Each phase's bound, lock waits included, renews the lease when the phase begins. RETIRING
+ * (r2, Kotlin L2): the teardown's recording check at the act has passed and the old host is being ended.
+ */
+enum class SwitchPhase { IDLE, GATE, TEARDOWN, RETIRING, BRING_UP, VOIP, RESTORE_TEARDOWN, RESTORE_BRING_UP }
 
 /** What a Shizuku delivery gets (§15.1, §16.3, carry MED-4 as decided in the brief). */
 enum class DeliveryVerdict { ACCEPT, REFUSE_KEEP, REFUSE_REMOVE }
@@ -61,13 +64,24 @@ object ModeSwitchRunner {
 
     private const val TAG = "CV:ModeSwitch"
 
-    /** 📐 Per-phase bounds (§16.2, TEARDOWN per the brief: 40 s lock + 2 × 3 s destroy + 5 s teardown wait). */
-    internal const val GATE_BOUND_MS = 2_000L // the 1.5 s isRecording bound plus the in-memory call reads
-    internal const val TEARDOWN_BOUND_MS = 51_000L
+    /**
+     * 📐 Per-phase bounds (§16.2), each with a stated margin (r2, Kotlin L4) so a step that ends at its own worst case does not lose the
+     * lease a moment before it finishes:
+     * - GATE: the 1.5 s isRecording bound + 1 s margin (the call-state reads, the slot queue);
+     * - TEARDOWN: 40 s lock + 2 × 3 s destroy + 5 s teardown wait = 51 s (brief), + 4 s margin (keep-alive stop, reads, the pid clear).
+     */
+    private const val GATE_MARGIN_MS = 1_000L
+    private const val TEARDOWN_MARGIN_MS = 4_000L
+    internal const val GATE_BOUND_MS = ModeSwitchGate.IS_RECORDING_CAP_MS + GATE_MARGIN_MS
+    internal const val TEARDOWN_BOUND_MS = 51_000L + TEARDOWN_MARGIN_MS
     internal const val SHIZUKU_BRING_UP_BOUND_MS = 95_000L
     internal val BUILTIN_BRING_UP_BOUND_MS =
         com.baba.callvault.services.recording.PairingProbe.MAX_RUN_MS + 1_000L + SwitchBringUp.BUILTIN_WAIT_MS
-    internal const val VOIP_BOUND_MS = 5_000L
+    /** The VoIP arm's own cap (§15.2). */
+    internal const val VOIP_CAP_MS = 5_000L
+
+    /** The VOIP phase: the cap, one short wait and retry when the slot is still held (r2, L3), and a 1.5 s margin. */
+    internal const val VOIP_BOUND_MS = VOIP_CAP_MS + SwitchBringUp.VOIP_BUSY_WAIT_MS + 1_500L
 
     private val switchLock = ReentrantLock()
     private val ids = AtomicLong(0)
@@ -75,22 +89,25 @@ object ModeSwitchRunner {
     private val _state = MutableStateFlow<SwitchState?>(null)
     val state: StateFlow<SwitchState?> = _state.asStateFlow()
 
-    @Volatile private var phase = SwitchPhase.IDLE
+    /**
+     * Where the transaction is, as ONE immutable value behind one volatile (r2, Kotlin L1), so a reader never pairs one phase with
+     * another phase's heading. [endsIn]: the mode the current phase heads to (the target, or during a restore the source; MED-4).
+     * [until]: the lease (§15.2, §16.2); a switch counts as running only while it is in the future, 0 = none.
+     */
+    private data class Lease(val phase: SwitchPhase, val endsIn: PrivilegedMode?, val until: Long)
 
-    /** The mode the current phase heads to: the target, or during a restore the source (MED-4). Null when idle. */
-    @Volatile private var endsIn: PrivilegedMode? = null
+    private val NO_LEASE = Lease(SwitchPhase.IDLE, null, 0L)
 
-    /** The lease (§15.2, §16.2): a switch counts as running only while this is in the future. 0 = none. */
-    @Volatile private var inProgressUntil = 0L
+    @Volatile private var lease = NO_LEASE
 
     /** Test seams: the job runner and the clock. Production: the process dispatcher (threading-policy.md "Process") and uptime. */
     @Volatile internal var execute: (Runnable) -> Unit = { Dispatchers.IO.asExecutor().execute(it) }
     @Volatile internal var clock: () -> Long = { SystemClock.elapsedRealtime() }
 
-    fun isSwitchRunning(now: Long = clock()): Boolean = now < inProgressUntil
+    fun isSwitchRunning(now: Long = clock()): Boolean = now < lease.until
 
     /** When the current lease ends, for the dialog's display-only "taking too long" (§15.2, §16.2). 0 = none. */
-    val leaseEndsAt: Long get() = inProgressUntil
+    val leaseEndsAt: Long get() = lease.until
 
     internal fun holdsLock(): Boolean = switchLock.isHeldByCurrentThread
 
@@ -103,8 +120,13 @@ object ModeSwitchRunner {
     fun shizukuDeliveryVerdict(savedModeShizuku: Boolean?, now: Long = clock()): DeliveryVerdict {
         val running = runningView(now)
         if (running != null) {
-            if (!running.second.needsShizuku) return DeliveryVerdict.REFUSE_REMOVE
-            if (running.first !in BRING_UP_PHASES) return DeliveryVerdict.REFUSE_KEEP
+            if (!running.second.needsShizuku) {
+                // r2 (Kotlin L2): before the teardown's recording check at the act, the delivery may be a host that records. It is
+                // judged by the saved mode (still Shizuku) and held, so the act reads it; from the act on it is refused and removed.
+                if (running.first !in BEFORE_THE_ACT) return DeliveryVerdict.REFUSE_REMOVE
+            } else if (running.first !in BRING_UP_PHASES) {
+                return DeliveryVerdict.REFUSE_KEEP
+            }
         }
         return when (savedModeShizuku) {
             true -> DeliveryVerdict.ACCEPT
@@ -124,22 +146,29 @@ object ModeSwitchRunner {
         runningView(now)?.let { "switch phase ${it.first.name}, ending in ${it.second.name}" } ?: "no switch running"
 
     private val BRING_UP_PHASES = setOf(SwitchPhase.BRING_UP, SwitchPhase.VOIP, SwitchPhase.RESTORE_BRING_UP)
+    private val BEFORE_THE_ACT = setOf(SwitchPhase.GATE, SwitchPhase.TEARDOWN)
 
     private fun runningView(now: Long): Pair<SwitchPhase, PrivilegedMode>? {
-        val p = phase
-        val e = endsIn
-        if (p == SwitchPhase.IDLE || e == null || now >= inProgressUntil) return null
-        return p to e
+        val l = lease
+        val e = l.endsIn
+        if (l.phase == SwitchPhase.IDLE || e == null || now >= l.until) return null
+        return l.phase to e
     }
 
     /** Starts the phase and renews the lease by that phase's own bound (§16.2). Says so once if the last phase ran past its lease. */
     internal fun enterPhase(context: Context, id: Long, next: SwitchPhase, heading: PrivilegedMode, boundMs: Long) {
         val now = clock()
-        val until = inProgressUntil
-        if (until in 1..now) SwitchLog.line(context, "mode switch id=$id: the ${phase.name} step ran past its bound")
-        endsIn = heading
-        phase = next
-        inProgressUntil = now + boundMs
+        val before = lease
+        if (before.until in 1..now) SwitchLog.line(context, "mode switch id=$id: the ${before.phase.name} step ran past its bound")
+        lease = Lease(next, heading, now + boundMs)
+    }
+
+    /**
+     * After an abort at the teardown (r2, L4): deliveries go back to the saved mode at once, which is still the old one, instead of being
+     * judged against the target the switch gave up. The lease stays, so other keep-alive starts wait for the switch's own.
+     */
+    internal fun stopJudgingDeliveries() {
+        lease = lease.copy(phase = SwitchPhase.IDLE, endsIn = null)
     }
 
     /**
@@ -163,9 +192,19 @@ object ModeSwitchRunner {
                 return false
             }
             _state.value = SwitchState.Running(id, target)
-            inProgressUntil = clock() + GATE_BOUND_MS
+            lease = Lease(SwitchPhase.IDLE, null, clock() + GATE_BOUND_MS)
         }
-        execute(Runnable { SwitchTransaction(app, id, target, rollbackAllowed, pairingAnswered, trigger).runLocked() })
+        try {
+            execute(Runnable { SwitchTransaction(app, id, target, rollbackAllowed, pairingAnswered, trigger).runLocked() })
+        } catch (t: Throwable) {
+            // r2 (Kotlin L6): a job that never started must not leave the toggle disabled and the keep-alive held back.
+            synchronized(this) {
+                if ((_state.value as? SwitchState.Running)?.id == id) _state.value = null
+                lease = NO_LEASE
+            }
+            SwitchLog.line(app, "mode switch id=$id: could not be started (${t.javaClass.simpleName}); nothing changed")
+            return false
+        }
         return true
     }
 
@@ -207,18 +246,14 @@ object ModeSwitchRunner {
         try {
             return block()
         } finally {
-            phase = SwitchPhase.IDLE
-            endsIn = null
-            inProgressUntil = 0L
+            lease = NO_LEASE
             switchLock.unlock()
         }
     }
 
     internal fun resetForTest() {
         synchronized(this) { _state.value = null }
-        phase = SwitchPhase.IDLE
-        endsIn = null
-        inProgressUntil = 0L
+        lease = NO_LEASE
         execute = { Dispatchers.IO.asExecutor().execute(it) }
         clock = { SystemClock.elapsedRealtime() }
     }
