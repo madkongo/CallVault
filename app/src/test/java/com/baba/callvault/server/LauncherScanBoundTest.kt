@@ -1,0 +1,181 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+import android.app.Application
+import android.os.IBinder
+import android.os.SystemClock
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.BoundedCall
+import io.github.muntashirakon.adb.AdbInputStream
+import io.github.muntashirakon.adb.AdbStream
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.runs
+import io.mockk.unmockkAll
+import java.io.InputStream
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * G06-A (BabApps #436, N2-040): the launcher's scan and kill reads have a cap that fires even when a read parks, and a
+ * parked read is closed, never left holding the heavy ADB lock.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class LauncherScanBoundTest {
+
+    private val app: Application = ApplicationProvider.getApplicationContext()
+
+    /** A stream whose read blocks until it is closed, as a read on a half-dead ADB stream does. */
+    private class ParkedInput(private val prefix: String = "") : InputStream() {
+        val closed = CountDownLatch(1)
+        private var sent = false
+        override fun read(): Int = throw UnsupportedOperationException()
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            if (!sent && prefix.isNotEmpty()) {
+                sent = true
+                val bytes = prefix.toByteArray()
+                System.arraycopy(bytes, 0, b, off, bytes.size)
+                return bytes.size
+            }
+            closed.await(30, TimeUnit.SECONDS)
+            return -1
+        }
+        override fun close() { closed.countDown() }
+    }
+
+    private class FakeShell(val input: InputStream) : AutoCloseable {
+        val closedFlag = AtomicBoolean(false)
+        override fun close() { closedFlag.set(true); input.close() }
+    }
+
+    /** libadb's stream type, answering from [input]. */
+    private fun adbInput(input: InputStream): AdbInputStream = mockk(relaxed = true) {
+        every { read(any<ByteArray>()) } answers { input.read(firstArg<ByteArray>(), 0, firstArg<ByteArray>().size) }
+        every { read(any<ByteArray>(), any(), any()) } answers { input.read(firstArg(), secondArg(), thirdArg()) }
+        every { close() } answers { input.close() }
+    }
+
+    /** A read parked in native code does not answer an interrupt; neither does this. */
+    private fun awaitIgnoringInterrupts(latch: CountDownLatch) {
+        val until = System.nanoTime() + 10_000_000_000L
+        while (System.nanoTime() < until) {
+            try { if (latch.await(100, TimeUnit.MILLISECONDS)) return } catch (_: InterruptedException) { }
+        }
+    }
+
+    @Before
+    fun setUp() {
+        BoundedCall.forgetForTest()
+        RecorderConnection.forceClear("test setup")
+    }
+
+    @After
+    fun tearDown() {
+        RecorderConnection.forceClear("test teardown")
+        unmockkAll()
+        BoundedCall.forgetForTest()
+    }
+
+    @Test
+    fun `a parked read gives up at the cap, keeps what arrived and closes the stream`() {
+        val parked = ParkedInput("123 app_process\n")
+        val shell = FakeShell(parked)
+        val began = System.nanoTime()
+        val out = LauncherShellRead.read("cv-test-scan", open = { shell }, input = { it.input }, log = {}, capMs = 400)
+        val tookMs = (System.nanoTime() - began) / 1_000_000
+        assertTrue("took $tookMs ms", tookMs < 2_000)
+        assertEquals("123 app_process\n", out)
+        assertTrue("the parked stream was closed", shell.closedFlag.get())
+        assertEquals("without the end marker the scan is unknown", StaleDaemonPolicy.Probe.Unknown, StaleDaemonPolicy.parseProbe(out))
+    }
+
+    @Test
+    fun `a read that shows the end marker returns at once without waiting for end of stream`() {
+        val parked = ParkedInput("${StaleDaemonPolicy.END_MARKER}\n")
+        val out = LauncherShellRead.read(
+            "cv-test-scan", open = { FakeShell(parked) }, input = { it.input },
+            stopWhen = { it.contains(StaleDaemonPolicy.END_MARKER) }, log = {}, capMs = 5_000,
+        )
+        assertEquals(StaleDaemonPolicy.Probe.Hosts(emptyList()), StaleDaemonPolicy.parseProbe(out))
+    }
+
+    @Test
+    fun `while an earlier read of the same name is still parked, the next is busy and gives null`() {
+        val parked = ParkedInput()
+        val lines = mutableListOf<String>()
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            // The first read's worker parks; its caller gives up but the worker keeps the slot until the stream ends.
+            val slowOpen = CountDownLatch(1)
+            pool.submit {
+                LauncherShellRead.read("cv-test-busy", open = { awaitIgnoringInterrupts(slowOpen); FakeShell(parked) }, input = { it.input }, log = {}, capMs = 200)
+            }.get(5, TimeUnit.SECONDS)
+            val out = LauncherShellRead.read("cv-test-busy", open = { FakeShell(ParkedInput()) }, input = { it.input }, log = { lines += it }, capMs = 200)
+            assertNull(out)
+            assertTrue(lines.toString(), lines.any { it.contains("unknown") })
+            slowOpen.countDown()
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `a launch whose kill read parks still goes on to launch, within the cap`() {
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        assertTrue(SystemClock.elapsedRealtime() > 90_000L)
+        mockkObject(AdbShell)
+        every { AdbShell.releaseWirelessDebugging(any(), any()) } just runs
+        every { AdbShell.ensureConnected(any()) } returns true
+        every { AdbShell.waitForShellReady(any(), any()) } returns true
+        val killStream = ParkedInput()
+        every { AdbShell.openShell(any(), any()) } answers {
+            val command = secondArg<String>()
+            if (command.contains("kill")) {
+                mockk<AdbStream>(relaxed = true) { every { openInputStream() } returns adbInput(killStream); every { close() } answers { killStream.close() } }
+            } else {
+                // The launch command: the daemon comes up and hands over its binder.
+                val binder: IBinder = mockk(relaxed = true) { every { isBinderAlive } returns true }
+                RecorderConnection.onBinderReceived(mockk(relaxed = true) { every { asBinder() } returns binder })
+                mockk<AdbStream>(relaxed = true) { every { openInputStream() } returns adbInput(ParkedInput()) }
+            }
+        }
+        val method = RecorderServerLauncher::class.java.declaredMethods.first { it.name == "launchWithAttempts" }.apply { isAccessible = true }
+        val args: Array<Any> = if (method.parameterCount == 4) arrayOf(app, LaunchContext("test"), "/data/app/base.apk", 1_000L) else arrayOf(app, "/data/app/base.apk", 1_000L)
+
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            val began = System.nanoTime()
+            val ok = pool.submit<Boolean> { method.invoke(RecorderServerLauncher, *args) as Boolean }.get(8, TimeUnit.SECONDS)
+            val tookMs = (System.nanoTime() - began) / 1_000_000
+            assertTrue(ok)
+            assertTrue("the kill read gave up at its cap, took $tookMs ms", tookMs < 6_000)
+            assertEquals("the parked kill stream was closed", 0L, killStream.closed.count)
+        } finally {
+            killStream.close()
+            pool.shutdownNow()
+        }
+    }
+}

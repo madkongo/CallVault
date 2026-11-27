@@ -94,9 +94,6 @@ object RecorderServerLauncher {
         "for p in \$(pgrep -f 'com.baba.callvault.server.Recorder[S]erver' 2>/dev/null); do " +
             "echo \"\$p \$(tr '\\0' ' ' < /proc/\$p/cmdline 2>/dev/null)\"; done; echo ${StaleDaemonPolicy.END_MARKER}"
 
-    /** Drain cap for [killStaleDaemons]; the command isn't backgrounded, so it usually EOFs sooner. */
-    private const val KILL_DRAIN_MS = 1500L
-
     /**
      * Below this device uptime, a reboot has just cleared every process, so no stale/orphaned daemon
      * can exist — [killStaleDaemons] would only burn a shell round-trip on the latency-critical
@@ -434,7 +431,7 @@ object RecorderServerLauncher {
      * self-exclusion detail. The command is not backgrounded, so the shell EOFs when the scan finishes.
      */
     private fun killStaleDaemons(context: Context) {
-        runShell(context, KILL_STALE_CMD)
+        runShell(context, "cv-launcher-kill", KILL_STALE_CMD)
     }
 
     /**
@@ -471,7 +468,11 @@ object RecorderServerLauncher {
             AfterCallPolicy.isCallAudioMode(mode)
         }.onFailure { AppLogger.w(TAG, "Could not read the audio mode: ${it.message}") }.getOrNull()
 
-        override fun probeOutput(): String? = runShell(context, LIST_DAEMONS_CMD)
+        override fun probeOutput(): String? = runShell(
+            context, "cv-launcher-scan", LIST_DAEMONS_CMD,
+            stopWhen = { text -> text.lines().any { it.trim() == StaleDaemonPolicy.END_MARKER } },
+            park = DebugFaults.current().has(DebugFaults.Fault.BRINGUP_PARK_SCAN),
+        )
         override fun kill() = killStaleDaemons(context)
         override fun log(line: String) = AppLogger.i(TAG, line)
         override fun warn(line: String) = AppLogger.w(TAG, line)
@@ -480,25 +481,20 @@ object RecorderServerLauncher {
         override fun noteSpared() = SpareMemory.shared.noteSpared(SystemClock.elapsedRealtime())
     })
 
-    /** Runs [command] over the embedded shell and returns what it printed, or null when the shell failed outright. */
-    private fun runShell(context: Context, command: String): String? {
-        val out = StringBuilder()
-        val failure = runCatching {
-            AdbShell.openShell(context, command).use { shell ->
-                val deadline = System.currentTimeMillis() + KILL_DRAIN_MS
-                shell.openInputStream().use { input ->
-                    val buf = ByteArray(256)
-                    while (System.currentTimeMillis() < deadline) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.append(String(buf, 0, n))
-                    }
-                }
-            }
-        }.exceptionOrNull()
-        if (failure != null) AppLogger.w(TAG, "Shell scan ended early: ${failure.message} (read ${out.length} chars)")
-        return if (failure != null && out.isEmpty()) null else out.toString()
-    }
+    /**
+     * Runs [command] over the embedded shell and returns what it printed, or null when nothing could be read. Bounded by
+     * [LauncherShellRead] (N2-040): a read that parks is given up after [LauncherShellRead.CAP_MS] and its stream closed,
+     * so it can no longer hold the heavy ADB lock. A cut-short scan lacks its end marker and so reads as unknown.
+     */
+    private fun runShell(context: Context, name: String, command: String, stopWhen: (String) -> Boolean = { false }, park: Boolean = false): String? =
+        LauncherShellRead.read(
+            name,
+            open = { AdbShell.openShell(context, command) },
+            input = { it.openInputStream() },
+            stopWhen = stopWhen,
+            park = park,
+            log = { AppLogger.w(TAG, it) },
+        )
 
     /** Polls [RecorderConnection.isConnected] up to [waitMs]. Returns true as soon as connected. */
     private fun pollConnected(waitMs: Long): Boolean {
