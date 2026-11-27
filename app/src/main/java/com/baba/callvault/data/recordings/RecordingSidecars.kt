@@ -47,6 +47,47 @@ object RecordingSidecars {
         ).filter { (old, new) -> old in present && new !in present }.toMap()
     }
 
+    /**
+     * Which sidecars of [fromAudio] to COPY to [toAudio] in one folder, given its names (G02-E2, design §5c step 5): the `.md` and the
+     * `.json` that exist and whose target does not exist yet (the same rule as [renamePlan]), so a resumed copy never overwrites what
+     * the first one, or anything else, already wrote. Pure.
+     */
+    internal fun copyPlan(folderNames: Collection<String>, fromAudio: String, toAudio: String): Map<String, String> {
+        val present = folderNames.toHashSet()
+        return listOf(
+            TranscriptSidecar.sidecarNameFor(fromAudio) to TranscriptSidecar.sidecarNameFor(toAudio),
+            MetadataSidecar.sidecarNameFor(fromAudio) to MetadataSidecar.sidecarNameFor(toAudio),
+        ).filter { (old, new) -> old in present && new !in present }.toMap()
+    }
+
+    /**
+     * Copies the sidecars of [fromAudio] to [toAudio] in the device and the Drive folder (G02-E2, design §5c step 5): nothing is moved
+     * or deleted, and the original keeps its own. The copied `.json` keeps every key but loses the original's `superseded_by` and
+     * content key ([UserBlockFormat.forCopy]): it describes other bytes now, and the repaired copy must never inherit the mark.
+     * True only when every configured folder was listed and every planned copy was written; false means "try again later", never
+     * "nothing to copy". Never throws.
+     */
+    suspend fun copyFor(
+        context: Context, fromAudio: String, toAudio: String,
+        io: com.baba.callvault.data.userdata.SidecarFolderIo = com.baba.callvault.data.userdata.UserSidecar.ioFactory(context),
+    ): Boolean = withContext(Dispatchers.IO) {
+        val prefs = AppPreferences(context)
+        var ok = true
+        for (folder in listOfNotNull(prefs.getRecordingFolderUri(), prefs.getDriveFolderUri())) {
+            val listing = runCatchingSuspend { io.list(folder) }.getOrNull()
+            if (listing == null) { ok = false; continue }
+            copyPlan(listing.names, fromAudio, toAudio).forEach { (old, new) ->
+                val uri = listing.uris[listing.names.indexOf(old)]
+                val text = runCatchingSuspend { io.read(uri) }.getOrNull()
+                if (text == null) { ok = false; return@forEach }
+                val body = if (new.endsWith(".json", ignoreCase = true)) com.baba.callvault.data.userdata.UserBlockFormat.forCopy(text) else text
+                if (runCatchingSuspend { io.put(folder, new, null, body) }.getOrNull() == null) ok = false
+            }
+        }
+        if (!ok) AppLogger.w(TAG, "Some sidecars of a repaired recording could not be copied yet")
+        ok
+    }
+
     /** Renames the sidecars of a renamed recording in the device folder; returns how many. Never throws. */
     suspend fun renameFor(context: Context, fromAudio: String, toAudio: String): Int = withContext(Dispatchers.IO) {
         // Both folders: a Both-mode call renamed in the device folder has its Drive copy renamed with it, and the Drive `.json` follows
