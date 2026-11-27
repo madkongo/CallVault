@@ -97,9 +97,14 @@ class SeedCostTest {
         tdb.userSyncDao().reconcilePending(10_000).chunked(500).forEach { tdb.userSyncDao().clearReconcile(it) }
     }
 
+    /** Leaves the shared catalog as it found it: empty rows, no seed keys (the gate's RecordingNoteTest ran after this in one JVM). */
     @After
-    fun tearDown() {
+    fun tearDown(): Unit = runBlocking {
         AppPreferences(context).setRecordingFolderUri(null)
+        AppPreferences(context).setStorageTarget(StorageTarget.LOCAL)
+        AppPreferences(context).setDriveFolderUri(null)
+        dao.getAll().forEach { dao.deleteByName(it.displayName) }
+        listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP, CatalogSeed.KEY_TRIES).forEach { db.catalogMetaDao().delete(it) }
         CatalogSeed.resetForTest()
     }
 

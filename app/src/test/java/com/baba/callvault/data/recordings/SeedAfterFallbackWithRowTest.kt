@@ -23,6 +23,7 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,6 +46,15 @@ class SeedAfterFallbackWithRowTest {
         WorkManagerTestInitHelper.initializeTestWorkManager(
             context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
+    }
+
+    /** The recorded row and the seed state go, so the next test class in this JVM starts from an empty catalog. */
+    @After
+    fun tearDown(): Unit = runBlocking {
+        val db = RecordingDatabase.get(context)
+        db.recordingDao().getAll().forEach { db.recordingDao().deleteByName(it.displayName) }
+        listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP, CatalogSeed.KEY_TRIES).forEach { db.catalogMetaDao().delete(it) }
+        CatalogSeed.resetForTest()
     }
 
     @Test

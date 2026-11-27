@@ -81,8 +81,12 @@ class CatalogSeedWorkerTest {
         listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP, CatalogSeed.KEY_TRIES).forEach { db.catalogMetaDao().delete(it) }
     }
 
+    /** Leaves the shared catalog empty and the seed keys gone, for whatever runs next in this JVM. */
     @After
-    fun tearDown() {
+    fun tearDown(): Unit = runBlocking {
+        dao.getAll().forEach { dao.deleteByName(it.displayName) }
+        listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP, CatalogSeed.KEY_TRIES).forEach { db.catalogMetaDao().delete(it) }
+        CatalogSeed.resetForTest()
         CatalogSeedWorker.planOverride = null
         CatalogSeedWorker.copierFactory = null
     }
