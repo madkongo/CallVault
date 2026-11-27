@@ -15,8 +15,8 @@ import java.io.InputStream
  * The body of a refused (non-2xx) cloud reply, read only so [FormatRefusal] can tell a refused container from any other
  * refusal (G10 §5.2).
  *
- * Bounded twice: at most [MAX_BYTES] (the rest is left unread) and its own [READ_TIMEOUT_MS], set before the stream is
- * opened. A timeout or any IOException gives an empty body, which reads as "no token" (NONE): an unread body never
+ * Bounded twice: at most [MAX_BYTES] (the rest is left unread) and [READ_TIMEOUT_MS] IN TOTAL: set as the read timeout
+ * before the stream is opened, and checked as a deadline between reads, so a body that drips a byte at a time still ends. A timeout or any IOException gives an empty body, which reads as "no token" (NONE): an unread body never
  * becomes a verdict. The text stays in memory for the classifier only; it is never logged, stored or shown.
  */
 internal object ErrorBody {
@@ -28,19 +28,26 @@ internal object ErrorBody {
      * @param setReadTimeout applied with [READ_TIMEOUT_MS] before [open] (HttpURLConnection.setReadTimeout).
      * @param open the error stream (HttpURLConnection.getErrorStream), null when there is none.
      */
-    fun read(setReadTimeout: (Int) -> Unit, open: () -> InputStream?): String = try {
+    fun read(setReadTimeout: (Int) -> Unit, nowMs: () -> Long = ::monotonicMs, open: () -> InputStream?): String = try {
         setReadTimeout(READ_TIMEOUT_MS)
-        open()?.use { readUpTo(it) }?.toString(Charsets.UTF_8).orEmpty()
+        val deadline = nowMs() + READ_TIMEOUT_MS
+        open()?.use { readUpTo(it, nowMs, deadline) }?.toString(Charsets.UTF_8).orEmpty()
     } catch (e: IOException) {
         // SocketTimeoutException included. Never the message: the body is unread, and that is all we need to know.
         ""
     }
 
+    private fun monotonicMs(): Long = System.nanoTime() / NANOS_PER_MS
+
+    private const val NANOS_PER_MS = 1_000_000L
+
     /** The first [MAX_BYTES] bytes; a longer body is cut, never an error. */
-    private fun readUpTo(input: InputStream): ByteArray {
+    private fun readUpTo(input: InputStream, nowMs: () -> Long, deadline: Long): ByteArray {
         val out = ByteArray(MAX_BYTES)
         var filled = 0
         while (filled < MAX_BYTES) {
+            // Past the total deadline the body is unread (UNKNOWN), never a part of it: a cut body could drop a token.
+            if (nowMs() > deadline) throw java.net.SocketTimeoutException("error body deadline")
             val read = input.read(out, filled, MAX_BYTES - filled)
             if (read < 0) break
             filled += read

@@ -148,4 +148,31 @@ class FormatRefusalTest {
         val printed = HttpReply(400, "", errorBody = "Dana said").toString()
         assertTrue(printed, !printed.contains("Dana"))
     }
+
+    // ── Round 2 (G10E-R1-G-L3, L3k) ─────────────────────────────────────────────────────────
+
+    @Test
+    fun `a token matches whole words only, so ogg in logged or toggle is not a format word`() {
+        assertEquals(Reading.NONE, reading(400, "request logged"))
+        assertEquals(Reading.NONE, reading(400, "toggle the flag"))
+        assertEquals(Reading.NONE, reading(400, "resized image"))
+        assertEquals(Reading.FORMAT, reading(400, "unsupported codecs"))
+        assertEquals(Reading.FORMAT, reading(400, "Bad file (ogg)."))
+        assertEquals(Reading.OTHER, reading(400, "unknown models"))
+    }
+
+    @Test
+    fun `the body's 5 s is a total deadline, not per read`() {
+        var now = 0L
+        val dripping = object : InputStream() {
+            override fun read(): Int = 'a'.code
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                now += 1_000L // each read answers one byte after a second
+                b[off] = 'a'.code.toByte()
+                return 1
+            }
+        }
+        assertEquals("", ErrorBody.read({ }, { now }) { dripping })
+        assertTrue("stopped well before 4 KB of reads", now <= ErrorBody.READ_TIMEOUT_MS + 1_000L)
+    }
 }

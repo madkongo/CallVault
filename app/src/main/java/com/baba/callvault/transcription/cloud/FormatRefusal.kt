@@ -18,7 +18,8 @@ import java.util.Locale
  * a 415, or a 400 whose body names the format and nothing else. Anything ambiguous is [Reading.NONE], which the upload
  * settles with two more positive readings (container pass 1, then one WAV pass 1).
  *
- * The body is matched case-insensitively, as plain text (a JSON body is matched as its raw text). It is only matched
+ * The body is matched case-insensitively, as plain text (a JSON body is matched as its raw text), on whole words: a token
+ * must not touch a letter or digit on either side ("ogg" is not in "logged"), except for a plural "s" after it. It is only matched
  * here: never logged, stored or shown. The token in the [Verdict] is a word from our own table, not from the body.
  */
 object FormatRefusal {
@@ -45,14 +46,29 @@ object FormatRefusal {
         if (status == HTTP_UNSUPPORTED_MEDIA) return Verdict(Reading.FORMAT, "status_415")
         if (status != HTTP_BAD_REQUEST) return NONE
         val text = body.lowercase(Locale.ROOT)
-        val format = FORMAT_TOKENS.firstOrNull { it in text }?.let(::keyOf)
-        val other = OTHER_TOKENS.firstOrNull { it in text }?.let(::keyOf)
+        val format = FORMAT_TOKENS.firstOrNull { containsWord(text, it) }?.let(::keyOf)
+        val other = OTHER_TOKENS.firstOrNull { containsWord(text, it) }?.let(::keyOf)
         return when {
             format != null && other == null -> Verdict(Reading.FORMAT, format)
             format == null && other != null -> Verdict(Reading.OTHER, other)
             // M10: a format word AND a language/model/length/size word cannot be told apart; never a mark.
             format != null && other != null -> Verdict(Reading.NONE, "$format+$other")
             else -> NONE
+        }
+    }
+
+    /** [token] in [text] as a whole word (a plural "s" allowed); linear, no regex. */
+    private fun containsWord(text: String, token: String): Boolean {
+        var from = 0
+        while (true) {
+            val at = text.indexOf(token, from)
+            if (at < 0) return false
+            var end = at + token.length
+            if (end < text.length && text[end] == 's') end++
+            val before = at == 0 || !text[at - 1].isLetterOrDigit()
+            val after = end >= text.length || !text[end].isLetterOrDigit()
+            if (before && after) return true
+            from = at + 1
         }
     }
 
