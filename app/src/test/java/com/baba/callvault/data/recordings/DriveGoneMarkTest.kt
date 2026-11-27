@@ -128,7 +128,9 @@ class DriveGoneMarkTest {
     @Test
     fun `two listed GONEs less than a day apart mark nothing`() = runBlocking {
         copier.listing = listOf(listedOther)
+        val first = clock
         pass().run()
+        assertEquals("precondition: the first listed GONE was noted", first, dao.findByName(call)!!.driveGoneFirstAt)
         clock += 23 * hour
 
         pass().run()
@@ -136,12 +138,15 @@ class DriveGoneMarkTest {
         val row = dao.findByName(call)!!
         assertEquals(driveUri, row.driveUri)
         assertNull(row.driveGoneAt)
+        assertEquals("the 23 h reading does not re-stamp the first", first, row.driveGoneFirstAt)
+        assertEquals("both passes opened it", listOf(driveUri, driveUri), copier.presenceCalls())
     }
 
     @Test
     fun `a listing that shows the name again clears the first reading`() = runBlocking {
         copier.listing = listOf(listedOther)
         pass().run()
+        assertEquals("precondition: the first listed GONE was noted", clock, dao.findByName(call)!!.driveGoneFirstAt)
         clock += 7 * hour
         copier.listing = listOf(listedOther, call)
 
