@@ -45,14 +45,15 @@ internal object RedactionDigits {
             var end = RedactionChars.digitsEnd(text, i)
             var digits = end - i
             var joined = false
-            while (end + 1 < text.length && (text[end] == ' ' || text[end] == '-') && isAsciiDigit(text[end + 1])) {
+            while (end + 1 < text.length && text[end] in RUN_JOINERS && isAsciiDigit(text[end + 1])) {
                 val next = RedactionChars.digitsEnd(text, end + 1)
                 digits += next - end - 1
                 end = next
                 joined = true
             }
-            val kept = !joined && (Measurement.keyBefore(text, i) || Measurement.unitAfter(text, end))
-            if (digits >= LONG_RUN_DIGITS && !kept) edits.replace(i, end, ID_PLACEHOLDER)
+            // The length first: the exemption checks allocate, and most runs are short (Kotlin review L4).
+            val kept = digits < LONG_RUN_DIGITS || (!joined && (Measurement.keyBefore(text, i) || Measurement.unitAfter(text, end)))
+            if (!kept) edits.replace(i, end, ID_PLACEHOLDER)
             i = end
         }
         return edits.result()
@@ -90,7 +91,10 @@ internal object RedactionDigits {
         var i = text.indexOf(STAMP_KEY)
         while (i >= 0) {
             val from = i + STAMP_KEY.length
-            val end = if (hasAt(text, from, ID_PLACEHOLDER)) from else stampValueEnd(text, from)
+            // Security R7: `timestamp=` or `start_stamp=` is another key, not ours (the same left boundary as the span).
+            val before = charBefore(text, i)
+            val isOurKey = before == null || !(Character.isLetterOrDigit(before) || before == '_' || before == ':')
+            val end = if (!isOurKey || hasAt(text, from, ID_PLACEHOLDER)) from else stampValueEnd(text, from)
             if (end > from && from >= edits.end) edits.replace(from, end, ID_PLACEHOLDER)
             i = text.indexOf(STAMP_KEY, maxOf(end, from))
         }
@@ -137,7 +141,10 @@ internal object RedactionDigits {
     private const val SHORT_MIN = 4
     private const val SHORT_MAX = 6
     private const val MAX_JOINERS = 3
-    private val JOINERS = setOf(' ', ':', '=', '#', '.', '-')
+    private val JOINERS = setOf(' ', '\t', ':', '=', '#', '.', '-')
+
+    /** What joins the digit groups of a long id: a single space, tab or dash (security R6: a tab too). */
+    private val RUN_JOINERS = setOf(' ', '\t', '-')
 
     /**
      * A 4-6 digit run right after `tel`, `phone`, `number`, `caller` or `ext` (any case, a whole word, up to three of

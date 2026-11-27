@@ -322,8 +322,19 @@ object LogRedaction {
      */
     private fun redactNumbers(text: String): String {
         var digits = 0
-        for (c in text) if (c in '0'..'9' && ++digits >= PHONE_MIN_DIGITS) return PHONE_REGEX.replace(text, PHONE_PLACEHOLDER)
+        for (c in text) if (c in '0'..'9' && ++digits >= PHONE_MIN_DIGITS) return PHONE_REGEX.replace(text, ::phoneOrValueList)
         return text
+    }
+
+    /**
+     * Security R5 (G12-B0 r2): a `/` joins digit groups only in a phone-shaped run, one that starts with a trunk `0`, a
+     * `+` or a `(` (`054/455/7278`, `030/1234567`, `+1/415/555/1234`). A slash list of values (`480/960/1920`,
+     * `4800/4800/4800`, audio buffer sizes) is ours and stays.
+     */
+    private fun phoneOrValueList(match: MatchResult): String {
+        val value = match.value
+        if (!value.contains('/')) return PHONE_PLACEHOLDER
+        return if (value[0] == '0' || value[0] == '+' || value[0] == '(') PHONE_PLACEHOLDER else value
     }
 
     /**

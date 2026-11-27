@@ -73,7 +73,7 @@ class RedactionDigitsTest {
             "BuildId: 0123456789abcdef0123456789abcdef01234567",
             "build_id=0123456789abcdef0123456789abcdef01234567",
             "fingerprint=0123456789abcdef0123456789abcdef01234567",
-            "[PHONE_REDACTED] [id] [mac] [host] [URI] [EMAIL_REDACTED] [path] [name] <lan-ip>",
+            "[PHONE_REDACTED] [id] [mac] [host] [URI] [EMAIL_REDACTED] [path] [name] <ip:private> <ip:public>",
         ).forEach { assertSurvives(it) }
     }
 
@@ -89,5 +89,29 @@ class RedactionDigitsTest {
             "054 - 455 7278", "+972 (0)54 455 7278", "8997201234567890123", "4111 1111 1111 1111", "tel:+972544557278",
             "ext 4321", "pids: 4242, 4300, 4301", "uids 10123 10124 10125 10126", "0123456789abcdef0123456789abcdef",
         ).forEach { assertIdempotent(it) }
+    }
+
+    // ---- round 2 ----
+
+    @Test
+    fun slashJoinedValueListsSurvive() {
+        // Security R5: audio buffer and rate lists are not numbers; a slash joins digits only in a phone-shaped run.
+        listOf("buffers 480/960/1920 ok", "rates 4800/4800/4800", "8000/16000/48000 Hz", "sizes 1024/2048/4096")
+            .forEach { assertSurvives(it) }
+        assertRedactsNumber(number, "call from 054/455/7278 ended")
+        assertRedactsNumber("0301234567", "Tel 030/1234567")
+        assertRedactsNumber("4155551234", "call +1/415/555/1234")
+    }
+
+    @Test
+    fun aLongRunAfterAMeasurementKeyIsStillAnIdWhenJoined() {
+        assertSurvives("frames=12345678901234567")
+        both("size=4111 1111 1111 1111").forEach { assertTrue(it, it.contains("[id]")) }
+    }
+
+    @Test
+    fun theEpochUnderAnAtKeySurvives() {
+        assertSurvives("callAt=1732700000000")
+        assertSurvives("startedAt=1732700000000 endedAt=1732700600000")
     }
 }
