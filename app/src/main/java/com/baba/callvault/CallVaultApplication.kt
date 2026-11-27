@@ -28,6 +28,7 @@ import com.baba.callvault.system.updates.UpdateScheduler
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.VoipCaptureController
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.health.UserStopNotice
 import kotlinx.coroutines.launch
@@ -217,12 +218,20 @@ class CallVaultApplication : Application() {
         // shows an untappable spinner for ever, and the queue skips RUNNING so no automatic sweep
         // would rescue it either. A fresh process means nothing from before is still transcribing.
         Thread {
-            runCatching { runBlocking { TranscriptionQueue.releaseStaleWork(applicationContext) } }
+            // One blocking bridge for both steps on this start-up thread (the threading guard allows exactly one here).
+            // The second step settles finished transcripts whose recording could not be confirmed when stored (G10 §2.2 step 4).
+            runCatching {
+                runBlocking {
+                    // Each step on its own: a failure in one never skips the other.
+                    val released = runCatchingSuspend { TranscriptionQueue.releaseStaleWork(applicationContext) }
+                        .getOrElse { AppLogger.w(TAG, "Releasing stale transcription rows failed: ${it.message}"); 0 }
+                    runCatchingSuspend { com.baba.callvault.transcription.RunStore.settlePending(applicationContext) }
+                        .onFailure { AppLogger.w(TAG, "Settling pending transcript checks failed: ${it.javaClass.simpleName}") }
+                    released
+                }
+            }
                 .onSuccess { if (it > 0) AppLogger.i(TAG, "Released $it stale transcription row(s)") }
                 .onFailure { AppLogger.w(TAG, "Releasing stale transcription rows failed: ${it.message}") }
-            // Finished transcripts whose recording could not be confirmed when they were stored (G10 §2.2 step 4).
-            runCatching { runBlocking { com.baba.callvault.transcription.RunStore.settlePending(applicationContext) } }
-                .onFailure { AppLogger.w(TAG, "Settling pending transcript checks failed: ${it.javaClass.simpleName}") }
         }.start()
 
         // The phone profile (maker, ROM, settings that decide whether calls are recorded) goes to the always-on log
