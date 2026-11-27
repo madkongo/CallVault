@@ -92,7 +92,12 @@ object Redaction {
 
     private fun newRules(text: String, target: Target): String {
         var t = text
-        if (target == Target.ALWAYS_ON && t.contains("://")) t = URI.replace(t, "[URI]")
+        t = RedactionDigits.unprotectedStamps(t)
+        t = RedactionDigits.phoneUris(t)
+        if (target == Target.ALWAYS_ON && t.contains("://")) t = URI.replace(t, RedactionDigits.URI_PLACEHOLDER)
+        t = RedactionDigits.longHexRuns(t)
+        t = RedactionDigits.longDigitRuns(t)
+        t = RedactionDigits.shortNumbersAfterPhoneWords(t)
         return t
     }
 

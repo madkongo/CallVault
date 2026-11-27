@@ -45,7 +45,10 @@ class SetupSnapshotTest {
             )
         )
         val redacted = LogRedaction.redact(line, "salt")
-        assertTrue(redacted, redacted.contains("rom=DP11_261030_003 (DP11_261030_003)"))
+        assertTrue(redacted, redacted.contains("rom=DP11:261030:003 (DP11:261030:003)"))
+        // The same through the G12-B0 redactor that AppLogger now writes with.
+        val cleaned = Redaction.clean(line, Redaction.Target.EXPORT, "salt")
+        assertTrue(cleaned, cleaned.contains("rom=DP11:261030:003 (DP11:261030:003)"))
     }
 
     @Test

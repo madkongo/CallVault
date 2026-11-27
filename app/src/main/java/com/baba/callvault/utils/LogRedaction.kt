@@ -124,10 +124,14 @@ object LogRedaction {
             "(?<!$MEASUREMENT_KEYS[=:]\\s?)" + // ...nor right after a measurement key
             "(?>(?<!$WHOLE_NUMBER_KEYS[=:]\\s?)|(?!$WHOLE_NUMBER_VALUE))" + // ...nor a whole number after uptime, ppid, tail0, gap0
             "(?>(?<!$EPOCH_MS_KEY[=:]\\s?)|(?!$EPOCH_MS_VALUE))" +           // ...nor an epoch-ms value after an ...At key
-            "(?:\\+?\\d{1,3}[-.\\s]?)?" + // Optional Country Code (e.g., +1 or 33)
+            // G12-B0 (security H2, R2-3): up to three separators from [-.\s/_] between groups ("054 - 455 7278",
+            // "054/455/7278", "054_4557278"), and an optional (0) trunk after a country code ("+972 (0)54 …"). Bounded,
+            // and disjoint from the digit classes on both sides, so still linear (RegexCostGuardTest). `,` and `·` are
+            // not separators, so a pid or uid list ("pids: 4242, 4300, 4301") is never joined into a number (R3-2).
+            "(?:\\+?\\d{1,3}[-.\\s/_]{0,3}(?:\\(0\\)[-.\\s/_]{0,3})?)?" + // Optional Country Code (+1, 33, +972 (0))
             "(?:\\(\\d{1,4}\\)|\\d{1,4})" + // Area code (with or without parentheses)
-            "[-.\\s]?\\d{3,4}" +          // Prefix
-            "[-.\\s]?\\d{3,4}" +          // Line number
+            "[-.\\s/_]{0,3}\\d{3,4}" +          // Prefix
+            "[-.\\s/_]{0,3}\\d{3,4}" +          // Line number
             "(?!\\d)" +                   // Negative Lookahead: Don't end in the middle of another number
             "(?!\\s*(?:$MEASUREMENT_UNITS)\\b)" + // ...and it is a measurement, not a number to hide
             "(?![sB]\\b)"                    // ...or carries a short unit stuck to it (4096000B, 1234567s)
