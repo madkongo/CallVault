@@ -86,6 +86,10 @@ class CloudTranscriber(
                     onProgress = { progressPercent = it },
                     alwaysOn = { line -> CallEndLog.record(context, line) },
                     checkpoints = checkpointsFor(context, token, uri, language, length),
+                    mayKeep = {
+                        val x = token.interrupt
+                        x == null || x is com.baba.callvault.transcription.Interrupt.Yield || x is com.baba.callvault.transcription.Interrupt.SystemStop
+                    },
                     onPass = { index, total ->
                         token.passIndex = index
                         token.passCount = total

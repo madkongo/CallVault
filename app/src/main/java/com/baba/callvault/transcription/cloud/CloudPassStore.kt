@@ -23,5 +23,8 @@ internal class CloudPassStore(private val open: (mode: String) -> PassCheckpoint
     companion object {
         const val CONTAINER = "container"
         const val WAV = "wav"
+
+        /** A whole-file upload that came back (r1 general M2): one pass, resumed with nothing sent. */
+        const val WHOLE = "whole"
     }
 }

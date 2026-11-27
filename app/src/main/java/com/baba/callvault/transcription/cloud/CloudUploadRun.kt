@@ -48,6 +48,12 @@ internal class CloudUploadRun(
     private val checkpoints: CloudPassStore? = null,
     /** Told the pass about to be sent (1-based index, total), for the run token's `pass i/n` and the yield's pass boundary. */
     private val onPass: (Int, Int) -> Unit = { _, _ -> },
+    /**
+     * Whether a finished request may be kept now (G10-C r2): while the token is clear, or when it was interrupted by a Yield or
+     * a SystemStop (a request in flight finishes into the call, L7, and its answer is complete, so it is not billed again),
+     * never after a Delete or a user's Stop.
+     */
+    private val mayKeep: () -> Boolean = { !stop() },
 ) {
 
     /** True once this recording's one WAV probe was sent (r2 H8: never a second). */
@@ -101,7 +107,11 @@ internal class CloudUploadRun(
             AppLogger.i(TAG, "Sending the recording whole: ${probe.sizeBytes / BYTES_PER_KB} KB as ${format.contentType}")
             try {
                 return client.transcribe(endpoint, key, audio.readAll(), format, language)
-                    .also { onProgress(PERCENT); refusals.noteContainerWorked(endpoint) }
+                    .also {
+                        onProgress(PERCENT)
+                        refusals.noteContainerWorked(endpoint)
+                        keepWhole(it)
+                    }
             } catch (e: CloudError) {
                 // A 413 is a size complaint: container passes answer it. Any refusal that is not of the container (a
                 // retired model name, a 404) would be refused again, so it is thrown without a second upload (R21).
@@ -244,7 +254,7 @@ internal class CloudUploadRun(
             is SequentialRemux.Outcome.Refused -> {
                 // The cut failed on the phone, which says nothing about the service: no mark, and the decode still works.
                 cutFailed(outcome.reason)
-                return sequentialWav(mutableListOf(), coveredUntilMs = 0L)
+                return sequentialWav(mutableListOf(), from = 0)
             }
         }
         try {
@@ -268,9 +278,9 @@ internal class CloudUploadRun(
                     // The WAV fallback decodes the whole call: no container piece is kept on disk meanwhile (L2k).
                     UriCloudAudio.deletePieces(pieces)
                     return when (next) {
-                        AfterRefusal.WAV_FROM_HERE -> sequentialWav(passes, coveredUntilMs = piece.keepFromMs)
+                        AfterRefusal.WAV_FROM_HERE -> sequentialWav(passes, from = piece.index)
                         // Only on piece 1, so nothing is covered yet: WAV window 1 is the probe.
-                        AfterRefusal.PROBE_WAV_PASS_ONE -> sequentialWav(passes, coveredUntilMs = 0L, probeFor = e)
+                        AfterRefusal.PROBE_WAV_PASS_ONE -> sequentialWav(passes, from = 0, probeFor = e)
                     }
                 }
                 if (piece.index == 0) firstPassAccepted(wholeNone)
@@ -288,7 +298,7 @@ internal class CloudUploadRun(
 
     private fun wavPasses(): List<TranscriptSegment> =
         if (audio.length.declared) seekableWav(cloudPlan(), from = 0, mutableListOf())
-        else sequentialWav(mutableListOf(), coveredUntilMs = 0L)
+        else sequentialWav(mutableListOf(), from = 0)
 
     /** Seekable passes [from] on, each decoded to WAV, after the container [passes] already sent. */
     private fun seekableWav(plan: List<ChunkPlan.Chunk>, from: Int, passes: MutableList<CloudSeam.Pass>): List<TranscriptSegment> {
@@ -315,19 +325,24 @@ internal class CloudUploadRun(
 
     /**
      * The recording decoded once, front to back, and sent as WAV windows (C122). Windows whose audio the container
-     * [passes] already covered (they end by [coveredUntilMs]) are decoded but not sent. With [probeFor], the first window
+     * [passes] already holds (indices below [from]: container pieces sit on the same grid, G10-C r2) are decoded but not sent. With [probeFor], the first window
      * sent is the one WAV probe for that container refusal.
      */
     private fun sequentialWav(
         passes: MutableList<CloudSeam.Pass>,
-        coveredUntilMs: Long,
+        from: Int,
         probeFor: CloudError? = null,
     ): List<TranscriptSegment> {
         probeFor?.let(::ensureProbeAllowed)
         AppLogger.i(TAG, "Sending ${audio.length.ms / MS_PER_SECOND}s (length not declared) in sequential passes, audio/wav")
         val estimated = ChunkPlan.plan(audio.length.ms, overlapMs = CloudSeam.CLOUD_OVERLAP_MS).size.coerceAtLeast(1)
         audio.decodeSequential(stop) { window ->
-            if (stop() || window.audio.isEmpty() || window.chunk.endMs <= coveredUntilMs) return@decodeSequential
+            if (stop() || window.index < from) return@decodeSequential
+            if (window.audio.isEmpty()) {
+                // Kept as an empty pass, so pass k stays at index k for the checkpoint.
+                passes += CloudSeam.Pass(window.chunk, emptyList())
+                return@decodeSequential
+            }
             val label = "Pass ${window.index + 1}"
             val segments = if (probeFor != null && !probed) {
                 probeWav(probeFor, window.audio, "$label (WAV probe)")
@@ -337,6 +352,7 @@ internal class CloudUploadRun(
                 send(label, window.index) { client.transcribe(endpoint, key, wav, language) }
             }
             passes += CloudSeam.Pass(window.chunk, shift(segments, window.chunk.decodeFromMs))
+            keep(CloudPassStore.WAV, passes) { ChunkPlan.plannedFromMs(it, CloudSeam.CLOUD_OVERLAP_MS) }
             onProgress(((window.index + 1) * PERCENT / maxOf(estimated, window.index + 2)).coerceAtMost(PERCENT - 1))
         }
         return join(passes)
@@ -413,32 +429,56 @@ internal class CloudUploadRun(
 
     /**
      * Writes the passes [passes] holds beyond what the [mode]'s checkpoint has (so a switch to WAV at pass k carries passes
-     * 0..k−1 into the WAV checkpoint too). Only while the token is clear (§4.4), and only after the upload returned.
+     * 0..k−1 into the WAV checkpoint too). Only after the upload returned, and only while [mayKeep].
      */
     private fun keep(mode: String, passes: List<CloudSeam.Pass>, plannedFromMs: (Int) -> Long) {
         val session = checkpoints?.session(mode) ?: return
-        if (stop()) return
+        if (!mayKeep()) return
         for (index in session.passes.size until passes.size) {
             val pass = passes[index]
             session.write(com.baba.callvault.transcription.PassCheckpoint.Pass(index, plannedFromMs(index), pass.chunk.decodeFromMs, pass.segments))
         }
     }
 
+    /** A whole upload that came back is kept as one pass of its own mode (r1 general M2), so a resume sends nothing. */
+    private fun keepWhole(segments: List<TranscriptSegment>) {
+        val session = checkpoints?.session(CloudPassStore.WHOLE) ?: return
+        if (!mayKeep() || session.passes.isNotEmpty()) return
+        session.write(com.baba.callvault.transcription.PassCheckpoint.Pass(0, 0L, 0L, segments))
+    }
+
+    /** The whole file as a one-pass plan: its length, or no upper bound when the length is unknown. */
+    private fun wholePlan() = com.baba.callvault.transcription.PassCheckpoint.Plan.Seekable(
+        listOf(ChunkPlan.Chunk(0L, 0L, audio.length.ms.takeIf { it > 0L } ?: (Long.MAX_VALUE / 4))),
+    )
+
     /** The resume (K4): the mode whose valid checkpoint holds the most finished passes, or null for the normal plan. */
     private fun resumed(): List<TranscriptSegment>? {
         val store = checkpoints ?: return null
+        // A whole upload that finished: nothing is sent again.
+        store.session(CloudPassStore.WHOLE)?.load(wholePlan(), cloud = true)?.singleOrNull()?.let { whole ->
+            alwaysOn("cloud resume: whole upload kept, mode=${CloudPassStore.WHOLE}")
+            return whole.segments
+        }
         val declared = audio.length.declared
         val plan = if (declared) com.baba.callvault.transcription.PassCheckpoint.Plan.Seekable(cloudPlan())
         else com.baba.callvault.transcription.PassCheckpoint.Plan.Sequential(ChunkPlan.TARGET_CHUNK_MS, CloudSeam.CLOUD_OVERLAP_MS)
-        // A sequential WAV walk is not checkpointed (its windows do not start where the sequential plan says, see the report).
-        val modes = if (declared) listOf(CloudPassStore.CONTAINER, CloudPassStore.WAV) else listOf(CloudPassStore.CONTAINER)
+        // Every walk is on the ChunkPlan grid (G10-C r2), so each mode is checkpointed for either length.
+        val modes = listOf(CloudPassStore.CONTAINER, CloudPassStore.WAV)
         val (mode, done) = modes.mapNotNull { m -> store.session(m)?.load(plan, cloud = true)?.takeIf { it.isNotEmpty() }?.let { m to it } }
             .maxByOrNull { it.second.size } ?: return null
         val remuxAs = UploadFormat.forRemuxedCodec(audio.probe.trackMime)
         if (mode == CloudPassStore.CONTAINER && remuxAs == null) return null
         alwaysOn("cloud resume: ${done.size} finished pass(es) kept, mode=$mode")
         AppLogger.i(TAG, "${endpoint.label}: resuming at pass ${done.size + 1} from a checkpoint ($mode)")
-        if (!declared) return sequentialContainer(requireNotNull(remuxAs), wholeNone = null, resumedPasses = done)
+        if (!declared && mode == CloudPassStore.CONTAINER) return sequentialContainer(requireNotNull(remuxAs), wholeNone = null, resumedPasses = done)
+        if (!declared) {
+            val p = ChunkPlan.TARGET_CHUNK_MS
+            val kept = done.mapTo(mutableListOf()) {
+                CloudSeam.Pass(ChunkPlan.Chunk(it.actualFromMs, if (it.index == 0) 0L else it.index * p, (it.index + 1) * p), it.segments)
+            }
+            return sequentialWav(kept, from = done.size)
+        }
         val chunks = cloudPlan()
         val passes = done.mapTo(mutableListOf()) { CloudSeam.Pass(chunks[it.index].copy(decodeFromMs = it.actualFromMs), it.segments) }
         if (passes.size >= chunks.size) return join(passes)

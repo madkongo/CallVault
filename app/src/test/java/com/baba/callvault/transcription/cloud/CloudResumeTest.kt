@@ -52,21 +52,32 @@ class CloudResumeTest {
 
     @After
     fun reset() {
+        interrupt = null
         prefs.edit().clear().commit()
         WavProbeVerdicts.resetForTest()
         DebugFaults.readForTest = null
         PassCheckpoint.root(context).deleteRecursively()
     }
 
-    private fun recording(minutes: Int, declared: Boolean = true) =
-        FakeAudio(tmp.newFolder(), durationMs = minutes * 60_000L, sizeBytes = minutes * 180_000L, declared = declared)
+    private fun recording(minutes: Int, declared: Boolean = true, trackMime: String = "audio/opus") =
+        FakeAudio(tmp.newFolder(), durationMs = minutes * 60_000L, sizeBytes = minutes * 180_000L, declared = declared, trackMime = trackMime)
+
+    /** The run token's interrupt, as the runner sets it: null, "yield", "system" or "stop" / "delete". */
+    private var interrupt: String? = null
 
     private fun store(name: String = "call.ogg") = (++token).let { id ->
         CloudPassStore { mode -> PassCheckpoint.open(context, name, "base|mode=$mode", id) }
     }
 
     private fun run(audio: CloudAudio, service: FakeService, store: CloudPassStore?): List<TranscriptSegment> =
-        CloudUploadRun(groq, CloudTranscriptionClient(service), "k", "he", audio, refusals, { false }, { }, { }, checkpoints = store).run()
+        CloudUploadRun(
+            groq, CloudTranscriptionClient(service), "k", "he", audio, refusals, { interrupt != null }, { }, { }, checkpoints = store,
+            // CloudTranscriber's rule: kept while clear, or after a Yield or a SystemStop; never after a Stop or a Delete.
+            mayKeep = { interrupt == null || interrupt == "yield" || interrupt == "system" },
+        ).run()
+
+    /** A service that answers, and sets [interrupt] to [what] while request [n] is in flight. */
+    private fun interruptedAt(n: Int, what: String) = FakeService { i, _ -> if (i == n) interrupt = what; CloudUploadKit.ok() }
 
     private fun failsAt(oneBasedPass: Int, block: () -> Unit) {
         DebugFaults.readForTest = { "tx_pass_fail_after=${oneBasedPass - 1}" }
@@ -120,6 +131,59 @@ class CloudResumeTest {
         val retry = FakeService { _, _ -> CloudUploadKit.ok() }
         run(recording(14, declared = false), retry, store())
         assertEquals("only the third piece", 1, retry.requests.size)
+    }
+
+    @Test
+    fun `a whole upload in flight when a yield lands is kept, and the resume sends nothing`() {
+        run(recording(3), interruptedAt(0, "yield"), store())
+        interrupt = null
+
+        val retry = FakeService { _, _ -> CloudUploadKit.ok() }
+        val resumed = run(recording(3), retry, store())
+
+        assertEquals(emptyList<Request>(), retry.requests)
+        assertEquals(run(recording(3), FakeService { _, _ -> CloudUploadKit.ok() }, null), resumed)
+    }
+
+    @Test
+    fun `a whole upload in flight at a Stop or a Delete is not kept`() {
+        listOf("stop", "delete").forEach { what ->
+            PassCheckpoint.root(context).deleteRecursively()
+            run(recording(3), interruptedAt(0, what), store())
+            interrupt = null
+            val retry = FakeService { _, _ -> CloudUploadKit.ok() }
+            run(recording(3), retry, store())
+            assertEquals(what, listOf(whole), retry.requests)
+        }
+    }
+
+    @Test
+    fun `a pass in flight at a yield or a system stop is kept, at a Stop it is not`() {
+        run(recording(20), interruptedAt(1, "system"), store())
+        interrupt = null
+        val afterSystem = recording(20)
+        run(afterSystem, FakeService { _, _ -> CloudUploadKit.ok() }, store())
+        assertEquals("pass 2 finished into the stop and was kept", listOf("remux 3", "remux 4"), afterSystem.calls)
+
+        PassCheckpoint.root(context).deleteRecursively()
+        run(recording(20), interruptedAt(1, "stop"), store())
+        interrupt = null
+        val afterStop = recording(20)
+        run(afterStop, FakeService { _, _ -> CloudUploadKit.ok() }, store())
+        assertEquals("only pass 1 was kept", listOf("remux 2", "remux 3", "remux 4"), afterStop.calls)
+    }
+
+    @Test
+    fun `an unknown-length WAV walk resumes at its next window`() {
+        // A codec that cannot be remuxed goes as WAV windows on the ChunkPlan grid (G10-C r2).
+        val first = FakeService { _, _ -> CloudUploadKit.ok() }
+        failsAt(3) { run(recording(14, declared = false, trackMime = "audio/raw"), first, store()) }
+        assertEquals(2, first.wavRequests.size)
+
+        val retry = FakeService { _, _ -> CloudUploadKit.ok() }
+        val resumed = run(recording(14, declared = false, trackMime = "audio/raw"), retry, store())
+        assertEquals("only the third window", 1, retry.wavRequests.size)
+        assertEquals(run(recording(14, declared = false, trackMime = "audio/raw"), FakeService { _, _ -> CloudUploadKit.ok() }, null), resumed)
     }
 
     @Test
