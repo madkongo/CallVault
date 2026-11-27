@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.TransportTimeline
@@ -155,13 +156,28 @@ internal object KeepAliveDownNotice {
      */
     fun scheduleSettleCheck(context: Context) {
         val app = context.applicationContext ?: context
+        // One pending check per burst of refused starts (Kotlin LOW 4). An overdue mark (its Handler gone) does not block.
+        val now = SystemClock.elapsedRealtime()
+        if (now < settleDueAt + ForegroundStartGuard.SETTLE_MS) return
+        settleDueAt = now + ForegroundStartGuard.SETTLE_MS
         runCatching {
             Handler(Looper.getMainLooper()).postDelayed(
-                { KeepAliveStartLog.worker { evaluateAndPost(app, Trigger.APP_START) } },
+                {
+                    settleDueAt = Long.MIN_VALUE / 2
+                    KeepAliveStartLog.worker { evaluateAndPost(app, Trigger.APP_START) }
+                },
                 ForegroundStartGuard.SETTLE_MS,
             )
-        }.onFailure { log(app, "keepalive-down notice: could not schedule the settle check (${it.javaClass.simpleName})") }
+        }.onFailure {
+            settleDueAt = Long.MIN_VALUE / 2
+            log(app, "keepalive-down notice: could not schedule the settle check (${it.javaClass.simpleName})")
+        }
     }
+
+    /** When the pending settle check is due (elapsed time); far in the past when none is pending. */
+    @Volatile private var settleDueAt: Long = Long.MIN_VALUE / 2
+
+    fun forgetForTest() { settleDueAt = Long.MIN_VALUE / 2 }
 
     /** A `cancel(id)`, never a state flag: a missed clear is healed by the next start. */
     fun clear(context: Context) = SilentFailureNotifier.clearKeepAliveDown(context)

@@ -91,5 +91,5 @@ internal object KeepAliveStartLog {
     /** Test hook: waits until the queued timeline writes are done. */
     internal fun drainForTest() { writer.submit {}.get() }
 
-    fun forgetForTest() { synchronized(lastAt) { lastAt.clear() }; flushed.set(false) }
+    fun forgetForTest() { synchronized(lastAt) { lastAt.clear() }; flushed.set(false); KeepAliveDownNotice.forgetForTest() }
 }
