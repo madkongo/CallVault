@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">Esta grabación se cortó cuando se cerró CallVault, por eso no se abre.</string>
+    <string name="repair_it_action">Repararla</string>
+    <string name="repair_it_queued">En cola para reparar. Se guarda una copia reparada junto al original; consulte Inicio.</string>
+    <string name="original_row_unverified">%1$s se reparó solo a partir del audio y se guardó como %2$s, con su estrella, etiquetas, notas y transcripción. Escúchela, por favor. El original se conserva hasta que lo elimine.</string>
+    <string name="original_row_partial">%1$s se reparó como %2$s, pero una parte no se pudo leer. El original se conserva hasta que lo elimine.</string>
+    <string name="original_row_confirmed">%1$s: la copia reparada %2$s suena bien. El original que no se reproduce sigue en la carpeta.</string>
+    <string name="original_row_failed">%1$s no se pudo reparar. El original se conserva tal cual.</string>
+    <string name="original_row_kept_both">%1$s se reparó, pero la copia reparada ya tenía notas propias, así que la estrella, las etiquetas, las notas y la transcripción se quedaron con el original. Se conservan ambos archivos.</string>
+    <string name="original_action_delete">Eliminar el original que no se reproduce</string>
+    <string name="original_delete_body">Esto elimina solo el archivo original que no se reproduce, en este teléfono y en Drive. La grabación reparada conserva su estrella, etiquetas, notas y transcripción.</string>
+    <string name="original_sounds_right_body">La grabación reparada se queda. Después puede eliminar el original que no se reproduce.</string>
+</resources>

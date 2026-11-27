@@ -267,6 +267,8 @@ fun PlaybackScreen(
                 },
                 summaryExpanded = summaryExpanded,
             )
+            // G02-E2: a 2.5.1 recording cut off before its index does not open; offer to repair it as a new copy.
+            RepairItCard(item, playback)
             // Directly under the player, because every one of these is an instruction to the player:
             // tap and it seeks there. Further down they would be a list of numbers to read rather
             // than controls to use.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">این ضبط هنگام بسته شدن CallVault قطع شد، به همین دلیل باز نمی‌شود.</string>
+    <string name="repair_it_action">تعمیرش کن</string>
+    <string name="repair_it_queued">در صف تعمیر. یک نسخهٔ تعمیرشده کنار اصل ذخیره می‌شود؛ صفحهٔ اصلی را ببینید.</string>
+    <string name="original_row_unverified">%1$s فقط از روی صدا تعمیر شد و با نام %2$s ذخیره شد، همراه با ستاره، برچسب‌ها، یادداشت‌ها و متن آن. لطفاً گوش کنید. اصل تا وقتی حذفش نکنید نگه داشته می‌شود.</string>
+    <string name="original_row_partial">%1$s با نام %2$s تعمیر شد، اما بخشی از آن خوانده نشد. اصل تا وقتی حذفش نکنید نگه داشته می‌شود.</string>
+    <string name="original_row_confirmed">%1$s: نسخهٔ تعمیرشدهٔ %2$s درست به نظر می‌رسد. اصلِ غیرقابل پخش هنوز در پوشه است.</string>
+    <string name="original_row_failed">%1$s تعمیر نشد. اصل همان‌طور که هست نگه داشته می‌شود.</string>
+    <string name="original_row_kept_both">%1$s تعمیر شد، اما نسخهٔ تعمیرشده از قبل یادداشت‌های خودش را داشت، پس ستاره، برچسب‌ها، یادداشت‌ها و متن پیش اصل ماندند. هر دو فایل نگه داشته می‌شوند.</string>
+    <string name="original_action_delete">حذف اصلِ غیرقابل پخش</string>
+    <string name="original_delete_body">این فقط فایل اصلِ غیرقابل پخش را، روی این گوشی و در Drive، حذف می‌کند. ضبطِ تعمیرشده ستاره، برچسب‌ها، یادداشت‌ها و متن خود را نگه می‌دارد.</string>
+    <string name="original_sounds_right_body">ضبطِ تعمیرشده می‌ماند. سپس می‌توانید اصلِ غیرقابل پخش را حذف کنید.</string>
+</resources>

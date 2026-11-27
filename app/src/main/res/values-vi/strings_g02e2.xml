@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">Bản ghi này bị cắt khi CallVault bị đóng, nên không mở được.</string>
+    <string name="repair_it_action">Sửa</string>
+    <string name="repair_it_queued">Đã xếp hàng để sửa. Một bản sao đã sửa được lưu cạnh bản gốc; xem Trang chủ.</string>
+    <string name="original_row_unverified">%1$s đã được sửa chỉ từ âm thanh và lưu thành %2$s, kèm dấu sao, thẻ, ghi chú và bản chép lời. Vui lòng nghe lại. Bản gốc được giữ đến khi bạn xóa.</string>
+    <string name="original_row_partial">%1$s đã được sửa thành %2$s, nhưng một phần không đọc được. Bản gốc được giữ đến khi bạn xóa.</string>
+    <string name="original_row_confirmed">%1$s: bản sao đã sửa %2$s nghe đúng. Bản gốc không phát được vẫn còn trong thư mục.</string>
+    <string name="original_row_failed">Không sửa được %1$s. Bản gốc được giữ nguyên.</string>
+    <string name="original_row_kept_both">%1$s đã được sửa, nhưng bản sao đã sửa đã có ghi chú riêng, nên dấu sao, thẻ, ghi chú và bản chép lời vẫn ở bản gốc. Cả hai tệp đều được giữ.</string>
+    <string name="original_action_delete">Xóa bản gốc không phát được</string>
+    <string name="original_delete_body">Thao tác này chỉ xóa tệp gốc không phát được, trên điện thoại này và trên Drive. Bản ghi đã sửa giữ dấu sao, thẻ, ghi chú và bản chép lời.</string>
+    <string name="original_sounds_right_body">Bản ghi đã sửa vẫn còn. Sau đó bạn có thể xóa bản gốc không phát được.</string>
+</resources>

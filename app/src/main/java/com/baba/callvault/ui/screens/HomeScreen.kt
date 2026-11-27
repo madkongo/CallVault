@@ -1290,6 +1290,7 @@ fun HomeScreen(
                     }
                     // G02-E §5e: cut-off calls whose repair awaits the user. The card reads its own rows off the main thread and hides when empty.
                     UnrepairedCallsCard(refreshKey = uiState.waitingCalls to uiState.waitingBytes)
+                    RepairedOriginalsCard(refreshKey = uiState.waitingCalls to uiState.waitingBytes)
                     if (uiState.usbScreenLockRisk) {
                         UsbReliabilityAdvisoryCard(
                             fixing = uiState.usbFixInProgress,

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">Cet enregistrement a été coupé à la fermeture de CallVault, il ne s\'ouvre donc pas.</string>
+    <string name="repair_it_action">Le réparer</string>
+    <string name="repair_it_queued">Réparation en attente. Une copie réparée est enregistrée à côté de l\'original ; voir l\'accueil.</string>
+    <string name="original_row_unverified">%1$s a été réparé à partir de l\'audio seul et enregistré sous %2$s, avec son étoile, ses tags, ses notes et sa transcription. Écoutez-le, s\'il vous plaît. L\'original est conservé jusqu\'à ce que vous le supprimiez.</string>
+    <string name="original_row_partial">%1$s a été réparé sous %2$s, mais une partie n\'a pas pu être lue. L\'original est conservé jusqu\'à ce que vous le supprimiez.</string>
+    <string name="original_row_confirmed">%1$s : la copie réparée %2$s sonne juste. L\'original illisible est toujours dans le dossier.</string>
+    <string name="original_row_failed">%1$s n\'a pas pu être réparé. L\'original est conservé tel quel.</string>
+    <string name="original_row_kept_both">%1$s a été réparé, mais la copie réparée avait déjà ses propres notes : l\'étoile, les tags, les notes et la transcription sont restés sur l\'original. Les deux fichiers sont conservés.</string>
+    <string name="original_action_delete">Supprimer l\'original illisible</string>
+    <string name="original_delete_body">Ceci supprime seulement le fichier original illisible, sur ce téléphone et dans Drive. L\'enregistrement réparé garde son étoile, ses tags, ses notes et sa transcription.</string>
+    <string name="original_sounds_right_body">L\'enregistrement réparé reste. Vous pourrez ensuite supprimer l\'original illisible.</string>
+</resources>

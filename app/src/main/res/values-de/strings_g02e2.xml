@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">Diese Aufnahme wurde abgebrochen, als CallVault geschlossen wurde, deshalb lässt sie sich nicht öffnen.</string>
+    <string name="repair_it_action">Reparieren</string>
+    <string name="repair_it_queued">Zur Reparatur vorgemerkt. Eine reparierte Kopie wird neben dem Original gespeichert; siehe Startseite.</string>
+    <string name="original_row_unverified">%1$s wurde nur aus dem Audio repariert und als %2$s gespeichert, mit Stern, Tags, Notizen und Transkript. Bitte hören Sie sie an. Das Original bleibt erhalten, bis Sie es löschen.</string>
+    <string name="original_row_partial">%1$s wurde als %2$s repariert, aber ein Teil war nicht lesbar. Das Original bleibt erhalten, bis Sie es löschen.</string>
+    <string name="original_row_confirmed">%1$s: Die reparierte Kopie %2$s klingt richtig. Das nicht abspielbare Original ist noch im Ordner.</string>
+    <string name="original_row_failed">%1$s konnte nicht repariert werden. Das Original bleibt unverändert erhalten.</string>
+    <string name="original_row_kept_both">%1$s wurde repariert, aber die reparierte Kopie hatte schon eigene Notizen, deshalb blieben Stern, Tags, Notizen und Transkript beim Original. Beide Dateien bleiben erhalten.</string>
+    <string name="original_action_delete">Nicht abspielbares Original löschen</string>
+    <string name="original_delete_body">Dies löscht nur die nicht abspielbare Originaldatei, auf diesem Telefon und in Drive. Die reparierte Aufnahme behält Stern, Tags, Notizen und Transkript.</string>
+    <string name="original_sounds_right_body">Die reparierte Aufnahme bleibt. Danach können Sie das nicht abspielbare Original löschen.</string>
+</resources>

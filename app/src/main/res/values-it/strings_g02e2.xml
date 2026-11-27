@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">Questa registrazione è stata interrotta quando CallVault è stato chiuso, quindi non si apre.</string>
+    <string name="repair_it_action">Riparala</string>
+    <string name="repair_it_queued">In coda per la riparazione. Una copia riparata viene salvata accanto all\'originale; vedi Home.</string>
+    <string name="original_row_unverified">%1$s è stata riparata solo dall\'audio e salvata come %2$s, con stella, tag, note e trascrizione. Ascoltala, per favore. L\'originale resta finché non lo elimini.</string>
+    <string name="original_row_partial">%1$s è stata riparata come %2$s, ma una parte non si è potuta leggere. L\'originale resta finché non lo elimini.</string>
+    <string name="original_row_confirmed">%1$s: la copia riparata %2$s suona bene. L\'originale non riproducibile è ancora nella cartella.</string>
+    <string name="original_row_failed">%1$s non si è potuta riparare. L\'originale resta così com\'è.</string>
+    <string name="original_row_kept_both">%1$s è stata riparata, ma la copia riparata aveva già note proprie, quindi stella, tag, note e trascrizione sono rimasti sull\'originale. Entrambi i file vengono conservati.</string>
+    <string name="original_action_delete">Elimina l\'originale non riproducibile</string>
+    <string name="original_delete_body">Elimina solo il file originale non riproducibile, su questo telefono e su Drive. La registrazione riparata mantiene stella, tag, note e trascrizione.</string>
+    <string name="original_sounds_right_body">La registrazione riparata resta. Poi puoi eliminare l\'originale non riproducibile.</string>
+</resources>

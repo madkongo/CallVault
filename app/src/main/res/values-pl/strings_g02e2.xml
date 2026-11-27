@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">To nagranie zostało przerwane, gdy CallVault został zamknięty, więc się nie otwiera.</string>
+    <string name="repair_it_action">Napraw</string>
+    <string name="repair_it_queued">W kolejce do naprawy. Naprawiona kopia zostanie zapisana obok oryginału; zobacz ekran główny.</string>
+    <string name="original_row_unverified">%1$s naprawiono tylko na podstawie dźwięku i zapisano jako %2$s, z gwiazdką, tagami, notatkami i transkrypcją. Odsłuchaj je. Oryginał zostaje, dopóki go nie usuniesz.</string>
+    <string name="original_row_partial">%1$s naprawiono jako %2$s, ale części nie dało się odczytać. Oryginał zostaje, dopóki go nie usuniesz.</string>
+    <string name="original_row_confirmed">%1$s: naprawiona kopia %2$s brzmi dobrze. Nieodtwarzalny oryginał nadal jest w folderze.</string>
+    <string name="original_row_failed">Nie udało się naprawić %1$s. Oryginał zostaje bez zmian.</string>
+    <string name="original_row_kept_both">%1$s naprawiono, ale naprawiona kopia miała już własne notatki, więc gwiazdka, tagi, notatki i transkrypcja zostały przy oryginale. Oba pliki zostają.</string>
+    <string name="original_action_delete">Usuń nieodtwarzalny oryginał</string>
+    <string name="original_delete_body">To usuwa tylko nieodtwarzalny plik oryginalny, na tym telefonie i na Dysku. Naprawione nagranie zachowuje gwiazdkę, tagi, notatki i transkrypcję.</string>
+    <string name="original_sounds_right_body">Naprawione nagranie zostaje. Potem możesz usunąć nieodtwarzalny oryginał.</string>
+</resources>
