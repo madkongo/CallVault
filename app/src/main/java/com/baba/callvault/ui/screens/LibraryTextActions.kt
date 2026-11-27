@@ -25,6 +25,7 @@ import com.baba.callvault.data.transcripts.LibraryText
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.transcripts.export.BulkTextShare
 import com.baba.callvault.data.transcripts.export.ExportLabels
+import com.baba.callvault.data.transcripts.export.ExportParts
 import com.baba.callvault.data.transcripts.export.TranscriptExport
 import com.baba.callvault.data.transcripts.export.TranscriptExportFile
 import com.baba.callvault.data.transcripts.export.TranscriptFormat
@@ -93,12 +94,14 @@ internal suspend fun saveLibraryRow(
     format: TranscriptFormat,
     speakers: LibrarySpeakerLabels,
     exportLabels: ExportLabels,
+    parts: ExportParts,
 ) {
     val document = LibraryText.exportDocument(
         context = context,
         displayName = displayName,
         title = title,
         speakerNames = speakerNamesFor(context, title, speakers),
+        parts = parts,
     )
     if (document == null) {
         reportNothingToShare(context)

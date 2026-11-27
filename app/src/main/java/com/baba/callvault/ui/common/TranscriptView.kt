@@ -70,6 +70,7 @@ import com.baba.callvault.R
 import com.baba.callvault.data.ChannelMap
 import com.baba.callvault.data.SpeakerNames
 import com.baba.callvault.data.transcripts.export.ExportDocument
+import com.baba.callvault.data.transcripts.export.ExportParts
 import com.baba.callvault.data.transcripts.export.TranscriptExport
 import com.baba.callvault.data.transcripts.export.TranscriptFormat
 import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
@@ -542,6 +543,9 @@ private fun ColumnScope.TranscriptBody(
         // sentence — is both what people actually reach for and impossible to do from a button.
         Box {
             var formatsShown by remember { mutableStateOf(false) }
+            // "Include my note and tags" (N2-085): off each time the menu opens; offered only when there is either.
+            var includeNote by remember(formatsShown) { mutableStateOf(false) }
+            val noteOffered = note.isNotBlank() || tags.isNotEmpty()
             TextButton(onClick = { formatsShown = true }, enabled = segments.isNotEmpty()) {
                 Text(stringResource(R.string.transcript_share))
             }
@@ -558,6 +562,7 @@ private fun ColumnScope.TranscriptBody(
                         onShare(plain)
                     }
                 )
+                if (noteOffered) NoteAndTagsTick(checked = includeNote, onToggle = { includeNote = !includeNote })
                 TranscriptFormat.entries.forEach { format ->
                     DropdownMenuItem(
                         text = { Text(format.label) },
@@ -565,7 +570,7 @@ private fun ColumnScope.TranscriptBody(
                             formatsShown = false
                             onExport(
                                 format,
-                                ExportDocument(
+                                ExportParts.forTranscriptPage(noteOffered && includeNote).applyTo(ExportDocument(
                                     title = title,
                                     segments = segments,
                                     speakerNames = speakerNames,

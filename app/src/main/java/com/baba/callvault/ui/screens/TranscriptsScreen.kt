@@ -64,6 +64,7 @@ import com.baba.callvault.R
 import com.baba.callvault.data.recordings.ImportedRecording
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.transcripts.LibraryRowActions
+import com.baba.callvault.data.transcripts.LibraryText
 import com.baba.callvault.data.transcripts.PageSearch
 import com.baba.callvault.data.transcripts.TranscriptStatus
 import com.baba.callvault.data.transcripts.TranscriptsPage
@@ -125,7 +126,7 @@ import com.baba.callvault.ui.common.TranscriptAudio
  * @param onOpenAudio Opens a recording's own screen — used by the waiting group, where the audio is
  *                   still there and playing, sharing or deleting it are the other things to do.
  * @param onShare    Sends one finished transcript's words to the share sheet.
- * @param onSave     Writes one finished transcript out as a file in the chosen format.
+ * @param onSave     Writes one finished transcript out as a file in the chosen format; the note and tags only when ticked.
  * @param onDelete   Asks to delete one transcript's **text**. Never the recording — see
  *                   [com.baba.callvault.data.transcripts.LibraryRowActions] for why a page about
  *                   words does not offer to destroy audio.
@@ -158,7 +159,7 @@ fun TranscriptsScreen(
     onRetry: (String) -> Unit,
     onOpenAudio: (String) -> Unit,
     onShare: (String) -> Unit,
-    onSave: (String, TranscriptFormat) -> Unit,
+    onSave: (String, TranscriptFormat, Boolean) -> Unit,
     onDelete: (String) -> Unit,
     onTranscribeAgain: (String) -> Unit = {},
     selection: LibrarySelectionUi,
@@ -455,7 +456,7 @@ private fun LazyListScope.transcriptRows(
     onOpen: ((String) -> Unit)?,
     onRetry: (String) -> Unit,
     onShare: (String) -> Unit,
-    onSave: (String, TranscriptFormat) -> Unit,
+    onSave: (String, TranscriptFormat, Boolean) -> Unit,
     onDelete: (String) -> Unit,
     onTranscribeAgain: (String) -> Unit = {},
     selection: LibrarySelectionUi,
@@ -494,11 +495,13 @@ private fun LazyListScope.transcriptRows(
             // Every other state keeps the one action it has: transcribe, in progress, or retry.
             trailing = if (isDone) {
                 {
+                    val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
                     LibraryRowMenu(
                         menu = LibraryRowActions.forTranscript(entry.state, hasAudio = item != null),
                         formats = LibraryRowActions.formatsFor(LibraryRowActions.Page.Transcripts),
                         onShare = { onShare(entry.displayName) },
-                        onSave = { format -> onSave(entry.displayName, format) },
+                        onSave = { format, includeNote -> onSave(entry.displayName, format, includeNote) },
+                        hasNoteOrTags = { LibraryText.hasNoteOrTags(appContext, entry.displayName) },
                         onDelete = { onDelete(entry.displayName) },
                         onTranscribeAgain = { onTranscribeAgain(entry.displayName) },
                     )

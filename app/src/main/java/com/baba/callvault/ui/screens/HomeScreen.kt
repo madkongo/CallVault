@@ -1376,7 +1376,7 @@ fun HomeScreen(
             onShare = { displayName ->
                 openShare(listOf(displayName), LibraryRowActions.Page.Transcripts.sharePart, libraryTitleOf(displayName))
             },
-            onSave = { displayName, format ->
+            onSave = { displayName, format, includeNote ->
                 transcriptScope.launch {
                     saveLibraryRow(
                         context = context,
@@ -1385,6 +1385,7 @@ fun HomeScreen(
                         format = format,
                         speakers = librarySpeakerLabels,
                         exportLabels = libraryExportLabels,
+                        parts = ExportParts.forTranscriptPage(includeNote),
                     )
                 }
             },
@@ -1464,6 +1465,8 @@ fun HomeScreen(
                         format = format,
                         speakers = librarySpeakerLabels,
                         exportLabels = libraryExportLabels,
+                        // The summary alone, never the transcript, the note or the tags (N2-085).
+                        parts = ExportParts.SUMMARY_ONLY,
                     )
                 }
             },
