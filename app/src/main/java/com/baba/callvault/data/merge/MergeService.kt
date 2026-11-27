@@ -570,6 +570,8 @@ object MergeService {
         // written only when a call is recorded and could never be made again for un-merge. They go when the last
         // merged call holding this part is deleted for good (see HiddenMergeParts).
         deleteFiles(context, entry)
+        // Its audio is gone, so a transcription checkpoint of it can never be resumed (G10-C §4.4); its kept transcript is not this.
+        com.baba.callvault.transcription.PassCheckpoint.deleteFor(context, listOf(entry.displayName))
         val dao = RecordingDatabase.get(context).mergePartDao()
         if (dao.partsOf(entry.displayName).isNotEmpty()) {
             dao.deleteParts(entry.displayName)
