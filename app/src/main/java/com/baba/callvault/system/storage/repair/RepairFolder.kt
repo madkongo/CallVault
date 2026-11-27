@@ -31,9 +31,6 @@ import java.io.File
 object RepairFolder {
     /** One folder metadata call (check, create, size, find, delete). */
     const val META_CAP_MS = 20_000L
-    /** The copy of the file into the folder. */
-    const val WRITE_CAP_MS = 4 * 60_000L
-    private const val CHUNK = 64 * 1024
 
     /**
      * The document's size, null only when the provider says it is gone, and a throw when it cannot say ([RepairPublish.Saf.size]'s
@@ -83,6 +80,10 @@ object RepairFolder {
             findDocument(context, folder, name) { cached.get() ?: listFolder(context, folder).also { cached.set(it) } }
     }
 
+    /** G02-E's debug fault, armed by a file (device runs); release builds fold this to false. */
+    private fun midCopyCrash(context: Context): Boolean =
+        com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(File(context.filesDir, ClockChangeLog.DIR), RepairDebugFaults.Fault.REPAIR_CRASH_MID_COPY)
+
     fun publish(
         context: Context, folder: Uri?, raw: File, src: File, name: String, mime: String, publishId: String, budgetMs: Long,
         shouldStop: () -> Boolean, keyPrefix: String = "",
@@ -103,10 +104,16 @@ object RepairFolder {
         if (problem == null || problem.isNotEmpty()) return RepairPublish.Result.Retry("folder_not_usable_or_unknown")
         val dir = DocumentFile.fromTreeUri(context, target) ?: return RepairPublish.Result.Retry("folder_not_usable")
         val saf = object : RepairPublish.Saf {
-            override fun create(name: String, mime: String): Pair<String, String>? = bounded("create", META_CAP_MS) {
-                dir.createFile(mime, name)?.let { doc -> doc.uri.toString() to (runCatching { doc.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: name) }
-            }
-            override fun write(uri: String): Boolean = bounded("write", WRITE_CAP_MS) { copy(context, src, uri.toUri(), shouldStop) } == true
+            // G16 round 2: ONE publish path. The create IS the shared hidden-staging publish (publish id = the repair id, the private
+            // copy's content key), each provider call its own bound, the copy stopping for a call, inside this attempt's deadline.
+            // It returns the complete, renamed document, so write() only confirms its size.
+            override fun create(name: String, mime: String): Pair<String, String>? =
+                com.baba.callvault.system.storage.SafPublish.publish(
+                    context, target, name, mime, src, com.baba.callvault.system.storage.StagingRegister.Caller.REPAIR, durable = true,
+                    publishId = publishId, shouldStop = shouldStop, deadlineElapsedMs = deadline,
+                    crashMidCopy = midCopyCrash(context),
+                )?.let { it.uri to it.name }
+            override fun write(uri: String): Boolean = runCatching { size(uri) }.getOrNull() == src.length()
             override fun size(uri: String): Long? = bounded("size", META_CAP_MS) { documentSize(context, uri.toUri()) }
             private val lookup = FolderLookup(context, target)
             override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) { lookup.find(name) }
@@ -131,26 +138,5 @@ object RepairFolder {
             override fun commit(changes: Map<String, String?>): Boolean = RepairState.update(raw, changes)
         }
         return RepairPublish(saf, notes, keyPrefix).publish(publishId, name, mime, src.length(), System.currentTimeMillis(), WaitingPublisher::candidates)
-    }
-
-    /** Copies [src] into [dest] in chunks, stopping (false) when [shouldStop] says a call started. */
-    private fun copy(context: Context, src: File, dest: Uri, shouldStop: () -> Boolean): Boolean {
-        val out = context.contentResolver.openOutputStream(dest, "wt") ?: return false
-        out.use { o ->
-            src.inputStream().use { input ->
-                val buf = ByteArray(CHUNK)
-                val crashAt = if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(File(context.filesDir, ClockChangeLog.DIR), RepairDebugFaults.Fault.REPAIR_CRASH_MID_COPY)) src.length() / 2 else -1L
-                var copied = 0L
-                var n = input.read(buf)
-                while (n >= 0) { // ends at the source's end: bounded by its length
-                    if (shouldStop()) return false
-                    o.write(buf, 0, n)
-                    copied += n
-                    if (crashAt in 0..copied) { o.flush(); android.os.Process.killProcess(android.os.Process.myPid()) } // debug fault only
-                    n = input.read(buf)
-                }
-            }
-        }
-        return true
     }
 }

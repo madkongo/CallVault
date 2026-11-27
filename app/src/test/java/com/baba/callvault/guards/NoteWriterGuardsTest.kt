@@ -28,7 +28,7 @@ class NoteWriterGuardsTest {
     private val durableAllowed = setOf(
         "system/storage/WaitingPublisher.kt", "system/storage/WaitingRecordingsWorker.kt", "system/storage/CutOffRescueWorker.kt",
         "system/storage/WaitingRecovery.kt", "system/storage/StagingLeftoverSweep.kt",
-        "system/storage/repair/RepairState.kt", "system/storage/repair/CutOffRepairWorker.kt", "system/storage/repair/UnfinishedRecordings.kt", "system/storage/repair/OriginalRepairRunner.kt",
+        "system/storage/repair/RepairState.kt", "system/storage/repair/CutOffRepairWorker.kt", "system/storage/repair/UnfinishedRecordings.kt", "system/storage/repair/RepairFolder.kt", "system/storage/repair/OriginalRepairRunner.kt",
     )
 
     private val noteWriteCall = Regex("""(\bStagingNote\.writeAtomically|(?<![.\w])writeAtomically(?=\s*\((?:noteFile|file|StagingNote))|\bWaitingNote\.write|WaitingNoteStore\.update|WaitingNoteStore\.updateFields)\s*\(""")
