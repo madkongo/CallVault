@@ -50,11 +50,11 @@ class SummaryModelLoadInstrumentedTest {
         Log.i(TAG, "RAM $totalRamMb MB, model wants about $neededMb MB")
 
         val outcome = runCatching {
-            SummaryEngine.withModel(context, path!!.absolutePath) { session ->
+            com.baba.callvault.transcription.TestRuns.summary { SummaryEngine.withModel(context, path!!.absolutePath) { session ->
                 // Tokenising touches the vocabulary without generating, so it proves the context is
                 // real without spending minutes of emulator CPU on a summary nobody will read.
                 session.countTokens("hello")
-            }
+            } }
         }
 
         outcome.fold(
@@ -93,9 +93,9 @@ class SummaryModelLoadInstrumentedTest {
 
         val started = System.currentTimeMillis()
         val outcome = runCatching {
-            SummaryEngine.withModel(context, path!!.absolutePath) { session ->
+            com.baba.callvault.transcription.TestRuns.summary { SummaryEngine.withModel(context, path!!.absolutePath) { session ->
                 session.generate("Reply with one short word.", maxTokens = TINY_TOKEN_BUDGET)
-            }
+            } }
         }
         val elapsed = System.currentTimeMillis() - started
 

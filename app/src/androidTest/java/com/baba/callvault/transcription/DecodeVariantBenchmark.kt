@@ -145,13 +145,13 @@ class DecodeVariantBenchmark {
 
         toRun.forEach { (name, settings) ->
             val started = SystemClock.elapsedRealtime()
-            val segments = TranscriptionEngine.transcribe(
+            val segments = TestRuns.onDevice { TranscriptionEngine.transcribe(
                 context = context,
                 uri = Uri.fromFile(recording),
                 modelPath = model.absolutePath,
                 language = language,
                 settings = settings,
-            )
+            ) }
             val elapsedMs = SystemClock.elapsedRealtime() - started
 
             // Characters, not just segment count. A variant that halves the segments has either

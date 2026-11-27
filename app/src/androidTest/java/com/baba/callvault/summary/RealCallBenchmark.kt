@@ -122,12 +122,12 @@ class RealCallBenchmark {
 
             // Auto-detect, as the app's own default does, so the transcript is one a user would get.
             val transcribeStart = SystemClock.elapsedRealtime()
-            val spoken = TranscriptionEngine.transcribe(
+            val spoken = com.baba.callvault.transcription.TestRuns.onDevice { TranscriptionEngine.transcribe(
                 context = context,
                 uri = Uri.fromFile(recording),
                 modelPath = speechModel.absolutePath,
                 language = null
-            )
+            ) }
             lines.appendLine(
                 "transcribe: ${SystemClock.elapsedRealtime() - transcribeStart} ms for ${spoken.size} segments"
             )
@@ -149,7 +149,7 @@ class RealCallBenchmark {
         val chunks = SummaryChunking.chunk(segments)
         lines.appendLine("chunks:     ${chunks.size}")
 
-        val summary = SummaryEngine.withModel(context, summaryModel.absolutePath) { session ->
+        val summary = com.baba.callvault.transcription.TestRuns.summary { SummaryEngine.withModel(context, summaryModel.absolutePath) { session ->
             val runStart = SystemClock.elapsedRealtime()
             val partial = chunks.mapIndexed { index, chunk ->
                 val prompt = if (args.getString("json") != null) {
@@ -186,7 +186,7 @@ class RealCallBenchmark {
             Debug.getMemoryInfo(info)
             lines.appendLine("pss while loaded: ${info.totalPss / 1024} MB")
             merged
-        }
+        } }
 
         // The numbers go in a file anyone may read. The words go in a file only the phone's owner
         // should — this is a real conversation, not an invented one.
