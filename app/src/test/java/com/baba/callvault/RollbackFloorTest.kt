@@ -9,29 +9,86 @@
 package com.baba.callvault
 
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * BabApps #431 round 2, M7: transcripts.db has no downgrade (the destructive fallback is forbidden there). A build below schema 13
- * that opens a database a 2.5.2 build upgraded would crash on launch, so the floor is pinned and written down.
+ * No database may be downgraded under a user who ran 2.5.2 (BabApps #431 round 2, M7; G02-E2 round 2, M1, made MECHANICAL after the
+ * floor was missed twice). transcripts.db has no destructive fallback (an older build crashes on launch); recordings.db has one, and
+ * on a downgrade it drops the merge manifests for good.
+ *
+ * This test finds EVERY `@Database` class in main, reads its CURRENT schema version (the literal, or the constant it names), checks its
+ * exported schema file exists, finds its file name, and fails unless docs/dev-notes/release-version-codes.md has a
+ * "<file>.db vN has no downgrade" line with N at least that version. A future bump cannot pass without its floor.
  */
 class RollbackFloorTest {
 
-    private fun src(path: String) = File(path).readText()
+    private val mainRoot = File("src/main/java")
+    private val doc = File("../docs/dev-notes/release-version-codes.md")
+
+    data class Db(val className: String, val fqcn: String, val version: Int, val fileName: String)
+
+    /** Every @Database class in main, with its current version and database file name. */
+    private fun databases(): List<Db> = mainRoot.walk().filter { it.isFile && it.extension == "kt" }.mapNotNull { f ->
+        val text = f.readText()
+        val start = Regex("""@Database\s*\(""").find(text) ?: return@mapNotNull null
+        // The annotation's arguments, to its matching parenthesis (they may hold nested parentheses).
+        var depth = 0
+        var end = start.range.last
+        for (i in start.range.last until text.length) {
+            if (text[i] == '(') depth++ else if (text[i] == ')') { depth--; if (depth == 0) { end = i; break } }
+        }
+        val args = text.substring(start.range.last + 1, end)
+        // The class the annotation is on: the first class declared after it (other annotations may sit between).
+        val className = Regex("""\bclass\s+(\w+)""").find(text, end + 1)!!.groupValues[1]
+        val versionExpr = Regex("""version\s*=\s*([\w.]+)""").find(args)!!.groupValues[1]
+        val version = versionExpr.toIntOrNull()
+            ?: Regex("""const\s+val\s+${Regex.escape(versionExpr.substringAfterLast('.'))}\s*=\s*(\d+)""").find(text)!!.groupValues[1].toInt()
+        val pkg = Regex("""^package\s+([\w.]+)""", RegexOption.MULTILINE).find(text)!!.groupValues[1]
+        val fileName = Regex(""""(\w+\.db)"""").find(text)!!.groupValues[1]
+        Db(className, "$pkg.$className", version, fileName)
+    }.toList()
+
+    /** "<file>.db vN has no downgrade" lines of the doc's "Database floors" section: file -> N. */
+    private fun floors(): Map<String, Int> =
+        Regex("""(\w+\.db) v(\d+) has no downgrade; never ship a build below it""").findAll(doc.readText())
+            .associate { it.groupValues[1] to it.groupValues[2].toInt() }
 
     @Test
-    fun `the transcripts database schema is at least 14 and its exported schema exists`() {
-        val version = Regex("""version\s*=\s*(\d+)""").find(src("src/main/java/com/baba/callvault/data/transcripts/db/TranscriptDatabase.kt"))!!.groupValues[1].toInt()
-
-        assertTrue("TranscriptDatabase is at version $version; it must never go below 14 (no downgrade path)", version >= 14)
-        assertTrue(File("schemas/com.baba.callvault.data.transcripts.db.TranscriptDatabase/$version.json").isFile)
+    fun `every database is found - the scan cannot silently see none`() {
+        val names = databases().map { it.className }.toSet()
+        assertTrue("found $names", names.containsAll(setOf("TranscriptDatabase", "RecordingDatabase")))
     }
 
     @Test
-    fun `the release notes say there is no downgrade`() {
-        val doc = File("../docs/dev-notes/release-version-codes.md").readText()
+    fun `every database has an exported schema for its current version`() {
+        for (db in databases()) {
+            assertTrue("${db.fqcn} v${db.version} has no exported schema", File("schemas/${db.fqcn}/${db.version}.json").isFile)
+            val highest = File("schemas/${db.fqcn}").listFiles().orEmpty().mapNotNull { it.name.removeSuffix(".json").toIntOrNull() }.maxOrNull()
+            assertEquals("${db.fqcn}: the newest exported schema is not the current version", db.version, highest)
+        }
+    }
 
-        assertTrue(doc.contains("transcripts.db v14 has no downgrade; never ship a build below it to a user who ran 2.5.2"))
+    @Test
+    fun `every database has a documented no-downgrade floor at least its current version`() {
+        val floors = floors()
+        for (db in databases()) {
+            val floor = floors[db.fileName]
+            assertTrue("${db.fileName} (v${db.version}) has no 'no downgrade' line in ${doc.path}", floor != null)
+            assertTrue("${db.fileName} is at v${db.version} but its documented floor is v$floor", floor!! >= db.version)
+        }
+    }
+
+    @Test
+    fun `transcripts db never goes below 14`() {
+        val t = databases().single { it.className == "TranscriptDatabase" }
+        assertTrue("TranscriptDatabase is at version ${t.version}; it must never go below 14 (no downgrade path)", t.version >= 14)
+    }
+
+    @Test
+    fun `recordings db never goes below 7`() {
+        val r = databases().single { it.className == "RecordingDatabase" }
+        assertTrue("RecordingDatabase is at version ${r.version}; it must never go below 7 (no downgrade path)", r.version >= 7)
     }
 }

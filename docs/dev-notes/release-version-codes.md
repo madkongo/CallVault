@@ -30,3 +30,11 @@ Two files and one default hold the version code. Their meaning:
 - transcripts.db v14 has no downgrade; never ship a build below it to a user who ran 2.5.2. (BabApps #431. The database has no destructive
   fallback, so an older build that opens a newer file crashes on launch for everyone who ever transcribed a call. v11 added two ledger
   columns, v12 one more, v13 the per-folder check and reachability tables and the unstar revision; the floor moved up with each. `RollbackFloorTest` fails the build if the schema version is below 13 or this line is missing.)
+- recordings.db v7 has no downgrade; never ship a build below it to a user who ran 2.5.2. (G02-E2, BabApps #432. The catalog keeps
+  `fallbackToDestructiveMigration(dropAllTables = true)`, and Room applies it to a downgrade too: an older build that opens a v7 file
+  drops EVERY table. Lost for good: the merge manifests (no folder walk can rediscover where one call ended and the next began, so
+  merged calls can never be split again) and the pending user deletes. Rebuilt later: the catalog rows and sidecar cache (re-seeded
+  from the folders), the superseded marks (from the sidecars' `superseded_by`); the repair queue of 2.5.1 originals is lost until the
+  scan runs again. Test builds must keep their versionCode rising with the schema for the same reason.)
+- `RollbackFloorTest` reads the CURRENT version of every `@Database` class from its exported schema folder and fails unless this
+  section has a "<file>.db vN has no downgrade" line with N at least that version, so a future bump cannot pass without its floor.
