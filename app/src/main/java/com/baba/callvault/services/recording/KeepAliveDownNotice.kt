@@ -58,6 +58,9 @@ internal object KeepAliveDownNotice {
         BACKUP_NOT_ARMED("backup-not-armed"),
     }
 
+    /** Test hook: runs right after 4741 was handed to the system, where a concurrent 4733 post can land. */
+    @Volatile internal var afterPostForTest: (() -> Unit)? = null
+
     enum class Decision { POST, NOT_NEEDED_RUNNING, STOPPED, SETUP_NOT_DONE, CALL_NOTICE_UP }
 
     /**
@@ -128,6 +131,12 @@ internal object KeepAliveDownNotice {
         }.getOrElse { AppLogger.w(TAG, "Could not post the keep-alive-down notice: ${it.javaClass.simpleName}"); false }
         if (shown) {
             log(app, "keepalive-down notice: posted trigger=${trigger.key} exempt=$exemptText$unknowns")
+            afterPostForTest?.invoke()
+            // One message per cause (Kotlin LOW 1): 4733 can be posted between the check above and this post; look again.
+            if (refusedCallNoticeUp(app) == true) {
+                clear(app)
+                log(app, "keepalive-down notice: taken down again, 4733 appeared while posting and says it (trigger=${trigger.key})")
+            }
         } else {
             val reason = if (runCatching { PermissionChecks.hasNotificationPermission(app) }.getOrDefault(false)) "NotifyFailed" else "NotificationsOff"
             log(app, "keepalive-down notice: NOT shown ($reason) trigger=${trigger.key} exempt=$exemptText$unknowns")
