@@ -24,6 +24,8 @@ class SupersededConsumersTest {
     private val exempt = mapOf(
         "data/recordings/DeviceFolderRescan.kt" to "must know every catalogued file so it never re-adds the original; its offers go through ForgottenRecordings, which applies the predicate",
         "data/recordings/DriveCatalogRepair.kt" to "keeps copy URIs true to what exists; no per-name action on user data",
+        "data/recordings/DrivePresencePass.kt" to "keeps Drive copy URIs true to what exists (G16-B); a superseded original's Drive copy is checked like any other, its data parked, never cascaded",
+        "data/recordings/DurationBackfill.kt" to "reads a file's length only (G16-B); nothing is shown, moved or deleted",
         "data/recordings/UntrackedRecordings.kt" to "decides what is NOT catalogued: the original must count as catalogued",
         "services/recording/VoipRecordingCoordinator.kt" to "call-path not-ready check: the original counts as a recording of its call (no false miss); nothing new on the call path",
         "system/storage/UnstarGuard.kt" to "star safety: a superseded original holds no star after the move",

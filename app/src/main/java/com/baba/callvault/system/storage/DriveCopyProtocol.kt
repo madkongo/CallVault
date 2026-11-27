@@ -33,6 +33,12 @@ object DriveCopyProtocol {
     const val MSG_LIST = 1
     const val MSG_COPY = 2
 
+    /**
+     * G16 §3.1 (BabApps #446): does ONE Drive document still exist? Opened in the copier, never in the app (C11, M11). The answer is
+     * decided there from two readings at the open ([Presence]); the app only adds its own 15 s timeout per call.
+     */
+    const val MSG_PRESENCE = 3
+
     // Request keys
     const val K_FOLDER = "folder"
     const val K_SRC = "src"
@@ -43,6 +49,7 @@ object DriveCopyProtocol {
     const val K_EXISTING_SIZE = "existingSize"
     const val K_STAGING = "staging"
     const val K_LOOKUP = "lookup"
+    const val K_URI = "uri"
 
     // Reply keys
     const val K_OK = "ok"
@@ -55,6 +62,11 @@ object DriveCopyProtocol {
     const val K_BYTES = "bytes"
     const val K_TIMING_NAMES = "timingNames"
     const val K_TIMING_MS = "timingMs"
+
+    const val K_PRESENCE = "presence"
+
+    /** A failed MSG_LIST whose provider was still loading the folder: no listing at all, never an empty one (G01, G16 T3). */
+    const val K_LOADING = "loading"
 
     const val KIND_COPIED = 0
     const val KIND_ALREADY = 1
@@ -117,6 +129,33 @@ object DriveCopyProtocol {
     fun failureReply(reason: String) = Bundle().apply {
         putBoolean(K_OK, false)
         putString(K_ERROR, reason)
+    }
+
+    /** A failed listing; [loading] says the provider was still loading the folder (so nothing may be judged from it). */
+    fun listFailureReply(reason: String, loading: Boolean) = failureReply(reason).apply { putBoolean(K_LOADING, loading) }
+
+    /** Whether a failed list reply was the provider still loading the folder. */
+    fun isLoadingReply(reply: Bundle): Boolean = !reply.getBoolean(K_OK) && reply.getBoolean(K_LOADING)
+
+    /**
+     * What the copier's open of one Drive document said (G16 §3.1). Only [GONE] can ever let a reference go, and the copier gives it
+     * only for a FileNotFoundException read WITH a validated network; every other outcome, including that exception offline, is
+     * [UNKNOWN]. (A timeout is the app's own reading and never crosses the wire.)
+     */
+    enum class Presence(val wire: Int) { GONE(0), PRESENT(1), UNKNOWN(2) }
+
+    fun presenceRequest(uri: Uri) = Bundle().apply { putParcelable(K_URI, uri) }
+
+    fun presenceReply(answer: Presence) = Bundle().apply {
+        putBoolean(K_OK, true)
+        putInt(K_PRESENCE, answer.wire)
+    }
+
+    /** The answer a presence reply carries; a failed reply, or any value this build does not know, is [Presence.UNKNOWN]. */
+    fun readPresence(reply: Bundle): Presence {
+        if (!reply.getBoolean(K_OK)) return Presence.UNKNOWN
+        val wire = reply.getInt(K_PRESENCE, Presence.UNKNOWN.wire)
+        return Presence.entries.firstOrNull { it.wire == wire } ?: Presence.UNKNOWN
     }
 
     /** The reason sent instead of a reply the binder would not carry; says how big it was. */

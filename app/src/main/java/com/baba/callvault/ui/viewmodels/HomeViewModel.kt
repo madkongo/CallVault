@@ -24,7 +24,7 @@ import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.services.call.CallMonitorService
 import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.data.recordings.DeviceFolderRescan
-import com.baba.callvault.data.recordings.DriveCatalogRepair
+import com.baba.callvault.data.recordings.DrivePresenceWorker
 import com.baba.callvault.data.calls.CallHistory
 import com.baba.callvault.data.calls.PhoneCall
 import com.baba.callvault.data.calls.PhoneCallReader
@@ -623,7 +623,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     private val _isPullRefreshing = MutableStateFlow(false)
     /** N26: the proactive battery-exemption ask is written to the always-on log once per process. */
     @Volatile private var batteryAskLogged = false
-    private var driveCheckJob: kotlinx.coroutines.Deferred<*>? = null
 
     /** True while a pull-to-refresh is running, for the indicator at the top of the page. */
     val isPullRefreshing: StateFlow<Boolean> = _isPullRefreshing.asStateFlow()
@@ -1069,25 +1068,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      * Pull-to-refresh: everything [refresh] does, plus looking at the folders themselves.
      *
      * The list reads the catalog, so files added or deleted outside CallVault never showed (see
-     * [DeviceFolderRescan]); the Drive check that normally runs every few hours runs now. Bounded, because the
-     * Drive part goes over the network and the indicator must not spin for good on a slow connection.
+     * [DeviceFolderRescan]). The Drive presence pass that a list load enqueues every few hours is enqueued now, as its own worker
+     * (G16 §3.1): nothing here waits for it, and the catalog watch puts its result on screen.
      */
     fun pullToRefresh() {
         if (_isPullRefreshing.value) return
         _isPullRefreshing.value = true
         viewModelScope.launch {
             try {
-                // Its own job: its file calls block and a timeout cannot interrupt them. If it outlasts the wait it
-                // finishes in the background, and the catalog watch puts its result on screen.
-                // One at a time: a check still running from an earlier pull is waited on, not doubled.
-                val driveCheck = driveCheckJob?.takeIf { it.isActive }
-                    ?: async(Dispatchers.IO) { runCatching { DriveCatalogRepair.forgetDeleted(appContext) } }
-                        .also { driveCheckJob = it }
+                // The Drive presence pass, now, in its own worker (unique, KEEP: a pass already queued is not doubled).
+                withContext(Dispatchers.IO) { DrivePresenceWorker.enqueueNow(appContext) }
                 // The recording folder too, now even when its answer is bad (review C98): the list pass below may be
                 // coalesced into one already running, which would skip this look.
                 lookAtFolderIfStale("pull-to-refresh")
                 withContext(Dispatchers.IO) { DeviceFolderRescan.run(appContext) }
-                withTimeoutOrNull(PULL_DRIVE_CHECK_MAX_MS) { driveCheck.await() }
                 refresh()
                 listJob?.join()
             } finally {
@@ -1123,8 +1117,9 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             _uiState.update { it.copy(waitingCalls = waiting, waitingBytes = waitingBytes) }
             val health = withContext(Dispatchers.IO) { sweepSetupHealth(current.isReady) }
             _uiState.update { it.copy(setupHealth = health) }
-            // A recording deleted in Drive itself stays listed until something notices; this does, every few hours.
-            withContext(Dispatchers.IO) { DriveCatalogRepair.forgetDeletedIfDue(appContext) }
+            // A recording deleted in Drive itself stays listed until something notices: the presence pass does, as its own worker
+            // enqueued here every few hours, never run on this path (G16 §3.1).
+            withContext(Dispatchers.IO) { DrivePresenceWorker.enqueueIfDue(appContext) }
             val listed = withContext(Dispatchers.IO) { RecordingsRepository.listRecordings(appContext) }
             // Split once, here, from the name alone. The name is the only place the kind lives, so a
             // catalog re-seed cannot lose it and no row anywhere has to carry a flag that could be
@@ -1791,8 +1786,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         private const val STARTING_MAX_MS = 60_000L
         /** How often to re-check the recorder's connection while it warms up. */
         private const val STARTING_POLL_MS = 500L
-        /** The longest a pull-to-refresh waits on the Drive check before showing the list anyway. */
-        private const val PULL_DRIVE_CHECK_MAX_MS = 15_000L
 
         private const val TAG = "CV:HomeViewModel"
 

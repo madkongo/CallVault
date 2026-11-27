@@ -48,6 +48,7 @@ object DriveCopyHandler {
             when (what) {
                 DriveCopyProtocol.MSG_LIST -> list(context, data, where, start, ::log)
                 DriveCopyProtocol.MSG_COPY -> copy(context, data, where, start, ::log)
+                DriveCopyProtocol.MSG_PRESENCE -> presence(context, data, where, start, ::log)
                 else -> {
                     log("$where: unknown message $what -> refused")
                     DriveCopyProtocol.failureReply("unknown message $what")
@@ -73,7 +74,11 @@ object DriveCopyHandler {
         if (TEST_FORCE_LIST_FAILURE) return fail("TEST HOOK: forced list failure in the copier process")
         SafHelper.folderProblem(context, folder)?.let { return fail("folder not usable: $it") }
         val (listing, why) = SafHelper.listChildrenWithReason(context, folder)
-        if (listing == null) return fail("listing failed: ${why ?: "no reason given"}")
+        if (listing == null) {
+            val reason = "listing failed: ${why ?: "no reason given"}"
+            log("$where: LIST failed after ${SystemClock.elapsedRealtime() - start}ms: $reason")
+            return DriveCopyProtocol.listFailureReply(reason, loading = why?.startsWith(SafHelper.STILL_LOADING) == true)
+        }
         var answer: DriveCopyProtocol.Listing = listing
         if (TEST_PAD_LIST_TO > listing.names.size) {
             // Test hook: make the folder look big enough to overflow a binder reply.
@@ -98,6 +103,62 @@ object DriveCopyHandler {
             reply
         } catch (t: Throwable) {
             fail("the list file could not be written: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    /**
+     * G16 §3.1: does the one Drive document in the request still exist? Opened here, in the copier, never in the app (C11, M11). The
+     * journal line carries the answer and the exception class only: never the URI, which holds the recording's name.
+     */
+    private fun presence(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
+        @Suppress("DEPRECATION")
+        val uri = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_URI)
+        if (uri == null) {
+            log("$where: PRESENCE refused: the request carried no document")
+            return DriveCopyProtocol.failureReply("bad presence request")
+        }
+        val fault = com.baba.callvault.server.DebugFaults.current().text(com.baba.callvault.server.DebugFaults.Fault.G16_PRESENCE)
+        var thrown = "none"
+        val answer = when (fault) {
+            // Debug builds only (G16 §0): the answer for device runs; "timeout" holds the copier past the app's 15 s limit.
+            "gone" -> DriveCopyProtocol.Presence.GONE
+            "present" -> DriveCopyProtocol.Presence.PRESENT
+            "unknown" -> DriveCopyProtocol.Presence.UNKNOWN
+            "timeout" -> { Thread.sleep(DEBUG_TIMEOUT_HOLD_MS); DriveCopyProtocol.Presence.UNKNOWN }
+            else -> classifyOpen(
+                open = { context.contentResolver.openFileDescriptor(uri, "r") },
+                validated = { com.baba.callvault.system.storage.DocumentProbe.networkValidated(context) },
+                onThrown = { thrown = it },
+            )
+        }
+        log("$where: PRESENCE answered ${answer.name} (exception: $thrown${if (fault != null) ", debug fault $fault" else ""}) in ${SystemClock.elapsedRealtime() - start}ms")
+        return DriveCopyProtocol.presenceReply(answer)
+    }
+
+    /** How long the `g16_presence=timeout` debug fault holds the copier: past the app's per-URI limit. */
+    private const val DEBUG_TIMEOUT_HOLD_MS = 20_000L
+
+    /**
+     * The presence answer from one open (G16 §3.1 answers table), read where the open happens. Measured on the OP9 (2026-11-03): after
+     * a folder was deleted for good in Drive, the provider still answered queries with the deleted files' cached name and size, and
+     * only OPENING them failed, with FileNotFoundException ("StorageFileLoadException[io_error]"). Offline the same exception means
+     * nothing, so it is [DriveCopyProtocol.Presence.GONE] only when [validated] says the network is validated, read after the open
+     * failed. A descriptor is PRESENT (and closed at once); a null descriptor or any other exception is UNKNOWN. [onThrown] gets the
+     * exception's class name, for the journal.
+     */
+    fun classifyOpen(
+        open: () -> android.os.ParcelFileDescriptor?,
+        onThrown: (String) -> Unit = {},
+        validated: () -> Boolean,
+    ): DriveCopyProtocol.Presence {
+        return try {
+            open()?.use { DriveCopyProtocol.Presence.PRESENT } ?: DriveCopyProtocol.Presence.UNKNOWN
+        } catch (e: java.io.FileNotFoundException) {
+            onThrown(e.javaClass.simpleName)
+            if (runCatching(validated).getOrDefault(false)) DriveCopyProtocol.Presence.GONE else DriveCopyProtocol.Presence.UNKNOWN
+        } catch (e: Exception) {
+            onThrown(e.javaClass.simpleName)
+            DriveCopyProtocol.Presence.UNKNOWN
         }
     }
 

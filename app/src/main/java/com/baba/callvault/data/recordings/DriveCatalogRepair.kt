@@ -9,13 +9,8 @@
 package com.baba.callvault.data.recordings
 
 import android.content.Context
-import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.transcripts.TranscriptRekey
-import android.net.Uri
-import android.provider.DocumentsContract
-import com.baba.callvault.system.storage.SafHelper
-import java.io.FileNotFoundException
 import androidx.core.net.toUri
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -112,7 +107,7 @@ object DriveCatalogRepair {
      *
      * Found by name: re-point it. Not found: the row is forgotten only as far as is safe. Absence from the CURRENT
      * folder is no proof the file is gone (picking a different Drive folder makes every old reference absent), so a
-     * Drive-only row is kept as it is, transcript and all; [forgetDeleted] decides those with its own two proofs. A
+     * Drive-only row is kept as it is, transcript and all; [DrivePresencePass] decides those with its own two proofs. A
      * row that still has its device copy loses just the dead reference. An empty listing (failed or genuinely
      * empty) is no evidence at all, so nothing is dropped.
      */
@@ -153,83 +148,15 @@ object DriveCatalogRepair {
         return uri.substring(start + 3).substringBefore('/').takeIf { it.isNotEmpty() }
     }
 
-    // ---- Copies deleted in Drive itself ---------------------------------------------------------------
-
-    /** What asking Drive about one document said. Only [GONE] ever lets a reference be forgotten. */
-    enum class Presence { PRESENT, GONE, UNKNOWN }
-
-    /** How often [forgetDeletedIfDue] looks: it lists the Drive folder, which is not free. */
-    private const val CHECK_EVERY_MS = 6L * 60 * 60 * 1000
-    private const val STATE_FILE = "cv_drive_presence"
-    private const val KEY_CHECKED_AT = "checked_at"
+    // ---- Copies deleted in Drive itself: decided by [DrivePresencePass], in its own worker (G16 §3.1) --------------
 
     /**
-     * Forgets Drive copies that were deleted in Drive itself, at most every [CHECK_EVERY_MS].
-     *
-     * Before this nothing ever noticed: a recording deleted (or binned) in Drive stayed in the list for good,
-     * pointing at nothing (OP9, 2026-11-03, after the Drive test folder was binned). [reconcile] only fixes
-     * references minted under an old folder grant, and only on the retention sweep, which does not run at all
-     * when recordings are kept forever. Called when the list loads. Never throws; returns how many copies
-     * were forgotten.
-     */
-    suspend fun forgetDeletedIfDue(context: Context, now: Long = System.currentTimeMillis()): Int {
-        val state = context.getSharedPreferences(STATE_FILE, Context.MODE_PRIVATE)
-        if (now - state.getLong(KEY_CHECKED_AT, 0L) < CHECK_EVERY_MS) return 0
-        state.edit().putLong(KEY_CHECKED_AT, now).apply()
-        return forgetDeleted(context)
-    }
-
-    /** See [forgetDeletedIfDue]; runs the check now. */
-    suspend fun forgetDeleted(context: Context): Int = withContext(Dispatchers.IO) {
-        runCatching {
-            val folder = AppPreferences(context).getDriveFolderUri()
-            val rows = RecordingCatalog.all(context).mapNotNull { row -> row.driveUri?.let { row.displayName to it } }
-            if (rows.isEmpty()) return@withContext 0
-            val answer = if (SafHelper.isFolderValid(context, folder)) listedNames(context, folder) else Listed.Unavailable
-            if (answer == Listed.Loading) {
-                // A cloud provider's partial answer is no listing at all: every name missing from it would look deleted, and
-                // the blind open-checks that follow can download documents. Nothing is judged now; the next pass retries
-                // (N2-029, BabApps #431).
-                UsbDebuggingEvents.record(context, "drive: presence check postponed, the provider is still loading the folder; nothing was judged")
-                return@withContext 0
-            }
-            val listed = (answer as? Listed.Names)?.names
-            val blind = listed.isNullOrEmpty()
-            val unmetered = !blind || isUnmetered(context)
-            val gone = goneCopies(rows, listed, unmetered) { presence(context, it.toUri()) }
-            gone.forEach { forgetGoneCopy(context, it) }
-            if (blind) {
-                // Always on: this is the one time the check works without a folder listing, and a user may ask why.
-                com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(
-                    context,
-                    "drive: presence check without a folder listing (${listed?.size ?: "unavailable"}): " +
-                        (if (unmetered) "checked up to $MAX_BLIND_OPENS of ${rows.size} copies, ${gone.size} gone"
-                        else "skipped, the connection is metered or absent"),
-                )
-            }
-            AppLogger.i(
-                TAG,
-                "Drive presence check: ${rows.size} Drive copies, folder listing " +
-                    "${listed?.size ?: "unavailable"}, ${gone.size} deleted in Drive and forgotten",
-            )
-            gone.size
-        }.getOrElse {
-            AppLogger.w(TAG, "Drive presence check failed: ${it.message}")
-            0
-        }
-    }
-
-    /** The presence probe, replaceable by a test (the real one needs a validated network). */
-    @androidx.annotation.VisibleForTesting
-    internal var presence: (Context, Uri) -> Presence = ::presenceOf
-
-    /**
-     * Forgets one Drive copy proven gone. A copy that was the recording's LAST (a Drive-only row) first has its transcript,
+     * Forgets one Drive copy proven gone ([DrivePresencePass]). A copy that was the recording's LAST (a Drive-only row) first has its transcript,
      * notes, star and tags set aside under a key of their own, as the device rescan does ([ForgottenRecordings.park]); the
      * data is never cascaded away on a guess about Drive (N2-029, BabApps #431). If it cannot be set aside the row stays and
      * the next pass tries again.
      */
-    private suspend fun forgetGoneCopy(context: Context, uri: String) {
+    internal suspend fun forgetGoneCopy(context: Context, uri: String) {
         val row = RecordingDatabase.get(context).recordingDao().findByUri(uri)
         if (row != null && row.localUri == null) {
             val parked = ForgottenRecordings.park(context, row.copy(localSizeBytes = row.localSizeBytes ?: row.driveSizeBytes))
@@ -240,93 +167,4 @@ object DriveCatalogRepair {
         }
         RecordingCatalog.removeCopyByUri(context, uri.toUri(), reason = null)
     }
-
-    /**
-     * Which Drive copies are really gone. Two proofs are needed: the name is missing from the folder listing
-     * (when one could be read; an empty or failed listing proves nothing, so then every row is a candidate),
-     * AND asking Drive about that document says it does not exist. Offline, a refused grant or any doubt is
-     * [Presence.UNKNOWN] and keeps the copy: forgetting a recording that is still there is the worse mistake.
-     *
-     * @param rows   (display name, Drive URI) of every catalogued Drive copy.
-     * @param listed the names in the Drive folder, or null when the folder could not be listed.
-     */
-    internal fun goneCopies(
-        rows: List<Pair<String, String>>,
-        listed: Set<String>?,
-        blindAllowed: Boolean = true,
-        presence: (String) -> Presence,
-    ): List<String> {
-        if (!listed.isNullOrEmpty()) {
-            return rows.filter { it.first !in listed }.map { it.second }.filter { presence(it) == Presence.GONE }
-        }
-        // No usable listing (review R22): nothing says which copies are missing, so each would be opened, and opening a
-        // Drive document can download it. So: only where that is free (unmetered), at most MAX_BLIND_OPENS per run, and
-        // the first copy that is still there proves the listing wrong and ends the check. The rest wait for the next run.
-        if (!blindAllowed) return emptyList()
-        val gone = ArrayList<String>()
-        for ((_, uri) in rows.take(MAX_BLIND_OPENS)) {
-            when (presence(uri)) {
-                Presence.GONE -> gone += uri
-                Presence.PRESENT -> break
-                Presence.UNKNOWN -> Unit
-            }
-        }
-        return gone
-    }
-
-    /** The most copies one run opens when the folder listing gave no answer (review R22). */
-    internal const val MAX_BLIND_OPENS = 25
-
-    /** True on an unmetered connection; a metered or absent one is false, so a blind check waits. */
-    private fun isUnmetered(context: Context): Boolean = runCatching {
-        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
-        cm != null && cm.activeNetwork != null && !cm.isActiveNetworkMetered
-    }.getOrDefault(false)
-
-    /**
-     * Names in the Drive folder, or null when it could not be listed.
-     *
-     * Queried directly rather than through `DocumentFile.listFiles()`, which turns a failure into an empty list:
-     * here a failure is null and only a successful query can say "empty".
-     */
-    private fun listedNames(context: Context, folder: Uri): Listed = runCatching {
-        val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
-        context.contentResolver.query(
-            children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null,
-        )?.use { c ->
-            if (SafHelper.isLoading(c)) Listed.Loading
-            else Listed.Names(buildSet { while (c.moveToNext()) c.getString(0)?.takeUnless { com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it) }?.let { add(it) } })
-        } ?: Listed.Unavailable
-    }.getOrDefault(Listed.Unavailable)
-
-    /** What reading the Drive folder gave: its names, a provider still loading it (no listing), or nothing. */
-    private sealed interface Listed {
-        data class Names(val names: Set<String>) : Listed
-        data object Loading : Listed
-        data object Unavailable : Listed
-    }
-
-    /**
-     * Whether one Drive document still exists, by trying to open it.
-     *
-     * Querying its details is no proof: measured on the OP9 (2026-11-03), after a folder was deleted forever in
-     * Drive the provider still returned the deleted files' cached name and size. Opening them failed with
-     * FileNotFoundException ("StorageFileLoadException[io_error]"). An offline phone could fail the same way, so
-     * the failure counts as [Presence.GONE] only while the phone has a validated internet connection.
-     */
-    internal fun presenceOf(context: Context, uri: Uri): Presence = try {
-        context.contentResolver.openFileDescriptor(uri, "r")?.use { Presence.PRESENT } ?: Presence.UNKNOWN
-    } catch (e: FileNotFoundException) {
-        if (isOnline(context)) Presence.GONE else Presence.UNKNOWN
-    } catch (e: Exception) {
-        AppLogger.d(TAG, "Drive presence unknown for one copy: ${e.javaClass.simpleName}: ${e.message}")
-        Presence.UNKNOWN
-    }
-
-    /** True with a validated internet connection, so a failed open means the file, not the network. */
-    private fun isOnline(context: Context): Boolean = runCatching {
-        val cm = context.getSystemService(android.net.ConnectivityManager::class.java)
-        val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
-        caps?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
-    }.getOrDefault(false)
 }
