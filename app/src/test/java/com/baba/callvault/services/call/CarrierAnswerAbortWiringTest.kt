@@ -59,7 +59,7 @@ class CarrierAnswerAbortWiringTest {
     @Test
     fun `an off-hook carrier call during an app-call recording runs the detector's abort before handlePhoneState returns`() {
         var aborted = 0
-        VoipArmState.abortForCarrierCall = { aborted++ }
+        VoipArmState.abortForCarrierCall = { aborted++; true }
         setRecording(true)
         manager().handlePhoneState(TelephonyManager.EXTRA_STATE_OFFHOOK, "+15555550123")
         assertEquals(1, aborted)
@@ -68,7 +68,7 @@ class CarrierAnswerAbortWiringTest {
     @Test
     fun `no app-call recording - nothing is aborted`() {
         var aborted = 0
-        VoipArmState.abortForCarrierCall = { aborted++ }
+        VoipArmState.abortForCarrierCall = { aborted++; true }
         manager().handlePhoneState(TelephonyManager.EXTRA_STATE_OFFHOOK, "+15555550123")
         assertEquals(0, aborted)
     }

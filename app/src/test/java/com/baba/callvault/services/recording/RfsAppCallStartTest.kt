@@ -8,7 +8,6 @@
 
 package com.baba.callvault.services.recording
 
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
@@ -91,15 +90,15 @@ class RfsAppCallStartTest {
         RecordingForegroundService::class.java.getDeclaredField("currentState").apply { isAccessible = true }.get(service)
 
     @Test
-    fun `469 cold process - the START is handed off, never recorded here, and the miss is told`() {
+    fun `469 cold process - the START is handed off, never recorded here, and the miss is left to the call-end decision`() {
         val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
         start(service)
         assertFalse("never a phone-call capture of an app call", state(service) is RecordingServiceState.Starting)
         awaitLog("#469 hand-off not proven")
         assertTrue(log().contains("#469 start: looks like an app call; hand off"))
         assertTrue(log(), log().contains("#469 hand-off not proven: the app-call detector did not start; no phone-call capture of an app call"))
-        val nm = app.getSystemService(NotificationManager::class.java)
-        assertTrue("the user is told", shadowOf(nm).allNotifications.isNotEmpty())
+        // G06-B1 r2-4c: whether the user is told is decided when the call ends (AppCallMissWatch, tested there), not here.
+        assertTrue(log(), log().contains("whether the user is told is decided when the call ends"))
     }
 
     @Test
@@ -117,7 +116,9 @@ class RfsAppCallStartTest {
         VoipArmState.onArmed(1L)
         val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
         start(service)
-        assertTrue(log().contains("#469 start: looks like an app call; stand down"))
+        // G06-B1: the start line is written off the main thread.
+        awaitLog("#469 start: looks like an app call; stand down")
+        assertTrue(log(), log().contains("#469 start: looks like an app call; stand down"))
         assertFalse(state(service) is RecordingServiceState.Starting)
     }
 
