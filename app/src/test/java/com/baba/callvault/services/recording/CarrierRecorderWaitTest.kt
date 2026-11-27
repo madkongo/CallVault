@@ -148,7 +148,7 @@ class CarrierRecorderWaitTest {
         line = { t -> reads++; if (reads > 1 && t < 103_000L) Line.RINGING else Line.OFFHOOK }
         val o = wait().awaitRecorder() as Outcome.Recovered
         assertEquals("no second attempt was needed", 1, o.attempts)
-        assertTrue("started on the turn the ringing ended, waited ${o.waitedMs}", o.waitedMs in 3_000L..3_000L + CarrierRecorderWait.TURN_MS)
+        assertTrue("started within a gate re-read of the ringing's end, waited ${o.waitedMs}", o.waitedMs in 3_000L..3_000L + CarrierRecorderWait.GATE_REREAD_MS)
     }
 
     @Test
@@ -171,5 +171,16 @@ class CarrierRecorderWaitTest {
         line = { t -> if (t >= 105_000L) connected = true; Line.OFFHOOK }
         val o = wait().awaitRecorder() as Outcome.Recovered
         assertTrue("well before the +20 s retry", o.waitedMs < 6_000L)
+    }
+
+    @Test
+    fun `R2-L2 - a shut gate is re-read about once a second, not four times`() {
+        up = { true }
+        connected = true
+        var gateReads = 0
+        gate = { gateReads++; "an app call is being recorded" }
+        line = { t -> if (t >= 100_000L + 10_000L) Line.IDLE else Line.OFFHOOK }
+        wait().awaitRecorder()
+        assertTrue("$gateReads gate reads in about 11 s", gateReads <= 14)
     }
 }

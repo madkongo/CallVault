@@ -80,6 +80,7 @@ class CarrierRecorderWait(
         // General M2: an attempt found the recorder up but the gate shut (a waiting call ringing, Telecom not yet managed). From then
         // on the gate is re-read every turn while the recorder stays connected, so the late start goes ahead on the turn it opens.
         var gateWatch = false
+        var gateReadAt = Long.MIN_VALUE / 2
         log("carrier wait: entered (every path failed; the call is off-hook)")
         while (true) {
             val now = clock()
@@ -109,9 +110,13 @@ class CarrierRecorderWait(
                 if (!isConnected) {
                     gateWatch = false
                     log("carrier wait: the recorder went away while the late start was held; back to the retry schedule")
-                } else if (lateStartBlock() == null) {
-                    log("carrier wait: the late-start gate opened")
-                    return Outcome.Recovered(now - start, attempts, now - budget.startedAtMs)
+                } else if (now - gateReadAt >= GATE_REREAD_MS) {
+                    // R2-L2: once a second, not every turn: the gate reads Telecom, the audio mode and the settings.
+                    gateReadAt = now
+                    if (lateStartBlock() == null) {
+                        log("carrier wait: the late-start gate opened")
+                        return Outcome.Recovered(now - start, attempts, now - budget.startedAtMs)
+                    }
                 }
             }
             if (now >= nextAttemptAt || connectedNow || guarded(false) { nudged() }) {
@@ -122,8 +127,9 @@ class CarrierRecorderWait(
                 log("carrier wait: attempt $attempts: recorder ${if (up) "up" else "not up"}")
                 if (up) {
                     val block = lateStartBlock() ?: return Outcome.Recovered(after - start, attempts, after - budget.startedAtMs)
-                    log("carrier wait: recorder up but no late start yet: $block; the gate is re-read every turn")
+                    log("carrier wait: recorder up but no late start yet: $block; the gate is re-read every second")
                     gateWatch = true
+                    gateReadAt = after
                 }
             }
             sleep(TURN_MS)
@@ -154,6 +160,9 @@ class CarrierRecorderWait(
 
     companion object {
         const val TURN_MS = 250L
+
+        /** R2-L2: how often a shut gate is re-read while the recorder is up (R31-L1's "next turn" at a 1 s grain). */
+        const val GATE_REREAD_MS = 1_000L
         const val IDLE_DEBOUNCE_MS = 1_000L
         const val UNREAD_CAP_MS = 10L * 60L * 1_000L
 
