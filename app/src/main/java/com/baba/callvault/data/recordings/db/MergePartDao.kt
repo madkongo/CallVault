@@ -34,6 +34,10 @@ interface MergePartDao {
     @Query("SELECT mergedName FROM merge_parts WHERE partName = :partName LIMIT 1")
     suspend fun mergedNameContaining(partName: String): String?
 
+    /** Every call listed as a part of any merged recording (hidden or kept as an original). */
+    @Query("SELECT DISTINCT partName FROM merge_parts")
+    suspend fun allPartNames(): List<String>
+
     /** Every merged recording that currently has a manifest. */
     @Query("SELECT DISTINCT mergedName FROM merge_parts")
     suspend fun allMergedNames(): List<String>
