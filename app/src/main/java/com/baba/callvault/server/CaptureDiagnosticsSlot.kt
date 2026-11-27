@@ -120,13 +120,6 @@ internal class CaptureDiagnosticsSlot(
         recovery.reset()
     }
 
-    /** A start refused before it was accepted (G03 §5.1 TOO_LATE): the app reads [line] at the refusal. */
-    @Synchronized
-    fun startRefused(line: String) {
-        live = null
-        stored = line
-    }
-
     fun startFailed(error: Throwable) {
         live = null
         stored = CaptureRecoveryLog.append(VoipStartFailure.line(error), recovery.drain())

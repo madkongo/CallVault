@@ -16,7 +16,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.RecorderConnection
-import com.baba.callvault.server.VoipStartFailure
+import com.baba.callvault.server.StartRefusals
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.WaitingRecordings
@@ -43,15 +43,22 @@ class VoipReconnectWiringTest {
 
     private val app: Application get() = ApplicationProvider.getApplicationContext()
 
-    /** A recorder whose capture start answers [accept]; its diagnostics slot carries [diagnostics]. */
-    private class FakeRecorder(val accept: Boolean, val diagnostics: String) : IRecorderService.Default() {
+    /** A recorder whose capture start answers [accept]; [tooLate]: it refuses the attempt with LateStartCheck's reason. */
+    private class FakeRecorder(val accept: Boolean, val tooLate: Boolean) : IRecorderService.Default() {
+        private var attempt = 0L
+        override fun diagnosticDump(key: String?, arg: String?): String? = when (key) {
+            StartRefusals.ATTEMPT_KEY -> attempt.toString()
+            StartRefusals.REFUSAL_KEY -> if (tooLate && starts > 0) "$attempt:${StartRefusals.TOO_LATE}" else ""
+            else -> null
+        }
         var starts = 0
         override fun startVoipRecording(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?): Boolean {
             starts++
+            attempt++
             runCatching { outFd?.close() }
             return accept
         }
-        override fun captureDiagnostics(): String = diagnostics
+        override fun captureDiagnostics(): String = ""
         override fun isRecording(): Boolean = false
         override fun voipCallCandidates(excludedUids: IntArray?, readTelecom: Boolean): String =
             "v1;cap=10412:VC:false;play=10412;mode=10395;tel=not-read;filtered=0;ms=2"
@@ -80,7 +87,7 @@ class VoipReconnectWiringTest {
     private fun notices() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.size
 
     @Test fun `mid-call reconnect, end to end - the TOO_LATE refusal keeps no file, says so, and posts no second notice`() {
-        val rec = FakeRecorder(accept = false, diagnostics = VoipStartFailure.TOO_LATE_LINE)
+        val rec = FakeRecorder(accept = false, tooLate = true)
         val results = mutableListOf<VoipRecordingCoordinator.StartResult>()
         // The chain onDaemonReady -> recorderConnected -> the detector's restart, with the detector replaced by the same run it builds.
         VoipStartRecovery.onRecorderReady = { w ->
@@ -122,7 +129,7 @@ class VoipReconnectWiringTest {
     }
 
     @Test fun `an ordinary start refused as TOO_LATE asks for its one notice`() {
-        RecorderConnection.onBinderReceived(FakeRecorder(accept = false, diagnostics = VoipStartFailure.TOO_LATE_LINE))
+        RecorderConnection.onBinderReceived(FakeRecorder(accept = false, tooLate = true))
         val result = VoipRecordingCoordinator.startFromWorker(app, request(VoipStartEffects.TRIGGER_START))
         assertEquals(VoipRecordingCoordinator.StartResult.TOO_LATE, result)
         assertEquals(emptyList<String>(), audioFilesLeft())
@@ -133,7 +140,7 @@ class VoipReconnectWiringTest {
     }
 
     @Test fun `an old recorder's plain refusal stays generic and still keeps nothing`() {
-        RecorderConnection.onBinderReceived(FakeRecorder(accept = false, diagnostics = ""))
+        RecorderConnection.onBinderReceived(FakeRecorder(accept = false, tooLate = false))
         val result = VoipRecordingCoordinator.startFromWorker(app, request(VoipStartEffects.TRIGGER_RECONNECT))
         assertEquals(VoipRecordingCoordinator.StartResult.REFUSED, result)
         assertEquals(emptyList<String>(), audioFilesLeft())

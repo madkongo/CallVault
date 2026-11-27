@@ -25,6 +25,7 @@ import com.baba.callvault.services.recording.verdict.AppCallVerdict
 import com.baba.callvault.services.recording.verdict.EndMicRead
 import com.baba.callvault.services.recording.verdict.VerdictNotice
 import com.baba.callvault.server.CaptureLevels
+import com.baba.callvault.server.VoipStartFailure
 import com.baba.callvault.server.MicMuteWatch
 import com.baba.callvault.system.health.MicPrivacy
 import com.baba.callvault.services.recording.verdict.CallVerdict
@@ -45,7 +46,6 @@ import com.baba.callvault.server.IRecorderService
 import com.baba.callvault.server.MicYield
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.server.VoipCallFacts
-import com.baba.callvault.server.VoipStartFailure
 import com.baba.callvault.data.recordings.RecordingDirection
 import kotlinx.coroutines.isActive
 import com.baba.callvault.system.storage.SafHelper
@@ -408,6 +408,14 @@ object VoipRecordingCoordinator {
 
         // Ours from before the start is sent, so no orphan check can take it for a leftover (C2); and the file it
         // writes is remembered across a kill, so a later check knows this session's start exactly.
+        // Kotlin LOW: an abandoned retry (or a call that ended meanwhile) opens nothing; checked right before the binder start.
+        if (start != null && (callEnds != start.endsAtPost || !start.isLive())) {
+            CallEndLog.record(context, "app call start #${start.episode} (${start.trigger}): no longer live just before the capture opened; not starting")
+            discardStarted(context, saf, VoipOutcome.Reason.ENDED_BEFORE_START, null, "the app call that ended before its capture opened")
+            return StartResult.NOT_STARTED
+        }
+        // Which start attempt this is, so a refusal reason is read only for our own (Kotlin M1). Null from an older recorder.
+        val attempt = com.baba.callvault.server.StartRefusals.nextAttempt(readRecorderFact(service, com.baba.callvault.server.StartRefusals.ATTEMPT_KEY))
         DaemonSessionOwnership.claim(this)
         OrphanRecorderSession.noteSessionStarted(context, saf.stagingFile, isAppCall = true)
         val started = runCatching {
@@ -421,7 +429,7 @@ object VoipRecordingCoordinator {
             // G03 §5.1 (in A since r2, A1-1): the recorder's LateStartCheck refuses a start whose every call-voice track predates
             // its arm, which would capture the near side only. Its reason is in the diagnostics slot, read right here, bounded.
             // TIMEOUT MEANING: no reason known, so the generic refusal below. An older recorder never sends it.
-            if (VoipStartFailure.isTooLate(readRefusalReason(service))) {
+            if (com.baba.callvault.server.StartRefusals.isTooLateFor(readRecorderFact(service, com.baba.callvault.server.StartRefusals.REFUSAL_KEY), attempt)) {
                 CallEndLog.record(
                     context,
                     "app call start #${start?.episode ?: 0} (${start?.trigger ?: "start"}): refused, the call's audio began before the capture policy was armed; " +
@@ -907,9 +915,9 @@ object VoipRecordingCoordinator {
     /** Starts that post no notice of their own: a re-entry (§2.5, one message per call) and the one extra start (§5.1). */
     private val NO_NOTICE_TRIGGERS = setOf(VoipStartEffects.TRIGGER_RECONNECT, VoipStartEffects.TRIGGER_NEW_PLAYER)
 
-    /** The refusal reason the recorder put in the diagnostics slot; null when it did not answer in time. */
-    private fun readRefusalReason(service: IRecorderService): String? =
-        when (val r = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-refusal-reason", START_ID_READ_CAP_MS) { service.captureDiagnostics() ?: "" }) {
+    /** One of the recorder's small facts by key (the start attempt, its refusal reason), bounded; null when it did not answer. */
+    private fun readRecorderFact(service: IRecorderService, key: String): String? =
+        when (val r = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-fact", START_ID_READ_CAP_MS) { service.diagnosticDump(key, null) ?: "" }) {
             is com.baba.callvault.integrations.adb.BoundedResult.Done -> r.value
             else -> null
         }

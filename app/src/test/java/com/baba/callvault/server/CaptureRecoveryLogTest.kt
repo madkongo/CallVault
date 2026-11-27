@@ -314,10 +314,9 @@ class CaptureRecoveryLogTest {
         assertTrue(written < source.indexOf("discardLate?.let { reason ->"))
         assertTrue(written < source.indexOf("if (neverConnected) {"))
         // One read of the call's end answer. BabApps #432 added two more, each bounded and for its own purpose: the start learns
-        // its own finish id, and the finish gate polls the finish line; neither is the end answer read again. G03-A r2 (§5.1) adds a
-        // third, bounded, at a REFUSED start only: the refusal's reason (LateStartCheck's TOO_LATE line); also not the end answer.
+        // its own finish id, and the finish gate polls the finish line; neither is the end answer read again.
         val reads = Regex("""\.captureDiagnostics\(\)""").findAll(source).map { m -> source.substring(source.lastIndexOf('\n', m.range.first) + 1, m.range.first) }.toList()
         assertEquals(1, reads.count { !it.contains("BoundedCall.run(") })
-        assertEquals(3, reads.count { it.contains("BoundedCall.run(") })
+        assertEquals(2, reads.count { it.contains("BoundedCall.run(") })
     }
 }

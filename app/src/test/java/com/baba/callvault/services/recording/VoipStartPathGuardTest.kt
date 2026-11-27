@@ -91,7 +91,15 @@ class VoipStartPathGuardTest {
 
     @Test fun `a refused start reads the refusal reason and never keeps a file (A1-1)`() {
         val start = body(src("VoipRecordingCoordinator.kt"), "onCallStarted")
-        assertTrue(start.contains("VoipStartFailure.isTooLate("))
+        assertTrue(start.contains("StartRefusals.isTooLateFor("))
         assertTrue(start.contains("STARTED_TOO_LATE"))
+    }
+
+    @Test fun `the start re-checks its episode right before the capture opens, so an abandoned retry opens nothing (Kotlin LOW)`() {
+        val start = body(src("VoipRecordingCoordinator.kt"), "onCallStarted")
+        val open = start.indexOf("service.startVoipRecording(")
+        assertTrue(open > 0)
+        val lastCheck = start.lastIndexOf("start.isLive()", open)
+        assertTrue("an isLive check just before the binder start", lastCheck > start.indexOf("WaitingRecordings.chooseOutput"))
     }
 }
