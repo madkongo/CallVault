@@ -50,6 +50,7 @@ internal object KnownLogKeys {
         "call_log",
         "caller",
         "cap",
+        "cause",
         "channels",
         "charging",
         "check",
