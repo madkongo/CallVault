@@ -42,7 +42,8 @@ internal object TranscriptionWorkList {
     }
 
     private inline fun read(what: String, query: () -> List<WorkInfo>): List<WorkInfo>? {
-        if (unreadForTest) return null
+        // The debug hook `tx_wm_unread` (G10 §0, debug builds only) drives every UNREAD row on a device.
+        if (unreadForTest || com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.TX_WM_UNREAD)) return null
         return runCatching(query).onFailure {
             AppLogger.w(TAG, "WorkManager $what read failed: ${it.javaClass.simpleName}")
         }.getOrNull()

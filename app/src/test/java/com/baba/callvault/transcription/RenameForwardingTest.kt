@@ -71,8 +71,9 @@ class RenameForwardingTest {
 
     @Test
     fun `a cycle, too many hops or a corrupt entry is unusable, with a line`() {
+        // A commit never leaves a cycle (it drops the entry of the name renamed to), so only a damaged store holds one.
         RenameForwarding.commit(context, "a.ogg", "b.ogg")
-        RenameForwarding.commit(context, "b.ogg", "a.ogg")
+        context.getSharedPreferences(RenameForwarding.FILE, Context.MODE_PRIVATE).edit().putString("b.ogg", "a.ogg|1").commit()
         assertTrue(resolve("a.ogg") is Resolved.Unusable)
 
         (0..RenameForwarding.MAX_HOPS).forEach { RenameForwarding.commit(context, "h$it", "h${it + 1}") }
@@ -136,6 +137,42 @@ class RenameForwardingTest {
 
         assertEquals(WorkInfo.State.CANCELLED, QueueTestKit.tapInfos(context, "old.ogg").single().state)
         assertEquals(Interrupt.UserStop, running.interrupt)
+    }
+
+    @Test
+    fun `a reused old name is no longer forwarded, so a Stop never reaches the other recording`() = runBlocking {
+        QueueTestKit.startWorkManager(context)
+        RenameForwarding.commit(context, "A.ogg", "B.ogg")
+        // Another file is renamed to A afterwards: A is a recording of its own again, with its own tap.
+        RenameForwarding.commit(context, "X.ogg", "A.ogg")
+        TranscriptionScheduler.runNow(context, "A.ogg", requiresCharging = true, userRequested = true)
+        val newA = RunToken(RunKind.TAP, "A.ogg", RunEngine.CLOUD).also(EngineRuns::register)
+
+        TranscriptionScheduler.stopNow(context, "B.ogg")
+
+        assertEquals(null, newA.interrupt)
+        assertEquals(WorkInfo.State.ENQUEUED, QueueTestKit.tapInfos(context, "A.ogg").single().state)
+    }
+
+    @Test
+    fun `a tap on the new name replaces a tap still queued under the old name`() {
+        QueueTestKit.startWorkManager(context)
+        TranscriptionScheduler.runNow(context, "old.ogg", requiresCharging = true, userRequested = true)
+        RenameForwarding.commit(context, "old.ogg", "new.ogg")
+
+        TranscriptionScheduler.runNow(context, "new.ogg", requiresCharging = true, userRequested = true)
+
+        assertEquals("the recording would be transcribed twice", WorkInfo.State.CANCELLED, QueueTestKit.tapInfos(context, "old.ogg").single().state)
+        assertEquals(WorkInfo.State.ENQUEUED, QueueTestKit.tapInfos(context, "new.ogg").single().state)
+    }
+
+    @Test
+    fun `the debug hooks force the catalog and the work list unread`() = runBlocking {
+        com.baba.callvault.server.DebugFaults.readForTest = { "tx_catalog_unread,tx_wm_unread" }
+        RenameForwarding.catalogContains = RenameForwarding.defaultCatalogContains
+
+        assertEquals(Resolved.Unread, RenameForwarding.resolve(context, "any.ogg"))
+        assertEquals(null, TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN))
     }
 
     @Test

@@ -95,7 +95,10 @@ object TranscriptionScheduler {
         // Manual and per-call both mean "no sweep": per-call keeps up with new calls and deliberately
         // never touches the back catalogue.
         // A mode that no longer transcribes on call end drops the after-call runs still waiting (G10 §3.5, N2-116).
-        if (!mode.transcribesOnCallEnd) afterCallCancel = ProcessScope.scope.launch { cancelQueuedAfterCallRuns(context.applicationContext) }
+        // One at a time (r2 Kotlin L5): a cancel already running reads the list after this call anyway.
+        if (!mode.transcribesOnCallEnd && afterCallCancel?.isActive != true) {
+            afterCallCancel = ProcessScope.scope.launch { cancelQueuedAfterCallRuns(context.applicationContext) }
+        }
         if (!mode.needsPeriodicSweep) {
             workManager.cancelUniqueWork(WORK_NAME)
             // Forgotten, so switching back on re-enqueues instead of KEEP-ing a request that no longer exists.
@@ -180,6 +183,7 @@ object TranscriptionScheduler {
         requestSeq: Long? = null,
     ) {
         supersedeParked(context, displayName)
+        supersedeOldNames(context, displayName)
         val request = oneTimeRequest(
             context, displayName, requiresCharging, language, userRequested, service,
             kind = if (displayName == null) TranscriptionTags.Kind.SWEEP else TranscriptionTags.Kind.TAP,
@@ -400,6 +404,17 @@ object TranscriptionScheduler {
     private fun journal(context: Context, line: String) {
         AppLogger.i(TAG, line)
         com.baba.callvault.system.storage.DriveCopyJournal.record(context, "transcription: $line")
+    }
+
+    /**
+     * A new tap for [displayName] replaces taps still queued under its OLD names (a rename since, §3.2): both resolve to this
+     * recording, so leaving them would transcribe it twice (r2 Kotlin L6). The newest request is the user's latest choice.
+     */
+    private fun supersedeOldNames(context: Context, displayName: String?) {
+        if (displayName == null) return
+        val old = runCatching { RenameForwarding.withNamesForwardingTo(context, listOf(displayName)) - displayName }.getOrDefault(emptySet())
+        old.forEach { WorkManager.getInstance(context).cancelUniqueWork(TranscriptionControl.TAP_WORK_PREFIX + it) }
+        if (old.isNotEmpty()) journal(context, "a tap queued under an older name of the same recording was replaced by a new request")
     }
 
     /** A new request for [displayName] replaces its parked run: the same call must not be transcribed twice. */

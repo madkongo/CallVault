@@ -48,15 +48,22 @@ internal object RenameForwarding {
         data object Unread : Resolved
     }
 
-    /** Test seam for "is this name in the catalog"; null = unreadable. */
-    internal var catalogContains: suspend (Context, String) -> Boolean? = { c, n -> RecordingCatalog.contains(c, n) }
+    /** Test seam for "is this name in the catalog"; null = unreadable. The debug hook `tx_catalog_unread` forces null. */
+    internal val defaultCatalogContains: suspend (Context, String) -> Boolean? = { c, n ->
+        if (com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.TX_CATALOG_UNREAD)) null
+        else RecordingCatalog.contains(c, n)
+    }
+
+    internal var catalogContains: suspend (Context, String) -> Boolean? = defaultCatalogContains
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     /** Records that [from] is now [to]. Committed: a forwarding a process death forgets strands the queued work. */
     fun commit(context: Context, from: String, to: String, nowMs: Long = System.currentTimeMillis()): Boolean {
         if (from == to) return true
-        return prefs(context).edit().putString(from, "$to$SEPARATOR$nowMs").commit()
+        // [to] is a recording's name again: a stale entry under it would send that recording's Stop or Delete to whatever it
+        // used to forward to, or another recording's to it (r2 L1). A catalog name is never forwarded.
+        return prefs(context).edit().remove(to).putString(from, "$to$SEPARATOR$nowMs").commit()
     }
 
     /** The name [from] was renamed to, or null when there is no entry or it is unreadable. */
