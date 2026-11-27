@@ -249,6 +249,29 @@ class RecordingForegroundService : Service() {
     private var stopRequested: Boolean = false
 
     /**
+     * W3-G06 §2.2 (N2-017): the STOP count that a later START cannot reset, and the serial of the accepted START. A start's cancel
+     * ([CallStartBudget.ended]) and the scoping of its shared clean-up (R3-M1) read these, never [stopRequested] alone.
+     */
+    private val serials = com.baba.callvault.server.CallStartSerials {
+        AppPreferences(this).getRecordingState() == com.baba.callvault.data.RecordingState.STOPPED
+    }
+
+    /** The budget of the live start; a mid-call route switch ([startReplacement]) reuses it (same call, same serial, R3-L2). */
+    @Volatile private var currentBudget: com.baba.callvault.server.CallStartBudget? = null
+
+    /**
+     * R3-M1: runs a SHARED write (the notice, the service state, stopping the service) only while [serial] is still the live
+     * start; an earlier start unwinding after a STOP and a newer START never touches the newer one. Says so when it skips.
+     */
+    private inline fun ifStillCurrent(serial: Long, what: String, block: () -> Unit) {
+        if (serials.isCurrent(serial)) {
+            block()
+        } else {
+            CallEndLog.record(applicationContext, "call start #$serial is no longer the live start; its $what is skipped (R3-M1)")
+        }
+    }
+
+    /**
      * Position in the saved audio, for marks placed from the notification. Excludes paused time —
      * see [RecordingClock].
      */
@@ -407,15 +430,15 @@ class RecordingForegroundService : Service() {
      */
     private fun handOffAppCall() {
         handOffInFlight = true
-        // This START is the live command now: a STOP left over from the previous call must not read as this call's end.
-        stopRequested = false
+        // Only a STOP after this START ends the wait (a STOP left over from the previous call does not).
+        val stopsAtStart = serials.stopCount
         serviceScope.launch(Dispatchers.IO) {
             try {
                 val outcome = AppCallHandOff(
                     startKeepAlive = ::startKeepAliveForHandOff,
                     voipRecording = { VoipRecordingCoordinator.isRecording },
                     arm = VoipArmState::snapshot,
-                    stopped = { stopRequested },
+                    stopped = { serials.stopCount != stopsAtStart },
                     clock = android.os.SystemClock::elapsedRealtime,
                     sleep = { Thread.sleep(it) },
                 ).run()
@@ -632,6 +655,8 @@ class RecordingForegroundService : Service() {
                 }
 
                 stopRequested = false
+                val budget = serials.onAcceptedStart(android.os.SystemClock.elapsedRealtime())
+                currentBudget = budget
                 currentState = RecordingServiceState.Starting(currentMeta)
 
                 // IO dispatcher: AdbShell.ensureConnected + ScrcpyLauncher do real network I/O over the
@@ -643,7 +668,7 @@ class RecordingForegroundService : Service() {
                         // at record time — so we must NOT ensureConnected here, which would re-enable WD).
                         // AudioRecordingEngine ensures the daemon (transiently enabling WD only to relaunch it)
                         // and itself falls back to a direct ADB connection if the daemon is truly unavailable.
-                        startNewRecordingSession(currentMeta)
+                        startNewRecordingSession(currentMeta, budget)
                     } catch (e: Exception) {
                         // Don't catch coroutine cancellations, they are used for cleanup. This creates a false error notification when everything's fine.
                         if (e is CancellationException) throw e
@@ -662,13 +687,14 @@ class RecordingForegroundService : Service() {
                         // ADB, storage, …). Prefixing "ADB connection failed" mislabels e.g. a SAF storage
                         // error as an ADB problem (real field report: "Unsupported mode: rw"). Just surface
                         // the technical detail; specific causes are reported via PipelineInitializationException.
-                        notificationHelper.showErrorNotification(getString(R.string.recording_error_start_failed) + "\n" + e.localizedMessage)
-                        stopRecordingSessionAndService()
+                        ifStillCurrent(budget.serial, "error notice and service stop") {
+                            notificationHelper.showErrorNotification(getString(R.string.recording_error_start_failed) + "\n" + e.localizedMessage)
+                            stopRecordingSessionAndService()
+                        }
                     } finally {
-                        if (currentState is RecordingServiceState.Starting) {
-                            if (!hasSession) {
-                                currentState = RecordingServiceState.Standby(currentMeta)
-                            }
+                        // Shared state: only the live start may hand it back to Standby (R3-M1).
+                        if (serials.isCurrent(budget.serial) && currentState is RecordingServiceState.Starting && !hasSession) {
+                            currentState = RecordingServiceState.Standby(currentMeta)
                         }
                     }
                 }
@@ -729,6 +755,7 @@ class RecordingForegroundService : Service() {
                 // Mark stop FIRST so an in-flight start (blocked in the daemon cold-start) aborts instead
                 // of turning the mic on after the call has ended.
                 stopRequested = true
+                serials.onStop()
                 stopRecordingSessionAndService()
             }
             ACTION_NOTIFICATION_DISMISSED -> {
@@ -790,6 +817,7 @@ class RecordingForegroundService : Service() {
         // This is the guaranteed last callback before the service process is cleaned up.
         AppLogger.v(TAG, "RecordingForegroundService is destroying... Ensuring cleanup...")
         stopRequested = true
+        serials.onStop()
         serviceScope.cancel()
         stopRecordingSessionAndService()
         SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
@@ -802,7 +830,7 @@ class RecordingForegroundService : Service() {
      * Creates a new [AudioRecordingEngine], starts the I/O pipeline, updates the visible notification,
      * and handles fatal [PipelineInitializationException].
      */
-    private fun startNewRecordingSession(metadata: RecordingMetadata) {
+    private fun startNewRecordingSession(metadata: RecordingMetadata, budget: com.baba.callvault.server.CallStartBudget) {
         if (hasSession) {
             AppLogger.w(TAG, "startNewRecordingSession() called while already active – ignoring")
             return
@@ -838,7 +866,17 @@ class RecordingForegroundService : Service() {
                 routeDecision("start", engineCanSwitch = true, msSinceCaptureStart = 0).route
             }.onFailure { AppLogger.w(WifiCallRoute.TAG, "route check at start failed: ${it.message}") }
                 .getOrDefault(WifiCallRoute.Route.CALL_SOURCE)
-            val started = activeSession.startPipeline(this, metadata, { stopRequested }, wanted)
+            // The budget, not the resettable flag: a STOP after this start began ends it even if a later START cleared
+            // stopRequested (N2-017). It reads no call state.
+            val started = activeSession.startPipeline(this, metadata, budget::ended, wanted)
+            if (!serials.isCurrent(budget.serial)) {
+                // R3-M1: the pipeline started after a STOP and a newer START: this capture is the old call's, begun after
+                // it ended. Its own resources go; nothing shared (the state, the notice, the service) is touched.
+                CallEndLog.record(applicationContext, "call start #${budget.serial}: the capture began after a newer start was accepted; discarding it (R3-M1)")
+                activeSession.cancel(this)
+                activeSession.abandonClaim()
+                return
+            }
             if (started == WifiCallRoute.Route.APP_CALL_MIX) {
                 switchedToMix = true
                 isAppMixSession = true
@@ -872,7 +910,7 @@ class RecordingForegroundService : Service() {
             // Belt-and-suspenders: if a STOP landed in the tiny window after the daemon accepted the
             // recording but before we reached here, tear it down immediately so capture (and the mic)
             // does not linger past the call.
-            if (stopRequested) {
+            if (stopRequested || budget.ended()) {
                 AppLogger.w(TAG, "Stop requested during startup; tearing down the just-started session")
                 stopRecordingSessionAndService()
             }
@@ -883,12 +921,14 @@ class RecordingForegroundService : Service() {
                 AppLogger.i(TAG, "Not starting a second recording: ${e.message}")
             } else {
                 AppLogger.e(TAG, e.message ?: "", e.cause ?: e)
-                notificationHelper.showErrorNotification(e.userFriendlyMessage)
+                ifStillCurrent(budget.serial, "error notice") { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
             }
-            // Ensure partial resources are cleaned up
+            // Ensure partial resources are cleaned up: this start's own engine, always (R3-M1).
             activeSession.cancel(this)
-            currentState = RecordingServiceState.Standby(metadata)
-            stopRecordingSessionAndService()
+            ifStillCurrent(budget.serial, "Standby state and service stop") {
+                currentState = RecordingServiceState.Standby(metadata)
+                stopRecordingSessionAndService()
+            }
         } catch (e: Throwable) {
             // Anything else (a cancelled start, a bug) drops this engine without its release: its recorder claim must
             // not outlive it, or the recorder reads as ours for good and a real orphan is never stopped (C2 item 8).
@@ -1172,8 +1212,10 @@ class RecordingForegroundService : Service() {
         route: WifiCallRoute.Route,
     ): AudioRecordingEngine? {
         val engine = newEngine()
+        // The same call: the live start's budget (its serial and STOP baseline, R3-L2), plus the switch's own abort flag. Never waits.
+        val budget = currentBudget
         return try {
-            engine.startPipeline(this, metadata, { stopRequested }, route, startedAt)
+            engine.startPipeline(this, metadata, { stopRequested || budget?.ended() == true }, route, startedAt)
             engine
         } catch (e: Throwable) {
             when (e) {
