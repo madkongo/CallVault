@@ -182,6 +182,10 @@ class RecordingForegroundService : Service() {
          */
         @Volatile
         var lastCallCommandHandledAtMs: Long = 0L
+
+        /** One wait turn of the #469 hand-off (on its IO thread). Replaced in tests only, to drive a fake clock. */
+        @Volatile
+        internal var handOffSleep: (Long) -> Unit = { Thread.sleep(it) }
             internal set
     }
 
@@ -432,6 +436,9 @@ class RecordingForegroundService : Service() {
         handOffInFlight = true
         // Only a STOP after this START ends the wait (a STOP left over from the previous call does not).
         val stopsAtStart = serials.stopCount
+        val startedAtMs = android.os.SystemClock.elapsedRealtime()
+        // M1: whether the user is told is decided at the call's end, never at the end of this wait.
+        val watchToken = AppCallMissWatch.onHandOffStarted(applicationContext, startedAtMs)
         serviceScope.launch(Dispatchers.IO) {
             try {
                 val outcome = AppCallHandOff(
@@ -440,9 +447,10 @@ class RecordingForegroundService : Service() {
                     arm = VoipArmState::snapshot,
                     stopped = { serials.stopCount != stopsAtStart },
                     clock = android.os.SystemClock::elapsedRealtime,
-                    sleep = { Thread.sleep(it) },
+                    sleep = handOffSleep,
                 ).run()
                 reportHandOff(outcome)
+                AppCallMissWatch.onHandOffEnded(watchToken, outcome)
             } finally {
                 handOffInFlight = false
                 withContext(Dispatchers.Main + NonCancellable) { stopRecordingSessionAndService() }
@@ -460,22 +468,10 @@ class RecordingForegroundService : Service() {
         val line = when (outcome) {
             is AppCallHandOff.Outcome.Proven -> "#469 handed to VoIP recorder (${outcome.how} after ${outcome.afterMs} ms); phone-call service stands down"
             is AppCallHandOff.Outcome.Stopped -> "#469 hand-off: the call ended after ${outcome.afterMs} ms, before the app-call recorder took it"
-            is AppCallHandOff.Outcome.NotProven -> "#469 hand-off not proven: ${outcome.reason}; no phone-call capture of an app call (both sides or nothing)"
+            is AppCallHandOff.Outcome.NotProven -> "#469 hand-off not proven: ${outcome.reason}; no phone-call capture of an app call (both sides or nothing); " +
+                "whether the user is told is decided when the call ends"
         }
         CallEndLog.record(applicationContext, line)
-        if (outcome !is AppCallHandOff.Outcome.NotProven) return
-        val prefs = AppPreferences(applicationContext)
-        val tell = AppCallHandOff.shouldHaveBeenRecorded(
-            recordingAllowed = prefs.getRecordingState().isRecordingAllowed,
-            voipEnabled = prefs.isVoipRecordingEnabled(),
-            autoStart = prefs.isVoipAutoStartEnabled(),
-        )
-        if (!tell) {
-            CallEndLog.record(applicationContext, "#469 not told: the user's settings do not record this app call")
-            return
-        }
-        runCatching { notificationHelper.showErrorNotification(getString(R.string.voip_missed_handoff_not_taken)) }
-            .onFailure { CallEndLog.record(applicationContext, "#469 could not post the missed-app-call notice: ${CallEndLog.describe(it)}") }
     }
 
     /**

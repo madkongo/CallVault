@@ -53,30 +53,77 @@ object VoipArmState {
 
     fun snapshot(): Snapshot = current
 
+    /**
+     * What the app-call path did, each stamped with elapsedRealtime and kept across calls (never cleared at a call's end), so the
+     * #469 hand-off can tell at the call's END whether the app-call recorder took the call at any time, including after its 3 s
+     * wait ([AppCallMissWatch]). Null means never. Each stamp is its own field: a later write of "now" wins, so a stamp written from
+     * two threads can never go back in time in a way that matters ("at or after the hand-off began" is all a reader asks).
+     *
+     * @param armedAtMs the detector took an app call (its rules say record, or ask).
+     * @param excludedAtMs the user's own rule kept an app call from being recorded: the master switch, app calls off, a switched-off
+     *   app (skip confirmed), an ignored caller.
+     * @param recordingAtMs the app-call recorder's capture opened.
+     * @param receiverToldAtMs the app-call path told the user about the call itself, or took over telling them at its end: its own
+     *   missed-call notice (whether posted or deliberately kept quiet by its policy), a start that found no recorder (reported at its
+     *   end), or the "Ask me" prompt.
+     */
+    data class Marks(val armedAtMs: Long?, val excludedAtMs: Long?, val recordingAtMs: Long?, val receiverToldAtMs: Long?)
+
+    @Volatile private var armedAtMs: Long? = null
+    @Volatile private var excludedAtMs: Long? = null
+    @Volatile private var recordingAtMs: Long? = null
+    @Volatile private var receiverToldAtMs: Long? = null
+
+    fun marks(): Marks = Marks(armedAtMs, excludedAtMs, recordingAtMs, receiverToldAtMs)
+
+    /** A switched-off app (skip confirmed) or an ignored caller: the user's per-app rule decided (#469 end-of-call notice). */
+    internal fun onExcludedByAppRule(atMs: Long) {
+        excludedAtMs = atMs
+    }
+
+    /** The app-call capture opened. */
+    internal fun onRecording(atMs: Long) {
+        recordingAtMs = atMs
+    }
+
+    /** The app-call path told the user itself, or will at the call's end (see [Marks.receiverToldAtMs]). */
+    internal fun onReceiverTold(atMs: Long) {
+        receiverToldAtMs = atMs
+    }
+
     internal fun onRegistered() {
         current = current.copy(registered = true)
     }
 
     internal fun onUnregistered() {
         current = IDLE
+        AppCallMissWatch.onReceiverLetGo()
     }
 
     internal fun onArmed(callDetectedAtMs: Long) {
         current = Snapshot(registered = true, phase = Phase.ARMED, callDetectedAtMs = callDetectedAtMs)
+        armedAtMs = callDetectedAtMs
     }
 
     internal fun onExcludedByRule(callDetectedAtMs: Long) {
         current = Snapshot(registered = true, phase = Phase.EXCLUDED_BY_RULE, callDetectedAtMs = callDetectedAtMs)
+        excludedAtMs = callDetectedAtMs
     }
 
+    /** The detector let go of its call (its debounced end, a carrier abort, or its stop). A #469 decision waiting for it runs now. */
     internal fun onCallOver() {
         val now = current
         current = Snapshot(registered = now.registered, phase = Phase.IDLE, callDetectedAtMs = 0L)
+        AppCallMissWatch.onReceiverLetGo()
     }
 
     /** Test hook: back to a cold process. */
     internal fun resetForTest() {
         current = IDLE
         abortForCarrierCall = null
+        armedAtMs = null
+        excludedAtMs = null
+        recordingAtMs = null
+        receiverToldAtMs = null
     }
 }

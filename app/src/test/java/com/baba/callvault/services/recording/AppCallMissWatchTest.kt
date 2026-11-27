@@ -1,0 +1,192 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.recording
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.RecordingState
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.services.recording.AppCallMissWatch.Verdict
+import com.baba.callvault.services.recording.VoipArmState.Marks
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * BabApps #469, review M1: the "app call not recorded" notice is decided at the call's END, from what the app-call path did at any
+ * time during the call, never at the end of the hand-off's 3 s wait. The four branches of the brief, plus the guards around them.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class AppCallMissWatchTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private var told = 0
+    private val none = Marks(null, null, null, null)
+    private val idleArm = VoipArmState.Snapshot(registered = false, phase = VoipArmState.Phase.IDLE, callDetectedAtMs = 0)
+
+    @Before
+    fun setUp() {
+        VoipArmState.resetForTest()
+        AppCallMissWatch.resetForTest()
+        AppCallMissWatch.tell = { told++ }
+        AppPreferences(context).setRecordingState(RecordingState.ACTIVE)
+        AppPreferences(context).setVoipRecordingEnabled(true)
+        AppPreferences(context).setVoipAutoStartEnabled(true)
+    }
+
+    @After
+    fun tearDown() {
+        VoipArmState.resetForTest()
+        AppCallMissWatch.resetForTest()
+    }
+
+    private fun log(): String = UsbDebuggingEvents.readForReport(context).orEmpty()
+
+    /** A hand-off at 1 000 that was not proven within its wait, then the call's IDLE at [endMs]. */
+    private fun handOffNotProvenThenIdle(endMs: Long = 60_000L, arm: VoipArmState.Snapshot = idleArm) {
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector did not start"))
+        AppCallMissWatch.onPhoneIdle(context, endMs, arm)
+    }
+
+    // The decision, from the stamps.
+
+    @Test
+    fun `decide - a capture opened after the wait is a late take-over, no notice`() {
+        val d = AppCallMissWatch.decide(1_000, 60_000, none.copy(armedAtMs = 4_500, recordingAtMs = 5_200), settingsRecord = true)
+        assertEquals(Verdict.TAKEN_LATE, d.verdict)
+        assertEquals(4_200L, d.afterMs)
+    }
+
+    @Test
+    fun `decide - a per-app rule that excluded the call is logged only`() {
+        assertEquals(Verdict.EXCLUDED_BY_RULE, AppCallMissWatch.decide(1_000, 60_000, none.copy(armedAtMs = 4_500, excludedAtMs = 5_000), true).verdict)
+    }
+
+    @Test
+    fun `decide - the app-call path reported the call itself, no second notice`() {
+        assertEquals(Verdict.RECEIVER_TOLD, AppCallMissWatch.decide(1_000, 60_000, none.copy(armedAtMs = 4_500, receiverToldAtMs = 4_600), true).verdict)
+    }
+
+    @Test
+    fun `decide - armed late but never recording, nothing excluded and nobody told - the notice`() {
+        assertEquals(Verdict.TELL, AppCallMissWatch.decide(1_000, 60_000, none.copy(armedAtMs = 4_500), true).verdict)
+        assertEquals(Verdict.TELL, AppCallMissWatch.decide(1_000, 60_000, none, true).verdict)
+    }
+
+    @Test
+    fun `decide - stamps from before this hand-off never decide it`() {
+        val earlier = Marks(armedAtMs = 900, excludedAtMs = 900, recordingAtMs = 900, receiverToldAtMs = 900)
+        assertEquals(Verdict.TELL, AppCallMissWatch.decide(1_000, 60_000, earlier, true).verdict)
+    }
+
+    @Test
+    fun `decide - settings that do not record app calls get no notice`() {
+        assertEquals(Verdict.SETTINGS_DO_NOT_RECORD, AppCallMissWatch.decide(1_000, 60_000, none, settingsRecord = false).verdict)
+    }
+
+    @Test
+    fun `decide - a call that ended within the hand-off's wait is too short to judge`() {
+        assertEquals(Verdict.TOO_SHORT, AppCallMissWatch.decide(1_000, 1_000 + AppCallMissWatch.TOO_SHORT_MS - 1, none, true).verdict)
+    }
+
+    // The four branches at the call's end, through the marker and the real stamps.
+
+    @Test
+    fun `branch 1 - the recorder took the call after the wait - the late take-over line, no notice`() {
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector did not start"))
+        VoipArmState.onArmed(4_500L)
+        VoipArmState.onRecording(5_000L)
+        VoipArmState.onCallOver()
+        AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
+        assertEquals(0, told)
+        assertTrue(log().contains("#469 app-call recorder took the call after 4000 ms"))
+    }
+
+    @Test
+    fun `branch 2 - excluded by the user's rule - logged only`() {
+        VoipArmState.onExcludedByAppRule(4_000L)
+        handOffNotProvenThenIdle()
+        assertEquals(0, told)
+        assertTrue(log().contains("#469 call end: the user's own rule kept this app call from being recorded"))
+    }
+
+    @Test
+    fun `branch 3 - the recorder refused with its own notice - no second notice`() {
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector did not start"))
+        VoipArmState.onReceiverTold(4_000L)
+        AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
+        assertEquals(0, told)
+        assertTrue(log().contains("#469 call end: the app-call path reported this call itself"))
+    }
+
+    @Test
+    fun `branch 4 - never taken, settings record, nobody told - the notice, once`() {
+        handOffNotProvenThenIdle()
+        assertEquals(1, told)
+        assertTrue(log().contains("#469 call end: no app-call recorder took this call (the app-call detector did not start); the user is told"))
+        AppCallMissWatch.onPhoneIdle(context, 61_000L, idleArm)
+        assertEquals("a repeated IDLE decides nothing twice", 1, told)
+    }
+
+    @Test
+    fun `nothing is told at the end of the wait, only at the call's end`() {
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector did not start"))
+        assertEquals(0, told)
+    }
+
+    @Test
+    fun `a proven hand-off leaves nothing to decide`() {
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.Proven(400, "armed"))
+        AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
+        assertEquals(0, told)
+    }
+
+    @Test
+    fun `the user's settings switched off get no notice`() {
+        AppPreferences(context).setVoipRecordingEnabled(false)
+        handOffNotProvenThenIdle()
+        assertEquals(0, told)
+        assertTrue(log().contains("#469 call end: the user's settings do not record this app call"))
+    }
+
+    @Test
+    fun `IDLE while the detector still holds the call waits for it to let go`() {
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector is running but did not take the call"))
+        VoipArmState.onArmed(4_500L)
+        AppCallMissWatch.onPhoneIdle(context, 60_000L, VoipArmState.snapshot())
+        assertEquals("not decided while the detector holds the call", 0, told)
+        assertTrue(log().contains("#469 call end: the app-call detector still holds the call; decided when it lets go"))
+        VoipArmState.onRecording(60_100L)   // its start went through just before it let go
+        VoipArmState.onCallOver()
+        assertEquals(0, told)
+        assertTrue(log().contains("#469 app-call recorder took the call after 59100 ms"))
+    }
+
+    @Test
+    fun `an old hand-off's end never touches a newer marker`() {
+        val first = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.onHandOffStarted(context, 1_000L)   // same millisecond: the tokens still tell them apart
+        AppCallMissWatch.onHandOffEnded(first, AppCallHandOff.Outcome.Proven(10, "armed"))
+        AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
+        assertEquals("the newer, unproven hand-off is still decided", 1, told)
+    }
+}

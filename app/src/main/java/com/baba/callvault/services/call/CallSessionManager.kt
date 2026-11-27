@@ -291,6 +291,8 @@ class CallSessionManager private constructor(context: Context) {
             CutOffRescueWorker.schedule(appContext)
             // C3: an update install held back by this call is announced as ready (one notice, no install).
             UpdateReadyNotice.onAnyCallEnded(appContext)
+            // #469 (M1): an app call handed over at its start, and never proven taken, is judged now that it is over.
+            com.baba.callvault.services.recording.AppCallMissWatch.onPhoneIdle(appContext)
             // The recorder is checked for a session nobody owns: a call this process never saw start (killed and
             // restarted mid-call) left its recording running (C2). A moment later, so our own session's stop (sent
             // below) has claimed it and the audio mode has left the call; and only then is a call-free moment
