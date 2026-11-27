@@ -57,4 +57,6 @@
     <string name="mode_switch_cause_call_started">uma chamada começou antes de ele ficar pronto</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
     <string name="mode_switch_cause_voip_no_answer">o novo gravador não respondeu à configuração de chamadas de apps</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">O gravador atual não respondeu e pode ainda estar gravando, então nada foi trocado.</string>
 </resources>

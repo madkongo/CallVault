@@ -57,4 +57,6 @@
     <string name="mode_switch_cause_call_started">এটি প্রস্তুত হওয়ার আগেই একটি কল শুরু হয়েছে</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
     <string name="mode_switch_cause_voip_no_answer">নতুন রেকর্ডার অ্যাপ-কল সেটআপে সাড়া দেয়নি</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">বর্তমান রেকর্ডার সাড়া দেয়নি এবং হয়তো এখনও রেকর্ড করছে, তাই কিছু বদলানো হয়নি।</string>
 </resources>

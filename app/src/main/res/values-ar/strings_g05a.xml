@@ -57,4 +57,6 @@
     <string name="mode_switch_cause_call_started">بدأت مكالمة قبل أن يكون جاهزًا</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
     <string name="mode_switch_cause_voip_no_answer">لم يستجب المسجّل الجديد لإعداد مكالمات التطبيقات</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">لم يستجب المسجّل الحالي وربما لا يزال يسجّل، لذا لم يحدث أي تبديل.</string>
 </resources>

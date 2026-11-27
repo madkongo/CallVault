@@ -57,4 +57,6 @@
     <string name="mode_switch_cause_call_started">połączenie zaczęło się, zanim był gotowy</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
     <string name="mode_switch_cause_voip_no_answer">nowy rejestrator nie odpowiedział na konfigurację połączeń w aplikacjach</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">Obecny rejestrator nie odpowiedział i może nadal nagrywać, więc nic nie zostało przełączone.</string>
 </resources>

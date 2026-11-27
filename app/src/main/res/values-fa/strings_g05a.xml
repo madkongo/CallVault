@@ -57,4 +57,6 @@
     <string name="mode_switch_cause_call_started">تماسی پیش از آماده شدن آن شروع شد</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
     <string name="mode_switch_cause_voip_no_answer">ضبط‌کننده جدید به تنظیم تماس‌های برنامه پاسخ نداد</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">ضبط‌کننده فعلی پاسخ نداد و ممکن است هنوز در حال ضبط باشد، بنابراین تغییری انجام نشد.</string>
 </resources>
