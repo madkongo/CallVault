@@ -46,7 +46,20 @@ internal class SwitchTransaction(
             runCatching { DaemonKeepAliveService.start(app, fromSwitch = true) }
             SwitchState.Finished(id, target, SwitchOutcome(ModeSwitchResult.RecorderDidNotStart))
         }
+        payOwedKeepAliveStart()
         ModeSwitchRunner.publish(end)
+    }
+
+    /**
+     * Sweep M1: a keep-alive start skipped during this switch is made up here, once, whatever the exit (the gate and the pre-flight
+     * start nothing themselves), for the mode now in effect. Paid before [ModeSwitchRunner.publish], so no next switch can start
+     * between. A switch-owned start earlier in the run already paid it. A refusal by Android queues the usual retry inside `start`.
+     */
+    private fun payOwedKeepAliveStart() {
+        if (!ModeSwitchRunner.takeOwedKeepAliveStart()) return
+        SwitchLog.line(app, "mode switch id=$id: a keep-alive start skipped during the switch; starting it now")
+        runCatching { DaemonKeepAliveService.start(app, fromSwitch = true) }
+            .onFailure { SwitchLog.line(app, "mode switch id=$id: the owed keep-alive start threw (${it.javaClass.simpleName})") }
     }
 
     private fun finished(result: ModeSwitchResult, cause: SwitchCause? = null, listener: Boolean = false) =

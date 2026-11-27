@@ -2085,6 +2085,14 @@ class DaemonKeepAliveService : Service() {
             // No start while a mode switch holds its lease, except the switch's own (W3-G05 §14.5, §16.2): a keep-alive started
             // mid-switch relaunches the host the switch is tearing down (c9f71cb49). The lease is renewed per phase, so a hung
             // step lets starts through again within its own bound; the switch starts the keep-alive itself at its end.
+            // The switch's own start pays any start skipped earlier in it (sweep M1).
+            if (fromSwitch) com.baba.callvault.server.ModeSwitchRunner.keepAliveStartPaid()
+            // Sweep M1: owed first, then the lease read again, so a skip that races the switch's end is never lost: either the end
+            // sees the debt and pays it, or this start sees the lease gone and goes ahead itself.
+            if (skippedForSwitch(fromSwitch)) com.baba.callvault.server.ModeSwitchRunner.oweKeepAliveStart().also {
+                // The lease ended in between: this start goes ahead and covers the debt (a refusal queues the usual retry below).
+                if (!skippedForSwitch(fromSwitch)) com.baba.callvault.server.ModeSwitchRunner.keepAliveStartPaid()
+            }
             if (skippedForSwitch(fromSwitch)) {
                 val starter = when {
                     afterBoot -> "boot"

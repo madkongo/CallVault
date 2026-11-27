@@ -106,6 +106,17 @@ object ModeSwitchRunner {
 
     fun isSwitchRunning(now: Long = clock()): Boolean = now < lease.until
 
+    /**
+     * Sweep M1: a keep-alive start skipped for the lease is a debt, paid once by the transaction at its end, on every exit (gate,
+     * pre-flight, abort, restore, done, throw). Set by the skip BEFORE it re-reads the lease, so a skip racing the transaction's end is
+     * either seen by the end or starts the keep-alive itself. Cleared by any switch-owned start. Never a queued retry (r2, Kotlin L5).
+     */
+    private val keepAliveStartOwed = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    internal fun oweKeepAliveStart() = keepAliveStartOwed.set(true)
+    internal fun keepAliveStartPaid() = keepAliveStartOwed.set(false)
+    internal fun takeOwedKeepAliveStart(): Boolean = keepAliveStartOwed.getAndSet(false)
+
     /** When the current lease ends, for the dialog's display-only "taking too long" (§15.2, §16.2). 0 = none. */
     val leaseEndsAt: Long get() = lease.until
 
@@ -254,6 +265,7 @@ object ModeSwitchRunner {
     internal fun resetForTest() {
         synchronized(this) { _state.value = null }
         lease = NO_LEASE
+        keepAliveStartOwed.set(false)
         execute = { Dispatchers.IO.asExecutor().execute(it) }
         clock = { SystemClock.elapsedRealtime() }
     }
