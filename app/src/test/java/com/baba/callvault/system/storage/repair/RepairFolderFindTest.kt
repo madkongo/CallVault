@@ -70,4 +70,17 @@ class RepairFolderFindTest {
         val r = runCatching { RepairFolder.findDocument(context, folder, name) }
         assertTrue("an error-flagged answer must throw (UNKNOWN), got ${r.getOrNull()}", r.isFailure)
     }
+
+    @Test
+    fun `one publish lists the folder once for all its candidate names, and still asks each found document directly`() {
+        TwoFoldersProvider.files += listOf("dev/$name", "dev/call (repaired) (1).m4a")
+        val lookup = RepairFolder.FolderLookup(context, folder)
+        val before = TwoFoldersProvider.childrenQueries
+        assertEquals(100L, lookup.find(name)?.size)
+        assertEquals(100L, lookup.find("call (repaired) (1).m4a")?.size)
+        assertNull(lookup.find("call (repaired) (2).m4a"))
+        assertEquals(1, TwoFoldersProvider.childrenQueries - before)
+        TwoFoldersProvider.failQuery += "dev/$name"
+        assertTrue("the found document is still asked directly", runCatching { lookup.find(name) }.isFailure)
+    }
 }

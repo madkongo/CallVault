@@ -54,8 +54,8 @@ object RepairFolder {
      * the crash-window resume would take for its own empty create (G02-E LOW): the listing must succeed, and the found document is
      * asked directly through [DocumentProbe]. Any other answer throws (UNKNOWN), so the publish answers Retry.
      */
-    internal fun findDocument(context: Context, folder: Uri, name: String): RepairPublish.Found? {
-        val listing = SafHelper.listChildren(context, folder) ?: throw java.io.IOException("the folder could not be listed")
+    internal fun findDocument(context: Context, folder: Uri, name: String, listed: () -> com.baba.callvault.system.storage.DriveCopyProtocol.Listing = { listFolder(context, folder) }): RepairPublish.Found? {
+        val listing = listed()
         val at = listing.names.indexOf(name).takeIf { it >= 0 } ?: return null
         val uri = listing.uris[at]
         return when (DocumentProbe.stateOf(context, uri)) {
@@ -67,6 +67,20 @@ object RepairFolder {
                 if (!c.moveToFirst() || c.isNull(0) || c.isNull(1)) null else RepairPublish.Found(uri.toString(), c.getLong(0), c.getLong(1))
             } ?: throw java.io.IOException("the provider gave no size or time for the document")
         }
+    }
+
+    private fun listFolder(context: Context, folder: Uri) =
+        SafHelper.listChildren(context, folder) ?: throw java.io.IOException("the folder could not be listed")
+
+    /**
+     * The crash-window lookups of ONE publish (Kotlin review LOW 3): the folder is listed once and the listing reused for every
+     * candidate name; each found document is still asked directly ([findDocument]). A failed listing is never kept: the next lookup
+     * lists again, and the failure throws (UNKNOWN).
+     */
+    internal class FolderLookup(private val context: Context, private val folder: Uri) {
+        private val cached = java.util.concurrent.atomic.AtomicReference<com.baba.callvault.system.storage.DriveCopyProtocol.Listing?>(null)
+        fun find(name: String): RepairPublish.Found? =
+            findDocument(context, folder, name) { cached.get() ?: listFolder(context, folder).also { cached.set(it) } }
     }
 
     fun publish(
@@ -94,7 +108,8 @@ object RepairFolder {
             }
             override fun write(uri: String): Boolean = bounded("write", WRITE_CAP_MS) { copy(context, src, uri.toUri(), shouldStop) } == true
             override fun size(uri: String): Long? = bounded("size", META_CAP_MS) { documentSize(context, uri.toUri()) }
-            override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) { findDocument(context, target, name) }
+            private val lookup = FolderLookup(context, target)
+            override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) { lookup.find(name) }
             override fun delete(uri: String): Boolean =
                 bounded("delete", META_CAP_MS) { DocumentsContract.deleteDocument(context.contentResolver, uri.toUri()) } == true
         }
