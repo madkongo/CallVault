@@ -79,12 +79,17 @@ object ClipTranscriber {
         val token = RunToken(RunKind.CLIP, sourceName, if (engine.isCloud) RunEngine.CLOUD else RunEngine.ON_DEVICE)
         // Busy = the permit is held by anyone (§2.3 table): a clip never waits behind an hour-long decode. The check and the
         // take are one atomic tryLock (r2), so nothing can take the permit between them.
-        if (!engine.isCloud && !HeavyModelPermit.tryAcquire(token)) return Outcome.Busy
-        EngineRuns.register(token)
-        progressPercent = engine.progressPercent
-        val language = TranscriptionLanguageChoice.resolve(chosen = null, setting = prefs.getTranscriptionLanguage())
-        val uri = Uri.fromFile(clip.file)
+        // Taken and registered INSIDE the try, so a throw anywhere after the take still releases the app-wide permit.
+        var acquired = false
         return try {
+            if (!engine.isCloud) {
+                if (!HeavyModelPermit.tryAcquire(token)) return Outcome.Busy
+                acquired = true
+            }
+            EngineRuns.register(token)
+            progressPercent = engine.progressPercent
+            val language = TranscriptionLanguageChoice.resolve(chosen = null, setting = prefs.getTranscriptionLanguage())
+            val uri = Uri.fromFile(clip.file)
             val segments = stoppedWithScreen(token) {
                 withContext(token) {
                     decode(engine, context, uri, language)
@@ -111,7 +116,7 @@ object ClipTranscriber {
             Outcome.Failed(e.message ?: e.javaClass.simpleName)
         } finally {
             EngineRuns.unregister(token)
-            if (!engine.isCloud) HeavyModelPermit.release(token)
+            if (acquired) HeavyModelPermit.release(token)
             progressPercent = { 0 }
         }
     }

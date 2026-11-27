@@ -97,6 +97,9 @@ class RunToken(
     /** When the run claimed its recording; for logs only (§2.7). */
     val claimedAtElapsed: Long = runCatching { android.os.SystemClock.elapsedRealtime() }.getOrDefault(0L)
 
+    /** Wall time the run was created (its request reached the runner): a ForgottenRecordings record older than this never parks it. */
+    val requestedAtMs: Long = System.currentTimeMillis()
+
     private val state = AtomicReference<Interrupt?>(null)
 
     /** Which pass the engine is on, 1-based, and how many; 0 when unknown. For the interrupt lines only. */

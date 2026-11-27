@@ -113,8 +113,9 @@ object RunStore {
         name in com.baba.callvault.data.merge.HiddenMergeParts.now(context)
 
     /** The key of the newest ForgottenRecordings record for [name], or null: positive evidence the file vanished. */
-    fun forgottenKeyFor(context: Context, name: String): String? =
-        com.baba.callvault.data.recordings.ForgottenRecordings.all(context).filter { it.name == name }.maxByOrNull { it.forgottenAt }?.key
+    fun forgottenKeyFor(context: Context, name: String, sinceMs: Long): String? =
+        com.baba.callvault.data.recordings.ForgottenRecordings.all(context)
+            .filter { it.name == name && it.forgottenAt >= sinceMs }.maxByOrNull { it.forgottenAt }?.key
 
     /** Runs the verify after a [Stored] and acts on it. */
     suspend fun verify(context: Context, token: RunToken, stored: Stored): Outcome {
@@ -123,7 +124,7 @@ object RunStore {
             token,
             contains = { RecordingCatalog.contains(context, token.name) },
             hiddenPart = { isHiddenPart(context, token.name) },
-            forgotten = { forgottenKeyFor(context, token.name) != null },
+            forgotten = { forgottenKeyFor(context, token.name, token.requestedAtMs) != null },
         )
         return when (verdict) {
             Verdict.KEEP -> {
@@ -143,7 +144,7 @@ object RunStore {
                 Outcome.UNDONE
             }
             Verdict.PARK -> {
-                val key = forgottenKeyFor(context, token.name)
+                val key = forgottenKeyFor(context, token.name, token.requestedAtMs)
                 if (key != null && park(context, token.name, token.runId, stored.updatedAt, key)) Outcome.UNDONE else Outcome.PENDING
             }
         }
@@ -201,7 +202,9 @@ object RunStore {
         context: Context,
         contains: suspend (String) -> Boolean? = { RecordingCatalog.contains(context, it) },
         hiddenPart: suspend (String) -> Boolean = { isHiddenPart(context, it) },
-        forgottenKey: (String) -> String? = { forgottenKeyFor(context, it) },
+        // Settle knows the store time, not the request time: only a record forgotten after the store counts (a record
+        // between the request and the store was already seen by the run's own verify).
+        forgottenKey: (String, Long) -> String? = { name, storedAt -> forgottenKeyFor(context, name, storedAt) },
         afterConfirmed: suspend (String) -> Unit = { com.baba.callvault.data.recordings.TranscribeOnlyAudio.deleteAfterTranscript(context, it) },
     ): Int {
         if (!TranscriptDatabase.exists(context)) return 0
@@ -227,8 +230,8 @@ object RunStore {
                         .onFailure { AppLogger.w(TAG, "after-confirm step failed: ${it.javaClass.simpleName}") }
                     settled++
                 }
-                stamp !is DeleteStamps.Unread && forgottenKey(name) != null -> {
-                    if (park(context, name, mark.runId, mark.updatedAt, forgottenKey(name)!!)) settled++
+                stamp !is DeleteStamps.Unread && forgottenKey(name, mark.updatedAt) != null -> {
+                    if (park(context, name, mark.runId, mark.updatedAt, forgottenKey(name, mark.updatedAt)!!)) settled++
                 }
                 else -> CallEndLog.record(context, "transcription verify pending: still not confirmed ($safe)")
             }

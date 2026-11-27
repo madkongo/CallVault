@@ -113,6 +113,37 @@ class ClipTokenTest {
     }
 
     @Test
+    fun `a cancel that lands before the watcher's first dispatch still stops the clip`() = runBlocking {
+        // runBlocking is ONE thread: the watcher cannot be dispatched before the clip's decode starts, so a cancel that
+        // lands at once reaches a watcher that never ran unless it was started undispatched.
+        lateinit var job: kotlinx.coroutines.Job
+        var sawInterrupt = false
+        onDevice { _, _, _, _, _, _, _ ->
+            val t = RunToken.required()
+            job.cancel()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                repeat(100) { if (!t.isInterrupted) kotlinx.coroutines.delay(10) }
+            }
+            sawInterrupt = t.interrupt == Interrupt.UserStop
+            emptyList()
+        }
+        job = launch { ClipTranscriber.transcribe(context, clip, range, "call.ogg") }
+        job.join()
+
+        assertTrue("a cancel before the first dispatch did not stop the clip", sawInterrupt)
+        assertTrue(!HeavyModelPermit.isHeld)
+    }
+
+    @Test
+    fun `a clip whose engine throws never keeps the permit`() = runBlocking {
+        onDevice { _, _, _, _, _, _, _ -> throw IllegalStateException("decoder died") }
+
+        assertTrue(ClipTranscriber.transcribe(context, clip, range, "call.ogg") is ClipTranscriber.Outcome.Failed)
+        assertTrue("the permit leaked", !HeavyModelPermit.isHeld)
+        assertTrue(EngineRuns.snapshot().isEmpty())
+    }
+
+    @Test
     fun `a clip that yields for a call says so`() = runBlocking {
         onDevice { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.Yield(YieldReason.CALL)); emptyList() }
 

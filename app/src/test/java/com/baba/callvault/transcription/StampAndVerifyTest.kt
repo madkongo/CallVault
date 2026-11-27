@@ -311,7 +311,7 @@ class StampAndVerifyTest {
         dao.upsertTranscript(TranscriptEntry("later.ogg", TranscriptState.DONE, updatedAt = 99L))
         val answers = mapOf("here.ogg" to true, "gone.ogg" to false, "unknown.ogg" to null, "later.ogg" to false)
 
-        RunStore.settlePending(context, contains = { answers.getValue(it) }, hiddenPart = { false }, forgottenKey = { null }, afterConfirmed = {})
+        RunStore.settlePending(context, contains = { answers.getValue(it) }, hiddenPart = { false }, forgottenKey = { _, _ -> null }, afterConfirmed = {})
 
         assertNotNull(stored("here.ogg"))
         assertNotNull("no catalog row is not a delete (r2 H1g)", stored("gone.ogg"))
@@ -326,12 +326,39 @@ class StampAndVerifyTest {
         db.verifyPendingDao().insert(VerifyPendingEntry("st.ogg", 1L, 10L, 2L))
         stamps["st.ogg"] = 3
 
-        RunStore.settlePending(context, contains = { true }, hiddenPart = { false }, forgottenKey = { null }, afterConfirmed = {})
+        RunStore.settlePending(context, contains = { true }, hiddenPart = { false }, forgottenKey = { _, _ -> null }, afterConfirmed = {})
 
         assertNull(stored("st.ogg"))
     }
 
     // --- r2 H1g: positive evidence only ---
+
+    private fun forgottenRecord(name: String, atMs: Long): String {
+        val key = "forgotten:${java.util.UUID.randomUUID()}:$name"
+        val json = org.json.JSONObject().put("name", name).put("size", 10L).put("modified", 100L)
+            .put("fingerprint", org.json.JSONObject.NULL).put("at", atMs)
+        context.getSharedPreferences("cv_forgotten_recordings", Context.MODE_PRIVATE).edit().putString(key, json.toString()).commit()
+        return key
+    }
+
+    @Test
+    fun `verify parks the rows with a ForgottenRecordings record made after the request, and only such a record`() = runBlocking {
+        catalogued("vanished.ogg")
+        var key = ""
+        runner(onDecode = { RecordingCatalog.forgetName(context, "vanished.ogg"); key = forgottenRecord("vanished.ogg", System.currentTimeMillis() + 1) })
+            .runBatch(MODEL, PATH, "he", listOf("vanished.ogg"), request = named())
+
+        assertNull("a later file named vanished.ogg would inherit the rows", stored("vanished.ogg"))
+        assertEquals(listOf("שלום עולם"), stored(key)!!.segments.map { it.text })
+
+        catalogued("old.ogg")
+        forgottenRecord("old.ogg", 1L) // a record from long before this request
+        runner(onDecode = { RecordingCatalog.forgetName(context, "old.ogg") })
+            .runBatch(MODEL, PATH, "he", listOf("old.ogg"), request = named())
+
+        assertEquals("a stale record parked a new run", TranscriptState.DONE, stored("old.ogg")!!.transcript.state)
+        assertTrue(db.verifyPendingDao().all().any { it.displayName == "old.ogg" })
+    }
 
     @Test
     fun `a catalog re-seed during the store never undoes a finished transcribe-again`() = runBlocking {
@@ -361,7 +388,7 @@ class StampAndVerifyTest {
         var importPresent = false
 
         RunStore.settlePending(context, contains = { if (it == "import.ogg") importPresent else false },
-            hiddenPart = { it == "part.ogg" }, forgottenKey = { null }, afterConfirmed = { audioDeleted += it })
+            hiddenPart = { it == "part.ogg" }, forgottenKey = { _, _ -> null }, afterConfirmed = { audioDeleted += it })
 
         assertNotNull(stored("part.ogg"))
         assertEquals(listOf("import.ogg"), db.verifyPendingDao().all().map { it.displayName })
@@ -369,7 +396,7 @@ class StampAndVerifyTest {
 
         importPresent = true
         RunStore.settlePending(context, contains = { if (it == "import.ogg") importPresent else false },
-            hiddenPart = { false }, forgottenKey = { null }, afterConfirmed = { audioDeleted += it })
+            hiddenPart = { false }, forgottenKey = { _, _ -> null }, afterConfirmed = { audioDeleted += it })
 
         assertEquals(listOf("part.ogg", "import.ogg"), audioDeleted)
         assertTrue(db.verifyPendingDao().all().isEmpty())
@@ -382,7 +409,7 @@ class StampAndVerifyTest {
         db.verifyPendingDao().insert(VerifyPendingEntry("lost.ogg", 3L, 12L, 0L))
         val key = "forgotten:test:lost.ogg"
 
-        RunStore.settlePending(context, contains = { false }, hiddenPart = { false }, forgottenKey = { key }, afterConfirmed = {})
+        RunStore.settlePending(context, contains = { false }, hiddenPart = { false }, forgottenKey = { _, _ -> key }, afterConfirmed = {})
 
         assertNull("a later file named lost.ogg would inherit the rows", stored("lost.ogg"))
         assertEquals(listOf("w"), stored(key)!!.segments.map { it.text })
