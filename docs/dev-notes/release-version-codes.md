@@ -27,9 +27,9 @@ Two files and one default hold the version code. Their meaning:
 
 ## Database floors (no downgrade)
 
-- transcripts.db v14 has no downgrade; never ship a build below it to a user who ran 2.5.2. (BabApps #431. The database has no destructive
+- transcripts.db v15 has no downgrade; never ship a build below it to a user who ran 2.5.2. (BabApps #431, #441. The database has no destructive
   fallback, so an older build that opens a newer file crashes on launch for everyone who ever transcribed a call. v11 added two ledger
-  columns, v12 one more, v13 the per-folder check and reachability tables and the unstar revision; the floor moved up with each. `RollbackFloorTest` fails the build if the schema version is below 13 or this line is missing.)
+  columns, v12 one more, v13 the per-folder check and reachability tables and the unstar revision, v14 `verify_pending` (G10-A), v15 the text-delete stamps and the sidecar-dirty marks (G11-A2); the floor moved up with each. `RollbackFloorTest` fails the build if the schema version is below 15 or this line is missing.)
 - recordings.db v8 has no downgrade; never ship a build below it to a user who ran 2.5.2. (v8: G16-B, BabApps #446, adds `catalog_meta`
   (the seed state), `drive_check_backoff` and the two Drive-gone marks; a downgrade also loses those, and the next list load seeds the
   catalog again. v7: G02-E2, BabApps #432. The catalog keeps

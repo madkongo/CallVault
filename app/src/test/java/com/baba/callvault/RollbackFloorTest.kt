@@ -81,9 +81,9 @@ class RollbackFloorTest {
     }
 
     @Test
-    fun `transcripts db never goes below 14`() {
+    fun `transcripts db never goes below 15`() {
         val t = databases().single { it.className == "TranscriptDatabase" }
-        assertTrue("TranscriptDatabase is at version ${t.version}; it must never go below 14 (no downgrade path)", t.version >= 14)
+        assertTrue("TranscriptDatabase is at version ${t.version}; it must never go below 15 (no downgrade path)", t.version >= 15)
     }
 
     @Test
