@@ -45,6 +45,7 @@ object AfterCallDecisions {
     private const val FIELD_DELETE_REQUESTED = "deleteRequested"
     private const val FIELD_DISMISSED = "dismissed"
     private const val FIELD_SHOWN_AT = "shownAt"
+    private const val FIELD_USER_DELETE_STARTED = "userDeleteStarted"
 
     /** Serialises read-modify-write between the receiver thread, workers and the finalize coroutine. */
     private val lock = Any()
@@ -67,6 +68,12 @@ object AfterCallDecisions {
          * and for an entry written before this field existed. The 24-hour delete counts from here, never from [askedAt].
          */
         val shownAt: Long = 0L,
+        /**
+         * The user started a delete of this recording in the app (N2-083): written by the deleter before it touches a copy,
+         * cleared when the deleter reports a surviving copy. Only with it may the start-up reconcile read a missing catalog
+         * row as "deleted by the user"; without it a missing row is the "died between hold and catalogue" window.
+         */
+        val userDeleteStarted: Boolean = false,
     )
 
     /**
@@ -117,6 +124,10 @@ object AfterCallDecisions {
     /** Sets or clears "Delete was tapped". Returns the updated entry, or null when it is not waiting. */
     fun setDeleteRequested(context: Context, displayName: String, requested: Boolean): Held? =
         update(context, displayName) { it.copy(deleteRequested = requested) }
+
+    /** Sets or clears "the user started a delete in the app" (N2-083). Returns the updated entry, or null when it is not waiting. */
+    fun setUserDeleteStarted(context: Context, displayName: String, started: Boolean): Held? =
+        update(context, displayName) { if (it.userDeleteStarted == started) it else it.copy(userDeleteStarted = started) }
 
     /**
      * Records that the question for [displayName] reached the user. Only the FIRST showing counts: a re-post does not
@@ -199,6 +210,7 @@ object AfterCallDecisions {
             .put(FIELD_DELETE_REQUESTED, held.deleteRequested)
             .put(FIELD_DISMISSED, held.dismissed)
             .put(FIELD_SHOWN_AT, held.shownAt)
+            .put(FIELD_USER_DELETE_STARTED, held.userDeleteStarted)
             .toString()
         return commit(prefs(context)) { putString(held.displayName, value) }
     }
@@ -215,6 +227,7 @@ object AfterCallDecisions {
             deleteRequested = json.optBoolean(FIELD_DELETE_REQUESTED, false),
             dismissed = json.optBoolean(FIELD_DISMISSED, false),
             shownAt = json.optLong(FIELD_SHOWN_AT, 0L),
+            userDeleteStarted = json.optBoolean(FIELD_USER_DELETE_STARTED, false),
         )
     }.getOrNull()
 
