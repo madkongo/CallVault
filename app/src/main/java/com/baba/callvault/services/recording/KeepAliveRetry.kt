@@ -70,7 +70,7 @@ object KeepAliveRetry {
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, workPolicy(fromAppStart), request)
             markPending(context, true)
             log(context, "keep-alive: start retry $attempt of $MAX_ATTEMPTS queued in ${delay / 60_000} min ($why)")
-        }.onFailure { log(context, "keep-alive: could not queue the start retry ($why): ${it.javaClass.simpleName}: ${it.message}") }
+        }.onFailure { log(context, "keep-alive: could not queue the start retry ($why): ${it.javaClass.simpleName}") }
     }
 
     private const val PENDING_PREFS = "cv_keep_alive_retry"
