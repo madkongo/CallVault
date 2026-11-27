@@ -76,6 +76,7 @@ class WdAttributionWiringTest {
         WdAsking.poster = { _, _ -> true } // Robolectric has no notification permission; the post itself is not what these tests are about
         RecorderWdEvidence.forgetForTest()
         OwnAdbTraffic.forgetForTest()
+        WdLedger.forgetForTest()
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         AdbSettingsFault.set(app, true) // redacted as on QPR3: the shell's read is the truth
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0)

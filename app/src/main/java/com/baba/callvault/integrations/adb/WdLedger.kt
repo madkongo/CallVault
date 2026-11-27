@@ -215,6 +215,9 @@ class WdLedger internal constructor(
 
     // ---- our own writes: pending before, confirmed on WRITTEN, per value ----
 
+    /** Tests only: a ledger with no storage starts again from nothing. */
+    internal fun forgetMemoryForTest() { if (prefs == null) { marksChanged { marks.unmarkAll() }; state = State() } }
+
     fun markOwn(value: Int) = marksChanged { marks.mark(value) }
     fun markOwnPending(value: Int) = marksChanged { marks.markPending(value) }
     fun confirmOwn(value: Int) = marksChanged { marks.confirm(value) }
@@ -442,7 +445,11 @@ class WdLedger internal constructor(
         fun attach(context: Context) { pendingApp = context.applicationContext }
 
         /** Tests only: a process start, which has no ledger yet. */
-        internal fun forgetForTest() { attached = null }
+        internal fun forgetForTest() {
+            attached = null
+            // The memory-only ledger (no application attached) is shared by the whole test JVM: its marks and state must not leak into the next test.
+            memoryOnly.forgetMemoryForTest()
+        }
 
         /** The application the ledger is attached to, for the places that have no Context. */
         internal fun attachedContext(): Context? = pendingApp
