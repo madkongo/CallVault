@@ -19,6 +19,7 @@ import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.integrations.adb.TransportTimeline
+import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.system.storage.repair.CaptureClock
 import com.baba.callvault.utils.AppLogger
 import java.util.concurrent.atomic.AtomicBoolean
@@ -77,23 +78,54 @@ internal object KeepAliveBackupAlarm {
      */
     fun planArm(stored: State?, now: Long, boot: Int, key: String): State {
         val same = sameSpell(stored, boot, key)
-        if (same && stored!!.nextAtElapsed > now && stored.nextAtElapsed - now <= STEPS_MS.last()) return stored.copy(armedAtElapsed = now)
+        if (same && stored!!.nextAtElapsed > now && stored.nextAtElapsed - now <= stepMs(STEPS_MS.lastIndex)) return stored.copy(armedAtElapsed = now)
         val step = if (same) stored!!.step.coerceIn(0, STEPS_MS.lastIndex) else 0
-        return State(now + STEPS_MS[0], step, boot, key, now)
+        return State(now + stepMs(0), step, boot, key, now)
     }
 
     /** The keep-alive is running (a tick, a delivery that found it alive, an accepted start): 20 min, back-off reset. */
-    fun planHealthy(now: Long, boot: Int, key: String): State = State(now + STEPS_MS[0], 0, boot, key, now)
+    fun planHealthy(now: Long, boot: Int, key: String): State = State(now + stepMs(0), 0, boot, key, now)
 
     /** A delivery whose start was refused: the next step of the back-off (only a tap or the exemption can help now). */
     fun planRefused(stored: State?, now: Long, boot: Int, key: String): State {
         val base = if (sameSpell(stored, boot, key)) stored!!.step.coerceIn(0, STEPS_MS.lastIndex) else 0
         val next = (base + 1).coerceAtMost(STEPS_MS.lastIndex)
-        return State(now + STEPS_MS[next], next, boot, key, now)
+        return State(now + stepMs(next), next, boot, key, now)
     }
 
     /** Whether the tick should re-arm: never armed in this process, or 15 min of elapsed time passed (a sleep counts). */
-    fun tickShouldRearm(lastArmedAt: Long, now: Long): Boolean = lastArmedAt == NEVER || now - lastArmedAt >= REARM_AFTER_MS
+    fun tickShouldRearm(lastArmedAt: Long, now: Long): Boolean = lastArmedAt == NEVER || now - lastArmedAt >= rearmAfterMs()
+
+    // ---- the debug-only backup_scale fault (§11 E3) ----
+
+    /** Read once per process; always [DebugFaults.NONE] in a release build ([DebugFaults.current] is gated on DEBUG). */
+    @Volatile private var faults: DebugFaults.Set? = null
+    private val scaleLogged = AtomicBoolean(false)
+
+    private fun faultsNow(): DebugFaults.Set = faults ?: DebugFaults.current().also { faults = it }
+
+    /** [ms] divided by the backup_scale fault of [set] (1..3600, never under 1 s); [ms] itself without the fault. */
+    fun scaledFrom(set: DebugFaults.Set, ms: Long): Long {
+        if (!set.has(DebugFaults.Fault.BACKUP_SCALE)) return ms
+        val scale = set.ms(DebugFaults.Fault.BACKUP_SCALE).coerceIn(1L, MAX_SCALE)
+        return (ms / scale).coerceAtLeast(1_000L)
+    }
+
+    private const val MAX_SCALE = 3600L
+
+    /** The delay of back-off [step], with the debug scale applied. */
+    fun stepMs(step: Int): Long = scaledFrom(faultsNow(), STEPS_MS[step.coerceIn(0, STEPS_MS.lastIndex)])
+
+    /** The tick's re-arm interval, with the debug scale applied. */
+    fun rearmAfterMs(): Long = scaledFrom(faultsNow(), REARM_AFTER_MS)
+
+    fun forgetScaleForTest() { faults = null; scaleLogged.set(false) }
+
+    private fun logScaleOnce(context: Context) {
+        val set = faultsNow()
+        if (!set.has(DebugFaults.Fault.BACKUP_SCALE) || !scaleLogged.compareAndSet(false, true)) return
+        log(context, "backup alarm: debug fault backup_scale=${set.ms(DebugFaults.Fault.BACKUP_SCALE).coerceIn(1L, MAX_SCALE)} active (debug build only): every delay is divided")
+    }
 
     private const val NEVER = Long.MIN_VALUE
 
@@ -188,7 +220,7 @@ internal object KeepAliveBackupAlarm {
         KeepAliveDownNotice.evaluateAndPost(context, KeepAliveDownNotice.Trigger.BACKUP_ALARM)
         val next = planRefused(read(context).getOrNull(), now, CaptureClock.bootCount(context), exemptKey(context))
         apply(context, next, "start refused")
-        log(context, "backup alarm: keep-alive down, start refused (exempt=${exempt ?: "unknown"}, step=${next.step}, next in ${STEPS_MS[next.step] / MIN} min)")
+        log(context, "backup alarm: keep-alive down, start refused (exempt=${exempt ?: "unknown"}, step=${next.step}, next in ${stepMs(next.step) / MIN} min)")
     }
 
     private fun aliveLineOncePerDay(context: Context) {
@@ -203,6 +235,7 @@ internal object KeepAliveBackupAlarm {
 
     /** Sets the alarm, then stores the plan; a failure is an always-on line (once per process) and never a crash. */
     private fun apply(context: Context, state: State, why: String) {
+        logScaleOnce(context)
         lastArmedAt = state.armedAtElapsed
         val set = runCatching {
             alarmManager(context).set(AlarmManager.ELAPSED_REALTIME, state.nextAtElapsed, pendingIntent(context))
@@ -245,7 +278,7 @@ internal object KeepAliveBackupAlarm {
 
     private fun prefs(context: Context) = (context.applicationContext ?: context).getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun forgetForTest() { lastArmedAt = NEVER; tickQueued.set(false); armFailureLogged.set(false) }
+    fun forgetForTest() { lastArmedAt = NEVER; tickQueued.set(false); armFailureLogged.set(false); forgetScaleForTest() }
 
     private fun log(context: Context, line: String) {
         AppLogger.i(TAG, line)
