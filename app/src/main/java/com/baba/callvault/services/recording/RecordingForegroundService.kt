@@ -1043,7 +1043,15 @@ class RecordingForegroundService : Service() {
                 AppLogger.i(TAG, "Not starting a second recording: ${e.message}")
             } else {
                 AppLogger.e(TAG, e.message ?: "", e.cause ?: e)
-                ifStillCurrent(budget.serial, "error notice") { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
+                if (budget.endedByNewCall()) {
+                    // R2-L1: a STANDBY for the next call ended this waiting start. Its "not recorded" notice is still due (Q25): it
+                    // is a separate error notice, so it cannot touch the new call's Record notice. Nothing else of the old start's
+                    // shared clean-up runs. No capture of any kind follows: both sides or nothing.
+                    CallEndLog.record(applicationContext, "call start #${budget.serial}: ended by the next call's STANDBY while waiting; its not-recorded notice is shown")
+                    notificationHelper.showErrorNotification(e.userFriendlyMessage)
+                } else {
+                    ifStillCurrent(budget.serial, "error notice") { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
+                }
             }
             // Ensure partial resources are cleaned up: this start's own engine, always (R3-M1).
             activeSession.cancel(this)
