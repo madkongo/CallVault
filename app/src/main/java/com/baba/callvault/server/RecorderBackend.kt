@@ -232,44 +232,57 @@ object RecorderBackend {
                 // A call's start joins stop-aware (W3-G06 §2.5): its STOP ends the wait at the next slice; other callers wait as before.
                 // A non-call joiner gives up when the run crossed no step boundary for 45 s (§2.6, NH4): a wedge, never a slow launch.
                 val isCall = BringUpDeadline.isSet()
-                val callStop = BringUpDeadline.current()
-                val joinedAt = LaunchProgress.clock()
-                var countedAsWaiting = false
-                try {
-                    adbBringUp.run(
-                        onJoin = {
-                            if (!isCall) {
-                                nonCallJoiners.incrementAndGet()
-                                countedAsWaiting = true
-                            }
-                            timeline(context, "recorder bring-up: $caller joined the one already running")
-                        },
-                        joinStop = if (isCall) callStop else ({ LaunchProgress.wedged(joinedAt, NON_CALL_JOIN_QUIET_MS) }),
-                        onJoinStopped = {
-                            timeline(
-                                context,
-                                if (isCall) "recorder bring-up: $caller stopped waiting for the run it joined (the call's start ended)"
-                                else "recorder bring-up: $caller gave up on the run it joined: no step for ${NON_CALL_JOIN_QUIET_MS / 1000} s (last: ${LaunchProgress.lastStep})",
-                            )
-                            LaunchResult(false, LaunchContext(caller))
-                        },
-                    ) {
-                        // This run's own context (G06-A): the launcher writes only here, so no other run can read or reset it.
-                        val launch = LaunchContext(caller)
-                        // G06-B2 r3 (R2-M1): a call's STOP detaches only that call. While a non-call caller (the keep-alive) waits for
-                        // this run, the leader's STOP does not end it; the run serves them on its own merits.
-                        BringUpDeadline.withStop(leaderStop(context, caller, callStop)) {
-                            standaloneRun(context, launch, timeoutMs)
-                        }.also { lastCompletedRun = it }
-                    }.connected
-                } finally {
-                    if (countedAsWaiting) nonCallJoiners.decrementAndGet()
+                val first = sharedStandaloneRun(context, caller, timeoutMs, isCall)
+                // R3-L2: a non-call caller that joined just after the leading call read its STOP (no joiner yet) got a result the
+                // call's STOP made, not its own. It runs once more for itself; it never reads a call's STOP as a failure.
+                if (!isCall && !first.connected && first.context.stoppedByCall) {
+                    timeline(context, "recorder bring-up: $caller joined a run a call's STOP ended; starting a fresh run for it")
+                    sharedStandaloneRun(context, caller, timeoutMs, isCall = false).connected
+                } else {
+                    first.connected
                 }
             }
             BackendChoice.SHIZUKU -> {
                 lastCompletedRun = null
                 ensureShizukuRunning(context, shizukuBindWaitMs) == ShizukuBind.ReadyBound
             }
+        }
+    }
+
+    /** One shared standalone run (SingleFlight): this caller leads it or joins it. Its whole result, the run's own context included. */
+    private fun sharedStandaloneRun(context: Context, caller: String, timeoutMs: Long, isCall: Boolean): LaunchResult {
+        val callStop = BringUpDeadline.current()
+        val joinedAt = LaunchProgress.clock()
+        var countedAsWaiting = false
+        try {
+            return adbBringUp.run(
+                onJoin = {
+                    if (!isCall) {
+                        nonCallJoiners.incrementAndGet()
+                        countedAsWaiting = true
+                    }
+                    timeline(context, "recorder bring-up: $caller joined the one already running")
+                },
+                joinStop = if (isCall) callStop else ({ LaunchProgress.wedged(joinedAt, NON_CALL_JOIN_QUIET_MS) }),
+                onJoinStopped = {
+                    timeline(
+                        context,
+                        if (isCall) "recorder bring-up: $caller stopped waiting for the run it joined (the call's start ended)"
+                        else "recorder bring-up: $caller gave up on the run it joined: no step for ${NON_CALL_JOIN_QUIET_MS / 1000} s (last: ${LaunchProgress.lastStep})",
+                    )
+                    LaunchResult(false, LaunchContext(caller))
+                },
+            ) {
+                // This run's own context (G06-A): the launcher writes only here, so no other run can read or reset it.
+                val launch = LaunchContext(caller)
+                // G06-B2 r3 (R2-M1): a call's STOP detaches only that call. While a non-call caller (the keep-alive) waits for
+                // this run, the leader's STOP does not end it; the run serves them on its own merits.
+                BringUpDeadline.withStop(leaderStop(context, caller, callStop)) {
+                    standaloneRun(context, launch, timeoutMs)
+                }.also { lastCompletedRun = it }
+            }
+        } finally {
+            if (countedAsWaiting) nonCallJoiners.decrementAndGet()
         }
     }
 

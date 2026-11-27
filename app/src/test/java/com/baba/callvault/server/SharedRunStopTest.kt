@@ -101,4 +101,33 @@ class SharedRunStopTest {
         assertFalse(result)
         assertTrue(log().contains("during attempt 1's wait for the binder; not launching further"))
     }
+
+    @Test
+    fun `R3-L2 - a keep-alive that joined just after the leading call read its STOP runs once more for itself`() {
+        // The leader's launch is replaced: it lets the keep-alive join, then ends as the call's STOP made it end (no joiner was
+        // counted when the leader read the STOP). The keep-alive's own fresh run then brings the recorder up.
+        mockkObject(RecorderServerLauncher)
+        val keepAliveResult = AtomicReference<Boolean?>(null)
+        var launches = 0
+        var keepAlive: Thread? = null
+        every { RecorderServerLauncher.ensureServerRunning(any(), any(), any()) } answers {
+            launches++
+            val launch = secondArg<LaunchContext>()
+            if (launches == 1) {
+                keepAlive = Thread { keepAliveResult.set(RecorderBackend.ensureRunning(app)) }.apply { isDaemon = true; start() }
+                until { log().contains("recorder bring-up: ") && log().contains("joined the one already running") }
+                launch.stoppedByCall = true
+                false
+            } else {
+                RecorderConnection.onBinderReceived(recorder())
+                true
+            }
+        }
+        val callResult = BringUpDeadline.withStop({ true }) { RecorderBackend.ensureRunning(app) }
+        keepAlive!!.join(30_000)
+        assertFalse("the call itself ended as stopped", callResult)
+        assertEquals("the keep-alive's own run brought the recorder up", true, keepAliveResult.get())
+        assertEquals(2, launches)
+        assertTrue(log().contains("joined a run a call's STOP ended; starting a fresh run for it"))
+    }
 }
