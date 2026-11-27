@@ -144,7 +144,8 @@ object ClipTranscriber {
             val watch = RunYield.Watch(RunKind.CLIP)
             while (true) {
                 kotlinx.coroutines.delay(CALL_POLL_MS)
-                val reason = watch.reason(context, includeHotSaver = false) ?: continue
+                // Guarded (r1 Kotlin LOW): a reader that throws must never cancel the clip; it is asked again in 2 s.
+                val reason = com.baba.callvault.utils.runCatchingSuspend { watch.reason(context, includeHotSaver = false) }.getOrNull() ?: continue
                 token.interrupt(Interrupt.Yield(reason))
                 break
             }
