@@ -310,14 +310,15 @@ class KeepAliveBackupAlarmTest {
     }
 
     @Test
-    fun `an accepted delivery starts the keep-alive, says so and resets the back-off`() {
+    fun `an accepted delivery starts the keep-alive and says so`() {
         KeepAliveBackupAlarm.onDelivered(Refusing(context))
         drain()
         assertEquals(1, stored()!!.step)
         KeepAliveBackupAlarm.onDelivered(context)
         val t = drain()
         assertTrue(t, t.contains("backup alarm: keep-alive was down, started (exempt=false)"))
-        assertEquals(0, stored()!!.step)
+        // r2 (Kotlin LOW 3): the step resets only once onStartCommand reached the foreground, not on acceptance.
+        assertEquals(1, stored()!!.step)
         assertNotNull(shadowOf(app).nextStartedService)
     }
 

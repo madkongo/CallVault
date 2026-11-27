@@ -214,7 +214,9 @@ internal object KeepAliveBackupAlarm {
         val exempt = KeepAliveAppStartGate.exemptNow(context)
         if (DaemonKeepAliveService.startOnce(context, retryAttempt = 0)) {
             log(context, "backup alarm: keep-alive was down, started (exempt=${exempt ?: "unknown"}${if (setupDone == null) " setup=unknown" else ""})")
-            rearmHealthy(context)
+            // Accepted is not yet up: the back-off resets only once onStartCommand reached the foreground (onStartedAsync).
+            // Until then the step is kept, so a service that fails in onStartCommand still backs off.
+            arm(context, "started from the backup alarm")
             return
         }
         KeepAliveDownNotice.evaluateAndPost(context, KeepAliveDownNotice.Trigger.BACKUP_ALARM)
