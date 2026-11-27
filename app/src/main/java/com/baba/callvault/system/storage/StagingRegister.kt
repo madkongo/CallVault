@@ -35,7 +35,11 @@ class StagingRegister(private val file: File) {
 
     enum class Caller { CALL, VOIP, WAITING, RESCUE, REPAIR, MERGE }
 
-    enum class State { CREATING, STAGED }
+    /**
+     * CREATING: written before the create, no URI yet. STAGED: the hidden part's URI is known. DIRECT (round 3, L2): the direct path's
+     * document under the FINAL name, tracked until its copy is complete, so a partial is never left untracked under that name.
+     */
+    enum class State { CREATING, STAGED, DIRECT }
 
     data class Row(
         val publishId: String,
@@ -54,10 +58,21 @@ class StagingRegister(private val file: File) {
         val nextJudgeAt: Long = 0L,
         /** How many times the sweep kept it (its backoff step). */
         val kept: Int = 0,
+        /**
+         * Round 3 (M1): the logical publish this attempt belongs to (a token's id, or G02-E's repair or save id). [publishId] is
+         * FRESH per attempt, so a retry never overwrites the row of an earlier attempt's document.
+         */
+        val ownerKey: String = publishId,
+        /**
+         * Round 3: the private copy's content key when this attempt began, so a later attempt can recognise this attempt's document
+         * after its rename even when the private copy was regenerated (G02-E's repair) and no longer has that key.
+         */
+        val contentKey: String? = null,
     ) {
         fun encode(): String = listOf(
             VERSION, publishId, state.name, uri.orEmpty(), hiddenName, folder, createdAt.toString(), caller.name, finalName,
             expectedSize.toString(), privatePath, mergeInputs.joinToString(",") { enc(it) }, nextJudgeAt.toString(), kept.toString(),
+            ownerKey, contentKey.orEmpty(),
         ).joinToString("\t") { enc(it) }
 
         companion object {
@@ -67,7 +82,8 @@ class StagingRegister(private val file: File) {
                 when {
                     p.firstOrNull() == VERSION && p.size >= V2_FIELDS -> Row(
                         p[1], State.valueOf(p[2]), p[3].ifEmpty { null }, p[4], p[5], p[6].toLong(), Caller.valueOf(p[7]), p[8], p[9].toLong(),
-                        p[10], inputs(p[11]), p[12].toLong(), p[13].toInt(),
+                        p[10], inputs(p[11]), p[12].toLong(), p[13].toInt(), p.getOrNull(14)?.ifEmpty { null } ?: p[1],
+                        p.getOrNull(15)?.ifEmpty { null },
                     )
                     // Round 1: uri, folder, createdAt, caller, publishId, finalName, expectedSize, privatePath, mergeInputs.
                     p.size == V1_FIELDS -> Row(
@@ -87,8 +103,14 @@ class StagingRegister(private val file: File) {
 
     private val lock = Any()
 
-    /** Every row, or null when the file could not be read (UNKNOWN, never "empty"). */
-    fun rowsOrNull(): List<Row>? = synchronized(lock) { readLocked()?.rows }
+    /**
+     * Every row, or null when the file could not be read (UNKNOWN, never "empty"). Round 3 (Kotlin L1): the read itself is bounded,
+     * so a disk that hangs inside a writer's lock never holds a call end or the sweep; a timeout is UNKNOWN.
+     */
+    fun rowsOrNull(): List<Row>? {
+        val r = BoundedCall.run(READ_SLOT, READ_CAP_MS, queueMs = READ_CAP_MS) { synchronized(lock) { readTracked() } ?: NO_ROWS }
+        return (r as? BoundedResult.Done)?.value?.takeIf { it !== NO_ROWS }?.rows
+    }
 
     /** Every row for a READER, who then acts on nothing when the register cannot be read. Writers never use this. */
     fun rows(): List<Row> = rowsOrNull().orEmpty()
@@ -101,6 +123,9 @@ class StagingRegister(private val file: File) {
     /** Changes the row of [publishId] when there is one. */
     fun update(publishId: String, durable: Boolean, change: (Row) -> Row): Boolean =
         write(durable) { rows -> rows.map { if (it.publishId == publishId) change(it) else it } }
+
+    /** Removes every row whose URI is [uri]. */
+    fun removeUri(uri: String, durable: Boolean): Boolean = write(durable) { rows -> rows.filterNot { it.uri == uri } }
 
     /** Removes the row of [publishId]. True when it is gone (or was never there). */
     fun remove(publishId: String, durable: Boolean): Boolean = write(durable) { rows -> rows.filterNot { it.publishId == publishId } }
@@ -117,11 +142,39 @@ class StagingRegister(private val file: File) {
         null
     }
 
+    /**
+     * [readLocked], counting consecutive failures across process starts (round 3, Kotlin L2: never silently down). After
+     * [MAX_FAILED_READS] the broken file is moved aside as `publish-register.broken-<time>` (kept for diagnosis), a fresh register
+     * starts, and one always-on line says so. The hidden parts the old file named are then tracked by nothing: the sweep only ever
+     * acts on rows, so they are kept, never deleted, and a later publish of the same private file resolves its own by content key.
+     */
+    private fun readTracked(): Content? {
+        val content = readLocked()
+        val failures = File(file.parentFile, file.name + FAIL_SUFFIX)
+        if (content != null) {
+            runCatching { failures.delete() } // a successful read starts the count again (a missing file deletes nothing)
+            return content
+        }
+        val count = (runCatching { failures.readText().trim().toInt() }.getOrDefault(0)) + 1
+        if (count < MAX_FAILED_READS) {
+            runCatching { failures.writeText(count.toString()) }
+            return null
+        }
+        val aside = File(file.parentFile, "publish-register.broken-${System.currentTimeMillis()}")
+        val moved = runCatching { file.renameTo(aside) }.getOrDefault(false)
+        runCatching { failures.delete() }
+        onBroken?.invoke(
+            if (moved) "publish: the staging register could not be read $count times; it was moved aside and a new one started"
+            else "publish: the staging register could not be read $count times and could not be moved aside",
+        )
+        return if (moved) Content(emptyList(), emptyList()) else null
+    }
+
     private fun write(durable: Boolean, change: (List<Row>) -> List<Row>): Boolean {
         // Private file I/O, still bounded, so a stuck disk never holds a call end; a second writer queues behind it.
         val result = BoundedCall.run(SLOT, WRITE_CAP_MS, queueMs = WRITE_CAP_MS) {
             synchronized(lock) {
-                val before = readLocked() ?: return@synchronized false // unreadable: refuse, never erase rows
+                val before = readTracked() ?: return@synchronized false // unreadable: refuse, never erase rows
                 val after = change(before.rows)
                 if (after == before.rows) return@synchronized true
                 file.parentFile?.mkdirs()
@@ -143,6 +196,19 @@ class StagingRegister(private val file: File) {
         /** The bound of one register write (round 2): a timeout is UNKNOWN, and the publish creates nothing. */
         const val WRITE_CAP_MS = 2_000L
 
+        /** The bound of one register read (round 3, Kotlin L1). */
+        const val READ_CAP_MS = 2_000L
+        private const val READ_SLOT = "staging-register-read"
+        private const val FAIL_SUFFIX = ".failed-reads"
+
+        /** Round 3 (Kotlin L2): after this many consecutive failed reads the file is moved aside. */
+        const val MAX_FAILED_READS = 3
+
+        private val NO_ROWS = Content(emptyList(), emptyList())
+
+        /** The always-on line for a register moved aside; set by [of]. */
+        @Volatile internal var onBroken: ((String) -> Unit)? = null
+
         private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
         private fun dec(s: String): String = URLDecoder.decode(s, "UTF-8")
 
@@ -154,7 +220,13 @@ class StagingRegister(private val file: File) {
         /** Test hook: a register in a test folder. */
         @Volatile internal var forTest: StagingRegister? = null
 
+        /**
+         * The register of the MAIN process only (round 3, Kotlin L3). Its lock and slot names do not protect across processes, so
+         * nothing in `:drive` may open it (the start check in CutOffRescueWorker skips other processes).
+         */
         fun of(context: Context): StagingRegister = forTest ?: instance ?: synchronized(this) {
+            val app = context.applicationContext ?: context
+            if (onBroken == null) onBroken = { line -> com.baba.callvault.system.diagnostics.CallEndLog.record(app, line) }
             instance ?: StagingRegister(File(context.noBackupFilesDir, FILE_NAME)).also { instance = it }
         }
 

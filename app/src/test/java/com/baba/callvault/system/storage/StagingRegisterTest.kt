@@ -54,7 +54,7 @@ class StagingRegisterTest {
         reg.put(row("p1"), durable = true); reg.put(row("p2"), durable = true)
         val before = f.readText()
         StagingRegister.readForTest = { throw java.io.IOException("disk glitch") }
-        assertNull(reg.rowsOrNull())
+        // Two consecutive failures (the third would move the file aside: the Kotlin L2 test).
         assertFalse(reg.put(row("p3"), durable = true))
         assertFalse(reg.remove("p1", durable = true))
         StagingRegister.readForTest = null
@@ -104,5 +104,43 @@ class StagingRegisterTest {
         assertFalse("a publish running here", StagingRegister.needsWork(r, day + 1, day, setOf("p1")))
         assertFalse("backing off", StagingRegister.needsWork(r.copy(nextJudgeAt = day + 1_000), day + 1, day, emptySet()))
         assertEquals(listOf(3_600_000L, 3_600_000L, 21_600_000L, 86_400_000L, 86_400_000L), (0..4).map { StagingRegister.backoffMs(it) })
+    }
+
+    @Test
+    fun `Kotlin L2 - three failed reads move the broken file aside and start a fresh register, with one line`() {
+        val f = java.io.File(tmp.root, "r.tsv")
+        val reg = StagingRegister(f)
+        reg.put(row("p1"), durable = true)
+        val lines = ArrayList<String>()
+        StagingRegister.onBroken = { lines += it }
+        StagingRegister.readForTest = { throw java.io.IOException("unreadable") }
+        assertNull(reg.rowsOrNull())
+        assertNull(reg.rowsOrNull())
+        StagingRegister.readForTest = null
+        f.setReadable(true)
+        // The third consecutive failure (across process starts: the count is on disk) moves it aside.
+        StagingRegister.readForTest = { throw java.io.IOException("unreadable") }
+        assertEquals(emptyList<StagingRegister.Row>(), reg.rowsOrNull())
+        StagingRegister.readForTest = null
+        assertTrue(tmp.root.listFiles()!!.any { it.name.startsWith("publish-register.broken-") })
+        assertTrue(reg.put(row("p2"), durable = true))
+        assertEquals(listOf("p2"), reg.rows().map { it.publishId })
+        assertEquals(1, lines.size)
+        StagingRegister.onBroken = null
+    }
+
+    @Test
+    fun `a successful read resets the failure count`() {
+        val f = java.io.File(tmp.root, "r.tsv")
+        val reg = StagingRegister(f)
+        reg.put(row("p1"), durable = true)
+        StagingRegister.readForTest = { throw java.io.IOException("unreadable") }
+        assertNull(reg.rowsOrNull()); assertNull(reg.rowsOrNull())
+        StagingRegister.readForTest = null
+        assertEquals(1, reg.rows().size)
+        StagingRegister.readForTest = { throw java.io.IOException("unreadable") }
+        assertNull("the count started again", reg.rowsOrNull())
+        StagingRegister.readForTest = null
+        assertTrue(f.exists())
     }
 }
