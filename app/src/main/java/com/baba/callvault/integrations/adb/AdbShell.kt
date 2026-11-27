@@ -121,7 +121,8 @@ object AdbShell {
      * Serialises the connect paths, replacing the old `@Synchronized` object monitor (see [BoundedEntryLock]).
      * Re-entrant like the monitor; lock order is unchanged: [heavyAdbLock] first, then this.
      */
-    private val connectLock = BoundedEntryLock(CONNECT_ENTRY_WAIT_MS)
+    // W3-G06 §2.6 (M3): a call start waiting to enter leaves at its STOP within one slice; other callers wait as before.
+    private val connectLock = BoundedEntryLock(CONNECT_ENTRY_WAIT_MS) { com.baba.callvault.server.BringUpDeadline.current()() }
 
     private fun logConnectBusy(what: String, holder: String?) {
         AppLogger.w(

@@ -48,6 +48,9 @@ object RecorderBackend {
     /** Bound on each of the host calls made after a bring-up: the `ps` dump and the clear (G06-A, M8). */
     private const val STALE_CLEAR_CAP_MS = 2_000L
 
+    /** §2.6: a non-call joiner gives up on a run quiet this long (the keep-alive's LAUNCH_BUDGET_MS, unchanged). */
+    const val NON_CALL_JOIN_QUIET_MS = 45_000L
+
     /** How many stale hosts in a row one bind will retire before giving up. */
     private const val MAX_STALE_RETIREMENTS = 2
 
@@ -204,16 +207,21 @@ object RecorderBackend {
                 // follows it. A caller that arrives meanwhile waits for that run and shares its result, instead of
                 // running its own "clear other recorder processes" against the host the first one just started.
                 // A call's start joins stop-aware (W3-G06 §2.5): its STOP ends the wait at the next slice; other callers wait as before.
+                // A non-call joiner gives up when the run crossed no step boundary for 45 s (§2.6, NH4): a wedge, never a slow launch.
+                val isCall = BringUpDeadline.isSet()
                 val callStop = BringUpDeadline.current()
+                val joinedAt = LaunchProgress.clock()
                 adbBringUp.run(
                     onJoin = { timeline(context, "recorder bring-up: $caller joined the one already running") },
-                    joinStop = callStop,
-                    onJoinStopped = if (BringUpDeadline.isSet()) {
-                        {
-                            timeline(context, "recorder bring-up: $caller stopped waiting for the run it joined (the call's start ended)")
-                            LaunchResult(false, LaunchContext(caller))
-                        }
-                    } else null,
+                    joinStop = if (isCall) callStop else ({ LaunchProgress.wedged(joinedAt, NON_CALL_JOIN_QUIET_MS) }),
+                    onJoinStopped = {
+                        timeline(
+                            context,
+                            if (isCall) "recorder bring-up: $caller stopped waiting for the run it joined (the call's start ended)"
+                            else "recorder bring-up: $caller gave up on the run it joined: no step for ${NON_CALL_JOIN_QUIET_MS / 1000} s (last: ${LaunchProgress.lastStep})",
+                        )
+                        LaunchResult(false, LaunchContext(caller))
+                    },
                 ) {
                     // This run's own context (G06-A): the launcher writes only here, so no other run can read or reset it.
                     val launch = LaunchContext(caller)

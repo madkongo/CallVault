@@ -33,7 +33,11 @@ import java.util.concurrent.locks.ReentrantLock
  *
  * Free of Android types so every branch is tested.
  */
-internal class BoundedEntryLock(private val entryWaitMs: Long) {
+/**
+ * @param stop asked between [SLICE_MS] slices of the entry wait (W3-G06 §2.6, M3): a call whose STOP arrived leaves the wait at once
+ *   and gets [withLockOrElse]'s busy answer. Defaults to never, which is the old single timed wait.
+ */
+internal class BoundedEntryLock(private val entryWaitMs: Long, private val stop: () -> Boolean = { false }) {
 
     /** Exposes the owner's name for the log line; `getOwner` is protected in [ReentrantLock]. */
     private class NamedOwnerLock : ReentrantLock() {
@@ -72,11 +76,22 @@ internal class BoundedEntryLock(private val entryWaitMs: Long) {
 
     private fun acquire(): Boolean {
         if (lock.tryLock()) return true
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(entryWaitMs)
         return try {
-            lock.tryLock(entryWaitMs, TimeUnit.MILLISECONDS)
+            while (true) {
+                if (runCatching { stop() }.getOrDefault(false)) return false
+                val leftMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+                if (leftMs <= 0) return false
+                if (lock.tryLock(minOf(SLICE_MS, leftMs), TimeUnit.MILLISECONDS)) return true
+            }
+            false
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
             false
         }
+    }
+
+    companion object {
+        const val SLICE_MS = 250L
     }
 }

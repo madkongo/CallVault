@@ -260,8 +260,10 @@ object RecorderServerLauncher {
             // (Re)establish ADB. On a retry, force a fresh connection — a stale half-dead connection
             // still reports isConnected but its openStream throws "Stream closed". This also re-enables
             // Wireless debugging if the WD policy had turned it off (needed to relaunch the daemon).
+            LaunchProgress.stamp("attempt $n: connect started")
             var connected = if (attempt == 0) AdbShell.ensureConnected(context)
             else AdbShell.forceReconnect(context)
+            LaunchProgress.stamp("attempt $n: connect done")
             // Offline mode: if we couldn't connect, the loopback listener is DOWN (e.g. tcpip cleared on
             // reboot). Re-ARM it (a deliberate, transient WD bootstrap) rather than run on persistent
             // Wireless Debugging — WD's adbd churn is what kills the daemon. Held under heavyAdbLock
@@ -272,9 +274,11 @@ object RecorderServerLauncher {
                 var mayRearm = !AdbShell.adbdPersistentlyStopped()
                 if (!mayRearm) {
                     AppLogger.i(TAG, "Attempt $n: offline mode, no connection and adbd has read stopped for a while — deciding on a revival instead of re-arming through mDNS")
+                    LaunchProgress.stamp("attempt $n: revival started")
                     val revival = runCatching { AdbShell.reviveAdbdIfStopped(context, "launch attempt $n (adbd stopped)") }
                         .onFailure { AppLogger.w(TAG, "Attempt $n: could not check adbd: ${it.javaClass.simpleName}: ${it.message}") }
                         .getOrNull()
+                    LaunchProgress.stamp("attempt $n: revival done")
                     mayRearm = !AdbShell.adbdPersistentlyStopped()
                     if (!mayRearm) {
                         AppLogger.w(TAG, "Attempt $n: adbd is still stopped after the revival decision; not re-arming")
@@ -289,7 +293,12 @@ object RecorderServerLauncher {
                 }
                 if (mayRearm) {
                     AppLogger.i(TAG, "Attempt $n: offline mode but no connection — re-arming loopback")
-                    if (AdbShell.armLoopbackIfNeeded(context)) connected = AdbShell.ensureConnected(context)
+                    LaunchProgress.stamp("attempt $n: arm started")
+                    if (AdbShell.armLoopbackIfNeeded(context)) {
+                        LaunchProgress.stamp("attempt $n: arm done")
+                        connected = AdbShell.ensureConnected(context)
+                    }
+                    LaunchProgress.stamp("attempt $n: arm and reconnect done")
                 }
             }
             if (!connected) {
@@ -305,8 +314,11 @@ object RecorderServerLauncher {
                 AppLogger.w(TAG, "Attempt $n/$MAX_LAUNCH_ATTEMPTS: loopback shell not ready (adbd restarting); retrying")
                 return@repeat
             }
+            LaunchProgress.stamp("attempt $n: shell ready")
 
-            if (launchOnce(context, apk, n) == LaunchStep.SPARED_RECORDING_DAEMON) {
+            val step = launchOnce(context, apk, n)
+            LaunchProgress.stamp("attempt $n: launch command sent")
+            if (step == LaunchStep.SPARED_RECORDING_DAEMON) {
                 // A daemon is recording the call in progress and was left alone (see clearStaleDaemons). Launching another
                 // would put two recorders on the audio input, so stop here; its hand-over may still be on its way, and
                 // the daemon sends it again when it sees this app's process die while recording.
@@ -330,6 +342,10 @@ object RecorderServerLauncher {
         AppLogger.w(TAG, "ensureServerRunning gave up after $MAX_LAUNCH_ATTEMPTS attempts; connected=$ok")
         return ok
     }
+
+    /** W3-G06 §2.9: the launcher's skipped work after a FAST call start, under the caller's lock and lease. */
+    fun applyWdPolicyAfterStart(context: Context) =
+        applyWdPolicy(context, refreshUsbDefault = !AppPauseWatch.preferRecorderCapture(context))
 
     /**
      * Now that the daemon's binder is connected, turn Wireless debugging OFF — the daemon is commanded
@@ -359,10 +375,6 @@ object RecorderServerLauncher {
         // so it was the one path that reached the setting first (#30).
         AdbShell.releaseWirelessDebugging(context, "the daemon launch")
     }
-
-    /** W3-G06 §2.9: the launcher's skipped work after a FAST call start, under the caller's lock and lease. */
-    fun applyWdPolicyAfterStart(context: Context) =
-        applyWdPolicy(context, refreshUsbDefault = !AppPauseWatch.preferRecorderCapture(context))
 
     /**
      * Runs the opportunistic USB-default refresh with a hard time bound so it can never stall a recording.
@@ -533,12 +545,29 @@ object RecorderServerLauncher {
         )
 
     /** Polls [RecorderConnection.isConnected] up to [waitMs]. Returns true as soon as connected. */
+    /**
+     * Waits for the binder. Stamps [LaunchProgress] once a second (a poll that is moving is progress) and when the binder arrives;
+     * a call's stop ([BringUpDeadline]) ends it at the next poll (W3-G06 §2.6).
+     */
     private fun pollConnected(waitMs: Long): Boolean {
         val deadline = System.currentTimeMillis() + waitMs
+        val stop = BringUpDeadline.current()
+        var nextTick = System.currentTimeMillis() + POLL_PROGRESS_TICK_MS
         while (System.currentTimeMillis() < deadline) {
-            if (RecorderConnection.isConnected) return true
+            if (RecorderConnection.isConnected) {
+                LaunchProgress.stamp("binder arrived")
+                return true
+            }
+            if (stop()) return RecorderConnection.isConnected
+            if (System.currentTimeMillis() >= nextTick) {
+                LaunchProgress.stamp("binder poll tick")
+                nextTick += POLL_PROGRESS_TICK_MS
+            }
             runCatching { Thread.sleep(POLL_INTERVAL_MS) }
         }
         return RecorderConnection.isConnected
     }
+
+    /** One progress stamp per second of the binder poll (§2.6). */
+    private const val POLL_PROGRESS_TICK_MS = 1_000L
 }

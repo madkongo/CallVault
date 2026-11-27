@@ -1652,11 +1652,20 @@ class DaemonKeepAliveService : Service() {
             )
         }.apply { isDaemon = true; name = "cv-keepalive-launch" }
         worker.start()
-        runCatching { worker.join(LAUNCH_BUDGET_MS) }
+        // W3-G06 §2.6 (NH4): the 45 s bound counts from the launch's last step boundary, not from its start. Joined in 1 s slices;
+        // a launch still crossing boundaries is never cut, one quiet for 45 s is (e97665fb9's wedge cure, unchanged).
+        val startedAt = com.baba.callvault.server.LaunchProgress.clock()
+        while (worker.isAlive && !com.baba.callvault.server.LaunchProgress.wedged(startedAt, LAUNCH_BUDGET_MS)) {
+            runCatching { worker.join(LAUNCH_PROGRESS_SLICE_MS) }
+        }
         if (worker.isAlive) {
+            journal(
+                "keep-alive relaunch: no step boundary for ${LAUNCH_BUDGET_MS / 1000} s " +
+                    "(last: ${com.baba.callvault.server.LaunchProgress.lastStep}); dropping the connection",
+            )
             AppLogger.w(
                 TAG,
-                "keep-alive: relaunch still blocked after ${LAUNCH_BUDGET_MS}ms — abandoning it and " +
+                "keep-alive: relaunch made no progress for ${LAUNCH_BUDGET_MS}ms — abandoning it and " +
                     "dropping the ADB connection so it can unwind and free the lock. It is parked at:\n" +
                     worker.stackTrace.take(STACK_FRAMES_LOGGED).joinToString("\n") { "    at $it" },
             )
@@ -1955,6 +1964,9 @@ class DaemonKeepAliveService : Service() {
          * one. Exceeding it means the ADB connection is half-dead, not that the daemon is slow.
          */
         private const val LAUNCH_BUDGET_MS = 45_000L
+
+        /** How often the keep-alive looks at the launch's progress while it waits (§2.6). */
+        private const val LAUNCH_PROGRESS_SLICE_MS = 1_000L
 
         /**
          * Age past which an in-flight relaunch is presumed abandoned and may be superseded. Must exceed
