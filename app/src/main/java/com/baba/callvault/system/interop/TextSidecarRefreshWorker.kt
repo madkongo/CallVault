@@ -34,7 +34,8 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flowOn
 
 /**
  * Brings the `.md` beside each recording whose text was deleted, and its Drive copy, in line with Room (G11-A2 §2.3, N2-108,
@@ -72,6 +73,10 @@ object TextSidecarRefresh {
     val NOTICE_AFTER_MS: Long = TimeUnit.MINUTES.toMillis(10)
 
     private const val TICK_MS = 60_000L
+
+    /** The notice's re-count period. A seam for tests. */
+    @VisibleForTesting
+    internal var tickMs: Long = TICK_MS
 
     /** One run's outcome: marks still held after it, and how many names failed or stood down in it. */
     data class Pass(val pending: Int, val failed: Int)
@@ -201,25 +206,33 @@ object TextSidecarRefresh {
 
     /**
      * How many recordings' `.md` files have held deleted text for more than [NOTICE_AFTER_MS] (the Transcripts page's notice).
-     * Re-counted when the marks change and once a minute. 0 without a database (never created to look).
+     * Re-counted when the marks change and once a minute. While there is no database it answers 0 and looks again every tick
+     * (review r1 L5: a database created after the page opened is picked up), never creating one; all on IO.
      */
-    fun staleCount(context: Context): Flow<Int> {
-        if (!TranscriptDatabase.exists(context)) return flowOf(0)
-        val ticks = flow { while (true) { emit(Unit); delay(TICK_MS) } }
-        return TranscriptDatabase.get(context).textDeleteDao().observeDirtySince()
-            .combine(ticks) { since, _ -> since.count { it < clock() - NOTICE_AFTER_MS } }
-            .distinctUntilChanged()
-            .catch {
-                val failureClass = it.javaClass.simpleName
-                CallEndLog.record(context, "text sidecar refresh: pending marks unread for the notice ($failureClass)")
-                emit(0)
-            }
+    fun staleCount(context: Context): Flow<Int> = flow {
+        while (!TranscriptDatabase.exists(context)) {
+            emit(0)
+            delay(tickMs)
+        }
+        val ticks = flow { while (true) { emit(Unit); delay(tickMs) } }
+        emitAll(
+            TranscriptDatabase.get(context).textDeleteDao().observeDirtySince()
+                .combine(ticks) { since, _ -> since.count { it < clock() - NOTICE_AFTER_MS } },
+        )
     }
+        .distinctUntilChanged()
+        .catch {
+            val failureClass = it.javaClass.simpleName
+            CallEndLog.record(context, "text sidecar refresh: pending marks unread for the notice ($failureClass)")
+            emit(0)
+        }
+        .flowOn(Dispatchers.IO)
 
     @VisibleForTesting
     internal fun resetForTest() {
         lastLogged = null
         clock = System::currentTimeMillis
+        tickMs = TICK_MS
     }
 }
 

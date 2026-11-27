@@ -13,7 +13,10 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.interop.TextSidecarRefresh
 import com.baba.callvault.transcription.DeleteStamps
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -49,6 +52,17 @@ class TextDeleteNoDatabaseTest {
 
     @After
     fun tearDown() = TextDeleteTestKit.reset(context)
+
+    @Test
+    fun `review r1 L5 - the notice picks up a database created after the page opened`() = runBlocking {
+        TextSidecarRefresh.tickMs = 20L
+        TextSidecarRefresh.clock = { 10_000_000L }
+        val counted = async { withTimeout(10_000) { TextSidecarRefresh.staleCount(context).first { it == 1 } } }
+        delay(100) // the page is showing 0; then the first transcription creates the database, and a delete marks a file
+        TranscriptDatabase.get(context).textDeleteDao().markDirty("a.ogg", 1L)
+
+        assertEquals(1, counted.await())
+    }
 
     @Test
     fun `no transcripts db - start, request, notice, worker and delete create none`() = runBlocking {
