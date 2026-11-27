@@ -15,6 +15,8 @@ import java.util.concurrent.locks.ReentrantLock
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.data.RecordingState
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.system.diagnostics.MicOpDiagnostics
 import com.baba.callvault.services.recording.DaemonKeepAliveService
@@ -41,6 +43,9 @@ object RecorderBackend {
     private const val SHIZUKU_BIND_TIMEOUT_MS = 10_000L
 
     private const val POLL_MS = 100L
+
+    /** Bound on each of the host calls made after a bring-up: the `ps` dump and the clear (G06-A, M8). */
+    private const val STALE_CLEAR_CAP_MS = 2_000L
 
     /** How many stale hosts in a row one bind will retire before giving up. */
     private const val MAX_STALE_RETIREMENTS = 2
@@ -96,16 +101,35 @@ object RecorderBackend {
      * Asks the host to clear other recorder processes. Before it does, the always-on timeline gets the shell-user process
      * list with parents and start times, so a report shows what was there and who started it (BabApps #95). The dump is
      * one `ps` through the host, taken only here, once per bring-up.
+     *
+     * Both calls are bounded (G06-A, #214, r1 M8): a host that does not answer within [STALE_CLEAR_CAP_MS] cannot hold the
+     * call's start. A call that did not answer is said as unknown, never as "nothing to clear".
      */
     private fun clearStaleRecorders(context: Context, caller: String, withProcessList: Boolean) {
         val service = RecorderConnection.service ?: return
         // Only after a real launch: an ensureRunning that found the recorder up must not add a `ps` to a call's start.
-        if (withProcessList) runCatching {
-            val ps = runCatching { service.diagnosticDump("processes_times", null) }.getOrNull()
-            TransportTimeline.event(context, "recorder bring-up by $caller: before clearing leftovers, ${MicOpDiagnostics.recorderProcessLines(ps)}")
+        val psLine = if (!withProcessList) null else {
+            val ps = BoundedCall.run("cv-stale-ps", STALE_CLEAR_CAP_MS, log = { AppLogger.w(TAG, it) }) {
+                service.diagnosticDump("processes_times", null)
+            }
+            StaleClearLine.unanswered(ps)?.let { "the process list did not come back ($it)" }
+                ?: "before clearing leftovers, ${MicOpDiagnostics.recorderProcessLines((ps as BoundedResult.Done).value)}"
         }
-        runCatching { service.killStaleRecorders() }
-            .onFailure { AppLogger.w(TAG, "Could not clear stale Shizuku recorders: ${it.message}") }
+        val said = listOfNotNull(psLine, clearLeftovers(service)).joinToString("; ")
+        if (said.isNotEmpty()) runCatching { TransportTimeline.event(context, "recorder bring-up by $caller: $said") }
+    }
+
+    /**
+     * The bounded "clear other recorder processes" call to [service], then the host's own count of what it did (the
+     * [StaleRecorderScan.DUMP_KEY] dump). Returns the line to say, or null when there was nothing to clear.
+     */
+    private fun clearLeftovers(service: IRecorderService): String? {
+        val r = BoundedCall.run("cv-stale-kill", STALE_CLEAR_CAP_MS, log = { AppLogger.w(TAG, it) }) {
+            service.killStaleRecorders()
+            service.diagnosticDump(StaleRecorderScan.DUMP_KEY, null).orEmpty()
+        }
+        return StaleClearLine.unanswered(r)?.let { "clearing other recorder processes did not answer ($it); unknown whether any were cleared" }
+            ?: StaleClearLine.describe((r as BoundedResult.Done).value)
     }
 
     /**
@@ -554,8 +578,7 @@ object RecorderBackend {
                 // Our own detached ADB daemon survives the app and is not stopped by anything here —
                 // so without this, both backends run and either may hold the binder the app talks to.
                 // Measured on the OP9: an app in Shizuku mode recorded through the leftover daemon.
-                runCatching { RecorderConnection.service?.killStaleRecorders() }
-                    .onFailure { AppLogger.w(TAG, "Could not clear stale ADB daemons: ${it.message}") }
+                RecorderConnection.service?.let { clearLeftovers(it) }?.let { AppLogger.w(TAG, "Shizuku recorder start: $it") }
                 return true
             }
             Thread.sleep(POLL_MS)

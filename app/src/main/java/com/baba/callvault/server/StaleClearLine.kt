@@ -1,0 +1,43 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+import com.baba.callvault.integrations.adb.BoundedResult
+
+/**
+ * The always-on words for the app's bounded calls to the host after a bring-up (G06-A, BabApps #436). Counts and fixed
+ * words only: no names, numbers or exception messages.
+ */
+internal object StaleClearLine {
+
+    /** Why a bounded host call gave no answer, or null when it answered ([BoundedResult.Done]). */
+    fun unanswered(r: BoundedResult<*>): String? = when (r) {
+        is BoundedResult.Done -> null
+        BoundedResult.NoValue -> "no answer"
+        BoundedResult.TimedOut -> "no answer within the bound"
+        BoundedResult.Busy -> "an earlier call is still waiting"
+        is BoundedResult.Threw -> "it threw ${r.error.javaClass.simpleName}"
+    }
+
+    /**
+     * The line for the host's [StaleRecorderScan.DUMP_KEY] answer, or null when there is nothing to say (nothing to clear).
+     * An empty answer is an older recorder that predates the key.
+     */
+    fun describe(answer: String): String? {
+        if (answer.isEmpty()) return "the recorder gave no count of what it cleared (an older recorder)"
+        if (answer.startsWith("unknown:")) return "the recorder could not tell which processes to clear (${answer.removePrefix("unknown:")}); nothing was killed"
+        if (answer == "none") return "the recorder has not run its clear"
+        val fields = answer.split(';').mapNotNull { f -> f.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1].toIntOrNull() } }.toMap()
+        val cleared = fields["cleared"]
+        val failed = fields["failed"]
+        if (!answer.startsWith("v1;") || cleared == null || failed == null) return "the recorder's count could not be read"
+        if (cleared == 0 && failed == 0) return null
+        return "cleared $cleared other recorder process(es), $failed could not be killed"
+    }
+}
