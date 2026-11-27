@@ -66,19 +66,27 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
 
         // In the Drive copier process, like the sweep (see [DriveCopyService]): Drive's process dying must not
         // take the app with it. Not "Stop for now": that button belongs to the sweep's notification.
-        val copier = DriveCopyClient(applicationContext, honorStop = false)
-        val started = SystemClock.elapsedRealtime()
-        val outcome = try {
-            copier.call(
-                DriveCopyProtocol.MSG_COPY,
-                DriveCopyProtocol.copyRequest(
-                    DriveCopyProtocol.Request(src, destFolder, name, mime, srcSize, null, -1L, null, lookup = true),
-                ),
-                CloudCopyPolicy.fileTimeoutMs(srcSize),
-            )
+        // Kept open until the end: a phone copy goes only after a proof through this same copier (Q36, round 3).
+        val copier = copierFactory?.invoke(applicationContext) ?: DriveCopyClient(applicationContext, honorStop = false)
+        try {
+            return copyWith(copier, src, destFolder, name, mime, srcSize, deleteLocal, isSidecar, fromCatchUp)
         } finally {
             copier.close()
         }
+    }
+
+    private suspend fun copyWith(
+        copier: DriveCopier, src: Uri, destFolder: Uri, name: String, mime: String, srcSize: Long,
+        deleteLocal: Boolean, isSidecar: Boolean, fromCatchUp: Boolean,
+    ): Result {
+        val started = SystemClock.elapsedRealtime()
+        val outcome = copier.call(
+            DriveCopyProtocol.MSG_COPY,
+            DriveCopyProtocol.copyRequest(
+                DriveCopyProtocol.Request(src, destFolder, name, mime, srcSize, null, -1L, null, lookup = true),
+            ),
+            CloudCopyPolicy.fileTimeoutMs(srcSize),
+        )
         var driveSize = -1L
         val copyResult = when (outcome) {
             is DriveCopyClient.Outcome.Reply -> DriveCopyProtocol.readCopyReply(outcome.data, name).let { (r, steps, size) ->
@@ -109,16 +117,14 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                     return Result.success()
                 }
                 AppLogger.i(TAG, "'$name' is already in Drive; not uploading it again")
-                // A catch-up copy (round 2, C1): the name was re-queued because its Drive copy was gone (a presence GONE dropped the
-                // reference) or never recorded, so a copy found by name may be the same stale entry. It is stamped, never trusted to take
-                // the phone copy away: T4's two sightings and proof decide that later.
-                if (fromCatchUp && deleteLocal) DriveCopyJournal.record(applicationContext, "'$name' (catch-up): found already in Drive by name; the device copy is kept for the move proof")
-                finish(name, result.uri, deleteLocal && !fromCatchUp, src, isSidecar, driveSize)
+                // Found by NAME (round 3, R2-H1 and Q36): a stale or lying entry looks exactly like this. Its size is recorded only if
+                // this run's proof verifies it, so retention, the size cap and UnstarRisk treat an unproven copy as absent.
+                finish(copier, name, result.uri, deleteLocal, src, isSidecar, driveSize, foundByName = true)
             }
 
             is SafHelper.CopyResult.Copied -> {
                 AppLogger.i(TAG, "Recording copied to Drive ('$name', ${result.bytes} bytes, deleteLocal=$deleteLocal)")
-                finish(name, result.uri, deleteLocal, src, isSidecar, driveSize)
+                finish(copier, name, result.uri, deleteLocal, src, isSidecar, driveSize, foundByName = false)
             }
 
             is SafHelper.CopyResult.Failed -> giveUpOrRetry(name, result.reason, isSidecar, fromCatchUp)
@@ -127,12 +133,14 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
 
     /** Records the Drive copy on the catalog row and drops the local source when the target is cloud-only. */
     private suspend fun finish(
+        copier: DriveCopier,
         name: String,
         driveUri: Uri,
         deleteLocal: Boolean,
         src: Uri,
         isSidecar: Boolean,
         driveSize: Long,
+        foundByName: Boolean,
     ): Result {
         // SAF providers can refuse deletion. Do not remove the local catalog
         // reference unless deletion actually completed; otherwise the UI loses
@@ -148,12 +156,18 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         // A sidecar belongs to its recording, which CallVault wrote.
         val owner = if (deleteLocal && verified && !isSameFile && !isSidecar) FileOwnership.classOfOne(applicationContext, name) else Ownership.OWN
         val mayLeave = CloudCopyPolicy.mayLeaveThePhone(owner, otherAudioConfirmed = false)
-        val localDocument = if (deleteLocal && verified && !isSameFile && mayLeave) {
+        // Q36 (round 3): a recording's phone copy goes only after a proof made in THIS run (MSG_VERIFY per PROOF_MODE), never on a name
+        // lookup or a size the copier read back. A sidecar is not a recording: its size check stays as before.
+        val proof = if (!isSidecar && (foundByName || (deleteLocal && verified && !isSameFile && mayLeave))) {
+            CopyProof.verify(applicationContext, copier, name, src, SafHelper.fileSize(applicationContext, src), driveUri) { DriveCopyJournal.record(applicationContext, it) }
+        } else null
+        val proven = isSidecar || proof?.verified == true
+        val localDocument = if (deleteLocal && verified && !isSameFile && mayLeave && proven) {
             DocumentFile.fromSingleUri(applicationContext, src)
         } else null
         // Drive's own length, or none: the device size here would let retention treat an unconfirmed upload
-        // as proof the call is in Drive (review C7).
-        val recorded = CloudCopyPolicy.driveSizeToRecord(driveSize)
+        // as proof the call is in Drive (review C7). A copy found by name gets a size only when this run proved it (R2-H1).
+        val recorded = if (foundByName && !isSidecar && proof?.verified != true) null else CloudCopyPolicy.driveSizeToRecord(driveSize)
         if (!isSidecar && recorded == null) {
             AppLogger.w(TAG, "'$name': Drive reported no size for its copy; recorded without one, so the device copy is not yet treated as backed up")
         }
@@ -181,6 +195,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                     deletedLocally -> "DELETED after Drive reported $driveSize bytes (after the call)"
                     isSameFile -> "KEPT: the Drive copy is the same file as the device file (or could not be told apart from it; after the call)"
                     verified && !mayLeave -> "KEPT: its origin is ${owner.name.lowercase()}, so it is copied only (after the call)"
+                    verified && !proven -> "KEPT: no proof in this run (${proof?.why ?: "not run"}); the move proof decides later (after the call)"
                     !verified -> "KEPT: Drive reports $driveSize bytes, which does not match the device file (not verified; after the call)"
                     else -> "KEPT: the provider refused the delete (after the call)"
                 },
@@ -223,6 +238,10 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         const val KEY_MIME = "mimeType"
         const val KEY_DELETE_LOCAL = "deleteLocalAfter"
         const val KEY_IS_SIDECAR = "isSidecar"
+
+        /** Tests only: stands in for the `:drive` copier. Null (the real [DriveCopyClient]) in the app. */
+        @androidx.annotation.VisibleForTesting
+        @Volatile internal var copierFactory: ((android.content.Context) -> DriveCopier)? = null
 
         /** The copy was queued by the catch-up (G16 §4.4): its give-up notice is posted once per failure episode. */
         const val KEY_FROM_CATCH_UP = "fromCatchUp"

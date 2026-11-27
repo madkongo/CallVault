@@ -60,11 +60,20 @@ class ForeignFileSweepTest {
         prefs.setDriveFolderUri(DriveSweepHarness.driveTree)
         prefs.setBackupOtherAudioEnabled(false)
         OwnPublishLedger.file(context).delete()
+        // Round 3 (Q36): a Drive-only delete needs a proof in the run; the harness copier answers VERIFIED.
+        CopyProof.networkForTest = { com.baba.callvault.data.recordings.DrivePresencePass.Network(true, true) }
+        CopyProof.deviceForTest = object : MoveProof.DeviceSide {
+            override fun key(uri: android.net.Uri, size: Long, mode: DriveCopyProtocol.ProofMode) = "key"
+            override fun reRead(uri: android.net.Uri) = 0L to 0L
+            override fun delete(uri: android.net.Uri, name: String) = false
+        }
     }
 
     @After
     fun tearDown() {
         SyncSweepWorker.copierFactory = null
+        CopyProof.networkForTest = null
+        CopyProof.deviceForTest = null
         OwnPublishLedger.file(context).delete()
     }
 

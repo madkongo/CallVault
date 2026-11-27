@@ -441,7 +441,10 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             // The device copy goes only when Drive itself reports a document of the same length, and never
             // when the Drive copy IS the device file (see [FolderOverlap]). Every branch says what it did.
             var deletedLocally = false
+            var proofThisFile: CopyProof.Outcome? = null
             val safe = CallEndLog.safeName(name)
+            // A copy the copier found already there (by name) gets a size only when this run proved it (round 3, R2-H1).
+            val foundByName = copyResult is SafHelper.CopyResult.AlreadyPresent
             if (!CloudCopyPolicy.mayDeleteLocal(driveSize, sourceSize)) {
                 unverified++
                 journal("copy of $safe UNVERIFIED: Drive reports $driveSize bytes, the device file is $sourceSize; the device copy is not deleted on this evidence and the next sweep checks it again")
@@ -457,6 +460,10 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 } else if (!CloudCopyPolicy.mayDeleteLocal(driveSize, sourceSize)) {
                     kept++
                     journal("device copy of $safe KEPT: Drive reports $driveSize bytes, the device file is $sourceSize (not verified)")
+                } else if (!CopyProof.verify(applicationContext, copier, name, file.uri, sourceSize, driveUri, ::journal).also { proofThisFile = it }.verified) {
+                    // Q36 (round 3): the phone copy goes only after a proof made in this run, never on the copier's size alone.
+                    kept++
+                    journal("device copy of $safe KEPT: no proof in this run (${proofThisFile?.why}); the move proof decides later")
                 } else {
                     // A failed SAF delete leaves the local recording intact, so keep the
                     // catalog pointer to it. Only clear that pointer on confirmed deletion.
@@ -469,7 +476,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             }
             // Drive's reported length, or none when it reported none (the UNVERIFIED line above says so): the device
             // size here would let retention take an unconfirmed upload as proof (review C7).
-            RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize),
+            val sizeToRecord = if (foundByName && proofThisFile?.verified != true) null else CloudCopyPolicy.driveSizeToRecord(driveSize)
+            RecordingCatalog.markDrive(applicationContext, name, driveUri, sizeToRecord,
                 CloudCopyPolicy.shouldClearLocalReference(deleteLocal, deletedLocally), origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
         }
 
