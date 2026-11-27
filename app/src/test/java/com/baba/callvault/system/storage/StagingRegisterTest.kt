@@ -10,31 +10,76 @@ package com.baba.callvault.system.storage
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-/** G16 §2.4 (r4 R3-1, H-14): the staging register keeps every field, every caller, and is written durably only when asked. */
+/** G16 §2.4 (r4 R3-1, H-14; round 2 M2/M3): keyed by publish id, fails closed on a read error, keeps lines it cannot decode. */
 class StagingRegisterTest {
     @get:Rule val tmp = TemporaryFolder()
     private var inline = 0
     private val later = ArrayList<java.io.File>()
 
-    @After fun reset() { StagingNote.onSyncForTest = null; NoteSync.runForTest = null; NoteSync.onSyncForTest = null }
+    @After fun reset() {
+        StagingNote.onSyncForTest = null; NoteSync.runForTest = null; NoteSync.onSyncForTest = null; StagingRegister.readForTest = null
+    }
+
+    private fun row(id: String, c: StagingRegister.Caller = StagingRegister.Caller.CALL, state: StagingRegister.State = StagingRegister.State.STAGED) =
+        StagingRegister.Row(id, state, if (state == StagingRegister.State.STAGED) "content://u/$id" else null, ".a,b\t%c.cvpart.ogg",
+            "content://tree", 5L, c, "a,b\t%c.ogg", 9L, "/x/$id", listOf("in,1.ogg", "in 2.ogg"))
 
     @Test
-    fun `rows round-trip with names that hold tabs, commas and percent signs, for all six callers`() {
+    fun `rows round-trip for all six callers, CREATING without a URI, STAGED with one`() {
         val reg = StagingRegister(java.io.File(tmp.root, "staging_docs.tsv"))
-        StagingRegister.Caller.entries.forEachIndexed { i, c ->
-            assertTrue(reg.add(StagingRegister.Row("content://u/$i", "content://tree", 5L, c, "p$i", "a,b\t%c.ogg", 9L, "/x/$i", listOf("in,1.ogg", "in 2.ogg")), durable = true))
-        }
+        StagingRegister.Caller.entries.forEachIndexed { i, c -> assertTrue(reg.put(row("p$i", c, if (i % 2 == 0) StagingRegister.State.CREATING else StagingRegister.State.STAGED), durable = true)) }
         val again = StagingRegister(java.io.File(tmp.root, "staging_docs.tsv")).rows()
         assertEquals(StagingRegister.Caller.entries.size, again.size)
+        assertNull(again[0].uri)
+        assertEquals("content://u/p1", again[1].uri)
         assertEquals("a,b\t%c.ogg", again[0].finalName)
         assertEquals(listOf("in,1.ogg", "in 2.ogg"), again[0].mergeInputs)
-        assertTrue(reg.remove("content://u/0", durable = true))
+        assertTrue(reg.update("p0", durable = true) { it.copy(state = StagingRegister.State.STAGED, uri = "content://u/x") })
+        assertEquals("content://u/x", reg.find("p0")!!.uri)
+        assertTrue(reg.remove("p0", durable = true))
         assertEquals(StagingRegister.Caller.entries.size - 1, reg.rows().size)
+    }
+
+    @Test
+    fun `M2 - an unreadable register refuses every write and keeps every row`() {
+        val f = java.io.File(tmp.root, "r.tsv")
+        val reg = StagingRegister(f)
+        reg.put(row("p1"), durable = true); reg.put(row("p2"), durable = true)
+        val before = f.readText()
+        StagingRegister.readForTest = { throw java.io.IOException("disk glitch") }
+        assertNull(reg.rowsOrNull())
+        assertFalse(reg.put(row("p3"), durable = true))
+        assertFalse(reg.remove("p1", durable = true))
+        StagingRegister.readForTest = null
+        assertEquals(before, f.readText())
+    }
+
+    @Test
+    fun `a line this version cannot read is kept on every rewrite`() {
+        val f = java.io.File(tmp.root, "r.tsv")
+        f.writeText("v9\tsomething\tfrom\ta newer build")
+        val reg = StagingRegister(f)
+        assertTrue(reg.put(row("p1"), durable = true))
+        assertTrue(f.readText().contains("v9\tsomething\tfrom\ta newer build"))
+        assertEquals(1, reg.rows().size)
+    }
+
+    @Test
+    fun `a round-1 row (keyed by its URI) still reads, as STAGED`() {
+        val f = java.io.File(tmp.root, "r.tsv")
+        val enc = { s: String -> java.net.URLEncoder.encode(s, "UTF-8") }
+        f.writeText(listOf("content://u/old", "content://tree", "5", "CALL", "pOld", "a.ogg", "9", "/x/old", "").joinToString("\t") { enc(it) })
+        val r = StagingRegister(f).rows().single()
+        assertEquals("pOld", r.publishId)
+        assertEquals(StagingRegister.State.STAGED, r.state)
+        assertEquals(".a.cvpart.ogg", r.hiddenName)
     }
 
     @Test
@@ -43,10 +88,21 @@ class StagingRegisterTest {
         NoteSync.runForTest = { _, task -> task() }
         NoteSync.onSyncForTest = { later += it }
         val reg = StagingRegister(java.io.File(tmp.root, "r.tsv"))
-        reg.add(StagingRegister.Row("content://u/1", "t", 1L, StagingRegister.Caller.CALL, "p", "a.ogg", 1L, "/p"), durable = false)
+        reg.put(row("p1"), durable = false)
         assertEquals(0, inline)
         assertEquals(1, later.size)
-        reg.add(StagingRegister.Row("content://u/2", "t", 1L, StagingRegister.Caller.WAITING, "p", "a.ogg", 1L, "/p"), durable = true)
+        reg.put(row("p2", StagingRegister.Caller.WAITING), durable = true)
         assertEquals(1, inline)
+    }
+
+    @Test
+    fun `M3 - a row needs work only when old enough, past its backoff and not live here`() {
+        val r = row("p1").copy(createdAt = 0L)
+        val day = StagingLeftoverSweep.MIN_AGE_MS
+        assertFalse("too young", StagingRegister.needsWork(r, day - 1, day, emptySet()))
+        assertTrue(StagingRegister.needsWork(r, day + 1, day, emptySet()))
+        assertFalse("a publish running here", StagingRegister.needsWork(r, day + 1, day, setOf("p1")))
+        assertFalse("backing off", StagingRegister.needsWork(r.copy(nextJudgeAt = day + 1_000), day + 1, day, emptySet()))
+        assertEquals(listOf(3_600_000L, 3_600_000L, 21_600_000L, 86_400_000L, 86_400_000L), (0..4).map { StagingRegister.backoffMs(it) })
     }
 }

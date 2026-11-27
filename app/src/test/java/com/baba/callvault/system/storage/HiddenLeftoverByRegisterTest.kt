@@ -27,23 +27,38 @@ class HiddenLeftoverByRegisterTest {
     private val lines = ArrayList<String>()
     private val now = 100L * 60 * 60_000L
 
+    private var call = false
+    private var clock = 0L
+    private val keptAt = HashMap<String, Long>()
+
     private val env = object : StagingLeftoverSweep.Env {
-        override fun query(uri: String) = saf.query(uri)
-        override fun contentKey(uri: String, size: Long) = saf.contentKey(uri, size)
-        override fun findByName(folder: String, name: String) = saf.findByName(name)
-        override fun delete(uri: String) = saf.delete(uri)
-        override fun rename(uri: String, name: String) = saf.rename(uri, name)
+        override fun query(row: StagingRegister.Row, uri: String) = saf.query(uri)
+        override fun contentKey(row: StagingRegister.Row, uri: String, size: Long) = saf.contentKey(uri, size)
+        override fun findByName(row: StagingRegister.Row, name: String) = saf.findByName(name)
+        override fun delete(row: StagingRegister.Row, uri: String) = saf.delete(uri)
+        override fun rename(row: StagingRegister.Row, uri: String, name: String) = saf.rename(uri, name)
+        override fun writeRunning(row: StagingRegister.Row) = row.publishId in saf.runningWrites
         override fun privateSize(path: String) = privateFiles[path]
         override suspend fun catalogued(name: String) = catalog[name] ?: false
         override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) { finished += name }
-        override fun removeRow(uri: String) { rows.remove(uri) }
+        override fun removeRow(row: StagingRegister.Row) { rows.remove(row.publishId) }
+        override fun stageRow(row: StagingRegister.Row, uri: String) { rows[row.publishId] = row.copy(state = StagingRegister.State.STAGED, uri = uri) }
+        override fun keepRow(row: StagingRegister.Row, nextJudgeAt: Long) { keptAt[row.publishId] = nextJudgeAt }
+        override fun callUp() = call
+        override fun elapsedMs() = clock
         override fun record(line: String) { lines += line }
     }
 
-    private fun leftover(bytes: ByteArray, caller: StagingRegister.Caller = StagingRegister.Caller.CALL, ageH: Long = 25, inputs: List<String> = emptyList()): StagingRegister.Row {
-        val uri = saf.put(".call.cvpart.ogg", bytes)
-        val row = StagingRegister.Row(uri, "content://tree", now - ageH * 60 * 60_000L, caller, "p1", "call.ogg", full.size.toLong(), "/priv/rec_stage_1.tmp", inputs)
-        rows[uri] = row
+    private var ids = 0
+
+    private fun leftover(bytes: ByteArray?, caller: StagingRegister.Caller = StagingRegister.Caller.CALL, ageH: Long = 25, inputs: List<String> = emptyList()): StagingRegister.Row {
+        val uri = bytes?.let { saf.put(".call.cvpart.ogg", it) }
+        val id = "p${ids++}"
+        val row = StagingRegister.Row(
+            id, if (uri == null) StagingRegister.State.CREATING else StagingRegister.State.STAGED, uri, ".call.cvpart.ogg", "content://tree",
+            now - ageH * 60 * 60_000L, caller, "call.ogg", full.size.toLong(), "/priv/rec_stage_1.tmp", inputs,
+        )
+        rows[id] = row
         return row
     }
 
@@ -56,7 +71,7 @@ class HiddenLeftoverByRegisterTest {
         assertTrue(saf.listing().isEmpty())
         val r = sweep()
         assertEquals(1, r.deleted)
-        assertTrue(saf.deleted.contains(row.uri))
+        assertTrue(saf.deleted.contains(row.uri!!))
     }
 
     @Test
@@ -64,13 +79,13 @@ class HiddenLeftoverByRegisterTest {
         val row = leftover(full.copyOf(100), ageH = 2)
         privateFiles[row.privatePath] = full.size.toLong()
         assertEquals(0, sweep().deleted)
-        assertTrue(saf.docs.containsKey(row.uri))
+        assertTrue(saf.docs.containsKey(row.uri!!))
     }
 
     @Test
     fun `a URI that no longer resolves drops its row`() {
         val row = leftover(full.copyOf(100))
-        saf.docs.remove(row.uri)
+        saf.docs.remove(row.uri!!)
         assertEquals(1, sweep().dropped)
         assertTrue(rows.isEmpty())
     }
@@ -83,7 +98,7 @@ class HiddenLeftoverByRegisterTest {
         saf.queryThrows = false
         saf.keyUnreadable = true
         assertEquals(1, sweep().kept)
-        assertTrue(saf.docs.containsKey(row.uri))
+        assertTrue(saf.docs.containsKey(row.uri!!))
     }
 
     @Test
@@ -91,7 +106,7 @@ class HiddenLeftoverByRegisterTest {
         val row = leftover(full.copyOf())
         saf.put("call.ogg", full.copyOf())
         assertEquals(1, sweep().deleted)
-        assertTrue(saf.deleted == listOf(row.uri))
+        assertTrue(saf.deleted == listOf(row.uri!!))
     }
 
     @Test
@@ -100,7 +115,7 @@ class HiddenLeftoverByRegisterTest {
         saf.put("call.ogg", ByteArray(full.size) { 9 })
         privateFiles[row.privatePath] = full.size.toLong()
         assertEquals(1, sweep().kept)
-        assertTrue(saf.docs.containsKey(row.uri))
+        assertTrue(saf.docs.containsKey(row.uri!!))
     }
 
     @Test
@@ -114,7 +129,7 @@ class HiddenLeftoverByRegisterTest {
     fun `incomplete with its private file gone is kept`() {
         val row = leftover(full.copyOf(10))
         assertEquals(1, sweep().kept)
-        assertTrue(saf.docs.containsKey(row.uri))
+        assertTrue(saf.docs.containsKey(row.uri!!))
     }
 
     @Test
@@ -122,7 +137,7 @@ class HiddenLeftoverByRegisterTest {
         val row = leftover(full.copyOf(10), StagingRegister.Caller.MERGE, inputs = listOf("a.ogg", "b.ogg"))
         catalog["a.ogg"] = true; catalog["b.ogg"] = true
         assertEquals(1, sweep().deleted)
-        assertTrue(saf.deleted.contains(row.uri))
+        assertTrue(saf.deleted.contains(row.uri!!))
     }
 
     @Test
@@ -135,7 +150,7 @@ class HiddenLeftoverByRegisterTest {
         assertTrue(saf.docs.values.any { it.name == "call.ogg" })
         assertTrue(rows.isEmpty())
         assertTrue(lines.any { it.startsWith("publish: finished a staging file left by a killed publish") })
-        assertTrue(row.uri.isNotEmpty())
+        assertTrue(row.uri!!.isNotEmpty())
     }
 
     @Test
@@ -157,12 +172,69 @@ class HiddenLeftoverByRegisterTest {
     }
 
     @Test
+    fun `a call starting stops the run before a delete`() {
+        val row = leftover(full.copyOf(10))
+        privateFiles[row.privatePath] = full.size.toLong()
+        call = true
+        val r = sweep()
+        assertEquals(0, r.deleted)
+        assertTrue(saf.docs.containsKey(row.uri!!))
+    }
+
+    @Test
+    fun `a leftover whose timed-out write still runs is never touched`() {
+        val row = leftover(full.copyOf(10))
+        privateFiles[row.privatePath] = full.size.toLong()
+        saf.runningWrites += row.publishId
+        assertEquals(1, sweep().kept)
+        assertTrue(saf.docs.containsKey(row.uri!!))
+    }
+
+    @Test
+    fun `a kept row backs off 1 h, and is not judged again before then`() {
+        val row = leftover(full.copyOf())
+        privateFiles[row.privatePath] = full.size.toLong()
+        sweep()
+        assertEquals(now + 60 * 60_000L, keptAt[row.publishId])
+        val later = row.copy(nextJudgeAt = keptAt[row.publishId]!!, kept = 1)
+        val r = runBlocking { StagingLeftoverSweep(env).run(listOf(later), now + 10 * 60_000L) }
+        assertEquals(0, r.kept)
+        assertEquals(1, r.left)
+    }
+
+    @Test
+    fun `a CREATING row whose create landed late is found by its hidden name, then judged`() {
+        val row = leftover(null)
+        val late = saf.put(".call.cvpart.ogg", full.copyOf(10))
+        privateFiles[row.privatePath] = full.size.toLong()
+        assertEquals(1, sweep().deleted)
+        assertTrue(saf.deleted.contains(late))
+    }
+
+    @Test
+    fun `a CREATING row whose create never happened is dropped`() {
+        leftover(null)
+        assertEquals(1, sweep().dropped)
+        assertTrue(rows.isEmpty())
+    }
+
+    @Test
+    fun `the run stops at its 30 s budget and at 50 rows`() {
+        repeat(60) { val r = leftover(full.copyOf(10)); privateFiles[r.privatePath] = full.size.toLong() }
+        val r = sweep()
+        assertEquals(50, r.deleted + r.kept + r.dropped + r.finished)
+        val slow = object : StagingLeftoverSweep.Env by env { override fun elapsedMs() = clock.also { clock += 31_000L } }
+        val r2 = runBlocking { StagingLeftoverSweep(slow).run(rows.values.toList(), now) }
+        assertEquals("the budget was already spent: nothing more is judged", 0, r2.deleted + r2.kept + r2.dropped + r2.finished)
+    }
+
+    @Test
     fun `anything not proven is kept and counted`() {
         val row = leftover(full.copyOf())
         privateFiles[row.privatePath] = full.size.toLong() // complete, private intact, no final: the owner republishes it
         val r = sweep()
         assertEquals(1, r.kept)
-        assertTrue(saf.docs.containsKey(row.uri))
+        assertTrue(saf.docs.containsKey(row.uri!!))
         assertTrue(r.line.startsWith("temp sweep: staging register rows=1"))
     }
 }
@@ -177,14 +249,51 @@ class StagingLeftoverWiringTest {
         val reg = StagingRegister(java.io.File(context.noBackupFilesDir, "t_${System.nanoTime()}.tsv"))
         StagingRegister.forTest = reg
         try {
-            reg.add(StagingRegister.Row("content://com.android.externalstorage.documents/tree/primary%3AR/document/primary%3AR%2F.a.cvpart.ogg",
-                "content://com.android.externalstorage.documents/tree/primary%3AR", 1L, StagingRegister.Caller.CALL, "p", "a.ogg", 10L, "/gone"), durable = true)
+            reg.put(StagingRegister.Row("p", StagingRegister.State.STAGED, "content://com.android.externalstorage.documents/tree/primary%3AR/document/primary%3AR%2F.a.cvpart.ogg",
+                ".a.cvpart.ogg", "content://com.android.externalstorage.documents/tree/primary%3AR", 1L, StagingRegister.Caller.CALL, "a.ogg", 10L, "/gone"), durable = true)
             CutOffRescueWorker.sweepStagingLeftovers(context)
             // Robolectric has no such provider: the query throws (UNKNOWN) or finds nothing; either way nothing is deleted, and an
             // unknown keeps the row. What must hold: the sweep ran from the file and never threw.
             assertTrue(reg.rows().size <= 1)
         } finally {
             StagingRegister.forTest = null
+        }
+    }
+}
+
+/** Round 2, M3: app start queues the rescue for the register only when a row needs work, and at most once per process. */
+@org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [35])
+class StagingStartChurnTest {
+    private val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+
+    private fun withRegister(vararg rows: StagingRegister.Row, block: () -> Unit) {
+        val reg = StagingRegister(java.io.File(context.noBackupFilesDir, "t_${System.nanoTime()}.tsv"))
+        rows.forEach { reg.put(it, durable = true) }
+        StagingRegister.forTest = reg
+        CutOffRescueWorker.resetStartCheckForTest()
+        try { block() } finally { StagingRegister.forTest = null; CutOffRescueWorker.resetStartCheckForTest() }
+    }
+
+    private fun row(createdAt: Long, nextJudgeAt: Long = 0L) = StagingRegister.Row(
+        "p$createdAt", StagingRegister.State.STAGED, "content://u/1", ".a.cvpart.ogg", "content://tree", createdAt,
+        StagingRegister.Caller.CALL, "a.ogg", 10L, "/x", nextJudgeAt = nextJudgeAt,
+    )
+
+    @org.junit.Test
+    fun `rows that need no work yet (young, or backing off) queue nothing`() {
+        val now = 10L * StagingLeftoverSweep.MIN_AGE_MS
+        withRegister(row(now - 1_000), row(0L, nextJudgeAt = now + 60_000)) {
+            assertTrue(!CutOffRescueWorker.registerNeedsWorkAtStart(context, now))
+        }
+    }
+
+    @org.junit.Test
+    fun `a row that needs work queues once per process, not at every start`() {
+        val now = 10L * StagingLeftoverSweep.MIN_AGE_MS
+        withRegister(row(0L)) {
+            assertTrue(CutOffRescueWorker.registerNeedsWorkAtStart(context, now))
+            assertTrue("asked once per process", !CutOffRescueWorker.registerNeedsWorkAtStart(context, now))
         }
     }
 }

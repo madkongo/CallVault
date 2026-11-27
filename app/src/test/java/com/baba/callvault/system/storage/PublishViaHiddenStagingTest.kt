@@ -25,12 +25,21 @@ class PublishViaHiddenStagingTest {
     private val created = ArrayList<PublishToken>()
     private val renamed = ArrayList<PublishToken>()
 
-    private fun request(token: PublishToken? = null, name: String = "call.ogg", privateBytes: ByteArray = bytes, caller: StagingRegister.Caller = StagingRegister.Caller.WAITING) =
+    private var keyUnknowns = 0
+
+    private fun request(
+        token: PublishToken? = null, name: String = "call.ogg", privateBytes: ByteArray = bytes,
+        caller: StagingRegister.Caller = StagingRegister.Caller.WAITING, keyFailures: Int = 0, publishId: String? = null,
+    ) =
         StagedPublish.Request(
             folder = "content://tree", fileName = name, mime = "audio/ogg", expectedSize = privateBytes.size.toLong(),
             privatePath = "/data/waiting/rec_wait_1.tmp", privateKey = { FakeFolderProvider.keyOf(privateBytes) },
             caller = caller, token = token, nowMs = 1_000L, onCreated = { created += it }, onRenamed = { renamed += it },
+            keyFailures = keyFailures, onKeyUnknown = { keyUnknowns++ }, publishId = publishId,
         )
+
+    private fun row(uri: String?, state: StagingRegister.State = StagingRegister.State.STAGED, id: String = "p0", path: String = "/data/waiting/rec_wait_1.tmp") =
+        StagingRegister.Row(id, state, uri, ".call.cvpart.ogg", "content://tree", 1L, StagingRegister.Caller.WAITING, "call.ogg", bytes.size.toLong(), path)
 
     private fun publisher(saf: FakeFolderProvider, reg: FakeRegister = FakeRegister(), crash: Boolean = false) =
         StagedPublish(saf, reg, { lines += it }, crashAfterRename = { crash })
@@ -53,23 +62,98 @@ class PublishViaHiddenStagingTest {
     }
 
     @Test
-    fun `the register row is written in onCreated, before a byte is written`() {
+    fun `the register row is written BEFORE the create, and holds the URI before a byte is written`() {
         val reg = FakeRegister()
+        var rowAtCreate: StagingRegister.Row? = null
         var rowAtWrite: StagingRegister.Row? = null
         val inner = FakeFolderProvider(bytes)
         val spy = object : StagedPublish.Saf by inner {
-            override fun write(uri: String): Boolean { rowAtWrite = reg.find(uri); return inner.write(uri) }
+            override fun create(name: String, mime: String): String? { rowAtCreate = reg.rows.values.singleOrNull(); return inner.create(name, mime) }
+            override fun write(uri: String): StagedPublish.Write { rowAtWrite = reg.rows.values.singleOrNull(); return inner.write(uri) }
         }
         StagedPublish(spy, reg, { lines += it }).publish(request(caller = StagingRegister.Caller.MERGE))
-        assertEquals(StagingRegister.Caller.MERGE, rowAtWrite!!.caller)
-        assertEquals(bytes.size.toLong(), rowAtWrite!!.expectedSize)
+        assertEquals(StagingRegister.State.CREATING, rowAtCreate!!.state)
+        assertEquals(StagingRegister.Caller.MERGE, rowAtCreate!!.caller)
+        assertEquals(StagingRegister.State.STAGED, rowAtWrite!!.state)
+        assertNotNull(rowAtWrite!!.uri)
     }
 
     @Test
-    fun `a register write that fails does not stop the publish, and says so`() {
+    fun `a register write that fails creates nothing (UNKNOWN), the private copy is kept`() {
         val saf = FakeFolderProvider(bytes)
-        assertNotNull(publisher(saf, FakeRegister().apply { failAdd = true }).publish(request()))
-        assertTrue(lines.contains("publish: staging register write failed"))
+        assertNull(publisher(saf, FakeRegister().apply { failPut = true }).publish(request()))
+        assertTrue(saf.docs.isEmpty())
+        assertEquals(0, saf.calls)
+    }
+
+    @Test
+    fun `an unreadable register creates nothing`() {
+        val saf = FakeFolderProvider(bytes)
+        assertNull(publisher(saf, FakeRegister().apply { unreadable = true }).publish(request()))
+        assertTrue(saf.docs.isEmpty())
+    }
+
+    @Test
+    fun `H1 - a first save on a provider whose ids are not paths makes four provider calls, never a per-child name search`() {
+        val saf = FakeFolderProvider(bytes, pathIds = false)
+        repeat(1_000) { saf.put("other_$it.ogg", ByteArray(1)) }
+        saf.calls = 0; saf.log.clear()
+        assertNotNull(publisher(saf).publish(request()))
+        assertEquals(listOf("create", "write", "rename", "query"), saf.log)
+    }
+
+    @Test
+    fun `a create that times out returns null, keeps the CREATING row and never takes the direct path`() {
+        val saf = FakeFolderProvider(bytes).apply { timeoutOn = setOf("create") }
+        val reg = FakeRegister()
+        assertNull(publisher(saf, reg).publish(request()))
+        assertEquals(StagingRegister.State.CREATING, reg.rows.values.single().state)
+        assertEquals(listOf("create"), saf.log)
+    }
+
+    @Test
+    fun `a write that times out keeps the hidden part and its row, never deletes it`() {
+        val saf = FakeFolderProvider(bytes).apply { timeoutOn = setOf("write") }
+        val reg = FakeRegister()
+        assertNull(publisher(saf, reg).publish(request()))
+        assertTrue(saf.deleted.isEmpty())
+        assertEquals(1, saf.docs.size)
+        assertEquals(StagingRegister.State.STAGED, reg.rows.values.single().state)
+    }
+
+    @Test
+    fun `a copy stopped for a call keeps the hidden part and its row`() {
+        val saf = FakeFolderProvider(bytes).apply { stopWrite = true }
+        val reg = FakeRegister()
+        assertNull(publisher(saf, reg).publish(request()))
+        assertTrue(saf.deleted.isEmpty())
+        assertEquals(1, reg.rows.size)
+    }
+
+    @Test
+    fun `a rename that times out returns null and never takes the direct path`() {
+        val saf = FakeFolderProvider(bytes).apply { timeoutOn = setOf("rename") }
+        assertNull(publisher(saf).publish(request()))
+        assertEquals(1, saf.docs.size)
+        assertTrue(saf.docs.values.single().name.startsWith("."))
+    }
+
+    @Test
+    fun `an earlier write of this file still running keeps everything`() {
+        val saf = FakeFolderProvider(bytes)
+        val reg = FakeRegister()
+        val part = saf.put(".call.cvpart.ogg", bytes.copyOf(10))
+        reg.rows["p0"] = row(part)
+        saf.runningWrites += "p0"
+        assertNull(publisher(saf, reg).publish(request()))
+        assertTrue(saf.deleted.isEmpty())
+    }
+
+    @Test
+    fun `a register write that fails stops the publish, and says so`() {
+        val saf = FakeFolderProvider(bytes)
+        assertNull(publisher(saf, FakeRegister().apply { failPut = true }).publish(request()))
+        assertTrue(lines.any { it.startsWith("publish: staging register write failed") })
     }
 
     @Test
@@ -114,12 +198,22 @@ class PublishViaHiddenStagingTest {
     }
 
     @Test
-    fun `a resume with an unreadable content key is a mismatch, never an adoption`() {
+    fun `a resume with an unreadable content key retries, never publishes a duplicate`() {
         val saf = FakeFolderProvider(bytes).apply { keyUnreadable = true }
         val final = saf.put("call.ogg", bytes.copyOf())
-        val r = publisher(saf).publish(request(PublishToken("p1", null, final, bytes.size.toLong())))!!
-        assertFalse(r.adopted)
-        assertEquals(2, saf.docs.size)
+        assertNull(publisher(saf).publish(request(PublishToken("p1", null, final, bytes.size.toLong()))))
+        assertEquals(1, saf.docs.size)
+        assertEquals(1, keyUnknowns)
+    }
+
+    @Test
+    fun `after three unreadable keys the resume reads nothing and keeps the private copy`() {
+        val saf = FakeFolderProvider(bytes)
+        val final = saf.put("call.ogg", bytes.copyOf())
+        saf.calls = 0
+        assertNull(publisher(saf).publish(request(PublishToken("p1", null, final, bytes.size.toLong()), keyFailures = 3)))
+        assertEquals(0, saf.calls)
+        assertEquals(1, saf.docs.size)
     }
 
     @Test
@@ -217,16 +311,49 @@ class PublishViaHiddenStagingTest {
     }
 
     @Test
-    fun `a killed write leaves our hidden leftover - the next attempt finds it by document id and deletes it by URI`() {
+    fun `a killed write leaves our hidden leftover - the next attempt finds it from the register and deletes it by URI`() {
         val saf = FakeFolderProvider(bytes)
         val reg = FakeRegister()
         val leftover = saf.put(".call.cvpart.ogg", bytes.copyOf(100))
-        reg.add(StagingRegister.Row(leftover, "content://tree", 1L, StagingRegister.Caller.WAITING, "p0", "call.ogg", bytes.size.toLong(), "/data/waiting/rec_wait_1.tmp"))
+        reg.rows["p0"] = row(leftover)
         assertFalse("a listing never shows it", saf.listing().any { it.startsWith(".") })
         val r = publisher(saf, reg).publish(request())!!
         assertTrue(saf.deleted.contains(leftover))
         assertEquals(listOf("call.ogg"), saf.docs.values.map { it.name })
         assertEquals("call.ogg", r.name)
+    }
+
+    @Test
+    fun `our own complete leftover of this file is finished by rename, never uploaded again`() {
+        val saf = FakeFolderProvider(bytes)
+        val reg = FakeRegister()
+        reg.rows["p0"] = row(saf.put(".call.cvpart.ogg", bytes.copyOf()))
+        val r = publisher(saf, reg).publish(request())!!
+        assertTrue(r.adopted)
+        assertEquals(listOf("call.ogg"), saf.docs.values.map { it.name })
+        assertFalse(saf.log.contains("write"))
+    }
+
+    @Test
+    fun `a leftover registered for ANOTHER private file is never touched`() {
+        val saf = FakeFolderProvider(bytes)
+        val reg = FakeRegister()
+        val other = saf.put(".call.cvpart.ogg", bytes.copyOf(10))
+        reg.rows["p9"] = row(other, id = "p9", path = "/data/waiting/rec_wait_OTHER.tmp")
+        publisher(saf, reg).publish(request())!!
+        assertTrue(saf.docs.containsKey(other))
+        assertTrue(saf.deleted.isEmpty())
+    }
+
+    @Test
+    fun `a CREATING row on a path-id provider is looked up by its hidden name, so a late create is found`() {
+        val saf = FakeFolderProvider(bytes)
+        val reg = FakeRegister()
+        saf.put(".call.cvpart.ogg", bytes.copyOf()) // the create answered late
+        reg.rows["p0"] = row(null, StagingRegister.State.CREATING)
+        val r = publisher(saf, reg).publish(request())!!
+        assertTrue(r.adopted)
+        assertEquals(1, saf.docs.size)
     }
 
     @Test

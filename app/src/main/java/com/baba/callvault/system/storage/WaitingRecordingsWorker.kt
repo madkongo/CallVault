@@ -79,6 +79,8 @@ class WaitingRecordingsWorker(ctx: Context, params: WorkerParameters) : Coroutin
             val result = SafPublish.publish(
                 context, target, name, mimeType, file, StagingRegister.Caller.WAITING, durable = true,
                 resume = SafPublish.tokenOf(file), onCreated = tokenToNote, onRenamed = tokenToNote,
+                shouldStop = { com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(context) },
+                keyFailures = SafPublish.keyFailuresOf(file), onKeyUnknown = SafPublish.countKeyFailure(file, durable = true),
             ) ?: return null
             val uri = Uri.parse(result.uri)
             if (result.name != name) AppLogger.w(TAG, "The folder named the waiting call differently (a clash); using the provider's name")

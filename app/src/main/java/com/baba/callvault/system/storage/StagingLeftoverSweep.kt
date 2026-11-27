@@ -12,76 +12,97 @@ import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.CancellationException
 
 /**
- * What happens to a staging document a killed publish left in the user's folder (G16 §2.4 T13, r4 R3-1). Runs in the rescue's temp
- * sweep. It reads the [StagingRegister] and never lists the folder: the external-storage provider hides dot-files from listings, so
- * the register's URI is the only way to find one.
+ * What happens to a staging document a killed publish left in the user's folder (G16 §2.4 T13, r4 R3-1; round 2). Runs in the
+ * rescue worker AFTER its rescue loop, so a hung provider never delays saving a cut-off call. It reads the [StagingRegister] and
+ * never lists the folder for it: the external-storage provider hides dot-files from listings, so the register is the only handle.
  *
- * Every reading is fresh, and every unknown keeps the document (checklist 5). A document is deleted, by its recorded URI only, when
- * its final document is confirmed (size + content key) or it is a proven orphan (incomplete while its private file is intact, or a
- * failed merge whose inputs are all still catalogued). A complete one with no other copy is FINISHED, never deleted.
+ * Every reading is fresh, every provider call is bounded by the [Env], and every unknown keeps the document (checklist 5). A
+ * document is deleted, by its recorded URI only, when its final document is confirmed (size + content key) or it is a proven orphan
+ * (incomplete while its private file is intact, or a failed merge whose inputs are all still catalogued). A complete one with no
+ * other copy is FINISHED, never deleted. A call starting stops the run before the next delete or rename (round 2, L2). A kept row
+ * backs off: 1 h, 6 h, 24 h, then daily.
  */
 class StagingLeftoverSweep(private val env: Env) {
 
     interface Env {
         /** The document at [uri]; null when it no longer resolves; throws when unknown. */
-        fun query(uri: String): StagedPublish.Doc?
-        fun contentKey(uri: String, size: Long): String?
-        /** The document called [name] in [folder], by document id (a listing only as a fallback); null when none; throws when unknown. */
-        fun findByName(folder: String, name: String): String?
-        fun delete(uri: String): Boolean
+        fun query(row: StagingRegister.Row, uri: String): StagedPublish.Doc?
+        fun contentKey(row: StagingRegister.Row, uri: String, size: Long): String?
+        /** The document called [name] in the row's folder; null when none; throws when unknown (never "not found"). */
+        fun findByName(row: StagingRegister.Row, name: String): String?
+        fun delete(row: StagingRegister.Row, uri: String): Boolean
         /** Renames [uri] in its folder; the new URI or null. */
-        fun rename(uri: String, name: String): String?
+        fun rename(row: StagingRegister.Row, uri: String, name: String): String?
+        /** Whether a timed-out write of this row's publish still holds its slot. */
+        fun writeRunning(row: StagingRegister.Row): Boolean
         /** The private file's size, or null when it is gone. */
         fun privateSize(path: String): Long?
         /** Whether the catalog has a row for [name]; null when it cannot be read. */
         suspend fun catalogued(name: String): Boolean?
         /** Catalogues and hands on a finished leftover; see the finish row. */
         suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long)
-        fun removeRow(uri: String)
+        fun removeRow(row: StagingRegister.Row)
+        fun stageRow(row: StagingRegister.Row, uri: String)
+        fun keepRow(row: StagingRegister.Row, nextJudgeAt: Long)
+        /** A call is up (or the state cannot be read): stop before the next delete or rename. */
+        fun callUp(): Boolean
+        fun elapsedMs(): Long
         fun record(line: String)
     }
 
-    data class Report(val rows: Int, val deleted: Int, val finished: Int, val kept: Int, val dropped: Int) {
-        val line: String get() = "temp sweep: staging register rows=$rows deleted=$deleted finished=$finished kept=$kept dropped=$dropped"
+    data class Report(val rows: Int, val deleted: Int, val finished: Int, val kept: Int, val dropped: Int, val left: Int) {
+        val line: String get() =
+            "temp sweep: staging register rows=$rows deleted=$deleted finished=$finished kept=$kept dropped=$dropped left=$left"
     }
 
-    private enum class Action { DROP, KEEP, DELETED, FINISHED }
+    private enum class Action { DROP, KEEP, DELETED, FINISHED, STOP }
 
-    suspend fun run(rows: List<StagingRegister.Row>, nowMs: Long, minAgeMs: Long = MIN_AGE_MS): Report {
+    suspend fun run(rows: List<StagingRegister.Row>, nowMs: Long, minAgeMs: Long = MIN_AGE_MS, live: Set<String> = emptySet()): Report {
         var deleted = 0; var finished = 0; var kept = 0; var dropped = 0
-        val old = rows.filter { nowMs - it.createdAt > minAgeMs }
-        for (row in old) {
-            when (judge(row)) {
+        val due = rows.filter { StagingRegister.needsWork(it, nowMs, minAgeMs, live) }
+        val start = env.elapsedMs()
+        var judged = 0
+        for (row in due) {
+            if (judged >= MAX_ROWS || env.elapsedMs() - start >= BUDGET_MS) break
+            judged++
+            when (judgeOrKeep(row)) {
                 Action.DROP -> dropped++
-                Action.KEEP -> kept++
+                Action.KEEP -> { kept++; env.keepRow(row, nowMs + StagingRegister.backoffMs(row.kept + 1)) }
                 Action.DELETED -> deleted++
                 Action.FINISHED -> finished++
+                Action.STOP -> break
             }
         }
-        return Report(rows.size, deleted, finished, kept + (rows.size - old.size), dropped)
+        return Report(rows.size, deleted, finished, kept, dropped, left = rows.size - deleted - finished - dropped - kept)
+    }
+
+    private suspend fun judgeOrKeep(row: StagingRegister.Row): Action = try {
+        judge(row)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Action.KEEP // any unknown keeps it
     }
 
     private suspend fun judge(row: StagingRegister.Row): Action {
-        val doc = try {
-            env.query(row.uri)
-        } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            return Action.KEEP // unknown: look again next run
+        if (env.writeRunning(row)) return Action.KEEP // its late write may still be landing: never touched under it
+        val uri = row.uri ?: run {
+            // A create whose answer never came: the budgeted by-name lookup is only ever made here, never on a call path.
+            val found = env.findByName(row, row.hiddenName) ?: run { env.removeRow(row); return Action.DROP }
+            env.stageRow(row, found)
+            found
         }
-        if (doc == null) {
-            env.removeRow(row.uri)
-            return Action.DROP
-        }
+        val doc = env.query(row, uri) ?: run { env.removeRow(row); return Action.DROP }
         // The URI must still name one of our hidden staging documents; anything else is not ours to touch now.
         if (!RecordingNames.isHiddenStaging(doc.name)) return Action.KEEP
-        val key = runCatchingSuspend { env.contentKey(row.uri, doc.size) }.getOrNull() ?: return Action.KEEP
-        val finalConfirmed = try { finalConfirmed(row, key) } catch (e: CancellationException) { throw e } catch (e: Exception) { return Action.KEEP }
-        if (finalConfirmed) return deleteByUri(row)
-        val privateSize = runCatchingSuspend { env.privateSize(row.privatePath) }.getOrElse { return Action.KEEP }
-        if (doc.size < row.expectedSize && privateSize == row.expectedSize) return deleteByUri(row)
+        val key = env.contentKey(row, uri, doc.size) ?: return Action.KEEP
+        if (finalConfirmed(row, key)) return deleteByUri(row, uri)
+        val privateSize = env.privateSize(row.privatePath)
+        if (doc.size < row.expectedSize && privateSize == row.expectedSize) return deleteByUri(row, uri)
         if (row.caller == StagingRegister.Caller.MERGE && doc.size < row.expectedSize) {
             val merged = env.catalogued(row.finalName) ?: return Action.KEEP
             val inputs = row.mergeInputs.map { env.catalogued(it) }
-            if (!merged && row.mergeInputs.isNotEmpty() && inputs.all { it == true }) return deleteByUri(row)
+            if (!merged && row.mergeInputs.isNotEmpty() && inputs.all { it == true }) return deleteByUri(row, uri)
         }
         val complete = doc.size == row.expectedSize && row.expectedSize > 0L
         val otherCopyGone = if (row.caller == StagingRegister.Caller.MERGE) {
@@ -89,36 +110,34 @@ class StagingLeftoverSweep(private val env: Env) {
         } else {
             privateSize == null
         }
-        if (complete && otherCopyGone) return finishLeftover(row, doc.size)
+        if (complete && otherCopyGone) return finishLeftover(row, uri, doc.size)
         env.record("temp sweep: a staging document is kept, not proven (caller=${row.caller})")
         return Action.KEEP
     }
 
     private fun finalConfirmed(row: StagingRegister.Row, key: String): Boolean {
         for (candidate in WaitingPublisher.candidates(row.finalName)) {
-            val uri = env.findByName(row.folder, candidate) ?: return false
-            val doc = env.query(uri) ?: continue
-            if (doc.size == row.expectedSize && env.contentKey(uri, doc.size) == key) return true
+            val uri = env.findByName(row, candidate) ?: return false
+            val doc = env.query(row, uri) ?: continue
+            if (doc.size == row.expectedSize && env.contentKey(row, uri, doc.size) == key) return true
         }
         return false
     }
 
-    private fun deleteByUri(row: StagingRegister.Row): Action {
-        if (!runCatchingSuspend { env.delete(row.uri) }.getOrDefault(false)) return Action.KEEP
-        env.removeRow(row.uri)
+    private fun deleteByUri(row: StagingRegister.Row, uri: String): Action {
+        if (env.callUp()) return Action.STOP
+        if (!runCatching { env.delete(row, uri) }.getOrDefault(false)) return Action.KEEP
+        env.removeRow(row)
         return Action.DELETED
     }
 
     /** It may be the only copy: renamed to the final name (or the next free one), catalogued with this URI as proof, handed on. */
-    private suspend fun finishLeftover(row: StagingRegister.Row, size: Long): Action {
-        val name = try {
-            WaitingPublisher.freeName(row.finalName) { env.findByName(row.folder, it) != null }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) {
-            return Action.KEEP
-        }
-        val renamed = runCatchingSuspend { env.rename(row.uri, name) }.getOrNull() ?: return Action.KEEP
-        env.removeRow(row.uri)
-        val given = runCatchingSuspend { env.query(renamed)?.name }.getOrNull() ?: name
+    private suspend fun finishLeftover(row: StagingRegister.Row, uri: String, size: Long): Action {
+        val name = WaitingPublisher.freeName(row.finalName) { env.findByName(row, it) != null }
+        if (env.callUp()) return Action.STOP
+        val renamed = runCatchingSuspend { env.rename(row, uri, name) }.getOrNull() ?: return Action.KEEP
+        env.removeRow(row)
+        val given = runCatchingSuspend { env.query(row, renamed)?.name }.getOrNull() ?: name
         env.finish(row, renamed, given, size)
         env.record(
             "publish: finished a staging file left by a killed publish: ${com.baba.callvault.system.diagnostics.CallEndLog.safeName(given)}" +
@@ -130,5 +149,11 @@ class StagingLeftoverSweep(private val env: Env) {
     companion object {
         /** 24 h (M10b). The debug hook `g16_staging_age_ms` shortens it for device run 4. */
         const val MIN_AGE_MS = 24 * 60 * 60_000L
+
+        /** Round 2: the whole sweep's budget per run; rows left over wait for the next run. */
+        const val BUDGET_MS = 30_000L
+
+        /** Round 2: at most this many rows judged per run. */
+        const val MAX_ROWS = 50
     }
 }

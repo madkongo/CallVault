@@ -11,8 +11,9 @@ package com.baba.callvault.system.storage
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.data.recordings.FileFingerprint
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
@@ -21,49 +22,145 @@ import java.io.FileNotFoundException
 import java.io.RandomAccessFile
 
 /**
- * The folder side of [StagedPublish] over SAF (G16 §2.4): every publish of a staged recording into the user's folder goes through
- * [publish]. A query that the provider answers with "not found" (FileNotFoundException, zero rows, or ExternalStorageProvider's
- * IllegalArgumentException carrying it) is "gone"; any other failure is UNKNOWN and is thrown, never read as "gone" (checklist 1).
+ * The folder side of [StagedPublish] over SAF (G16 §2.4; round 2, M1): every provider call is its OWN bound through [BoundedCall],
+ * on a slot named for this caller and publish (`publish:<caller>:<publishId>:<op>`), so a slow repair copy never starves a call-end
+ * publish, and a whole publish never runs inside one bound (no nesting). A timeout, a busy slot or a failed thread start is
+ * [StagedPublish.Unknown]. A query that the provider answers with "not found" (FileNotFoundException, zero rows, or
+ * ExternalStorageProvider's IllegalArgumentException carrying it) is "gone"; any other failure throws.
+ *
+ * Bounds (each a timeout = UNKNOWN for that publish; the private copy and the registered part are kept):
+ * - query, document-id lookup, listing, rename, delete, content key: [META_CAP_MS] (10 s);
+ * - create: [CREATE_CAP_MS] (15 s);
+ * - the copy: [writeCapMs] = 60 s + 1 s per 512 KB, at most 15 min; it checks [shouldStop] between 64 KB chunks.
+ * - an optional [deadlineElapsedMs] caps every bound to what is left (G02-E's repair budget).
  */
 object SafPublish {
 
     private const val TAG = "CV:SafPublish"
+    const val META_CAP_MS = 10_000L
+    const val CREATE_CAP_MS = 15_000L
+    private const val WRITE_BASE_MS = 60_000L
+    private const val WRITE_PER_BLOCK_MS = 1_000L
+    private const val WRITE_BLOCK_BYTES = 512L * 1024
+    private const val WRITE_MAX_MS = 15 * 60_000L
+    private const val CHUNK = 64 * 1024
 
-    /** The folder adapter for one tree, writing [src]. */
-    class TreeSaf(private val context: Context, private val tree: Uri, private val src: File) : StagedPublish.Saf {
+    /** The copy's bound: 60 s + 1 s per 512 KB, at most 15 min (round 2). */
+    fun writeCapMs(bytes: Long): Long = (WRITE_BASE_MS + (bytes.coerceAtLeast(0L) / WRITE_BLOCK_BYTES) * WRITE_PER_BLOCK_MS).coerceAtMost(WRITE_MAX_MS)
+
+    /** The slot of [op] for [publishId] of [caller]. */
+    fun slot(caller: StagingRegister.Caller, publishId: String, op: String) = "publish:${caller.name}:$publishId:$op"
+
+    /** The folder adapter for one tree and one publish, writing [src]. */
+    class TreeSaf(
+        private val context: Context,
+        private val tree: Uri,
+        private val src: File,
+        private val caller: StagingRegister.Caller,
+        private val publishId: String,
+        private val shouldStop: () -> Boolean = { false },
+        private val deadlineElapsedMs: Long? = null,
+        /** G02-E's debug fault REPAIR_CRASH_MID_COPY: kill the process half-way through the copy. */
+        private val crashMidCopy: Boolean = false,
+        private val log: (String) -> Unit = {},
+    ) : StagedPublish.Saf {
         private val folderId: String = runCatching { DocumentsContract.getDocumentId(tree) }
             .getOrElse { DocumentsContract.getTreeDocumentId(tree) }
 
-        /** Ids that are `<root>:<path>` (ExternalStorageProvider): a child's id is the parent's plus `/name`. */
-        private val pathIds: Boolean = folderId.contains(':')
+        /** ExternalStorageProvider ids are `<root>:<path>`; a child is the parent's id plus `/name`. */
+        override val pathIds: Boolean = tree.authority == EXTERNAL_STORAGE && folderId.contains(':')
 
-        override fun create(name: String, mime: String): String? =
-            DocumentFile.fromTreeUri(context, tree)?.createFile(mime, name)?.uri?.toString()
+        private fun <T : Any> bounded(op: String, capMs: Long, work: () -> T?): T? {
+            val left = deadlineElapsedMs?.let { it - android.os.SystemClock.elapsedRealtime() } ?: Long.MAX_VALUE
+            val cap = minOf(capMs, left)
+            if (cap <= 0L) throw StagedPublish.Unknown("$op: no time left")
+            return when (val r = BoundedCall.run(slot(caller, publishId, op), cap, { log("publish: folder step $op did not answer") }) { work() }) {
+                is BoundedResult.Done -> r.value
+                BoundedResult.NoValue -> null
+                is BoundedResult.Threw -> throw r.error
+                else -> throw StagedPublish.Unknown("$op: ${r.javaClass.simpleName}")
+            }
+        }
 
-        override fun write(uri: String): Boolean = SafHelper.writeStagedFileToUri(context, src, Uri.parse(uri))
+        override fun create(name: String, mime: String): String? = bounded("create", CREATE_CAP_MS) {
+            DocumentsContract.createDocument(context.contentResolver, parentUri(), mime, name)?.toString()
+        }
 
-        override fun rename(uri: String, name: String): String? =
+        override fun write(uri: String): StagedPublish.Write =
+            bounded("write", writeCapMs(src.length())) { copy(Uri.parse(uri)) } ?: StagedPublish.Write.FAILED
+
+        override fun writeRunning(publishId: String): Boolean =
+            StagingRegister.Caller.entries.any { BoundedCall.isRunning(slot(it, publishId, "write")) }
+
+        override fun rename(uri: String, name: String): String? = bounded("rename", META_CAP_MS) {
             DocumentsContract.renameDocument(context.contentResolver, Uri.parse(uri), name)?.toString()
+        }
 
-        override fun query(uri: String): StagedPublish.Doc? = queryDoc(context, uri)
+        override fun query(uri: String): StagedPublish.Doc? = bounded("query", META_CAP_MS) { queryDoc(context, uri) ?: GONE }?.takeIf { it !== GONE }
 
-        override fun contentKey(uri: String, size: Long): String? =
+        override fun contentKey(uri: String, size: Long): String? = bounded("key", META_CAP_MS) {
             FileFingerprint.of(context, Uri.parse(uri), size, 0L)?.contentKey()
+        }
 
-        override fun findByName(name: String): String? = find(name)
+        private var listing: Map<String, String>? = null
 
-        fun find(name: String): String? {
+        override fun findByName(name: String): String? {
             if (pathIds) {
                 // By document id, as HideRecordings.findMarker does: the provider hides dot-files from listings.
                 val direct = DocumentsContract.buildDocumentUriUsingTree(tree, "$folderId/$name").toString()
-                return direct.takeIf { queryDoc(context, it)?.name == name }
+                return query(direct)?.takeIf { it.name == name }?.let { direct }
             }
-            // A provider whose ids are not paths: a listing is the only way (it shows dot-files or not, as it likes).
-            return DocumentFile.fromTreeUri(context, tree)?.findFile(name)?.uri?.toString()
+            // Kotlin L3: ONE direct children query per publish (never findFile per child); a failure, an error or a still-loading
+            // provider is UNKNOWN, never "not found".
+            val names = listing ?: (bounded("list", META_CAP_MS) { listNames() } ?: throw StagedPublish.Unknown("list: no answer"))
+                .also { listing = it }
+            return names[name]
         }
 
-        override fun delete(uri: String): Boolean = DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(uri))
+        private fun listNames(): Map<String, String> {
+            val children = DocumentsContract.buildChildDocumentsUriUsingTree(tree, folderId)
+            val cols = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val c = context.contentResolver.query(children, cols, null, null, null) ?: throw StagedPublish.Unknown("list: no cursor")
+            return c.use {
+                val extras = it.extras
+                if (extras != null && (extras.containsKey(DocumentsContract.EXTRA_ERROR) || extras.containsKey(DocumentsContract.EXTRA_LOADING))) {
+                    throw StagedPublish.Unknown("list: the provider is loading or failed")
+                }
+                // walk-filter: a lookup of OUR exact names (the hidden staging name, the target and its numbered names), never a catalogue
+                buildMap { while (it.moveToNext()) { val n = it.getString(1) ?: continue; put(n, DocumentsContract.buildDocumentUriUsingTree(tree, it.getString(0)).toString()) } }
+            }
+        }
+
+        override fun delete(uri: String): Boolean = bounded("delete", META_CAP_MS) {
+            DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(uri))
+        } == true
+
+        private fun parentUri(): Uri = DocumentsContract.buildDocumentUriUsingTree(tree, folderId)
+
+        /** Copies [src] in 64 KB chunks; [StagedPublish.Write.STOPPED] when [shouldStop] says a call started. */
+        private fun copy(dest: Uri): StagedPublish.Write {
+            val out = context.contentResolver.openOutputStream(dest, "wt") ?: return StagedPublish.Write.FAILED
+            out.use { o ->
+                src.inputStream().use { input ->
+                    val buf = ByteArray(CHUNK)
+                    val crashAt = if (crashMidCopy) src.length() / 2 else -1L
+                    var copied = 0L
+                    var n = input.read(buf)
+                    while (n >= 0) { // ends at the source's end: bounded by its length
+                        if (shouldStop()) return StagedPublish.Write.STOPPED
+                        o.write(buf, 0, n)
+                        copied += n
+                        if (crashAt in 0..copied) { o.flush(); android.os.Process.killProcess(android.os.Process.myPid()) } // debug fault only
+                        n = input.read(buf)
+                    }
+                }
+            }
+            return StagedPublish.Write.OK
+        }
     }
+
+    private const val EXTERNAL_STORAGE = "com.android.externalstorage.documents"
+    private val GONE = StagedPublish.Doc("", null, -1L)
 
     /** One document's name, type and size; null when it is gone; throws when the provider cannot say. */
     fun queryDoc(context: Context, uri: String): StagedPublish.Doc? {
@@ -96,31 +193,41 @@ object SafPublish {
         }
     }.getOrNull()
 
+    /** The register over [StagedPublish.Reg]; [durable] as the caller's path allows. */
+    fun reg(context: Context, durable: Boolean): StagedPublish.Reg {
+        val register = StagingRegister.of(context)
+        return object : StagedPublish.Reg {
+            override fun put(row: StagingRegister.Row) = register.put(row, durable)
+            override fun stage(publishId: String, uri: String) =
+                register.update(publishId, durable) { it.copy(state = StagingRegister.State.STAGED, uri = uri) }
+            override fun remove(publishId: String) = register.remove(publishId, durable)
+            override fun all() = register.rowsOrNull()
+        }
+    }
+
     /**
      * Publishes [src] into [folderUri] as [fileName] through the hidden staging name. [durable]: the register's write is fsynced
-     * inline only from a worker; the stop path passes false and the fsync follows on [NoteSync]. Null when it did not reach the
-     * folder (the private copy is kept by the caller). Never throws.
+     * inline only from a worker; the stop path passes false and the fsync follows on [NoteSync]. [shouldStop]: the repair, rescue
+     * and waiting publisher stop for a call; a call-end publish never stops. Null when it did not reach the folder (the private copy
+     * is kept by the caller). Never throws.
      */
     fun publish(
         context: Context, folderUri: Uri, fileName: String, mimeType: String, src: File, caller: StagingRegister.Caller, durable: Boolean,
         resume: PublishToken? = null, mergeInputs: List<String> = emptyList(),
         onCreated: (PublishToken) -> Unit = {}, onRenamed: (PublishToken) -> Unit = {},
+        shouldStop: () -> Boolean = { false }, publishId: String? = null, privateKey: (() -> String?)? = null,
+        deadlineElapsedMs: Long? = null, keyFailures: Int = 0, onKeyUnknown: () -> Unit = {}, crashMidCopy: Boolean = false,
     ): StagedPublish.Result? = runCatching {
-        val register = StagingRegister.of(context)
-        val reg = object : StagedPublish.Reg {
-            override fun add(row: StagingRegister.Row) = register.add(row, durable)
-            override fun remove(uri: String) = register.remove(uri, durable)
-            override fun find(uri: String) = register.find(uri)
-        }
+        val id = publishId ?: resume?.publishId ?: java.util.UUID.randomUUID().toString()
+        val line = { s: String -> CallEndLog.record(context, s) }
         val faults = DebugFaults.current()
-        val publisher = StagedPublish(TreeSaf(context, folderUri, src), reg, { CallEndLog.record(context, it) }) {
-            faults.has(DebugFaults.Fault.G16_CRASH_AFTER_RENAME)
-        }
-        publisher.publish(
+        val saf = TreeSaf(context, folderUri, src, caller, id, shouldStop, deadlineElapsedMs, crashMidCopy, line)
+        StagedPublish(saf, reg(context, durable), line) { faults.has(DebugFaults.Fault.G16_CRASH_AFTER_RENAME) }.publish(
             StagedPublish.Request(
                 folder = folderUri.toString(), fileName = fileName, mime = mimeType, expectedSize = src.length(), privatePath = src.path,
-                privateKey = { privateKey(src) }, caller = caller, token = resume, nowMs = System.currentTimeMillis(),
-                mergeInputs = mergeInputs, onCreated = onCreated, onRenamed = onRenamed,
+                privateKey = privateKey ?: { privateKey(src) }, caller = caller, token = resume, nowMs = System.currentTimeMillis(),
+                mergeInputs = mergeInputs, publishId = id, keyFailures = keyFailures, onKeyUnknown = onKeyUnknown,
+                onCreated = onCreated, onRenamed = onRenamed,
             ),
         )
     }.onFailure { AppLogger.e(TAG, "Publishing into the folder failed; the private copy is kept: ${it.javaClass.simpleName}") }.getOrNull()
@@ -129,8 +236,21 @@ object SafPublish {
     fun tokenOf(noteOwner: File): PublishToken? =
         WaitingNoteStore.read(noteOwner)?.let { PublishToken.from(StagingNote.fields(it)) }
 
+    /** How many times a resume of [noteOwner] found the content key unreadable. */
+    fun keyFailuresOf(noteOwner: File): Int =
+        WaitingNoteStore.read(noteOwner)?.let { StagingNote.fields(it)[PublishToken.KEY_KEY_FAILURES]?.toIntOrNull() } ?: 0
+
+    /** Counts one unreadable content key into [noteOwner]'s note. */
+    fun countKeyFailure(noteOwner: File, durable: Boolean): () -> Unit = {
+        WaitingNoteStore.updateFields(noteOwner, durable, mapOf(PublishToken.KEY_KEY_FAILURES to (keyFailuresOf(noteOwner) + 1).toString()))
+    }
+
     /** Token callbacks that commit into [noteOwner]'s note through the store ([durable] as the caller's path allows). */
     fun noteCallbacks(noteOwner: File, durable: Boolean): (PublishToken) -> Unit = { token ->
         WaitingNoteStore.updateFields(noteOwner, durable, token.fields())
     }
+
+    /** A staging-leftover adapter for one row's folder (the sweep). */
+    fun sweepSaf(context: Context, folder: String, publishId: String, caller: StagingRegister.Caller, deadlineElapsedMs: Long): TreeSaf =
+        TreeSaf(context, Uri.parse(folder), File(""), caller, publishId, deadlineElapsedMs = deadlineElapsedMs, log = { CallEndLog.record(context, it) })
 }

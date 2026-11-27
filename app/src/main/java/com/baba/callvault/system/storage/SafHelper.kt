@@ -199,7 +199,9 @@ object SafHelper {
      * Since G16 §2.4 (#346) the bytes go into a hidden `.<base>.cvpart.<ext>` with the real mime first and are renamed once
      * complete ([SafPublish], [StagedPublish]); every caller says who it is ([caller], for the staging register) and whether its
      * path may fsync inline ([durable]: workers only). A first attempt never adopts an existing document; only a [resume] token
-     * may, on size and content key.
+     * may, on size and content key. Returns only the URI: the callers keep the name and mime they asked for, as before (a provider
+     * that numbers a clash renames the document, and the engine/VRC catalogue under their asked name exactly as they did with the
+     * direct create; the waiting publisher, which needs the provider's name, calls [SafPublish.publish] for its [StagedPublish.Result]).
      *
      * @return the new document's URI, or null if the file could not be created or written. On failure
      *   the caller keeps the staged file rather than deleting it: an unpublished recording on internal
@@ -217,7 +219,14 @@ object SafHelper {
         mergeInputs: List<String> = emptyList(),
         onCreated: (PublishToken) -> Unit = {},
         onRenamed: (PublishToken) -> Unit = {},
-    ): Uri? = SafPublish.publish(context, folderUri, fileName, mimeType, srcFile, caller, durable, resume, mergeInputs, onCreated, onRenamed)
+        /** The rescue and the waiting publisher stop for a call; a call-end publish never does (round 2). */
+        shouldStop: () -> Boolean = { false },
+        keyFailures: Int = 0,
+        onKeyUnknown: () -> Unit = {},
+    ): Uri? = SafPublish.publish(
+        context, folderUri, fileName, mimeType, srcFile, caller, durable, resume, mergeInputs, onCreated, onRenamed, shouldStop,
+        keyFailures = keyFailures, onKeyUnknown = onKeyUnknown,
+    )
         ?.let { Uri.parse(it.uri) }
         .also { if (it == null) AppLogger.e(TAG, "Could not publish a staged recording into the folder; the private copy is kept") }
 

@@ -50,6 +50,13 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
 
     override suspend fun doWork(): Result {
         inputData.getString(KEY_OBSERVE_NAME)?.let { return retryObserve(it) }
+        val result = rescueRun()
+        // Round 2 (M1): the staging leftovers AFTER the rescue loop, with their own budget: a hung provider never delays a cut-off.
+        sweepStagingLeftovers(applicationContext)
+        return result
+    }
+
+    private suspend fun rescueRun(): Result {
         val requestedPath = inputData.getString(KEY_CONFIRMED_FILE)
         // Only a request made by scheduleConfirmed carries KEY_ATTEMPT. The ordinary quiet-wait request does not, and must
         // never restart the 15 s chain (that made an endless cycle through a long next call).
@@ -63,7 +70,6 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         runCatching { com.baba.callvault.services.recording.OrphanRecorderSession.settle(applicationContext, settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))) }
             .onFailure { AppLogger.e(TAG, "Orphan recorder check failed: ${it.message}", it) }
         sweepStaleTemps(applicationContext)
-        sweepStagingLeftovers(applicationContext)
         val dir = SafHelper.stagingDirOrNull(applicationContext) ?: return Result.success()
         val files = dir.listFiles().orEmpty()
         // A note whose recording is gone was left by a normal finish (callers delete only the staged file).
@@ -355,50 +361,74 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
 
         /**
          * G16 §2.4 T13: the staging documents a killed publish left in the user's folder, from the staging register (never a
-         * listing). Not while a call is up (provider I/O, and a finish hands work on). Never throws; one line when it had rows.
+         * listing), within [StagingLeftoverSweep.BUDGET_MS] and [StagingLeftoverSweep.MAX_ROWS]. Not while a call is up, and it
+         * stops before a delete or rename once one starts. Never throws; one line when it judged rows.
          */
         internal suspend fun sweepStagingLeftovers(context: Context) {
             com.baba.callvault.utils.runCatchingSuspend {
                 val register = StagingRegister.of(context)
-                val rows = register.rows()
+                val rows = register.rowsOrNull() ?: run {
+                    CallEndLog.record(context, "temp sweep: the staging register cannot be read; kept for the next run")
+                    return@runCatchingSuspend
+                }
                 if (rows.isEmpty()) return@runCatchingSuspend
                 if (com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(context)) return@runCatchingSuspend
-                val faults = com.baba.callvault.server.DebugFaults.current()
-                val minAge = if (faults.has(com.baba.callvault.server.DebugFaults.Fault.G16_STAGING_AGE_MS)) {
-                    faults.ms(com.baba.callvault.server.DebugFaults.Fault.G16_STAGING_AGE_MS)
-                } else {
-                    StagingLeftoverSweep.MIN_AGE_MS
-                }
-                val report = StagingLeftoverSweep(LeftoverEnv(context, register)).run(rows, System.currentTimeMillis(), minAge)
-                CallEndLog.record(context, report.line)
+                val report = StagingLeftoverSweep(LeftoverEnv(context, register))
+                    .run(rows, System.currentTimeMillis(), stagingMinAgeMs(), StagedPublish.LIVE.toSet())
+                if (report.deleted + report.finished + report.kept + report.dropped > 0) CallEndLog.record(context, report.line)
             }.onFailure {
                 CallEndLog.record(context, "temp sweep: staging register pass FAILED (${it.javaClass.simpleName})")
             }
         }
 
-        /** The phone side of [StagingLeftoverSweep]: one tree adapter per row's folder, the catalog, the after-save step. */
+        /** 24 h, or the debug hook `g16_staging_age_ms` (device run 4). */
+        private fun stagingMinAgeMs(): Long {
+            val faults = com.baba.callvault.server.DebugFaults.current()
+            return if (faults.has(com.baba.callvault.server.DebugFaults.Fault.G16_STAGING_AGE_MS)) {
+                faults.ms(com.baba.callvault.server.DebugFaults.Fault.G16_STAGING_AGE_MS)
+            } else {
+                StagingLeftoverSweep.MIN_AGE_MS
+            }
+        }
+
+        /** The phone side of [StagingLeftoverSweep]: a bounded tree adapter per row (its own slots), the catalog, the after-save step. */
         private class LeftoverEnv(private val context: Context, private val register: StagingRegister) : StagingLeftoverSweep.Env {
-            private fun tree(folder: String) = SafPublish.TreeSaf(context, Uri.parse(folder), File(""))
-            override fun query(uri: String) = SafPublish.queryDoc(context, uri)
-            override fun contentKey(uri: String, size: Long): String? =
-                com.baba.callvault.data.recordings.FileFingerprint.of(context, Uri.parse(uri), size, 0L)?.contentKey()
-            override fun findByName(folder: String, name: String): String? = tree(folder).find(name)
-            override fun delete(uri: String): Boolean = android.provider.DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(uri))
-            override fun rename(uri: String, name: String): String? =
-                android.provider.DocumentsContract.renameDocument(context.contentResolver, Uri.parse(uri), name)?.toString()
-            override fun privateSize(path: String): Long? = File(path).takeIf { it.isFile }?.length()
+            private val start = android.os.SystemClock.elapsedRealtime()
+            private val trees = HashMap<String, SafPublish.TreeSaf>()
+            private fun tree(row: StagingRegister.Row) = trees.getOrPut(row.publishId) {
+                SafPublish.sweepSaf(context, row.folder, "sweep-" + row.publishId, row.caller, start + StagingLeftoverSweep.BUDGET_MS)
+            }
+            override fun query(row: StagingRegister.Row, uri: String) = tree(row).query(uri)
+            override fun contentKey(row: StagingRegister.Row, uri: String, size: Long) = tree(row).contentKey(uri, size)
+            override fun findByName(row: StagingRegister.Row, name: String) = tree(row).findByName(name)
+            override fun delete(row: StagingRegister.Row, uri: String) = tree(row).delete(uri)
+            override fun rename(row: StagingRegister.Row, uri: String, name: String) = tree(row).rename(uri, name)
+            override fun writeRunning(row: StagingRegister.Row) = tree(row).writeRunning(row.publishId)
+            override fun privateSize(path: String): Long? = try {
+                java.nio.file.Files.size(File(path).toPath())
+            } catch (e: java.nio.file.NoSuchFileException) {
+                null // gone: no other copy; any other error throws, and the row is kept
+            }
             override suspend fun catalogued(name: String): Boolean? = RecordingCatalog.contains(context, name)
             override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) {
                 // G16-C: origin from register.caller, provenUri = register.uri (a URI in our own register proves we wrote it).
                 RecordingCatalog.recordLocal(context, name, Uri.parse(uri), size, row.createdAt)
                 if (row.caller == StagingRegister.Caller.MERGE) return // catalogued as merged, without its merge manifest
-                val mime = runCatching { SafPublish.queryDoc(context, uri)?.mime }.getOrNull()?.takeIf { it.startsWith("audio/") }
+                val mime = runCatching { tree(row).query(uri)?.mime }.getOrNull()?.takeIf { it.startsWith("audio/") }
                     ?: if (name.endsWith(".m4a", ignoreCase = true)) "audio/mp4" else "audio/ogg"
                 SavedCallSteps.afterSaved(
                     context, SavedCallSteps.Saved(name, Uri.parse(uri), mime, size, null, SavedCallSteps.Kind.FINISHED, held = false, cut = null),
                 )
             }
-            override fun removeRow(uri: String) { register.remove(uri, durable = true) }
+            override fun removeRow(row: StagingRegister.Row) { register.remove(row.publishId, durable = true) }
+            override fun stageRow(row: StagingRegister.Row, uri: String) {
+                register.update(row.publishId, durable = true) { it.copy(state = StagingRegister.State.STAGED, uri = uri) }
+            }
+            override fun keepRow(row: StagingRegister.Row, nextJudgeAt: Long) {
+                register.update(row.publishId, durable = true) { it.copy(nextJudgeAt = nextJudgeAt, kept = it.kept + 1) }
+            }
+            override fun callUp(): Boolean = com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(context)
+            override fun elapsedMs(): Long = android.os.SystemClock.elapsedRealtime()
             override fun record(line: String) = CallEndLog.record(context, line)
         }
 
@@ -412,10 +442,27 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
          */
         fun scheduleAtStartIfNeeded(context: Context) {
             val needed = runCatching {
-                hasStagedWork(SafHelper.stagingDirOrNull(context), mergeTempDir(context)) || StagingRegister.of(context).rows().isNotEmpty()
+                hasStagedWork(SafHelper.stagingDirOrNull(context), mergeTempDir(context)) || registerNeedsWorkAtStart(context)
             }.getOrDefault(true)
             if (needed) schedule(context) else AppLogger.d(TAG, "Nothing staged at start; rescue check not queued")
         }
+
+        /** The register's part of the start check (round 2, M3): asked at most once per process. */
+        private val registerAsked = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        /**
+         * Whether a staging-register row needs the rescue (round 2, M3): CREATING or STAGED, old enough, past its backoff, and not a
+         * publish live in this process. At most once per process start, so a phone that restarts CallVault every few minutes
+         * never re-queues for the same rows (R17). An unreadable register is not a reason to queue (the next call end runs it).
+         */
+        internal fun registerNeedsWorkAtStart(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+            if (!registerAsked.compareAndSet(false, true)) return false
+            val rows = StagingRegister.of(context).rowsOrNull() ?: return false
+            val minAge = stagingMinAgeMs()
+            return rows.any { StagingRegister.needsWork(it, nowMs, minAge, StagedPublish.LIVE) }
+        }
+
+        internal fun resetStartCheckForTest() = registerAsked.set(false)
 
         internal fun standbyBucketName(bucket: Int): String = when (bucket) {
             5 -> "EXEMPTED"
@@ -524,6 +571,8 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             SafHelper.publishStagedRecording(
                 ctx, folder, name, mime, file, StagingRegister.Caller.RESCUE, durable = true,
                 resume = SafPublish.tokenOf(file), onCreated = tokenToNote, onRenamed = tokenToNote,
+                shouldStop = { com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(ctx) },
+                keyFailures = SafPublish.keyFailuresOf(file), onKeyUnknown = SafPublish.countKeyFailure(file, durable = true),
             )
         }
         internal var publishStaged: (Context, Uri, String, String, File) -> Uri? = defaultPublishStaged

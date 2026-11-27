@@ -48,6 +48,9 @@ internal object BoundedCall {
 
     fun forgetForTest() { inFlight.clear(); busyLoggedAt.clear() }
 
+    /** Whether a call of [name] is still running (a timed-out one keeps its slot until it returns): G16 round 2, the write slot. */
+    fun isRunning(name: String): Boolean = inFlight.containsKey(name)
+
     private fun takeSlot(name: String, queueMs: Long): Boolean {
         val deadline = System.nanoTime() + queueMs * 1_000_000L
         while (inFlight.putIfAbsent(name, true) != null) {
