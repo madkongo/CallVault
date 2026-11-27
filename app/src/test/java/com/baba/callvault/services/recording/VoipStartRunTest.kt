@@ -198,4 +198,27 @@ class VoipStartRunTest {
         q.drain(); q.fireDelayed()
         assertEquals(listOf("failed skip SecurityException final=true"), fx.events)
     }
+
+    @Test fun `a retry that does not answer in 2000 ms is abandoned, so its late start can open nothing`() {
+        val q = Queue()
+        val release = java.util.concurrent.CountDownLatch(1)
+        var calls = 0
+        val fx = object : VoipStartRun.Effects {
+            val events = java.util.Collections.synchronizedList(mutableListOf<String>())
+            override fun read(run: VoipStartRun, purpose: StartSkipFlow.Purpose) = verdict(devyceUnderTeamsMode)
+            override fun proceed(run: VoipStartRun, read: CallAppIdentity.Verdict, confirmTookMs: Long?, trigger: String?) {
+                if (++calls == 1) throw IllegalStateException("x")
+                release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            }
+            override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) = Unit
+            override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) = Unit
+            override fun endedUndecided(run: VoipStartRun) = Unit
+            override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) { events += "$errorClass $final" }
+        }
+        val run = VoipStartRun(1, q, fx) { clock }
+        run.begin(); q.drain()
+        release.countDown()
+        assertTrue(run.startAbandoned)
+        assertEquals(listOf("IllegalStateException false", "TimedOut true"), fx.events.toList())
+    }
 }

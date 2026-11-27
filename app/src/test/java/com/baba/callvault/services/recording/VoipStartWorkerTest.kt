@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -68,6 +69,19 @@ class VoipStartWorkerTest {
         idleWorker(w)
         assertFalse(ran)
         assertTrue(w.fenced().post {})
+        w.destroy()
+    }
+
+    @Test fun `a run's posted work leaves no wrapper behind once it ran or was removed`() {
+        val w = VoipStartWorker("test-voip-start-5")
+        w.start()
+        val sch = w.fenced()
+        repeat(5) { sch.post {} }
+        val delayed = Runnable {}
+        sch.postDelayed(delayed, 60_000)
+        sch.remove(delayed)
+        idleWorker(w)
+        assertEquals(0, w.wrapperCountForTest())
         w.destroy()
     }
 

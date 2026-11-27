@@ -71,17 +71,28 @@ internal class VoipStartWorker(private val threadName: String = "cv-voip-start")
     fun fenced(): VoipStartRun.Scheduler {
         val bound = generation.get()
         return object : VoipStartRun.Scheduler {
-            override fun post(work: Runnable): Boolean = generation.get() == bound && this@VoipStartWorker.post(Runnable { if (generation.get() == bound) work.run() }.also { wrap(work, it) })
+            override fun post(work: Runnable): Boolean = generation.get() == bound && this@VoipStartWorker.post(wrapped(work, bound))
             override fun postDelayed(work: Runnable, delayMs: Long): Boolean =
-                generation.get() == bound && this@VoipStartWorker.postDelayed(Runnable { if (generation.get() == bound) work.run() }.also { wrap(work, it) }, delayMs)
+                generation.get() == bound && this@VoipStartWorker.postDelayed(wrapped(work, bound), delayMs)
             override fun remove(work: Runnable) { unwrap(work)?.let { this@VoipStartWorker.remove(it) } }
         }
     }
 
     /** The wrappers posted for a run's runnables, so its remove() takes the right one. */
     private val wrappers = java.util.Collections.synchronizedMap(java.util.IdentityHashMap<Runnable, Runnable>())
-    private fun wrap(work: Runnable, wrapper: Runnable) { wrappers[work] = wrapper }
+    /** The posted wrapper drops its own map entry when it runs, so nothing accumulates over a long call (Kotlin LOW). */
+    private fun wrapped(work: Runnable, bound: Int): Runnable {
+        lateinit var w: Runnable
+        w = Runnable {
+            synchronized(wrappers) { if (wrappers[work] === w) wrappers.remove(work) }
+            if (generation.get() == bound) work.run()
+        }
+        wrappers[work] = w
+        return w
+    }
     private fun unwrap(work: Runnable): Runnable? = wrappers.remove(work)
+
+    internal fun wrapperCountForTest(): Int = wrappers.size
 
     internal fun looperForTest(): android.os.Looper? = thread?.looper
 }
