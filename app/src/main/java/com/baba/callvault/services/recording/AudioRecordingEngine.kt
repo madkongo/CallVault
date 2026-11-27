@@ -145,6 +145,22 @@ class AudioRecordingEngine {
      */
     private var journalPfd: ParcelFileDescriptor? = null
 
+    /** The handoff path's journal sink, closed if that path falls back before its encoder ran (idempotent close). */
+    @Volatile private var handoffJournalForFallback: com.baba.callvault.media.journal.JournalSink? = null
+
+    /**
+     * The journal as an app-side sink (the handoff encoder, the local-ADB scrcpy muxer): owns the fd, closed with the writer's muxer,
+     * or by the caller when that start does not happen. None when there is no journal fd.
+     */
+    private fun takeJournalSink(context: Context): com.baba.callvault.media.journal.JournalSink {
+        val fd = takeJournal() ?: return com.baba.callvault.media.journal.JournalSink.None
+        return runCatching<com.baba.callvault.media.journal.JournalSink> {
+            com.baba.callvault.media.journal.StreamJournalSink(ParcelFileDescriptor.AutoCloseOutputStream(fd), android.os.SystemClock::elapsedRealtime) {
+                CallEndLog.record(context, it)
+            }
+        }.getOrElse { runCatching { fd.close() }; com.baba.callvault.media.journal.JournalSink.None }
+    }
+
     /** Hands the journal fd to one start; null after (each start gets it at most once). */
     private fun takeJournal(): ParcelFileDescriptor? = journalPfd.also { journalPfd = null }
 
@@ -914,7 +930,9 @@ class AudioRecordingEngine {
                 mode = preferences.getPrivilegedMode(),
                 appGetsPaused = appGetsPaused,
             ) &&
-            startHandoffPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled)
+            startHandoffPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled).also { ok ->
+                if (!ok) { handoffJournalForFallback?.close(); handoffJournalForFallback = null }
+            }
         ) {
             handoffMode = true
             currentCodecEnum = codecEnum
@@ -944,7 +962,7 @@ class AudioRecordingEngine {
             )
         }
 
-        scrcpyAudioMuxer = ScrcpyAudioMuxer(outputPfd!!.fileDescriptor, safResult.displayName, ::pausedNanosSoFar)
+        scrcpyAudioMuxer = ScrcpyAudioMuxer(outputPfd!!.fileDescriptor, safResult.displayName, ::pausedNanosSoFar, journal = takeJournalSink(context))
 
         val launcher = try {
             ScrcpyLauncher.start(context, audioSourceEnum, codecEnum, bitRate)
@@ -1244,6 +1262,10 @@ class AudioRecordingEngine {
         // mono. The file is mono unless the user asked to keep the sides apart (#74) — then the encoder
         // keeps L/R at the stereo floor, or still records mono when it cannot.
         val preferredChannels = if (audioSourceEnum == ScrcpyAudioSource.VOICE_CALL) 2 else 1
+        // The journal goes to the handoff encoder (app-side). If this path then falls back, the sink is closed and the fallback runs
+        // without a journal (its raw would go to the parser repair, raw kept).
+        val handoffJournal = takeJournalSink(context)
+        handoffJournalForFallback = handoffJournal
         HandoffReceiver.begin(
             HandoffReceiver.Target(
                 outputFd = outFd,
@@ -1251,6 +1273,7 @@ class AudioRecordingEngine {
                 muxerFormat = codecEnum.outputFormat,
                 bitRate = bitRate,
                 downmixToMono = !recordStereo,
+                journal = handoffJournal,
             ),
             stagingFile = stagingFile,
             // How the receiver rebuilds a capture the platform tore down mid-call. It asks for exactly

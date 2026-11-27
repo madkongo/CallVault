@@ -57,6 +57,8 @@ class HandoffEncoder(
     private val mime: String = MediaFormat.MIMETYPE_AUDIO_AAC,
     private val muxerFormat: Int = MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4,
     private val bitRate: Int = 64_000,
+    /** The AAC sample journal (G02-E §2b): records only samples the muxer accepted, after the write; closed with the muxer. */
+    private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
 ) {
     /** What one encode produced. [confirmed] only when the tail reached EOS and the muxer wrote its trailer. */
     data class Result(val levels: CaptureLevels?, val end: EncoderPump.End?, val encodedSeconds: Float) {
@@ -157,7 +159,7 @@ class HandoffEncoder(
             if (enc == null) prepare()
             val codec = enc ?: throw IllegalStateException("encoder not prepared")
             val muxer = mux ?: throw IllegalStateException("muxer not prepared")
-            return encodeWith(MediaEncoderIo(codec, muxer))
+            return encodeWith(MediaEncoderIo(codec, muxer, journal))
         } finally {
             runCatching { pcmIn.close() }
         }
