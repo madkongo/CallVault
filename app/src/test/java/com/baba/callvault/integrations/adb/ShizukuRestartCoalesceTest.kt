@@ -62,8 +62,9 @@ class ShizukuRestartCoalesceTest {
     @After
     fun tearDown() {
         releaseFirst.countDown()
-        unmockkAll()
+        // Joined while healNow is still faked, so no heal thread outlives this test or reaches the real heal.
         ShizukuRestarter.resetForTest()
+        unmockkAll()
         java.io.File(app.filesDir, "usb_debugging_events.txt").delete()
     }
 

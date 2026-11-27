@@ -92,15 +92,24 @@ object ShizukuRestarter {
             runCatching { TransportTimeline.event(appContext, "Shizuku restart already running: it runs once more when it ends (another adbd restart came in)") }
             return
         }
-        Thread {
+        healThread = Thread {
             try {
                 healQueued(appContext)
             } catch (t: Throwable) {
-                // Never leave the flag held: every later request would be queued behind a heal that no longer runs.
+                // Never leave the flag held: every later request would be queued behind a heal that no longer runs. Nor a request
+                // orphaned in the queue (Kotlin r1 LOW 2): it is dropped here, said always-on, and the next adbd restart asks again.
+                val orphaned = queued.getAndSet(null) != null
                 healing.set(false)
                 AppLogger.e(TAG, "The Shizuku restart loop ended by ${t.javaClass.simpleName}", t)
+                runCatching {
+                    TransportTimeline.event(
+                        appContext,
+                        "Shizuku restart loop ended by an unexpected throw" + if (orphaned) "; a queued restart request was dropped" else "",
+                    )
+                }
             }
-        }.apply { isDaemon = true; name = "cv-shizuku-heal" }.start()
+        }.apply { isDaemon = true; name = "cv-shizuku-heal" }
+        healThread?.start()
     }
 
     /** Runs the queued heals until none is left, then lets go of [healing] (M3). Bounded: each pass consumes the requests made so far. */
@@ -130,10 +139,19 @@ object ShizukuRestarter {
         }
     }
 
+    /** The running heal thread, kept only so a test can wait for it to end (no other reader). */
+    @Volatile private var healThread: Thread? = null
+
+    /** Waits (bounded) for a heal thread from the last test to end, then clears the flag and the queue (Kotlin r1 LOW 3). */
+    @androidx.annotation.VisibleForTesting
     internal fun resetForTest() {
+        runCatching { healThread?.join(RESET_JOIN_MS) }
+        healThread = null
         healing.set(false)
         queued.set(null)
     }
+
+    private const val RESET_JOIN_MS = 10_000L
 
     @androidx.annotation.VisibleForTesting
     internal fun healNow(context: Context, what: String, underDialog: Boolean) {
