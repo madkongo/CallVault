@@ -32,6 +32,11 @@ object WaitingNoteStore {
     /** The monitor of [noteFile]'s path; held only for a read-modify-write of that note. */
     internal fun lockFor(noteFile: File): Any = locks.computeIfAbsent(key(noteFile)) { Any() }
 
+    /** Forgets [recording]'s monitor once its note is deleted (round 2, Kotlin L5: the map never grows for ever). */
+    fun forget(recording: File) {
+        locks.remove(key(StagingNote.fileFor(recording)))
+    }
+
     /** The note's text, or null when there is none or it cannot be read. */
     fun read(recording: File): String? =
         runCatching { StagingNote.fileFor(recording).readText() }.getOrNull() // a missing note throws: none
@@ -43,7 +48,15 @@ object WaitingNoteStore {
     fun update(recording: File, durable: Boolean, syncDelayMs: Long = 0L, change: (current: String?) -> String?): Boolean {
         val noteFile = StagingNote.fileFor(recording)
         val written = synchronized(lockFor(noteFile)) {
-            val current = runCatching { noteFile.readText() }.getOrNull() // a missing note throws: none
+            // Round 2, L4: only "no such file" is "no note"; any other read error is UNKNOWN and nothing is written (a change that
+            // builds a note from nothing must never overwrite a real note it could not read).
+            val current = try {
+                noteFile.readText()
+            } catch (e: java.io.FileNotFoundException) {
+                null
+            } catch (e: Exception) {
+                return false
+            }
             val next = change(current) ?: return false
             // Debug hook: a kill inside the write window. The atomic write means the old note stays (device check of N2-046).
             if (com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.G16_NOTE_KILL_AFTER_TRUNCATE)) return false

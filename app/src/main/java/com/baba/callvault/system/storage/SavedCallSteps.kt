@@ -94,7 +94,7 @@ object SavedCallSteps {
                 "ok"
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Throwable) {
+            } catch (e: Exception) { // round 2, L3: an Error (OOM) is not a step's failure; it propagates
                 "FAILED(${e.javaClass.simpleName})"
             }
         }
@@ -111,7 +111,7 @@ object SavedCallSteps {
                     env.ask(saved.name)
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: Throwable) {
+                } catch (e: Exception) {
                     results["ask"] = "FAILED(${e.javaClass.simpleName})"
                 }
             }
