@@ -687,7 +687,10 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     private fun observeRecoveryState() {
         viewModelScope.launch {
-            DaemonKeepAliveService.stuckRecovery.stuckState.drop(1).collect {
+            kotlinx.coroutines.flow.merge(
+                DaemonKeepAliveService.stuckRecovery.stuckState.drop(1),
+                DaemonKeepAliveService.shizukuRecovery.stuckState.drop(1),
+            ).collect {
                 _uiState.update { state -> state.copy(status = computeStatus()) }
             }
         }
@@ -1395,7 +1398,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         null -> pickConfiguredStatus(
             recorderDown = ::recorderDownStatus,
             battery = ::batteryExemptionStatus,
-            recoveryStuck = { DaemonKeepAliveService.isRecoveryStuck },
+            recoveryStuck = { DaemonKeepAliveService.isRecoveryStuck(shizukuMode = AppPreferences(appContext).getPrivilegedMode().needsShizuku) },
             micOff = { if (MicPrivacy.isBlocked()) HomeStatus.MIC_OFF else null },
         )
     }

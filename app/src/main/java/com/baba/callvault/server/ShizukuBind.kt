@@ -30,9 +30,12 @@ sealed class ShizukuBind(val code: String) {
 
 /**
  * The Shizuku counters that start again on every mode change (W3-G05 §3.4), called by the switch right after the mode write and by
- * the restore after it writes the source mode back. No counter exists on this base yet: G07-B adds `ShizukuRecorderHealth.reset()`
- * and G06-D `ShizukuNoBinderStreak.reset()` here, one line each.
+ * the restore after it writes the source mode back. G07-B resets [ShizukuRecorderHealth] and the keep-alive's Shizuku streak here;
+ * G06-D adds `ShizukuNoBinderStreak.reset()`.
  */
 object ShizukuCounters {
-    fun resetForModeChange() = Unit
+    fun resetForModeChange() {
+        ShizukuRecorderHealth.reset()
+        com.baba.callvault.services.recording.DaemonKeepAliveService.shizukuRecovery.reset()
+    }
 }

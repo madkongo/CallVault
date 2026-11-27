@@ -187,6 +187,7 @@ class DaemonKeepAliveService : Service() {
                 // the "Pairing expired" card, or a call's own launch — left Home on "Recording is down" while
                 // it recorded fine (OP9, 2026-09-29).
                 recoveryPolicy.onAttemptSucceeded()
+                shizukuRecovery.onAttemptSucceeded()
                 refusalLatch.clear() // a live recorder ends any remembered refusal (audit #14)
             } else {
                 // Debounce: act only after DOWN_STREAK_THRESHOLD consecutive down reads, so a transient
@@ -196,6 +197,8 @@ class DaemonKeepAliveService : Service() {
                 downStreak = RewarmDecisions.downStreakAfterTick(downStreak, alive = false, firstTickAfterBoot = afterBoot)
                 if (afterBoot) AppLogger.i(TAG, "keep-alive: first tick after a boot start finds the recorder down — relaunching without waiting a second tick")
                 if (downStreak >= DOWN_STREAK_THRESHOLD) maybeRewarm()
+                // Shizuku mode: one status read and the cause line, on the worker (§3.2); coalesced, never on main.
+                if (!usesAdb()) downDiagnosisThread.handler()?.let { h -> h.removeCallbacks(shizukuDiagnosisWork); h.post(shizukuDiagnosisWork) }
             }
             // A boot alert held back for Wi-Fi (audit #13): due once the grace is over and the recorder is still down.
             runCatching {
@@ -250,6 +253,10 @@ class DaemonKeepAliveService : Service() {
      * rebuilds the notification so "Microphone access is off" appears (or goes) without waiting for something else to.
      */
     private val micPrivacyThread = WdWatchThread("cv-mic-privacy")
+
+    /** G07-B: the recorder-down diagnosis (Shizuku status read and cause line, the held-back boot alert) runs here, never on main. */
+    private val downDiagnosisThread = WdWatchThread("cv-down-diagnosis")
+    private val shizukuDiagnosisWork = Runnable { runCatching { ShizukuDownDiagnosis.refresh(applicationContext) } }
     private val micPrivacyRequested = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun requestMicPrivacyCheck() {
@@ -1215,6 +1222,8 @@ class DaemonKeepAliveService : Service() {
         RecorderConnection.onDeath = { onDaemonDiedImmediate() }
         // And say "ready" the moment any recorder connects, whoever started it.
         RecorderConnection.onConnected = {
+            // A fresh binder: the Shizuku bind count clears and its 10-minute death window starts (§3.2).
+            com.baba.callvault.server.ShizukuRecorderHealth.onConnected(SystemClock.elapsedRealtime())
             // Whoever brought it up, the "no connect service" run is over.
             if (ConnectServiceBackoff.shared.recordConnected()) journal("retry backoff ended: the recorder connected")
             // The phone's log around a USB-debugging-off event can only be read once the recorder is back.
@@ -1336,6 +1345,7 @@ class DaemonKeepAliveService : Service() {
             runCatching { TransportTimeline.recorderDied(applicationContext) }
                 .onFailure { AppLogger.w(TAG, "keep-alive: could not write the death line: ${it.message}") }
             downPeriodLogged.shouldWrite(down = true) // the tick must not repeat this period's line
+            if (!usesAdb()) com.baba.callvault.server.ShizukuRecorderHealth.onRecorderDied(SystemClock.elapsedRealtime())
             if (usesAdb()) {
                 TransportTimeline.event(applicationContext, "recorder died")
                 timelineSnapshot(false, "death")
@@ -1688,6 +1698,8 @@ class DaemonKeepAliveService : Service() {
         // Shizuku not running (after a reboot, before the user starts it): asking again every 20 s only fills the log
         // and spends battery. The status notice and R1 alert already say so; resume the moment it is READY.
         val status = runCatching { RecorderBackend.shizukuStatus(applicationContext) }.getOrNull()
+        status?.let { com.baba.callvault.server.ShizukuStatusCache.record(it, SystemClock.elapsedRealtime()) }
+        // Not READY feeds no streak: the cached status already names the cause.
         if (status != null && status != ShizukuStatus.READY) {
             if (status != lastShizukuSkipStatus) {
                 lastShizukuSkipStatus = status
@@ -1700,6 +1712,7 @@ class DaemonKeepAliveService : Service() {
         Thread {
             AppLogger.i(TAG, "keep-alive (Shizuku): recorder down — asking Shizuku for it again (force=$force)")
             val outcome = try { launchDaemonBounded() } finally { rewarmGate.leave() }
+            if (outcome == LaunchOutcome.CONNECTED) shizukuRecovery.onAttemptSucceeded() else shizukuRecovery.onAttemptFailed()
             if (outcome == LaunchOutcome.CONNECTED) watchdogHandler.post { lastReady = true; updateNotification(true) }
         }.apply { isDaemon = true; name = "cv-keepalive-rebind" }.start()
     }
@@ -1852,6 +1865,7 @@ class DaemonKeepAliveService : Service() {
         serviceDestroyed = true
         autoBlockerThread.stop()
         micPrivacyThread.stop()
+        downDiagnosisThread.stop()
         wdWatch.stop() // quits after the stop record above has been written; nothing restarts it
         runCatching { voipDetector?.destroy() }   // G03-A: its start worker is never created again after this
         watchdogHandler.removeCallbacks(watchdog)
@@ -1920,7 +1934,13 @@ class DaemonKeepAliveService : Service() {
          * Home reads this to say recording is down and why. The original outage was invisible: the app
          * showed nothing at all while recording was dead for hours.
          */
-        val isRecoveryStuck: Boolean get() = stuckRecovery.isStuck
+        fun isRecoveryStuck(shizukuMode: Boolean): Boolean = if (shizukuMode) shizukuRecovery.isStuck else stuckRecovery.isStuck
+
+        /**
+         * Shizuku mode's own failure streak (design W3-G07 §3.2), fed only by the Shizuku relaunch. Kept apart from [stuckRecovery]:
+         * sharing it carried Shizuku failures into built-in mode after a switch and made its first relaunch a rebuild.
+         */
+        val shizukuRecovery = DaemonRecoveryPolicy()
 
         /** True between onCreate and onDestroy of the live keep-alive service (a probe, for review N26 / Q53). */
         @Volatile

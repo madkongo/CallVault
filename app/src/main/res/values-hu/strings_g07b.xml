@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-B (rf/g07b) strings, in a group-owned file: what failed in Shizuku mode, said on every recorder-down surface. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_permission_text">A Shizuku fut, de a CallVault már nem rendelkezik az engedélyével. Nyisd meg a Shizukut, és engedélyezd a CallVaultot.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_bind_text">A Shizuku fut, de ezen a telefonon nem indítja el a CallVault rögzítőjét. Válts beépített módra a CallVault beállításaiban, vagy indítsd újra a Shizukut.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_killed_text">A Shizuku fut, de ez a telefon újra és újra leállítja a CallVault rögzítőjét. Engedd, hogy a Shizuku a háttérben fusson (akkumulátor- és automatikus indítási beállítások), vagy válts beépített módra a CallVault beállításaiban.</string>
+</resources>

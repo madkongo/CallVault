@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-B (rf/g07b) strings, in a group-owned file: what failed in Shizuku mode, said on every recorder-down surface. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_permission_text">Shizuku đang chạy nhưng CallVault không còn quyền của nó. Hãy mở Shizuku và cho phép CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_bind_text">Shizuku đang chạy nhưng không khởi động trình ghi của CallVault trên điện thoại này. Hãy chuyển sang chế độ tích hợp trong cài đặt của CallVault hoặc khởi động lại Shizuku.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_killed_text">Shizuku đang chạy nhưng điện thoại này cứ dừng trình ghi của CallVault. Hãy cho phép Shizuku chạy trong nền (cài đặt pin và tự khởi động) hoặc chuyển sang chế độ tích hợp trong cài đặt của CallVault.</string>
+</resources>

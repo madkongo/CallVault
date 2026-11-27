@@ -1,0 +1,73 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+
+package com.baba.callvault.server
+
+/**
+ * What the Shizuku recorder has done in this mode spell (design W3-G07 §3.2): how often Shizuku was running and permitted but no
+ * recorder bound, and how often a recorder that did bind died again soon after. Only positive counts name a cause
+ * (SHIZUKU_NO_BIND, SHIZUKU_KILLED); zero says nothing.
+ *
+ * Counted: [ShizukuBind.StartFailed] and [ShizukuBind.BindTimedOut] only (W3-G05 §3.4: [ShizukuBind.ModeChanged] and
+ * [ShizukuBind.LockTimedOut] are not bind failures; [ShizukuBind.NotReady] is named by the status itself;
+ * [ShizukuBind.StaleRetiredOut] is a stale host, not this phone refusing a bind).
+ *
+ * Reset by [ShizukuCounters.resetForModeChange]. A fresh binder ([onConnected]) clears the bind count and starts the 10-minute
+ * window; it cannot clear the deaths, or "bound, then killed, again and again" could never be counted. A recorder that lived past
+ * the window ends that run of deaths. Process-wide and synchronized: bind outcomes come from bring-up threads, deaths and connects
+ * from the keep-alive.
+ */
+object ShizukuRecorderHealth {
+
+    /** A death this soon after a fresh binder counts as "this phone stopped it". */
+    const val DEATH_WINDOW_MS = 10 * 60_000L
+
+    data class Counts(val bindTimeouts: Int, val deathsAfterBind: Int)
+
+    private var bindTimeouts = 0
+    private var deathsAfterBind = 0
+    private var boundAtMs: Long? = null
+
+    @Synchronized
+    fun onBindOutcome(bind: ShizukuBind) {
+        when (bind) {
+            ShizukuBind.StartFailed, ShizukuBind.BindTimedOut -> bindTimeouts++
+            ShizukuBind.ReadyBound -> bindTimeouts = 0
+            else -> Unit
+        }
+    }
+
+    /** A fresh recorder binder arrived. */
+    @Synchronized
+    fun onConnected(nowMs: Long) {
+        bindTimeouts = 0
+        boundAtMs = nowMs
+    }
+
+    /** The recorder this process held died. A death with no bind seen by this process is unknown: not counted. */
+    @Synchronized
+    fun onRecorderDied(nowMs: Long) {
+        val at = boundAtMs ?: return
+        val age = nowMs - at
+        if (age < 0) return
+        boundAtMs = null
+        if (age <= DEATH_WINDOW_MS) deathsAfterBind++ else deathsAfterBind = 0
+    }
+
+    @Synchronized
+    fun counts(): Counts = Counts(bindTimeouts, deathsAfterBind)
+
+    /** Everything starts again: one call clears every field (G05-D's later fields belong here too). */
+    @Synchronized
+    fun reset() {
+        bindTimeouts = 0
+        deathsAfterBind = 0
+        boundAtMs = null
+    }
+}

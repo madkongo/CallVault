@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-B (rf/g07b) strings, in a group-owned file: what failed in Shizuku mode, said on every recorder-down surface. -->
+<resources>
+    <string name="notif_readiness_shizuku_no_permission_text">Shizuku is running but CallVault no longer has its permission. Open Shizuku and allow CallVault.</string>
+    <string name="notif_readiness_shizuku_no_bind_text">Shizuku is running, but it does not start CallVault’s recorder on this phone. Switch to built-in mode in CallVault’s settings, or restart Shizuku.</string>
+    <string name="notif_readiness_shizuku_killed_text">Shizuku is running, but this phone keeps stopping CallVault’s recorder. Allow Shizuku to run in the background (battery and autostart settings), or switch to built-in mode in CallVault’s settings.</string>
+</resources>

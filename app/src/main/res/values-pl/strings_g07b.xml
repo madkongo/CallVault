@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-B (rf/g07b) strings, in a group-owned file: what failed in Shizuku mode, said on every recorder-down surface. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_permission_text">Shizuku działa, ale CallVault nie ma już jego uprawnienia. Otwórz Shizuku i zezwól CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_no_bind_text">Shizuku działa, ale na tym telefonie nie uruchamia rejestratora CallVault. Przełącz się na tryb wbudowany w ustawieniach CallVault albo uruchom ponownie Shizuku.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
+    <string name="notif_readiness_shizuku_killed_text">Shizuku działa, ale ten telefon ciągle zatrzymuje rejestrator CallVault. Pozwól Shizuku działać w tle (ustawienia baterii i autostartu) albo przełącz się na tryb wbudowany w ustawieniach CallVault.</string>
+</resources>
