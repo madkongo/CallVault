@@ -17,7 +17,6 @@ import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
 import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The single entry point for turning a recording into text.
@@ -39,9 +38,9 @@ object TranscriptionEngine {
      * estimate calibrates from — a factor learned while something else was stealing cores is wrong
      * for every run afterwards.
      */
-    @Volatile
-    var isRunning: Boolean = false
-        private set
+    val isRunning: Boolean
+        // From the permit, so it is true from the moment a run acquires it: the model load is covered (G10 §2.3).
+        get() = HeavyModelPermit.holder.value?.engine == RunEngine.ON_DEVICE
 
     /**
      * What the last run spent getting ready before it looked at any audio: loading the model, and
@@ -113,22 +112,6 @@ object TranscriptionEngine {
     fun preferredThreadCount(): Int = threadCountFor(Runtime.getRuntime().availableProcessors())
 
     /**
-     * Asks a run in progress to stop, from any thread.
-     *
-     * Best-effort by design: it returns immediately, and the run ends shortly afterwards with
-     * whatever it had. Safe to call when nothing is running — the flag is cleared before each run.
-     * Wrapped because it touches the native library, which may not have loaded on a device where the
-     * ABI is unsupported, and failing to stop must never crash the caller.
-     */
-    fun requestAbort() {
-        // Two halves, because a run has two uninterruptible phases: decoding (Kotlin, reads this
-        // flag) and whisper itself (native, reads its own).
-        abortRequested.set(true)
-        runCatching { WhisperNative.requestAbort() }
-            .onFailure { AppLogger.w(TAG, "Abort request failed: ${it.message}") }
-    }
-
-    /**
      * How far through the current recording whisper is, 0-100. Zero when nothing is running.
      *
      * Gated on [whisperActive] rather than read straight from native, because the native counter is
@@ -157,50 +140,24 @@ object TranscriptionEngine {
     @Volatile
     private var whisperActive: Boolean = false
 
-    /** Set by [requestAbort], cleared at the start of every run so a stale abort cannot kill the next. */
-    private val abortRequested = AtomicBoolean(false)
-
     /**
-     * Whether the run that just ended was stopped rather than finished.
-     *
-     * The authority on that question, because the two obvious alternatives are both wrong:
-     *  - the exception does not say. An aborted `whisper_full` returns **normally**, so a stop looks
-     *    exactly like success — and storing that would leave a half transcript.
-     *  - `isStopped` may not be true yet. Stop aborts the engine before WorkManager marks the worker
-     *    stopped, so a run unwinding in that window looks like a genuine failure.
+     * A run is stopped through its own [RunToken] only (G10 §2.0): there is no app-wide abort flag any more, so one run's
+     * Stop can never be cleared by, or leak into, another run. The engine reads the token at every native entry.
      */
-    fun wasAborted(): Boolean = abortRequested.get()
-
-    /**
-     * Clears the abort flag without starting a run.
-     *
-     * Production never needs this — [transcribe] clears it as each run begins — but a test that
-     * asserts an abort *did not* happen must not inherit one set by the test before it.
-     */
-    @VisibleForTesting
-    fun clearAbortForTest() {
-        abortRequested.set(false)
-    }
-
-    /**
-     * Clears a stale stop before a run that does not go through [transcribe] — the cloud path
-     * (issue #48). It shares this flag so one Stop button, [requestAbort], reaches both engines, and
-     * [wasAborted] stays the one authority the runner asks.
-     */
-    fun beginExternalRun() {
-        abortRequested.set(false)
-    }
 
     /**
      * Decodes one pass; returns the VAD path the successful decode used (null after a VAD-off retry).
      * Throws when whisper failed a pass nobody asked to stop, logging why first (C42).
      */
     private fun decodePass(
+        token: RunToken, spurious: (String) -> Unit,
         ptr: Long, audio: FloatArray, threads: Int, language: String?, prompt: String?,
         vadModelPath: String?, settings: DecodeSettings, pass: Int, passes: Int,
     ): String? = runCatching {
+        // The run's own sticky interrupt, read after a failed pass (never a global flag): a yield or a system stop makes
+        // whisper's -6/-8/-9 read as interrupted, not as a failed pass (H3); a native abort nobody asked for is spurious.
         WhisperResult.runPass(
-            vadModelPath, { abortRequested.get() }, pass, passes, { AppLogger.w(TAG, it) },
+            vadModelPath, { EngineAbortCheck.isInterrupted(token, EngineRuns.whisper, spurious) }, pass, passes, { AppLogger.w(TAG, it) },
         ) { vad ->
             WhisperNative.transcribe(ptr, audio, threads, language, prompt, vad, settings.beamSize, settings.maxTextCtx)
         }
@@ -232,6 +189,8 @@ object TranscriptionEngine {
      * @return segments with times relative to **this buffer**, not to any larger recording.
      */
     fun transcribeBuffer(
+        /** The benchmark's own run (kind TAP), holding the permit (G10 §0b Q14). */
+        token: RunToken,
         ptr: Long,
         audio: FloatArray,
         language: String?,
@@ -239,15 +198,20 @@ object TranscriptionEngine {
         vadModelPath: String?,
         settings: DecodeSettings,
     ): List<TranscriptSegment> {
-        abortRequested.set(false)
-        WhisperNative.resetAbort()
-        whisperActive = true
-        val vadUsed = try {
-            decodePass(ptr, audio, preferredThreadCount(), language, prompt, vadModelPath, settings, 1, 1)
+        HeavyModelPermit.assertHeldBy(token)
+        try {
+            EngineRuns.whisper.begin(token)
+            if (token.isInterrupted) return emptyList()
+            whisperActive = true
+            val vadUsed = try {
+                decodePass(token, { AppLogger.w(TAG, it) }, ptr, audio, preferredThreadCount(), language, prompt, vadModelPath, settings, 1, 1)
+            } finally {
+                whisperActive = false
+            }
+            return readSegments(ptr, vadOn = vadUsed != null)
         } finally {
-            whisperActive = false
+            EngineRuns.whisper.end(token)
         }
-        return readSegments(ptr, vadOn = vadUsed != null)
     }
 
     /**
@@ -316,14 +280,27 @@ object TranscriptionEngine {
          * does not want speaker labels passes, and what every test passes.
          */
         speakers: OfflineSpeakerLabeller? = null,
-    ): List<TranscriptSegment> = withContext(dispatcher) {
-        abortRequested.set(false)
-        // Once per run, never per pass (N2-118): a stop between two passes must still be set when the next starts.
-        WhisperNative.resetAbort()
-        // Set before the decode, not after: decoding the audio is itself minutes of CPU on a long
-        // call, and that is exactly when other background work must stand aside.
-        isRunning = true
+    ): List<TranscriptSegment> {
+        // Every entry comes with its run's token, and runs inside that run's permit (G10 §2.0, §2.3): fail fast otherwise.
+        val token = RunToken.required()
+        HeavyModelPermit.assertHeldBy(token)
+        return withContext(dispatcher) { transcribeHeld(token, context, uri, modelPath, language, prompt, settings, speakers) }
+    }
+
+    private fun transcribeHeld(
+        token: RunToken, context: Context, uri: Uri, modelPath: String, language: String?, prompt: String?,
+        settings: DecodeSettings, speakers: OfflineSpeakerLabeller?,
+    ): List<TranscriptSegment> {
+        // The handover in (r2 M1): this run becomes the holder, the native flag is cleared once, and this run's own sticky
+        // interrupt is re-asserted. Never per pass (N2-118). The handover out is in the finally, before the permit goes.
+        val spurious: (String) -> Unit = { line ->
+            AppLogger.w(TAG, line)
+            com.baba.callvault.system.diagnostics.CallEndLog.record(context, line)
+        }
         try {
+        EngineRuns.whisper.begin(token)
+        // A run that was interrupted while it waited never loads the model.
+        if (token.isInterrupted) return emptyList()
         // Cut the call into passes so peak memory stops depending on its length: one slice is decoded
         // and held at a time. A call short enough to fit in a single pass produces exactly one chunk
         // covering the whole file, which is byte-for-byte the behaviour that existed before — the
@@ -373,12 +350,14 @@ object TranscriptionEngine {
             // REALLY started, which a seek may have moved earlier than planned).
             fun passOver(audio: FloatArray, chunk: ChunkPlan.Chunk, index: Int, total: Int) {
                 // A slice decoded after a Stop is never handed to whisper (N2-118).
-                if (abortRequested.get()) return
+                if (token.isInterrupted) return
+                token.passIndex = index + 1
+                token.passCount = total
                 // Bracketed as tightly as possible around the native call: outside it, the counter
                 // still holds whatever the previous run left behind.
                 whisperActive = true
                 val vadUsed = try {
-                    decodePass(ptr, audio, threads, language, prompt, vadModelPath, settings, index + 1, total)
+                    decodePass(token, spurious, ptr, audio, threads, language, prompt, vadModelPath, settings, index + 1, total)
                 } finally {
                     whisperActive = false
                 }
@@ -410,12 +389,12 @@ object TranscriptionEngine {
                             Unit
                         }
                     },
-                    shouldStop = { abortRequested.get() },
+                    shouldStop = { token.isInterrupted },
                 ) { window ->
                     passes = window.index + 1
                     chunkIndex = window.index
                     if (passes > chunkCount) chunkCount = passes
-                    if (abortRequested.get()) return@decodeWindows
+                    if (token.isInterrupted) return@decodeWindows
                     if (window.audio.isEmpty()) {
                         AppLogger.w(TAG, "Pass $passes decoded no audio")
                         return@decodeWindows
@@ -426,11 +405,11 @@ object TranscriptionEngine {
             } else {
                 plan.forEachIndexed { index, chunk ->
                     chunkIndex = index
-                    if (abortRequested.get()) return@forEachIndexed
+                    if (token.isInterrupted) return@forEachIndexed
 
                     // Decoded here, inside the loop, and released at the end of it. This is the whole
                     // point: only one slice is ever on the heap. Shared with the cloud path — see ChunkDecode.
-                    val slice = ChunkDecode.decode(context, uri, plan, index, speakers) { abortRequested.get() }
+                    val slice = ChunkDecode.decode(context, uri, plan, index, speakers) { token.isInterrupted }
 
                     if (slice.audio.isEmpty()) {
                         AppLogger.w(TAG, "Pass ${index + 1}/${plan.size} decoded no audio")
@@ -440,12 +419,13 @@ object TranscriptionEngine {
                 }
             }
 
-            all.also { AppLogger.i(TAG, "Produced ${it.size} segments across ${if (sequential) chunkCount else plan.size} pass(es)") }
+            return all.also { AppLogger.i(TAG, "Produced ${it.size} segments across ${if (sequential) chunkCount else plan.size} pass(es)") }
         } finally {
             WhisperNative.freeContext(ptr)
         }
         } finally {
-            isRunning = false
+            // The handover out, after the run's last native call and before the runner releases the permit.
+            EngineRuns.whisper.end(token)
             chunkCount = 0
             chunkIndex = 0
         }

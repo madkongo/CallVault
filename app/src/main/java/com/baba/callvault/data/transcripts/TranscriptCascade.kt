@@ -12,8 +12,9 @@ import android.content.Context
 import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
-import com.baba.callvault.transcription.TranscriptionEngine
-import com.baba.callvault.transcription.TranscriptionInFlight
+import com.baba.callvault.transcription.EngineRuns
+import com.baba.callvault.transcription.Interrupt
+import com.baba.callvault.transcription.RunKind
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 
@@ -62,9 +63,9 @@ object TranscriptCascade {
         // everything queued behind it waits for a result that is thrown away (mirror176, issue #35).
         // The runner treats an abort as "no result": it removes the row and moves on to the next
         // recording, which is exactly the behaviour wanted here.
-        if (TranscriptionInFlight.isAmong(displayNames)) {
-            AppLogger.i(TAG, "Stopping the transcription of a recording that has just been deleted")
-            TranscriptionEngine.requestAbort()
+        // Only THESE recordings' runs, waiting or decoding (G10 §2.4): never the one global run.
+        if (EngineRuns.interruptFor(displayNames, RunKind.ALL, Interrupt.Delete(Interrupt.Delete.Scope.RECORDING)) > 0) {
+            AppLogger.i(TAG, "Stopping the runs of a recording that has just been deleted")
         }
 
         displayNames.forEach { TranscribeAgainBackup.clear(context, it) }

@@ -234,11 +234,12 @@ internal fun ShareClipScreen(
                 }
                 source == TextSource.PART && !callInProgress -> {
                     work = ClipWork.TranscribingPart
-                    when (val outcome = ClipTranscriber.transcribe(context, clip, cutRange)) {
+                    when (val outcome = ClipTranscriber.transcribe(context, clip, cutRange, item.displayName)) {
                         is ClipTranscriber.Outcome.Done -> share(clip, ClipTranscript.render(outcome.lines))
                         ClipTranscriber.Outcome.Busy -> work = ClipWork.TextProblem(R.string.share_clip_busy)
                         ClipTranscriber.Outcome.NotSetUp -> work = ClipWork.TextProblem(R.string.share_clip_not_set_up)
                         is ClipTranscriber.Outcome.Failed -> work = ClipWork.TextProblem(R.string.share_clip_transcribe_failed)
+                        is ClipTranscriber.Outcome.Interrupted -> work = ClipWork.TextProblem(R.string.share_clip_stopped_for_call)
                     }
                 }
                 else -> {

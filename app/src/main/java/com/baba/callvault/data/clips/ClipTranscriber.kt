@@ -13,7 +13,19 @@ import android.net.Uri
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.transcription.ChineseScript
 import com.baba.callvault.transcription.DecodeSettings
+import com.baba.callvault.transcription.EngineRuns
+import com.baba.callvault.transcription.HeavyModelPermit
+import com.baba.callvault.transcription.Interrupt
+import com.baba.callvault.transcription.RunEngine
+import com.baba.callvault.transcription.RunKind
+import com.baba.callvault.transcription.RunToken
+import com.baba.callvault.transcription.TranscriptSegment
 import com.baba.callvault.transcription.TranscriptionEngine
+import com.baba.callvault.transcription.YieldReason
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.baba.callvault.transcription.TranscriptionEngineChoice
 import com.baba.callvault.transcription.TranscriptionLanguageChoice
 import com.baba.callvault.transcription.model.TranscriptionModel
@@ -32,52 +44,96 @@ object ClipTranscriber {
     sealed interface Outcome {
         data class Done(val lines: List<ClipLine>) : Outcome
 
-        /** The on-device engine is already transcribing something; it runs one job at a time. */
+        /** The phone's one heavy model is in use (a transcription, a summary or another clip): the permit is held. */
         data object Busy : Outcome
 
         /** No model downloaded, or the chosen cloud service has no key. */
         data object NotSetUp : Outcome
 
+        /** The clip stood aside for [reason] (a call). Clips are short and user-started, so there is no resume. */
+        data class Interrupted(val reason: YieldReason) : Outcome
+
         data class Failed(val message: String) : Outcome
     }
+
+    /** Which engine the clip uses; the same choice a named run makes. A seam for JVM tests, which have no models. */
+    internal var chooseEngine: (Context, AppPreferences, TranscriptionModel) -> TranscriptionEngineChoice =
+        { context, prefs, model -> TranscriptionEngineChoice.choose(context, prefs, model, isNamedRun = true) }
 
     /** 0–100 while [transcribe] runs; 0 when unknown. */
     @Volatile var progressPercent: () -> Int = { 0 }
         private set
 
-    suspend fun transcribe(context: Context, clip: ClipCutter.Result, range: ClipRange): Outcome {
+    /**
+     * Transcribes [clip], cut from the recording [sourceName], under its own CLIP [RunToken] (G10 §2.6, H2): its flags
+     * are new, so it never inherits an earlier Stop, and no name-based Stop reaches it. Only its own screen (leaving it
+     * cancels the run) and a delete of [sourceName] end it.
+     */
+    suspend fun transcribe(context: Context, clip: ClipCutter.Result, range: ClipRange, sourceName: String): Outcome {
         val prefs = AppPreferences(context)
         val model = TranscriptionModel.fromId(prefs.getTranscriptionModelId()) ?: TranscriptionModel.DEFAULT
-        val engine = when (val chosen = TranscriptionEngineChoice.choose(context, prefs, model, isNamedRun = true)) {
+        val engine = when (val chosen = chooseEngine(context, prefs, model)) {
             is TranscriptionEngineChoice.Run -> chosen
             TranscriptionEngineChoice.WaitForModel, TranscriptionEngineChoice.CloudNotSetUp -> return Outcome.NotSetUp
         }
-        if (!engine.isCloud && TranscriptionEngine.isRunning) return Outcome.Busy
+        // Busy = the permit is held by anyone (§2.3 table): a clip never waits behind an hour-long decode.
+        if (!engine.isCloud && HeavyModelPermit.isHeld) return Outcome.Busy
+        val token = RunToken(RunKind.CLIP, sourceName, if (engine.isCloud) RunEngine.CLOUD else RunEngine.ON_DEVICE)
+        EngineRuns.register(token)
         progressPercent = engine.progressPercent
         val language = TranscriptionLanguageChoice.resolve(chosen = null, setting = prefs.getTranscriptionLanguage())
         val uri = Uri.fromFile(clip.file)
         return try {
-            val segments = engine.transcriber
-                ?.transcribe(context, uri, engine.modelPath, language, null, null, DecodeSettings.DEFAULT)
-                ?: TranscriptionEngine.transcribe(context, uri, engine.modelPath, language)
-            // Pinned Cantonese is stored in Hong Kong Traditional, like a whole call (BabApps item 117).
-            // ...and pinned Chinese on a Hong Kong / Taiwan phone or app (BabApps item 125).
-            val conversion = ChineseScript.forTranscript(language, ChineseScript.effectiveLocale())
-            val lines = segments.map {
-                ClipLine(it.startMs, it.endMs, ChineseScript.convert(it.text, conversion))
+            val segments = stoppedWithScreen(token) {
+                withContext(token) {
+                    if (engine.isCloud) decode(engine, context, uri, language)
+                    else HeavyModelPermit.withPermit(token) { decode(engine, context, uri, language) }
+                }
             }
-            AppLogger.i(TAG, "Clip transcribed: ${lines.size} lines")
-            Outcome.Done(ClipTranscript.fromClipFile(lines, range, clip.leadInMs))
+            when (val stop = token.interrupt) {
+                null -> {
+                    // Pinned Cantonese is stored in Hong Kong Traditional, like a whole call (BabApps item 117).
+                    // ...and pinned Chinese on a Hong Kong / Taiwan phone or app (BabApps item 125).
+                    val conversion = ChineseScript.forTranscript(language, ChineseScript.effectiveLocale())
+                    val lines = segments.map {
+                        ClipLine(it.startMs, it.endMs, ChineseScript.convert(it.text, conversion))
+                    }
+                    AppLogger.i(TAG, "Clip transcribed: ${lines.size} lines")
+                    Outcome.Done(ClipTranscript.fromClipFile(lines, range, clip.leadInMs))
+                }
+                is Interrupt.Yield -> Outcome.Interrupted(stop.reason).also { AppLogger.i(TAG, "Clip stood aside: ${stop.code}") }
+                else -> Outcome.Failed(stop.code).also { AppLogger.i(TAG, "Clip stopped: ${stop.code}") }
+            }
         } catch (e: CancellationException) {
-            // Deliberately no TranscriptionEngine.requestAbort(): that flag is global, and a queued transcription of a
-            // real call may be the run it reaches (review 2026-11-04). The engine runs one job at a time on its own
-            // thread, so a cancelled clip run just finishes there and its result is dropped — a few seconds of CPU.
             throw e
         } catch (e: Exception) {
             AppLogger.w(TAG, "Clip transcription failed: ${e.message}")
             Outcome.Failed(e.message ?: e.javaClass.simpleName)
         } finally {
+            EngineRuns.unregister(token)
             progressPercent = { 0 }
+        }
+    }
+
+    private suspend fun decode(engine: TranscriptionEngineChoice.Run, context: Context, uri: Uri, language: String?): List<TranscriptSegment> =
+        engine.transcriber
+            ?.transcribe(context, uri, engine.modelPath, language, null, null, DecodeSettings.DEFAULT)
+            ?: TranscriptionEngine.transcribe(context, uri, engine.modelPath, language)
+
+    /**
+     * Runs [block], and if the caller is cancelled (the user left the screen) stops THIS clip's run at once: its own
+     * token only, so a real call's transcription is never the run it reaches (the reason there used to be no abort here).
+     */
+    private suspend fun <T> stoppedWithScreen(token: RunToken, block: suspend () -> T): T = coroutineScope {
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        val watcher = launch {
+            try { awaitCancellation() } finally { if (!finished.get()) token.interrupt(Interrupt.UserStop) }
+        }
+        try {
+            block()
+        } finally {
+            finished.set(true)
+            watcher.cancel()
         }
     }
 }

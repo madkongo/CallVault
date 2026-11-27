@@ -15,9 +15,9 @@ import com.baba.callvault.server.speakers.OfflineSpeakerLabeller
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.transcription.ChunkDecode
 import com.baba.callvault.transcription.ChunkPlan
+import com.baba.callvault.transcription.RunToken
 import com.baba.callvault.transcription.TranscriptSegment
 import com.baba.callvault.transcription.Transcriber
-import com.baba.callvault.transcription.TranscriptionEngine
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -39,8 +39,7 @@ import kotlinx.coroutines.withContext
  * None of whisper.cpp's local repairs apply — no VAD, no SpeechGapSnap, no wrong-script retry — those
  * fix artefacts of the on-device decoder, and the runner skips them for a cloud engine id.
  *
- * Stop is shared with the on-device engine: [TranscriptionEngine.requestAbort] sets the flag this reads
- * between passes, so the one Stop button reaches both.
+ * Stop reaches it through the run's own [RunToken], read between and around passes (G10 §2.0).
  */
 class CloudTranscriber(
     private val endpoint: CloudEndpoint,
@@ -59,8 +58,10 @@ class CloudTranscriber(
         language: String?,
         speakers: OfflineSpeakerLabeller?,
     ): List<TranscriptSegment> = withContext(Dispatchers.IO) {
-        // First, so a Stop left over from an earlier run cannot make this one read as stopped.
-        TranscriptionEngine.beginExternalRun()
+        // This run's own token (G10 §2.0): a Stop of another run can never reach it, and none of its own is ever cleared.
+        // Read between and around passes; a cloud run holds no native flag and never takes the heavy-model permit.
+        val token = RunToken.required()
+        val stop: () -> Boolean = { token.isInterrupted }
         // Before anything else: with no key there is nothing to send, and saying so is the answer.
         val key = apiKey?.takeIf { it.isNotBlank() } ?: throw CloudError.notSetUp(endpoint.label)
         // How long it is (the whole-upload check) and whether it can be cut into seekable passes are different
@@ -74,9 +75,9 @@ class CloudTranscriber(
                 // read, so it is not decoded at all; a stereo one is decoded alongside the upload, so
                 // its cost hides behind the network instead of adding to it.
                 val labelling = if (speakers != null && probe.channels >= 2) {
-                    async { decodeForSpeakers(context, uri, length, speakers) }
+                    async { decodeForSpeakers(stop, context, uri, length, speakers) }
                 } else null
-                val segments = upload(context, uri, key, language, length, probe)
+                val segments = upload(stop, context, uri, key, language, length, probe)
                 labelling?.await()
                 AppLogger.i(TAG, "Produced ${segments.size} segments")
                 segments
@@ -88,18 +89,20 @@ class CloudTranscriber(
 
     /** The whole recording in one request where it fits, else in passes. */
     private fun upload(
-        context: Context,
+        stop: () -> Boolean, context: Context,
         uri: Uri,
         key: String,
         language: String?,
         length: AudioDecoder.Length,
         probe: CloudAudioSource.Probe,
     ): List<TranscriptSegment> {
+        // A run interrupted while it waited sends nothing (and bills nothing).
+        if (stop()) return emptyList()
         val refusals = refusalsOf(context)
         if (refusals.isRefused(endpoint)) {
             // This service already refused the container once (R21): straight to WAV, no whole upload first.
             AppLogger.i(TAG, "${endpoint.label} refused the recording's container before; sending WAV passes")
-            return passes(context, uri, key, language, length, remuxAs = null)
+            return passes(stop, context, uri, key, language, length, remuxAs = null)
         }
         if (UploadFormat.sendsWhole(probe.fileName, probe.sizeBytes, length.ms)) {
             val format = requireNotNull(UploadFormat.forFileName(probe.fileName))
@@ -114,40 +117,40 @@ class CloudTranscriber(
                 if (!e.isFormatRefusal && e.kind != CloudError.Kind.TOO_LARGE) throw e
                 if (e.isFormatRefusal) refusals.markRefused(endpoint)
                 AppLogger.w(TAG, "${endpoint.label} refused the recording as it is (${e.httpStatus}); sending WAV passes")
-                return passes(context, uri, key, language, length, remuxAs = null)
+                return passes(stop, context, uri, key, language, length, remuxAs = null)
             }
         }
-        return passes(context, uri, key, language, length, remuxAs = UploadFormat.forRemuxedCodec(probe.trackMime))
+        return passes(stop, context, uri, key, language, length, remuxAs = UploadFormat.forRemuxedCodec(probe.trackMime))
     }
 
     /** Seekable passes when the container declares its length; otherwise one walk through the file (C122). */
     private fun passes(
-        context: Context, uri: Uri, key: String, language: String?,
+        stop: () -> Boolean, context: Context, uri: Uri, key: String, language: String?,
         length: AudioDecoder.Length, remuxAs: UploadFormat.Named?,
     ): List<TranscriptSegment> =
-        if (length.declared) inPasses(context, uri, key, language, length.seekableMs, remuxAs)
-        else inSequentialPasses(context, uri, key, language, length)
+        if (length.declared) inPasses(stop, context, uri, key, language, length.seekableMs, remuxAs)
+        else inSequentialPasses(stop, context, uri, key, language, length)
 
     /**
      * Passes for a recording that cannot be sought: decoded once, front to back, and sent as WAV (a remux cuts by
      * seeking). The seam rules are the same as for seekable passes.
      */
     private fun inSequentialPasses(
-        context: Context, uri: Uri, key: String, language: String?, length: AudioDecoder.Length,
+        stop: () -> Boolean, context: Context, uri: Uri, key: String, language: String?, length: AudioDecoder.Length,
     ): List<TranscriptSegment> {
         AppLogger.i(TAG, "Sending ${length.ms / MS_PER_SECOND}s (length not declared) in sequential passes, audio/wav")
         val passes = mutableListOf<CloudSeam.Pass>()
         val estimated = ChunkPlan.plan(length.ms, overlapMs = CloudSeam.CLOUD_OVERLAP_MS).size.coerceAtLeast(1)
         AudioDecoder.decodeWindows(
             context, uri,
-            shouldStop = { TranscriptionEngine.wasAborted() },
+            shouldStop = { stop() },
             overlapMs = CloudSeam.CLOUD_OVERLAP_MS,
         ) { window ->
-            if (TranscriptionEngine.wasAborted() || window.audio.isEmpty()) return@decodeWindows
+            if (stop() || window.audio.isEmpty()) return@decodeWindows
             val label = "Pass ${window.index + 1}"
             val wav = WavEncoder.encode(window.audio)
             AppLogger.i(TAG, "$label: uploading ${wav.size / BYTES_PER_KB} KB of WAV")
-            val segments = PassRetry.run(label, { TranscriptionEngine.wasAborted() }) {
+            val segments = PassRetry.run(label, { stop() }) {
                 client.transcribe(endpoint, key, wav, language)
             }
             passes += CloudSeam.Pass(window.chunk, shift(segments, window.chunk.decodeFromMs))
@@ -164,7 +167,7 @@ class CloudTranscriber(
      * remuxed into [remuxAs] when given — no decode — and decoded to WAV otherwise or when refused.
      */
     private fun inPasses(
-        context: Context,
+        stop: () -> Boolean, context: Context,
         uri: Uri,
         key: String,
         language: String?,
@@ -176,10 +179,10 @@ class CloudTranscriber(
         val passes = mutableListOf<CloudSeam.Pass>()
         var remux = remuxAs
         for (index in plan.indices) {
-            if (TranscriptionEngine.wasAborted()) break
+            if (stop()) break
             val chunk = plan[index]
             val sent = remux?.let { format ->
-                runCatching { sendRemuxed(context, uri, key, language, plan, index, format) }
+                runCatching { sendRemuxed(stop, context, uri, key, language, plan, index, format) }
                     .onSuccess { refusalsOf(context).noteContainerWorked(endpoint) }
                     .onFailure {
                         // Only a refused container falls back to WAV; any other cloud error is thrown (R21).
@@ -188,7 +191,7 @@ class CloudTranscriber(
                         AppLogger.w(TAG, "Pass ${index + 1}: remuxed upload failed (${it.javaClass.simpleName}); using WAV")
                         remux = null
                     }.getOrNull()
-            } ?: sendDecoded(context, uri, key, language, plan, index)
+            } ?: sendDecoded(stop, context, uri, key, language, plan, index)
             passes += CloudSeam.Pass(chunk.copy(decodeFromMs = sent.first), sent.second)
             progressPercent = (index + 1) * PERCENT / plan.size
         }
@@ -197,7 +200,7 @@ class CloudTranscriber(
 
     /** One pass, packets copied: (where it really starts, its segments on the call's timeline). */
     private fun sendRemuxed(
-        context: Context, uri: Uri, key: String, language: String?,
+        stop: () -> Boolean, context: Context, uri: Uri, key: String, language: String?,
         plan: List<ChunkPlan.Chunk>, index: Int, format: UploadFormat.Named,
     ): Pair<Long, List<TranscriptSegment>> {
         val chunk = plan[index]
@@ -208,7 +211,7 @@ class CloudTranscriber(
             ?: error("No audio track")
         if (cut.bytes.isEmpty()) return cut.startMs to emptyList()
         AppLogger.i(TAG, "Pass ${index + 1}/${plan.size}: uploading ${cut.bytes.size / BYTES_PER_KB} KB from ${cut.startMs} ms")
-        val segments = PassRetry.run("Pass ${index + 1}/${plan.size}", { TranscriptionEngine.wasAborted() }) {
+        val segments = PassRetry.run("Pass ${index + 1}/${plan.size}", { stop() }) {
             client.transcribe(endpoint, key, cut.bytes, format, language)
         }
         return cut.startMs to shift(segments, cut.startMs)
@@ -216,21 +219,21 @@ class CloudTranscriber(
 
     /** One pass decoded to WAV — the fallback for containers that cannot be remuxed or were refused. */
     private fun sendDecoded(
-        context: Context, uri: Uri, key: String, language: String?,
+        stop: () -> Boolean, context: Context, uri: Uri, key: String, language: String?,
         plan: List<ChunkPlan.Chunk>, index: Int,
     ): Pair<Long, List<TranscriptSegment>> {
-        val slice = ChunkDecode.decode(context, uri, plan, index, speakers = null) { TranscriptionEngine.wasAborted() }
+        val slice = ChunkDecode.decode(context, uri, plan, index, speakers = null) { stop() }
         if (slice.audio.isEmpty()) return slice.startMs to emptyList()
         val wav = WavEncoder.encode(slice.audio)
         AppLogger.i(TAG, "Pass ${index + 1}/${plan.size}: uploading ${wav.size / BYTES_PER_KB} KB of WAV")
-        val segments = PassRetry.run("Pass ${index + 1}/${plan.size}", { TranscriptionEngine.wasAborted() }) {
+        val segments = PassRetry.run("Pass ${index + 1}/${plan.size}", { stop() }) {
             client.transcribe(endpoint, key, wav, language)
         }
         return slice.startMs to shift(segments, slice.startMs)
     }
 
     /** Decodes the recording only to hand its channels to the speaker labeller; the audio is dropped. */
-    private fun decodeForSpeakers(context: Context, uri: Uri, length: AudioDecoder.Length, speakers: OfflineSpeakerLabeller) {
+    private fun decodeForSpeakers(stop: () -> Boolean, context: Context, uri: Uri, length: AudioDecoder.Length, speakers: OfflineSpeakerLabeller) {
         if (!length.declared) {
             AudioDecoder.decodeWindows(
                 context, uri,
@@ -238,14 +241,14 @@ class CloudTranscriber(
                     runCatching { speakers.accept(pcm, len, channels, rate, startMs) }
                         .onFailure { AppLogger.w(TAG, "speaker labelling skipped this pass: ${it.message}") }
                 },
-                shouldStop = { TranscriptionEngine.wasAborted() },
+                shouldStop = { stop() },
             ) { }
             return
         }
         val plan = ChunkPlan.plan(length.seekableMs)
         for (index in plan.indices) {
-            if (TranscriptionEngine.wasAborted()) return
-            ChunkDecode.decode(context, uri, plan, index, speakers) { TranscriptionEngine.wasAborted() }
+            if (stop()) return
+            ChunkDecode.decode(context, uri, plan, index, speakers) { stop() }
         }
     }
 

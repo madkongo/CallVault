@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-A (rf/g10a) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g10a), needs a native-speaker check -->
+    <string name="share_clip_stopped_for_call">Остановлено из-за звонка. Попробуйте ещё раз после него.</string>
+</resources>

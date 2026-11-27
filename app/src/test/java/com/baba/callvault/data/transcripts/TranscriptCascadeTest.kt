@@ -17,7 +17,6 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
-import com.baba.callvault.transcription.TranscriptionEngine
 import com.baba.callvault.transcription.TranscriptionInFlight
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -48,7 +47,6 @@ class TranscriptCascadeTest {
     @After
     fun clearInFlight() {
         TranscriptionInFlight.releaseAll()
-        TranscriptionEngine.clearAbortForTest()
     }
 
     /**
@@ -98,7 +96,8 @@ class TranscriptCascadeTest {
         RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)
 
         // Assert
-        assertTrue("the run was left going after its recording was deleted", TranscriptionEngine.wasAborted())
+        assertTrue("the run was left going after its recording was deleted",
+            com.baba.callvault.transcription.EngineRuns.snapshot().single { it.name == name }.interrupt is com.baba.callvault.transcription.Interrupt.Delete)
     }
 
     /** Deleting anything else must leave a run in progress alone. */
@@ -115,7 +114,8 @@ class TranscriptCascadeTest {
         RecordingCatalog.removeName(context, deleted, CascadeReason.USER_DELETE)
 
         // Assert
-        assertFalse("an unrelated delete stopped the run", TranscriptionEngine.wasAborted())
+        assertFalse("an unrelated delete stopped the run",
+            com.baba.callvault.transcription.EngineRuns.snapshot().single { it.name == running }.isInterrupted)
     }
 
     @Test

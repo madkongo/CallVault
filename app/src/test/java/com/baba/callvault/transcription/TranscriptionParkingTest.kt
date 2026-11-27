@@ -67,7 +67,6 @@ class TranscriptionParkingTest {
     @After
     fun tearDown() {
         // stopNow() raises the engine's abort flag, which other tests in this JVM would read as a stop.
-        TranscriptionEngine.clearAbortForTest()
         TranscriptionWorker.isNetworkMeteredOverride = null
         prefs.setTranscriptionCloudMobileData(false)
     }

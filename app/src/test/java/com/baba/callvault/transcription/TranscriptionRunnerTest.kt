@@ -174,6 +174,8 @@ class TranscriptionRunnerTest {
         // with no transcript row is exactly what the queue considers pending.
         catalogued("stopped.ogg")
         val runner = TranscriptionRunner(context) { _, _, _, _, _, _, _ ->
+            // A Stop button writes UserStop on the run's token before it cancels the work (G10 §2.5).
+            RunToken.required().interrupt(Interrupt.UserStop)
             throw kotlinx.coroutines.CancellationException("stopped")
         }
 
@@ -215,8 +217,8 @@ class TranscriptionRunnerTest {
             shouldStop = { stopping }
         )
 
-        // Assert
-        assertNull("a stopped recording must not be left marked failed", transcript("interrupted.ogg"))
+        // Assert: a WorkManager stop is a system stop (G10 H5): the row waits QUEUED, resumable, never FAILED.
+        assertEquals("a stopped recording must not be left marked failed", TranscriptState.QUEUED, transcript("interrupted.ogg")!!.transcript.state)
         assertTrue(
             "a stopped recording must be offered again",
             TranscriptionQueue.pending(context).contains("interrupted.ogg")
@@ -232,8 +234,7 @@ class TranscriptionRunnerTest {
         catalogued("aborted.ogg")
         val runner = TranscriptionRunner(
             context,
-            transcriber = { _, _, _, _, _, _, _ -> listOf(TranscriptSegment(0, 1000, "only the first bit")) },
-            wasAborted = { true }
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop); listOf(TranscriptSegment(0, 1000, "only the first bit")) },
         )
 
         // Act
@@ -255,8 +256,7 @@ class TranscriptionRunnerTest {
         catalogued("raced.ogg")
         val runner = TranscriptionRunner(
             context,
-            transcriber = { _, _, _, _, _, _, _ -> error("decode stopped") },
-            wasAborted = { true }
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop); error("decode stopped") },
         )
 
         // Act — note shouldStop stays false throughout, as it does in the real race.
@@ -557,8 +557,7 @@ class TranscriptionRunnerTest {
         catalogued(name)
         val runner = TranscriptionRunner(
             context,
-            transcriber = { _, _, _, _, _, _, _ -> listOf(TranscriptSegment(0, 1000, "only the first bit")) },
-            wasAborted = { true },
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop); listOf(TranscriptSegment(0, 1000, "only the first bit")) },
         )
 
         runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf(name))
@@ -715,8 +714,7 @@ class TranscriptionRunnerTest {
         com.baba.callvault.data.transcripts.TranscribeAgainBackup.deleteSummaryWhenDone(context, "sum-stop.ogg")
         val runner = TranscriptionRunner(
             context,
-            transcriber = { _, _, _, _, _, _, _ -> listOf(TranscriptSegment(0, 1, "partial")) },
-            wasAborted = { true },
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop); listOf(TranscriptSegment(0, 1, "partial")) },
         )
 
         runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf("sum-stop.ogg"))
@@ -777,11 +775,10 @@ class TranscriptionRunnerTest {
         val dao = TranscriptDatabase.get(context).transcriptDao()
         val runner = TranscriptionRunner(
             context,
-            transcriber = { _, _, _, _, _, _, _ ->
+            transcriber = { _, _, _, _, _, _, _ -> RunToken.required().interrupt(Interrupt.UserStop);
                 runBlocking { com.baba.callvault.data.transcripts.TranscribeAgainBackup.restore(context, dao, "race.ogg") }
                 error("decode stopped")
             },
-            wasAborted = { true },
         )
 
         runner.runBatch(MODEL_ID, MODEL_PATH, LANGUAGE, listOf("race.ogg"), shouldStop = { false })
