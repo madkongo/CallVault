@@ -52,6 +52,7 @@ class WriteOrClearResultTest {
         RecordingCatalog.recordLocal(context, name, Uri.parse("content://local/$name"), 10L, 1L)
         // A sidecar may exist (written while the setting was on): the setting-off rows then do their I/O (r2 marks).
         context.getSharedPreferences("sidecar_marks", Context.MODE_PRIVATE).edit().clear().commit()
+        SidecarMarks.settle(context) // settled: a mark cleared later reads NONE, not UNKNOWN
         SidecarMarks.markMayExist(context, md)
         Unit
     }

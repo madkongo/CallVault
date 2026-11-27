@@ -44,7 +44,7 @@ import java.util.concurrent.TimeUnit
  * folders it was settled against (recording folder, Drive folder and target); any change reads as UNKNOWN. A failed
  * listing never settles anything.
  */
-@DurablePrefs(offMain = "every caller runs on Dispatchers.IO: TranscriptSidecar.applyFor switches to it, and the check worker runs on a WorkManager thread")
+@DurablePrefs(offMain = "every committing caller runs off main: TranscriptSidecar.applyFor (switches to IO), the check worker (WorkManager thread), RecordingSidecars.renameFor and copyFor (withContext IO), DeviceFolderRescan.run's markFound (withContext IO), and scheduleIfOwed (ProcessScope, IO)")
 object SidecarMarks {
 
     enum class Mark { UNKNOWN, NONE, MAY_EXIST }
@@ -62,7 +62,6 @@ object SidecarMarks {
     }
 
     private const val KEY_SEQ = "seq"
-    private const val KEY_GAVE_UP_BOOT = "gaveUpBoot"
 
     fun markOf(context: Context, sidecarName: String): Mark {
         val p = prefs(context)
@@ -114,17 +113,30 @@ object SidecarMarks {
     @Synchronized
     fun noteSkipped(context: Context, displayName: String): Boolean {
         val p = prefs(context)
-        return p.getBoolean(SKIPPED + displayName, false) || commit(p) { putBoolean(SKIPPED + displayName, true) }
+        // A fresh sequence number every time: a run that started before this skip can tell its to-do changed (r4 CAS).
+        val seq = p.getLong(KEY_SEQ, 0L) + 1
+        return commit(p) { putLong(SKIPPED + displayName, seq); putLong(KEY_SEQ, seq) }
     }
 
-    fun skippedNames(context: Context): List<String> =
-        prefs(context).all.keys.filter { it.startsWith(SKIPPED) }.map { it.removePrefix(SKIPPED) }
+    fun skippedNames(context: Context): List<String> = skipped(context).keys.toList()
 
+    /** Every owed to-do with its sequence number (the value a run compares before clearing it). */
+    fun skipped(context: Context): Map<String, Long> =
+        prefs(context).all.filterKeys { it.startsWith(SKIPPED) }.entries
+            .associate { (k, v) -> k.removePrefix(SKIPPED) to ((v as? Long) ?: -1L) }
+
+    /** Clears [displayName]'s to-do only if it is still the one the run started with ([stamp]); a newer skip stays (r4). */
     @Synchronized
-    fun clearSkip(context: Context, displayName: String) {
+    fun clearSkipIf(context: Context, displayName: String, stamp: Long): Boolean {
         val p = prefs(context)
-        if (p.contains(SKIPPED + displayName)) commit(p) { remove(SKIPPED + displayName) }
+        val now = p.all[SKIPPED + displayName] ?: return true
+        if (now != stamp) return false
+        return commit(p) { remove(SKIPPED + displayName) }
     }
+
+    /** The folders and target the marks are valid for, as one value: a run compares it before and after (r4 stand-down). */
+    fun foldersNow(context: Context): String = foldersKey(context)
+
 
     fun isSettled(context: Context): Boolean {
         val p = prefs(context)
@@ -176,34 +188,43 @@ object SidecarMarks {
         }
     }
 
-    /** At app start: queues the check when to-dos are owed, unless it already gave up during this boot. */
+    /**
+     * At every app start (r4): while any to-do is owed, the check is queued again (KEEP, so a waiting run keeps its backoff),
+     * and the count is logged. There is no per-boot stop: real failures back off (WorkManager caps the delay at about 5 h),
+     * offline time waits on the network constraint and is never counted.
+     */
     fun scheduleIfOwed(context: Context) {
-        if (skippedNames(context).isEmpty()) return
-        if (prefs(context).getInt(KEY_GAVE_UP_BOOT, -1) == bootCount(context) && bootCount(context) >= 0) return
-        scheduleCheck(context)
+        val owed = skippedNames(context).size
+        if (owed == 0) return
+        CallEndLog.record(context, "text sidecar marks: $owed to-do(s) pending at start; check queued")
+        enqueueCheck(context, ExistingWorkPolicy.KEEP)
     }
-
-    /** The check gave up for this boot: the to-dos stay for the next one (never "success"). */
-    @Synchronized
-    fun gaveUpThisBoot(context: Context) {
-        val p = prefs(context)
-        commit(p) { putInt(KEY_GAVE_UP_BOOT, bootCount(context)) }
-    }
-
-    private fun bootCount(context: Context): Int =
-        runCatching { android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
 
     /** Queues the one-time check. A seam for tests; WorkManager in the app. */
     @androidx.annotation.VisibleForTesting
     internal var scheduleCheck: (Context) -> Unit = { context ->
+        // APPEND_OR_REPLACE (r4): a request made while a check runs is appended, never dropped.
+        enqueueCheck(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
+    }
+
+    /** The app-start enqueue. A seam for tests; WorkManager in the app. */
+    @androidx.annotation.VisibleForTesting
+    internal var enqueueCheck: (Context, ExistingWorkPolicy) -> Unit = { context, policy ->
         runCatching {
+            val prefs = AppPreferences(context)
+            val driveInUse = prefs.getDriveFolderUri() != null && prefs.getStorageTarget() != StorageTarget.LOCAL
+            // Offline never burns a run: with Drive in use the check waits for a network (r4).
+            val constraints = androidx.work.Constraints.Builder()
+                .setRequiredNetworkType(if (driveInUse) androidx.work.NetworkType.CONNECTED else androidx.work.NetworkType.NOT_REQUIRED)
+                .build()
             WorkManager.getInstance(context).enqueueUniqueWork(
-                SidecarMarkCheckWorker.WORK_NAME, ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<SidecarMarkCheckWorker>().setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build(),
+                SidecarMarkCheckWorker.WORK_NAME, policy,
+                OneTimeWorkRequestBuilder<SidecarMarkCheckWorker>().setConstraints(constraints)
+                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 1, TimeUnit.MINUTES).build(),
             )
         }.onFailure {
             val failureClass = it.javaClass.simpleName
-            CallEndLog.record(context, "text sidecar marks: check not queued ($failureClass); the next save queues it again")
+            CallEndLog.record(context, "text sidecar marks: check not queued ($failureClass); the next app start queues it again")
         }
     }
 
@@ -216,37 +237,39 @@ object SidecarMarks {
 
 /**
  * The one-time sidecar check (see [SidecarMarks]) and the owed to-dos. Settles the folders when needed, then runs `applyFor` for
- * every skipped name and clears a name's to-do only after its run did not fail. A failure keeps the to-do and retries with
- * backoff, at most [MAX_ATTEMPTS] runs; then it gives up for this boot with a logged line (never "success") and the next app
- * start in a new boot queues it again. Names skipped while it runs are picked up in a further pass.
+ * every owed name. A to-do is cleared only after a real result (WROTE, CLEARED, or nothing to do) AND only if it is unchanged
+ * since this run began (compare and set). A stand-down (STOOD_DOWN: unsettled again, or the folders or target changed during
+ * the run) and a failure keep it. It re-checks for to-dos before finishing, so one noted during the run is not left behind.
+ * Anything left → `retry()` with exponential backoff, for as long as to-dos exist (r4: no give-up; offline waits on the network
+ * constraint and is never a run). Each retry is logged with the count left.
  */
 class SidecarMarkCheckWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val context = applicationContext
-        if (!SidecarMarks.isSettled(context) && !SidecarMarks.settle(context)) return retryOrGiveUp("folders unread")
+        if (!SidecarMarks.isSettled(context) && !SidecarMarks.settle(context)) return retry("folders unread")
         repeat(MAX_PASSES) {
-            val todo = SidecarMarks.skippedNames(context)
+            val todo = SidecarMarks.skipped(context)
             if (todo.isEmpty()) return Result.success()
-            var failed = 0
-            todo.forEach { name ->
-                if (TranscriptSidecar.applyFor(context, name) == TranscriptSidecar.SidecarApply.FAILED_KEPT) failed++
-                else SidecarMarks.clearSkip(context, name)
+            var left = 0
+            todo.forEach { (name, stamp) ->
+                when (TranscriptSidecar.applyFor(context, name)) {
+                    TranscriptSidecar.SidecarApply.FAILED_KEPT, TranscriptSidecar.SidecarApply.STOOD_DOWN -> left++
+                    else -> if (!SidecarMarks.clearSkipIf(context, name, stamp)) left++ // a newer skip arrived: run it again
+                }
             }
-            if (failed > 0) return retryOrGiveUp("$failed to-do(s) failed")
+            if (left > 0 && !SidecarMarks.isSettled(context)) return retry("folders changed during the run")
         }
-        return if (SidecarMarks.skippedNames(context).isEmpty()) Result.success() else retryOrGiveUp("to-dos keep arriving")
+        return if (SidecarMarks.skippedNames(context).isEmpty()) Result.success() else retry("to-dos left")
     }
 
-    private fun retryOrGiveUp(why: String): Result {
-        if (runAttemptCount + 1 < MAX_ATTEMPTS) return Result.retry()
-        CallEndLog.record(applicationContext, "text sidecar marks: gave up for this boot after $MAX_ATTEMPTS runs ($why); to-dos kept")
-        SidecarMarks.gaveUpThisBoot(applicationContext)
-        return Result.failure()
+    private fun retry(why: String): Result {
+        val left = SidecarMarks.skippedNames(applicationContext).size
+        CallEndLog.record(applicationContext, "text sidecar marks: check retries ($why); $left to-do(s) kept")
+        return Result.retry()
     }
 
     companion object {
         const val WORK_NAME = "cv_text_sidecar_mark_check"
-        const val MAX_ATTEMPTS = 5
         private const val MAX_PASSES = 3
     }
 }

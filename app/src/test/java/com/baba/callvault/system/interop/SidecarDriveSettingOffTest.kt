@@ -57,6 +57,7 @@ class SidecarDriveSettingOffTest {
         RecordingExtrasRepository.saveNote(context, name, "kept part")
         // A sidecar may exist (written while the setting was on): set after the note save, which settles nothing here.
         context.getSharedPreferences("sidecar_marks", Context.MODE_PRIVATE).edit().clear().commit()
+        SidecarMarks.settle(context) // settled: a mark cleared later reads NONE, not UNKNOWN
         SidecarMarks.markMayExist(context, md)
         files.creates = 0
     }

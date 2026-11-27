@@ -89,7 +89,7 @@ class SidecarMarksTest {
     @Test
     fun `mark UNKNOWN - never lists on the save path, queues the one-time check and remembers the name`() = runBlocking {
         files.put(folder, md, "old deleted words")
-        assertEquals(SidecarApply.SKIPPED_BY_SETTING, apply())
+        assertEquals(SidecarApply.STOOD_DOWN, apply())
         assertEquals(0, files.listings)
         assertEquals(1, checks)
         // The check lists once, finds the file, and hands back the skipped name to bring up to date.
@@ -173,7 +173,7 @@ class SidecarMarksTest {
         files.put(folder, md, "deleted words")
         files.put(drive, md, "deleted words")
         RecordingExtrasRepository.writeNoteRow(context, name, "") // the text delete commits
-        assertEquals(SidecarApply.SKIPPED_BY_SETTING, apply()) // UNKNOWN: a to-do, no I/O
+        assertEquals(SidecarApply.STOOD_DOWN, apply()) // UNKNOWN: a to-do, no I/O
         assertEquals(listOf(name), SidecarMarks.skippedNames(context))
         assertTrue(SidecarMarks.settle(context)) // the folders were listed once; the files are there: MAY_EXIST
         files.unlistable += drive // then Drive goes offline before the to-do runs
@@ -187,11 +187,71 @@ class SidecarMarksTest {
     }
 
     @Test
-    fun `r3 - the check gives up after five runs for this boot, never success, and keeps the to-do`() {
+    fun `r4 - ten offline runs keep the to-do, never fail, never give up`() {
         apply()
         files.unlistable += folder
-        assertEquals(androidx.work.ListenableWorker.Result.failure(), runWorker(attempt = SidecarMarkCheckWorker.MAX_ATTEMPTS - 1))
+        repeat(10) { attempt -> assertEquals(androidx.work.ListenableWorker.Result.retry(), runWorker(attempt)) }
         assertEquals(listOf(name), SidecarMarks.skippedNames(context))
+    }
+
+    @Test
+    fun `r4 - every app start re-enqueues the check (KEEP) while a to-do exists, and not without one`() {
+        val enqueued = ArrayList<androidx.work.ExistingWorkPolicy>()
+        val original = SidecarMarks.enqueueCheck
+        SidecarMarks.enqueueCheck = { _, policy -> enqueued += policy }
+        try {
+            SidecarMarks.scheduleIfOwed(context)
+            assertEquals(emptyList<androidx.work.ExistingWorkPolicy>(), enqueued)
+            apply() // a to-do
+            SidecarMarks.scheduleIfOwed(context)
+            SidecarMarks.scheduleIfOwed(context) // a second start in the same boot still queues it
+            assertEquals(listOf(androidx.work.ExistingWorkPolicy.KEEP, androidx.work.ExistingWorkPolicy.KEEP), enqueued)
+        } finally {
+            SidecarMarks.enqueueCheck = original
+        }
+    }
+
+    @Test
+    fun `r4 R3-M1 - a folder change during the run is a stand-down - the to-do stays and is done on the next run`() = runBlocking {
+        files.put(folder, md, "deleted words")
+        RecordingExtrasRepository.writeNoteRow(context, name, "")
+        apply()
+        assertTrue(SidecarMarks.settle(context))
+        val other = Uri.parse("content://tree/elsewhere")
+        var changed = false
+        TranscriptSidecar.files = object : SidecarFiles by files {
+            override fun list(context: Context, folder: Uri): Map<String, Uri>? {
+                if (!changed) { changed = true; AppPreferences(context).setRecordingFolderUri(other) } // the user picks a new folder
+                return files.list(context, folder)
+            }
+        }
+        assertEquals(androidx.work.ListenableWorker.Result.retry(), runWorker())
+        assertEquals("a stand-down is never done", listOf(name), SidecarMarks.skippedNames(context))
+        AppPreferences(context).setRecordingFolderUri(folder)
+        TranscriptSidecar.files = files
+        assertEquals(androidx.work.ListenableWorker.Result.success(), runWorker(attempt = 1))
+        assertEquals(emptyList<String>(), SidecarMarks.skippedNames(context))
+        assertNull(files.textOf(folder, md))
+    }
+
+    @Test
+    fun `r4 - a to-do noted during the run is not cleared by it, and is run again before the worker finishes`() = runBlocking {
+        apply()
+        assertTrue(SidecarMarks.settle(context))
+        var runs = 0
+        var renoted = false
+        TranscriptSidecar.files = object : SidecarFiles by files {
+            override fun list(context: Context, folder: Uri): Map<String, Uri>? {
+                runs++
+                if (!renoted) { renoted = true; SidecarMarks.noteSkipped(context, name) } // a newer skip while this run works
+                return files.list(context, folder)
+            }
+        }
+        files.put(folder, md, "an older file") // a file exists, so every run lists and rewrites it
+        SidecarMarks.markMayExist(context, md)
+        assertEquals(androidx.work.ListenableWorker.Result.success(), runWorker())
+        assertTrue("the newer to-do got its own run", runs >= 2)
+        assertEquals(emptyList<String>(), SidecarMarks.skippedNames(context))
     }
 
     @Test

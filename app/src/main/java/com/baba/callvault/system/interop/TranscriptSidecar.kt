@@ -67,8 +67,10 @@ object TranscriptSidecar {
      *   is positively gone so no new file may be created beside deleted audio (L4);
      * - [FAILED_KEPT]: a listing, read, write or delete failed on either side (device or Drive). Whatever file was there is
      *   kept as it was and may still hold old text; the caller keeps the work pending or tells the user. Never "no file".
+     * - [STOOD_DOWN] (r4): nothing was decided: the marks are not settled (the work was handed to the check worker as a
+     *   durable to-do), or the folders or the target changed while it ran. Never "done": the worker keeps its to-do on it.
      */
-    enum class SidecarApply { WROTE, CLEARED, SKIPPED_BY_SETTING, FAILED_KEPT }
+    enum class SidecarApply { WROTE, CLEARED, SKIPPED_BY_SETTING, FAILED_KEPT, STOOD_DOWN }
 
     /** The provider calls. A seam for tests; always [SidecarFiles.Saf] in the app. */
     @androidx.annotation.VisibleForTesting
@@ -109,6 +111,13 @@ object TranscriptSidecar {
     private fun lockFor(displayName: String): Mutex = locks.getOrPut(displayName) { Mutex() }
 
     private suspend fun applyLocked(context: Context, displayName: String, settingOn: Boolean, index: FolderIndex?, drive: Boolean): SidecarApply {
+        val folders = SidecarMarks.foldersNow(context)
+        val result = applyFolders(context, displayName, settingOn, index, drive)
+        // The folders or the target changed while this ran: what it did proves nothing about the new ones (r4).
+        return if (result != SidecarApply.STOOD_DOWN && SidecarMarks.foldersNow(context) != folders) SidecarApply.STOOD_DOWN else result
+    }
+
+    private suspend fun applyFolders(context: Context, displayName: String, settingOn: Boolean, index: FolderIndex?, drive: Boolean): SidecarApply {
         if (isSidecarName(displayName)) return SidecarApply.SKIPPED_BY_SETTING
         val prefs = AppPreferences(context)
         val folderUri = index?.folder ?: prefs.getRecordingFolderUri()
@@ -126,7 +135,7 @@ object TranscriptSidecar {
                     // after this name's own run succeeded.
                     if (!SidecarMarks.noteSkipped(context, displayName)) CallEndLog.record(context, "text sidecar: to-do not recorded; the next save records it")
                     SidecarMarks.scheduleCheck(context)
-                    return SidecarApply.SKIPPED_BY_SETTING
+                    return SidecarApply.STOOD_DOWN
                 }
                 SidecarMarks.Mark.MAY_EXIST -> Unit
             }
