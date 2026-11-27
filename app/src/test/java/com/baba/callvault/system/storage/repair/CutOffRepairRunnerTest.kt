@@ -52,7 +52,9 @@ class CutOffRepairRunnerTest {
             if (shouldStop()) return RepairOutcome(Result.CANCELLED)
             return outcome(raw, out)
         }
-        override fun publish(raw: File, out: File, name: String, mime: String, repairId: String): RepairPublish.Result {
+        var lastBudget = 0L
+        override fun publish(raw: File, out: File, name: String, mime: String, repairId: String, budgetMs: Long, shouldStop: () -> Boolean): RepairPublish.Result {
+            lastBudget = budgetMs
             val r = publishResult(raw)
             // As the real publish does, the intent is committed before anything is created.
             RepairState.update(raw, mapOf(RepairPublish.KEY_PUBLISHING to repairId))
@@ -101,6 +103,8 @@ class CutOffRepairRunnerTest {
         val env = Env()
         val r = env.raw(1)
         assertTrue(RepairLocks.tryLock(r))
+        // A locked raw is not takeable, so nothing is pending for this run: DONE, never MORE (no immediate re-kick, H1). The holder
+        // finishes it; the race where the lock is taken between the listing and tryLock answers RETRY_LATER.
         assertEquals(Run.DONE, CutOffRepairRunner(env).run1())
         assertTrue(env.repaired.isEmpty())
         RepairLocks.unlock(r)
@@ -241,5 +245,49 @@ class CutOffRepairRunnerTest {
         CutOffRepairRunner(env).run1()
         assertTrue(r.exists())
         assertTrue(env.published.isEmpty())
+    }
+
+    // ---- H1 (Kotlin review): an early return without progress is RETRY_LATER, never MORE (no back-to-back self-kick) ----
+
+    @Test
+    fun `no space is RETRY_LATER even with more raws pending`() {
+        val env = Env().apply { free = 50 }
+        env.raw(1); env.raw(2)
+        assertEquals(Run.RETRY_LATER, CutOffRepairRunner(env).run1())
+    }
+
+    @Test
+    fun `a publish that did not settle is RETRY_LATER`() {
+        val env = Env().apply { publishResult = { RepairPublish.Result.Retry("folder_not_usable") } }
+        env.raw(1); env.raw(2)
+        assertEquals(Run.RETRY_LATER, CutOffRepairRunner(env).run1())
+    }
+
+    @Test
+    fun `a raw that changed during the repair is RETRY_LATER`() {
+        val env = Env({ raw, out -> raw.appendBytes(ByteArray(7)); out.writeBytes(ByteArray(1)); RepairOutcome(Result.REPAIRED, output = out, rawDeletableAfterPublish = true) })
+        env.raw(1); env.raw(2)
+        assertEquals(Run.RETRY_LATER, CutOffRepairRunner(env).run1())
+    }
+
+    @Test
+    fun `a note that cannot be written is RETRY_LATER`() {
+        val env = Env()
+        val r = env.raw(1); env.raw(2)
+        env.waiting.setWritable(false) // the atomic note write (temp + rename) fails in this directory
+        try {
+            assertEquals(Run.RETRY_LATER, CutOffRepairRunner(env).run1())
+        } finally {
+            env.waiting.setWritable(true)
+        }
+        assertEquals(RepairState.PENDING, RepairState.state(r))
+    }
+
+    @Test
+    fun `progress with more pending is MORE, progress with none is DONE`() {
+        val env = Env({ _, _ -> RepairOutcome(Result.FAILED, RepairOutcome.Reason.DECODE) })
+        env.raw(1); env.raw(2)
+        assertEquals(Run.MORE, CutOffRepairRunner(env).run1())
+        assertEquals(Run.DONE, CutOffRepairRunner(env).run1())
     }
 }

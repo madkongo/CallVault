@@ -51,7 +51,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         val runner = CutOffRepairRunner(PhoneEnv(applicationContext) { isStopped })
         try {
             when (runner.runOnce()) {
-                CutOffRepairRunner.Run.RETRY_CALL -> Result.retry()
+                CutOffRepairRunner.Run.RETRY_CALL, CutOffRepairRunner.Run.RETRY_LATER -> Result.retry()
                 CutOffRepairRunner.Run.MORE -> { kick(applicationContext); Result.success() }
                 CutOffRepairRunner.Run.DONE -> Result.success()
             }
@@ -92,30 +92,8 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             return CutOffRepair(media).repair(CutOffRepair.Input(raw, AacJournal.fileFor(raw), out, inputs, reference = null, shouldStop = shouldStop))
         }
 
-        override fun publish(raw: File, out: File, name: String, mime: String, repairId: String): RepairPublish.Result {
-            val target = folder ?: return RepairPublish.Result.Retry("no_folder")
-            if (SafHelper.folderProblem(context, target) != null) return RepairPublish.Result.Retry("folder_not_usable")
-            val dir = DocumentFile.fromTreeUri(context, target) ?: return RepairPublish.Result.Retry("folder_not_usable")
-            val saf = object : RepairPublish.Saf {
-                override fun create(name: String, mime: String): Pair<String, String>? = dir.createFile(mime, name)?.let { doc ->
-                    doc.uri.toString() to (runCatching { doc.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: name)
-                }
-                override fun write(uri: String): Boolean = SafHelper.writeStagedFileToUri(context, out, uri.toUri())
-                override fun size(uri: String): Long? {
-                    val doc = DocumentFile.fromSingleUri(context, uri.toUri()) ?: return null
-                    if (!doc.exists()) return null
-                    return doc.length()
-                }
-                override fun find(name: String): RepairPublish.Found? =
-                    dir.findFile(name)?.let { RepairPublish.Found(it.uri.toString(), it.length(), it.lastModified()) }
-                override fun delete(uri: String): Boolean = DocumentsContract.deleteDocument(context.contentResolver, uri.toUri())
-            }
-            val notes = object : RepairPublish.Notes {
-                override fun get(key: String): String? = RepairState.fields(raw)?.get(key)
-                override fun commit(changes: Map<String, String?>): Boolean = RepairState.update(raw, changes)
-            }
-            return RepairPublish(saf, notes).publish(repairId, name, mime, out.length(), System.currentTimeMillis(), WaitingPublisher::candidates)
-        }
+        override fun publish(raw: File, out: File, name: String, mime: String, repairId: String, budgetMs: Long, shouldStop: () -> Boolean): RepairPublish.Result =
+            RepairFolder.publish(context, folder, raw, out, name, mime, repairId, budgetMs, shouldStop)
 
         override suspend fun afterPublished(raw: File, uri: String, name: String, mime: String) {
             val note = StagingNote.fileFor(raw).takeIf { it.exists() }?.let { com.baba.callvault.utils.runCatchingSuspend { StagingNote.decode(it.readText()) }.getOrNull() }

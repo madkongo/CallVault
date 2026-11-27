@@ -18,7 +18,13 @@ package com.baba.callvault.system.storage.repair
  * 0-byte document at the target name modified after `publishingAt` (our own empty create in the millisecond window before the
  * commit). Anything else is the user's or unknown and is never touched.
  */
-class RepairPublish(private val saf: Saf, private val notes: Notes) {
+class RepairPublish(private val saf: Saf, notes: Notes, keyPrefix: String = "") {
+
+    /** [keyPrefix] namespaces every key, so two publishes of one raw (the repaired copy, "Save raw") never share state (E1-3). */
+    private val notes: Notes = if (keyPrefix.isEmpty()) notes else object : Notes {
+        override fun get(key: String): String? = notes.get(keyPrefix + key)
+        override fun commit(changes: Map<String, String?>): Boolean = notes.commit(changes.mapKeys { keyPrefix + it.key })
+    }
 
     /** The folder operations, over SAF in production. Every call may throw; a throw is "unknown", never "absent". */
     interface Saf {
@@ -34,6 +40,9 @@ class RepairPublish(private val saf: Saf, private val notes: Notes) {
     }
 
     data class Found(val uri: String, val size: Long, val modifiedMs: Long)
+
+    /** A folder call that timed out, was busy or threw: UNKNOWN, never "absent" (decision 2026-11-27). */
+    class Unknown(why: String) : RuntimeException(why)
 
     /** The raw's note fields; each [commit] is atomic (temp, fsync, rename) and keeps every other key. */
     interface Notes {

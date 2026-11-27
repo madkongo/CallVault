@@ -159,6 +159,49 @@ class RepairIdempotencyTest {
         assertEquals(0, saf.docs.size)
     }
 
+    @Test
+    fun `a folder call that times out is UNKNOWN - Retry, nothing deleted, the note keeps its state`() {
+        val saf = object : RepairPublish.Saf by FakeSaf() {
+            override fun size(uri: String): Long? = throw RepairPublish.Unknown("size: TimedOut")
+            override fun find(name: String): RepairPublish.Found? = throw RepairPublish.Unknown("find: TimedOut")
+        }
+        val notes = publishingNote(FakeNotes()).apply { map[RepairPublish.KEY_PUBLISHING_URI] = "content://doc/maybe" }
+        val r = RepairPublish(saf, notes).publish("id1", NAME, "audio/mp4", SIZE, 2_000L, candidates)
+        assertEquals(RepairPublish.Result.Retry("size_unknown"), r)
+        assertEquals("content://doc/maybe", notes.map[RepairPublish.KEY_PUBLISHING_URI])
+        val lookup = RepairPublish(saf, publishingNote(FakeNotes())).publish("id1", NAME, "audio/mp4", SIZE, 2_000L, candidates)
+        assertEquals(RepairPublish.Result.Retry("lookup_unknown"), lookup)
+    }
+
+    @Test
+    fun `E1-1 - a write that times out deletes only the half-created copy by its saved URI, keeps the raw state, retries`() {
+        val base = FakeSaf()
+        base.docs["content://user/other"] = FakeSaf.Doc("other.m4a", 99L, 0L)
+        val saf = object : RepairPublish.Saf by base {
+            override fun write(uri: String): Boolean { base.docs[uri]!!.size = 777; throw RepairPublish.Unknown("write: TimedOut") }
+        }
+        val notes = FakeNotes()
+        val r = RepairPublish(saf, notes).publish("id1", NAME, "audio/mp4", SIZE, 2_000L, candidates)
+        assertTrue("$r", r is RepairPublish.Result.Retry)
+        assertEquals(listOf("content://doc/0"), base.deleted) // the half-created copy, by its URI; nothing else
+        assertTrue(base.docs.containsKey("content://user/other"))
+        assertEquals(null, notes.map[RepairPublish.KEY_PUBLISHING_URI])
+        // The next run publishes once.
+        val again = run(base, notes).getOrThrow()
+        assertOneCopy(base, again)
+    }
+
+    @Test
+    fun `E1-3 - a key prefix keeps a second publish of the same raw apart`() {
+        val saf = FakeSaf()
+        val notes = FakeNotes()
+        RepairPublish(saf, notes, "saveRaw.").publish("s1", "x (not playable).m4a", "audio/mp4", SIZE, 2_000L, candidates)
+        assertTrue(notes.map.keys.all { it.startsWith("saveRaw.") })
+        val second = RepairPublish(saf, notes, "saveRaw.").publish("s1", "x (not playable).m4a", "audio/mp4", SIZE, 2_000L, candidates) as RepairPublish.Result.Published
+        assertTrue(second.resumed)
+        assertEquals(1, saf.docs.size)
+    }
+
     companion object {
         const val NAME = "call.m4a"
         const val SIZE = 50_000L
