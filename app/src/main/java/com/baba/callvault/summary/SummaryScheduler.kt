@@ -84,7 +84,11 @@ object SummaryScheduler {
      */
     fun stopNow(context: Context) {
         requests.clear()
-        SummaryEngine.requestAbort()
+        // The summary runs' own tokens, written BEFORE the work is cancelled, so the worker's system stop cannot win (H5).
+        // Every summary today (one queue); G10-D narrows it per recording.
+        com.baba.callvault.transcription.EngineRuns.interruptKinds(
+            setOf(com.baba.callvault.transcription.RunKind.SUMMARY), com.baba.callvault.transcription.Interrupt.UserStop,
+        )
         WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
         AppLogger.i(TAG, "Summary stopped")
     }

@@ -68,9 +68,14 @@ interface SummaryModelHost {
 class SummaryRunner(
     private val context: Context,
     private val host: SummaryModelHost = SummaryModelHost.default(context),
-    /** Whether the run that just ended was stopped rather than finished. Injected for tests. */
-    private val wasAborted: () -> Boolean = { SummaryEngine.wasAborted() }
+    /** Whether the run that just ended was stopped rather than finished. Injected for tests; null reads the run's token. */
+    private val wasAborted: (() -> Boolean)? = null
 ) {
+
+    /** How the last [run] was interrupted, if it was: the worker maps it to its result (G10 §2.0 site table). */
+    @Volatile
+    var interrupt: com.baba.callvault.transcription.Interrupt? = null
+        private set
 
     private val db get() = TranscriptDatabase.get(context)
 
@@ -79,7 +84,7 @@ class SummaryRunner(
      *
      * @param shouldStop consulted between chunks. A single chunk can take a minute, so this is the
      *   granularity a stop can be honoured at without abandoning the model mid-token; the worker
-     *   also calls [SummaryEngine.requestAbort], which reaches inside a running generate.
+     *   interrupts this run's token, which the engine mirrors into a running generate.
      * @param onProgress how many chunks are done out of how many, so something on screen can move.
      * @return the stored summary, or null if there was nothing to summarise or the run was stopped.
      */
@@ -90,8 +95,36 @@ class SummaryRunner(
         language: String?,
         now: Long,
         shouldStop: () -> Boolean = { false },
+        /** The WorkManager request that owns this run, so its own watch loop reaches only this run. */
+        workId: java.util.UUID? = null,
         onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> }
     ): CallSummary? {
+        // One token per summary run (G10 §2.0): it owns the run's stop, and a recording delete or a summary Stop reaches
+        // it by name and kind. Registered for the whole run, the store included, and unregistered on every exit.
+        val token = com.baba.callvault.transcription.RunToken(
+            com.baba.callvault.transcription.RunKind.SUMMARY, displayName,
+            com.baba.callvault.transcription.RunEngine.LLAMA, workId,
+        )
+        com.baba.callvault.transcription.EngineRuns.register(token)
+        try {
+            return kotlinx.coroutines.withContext(token) { runToken(token, displayName, modelId, modelPath, language, now, shouldStop, onProgress) }
+        } finally {
+            interrupt = token.interrupt
+            com.baba.callvault.transcription.EngineRuns.unregister(token)
+        }
+    }
+
+    private suspend fun runToken(
+        token: com.baba.callvault.transcription.RunToken,
+        displayName: String,
+        modelId: String,
+        modelPath: String,
+        language: String?,
+        now: Long,
+        shouldStop: () -> Boolean,
+        onProgress: (completed: Int, total: Int) -> Unit,
+    ): CallSummary? {
+        val stopped: () -> Boolean = wasAborted ?: { token.isInterrupted }
         val source = transcriptFor(displayName)
         val stored = source?.segments.orEmpty()
         val segments = stored.named(displayName)
@@ -126,7 +159,7 @@ class SummaryRunner(
                 onProgress(index + 1, chunks.size)
             }
 
-            if (shouldStop() || wasAborted()) return@run null
+            if (shouldStop() || stopped()) return@run null
 
             val parsedParts = parts.mapNotNull(CallSummary::parse)
             if (parsedParts.size < parts.size) {
@@ -192,7 +225,8 @@ class SummaryRunner(
             }
         }
 
-        if (summary == null) {
+        // An interrupted run stores nothing, whatever it produced (G10 §2.0).
+        if (summary == null || token.isInterrupted) {
             // Never store a half-summary. An aborted run returns whatever was produced before the
             // stop, which parses to a fragment or to nothing; either way it is not an account of
             // the call and showing it as one would be worse than showing nothing.
