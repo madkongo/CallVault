@@ -423,8 +423,15 @@ class RecordingForegroundService : Service() {
         return verdict
     }
 
-    /** #469: a hand-off is running for this service's START; a second START meanwhile is the same call. */
-    @Volatile private var handOffInFlight = false
+    /**
+     * #469: the hand-off running for this service's START, null when none. A START while it runs is the same call only while no STOP
+     * came after the hand-off began ([stopsAtStart]); a START after a STOP is the next call and is handled (review L1). [serial] scopes
+     * the hand-off's own service stop: a newer accepted START is never stopped by an older hand-off (R3-M1, Kotlin L1).
+     */
+    private class HandOffRun(val serial: Long, val stopsAtStart: Long)
+
+    /** Written and cleared on the main thread only. */
+    @Volatile private var handOff: HandOffRun? = null
 
     /**
      * BabApps #469: the call looks like an app call and no app-call recorder has it. Start the keep-alive plainly (its `sync()`
@@ -433,9 +440,10 @@ class RecordingForegroundService : Service() {
      * the notice when the user's settings say this call should have been recorded. Never a quiet return.
      */
     private fun handOffAppCall() {
-        handOffInFlight = true
-        // Only a STOP after this START ends the wait (a STOP left over from the previous call does not).
-        val stopsAtStart = serials.stopCount
+        // Only a STOP after this START ends the wait (a STOP left over from the previous call does not). The hand-off takes a serial,
+        // so its clean-up never stops a newer start (R3-M1).
+        val run = HandOffRun(serials.onAcceptedStart(android.os.SystemClock.elapsedRealtime()).serial, serials.stopCount)
+        handOff = run
         val startedAtMs = android.os.SystemClock.elapsedRealtime()
         // M1: whether the user is told is decided at the call's end, never at the end of this wait.
         val watchToken = AppCallMissWatch.onHandOffStarted(applicationContext, startedAtMs)
@@ -445,18 +453,24 @@ class RecordingForegroundService : Service() {
                     startKeepAlive = ::startKeepAliveForHandOff,
                     voipRecording = { VoipRecordingCoordinator.isRecording },
                     arm = VoipArmState::snapshot,
-                    stopped = { serials.stopCount != stopsAtStart },
+                    stopped = { serials.stopCount != run.stopsAtStart },
                     clock = android.os.SystemClock::elapsedRealtime,
                     sleep = handOffSleep,
                 ).run()
                 reportHandOff(outcome)
                 AppCallMissWatch.onHandOffEnded(watchToken, outcome)
             } finally {
-                handOffInFlight = false
-                withContext(Dispatchers.Main + NonCancellable) { stopRecordingSessionAndService() }
+                withContext(Dispatchers.Main + NonCancellable) {
+                    ifStillCurrent(run.serial, "#469 hand-off service stop") { stopRecordingSessionAndService() }
+                    // Cleared after the stop, on main, and only if it is still this run: no START slips in between (L1).
+                    if (handOff === run) handOff = null
+                }
             }
         }
     }
+
+    /** Whether a START is the same call as the running hand-off: one runs and no STOP came since it began. */
+    private fun sameCallAsHandOff(): Boolean = handOff?.let { serials.stopCount == it.stopsAtStart } ?: false
 
     private fun startKeepAliveForHandOff(): AppCallHandOff.KeepAliveStart = when {
         DaemonKeepAliveService.startOnce(applicationContext, retryAttempt = 0) -> AppCallHandOff.KeepAliveStart.ACCEPTED
@@ -618,8 +632,8 @@ class RecordingForegroundService : Service() {
                 // file became an error notification — while the VoIP recording itself was perfectly fine.
                 // Checked here rather than at OFFHOOK because the telephony state arrives ~230 ms BEFORE
                 // the VoIP call is detected, so there is nothing to see yet at that point.
-                if (handOffInFlight) {
-                    AppLogger.i(TAG, "Start request ignored: the app-call hand-off for this call is still running (#469)")
+                if (sameCallAsHandOff()) {
+                    CallEndLog.record(applicationContext, "#469 a second START during this call's hand-off is ignored (same call)")
                     return START_NOT_STICKY
                 }
                 if (appCall == RecordingPolicy.AppCallAtStart.HAND_OFF) {

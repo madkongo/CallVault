@@ -176,4 +176,28 @@ class HandOffWiringTest {
         AppPreferences(app).setVoipRecordingEnabled(false)
         assertEquals(RecordingPolicy.AppCallAtStart.CARRIER, read())
     }
+
+    @Test
+    fun `L1 - a second START of the same call is ignored with an always-on line, a START after a STOP is the next call`() {
+        val release = CountDownLatch(1)
+        onTurn = { release.await(10, TimeUnit.SECONDS) }
+        val rfs = service().get()
+        start(rfs)
+        until("the first hand-off is running") { keepAliveStarts() == 1 }
+
+        start(rfs)   // same call: a repeated OFFHOOK
+        until("the drop line") { log().contains("#469 a second START during this call's hand-off is ignored (same call)") }
+
+        rfs.onStartCommand(Intent(RecordingForegroundService.ACTION_STOP_RECORDING), 0, 2)
+        start(rfs)   // the next call, while the first hand-off has not finished its wait
+        until("the next call's own hand-off started the keep-alive again") { keepAliveStarts() == 2 }
+
+        release.countDown()
+        until("both hand-offs ended") {
+            log().contains("#469 hand-off: the call ended after") && log().contains("#469 hand-off not proven")
+        }
+        until("the first hand-off's clean-up never stops the newer one's service (R3-M1)") {
+            log().contains("its #469 hand-off service stop is skipped (R3-M1)")
+        }
+    }
 }
