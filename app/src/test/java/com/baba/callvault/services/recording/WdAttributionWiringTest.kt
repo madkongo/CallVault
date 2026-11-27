@@ -77,6 +77,7 @@ class WdAttributionWiringTest {
         RecorderWdEvidence.forgetForTest()
         OwnAdbTraffic.forgetForTest()
         WdLedger.forgetForTest()
+        WdLedger.attach(app) // another class in the same JVM may have attached its own application: the marks AdbShell reads must be this test's ledger
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         AdbSettingsFault.set(app, true) // redacted as on QPR3: the shell's read is the truth
         Settings.Global.putInt(cr, "adb_wifi_enabled", 0)
