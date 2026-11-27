@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_title">Cuộc gọi có thể không được ghi âm</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_text">Android đã dừng dịch vụ chạy nền của CallVault và sẽ không cho nó tự khởi động lại. Nhấn “Khởi động lại ngay”. Để ngăn điều này xảy ra, hãy cho phép CallVault sử dụng pin không hạn chế.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_restart">Khởi động lại ngay</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_allow">Cho phép chạy nền</string>
+</resources>

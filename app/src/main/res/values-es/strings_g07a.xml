@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_title">Puede que las llamadas no se graben</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_text">Android detuvo el servicio en segundo plano de CallVault y no dejará que vuelva a iniciarse por sí solo. Toca «Reiniciar ahora». Para evitar que vuelva a pasar, permite a CallVault el uso de batería sin restricciones.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_restart">Reiniciar ahora</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_allow">Permitir en segundo plano</string>
+</resources>

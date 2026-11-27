@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_title">কল রেকর্ড নাও হতে পারে</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_text">Android CallVault-এর ব্যাকগ্রাউন্ড সার্ভিস বন্ধ করে দিয়েছে এবং এটিকে নিজে থেকে আবার চালু হতে দেবে না। “এখনই আবার চালু করুন”-এ ট্যাপ করুন। এটি আর না ঘটাতে, CallVault-কে সীমাহীন ব্যাটারি ব্যবহারের অনুমতি দিন।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_restart">এখনই আবার চালু করুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_allow">ব্যাকগ্রাউন্ডে অনুমতি দিন</string>
+</resources>

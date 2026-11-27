@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <string name="keepalive_down_title">Calls may not be recorded</string>
+    <string name="keepalive_down_text">Android stopped CallVault’s background service and will not let it start again by itself. Tap Restart now. To stop this happening, allow CallVault unrestricted battery use.</string>
+    <string name="keepalive_down_action_restart">Restart now</string>
+    <string name="keepalive_down_action_allow">Allow in background</string>
+</resources>

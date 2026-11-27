@@ -1150,11 +1150,15 @@ class DaemonKeepAliveService : Service() {
                 (intent?.getIntExtra(EXTRA_RETRY_ATTEMPT, 0) ?: 0) + 1,
                 "startForeground failed",
             )
+            // Told at once, from outside this dying instance (G07 §2.1).
+            val app = applicationContext
+            KeepAliveStartLog.worker { KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.START_FOREGROUND_FAILED) }
             stopSelf()
             return START_NOT_STICKY
         }
         // Up in the foreground: a queued retry would only wake the app for nothing (BabApps #421).
         KeepAliveRetry.cancelIfPending(applicationContext)
+        if (!onForegroundStarted(intent)) return START_NOT_STICKY
         // A recorded call has let go of the shared notification. Android does not cancel an id this service
         // still holds, so the recording's content would stay up after the call unless "Ready" goes back.
         // Set before the VoIP actions below return early: an instance started by one of them used to never
@@ -1241,6 +1245,23 @@ class DaemonKeepAliveService : Service() {
         watchdogHandler.post(watchdog)
         // START_STICKY: if the OS kills us under pressure, restart so the daemon anchor comes back.
         return START_STICKY
+    }
+
+    /**
+     * The keep-alive is up in the foreground (G07-A): the down notice goes (on the worker; a cancel, never a flag). A tap on
+     * Restart now (4741 or 4733) is a plain start: it passes the same STOPPED rule as every start. False when it must not stay.
+     */
+    private fun onForegroundStarted(intent: Intent?): Boolean {
+        val app = applicationContext
+        KeepAliveStartLog.worker { KeepAliveDownNotice.clear(app) }
+        if (intent?.action != KeepAliveDownNotice.ACTION_RESTART_FROM_NOTICE) return true
+        if (runCatching { AppPreferences(app).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)) {
+            KeepAliveDownNotice.logAsync(app, "keep-alive: Restart now tapped while recording is stopped by the user; not kept running")
+            stop(app)
+            return false
+        }
+        KeepAliveDownNotice.logAsync(app, "keep-alive started from the down notice")
+        return true
     }
 
     /**
@@ -1984,7 +2005,11 @@ class DaemonKeepAliveService : Service() {
             // Always attempted (BabApps #421): Android also allows starts nothing here can see (a notification action,
             // an exact alarm, an overlay permission). A process woken for a broadcast is refused and logged once; the
             // component that woke it then starts the service with its own exemption and cancels the retry.
-            if (!startOnce(context, retryAttempt = 0)) KeepAliveRetry.schedule(context, 1, "start refused at app start", fromAppStart = true)
+            if (!startOnce(context, retryAttempt = 0)) {
+                // Told within seconds, from outside the keep-alive (G07 §2.1): after the 15 s settle, if it is still down.
+                KeepAliveDownNotice.scheduleSettleCheck(context)
+                KeepAliveRetry.schedule(context, 1, "start refused at app start", fromAppStart = true)
+            }
         }
 
         /** One start attempt. False only when Android refused the foreground start; a switched-off recorder counts as done. */
@@ -2037,6 +2062,9 @@ class DaemonKeepAliveService : Service() {
             RecorderConnection.onDeath = null
             // A retry queued earlier must not bring back a keep-alive that was stopped on purpose (review R3).
             runCatching { KeepAliveRetry.cancel(context) }
+            // Stopped on purpose: the down notice goes with it (G07 §2.1).
+            val app = context.applicationContext ?: context
+            KeepAliveStartLog.worker { KeepAliveDownNotice.clear(app) }
             runCatching { context.stopService(Intent(context, DaemonKeepAliveService::class.java)) }
         }
     }

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_title">ممکن است تماس‌ها ضبط نشوند</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_text">Android سرویس پس‌زمینه CallVault را متوقف کرد و اجازه نمی‌دهد خودش دوباره شروع شود. روی «اکنون راه‌اندازی مجدد» بزنید. برای جلوگیری از تکرار، به CallVault اجازه استفاده نامحدود از باتری بدهید.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_restart">اکنون راه‌اندازی مجدد</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_allow">اجازه در پس‌زمینه</string>
+</resources>

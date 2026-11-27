@@ -78,6 +78,16 @@ internal object KeepAliveStartLog {
     @Volatile internal var ownPid: Int = android.os.Process.myPid()
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /**
+     * The keep-alive's own serial worker (this object's single writer thread), shared by the work that must run outside the
+     * keep-alive and off main (G07-A: the down notice, the give-up memory, the backup alarm and its receiver). Returns false
+     * when the task could not be queued; a task that throws is logged by class name and never kills the thread.
+     */
+    internal fun worker(task: () -> Unit): Boolean = runCatching {
+        writer.execute { runCatching(task).onFailure { AppLogger.w("CV:KeepAliveStart", "keep-alive worker task failed: ${it.javaClass.simpleName}") } }
+        true
+    }.getOrDefault(false)
+
     /** Test hook: waits until the queued timeline writes are done. */
     internal fun drainForTest() { writer.submit {}.get() }
 
