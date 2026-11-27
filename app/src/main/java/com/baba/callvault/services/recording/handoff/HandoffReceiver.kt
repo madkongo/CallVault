@@ -1195,6 +1195,10 @@ object HandoffReceiver {
         return !stopped()
     }
 
+    /** Test hook: [rebuild] for [session], returning whether a replacement capture was collected (it is closed again). */
+    internal fun rebuildForTest(session: Long, ask: (() -> Boolean)?): Boolean =
+        rebuild(session, ask)?.also { runCatching { it.cblk.close() } } != null
+
     /** Asks the daemon for a replacement capture and waits for it to be pushed back. */
     private fun rebuild(session: Long, ask: (() -> Boolean)?): Rearm? {
         if (ask == null) {
@@ -1211,16 +1215,28 @@ object HandoffReceiver {
         rearmSession = session
         awaitingRearm = true
         return try {
-            if (!runCatching { ask() }.onFailure { AppLogger.e(T, "rebuild request threw: ${it.message}") }
-                    .getOrDefault(false)
-            ) {
-                AppLogger.e(T, "the daemon refused to re-arm the capture")
+            val asked = runCatching { ask() }
+            if (asked.isFailure) {
+                val why = asked.exceptionOrNull()?.javaClass?.simpleName
+                AppLogger.e(T, "rebuild request threw: ${asked.exceptionOrNull()?.message}")
+                runCatching { onEvent?.invoke("resilient recording: the replacement capture request failed ($why); the recording ends at the rebuild") }
+                return null
+            }
+            // False now also means the app REJECTED the re-armed delivery: the recorder reads G06-B's accepted flag, so a
+            // rejection is never reported as accepted (sweep M5). Either way: the existing failure path, said always-on.
+            if (asked.getOrNull() != true) {
+                AppLogger.e(T, "the daemon refused to re-arm the capture, or the app rejected the replacement")
+                runCatching { onEvent?.invoke("resilient recording: the replacement capture was refused (not accepted); the recording ends at the rebuild") }
                 return null
             }
             // Usually already parked by the time we get here, so this returns at once. The timeout
             // only covers a daemon that answered the request but delivers late.
             rearmed.takeWithin(REARM_WAIT_MS)
-                ?: run { AppLogger.e(T, "no re-armed capture arrived within ${REARM_WAIT_MS}ms"); null }
+                ?: run {
+                    AppLogger.e(T, "no re-armed capture arrived within ${REARM_WAIT_MS}ms")
+                    runCatching { onEvent?.invoke("resilient recording: no replacement capture arrived within ${REARM_WAIT_MS} ms; the recording ends at the rebuild") }
+                    null
+                }
         } finally {
             // Cleared BEFORE the flag, deliberately. A delivery landing in this window while the flag
             // is still set merely parks and is closed by the next attempt's clear(); one landing after
