@@ -146,4 +146,26 @@ class RemuxSequentialTest {
         assertEquals(870_000L, ChunkPlan.plannedFromMs(3, 30_000L))
         assertEquals(0L, ChunkPlan.plannedFromMs(1, 400_000L))
     }
+
+    @Test
+    fun `a write failure in a new piece's run-up releases that piece and leaves no file`() {
+        val dir = tmp.newFolder()
+        val abandoned = mutableListOf<Int>()
+        val outcome = SequentialRemux.cut(CloudUploadKit.packets(12 * 60_000L), { index ->
+            val file = File(dir, "p$index").apply { writeText("x") }
+            object : SequentialRemux.PieceWriter {
+                override fun write(packet: SequentialRemux.Packet, pieceTimeUs: Long) {
+                    if (index == 1) throw IllegalStateException("disk full") // the first run-up write of piece 2
+                }
+                override fun finish() = file
+                override fun abandon() {
+                    abandoned += index
+                    file.delete()
+                }
+            }
+        }, { false })
+        assertEquals(SequentialRemux.Outcome.Refused("IllegalStateException"), outcome)
+        assertEquals(listOf(1), abandoned)
+        assertEquals(emptyList<String>(), dir.list()!!.toList())
+    }
 }

@@ -153,6 +153,8 @@ object CloudAudioSource {
                 SequentialRemux.Packet(timeUs, bytes, flags)
             }
             return SequentialRemux.cut(source, { index -> MuxerPiece.open(File(dir, "piece-$index.bin"), format, outputFormat) }, stop)
+        } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+            throw e // an IllegalStateException too: never turned into a refusal and a WAV fallback
         } catch (e: java.io.IOException) {
             return SequentialRemux.Outcome.Refused(e.javaClass.simpleName)
         } catch (e: IllegalArgumentException) {

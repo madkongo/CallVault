@@ -134,7 +134,13 @@ internal object SequentialRemux {
         val runUp = recent.drop(from)
         val firstUs = runUp.firstOrNull()?.timeUs ?: packet.timeUs
         val next = OpenPiece(index, newPiece(index), firstUs, keepFromMs = index * passMs, plannedFromMs = plannedMs)
-        runUp.forEach(next::write)
+        try {
+            runUp.forEach(next::write)
+        } catch (e: Exception) {
+            // Not yet the caller's open piece, so its discard would miss it: release the muxer and the file here.
+            next.writer.abandon()
+            throw e
+        }
         return next
     }
 
