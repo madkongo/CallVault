@@ -20,6 +20,14 @@ internal object VoipStartFailure {
 
     private const val PREFIX = "VoIP capture did not start: "
 
+    /**
+     * The refusal of a start whose call-voice tracks all predate the policy's arm (G03 §5.1, LateStartCheck): the app reads it
+     * from the slot right at the refusal and writes `started_too_late`. An older recorder never sends it.
+     */
+    const val TOO_LATE_LINE = PREFIX + "started_too_late (every call-voice track predates the capture policy)"
+
+    fun isTooLate(diagnostics: String?): Boolean = diagnostics?.substringBefore('\n') == TOO_LATE_LINE
+
     /** The longest line handed over; the reason is only for the log, and a stack-sized message is not. */
     const val MAX_LINE = 300
 

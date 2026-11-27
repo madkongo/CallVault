@@ -384,6 +384,17 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             runCatching { outFd.close() }
             return false
         }
+        // G03 §5.1 (#249, M8): a start whose every live call-voice track predates the arm would capture the near side only.
+        // Refused, with the reason in the diagnostics slot. The live read is bounded: TIMEOUT MEANING unread, which starts.
+        val livePlayers = (com.baba.callvault.integrations.adb.BoundedCall.run("cv-late-start-players", LATE_START_READ_MS) {
+            VcPlayerIds.read(activeOnly = true)
+        } as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value
+        if (LateStartCheck.verdict(VoipAudioPolicy.armSnapshot, livePlayers) == LateStartCheck.Verdict.TOO_LATE) {
+            AppLogger.w(TAG, "startVoipRecording refused: every call-voice track predates the capture policy (LateStartCheck)")
+            captureHealth.startRefused(VoipStartFailure.TOO_LATE_LINE)
+            runCatching { outFd.close() }
+            return false
+        }
         if (!synchronized(captureGate) { recordingActive.compareAndSet(false, true) }) {
             AppLogger.w(TAG, "startVoipRecording ignored: already recording")
             runCatching { outFd.close() }
@@ -766,6 +777,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         AppLogger.i(TAG, "Recording via scrcpy — source=${source.cliKey} codec=${codec.cliKey}")
         return scrcpy
     }
+
+    private val LATE_START_READ_MS = 300L
 
     companion object {
         private const val TAG = "CV:RecorderServer"
