@@ -17,7 +17,7 @@ import com.baba.callvault.utils.runCatchingSuspend
 
 /**
  * Carries a recording's transcript, summary, speaker turns, note, shape, tags, star and marks over to its new name when
- * the file was renamed outside the app (C100). Never deletes anything.
+ * the file was renamed outside the app (C100), and its text-delete stamps and sidecar mark (G11-A2). Never deletes user data.
  */
 object TranscriptRekey {
 
@@ -37,6 +37,9 @@ object TranscriptRekey {
             db.withTransaction {
                 val moved = db.rekeyDao().rekey(from, to)
                 if (moved) UserDataStore.renameLedgerIn(db, from, to)
+                // The text-delete marks follow, in the same transaction (G11-A2 §2.3, R3-M2): a clash keeps the earlier dirty
+                // mark and the higher stamp id, so a rename never fails on them, and a forwarded run still meets its stamp.
+                if (moved) db.textDeleteDao().rekeyMarks(from, to)
                 moved
             }
         }
