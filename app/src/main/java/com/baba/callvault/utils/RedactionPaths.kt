@@ -32,13 +32,19 @@ internal object RedactionPaths {
     private val SLASH_ROOTS = listOf(
         "/storage/", "/sdcard/", "/emulated/", "/mnt/media_rw/", "/mnt/user/", "/mnt/pass_through/", "/data/media/",
         "/data/user/", "/data/user_de/",
+        // Round 2 (security R10). Our own /data/data/<app>/ paths are protected earlier by RedactionSpans.
+        "/mnt/sdcard/", "/mnt/runtime/", "/mnt/expand/", "/data/data/",
     )
 
     /** A raw file URI: its path is not percent-encoded, so it holds the spaces of a name (security R2-6). */
     private const val FILE_SCHEME = "file://"
 
     /** Roots that need a word start before them (as does [FILE_SCHEME]). */
-    private val WORD_ROOTS = listOf("primary:", "Android/data/")
+    private val WORD_ROOTS = listOf(
+        "primary:", "Android/data/",
+        // Relative recording folders other recorders and phones use (security R10); a name in them has no other root.
+        "MIUI/", "Recordings/", "CallRecordings/", "Sounds/CallRecord", "Record/Call/",
+    )
 
     private const val VOLUME_ID_LENGTH = 10 // XXXX-XXXX:
 
@@ -68,7 +74,7 @@ internal object RedactionPaths {
     private fun startsPath(text: String, i: Int): Boolean {
         val c = text[i]
         if (c == '/') return SLASH_ROOTS.any { hasAt(text, i, it) }
-        if (c != 'f' && c != 'p' && c != 'A' && !isHex(c)) return false
+        if (c != 'f' && c != 'p' && c != 'A' && c != 'M' && c != 'R' && c != 'C' && c != 'S' && !isHex(c)) return false
         if (charBefore(text, i)?.let { isAsciiAlnum(it) } == true) return false
         return hasAt(text, i, FILE_SCHEME) || WORD_ROOTS.any { hasAt(text, i, it) } || isVolumeId(text, i)
     }
@@ -101,6 +107,36 @@ internal object RedactionPaths {
             k = text.indexOf(quote, k + 1)
         }
         return -1
+    }
+
+    private const val CONTENT_SCHEME = "content://"
+    private val URI_STOPS = setOf('"', '\'', '<', '>', ')', ']')
+
+    /**
+     * Security R1 (G12-B0 r2): a `content://` URI keeps its scheme and authority, and everything after the authority
+     * becomes [PATH_PLACEHOLDER] (`content://com.android.externalstorage.documents/[path]`). A SAF tree or document id
+     * carries the folder and file names percent-encoded (`primary%3ACalls%2FSara%20Cohen`), which no path root or name
+     * rule can see; the authority still says which provider (local storage, Drive, downloads) a problem is about.
+     */
+    fun contentUris(text: String): String {
+        var i = text.indexOf(CONTENT_SCHEME)
+        if (i < 0) return text
+        val edits = TextEdits(text)
+        while (i >= 0) {
+            val authorityStart = i + CONTENT_SCHEME.length
+            var slash = authorityStart
+            while (slash < text.length && text[slash] != '/' && !text[slash].isWhitespace() && text[slash] !in URI_STOPS) slash++
+            var end = slash
+            if (charAt(text, slash) == '/') {
+                end = slash + 1
+                while (end < text.length && !text[end].isWhitespace() && text[end] !in URI_STOPS) end++
+            }
+            val done = hasAt(text, slash + 1, PATH_PLACEHOLDER) // a second pass: the URI is already cut
+            val isWordStart = charBefore(text, i)?.let { isAsciiAlnum(it) } != true
+            if (isWordStart && !done && end > slash + 1 && slash + 1 >= edits.end) edits.replace(slash + 1, end, PATH_PLACEHOLDER)
+            i = text.indexOf(CONTENT_SCHEME, maxOf(end, i + 1))
+        }
+        return edits.result()
     }
 
     private const val MAX_ERRNO = 15

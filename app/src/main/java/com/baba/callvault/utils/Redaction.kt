@@ -33,7 +33,7 @@ object Redaction {
 
     /**
      * Where the line goes. [ALWAYS_ON] has no salt (the recorder process has none), so a contact name is removed, not
-     * pseudonymised, and every content:// or file:// address is cut; [EXPORT] uses the app's salt.
+     * pseudonymised; [EXPORT] uses the app's salt. Both cut a content:// URI to its authority and a file:// path whole.
      */
     enum class Target { ALWAYS_ON, EXPORT }
 
@@ -91,21 +91,19 @@ object Redaction {
         val spans = RedactionSpans()
         var t = spans.protect(normalised)
         stage("protected", t)
-        t = newRules(t, target)
+        t = newRules(t)
         stage("rules", t)
         t = spans.restoreContactTokens(t)
-        t = TraceText.scrubHosts(LogRedaction.redact(t, salt, namesAroundDate))
+        t = TraceText.scrubHosts(LogRedaction.redact(t, if (target == Target.ALWAYS_ON) null else salt, namesAroundDate))
         stage("existing", t)
         return spans.restoreAll(t)
     }
 
-    private val URI = Regex("""(?:content|file)://[^\s"'<>)\]]+""")
-
-    private fun newRules(text: String, target: Target): String {
+    private fun newRules(text: String): String {
         var t = RedactionDigits.unprotectedStamps(text)
         t = RedactionDigits.phoneUris(t)
         t = RedactionPaths.paths(t)
-        if (target == Target.ALWAYS_ON && t.contains("://")) t = URI.replace(t, RedactionDigits.URI_PLACEHOLDER)
+        t = RedactionPaths.contentUris(t) // both targets (security R1, r2): a file:// path is the path rule's
         t = RedactionHosts.mdnsSerials(t)
         t = RedactionHosts.hostValuesByKey(t)
         t = RedactionHosts.hostNames(t)

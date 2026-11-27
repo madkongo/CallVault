@@ -87,4 +87,32 @@ class RedactionPathsTest {
             "file:///storage/emulated/0/Sara Cohen.ogg",
         ).forEach { assertIdempotent(it) }
     }
+
+    // ---- round 2 ----
+
+    @Test
+    fun aContentUriKeepsOnlyItsAuthority() {
+        listOf(
+            "content://com.android.externalstorage.documents/tree/primary%3ACalls%2FSara%20Cohen",
+            "content://com.android.externalstorage.documents/tree/primary%3ACalls/document/primary%3ACalls%2FSara%20Cohen.ogg",
+            "content://com.google.android.apps.docs.storage/document/acc%3D1%3Bdoc%3Dencoded%3DSara%20Cohen",
+            "content://com.android.providers.downloads.documents/document/msf%3A1234",
+        ).forEach { uri ->
+            val authority = uri.removePrefix("content://").substringBefore('/')
+            both("open $uri failed: denied").forEach { out ->
+                assertEquals("open content://$authority/[path] failed: denied", out)
+            }
+            assertRedactsWords("open $uri", "Sara", "Cohen", "%20", "Calls")
+        }
+        assertSurvives("content://com.android.contacts")
+        assertSurvives("content://com.android.externalstorage.documents/[path]")
+    }
+
+    @Test
+    fun moreStorageRootsLoseTheirName() {
+        listOf(
+            "/mnt/sdcard/Sara Cohen.ogg", "/mnt/runtime/default/emulated/0/Sara Cohen", "/data/data/com.other.app/files/Sara Cohen",
+            "/mnt/expand/1234-abcd/Sara Cohen", "MIUI/sound_recorder/call_rec/Sara Cohen.mp3", "Recordings/Call/Sara Cohen.m4a",
+        ).forEach { assertRedactsWords("open $it now", "Sara", "Cohen") }
+    }
 }
