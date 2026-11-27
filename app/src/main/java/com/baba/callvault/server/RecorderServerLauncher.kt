@@ -172,6 +172,22 @@ object RecorderServerLauncher {
             AdbShell.asAdbUser(context, "the daemon launch") { ensureServerRunningLocked(context, launch, timeoutMs) }
         }
 
+    /**
+     * W3-G05 §6 (G05-B): the mode, re-read right before the offline re-arm. Arming restarts adbd, which stops a non-root Shizuku, so
+     * anything but a readable built-in mode (Shizuku, or unreadable: [savedMode] null) arms nothing and says so; the attempt stays
+     * unconnected and retries or gives up as before.
+     */
+    private fun modeStillBuiltIn(context: Context, n: Int): Boolean {
+        val mode = savedMode(context)
+        if (mode != null && !mode.needsShizuku) return true
+        timeline(
+            context,
+            "launch attempt $n: not re-arming the off-Wi-Fi listener: the mode is no longer built-in (${mode?.name ?: "unreadable"}); " +
+                "arming restarts adbd, which stops Shizuku",
+        )
+        return false
+    }
+
     /** The launcher's one door to the app's always-on transport timeline (this file runs in the app process, never in the daemon). */
     private fun timeline(context: Context, line: String) = TransportTimeline.event(context, line)
 
@@ -303,6 +319,7 @@ object RecorderServerLauncher {
                         }
                     }
                 }
+                if (mayRearm && !modeStillBuiltIn(context, n)) mayRearm = false
                 if (mayRearm) {
                     AppLogger.i(TAG, "Attempt $n: offline mode but no connection — re-arming loopback")
                     LaunchProgress.stamp("attempt $n: arm started")
