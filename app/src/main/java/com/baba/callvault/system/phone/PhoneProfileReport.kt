@@ -10,6 +10,7 @@ package com.baba.callvault.system.phone
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.utils.SaltedKey
 
 /**
  * Where the profile reaches a human: the debug report header, and the always-on log (usb_debugging_events.txt, written by
@@ -29,7 +30,7 @@ object PhoneProfileReport {
         return buildList {
             add("--- Phone profile ---")
             add(profile.logLine())
-            add("profile id: ${profile.hash()}")
+            add("profile id: ${SaltedKey.render(profile.hash())}")
             add("--- Active phone rules ---")
             add(if (active.isEmpty()) "none" else active.joinToString("\n") { "${it.id} ${it.severity?.name ?: ""}".trim() })
             add(appsLine(profile))
@@ -55,7 +56,7 @@ object PhoneProfileReport {
     fun changeLines(oldHash: String?, oldActive: Set<String>, profile: PhoneProfile): List<String> {
         val activeNow = PhoneRules.evaluate(profile).map { it.id }.toSet()
         return buildList {
-            if (oldHash != profile.hash()) add("profile: ${profile.hash()} ${profile.logLine()}")
+            if (oldHash != profile.hash()) add("profile: ${SaltedKey.render(profile.hash())} ${profile.logLine()}")
             (activeNow - oldActive).sorted().forEach { add("rule: $it on") }
             (oldActive - activeNow).sorted().forEach { add("rule: $it off") }
         }

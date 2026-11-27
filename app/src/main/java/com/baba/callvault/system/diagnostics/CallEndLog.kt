@@ -35,15 +35,27 @@ object CallEndLog {
     private val EXTENSION = Regex("""\.([A-Za-z0-9]{1,5})$""")
 
     /**
-     * The recording's name with the person left out: its timestamp, its direction marker (`_in`, `_out`,
-     * `_voip-App`) and its extension. A name in a template with no timestamp becomes just `?` plus the extension.
+     * The recording's name with the person left out, as `stamp=<yyyyMMddHHmmssSSS>.<ext>` plus ` dir=<marker>` when the
+     * name has a direction marker (`in`, `out`, `voip-App`, `import`). That is the one form the redactor protects
+     * (G12-B0, brief correction 1): 17 ASCII digits, then the extension. A day+time name (#82) has no milliseconds, so
+     * they print as `000`; its UTC offset is dropped. A name in a template with no timestamp becomes `?` plus the
+     * extension. An extension outside the redactor's audio list (an imported `.mp4`) still prints, and the redactor
+     * then hides the digits as an id: a lost stamp, never a leak.
      */
     fun safeName(name: String): String {
         val extension = EXTENSION.find(name)?.value.orEmpty()
         val stamp = STAMP.find(name) ?: return "?$extension"
-        val marker = MARKER.find(name.substring(stamp.range.last + 1))?.value.orEmpty()
-        return stamp.value + marker + extension
+        // `yyyyMMdd_HHmmss.SSS` then the offset, or a day+time pair; the offset is not part of the stamp.
+        val raw = stamp.value
+        val local = if (raw.length > LOCAL_STAMP_CHARS && raw[8] == '_' && raw[15] == '.') raw.substring(0, LOCAL_STAMP_CHARS) else raw
+        val digits = local.filter { it in '0'..'9' }
+        val marker = MARKER.find(name.substring(stamp.range.last + 1))?.value?.removePrefix("_")
+        val padded = digits.padEnd(STAMP_DIGITS, '0').take(STAMP_DIGITS)
+        return "stamp=$padded$extension" + (marker?.let { " dir=$it" } ?: "")
     }
+
+    private const val STAMP_DIGITS = 17
+    private const val LOCAL_STAMP_CHARS = 19
 
     /** How a failure reads in a line: its class and a short message, never a stack. */
     fun describe(failure: Throwable): String =
