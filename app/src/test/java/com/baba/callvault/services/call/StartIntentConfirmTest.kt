@@ -60,6 +60,7 @@ class StartIntentConfirmTest {
 
     @Before
     fun setUp() {
+        com.baba.callvault.testing.OwnTestWorkManager.own(app)   // the manager queues call-end work: into our own WorkManager
         AppPreferences(app).setRecordingState(RecordingState.ACTIVE)
         AppPreferences(app).setVoipRecordingEnabled(false)
         RecordingForegroundService.lastCallCommandHandledAtMs = 0L
@@ -70,6 +71,7 @@ class StartIntentConfirmTest {
 
     @org.junit.After
     fun tearDown() {
+        com.baba.callvault.testing.OwnTestWorkManager.release(app)
         com.baba.callvault.services.recording.AppCallMissWatch.resetForTest()   // the manager registered its evidence reader (#469)
     }
 

@@ -59,6 +59,7 @@ class HandOffWiringTest {
 
     @Before
     fun setUp() {
+        com.baba.callvault.testing.OwnTestWorkManager.own(app)   // the service and the call-end IDLE queue work: into our own WorkManager
         VoipArmState.resetForTest()
         AppCallMissWatch.resetForTest()
         AppPreferences(app).setRecordingState(RecordingState.ACTIVE)
@@ -74,6 +75,7 @@ class HandOffWiringTest {
 
     @After
     fun tearDown() {
+        com.baba.callvault.testing.OwnTestWorkManager.release(app)
         RecordingForegroundService.handOffSleep = realSleep
         audio.mode = AudioManager.MODE_NORMAL
         VoipArmState.resetForTest()
