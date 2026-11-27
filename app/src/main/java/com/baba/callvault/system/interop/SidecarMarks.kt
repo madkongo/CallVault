@@ -54,6 +54,7 @@ object SidecarMarks {
     private const val KEY_SETTLED = "settled"
     private const val MAY = "may:"
     private const val SKIPPED = "skip:"
+    private const val TOLD = "told:"
 
     /** The folders the marks were settled against: a change of either folder or of the target reads as UNKNOWN. */
     private fun foldersKey(context: Context): String {
@@ -134,6 +135,18 @@ object SidecarMarks {
         return commit(p) { remove(SKIPPED + displayName) }
     }
 
+    /**
+     * Whether the user should be told that [displayName]'s file may still hold deleted text (r5): true once per to-do
+     * stamp, so a failing to-do is told once however often it retries, and a new to-do (a new stamp) is told again.
+     */
+    @Synchronized
+    fun firstTellFor(context: Context, displayName: String, stamp: Long): Boolean {
+        val p = prefs(context)
+        if (p.getLong(TOLD + displayName, Long.MIN_VALUE) == stamp) return false
+        commit(p) { putLong(TOLD + displayName, stamp) }
+        return true
+    }
+
     /** The folders and target the marks are valid for, as one value: a run compares it before and after (r4 stand-down). */
     fun foldersNow(context: Context): String = foldersKey(context)
 
@@ -203,8 +216,9 @@ object SidecarMarks {
     /** Queues the one-time check. A seam for tests; WorkManager in the app. */
     @androidx.annotation.VisibleForTesting
     internal var scheduleCheck: (Context) -> Unit = { context ->
-        // APPEND_OR_REPLACE (r4): a request made while a check runs is appended, never dropped.
-        enqueueCheck(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
+        // KEEP (r5): one check queued or waiting is enough; a save while one runs is picked up by the worker's own re-check of
+        // the to-dos before it finishes, and every app start re-enqueues while any is owed. No chain grows per save.
+        enqueueCheck(context, ExistingWorkPolicy.KEEP)
     }
 
     /** The app-start enqueue. A seam for tests; WorkManager in the app. */
@@ -253,7 +267,14 @@ class SidecarMarkCheckWorker(ctx: Context, params: WorkerParameters) : Coroutine
             var left = 0
             todo.forEach { (name, stamp) ->
                 when (TranscriptSidecar.applyFor(context, name)) {
-                    TranscriptSidecar.SidecarApply.FAILED_KEPT, TranscriptSidecar.SidecarApply.STOOD_DOWN -> left++
+                    TranscriptSidecar.SidecarApply.STOOD_DOWN -> left++
+                    TranscriptSidecar.SidecarApply.FAILED_KEPT -> {
+                        left++
+                        // The delete itself was not told (it stood down): say it now, once per to-do (r5); retries go on.
+                        if (SidecarMarks.firstTellFor(context, name, stamp)) {
+                            teller(context, com.baba.callvault.R.string.library_text_file_kept)
+                        }
+                    }
                     else -> if (!SidecarMarks.clearSkipIf(context, name, stamp)) left++ // a newer skip arrived: run it again
                 }
             }
@@ -270,6 +291,10 @@ class SidecarMarkCheckWorker(ctx: Context, params: WorkerParameters) : Coroutine
 
     companion object {
         const val WORK_NAME = "cv_text_sidecar_mark_check"
+
+        /** Tells the user (a Toast from the process). A seam for tests; always [com.baba.callvault.data.UserWrites.tell]. */
+        @androidx.annotation.VisibleForTesting
+        internal var teller: (Context, Int) -> Unit = { context, text -> com.baba.callvault.data.UserWrites.tell(context, text) }
         private const val MAX_PASSES = 3
     }
 }

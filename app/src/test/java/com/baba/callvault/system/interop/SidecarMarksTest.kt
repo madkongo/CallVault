@@ -280,6 +280,60 @@ class SidecarMarksTest {
         assertEquals(Mark.MAY_EXIST, SidecarMarks.markOf(context, "copied-by-hand.md"))
     }
 
+    // ---- r5 ----
+
+    @Test
+    fun `r5 R4-M1 - a failing to-do is told once per stamp - retries do not repeat it, a new to-do tells again`() = runBlocking {
+        val told = ArrayList<Int>()
+        val original = SidecarMarkCheckWorker.teller
+        SidecarMarkCheckWorker.teller = { _, text -> told += text }
+        try {
+            files.put(folder, md, "deleted words")
+            RecordingExtrasRepository.writeNoteRow(context, name, "")
+            apply() // a to-do
+            assertTrue(SidecarMarks.settle(context))
+            files.refuseDelete = true // the clean-up keeps failing
+            runWorker(); runWorker(attempt = 1)
+            assertEquals(listOf(com.baba.callvault.R.string.library_text_file_kept), told)
+            SidecarMarks.noteSkipped(context, name) // a new to-do for the same name: a new stamp
+            runWorker(attempt = 2)
+            assertEquals(2, told.size)
+        } finally {
+            SidecarMarkCheckWorker.teller = original
+        }
+    }
+
+    private fun initWork() = androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
+        context, androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build(),
+    )
+
+    private fun checkWork() = androidx.work.WorkManager.getInstance(context)
+        .getWorkInfosForUniqueWork(SidecarMarkCheckWorker.WORK_NAME).get()
+
+    @Test
+    fun `r5 - fifty unsettled saves during a lasting failure queue one check, not a chain`() = runBlocking {
+        initWork()
+        SidecarMarks.scheduleCheck = originalSchedule
+        AppPreferences(context).apply { setDriveFolderUri(drive); setStorageTarget(StorageTarget.BOTH) } // CONNECTED: it waits
+        repeat(50) { apply() }
+        val infos = checkWork()
+        assertEquals(1, infos.count { !it.state.isFinished })
+    }
+
+    @Test
+    fun `r5 - the request needs a network when Drive is in use, and not when local only`() = runBlocking {
+        initWork()
+        AppPreferences(context).apply { setDriveFolderUri(drive); setStorageTarget(StorageTarget.BOTH) }
+        SidecarMarks.enqueueCheck(context, androidx.work.ExistingWorkPolicy.REPLACE)
+        assertEquals(androidx.work.NetworkType.CONNECTED, checkWork().single().constraints.requiredNetworkType)
+        androidx.work.WorkManager.getInstance(context).cancelUniqueWork(SidecarMarkCheckWorker.WORK_NAME).result.get()
+        AppPreferences(context).apply { setDriveFolderUri(null); setStorageTarget(StorageTarget.LOCAL) }
+        files.unlistable += folder // the run (no constraint, so it runs at once) retries and stays visible
+        SidecarMarks.enqueueCheck(context, androidx.work.ExistingWorkPolicy.REPLACE)
+        val local = checkWork().first { it.state != androidx.work.WorkInfo.State.CANCELLED }
+        assertEquals(androidx.work.NetworkType.NOT_REQUIRED, local.constraints.requiredNetworkType)
+    }
+
     private companion object {
         const val RACE_BUDGET_MS = 5_000L
     }
