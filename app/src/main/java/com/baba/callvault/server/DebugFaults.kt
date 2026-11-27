@@ -35,6 +35,9 @@ import com.baba.callvault.BuildConfig
  *   (no commas: the property is a comma list). Nothing is sent that would not be sent anyway.
  * - tx_pass_fail_after=<n> (G10-E/C, run E6, app side): cloud passes with a 0-based index of n or more fail as a passing
  *   cloud failure (RETRY_LATER, after PassRetry's tries) without being sent. Clear it to let the retry through.
+ * - tx_call_up=true|false|unread, tx_thermal=<int>, tx_saver=on|off|unread (G10-C §0, runs E4/E5, app side): what the
+ *   transcription yield reads for the call signals, the thermal status and Battery Saver (`on` also reads "no charger", so
+ *   the SAVER row can be driven on a plugged-in emulator). State machine only; D12 runs the real platform paths.
  */
 object DebugFaults {
     /** [textValued]: the value is text (`key=<text>`), not a number of ms. */
@@ -105,6 +108,15 @@ object DebugFaults {
 
         /** G10-E/C (run E6): cloud passes from this 0-based index on fail as a passing failure, unsent. App side, debug only. */
         TX_PASS_FAIL_AFTER("tx_pass_fail_after"),
+
+        /** G10-C (runs E4/E5): the call signals the transcription yield reads, `true`, `false` or `unread`. App side. */
+        TX_CALL_UP("tx_call_up", textValued = true),
+
+        /** G10-C (run E5): the thermal status the transcription yield reads (PowerManager.THERMAL_STATUS_*). App side. */
+        TX_THERMAL("tx_thermal"),
+
+        /** G10-C (run E5): Battery Saver as the transcription yield reads it, `on` (and no charger), `off` or `unread`. App side. */
+        TX_SAVER("tx_saver", textValued = true),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

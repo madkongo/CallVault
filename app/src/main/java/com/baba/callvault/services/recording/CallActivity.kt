@@ -62,6 +62,54 @@ object CallActivity {
         return if (reads.isEmpty()) null else reads.any { it }
     }
 
+    /** The audio mode as one tri-state reading (G10 §4.1). */
+    enum class AudioModeRead { NORMAL, NOT_NORMAL, UNREAD }
+
+    /**
+     * Each signal [read] merges, kept apart and tri-state (G10 §4.1, M5): `true`, `false`, or null for UNREAD (threw, a
+     * permission missing, no service). The in-process signals (our notice, our VoIP recording, the VoIP ring memory) are
+     * always READ. Read-only and additive: [isActive] and [read] are unchanged.
+     */
+    data class CallSignals(
+        val recordingNotice: Boolean?,
+        val voipRecording: Boolean?,
+        val audioMode: AudioModeRead,
+        val managedCall: Boolean?,
+        val telecomInCall: Boolean?,
+        val telephonyNotIdle: Boolean?,
+        val voipRing: Boolean?,
+    ) {
+        /** The strong signals by name (everything but the audio mode), for the transcription yield's episode store. */
+        val strong: Map<String, Boolean?>
+            get() = linkedMapOf(
+                "notice" to recordingNotice, "voip" to voipRecording, "managed" to managedCall,
+                "telecom" to telecomInCall, "telephony" to telephonyNotIdle, "ring" to voipRing,
+            )
+    }
+
+    /**
+     * Every signal of [read], tri-state, for the transcription yield (G10 §4.1). In-process binder reads only: no spawn, no
+     * thread. Never throws.
+     */
+    // READ_PHONE_STATE may be missing: runCatching turns the SecurityException into null, which is UNREAD (BabApps #444).
+    @SuppressLint("MissingPermission")
+    fun readDetailed(context: Context): CallSignals = CallSignals(
+        recordingNotice = SharedStatusNotice.isHeldByRecording,
+        voipRecording = VoipRecordingCoordinator.isRecording,
+        audioMode = when (runCatching { context.getSystemService(AudioManager::class.java)?.mode }.getOrNull()) {
+            null -> AudioModeRead.UNREAD
+            AudioManager.MODE_NORMAL -> AudioModeRead.NORMAL
+            else -> AudioModeRead.NOT_NORMAL
+        },
+        managedCall = VoipTelephonyGate.managedCallOrNull(context),
+        telecomInCall = runCatching { context.getSystemService(TelecomManager::class.java)?.isInCall }.getOrNull(),
+        telephonyNotIdle = runCatching {
+            @Suppress("DEPRECATION")
+            context.getSystemService(TelephonyManager::class.java)?.callState
+        }.getOrNull()?.let { it != TelephonyManager.CALL_STATE_IDLE },
+        voipRing = VoipRingMemory.anyRingActive(SystemClock.elapsedRealtime()),
+    )
+
     // READ_PHONE_STATE may be missing: runCatching turns the SecurityException into null, which callers read as "unknown" (lint MissingPermission, BabApps #444).
     @SuppressLint("MissingPermission")
     private fun read(context: Context) = Inputs(
