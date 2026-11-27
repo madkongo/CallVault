@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_title">Дзвінки можуть не записуватися</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">Фонова служба CallVault не працює, і її не вдалося запустити у фоні. Натисніть «Перезапустити зараз». Щоб вона могла перезапускатися сама, дозвольте CallVault необмежене використання батареї.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_restart">Перезапустити зараз</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_allow">Дозволити у фоні</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">Фонова служба CallVault не працює, і її не вдалося запустити у фоні. Натисніть «Перезапустити зараз».</string>
+</resources>

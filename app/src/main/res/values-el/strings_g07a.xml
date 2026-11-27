@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_title">Οι κλήσεις ίσως δεν καταγράφονται</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">Η υπηρεσία παρασκηνίου του CallVault δεν εκτελείται και δεν ήταν δυνατό να ξεκινήσει στο παρασκήνιο. Πατήστε «Επανεκκίνηση τώρα». Για να μπορεί να ξεκινά ξανά μόνη της, επιτρέψτε στο CallVault απεριόριστη χρήση μπαταρίας.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_restart">Επανεκκίνηση τώρα</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_allow">Να επιτρέπεται στο παρασκήνιο</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">Η υπηρεσία παρασκηνίου του CallVault δεν εκτελείται και δεν ήταν δυνατό να ξεκινήσει στο παρασκήνιο. Πατήστε «Επανεκκίνηση τώρα».</string>
+</resources>

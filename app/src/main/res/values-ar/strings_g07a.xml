@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_title">قد لا يتم تسجيل المكالمات</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">خدمة CallVault في الخلفية لا تعمل ولم يمكن تشغيلها في الخلفية. اضغط «إعادة التشغيل الآن». لمساعدتها على إعادة التشغيل تلقائيًا، اسمح لـ CallVault باستخدام البطارية دون قيود.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_restart">إعادة التشغيل الآن</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_allow">السماح في الخلفية</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">خدمة CallVault في الخلفية لا تعمل ولم يمكن تشغيلها في الخلفية. اضغط «إعادة التشغيل الآن».</string>
+</resources>

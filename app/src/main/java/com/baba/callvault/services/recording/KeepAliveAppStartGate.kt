@@ -10,6 +10,7 @@ package com.baba.callvault.services.recording
 
 import android.content.Context
 import android.os.PowerManager
+import android.provider.Settings
 
 /** The battery-exemption probe for the keep-alive start lines (BabApps #421). */
 internal object KeepAliveAppStartGate {
@@ -18,4 +19,7 @@ internal object KeepAliveAppStartGate {
     fun exemptNow(context: Context): Boolean? = runCatching {
         (context.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(context.packageName)
     }.getOrNull()
+
+    /** Whether the overlay permission is granted (another foreground-start exemption), or null when it cannot be read. */
+    fun canDrawOverlaysNow(context: Context): Boolean? = runCatching { Settings.canDrawOverlays(context) }.getOrNull()
 }

@@ -26,6 +26,8 @@ import com.baba.callvault.BuildConfig
  * - voip_mode_owner=<uid>, voip_capture_none, voip_capture_unread, voip_capture_extra=<uid>:<src> (G03-A §0): what the
  *   recorder's call-identity read reports for the mode owner and the live captures (VoipCallCandidates).
  * - g16_crash_after_rename, g16_staging_age_ms=<ms>, g16_note_kill_after_truncate: G16-A's publish, leftover and note hooks.
+ * - backup_scale=<n> (G07-A §11 E3, app side): the keep-alive backup alarm's steps and re-arm interval divided by n
+ *   (1..3600, at least 1 s), so the 20 min → 1 h → 3 h → 6 h back-off can be watched on an emulator.
  */
 object DebugFaults {
     /** [textValued]: the value is text (`key=<text>`), not a number of ms. */
@@ -49,6 +51,9 @@ object DebugFaults {
 
         /** G16 §0: a note update is abandoned after its read, as a kill inside the write would (the old note must stay). */
         G16_NOTE_KILL_AFTER_TRUNCATE("g16_note_kill_after_truncate"),
+
+        /** G07-A §11 E3: the backup alarm's delays divided by n (app side, debug builds only). */
+        BACKUP_SCALE("backup_scale"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

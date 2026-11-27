@@ -25,10 +25,12 @@ internal object KeepAliveStartLog {
     /** Owned by this object, lives with the process: the timeline write is a file append and must not run on Main. */
     private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "cv-keepalive-start-log").apply { isDaemon = true } }
 
-    /** The structured line: what was refused, by what, and the real exemption state (no text patching). */
+    /**
+     * The structured line: what was refused (the exception's class name only, never its message: Android's refusal text can
+     * name a component, and an always-on line carries no `e.message`, design G07 §0) and the real exemption state.
+     */
     internal fun line(cause: Throwable, batteryExempt: Boolean?): String =
-        ("keep-alive start refused: ${cause.javaClass.simpleName}: ${cause.message ?: "no message"} batteryExempt=${batteryExempt ?: "unknown"}")
-            .replace(Regex("[\\r\\n]+"), " ")
+        "keep-alive start refused: ${cause.javaClass.simpleName} batteryExempt=${batteryExempt ?: "unknown"}"
 
     fun refused(context: Context, cause: Throwable, batteryExempt: Boolean?, now: Long = System.currentTimeMillis()) {
         val text = line(cause, batteryExempt)
@@ -76,8 +78,18 @@ internal object KeepAliveStartLog {
     @Volatile internal var ownPid: Int = android.os.Process.myPid()
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    /**
+     * The keep-alive's own serial worker (this object's single writer thread), shared by the work that must run outside the
+     * keep-alive and off main (G07-A: the down notice, the give-up memory, the backup alarm and its receiver). Returns false
+     * when the task could not be queued; a task that throws is logged by class name and never kills the thread.
+     */
+    internal fun worker(task: () -> Unit): Boolean = runCatching {
+        writer.execute { runCatching(task).onFailure { AppLogger.w("CV:KeepAliveStart", "keep-alive worker task failed: ${it.javaClass.simpleName}") } }
+        true
+    }.getOrDefault(false)
+
     /** Test hook: waits until the queued timeline writes are done. */
     internal fun drainForTest() { writer.submit {}.get() }
 
-    fun forgetForTest() { synchronized(lastAt) { lastAt.clear() }; flushed.set(false) }
+    fun forgetForTest() { synchronized(lastAt) { lastAt.clear() }; flushed.set(false); KeepAliveDownNotice.forgetForTest() }
 }

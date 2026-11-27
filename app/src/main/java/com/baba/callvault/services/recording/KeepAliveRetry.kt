@@ -38,6 +38,9 @@ object KeepAliveRetry {
     internal const val KEY_ATTEMPT = "attempt"
     internal const val KEY_QUEUED_AT = "queued_at_ms"
 
+    /** The delay this retry was really queued with (BabApps #423): the late note subtracts it, not [RETRY_DELAY_MS]. */
+    internal const val KEY_DELAY_MS = "delay_ms"
+
     /** A retry that runs this much later than planned was deferred by the system (app standby, Doze): worth a line. */
     private const val LATE_AFTER_MS = 2 * 60_000L
 
@@ -60,17 +63,21 @@ object KeepAliveRetry {
         val delay = delayForAttempt(attempt)
         if (delay == null) {
             log(context, "keep-alive: gave up starting after $MAX_ATTEMPTS retries ($why); not retrying any more")
+            // The give-up is told, never silent (G07 §2.1): 4741 with Restart now, unless the keep-alive came up meanwhile.
+            val app = context.applicationContext ?: context
+            KeepAliveStartLog.worker { KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.GAVE_UP) }
+            KeepAliveBackupAlarm.armAsync(app, "retry give-up") // #362: the chain ends, the backup alarm keeps looking
             return
         }
         runCatching {
             val request = OneTimeWorkRequestBuilder<KeepAliveRetryWorker>()
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-                .setInputData(Data.Builder().putInt(KEY_ATTEMPT, attempt).putLong(KEY_QUEUED_AT, System.currentTimeMillis()).build())
+                .setInputData(Data.Builder().putInt(KEY_ATTEMPT, attempt).putLong(KEY_QUEUED_AT, System.currentTimeMillis()).putLong(KEY_DELAY_MS, delay).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, workPolicy(fromAppStart), request)
             markPending(context, true)
             log(context, "keep-alive: start retry $attempt of $MAX_ATTEMPTS queued in ${delay / 60_000} min ($why)")
-        }.onFailure { log(context, "keep-alive: could not queue the start retry ($why): ${it.javaClass.simpleName}: ${it.message}") }
+        }.onFailure { log(context, "keep-alive: could not queue the start retry ($why): ${it.javaClass.simpleName}") }
     }
 
     private const val PENDING_PREFS = "cv_keep_alive_retry"
@@ -119,10 +126,12 @@ object KeepAliveRetry {
                 log(app, "keep-alive: start retry $attempt not needed (running=${DaemonKeepAliveService.isRunning} userStopped=$stopped)")
                 return Result.success()
             }
-            val lateByMs = System.currentTimeMillis() - inputData.getLong(KEY_QUEUED_AT, 0L) - RETRY_DELAY_MS
+            // The delay this retry was really queued with (BabApps #423); a request queued before it was stored has the constant.
+            val plannedMs = inputData.getLong(KEY_DELAY_MS, RETRY_DELAY_MS)
+            val lateByMs = System.currentTimeMillis() - inputData.getLong(KEY_QUEUED_AT, 0L) - plannedMs
             val lateNote = if (inputData.getLong(KEY_QUEUED_AT, 0L) > 0L && lateByMs > LATE_AFTER_MS) {
                 // WorkManager held it (app standby, Doze, process kill): say when it finally ran.
-                "; start retry $attempt ran ${(lateByMs + RETRY_DELAY_MS) / 60_000} min after it was queued (planned ${RETRY_DELAY_MS / 60_000} min): the system deferred it"
+                "; start retry $attempt ran ${(lateByMs + plannedMs) / 60_000} min after it was queued (planned ${plannedMs / 60_000} min): the system deferred it"
             } else ""
             log(app, "keep-alive: start retry $attempt of $MAX_ATTEMPTS$lateNote")
             val accepted = DaemonKeepAliveService.startOnce(app, attempt)
@@ -132,6 +141,10 @@ object KeepAliveRetry {
                 // A WorkManager job holds no foreground-start exemption (no exact-alarm permission is declared either), so
                 // without the battery allow-list this refusal is the platform's rule, not a fault (BabApps #421).
                 log(app, "keep-alive: start retry $attempt refused (batteryExempt=${KeepAliveAppStartGate.exemptNow(app) ?: "unknown"}): a background job has no foreground-start exemption without the battery exemption (known limit)")
+                // Remembered when nothing at all could have let it through, so app start stops re-queueing chains (N2-124).
+                KeepAliveGiveUp.noteRefusedRetry(app)
+                // Told at once (G07 §2.1): this worker runs 3 min after the first refusal, there is no settle left to wait for.
+                KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.RETRY)
                 schedule(app, attempt + 1, "start refused again")
             }
             return Result.success()

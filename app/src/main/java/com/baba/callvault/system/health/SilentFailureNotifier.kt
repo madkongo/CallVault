@@ -91,13 +91,41 @@ object SilentFailureNotifier {
     /** BabApps #418: Samsung Auto Blocker is turning USB and Wireless debugging off; one tap opens its screen. */
     private const val ID_AUTO_BLOCKER = 4740
 
+    /** G07-A (N2-018): the keep-alive is down and Android will not start it by itself; see KeepAliveDownNotice. */
+    internal const val ID_KEEPALIVE_DOWN = 4741
+
     /** Every id this object posts, for the uniqueness guard test (review C36). */
     internal val ALL_IDS = listOf(
         ID_RECORDER_UNAVAILABLE, ID_SYNC_STALLED, ID_SHIZUKU_STOPPED, ID_PAIRING_LOST, ID_CUT_OFF_SAVED,
         ID_TURNED_OFF_FOR_ANDROID, ID_STOPPED_BY_USER, ID_RETENTION_WAITING_FOR_DRIVE, ID_DRIVE_BACKUP_BROKEN,
         ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART, ID_WD_TURNED_OFF_ASK, ID_MIC_HELD_BY_OTHER,
-        ID_WD_WRITE_BLOCKED_INFO, ID_WD_NEEDS_USER, ID_AUTO_BLOCKER,
+        ID_WD_WRITE_BLOCKED_INFO, ID_WD_NEEDS_USER, ID_AUTO_BLOCKER, ID_KEEPALIVE_DOWN,
     )
+
+    /**
+     * 4741 (design G07 §2.1, r2 M1): the keep-alive is down and a start just failed. The text states only the present, and is
+     * chosen by the battery exemption read at post time ([exempt]): not exempt → the battery advice and Allow in background;
+     * exempt → no advice and no Allow action (it is already on); unknown → no advice, the Allow action kept. [restart] is a
+     * notification action (a foreground-start exemption). Quiet when posted again within a day. Returns whether it was shown.
+     */
+    fun warnKeepAliveDown(context: Context, exempt: Boolean?, restart: PendingIntent, allow: PendingIntent): Boolean {
+        val loc = LocalizedContext.of(context)
+        val actions = buildList {
+            add(loc.getString(R.string.keepalive_down_action_restart) to restart)
+            if (exempt != true) add(loc.getString(R.string.keepalive_down_action_allow) to allow)
+        }
+        return post(
+            context,
+            id = ID_KEEPALIVE_DOWN,
+            quietRepeat = true,
+            title = loc.getString(R.string.keepalive_down_title),
+            text = loc.getString(if (exempt == false) R.string.keepalive_down_text else R.string.keepalive_down_text_exempt),
+            extraActions = actions,
+        )
+    }
+
+    /** Any keep-alive start, a user stop, or recording switched off: 4741 goes. */
+    fun clearKeepAliveDown(context: Context) = clear(context, ID_KEEPALIVE_DOWN)
 
     /**
      * The recorder could not be started. Posted from the boot path, where a failure is invisible.

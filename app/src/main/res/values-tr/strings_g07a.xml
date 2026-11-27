@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G07-A (rf/g07a) strings, in a group-owned file: the keep-alive-down notice (4741) and its actions, also on 4733. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_title">Aramalar kaydedilmeyebilir</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text">CallVault’un arka plan hizmeti çalışmıyor ve arka planda başlatılamadı. “Şimdi yeniden başlat”a dokunun. Kendi kendine yeniden başlayabilmesi için CallVault’a sınırsız pil kullanımı izni verin.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_restart">Şimdi yeniden başlat</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a), needs a native-speaker check -->
+    <string name="keepalive_down_action_allow">Arka planda izin ver</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07a r2), needs a native-speaker check -->
+    <string name="keepalive_down_text_exempt">CallVault’un arka plan hizmeti çalışmıyor ve arka planda başlatılamadı. “Şimdi yeniden başlat”a dokunun.</string>
+</resources>
