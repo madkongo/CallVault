@@ -112,6 +112,19 @@ object RepairFolder {
             override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) { lookup.find(name) }
             override fun delete(uri: String): Boolean =
                 bounded("delete", META_CAP_MS) { DocumentsContract.deleteDocument(context.contentResolver, uri.toUri()) } == true
+            // G16 §2.4 (reconciled): a resume candidate is ours only with the content key of the bytes still kept privately; once
+            // that file is gone, the stored URI + size. Bounded like every other folder call; a timeout is UNKNOWN (Retry).
+            override fun contentMatches(uri: String): RepairPublish.Match {
+                if (!src.isFile) return RepairPublish.Match.NO_PRIVATE_COPY
+                val ours = com.baba.callvault.system.storage.SafPublish.privateKey(src) ?: return RepairPublish.Match.UNKNOWN
+                val theirs = runCatching {
+                    bounded("key", META_CAP_MS) {
+                        val size = documentSize(context, uri.toUri()) ?: return@bounded null
+                        com.baba.callvault.data.recordings.FileFingerprint.of(context, uri.toUri(), size, 0L)?.contentKey()
+                    }
+                }.getOrNull() ?: return RepairPublish.Match.UNKNOWN
+                return if (theirs == ours) RepairPublish.Match.SAME else RepairPublish.Match.DIFFERENT
+            }
         }
         val notes = object : RepairPublish.Notes {
             override fun get(key: String): String? = RepairState.fields(raw)?.get(key)
