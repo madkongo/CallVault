@@ -47,7 +47,7 @@ class CutOffRepairRunnerTest {
         override fun freeBytes() = free
         override fun elapsedMs() = clock
         override fun repairDir() = File(tmp.root, "repair").apply { mkdirs() }
-        override fun repair(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
+        override suspend fun repair(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
             repaired += raw.name
             if (shouldStop()) return RepairOutcome(Result.CANCELLED)
             return outcome(raw, out)

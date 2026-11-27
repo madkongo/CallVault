@@ -80,7 +80,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         override fun record(line: String) = CallEndLog.record(context, line)
         override fun kickPublisher() = WaitingRecordingsWorker.schedule(context)
 
-        override fun repair(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
+        override suspend fun repair(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
             val dir = repairDir()
             if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(dir, RepairDebugFaults.Fault.REPAIR_FORCE_FAIL)) {
                 return RepairOutcome(RepairOutcome.Result.FAILED, RepairOutcome.Reason.VERIFY, format = "fault")
@@ -90,8 +90,8 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             return repairWith(raw, out, stop)
         }
 
-        private fun repairWith(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
-            val note = StagingNote.fileFor(raw).takeIf { it.exists() }?.let { runCatching { StagingNote.decode(it.readText()) }.getOrNull() }
+        private suspend fun repairWith(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
+            val note = StagingNote.fileFor(raw).takeIf { it.exists() }?.let { com.baba.callvault.utils.runCatchingSuspend { StagingNote.decode(it.readText()) }.getOrNull() }
             val clockLines = ClockChangeLog.read(repairDir())
             val inputs = { journalBoot: Int?, journalStamp: Long? ->
                 RateFromReading.Inputs(

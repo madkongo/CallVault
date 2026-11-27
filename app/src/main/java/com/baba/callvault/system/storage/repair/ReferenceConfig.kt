@@ -50,10 +50,15 @@ class ReferenceConfig internal constructor(private val read: (Int) -> CutOffRepa
         fun pick(rows: List<RecordingEntry>, channels: Int, read: (RecordingEntry) -> CutOffRepair.Config?): CutOffRepair.Config? =
             candidates(rows).take(MAX_READS).firstNotNullOfOrNull { row -> runCatching { read(row) }.getOrNull()?.takeIf { it.channels == channels } }
 
-        /** For one repair run: reads the catalog and the files only if the parser path asks. */
-        fun forRun(context: Context): ReferenceConfig = ReferenceConfig { channels ->
-            val rows = kotlinx.coroutines.runBlocking { RecordingCatalog.allOrNull(context) } ?: return@ReferenceConfig null
-            pick(rows, channels) { row -> readConfig(context, row.localUri ?: return@pick null) }
+        /**
+         * For one repair run: the catalog is read once here (no runBlocking, threading policy); the files are opened only if the parser
+         * path asks. An unreadable catalog is no reference.
+         */
+        suspend fun forRun(context: Context): ReferenceConfig {
+            val rows = RecordingCatalog.allOrNull(context)
+            return ReferenceConfig { channels ->
+                if (rows == null) null else pick(rows, channels) { row -> readConfig(context, row.localUri ?: return@pick null) }
+            }
         }
 
         /** The AAC track's config of the file at [uri], within [READ_CAP_MS]; null on any failure. */
