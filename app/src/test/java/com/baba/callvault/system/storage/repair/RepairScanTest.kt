@@ -107,4 +107,35 @@ class RepairScanTest {
         assertFalse(RepairScan.isLocal(null))
         assertFalse(RepairScan.isLocal("not a uri"))
     }
+
+    // ---- round 2, Kotlin LOW 2: a persisted cursor, so more than one run's worth of rows still completes
+
+    @Test
+    fun `twelve hundred eligible rows complete over three runs, each starting where the last stopped`() {
+        val rows = (1..1200).map { row("t%04d.m4a".format(it)) }
+        var state: com.baba.callvault.data.recordings.db.RepairScanStateEntry? = null
+        val opened = ArrayList<String>()
+        repeat(3) {
+            val r = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }, startAfter = state?.cursor) { opened += it.displayName; Check.FINE }
+            state = RepairScan.nextState(state, r, unqueued = 0, nowMs = 9L)
+        }
+        assertEquals("every row once", 1200, opened.toSet().size)
+        assertEquals(1200, opened.size)
+        assertEquals(9L, state!!.completedAt)
+    }
+
+    @Test
+    fun `an UNKNOWN anywhere in the pass means a new pass at the end, never done`() {
+        val rows = (1..600).map { row("t%04d.m4a".format(it)) }
+        var state: com.baba.callvault.data.recordings.db.RepairScanStateEntry? = null
+        val r1 = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }) { if (it.displayName == "t0007.m4a") Check.UNKNOWN else Check.FINE }
+        state = RepairScan.nextState(state, r1, 0, 9L)
+        assertEquals("t0500.m4a", state.cursor)
+        assertTrue(state.passHadUnknown)
+        val r2 = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }, startAfter = state.cursor) { Check.FINE }
+        state = RepairScan.nextState(state, r2, 0, 9L)
+        assertEquals(null, state.completedAt)
+        assertEquals("the next start begins a new pass", null, state.cursor)
+        assertFalse(state.passHadUnknown)
+    }
 }

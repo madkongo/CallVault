@@ -143,7 +143,7 @@ abstract class RecordingDatabase : RoomDatabase() {
                         "`originalDriveUri` TEXT, `originalDriveSize` INTEGER, `repairedName` TEXT NOT NULL, `repairId` TEXT NOT NULL, " +
                         "`confirmed` INTEGER NOT NULL, `at` INTEGER NOT NULL, `partial` INTEGER NOT NULL, PRIMARY KEY(`originalName`))"
                 )
-                db.execSQL("CREATE TABLE IF NOT EXISTS `repair_scan_state` (`id` INTEGER NOT NULL, `completedAt` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+                db.execSQL("CREATE TABLE IF NOT EXISTS `repair_scan_state` (`id` INTEGER NOT NULL, `completedAt` INTEGER, `cursor` TEXT, `passHadUnknown` INTEGER NOT NULL, PRIMARY KEY(`id`))")
             }
         }
 

@@ -34,7 +34,11 @@ object RepairScan {
         val checked: Int, val broken: List<RecordingEntry>, val skippedCloud: Int, val skippedUnknown: Int,
         /** Null when every eligible row was checked; else why the run stopped short. */
         val stoppedBy: String?,
+        /** The last catalog name this run handled (checked, skipped or excluded), in name order: where the next run starts. */
+        val cursor: String? = null,
     ) {
+        /** This run reached the end of the catalog (in name order). */
+        val reachedEnd: Boolean get() = stoppedBy == null
         val complete: Boolean get() = stoppedBy == null && skippedUnknown == 0
         fun line(): String =
             "scan: checked=$checked broken=${broken.size} skipped_cloud=$skippedCloud skipped_unknown=$skippedUnknown" +
@@ -67,6 +71,7 @@ object RepairScan {
         superseded: Set<String>,
         queued: Set<String>,
         elapsedMs: () -> Long,
+        startAfter: String? = null,
         check: (RecordingEntry) -> Check,
     ): Report {
         val started = elapsedMs()
@@ -76,13 +81,15 @@ object RepairScan {
         var timeouts = 0
         var stopped: String? = null
         val broken = ArrayList<RecordingEntry>()
-        for (row in rows) {
-            if (!candidate(row) || excluded(row.displayName, merged, superseded, queued)) continue
-            if (!isLocal(row.localUri)) { cloud++; continue }
+        var cursor = startAfter
+        for (row in rows.filter { startAfter == null || it.displayName > startAfter }.sortedBy { it.displayName }) {
+            if (!candidate(row) || excluded(row.displayName, merged, superseded, queued)) { cursor = row.displayName; continue }
+            if (!isLocal(row.localUri)) { cloud++; cursor = row.displayName; continue }
             if (checked >= MAX_FILES) { stopped = "files"; break }
             if (elapsedMs() - started >= TOTAL_CAP_MS) { stopped = "time"; break }
             if (timeouts >= MAX_TIMEOUTS) { stopped = "timeouts"; break }
             checked++
+            cursor = row.displayName
             when (check(row)) {
                 Check.CUT_OFF -> broken += row
                 Check.FINE -> Unit
@@ -90,6 +97,20 @@ object RepairScan {
                 Check.TIMED_OUT -> { unknown++; timeouts++ }
             }
         }
-        return Report(checked, broken, cloud, unknown, stopped)
+        return Report(checked, broken, cloud, unknown, stopped, cursor)
+    }
+
+    /**
+     * The scan state after a run (Kotlin review LOW 2). Short of the end: remember the cursor and whether this pass met an UNKNOWN. At
+     * the end: complete only when the whole pass was clean; otherwise start a new pass at the next start. [unqueued] counts found rows
+     * that could not be queued (they are UNKNOWN too). Pure.
+     */
+    fun nextState(prev: com.baba.callvault.data.recordings.db.RepairScanStateEntry?, report: Report, unqueued: Int, nowMs: Long): com.baba.callvault.data.recordings.db.RepairScanStateEntry {
+        val passUnknown = (prev?.passHadUnknown ?: false) || report.skippedUnknown > 0 || unqueued > 0
+        return when {
+            !report.reachedEnd -> com.baba.callvault.data.recordings.db.RepairScanStateEntry(completedAt = null, cursor = report.cursor, passHadUnknown = passUnknown)
+            passUnknown -> com.baba.callvault.data.recordings.db.RepairScanStateEntry(completedAt = null, cursor = null, passHadUnknown = false)
+            else -> com.baba.callvault.data.recordings.db.RepairScanStateEntry(completedAt = nowMs, cursor = null, passHadUnknown = false)
+        }
     }
 }

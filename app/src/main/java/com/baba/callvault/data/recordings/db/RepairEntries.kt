@@ -69,9 +69,15 @@ data class RepairSupersededEntry(
     val partial: Boolean = false,
 )
 
-/** When the one-time scan of the catalog for 2.5.1 cut-off files last ran to its end (one row, id 1). In this database, with the rows it describes. */
+/**
+ * The one-time scan of the catalog for 2.5.1 cut-off files (one row, id 1), in this database, with the rows it describes.
+ * [completedAt]: set once a whole pass ran with nothing UNKNOWN; then the scan never runs again. [cursor]: the last catalog name a
+ * run checked, in name order, so a library with more than one run's worth of eligible rows still completes over several runs
+ * (Kotlin review LOW 2). [passHadUnknown]: this pass skipped a row it could not read, so reaching the end starts a new pass instead of
+ * completing.
+ */
 @Entity(tableName = "repair_scan_state")
-data class RepairScanStateEntry(@PrimaryKey val id: Int = 1, val completedAt: Long)
+data class RepairScanStateEntry(@PrimaryKey val id: Int = 1, val completedAt: Long? = null, val cursor: String? = null, val passHadUnknown: Boolean = false)
 
 @Dao
 interface RepairDao {
@@ -115,6 +121,9 @@ interface RepairDao {
 
     @Query("SELECT completedAt FROM repair_scan_state WHERE id = 1")
     suspend fun scanCompletedAt(): Long?
+
+    @Query("SELECT * FROM repair_scan_state WHERE id = 1")
+    suspend fun scanState(): RepairScanStateEntry?
 
     @Upsert
     suspend fun setScanState(entry: RepairScanStateEntry)
