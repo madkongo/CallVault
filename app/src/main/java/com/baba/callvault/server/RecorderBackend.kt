@@ -83,7 +83,14 @@ object RecorderBackend {
     }
 
     /** The one standalone bring-up in progress, shared by every caller. See [SingleFlight]. */
-    private val adbBringUp = SingleFlight<Boolean>()
+    private val adbBringUp = SingleFlight<LaunchResult>()
+
+    /**
+     * The last standalone run that COMPLETED (G06-A, review M5), or null in Shizuku mode. Written only by the run's own
+     * leader, as its last step, so a run still in flight never changes what a caller of [recordingDaemonSpared] reads.
+     */
+    @Volatile
+    private var lastCompletedRun: LaunchResult? = null
 
     /**
      * Asks the host to clear other recorder processes. Before it does, the always-on timeline gets the shell-user process
@@ -108,12 +115,13 @@ object RecorderBackend {
      *   for Shizuku mode on a phone where Shizuku is not running, and never an exception.
      */
     /**
-     * True when the last standalone bring-up left a daemon that is recording the call alone: nothing else may record that
-     * call. Only meaningful in standalone mode, so a Shizuku user never gets this abort. Read from a process-wide flag the
-     * launch sets (the bring-up's shared Boolean result does not carry it; changing that single-flight type was not cheap).
+     * True when the last COMPLETED standalone bring-up left a daemon that is recording the call alone: nothing else may
+     * record that call. Only meaningful in standalone mode, so a Shizuku user never gets this abort. Read from that run's
+     * own [LaunchContext] (G06-A), never from a value a run still in flight could reset. G06-B replaces it with the
+     * call's own verdict.
      */
     fun recordingDaemonSpared(context: Context): Boolean =
-        RecorderServerLauncher.lastLaunchSparedDaemon &&
+        lastCompletedRun?.context?.sparedDaemon == true &&
             runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
 
     fun ensureRunning(context: Context, timeoutMs: Long = 24_000): Boolean {
@@ -141,33 +149,38 @@ object RecorderBackend {
                 adbBringUp.run(
                     onJoin = { TransportTimeline.event(context, "recorder bring-up: $caller joined the one already running") },
                 ) {
-                    RecorderServerLauncher.launchCaller = caller
-                    RecorderServerLauncher.launchedThisRun = false
-                    val launched = RecorderServerLauncher.ensureServerRunning(context, timeoutMs)
-                    // The launch can take many seconds. If the user moved to Shizuku meanwhile, this bring-up served the
-                    // mode they left: its cleanup below would kill the Shizuku recorder (C107).
-                    val stillStandalone = runCatching {
-                        BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB
-                    }.getOrDefault(true)
-                    if (!stillStandalone) {
-                        RecorderServerLauncher.clearSparedDaemon()
-                        AppLogger.w(TAG, "The mode changed to Shizuku while a standalone launch ran; its result is not used")
-                        TransportTimeline.event(context, "recorder bring-up by $caller: mode changed during the launch; its result is not used")
-                        false
-                    } else {
-                        // Symmetric with the Shizuku branch: our daemon clears any Shizuku-hosted recorder left
-                        // over from a previous mode. Shizuku's own removal cannot reach a service started by an
-                        // older app version (its args no longer match), so this is the only thing that can.
-                        if (launched) clearStaleRecorders(context, caller, withProcessList = RecorderServerLauncher.launchedThisRun)
-                        launched
-                    }
-                }
+                    // This run's own context (G06-A): the launcher writes only here, so no other run can read or reset it.
+                    val launch = LaunchContext(caller)
+                    standaloneRun(context, launch, timeoutMs).also { lastCompletedRun = it }
+                }.connected
             }
             BackendChoice.SHIZUKU -> {
-                RecorderServerLauncher.clearSparedDaemon()
+                lastCompletedRun = null
                 ensureShizukuRunning(context)
             }
         }
+    }
+
+    /** One standalone run, led by this thread: the launch, then the clearing of leftovers. */
+    private fun standaloneRun(context: Context, launch: LaunchContext, timeoutMs: Long): LaunchResult {
+        val caller = launch.caller
+        val launched = RecorderServerLauncher.ensureServerRunning(context, launch, timeoutMs)
+        // The launch can take many seconds. If the user moved to Shizuku meanwhile, this bring-up served the
+        // mode they left: its cleanup below would kill the Shizuku recorder (C107).
+        val stillStandalone = runCatching {
+            BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB
+        }.getOrDefault(true)
+        if (!stillStandalone) {
+            launch.sparedDaemon = false
+            AppLogger.w(TAG, "The mode changed to Shizuku while a standalone launch ran; its result is not used")
+            TransportTimeline.event(context, "recorder bring-up by $caller: mode changed during the launch; its result is not used")
+            return LaunchResult(false, launch)
+        }
+        // Symmetric with the Shizuku branch: our daemon clears any Shizuku-hosted recorder left
+        // over from a previous mode. Shizuku's own removal cannot reach a service started by an
+        // older app version (its args no longer match), so this is the only thing that can.
+        if (launched) clearStaleRecorders(context, caller, withProcessList = launch.launchedThisRun)
+        return LaunchResult(launched, launch)
     }
 
     /**

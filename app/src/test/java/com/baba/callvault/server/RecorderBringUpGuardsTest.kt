@@ -81,9 +81,9 @@ class RecorderBringUpGuardsTest {
         every { AdbShell.openShell(any(), any()) } throws IllegalStateException("no shell may be opened: the daemon is already up")
 
         val method = RecorderServerLauncher::class.java.getDeclaredMethod(
-            "launchWithAttempts", android.content.Context::class.java, String::class.java, Long::class.javaPrimitiveType,
+            "launchWithAttempts", android.content.Context::class.java, LaunchContext::class.java, String::class.java, Long::class.javaPrimitiveType,
         ).apply { isAccessible = true }
-        val ok = method.invoke(RecorderServerLauncher, app, "/data/app/base.apk", 1_000L) as Boolean
+        val ok = method.invoke(RecorderServerLauncher, app, LaunchContext("test"), "/data/app/base.apk", 1_000L) as Boolean
 
         assertTrue(ok)
         verify(exactly = 0) { AdbShell.openShell(any(), any()) }
@@ -110,7 +110,7 @@ class RecorderBringUpGuardsTest {
         prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)
         val shizukuRecorder = fakeRecorder()
         mockkObject(RecorderServerLauncher)
-        every { RecorderServerLauncher.ensureServerRunning(any(), any()) } answers {
+        every { RecorderServerLauncher.ensureServerRunning(any(), any(), any()) } answers {
             // The user switches modes while the launch is still running; the Shizuku recorder is what is held.
             prefs.setPrivilegedMode(PrivilegedMode.SHIZUKU)
             RecorderConnection.onBinderReceived(shizukuRecorder)
@@ -128,7 +128,7 @@ class RecorderBringUpGuardsTest {
         prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)
         val recorder = fakeRecorder()
         mockkObject(RecorderServerLauncher)
-        every { RecorderServerLauncher.ensureServerRunning(any(), any()) } answers {
+        every { RecorderServerLauncher.ensureServerRunning(any(), any(), any()) } answers {
             RecorderConnection.onBinderReceived(recorder)
             true
         }

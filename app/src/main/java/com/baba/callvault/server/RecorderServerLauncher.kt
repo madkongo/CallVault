@@ -38,24 +38,6 @@ object RecorderServerLauncher {
 
     private const val TAG = RecorderLogMarkers.LAUNCHER_TAG
 
-    /** Who asked for the launch in progress ([RecorderCaller]); set by [RecorderBackend], read for the always-on log (BabApps #95). */
-    @Volatile
-    internal var launchCaller: String = "unknown"
-
-    /**
-     * True when the last launch found a daemon recording the call in progress and left it alone (see
-     * [clearStaleDaemons]). The caller must then record NOTHING more for that call: no local capture beside it.
-     */
-    @Volatile
-    var lastLaunchSparedDaemon: Boolean = false
-        private set
-
-    fun clearSparedDaemon() { lastLaunchSparedDaemon = false }
-
-    /** Set when a run really tried to launch the daemon (not when it found it up); read by [RecorderBackend]. */
-    @Volatile
-    internal var launchedThisRun: Boolean = false
-
     /** Fully-qualified class name app_process invokes (its `static void main(String[])`). */
     private const val DAEMON_FQCN = "com.baba.callvault.server.RecorderServer"
 
@@ -162,10 +144,11 @@ object RecorderServerLauncher {
      * we [AdbShell.forceReconnect] before retrying.
      *
      * @param context   App context; its `applicationInfo.sourceDir` (the installed APK) is the CLASSPATH.
+     * @param launch    this run's own [LaunchContext] (G06-A): who asked, whether it launched, whether it spared a daemon.
      * @param timeoutMs Total budget to wait for the daemon's binder across all attempts.
      * @return true if the daemon's binder is available in [RecorderConnection] (already or after launch).
      *
-     * **@Synchronized**: serialise launch attempts. STANDBY and START_RECORDING (and boot) can call this
+     * **Serialised** on [AdbShell.heavyAdbLock] (once `@Synchronized`): serialise launch attempts. STANDBY and START_RECORDING (and boot) can call this
      * near-simultaneously; without serialisation the concurrent runs call disconnect()/reconnect on each
      * other mid-connect and spawn duplicate daemons — observed to thrash the embedded ADB connection into
      * a "Stream closed" state. One launch at a time; the second caller sees the connected binder and returns.
@@ -173,7 +156,7 @@ object RecorderServerLauncher {
     // 24s total / 3 attempts = 8s per attempt. The old 12s (=4s/attempt) was shorter than the daemon's
     // cold-start, so attempt 1 ALWAYS timed out and we burned ~8s before even retrying — the biggest
     // avoidable chunk of the post-reap "starting up" window a call races. 8s comfortably covers a cold boot.
-    fun ensureServerRunning(context: Context, timeoutMs: Long = 24_000): Boolean =
+    fun ensureServerRunning(context: Context, launch: LaunchContext, timeoutMs: Long = 24_000): Boolean =
         // Serialize with the update installer (and other daemon launches) on the shared ADB lock, so
         // a launch's reconnect/WD-toggle never tears down an in-flight update install stream.
         // The only waiting entry (G06-A). `stop` is { false } until G06-B passes the call's own stop, so it waits for the
@@ -189,11 +172,10 @@ object RecorderServerLauncher {
             // Holds the Wireless-debugging lease across the whole launch. Without it, a settings screen
             // finishing its USB probe could switch WD off midway through — and switching it off drops
             // the embedded ADB connection this launch is running on.
-            AdbShell.asAdbUser(context, "the daemon launch") { ensureServerRunningLocked(context, timeoutMs) }
+            AdbShell.asAdbUser(context, "the daemon launch") { ensureServerRunningLocked(context, launch, timeoutMs) }
         }
 
-    private fun ensureServerRunningLocked(context: Context, timeoutMs: Long): Boolean {
-        lastLaunchSparedDaemon = false
+    private fun ensureServerRunningLocked(context: Context, launch: LaunchContext, timeoutMs: Long): Boolean {
         if (RecorderConnection.isConnected) {
             AppLogger.d(TAG, "Recorder daemon already connected; reusing existing binder")
             // On a phone seen pausing the app, skip the advisory USB-default refresh: this is the start of a
@@ -215,11 +197,11 @@ object RecorderServerLauncher {
 
         // Always on (BabApps #95): who asked for this launch, and how long it took. A launch is rare (a cold start or a
         // recovery), so this is one line at the start and one at the end, in the file every debug report carries.
-        launchedThisRun = true
+        launch.launchedThisRun = true
         val askedAt = SystemClock.elapsedRealtime()
-        val caller = launchCaller
+        val caller = launch.caller
         TransportTimeline.event(context, "daemon launch requested by $caller")
-        val ok = launchWithAttempts(context, apk, perAttemptMs)
+        val ok = launchWithAttempts(context, launch, apk, perAttemptMs)
         TransportTimeline.event(
             context,
             "daemon launch for $caller finished: connected=$ok after ${SystemClock.elapsedRealtime() - askedAt}ms",
@@ -242,7 +224,7 @@ object RecorderServerLauncher {
         return ok
     }
 
-    private fun launchWithAttempts(context: Context, apk: String, perAttemptMs: Long): Boolean {
+    private fun launchWithAttempts(context: Context, launch: LaunchContext, apk: String, perAttemptMs: Long): Boolean {
 
         repeat(MAX_LAUNCH_ATTEMPTS) { attempt ->
             val n = attempt + 1
@@ -305,9 +287,9 @@ object RecorderServerLauncher {
                 // A daemon is recording the call in progress and was left alone (see clearStaleDaemons). Launching another
                 // would put two recorders on the audio input, so stop here; its hand-over may still be on its way, and
                 // the daemon sends it again when it sees this app's process die while recording.
-                lastLaunchSparedDaemon = true
+                launch.sparedDaemon = true
                 val ok = pollConnected(SPARED_WAIT_MS)
-                if (ok) lastLaunchSparedDaemon = false
+                if (ok) launch.sparedDaemon = false
                 AppLogger.w(TAG, "Attempt $n: left a recording daemon alone, no second one launched; its binder ${if (ok) "arrived" else "has NOT arrived yet"}")
                 if (ok) applyWdPolicy(context)
                 return ok
