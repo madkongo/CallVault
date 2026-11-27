@@ -41,6 +41,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val mime = inputData.getString(KEY_MIME) ?: DEFAULT_MIME
         val deleteLocal = inputData.getBoolean(KEY_DELETE_LOCAL, false)
         val isSidecar = inputData.getBoolean(KEY_IS_SIDECAR, false)
+        val fromCatchUp = inputData.getBoolean(KEY_FROM_CATCH_UP, false)
 
         val srcSize = SafHelper.fileSize(applicationContext, src)
         if (srcSize <= 0L) {
@@ -108,7 +109,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 finish(name, result.uri, deleteLocal, src, isSidecar, driveSize)
             }
 
-            is SafHelper.CopyResult.Failed -> giveUpOrRetry(name, result.reason, isSidecar)
+            is SafHelper.CopyResult.Failed -> giveUpOrRetry(name, result.reason, isSidecar, fromCatchUp)
         }
     }
 
@@ -151,6 +152,8 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             AppLogger.w(TAG, line)
             DriveCopyJournal.record(applicationContext, line)
         }
+        // The copy worked: a catch-up episode for this name is over (G16 §4.4).
+        if (!isSidecar) com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.recordings.db.RecordingDatabase.get(applicationContext).driveCatchUpDao().delete(name) }
         // The catalog is stamped before the device copy goes and the local link cleared after (review C50); a sidecar has
         // no catalog row of its own (it belongs to its recording, stamped when the audio uploaded).
         val deletedLocally = CloudCopyPolicy.stampAndDelete(
@@ -178,7 +181,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
      * Asks for another retry while the budget lasts, and reports an honest failure once it is spent —
      * rather than retrying until the end of time, which is what filled Drive with duplicates.
      */
-    private fun giveUpOrRetry(name: String, reason: String, isSidecar: Boolean): Result {
+    private suspend fun giveUpOrRetry(name: String, reason: String, isSidecar: Boolean, fromCatchUp: Boolean): Result {
         if (!CloudCopyPolicy.isLastAttempt(runAttemptCount)) {
             AppLogger.w(TAG, "Copy of '$name' to Drive failed ($reason); retrying (attempt ${runAttemptCount + 1})")
             DriveCopyJournal.record(applicationContext, "'$name' after the call: failed ($reason); will retry (attempt ${runAttemptCount + 1} of ${CloudCopyPolicy.MAX_ATTEMPTS})")
@@ -188,7 +191,9 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         DriveCopyJournal.record(applicationContext, "'$name' after the call: GAVE UP after ${runAttemptCount + 1} attempts ($reason); the device copy is kept")
         // Only the audio copy is worth interrupting the user over. A sidecar that misses Drive is a
         // details/transcript file whose recording is already backed up; log it and stay quiet.
-        if (!isSidecar) {
+        if (!isSidecar && !mayPostGiveUpNotice(applicationContext, name, fromCatchUp, System.currentTimeMillis())) {
+            DriveCopyJournal.record(applicationContext, "'$name' after a catch-up: the give-up notice was already shown in this failure episode")
+        } else if (!isSidecar) {
             runCatching {
                 RecordingNotificationHelper(applicationContext)
                     .showErrorNotification(applicationContext.getString(R.string.recording_error_drive_copy_failed))
@@ -206,5 +211,18 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         const val KEY_MIME = "mimeType"
         const val KEY_DELETE_LOCAL = "deleteLocalAfter"
         const val KEY_IS_SIDECAR = "isSidecar"
+
+        /** The copy was queued by the catch-up (G16 §4.4): its give-up notice is posted once per failure episode. */
+        const val KEY_FROM_CATCH_UP = "fromCatchUp"
+
+        /**
+         * Whether a give-up may notify (M5b): an after-call copy always may; a catch-up copy only when its name's episode has not
+         * notified yet, claimed atomically in `drive_catchup`. An unreadable table notifies (a missed warning is worse than a second).
+         */
+        internal suspend fun mayPostGiveUpNotice(context: android.content.Context, name: String, fromCatchUp: Boolean, now: Long): Boolean {
+            if (!fromCatchUp) return true
+            val dao = com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).driveCatchUpDao()
+            return com.baba.callvault.utils.runCatchingSuspend { dao.find(name) == null || dao.claimNotice(name, now) == 1 }.getOrDefault(true)
+        }
     }
 }

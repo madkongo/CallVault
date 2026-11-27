@@ -22,4 +22,22 @@
     <string name="settings_other_audio_confirm_text">سيتم رفع هذه الملفات إلى Drive ثم حذفها من هذا الهاتف. هل تريد المتابعة؟</string>
     <string name="settings_other_audio_confirm_ok">رفع وحذف</string>
     <string name="settings_other_audio_needs_confirm">أكِّد لحذفها من هذا الهاتف</string>
+    <string name="drive_marked_deleted_title">مكالمات محذوفة من Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="zero">لم تُحذف مكالمات من Drive (%d).</item>
+        <item quantity="one">حُذفت مكالمة واحدة (%d) من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
+        <item quantity="two">حُذفت مكالمتان (%d) من Drive، لذا لن يرفعهما CallVault مجددًا. ما زالتا على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
+        <item quantity="few">حُذفت %d مكالمات من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
+        <item quantity="many">حُذفت %d مكالمة من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
+        <item quantity="other">حُذفت %d مكالمة من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="zero">لا توجد مكالمات محذوفة من Drive (%d).</item>
+        <item quantity="one">مكالمة واحدة (%d) محذوفة من Drive لا تُرفع مجددًا.</item>
+        <item quantity="two">مكالمتان (%d) محذوفتان من Drive لا تُرفعان مجددًا.</item>
+        <item quantity="few">%d مكالمات محذوفة من Drive لا تُرفع مجددًا.</item>
+        <item quantity="many">%d مكالمة محذوفة من Drive لا تُرفع مجددًا.</item>
+        <item quantity="other">%d مكالمة محذوفة من Drive لا تُرفع مجددًا.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">رفع مجددًا</string>
 </resources>

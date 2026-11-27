@@ -149,6 +149,24 @@ interface RecordingDao {
     )
     suspend fun dropDriveAsGone(displayName: String, driveUri: String, at: Long): Int
 
+    /**
+     * A Drive copy of [displayName] exists again (carry (b), rv-g16b L1(a)): both Drive-gone marks are dropped, so neither the sweep's
+     * and catch-up's skip nor retention's doubt outlives the copy. Writes only when a mark is set (R50).
+     */
+    @Query("UPDATE recordings SET driveGoneAt = NULL, driveGoneFirstAt = NULL WHERE displayName = :displayName AND (driveGoneAt IS NOT NULL OR driveGoneFirstAt IS NOT NULL)")
+    suspend fun clearDriveGoneMarks(displayName: String): Int
+
+    /** "Upload again" (G16 §4.4), pinned to the snapshot shown: only rows marked at or before [snapshotAt] are cleared. Returns them. */
+    @Query("SELECT displayName FROM recordings WHERE driveGoneAt IS NOT NULL AND driveGoneAt <= :snapshotAt")
+    suspend fun markedDeletedUpTo(snapshotAt: Long): List<String>
+
+    @Query("UPDATE recordings SET driveGoneAt = NULL, driveGoneFirstAt = NULL WHERE driveGoneAt IS NOT NULL AND driveGoneAt <= :snapshotAt")
+    suspend fun clearMarkedDeletedUpTo(snapshotAt: Long): Int
+
+    /** How many rows are marked deleted in Drive, for the Settings row. */
+    @Query("SELECT COUNT(*) FROM recordings WHERE driveGoneAt IS NOT NULL")
+    suspend fun markedDeletedCount(): Int
+
     @Query("UPDATE recordings SET origin = :origin WHERE displayName = :displayName AND origin IS NOT :origin")
     suspend fun setOrigin(displayName: String, origin: RecordingOrigin): Int
 

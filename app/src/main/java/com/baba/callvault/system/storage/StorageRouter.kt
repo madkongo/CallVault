@@ -12,9 +12,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import androidx.work.BackoffPolicy
-import androidx.work.Constraints
 import androidx.work.Data
-import androidx.work.NetworkType
+import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import com.baba.callvault.data.AppPreferences
@@ -32,31 +31,36 @@ object StorageRouter {
     private const val TAG = "CV:StorageRouter"
 
     fun route(context: Context, localUri: Uri, displayName: String, mimeType: String) {
+        routeCopy(context, localUri, displayName, mimeType, fromCatchUp = false)
+    }
+
+    /** [route], saying whether an Immediate copy is queued (or one already is, under its unique name); [fromCatchUp]: G16 §4.4. */
+    internal fun routeCopy(context: Context, localUri: Uri, displayName: String, mimeType: String, fromCatchUp: Boolean): Boolean {
         // An imported file is the user's own audio, not a call we recorded, and under DRIVE the copy
         // is followed by a delete of the local original — so routing one would take their file off
         // the phone. Same gate as the scheduled sweep; see [CloudCopyPolicy.mayGoToCloud].
         if (!CloudCopyPolicy.mayGoToCloud(displayName)) {
             AppLogger.i(TAG, "'$displayName' was imported; leaving it on the device.")
-            return
+            return false
         }
         val prefs = AppPreferences(context)
         val target = prefs.getStorageTarget()
-        if (target == StorageTarget.LOCAL) return
+        if (target == StorageTarget.LOCAL) return false
         val driveFolder = prefs.getDriveFolderUri()
         if (driveFolder == null) {
             AppLogger.w(TAG, "Storage target is $target but no Drive folder is configured; keeping local copy only.")
-            return
+            return false
         }
         if (FolderOverlap.overlaps(prefs.getRecordingFolderUri(), driveFolder)) {
             AppLogger.e(TAG, "The Drive folder is the recording folder or overlaps it; keeping '$displayName' on the device.")
-            return
+            return false
         }
 
         // DAILY/WEEKLY: don't copy now — ensure the periodic sweep is scheduled and leave the file on device.
         if (prefs.getSyncScheduleMode() != SyncScheduleMode.IMMEDIATE) {
             SyncScheduler.apply(context)
             AppLogger.i(TAG, "Sync schedule is ${prefs.getSyncScheduleMode()}; deferring copy of '$displayName' to the periodic sweep.")
-            return
+            return false
         }
         val data = Data.Builder()
             .putString(RecordingCopyWorker.KEY_SRC, localUri.toString())
@@ -64,14 +68,29 @@ object StorageRouter {
             .putString(RecordingCopyWorker.KEY_NAME, displayName)
             .putString(RecordingCopyWorker.KEY_MIME, mimeType)
             .putBoolean(RecordingCopyWorker.KEY_DELETE_LOCAL, target == StorageTarget.DRIVE)
+            .putBoolean(RecordingCopyWorker.KEY_FROM_CATCH_UP, fromCatchUp)
             .build()
+        enqueueCopy(context, displayName, data)
+        AppLogger.i(TAG, "Enqueued copy-to-Drive for '$displayName' (target=$target, catch-up=$fromCatchUp)")
+        return true
+    }
+
+    /** Every copy request's tag (G16 §4.1): the Wi-Fi requeue cancels the ENQUEUED ones by it. */
+    const val COPY_TAG = "cv_drive_copy"
+
+    /** The unique work name of [displayName]'s copy (G16 §4.4): one queued copy per name, whoever asks (call end, catch-up). */
+    internal fun copyWorkName(displayName: String): String =
+        "copy:" + java.security.MessageDigest.getInstance("SHA-1").digest(displayName.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    /** Queues one copy under its unique name with KEEP, tagged [COPY_TAG], waiting for the network T6 asks (G16 §4.1). */
+    private fun enqueueCopy(context: Context, displayName: String, data: Data) {
         val request = OneTimeWorkRequestBuilder<RecordingCopyWorker>()
             .setInputData(data)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.NOT_ROAMING).build())
+            .setConstraints(DriveNetworkRule.copyConstraints(context))
             .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
+            .addTag(COPY_TAG)
             .build()
-        WorkManager.getInstance(context).enqueue(request)
-        AppLogger.i(TAG, "Enqueued copy-to-Drive for '$displayName' (target=$target)")
+        WorkManager.getInstance(context).enqueueUniqueWork(copyWorkName(displayName), ExistingWorkPolicy.KEEP, request)
     }
 
     /** Whether the setting that writes [sidecarName] (`.md` transcript or `.json` details) is on. */
@@ -112,6 +131,27 @@ object StorageRouter {
             AppLogger.w(TAG, "Sidecar '$sidecarName' not found in the recording folder; nothing to copy.")
             return
         }
+        enqueueSidecar(context, sidecarName, sidecarUri, driveFolder, mimeType, target, fromCatchUp = false)
+    }
+
+    /**
+     * [routeSidecar] with the sidecar's URI already known (the catch-up lists the folder once for all of them, G16 §4.4): the same
+     * gates, without a folder search per file.
+     */
+    fun routeSidecarUri(context: Context, recordingName: String, sidecarName: String, sidecarUri: Uri, mimeType: String, fromCatchUp: Boolean) {
+        if (!CloudCopyPolicy.mayGoToCloud(recordingName)) return
+        val prefs = AppPreferences(context)
+        if (!sidecarMayExist(sidecarName, prefs.isWriteMetadataFileEnabled(), prefs.isWriteTranscriptSidecarEnabled())) return
+        val target = prefs.getStorageTarget()
+        if (target == StorageTarget.LOCAL || prefs.getSyncScheduleMode() != SyncScheduleMode.IMMEDIATE) return
+        val driveFolder = prefs.getDriveFolderUri() ?: return
+        if (FolderOverlap.overlaps(prefs.getRecordingFolderUri(), driveFolder)) return
+        enqueueSidecar(context, sidecarName, sidecarUri, driveFolder, mimeType, target, fromCatchUp)
+    }
+
+    private fun enqueueSidecar(
+        context: Context, sidecarName: String, sidecarUri: Uri, driveFolder: Uri, mimeType: String, target: StorageTarget, fromCatchUp: Boolean,
+    ) {
         val data = Data.Builder()
             .putString(RecordingCopyWorker.KEY_SRC, sidecarUri.toString())
             .putString(RecordingCopyWorker.KEY_DEST_FOLDER, driveFolder.toString())
@@ -119,13 +159,9 @@ object StorageRouter {
             .putString(RecordingCopyWorker.KEY_MIME, mimeType)
             .putBoolean(RecordingCopyWorker.KEY_DELETE_LOCAL, target == StorageTarget.DRIVE)
             .putBoolean(RecordingCopyWorker.KEY_IS_SIDECAR, true)
+            .putBoolean(RecordingCopyWorker.KEY_FROM_CATCH_UP, fromCatchUp)
             .build()
-        val request = OneTimeWorkRequestBuilder<RecordingCopyWorker>()
-            .setInputData(data)
-            .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.NOT_ROAMING).build())
-            .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
-            .build()
-        WorkManager.getInstance(context).enqueue(request)
+        enqueueCopy(context, sidecarName, data)
         AppLogger.i(TAG, "Enqueued sidecar copy-to-Drive for '$sidecarName' (target=$target)")
     }
 }

@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">Estos archivos se subirán a Drive y luego se borrarán de este teléfono. ¿Continuar?</string>
     <string name="settings_other_audio_confirm_ok">Subir y quitar</string>
     <string name="settings_other_audio_needs_confirm">Confirma para quitarlos de este teléfono</string>
+    <string name="drive_marked_deleted_title">Llamadas borradas de Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d llamada se borró de Drive, así que CallVault no la volverá a subir. Sigue en este teléfono. Ajustes → Drive → Volver a subir.</item>
+        <item quantity="other">%d llamadas se borraron de Drive, así que CallVault no las volverá a subir. Siguen en este teléfono. Ajustes → Drive → Volver a subir.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d llamada borrada de Drive no se vuelve a subir.</item>
+        <item quantity="other">%d llamadas borradas de Drive no se vuelven a subir.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Volver a subir</string>
 </resources>

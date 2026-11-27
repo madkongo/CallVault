@@ -51,6 +51,8 @@ object SyncScheduler {
      * (re)schedules a DAILY or WEEKLY [SyncSweepWorker] anchored to the configured HH:mm (and day).
      */
     fun apply(context: Context) {
+        // The Immediate-mode catch-up follows the same target and schedule (G16 §4.4).
+        runCatching { DriveCatchUpWorker.apply(context) }.onFailure { AppLogger.w(TAG, "Catch-up schedule failed: ${it.javaClass.simpleName}") }
         val prefs = AppPreferences(context)
         val target = prefs.getStorageTarget()
         val mode = prefs.getSyncScheduleMode()

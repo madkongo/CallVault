@@ -18,4 +18,18 @@
     <string name="settings_other_audio_confirm_text">Эти файлы будут загружены на Диск, а затем удалены с этого телефона. Продолжить?</string>
     <string name="settings_other_audio_confirm_ok">Загрузить и удалить</string>
     <string name="settings_other_audio_needs_confirm">Подтвердите, чтобы удалить их с этого телефона</string>
+    <string name="drive_marked_deleted_title">Звонки, удалённые с Диска</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d звонок удалён с Диска, поэтому CallVault не будет загружать его снова. Он всё ещё на этом телефоне. Настройки → Диск → Загрузить снова.</item>
+        <item quantity="few">%d звонка удалены с Диска, поэтому CallVault не будет загружать их снова. Они всё ещё на этом телефоне. Настройки → Диск → Загрузить снова.</item>
+        <item quantity="many">%d звонков удалены с Диска, поэтому CallVault не будет загружать их снова. Они всё ещё на этом телефоне. Настройки → Диск → Загрузить снова.</item>
+        <item quantity="other">%d звонка удалены с Диска, поэтому CallVault не будет загружать их снова. Они всё ещё на этом телефоне. Настройки → Диск → Загрузить снова.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d звонок, удалённый с Диска, не загружается снова.</item>
+        <item quantity="few">%d звонка, удалённые с Диска, не загружаются снова.</item>
+        <item quantity="many">%d звонков, удалённых с Диска, не загружаются снова.</item>
+        <item quantity="other">%d звонка, удалённые с Диска, не загружаются снова.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Загрузить снова</string>
 </resources>

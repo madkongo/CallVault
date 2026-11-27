@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">এই ফাইলগুলো Drive-এ আপলোড করা হবে, তারপর এই ফোন থেকে মুছে ফেলা হবে। চালিয়ে যাবেন?</string>
     <string name="settings_other_audio_confirm_ok">আপলোড করে সরান</string>
     <string name="settings_other_audio_needs_confirm">এই ফোন থেকে সরাতে নিশ্চিত করুন</string>
+    <string name="drive_marked_deleted_title">Drive থেকে মুছে ফেলা কল</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d টি কল Drive থেকে মুছে ফেলা হয়েছে, তাই CallVault এটি আর আপলোড করবে না। এটি এখনও এই ফোনে আছে। সেটিংস → Drive → আবার আপলোড করুন।</item>
+        <item quantity="other">%d টি কল Drive থেকে মুছে ফেলা হয়েছে, তাই CallVault সেগুলো আর আপলোড করবে না। সেগুলো এখনও এই ফোনে আছে। সেটিংস → Drive → আবার আপলোড করুন।</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">Drive থেকে মুছে ফেলা %d টি কল আর আপলোড হয় না।</item>
+        <item quantity="other">Drive থেকে মুছে ফেলা %d টি কল আর আপলোড হয় না।</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">আবার আপলোড করুন</string>
 </resources>

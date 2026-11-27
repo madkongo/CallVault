@@ -18,4 +18,18 @@
     <string name="settings_other_audio_confirm_text">Te pliki zostaną przesłane na Dysk, a następnie usunięte z tego telefonu. Kontynuować?</string>
     <string name="settings_other_audio_confirm_ok">Prześlij i usuń</string>
     <string name="settings_other_audio_needs_confirm">Potwierdź, aby usunąć je z tego telefonu</string>
+    <string name="drive_marked_deleted_title">Rozmowy usunięte z Dysku</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d rozmowa została usunięta z Dysku, więc CallVault nie prześle jej ponownie. Nadal jest w tym telefonie. Ustawienia → Dysk → Prześlij ponownie.</item>
+        <item quantity="few">%d rozmowy zostały usunięte z Dysku, więc CallVault nie prześle ich ponownie. Nadal są w tym telefonie. Ustawienia → Dysk → Prześlij ponownie.</item>
+        <item quantity="many">%d rozmów zostało usuniętych z Dysku, więc CallVault nie prześle ich ponownie. Nadal są w tym telefonie. Ustawienia → Dysk → Prześlij ponownie.</item>
+        <item quantity="other">%d rozmowy usunięto z Dysku, więc CallVault nie prześle ich ponownie. Nadal są w tym telefonie. Ustawienia → Dysk → Prześlij ponownie.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d rozmowa usunięta z Dysku nie jest przesyłana ponownie.</item>
+        <item quantity="few">%d rozmowy usunięte z Dysku nie są przesyłane ponownie.</item>
+        <item quantity="many">%d rozmów usuniętych z Dysku nie jest przesyłanych ponownie.</item>
+        <item quantity="other">%d rozmowy usunięte z Dysku nie są przesyłane ponownie.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Prześlij ponownie</string>
 </resources>

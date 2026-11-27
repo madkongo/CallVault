@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.screens
 
+import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -86,4 +87,24 @@ internal fun OtherAudioRow(preferences: AppPreferences, updateTrigger: Int, acti
             },
         )
     }
+}
+
+/**
+ * "N calls deleted from Drive are not uploaded again. [Upload again]" (G16 §4.4, r3 N1): shown while any row is marked; the tap is
+ * pinned to the snapshot this row shows ([DriveUploadAgain.Snapshot]). The count is read off the main thread.
+ */
+@Composable
+internal fun UploadAgainRow(updateTrigger: Int, actions: SettingsActions) {
+    val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
+    val snapshot by androidx.compose.runtime.produceState<com.baba.callvault.system.storage.DriveUploadAgain.Snapshot?>(null, updateTrigger) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.baba.callvault.system.storage.DriveUploadAgain.snapshot(context) }
+    }
+    val shown = snapshot?.takeIf { it.count > 0 } ?: return
+    NavigationRow(
+        icon = androidx.compose.material.icons.Icons.Filled.Cloud,
+        label = stringResource(R.string.settings_drive_upload_again_action),
+        value = pluralStringResource(R.plurals.settings_drive_upload_again_desc, shown.count, shown.count),
+        onClick = { actions.uploadAgain(shown) },
+        showChevron = false,
+    )
 }

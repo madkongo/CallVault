@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">Estes arquivos serão enviados ao Drive e depois apagados deste celular. Continuar?</string>
     <string name="settings_other_audio_confirm_ok">Enviar e remover</string>
     <string name="settings_other_audio_needs_confirm">Confirme para removê-los deste celular</string>
+    <string name="drive_marked_deleted_title">Chamadas apagadas do Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d chamada foi apagada do Drive, então o CallVault não vai enviá-la de novo. Ela ainda está neste celular. Configurações → Drive → Enviar de novo.</item>
+        <item quantity="other">%d chamadas foram apagadas do Drive, então o CallVault não vai enviá-las de novo. Elas ainda estão neste celular. Configurações → Drive → Enviar de novo.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d chamada apagada do Drive não é enviada de novo.</item>
+        <item quantity="other">%d chamadas apagadas do Drive não são enviadas de novo.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Enviar de novo</string>
 </resources>

@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">این فایل‌ها در Drive بارگذاری و سپس از این گوشی حذف می‌شوند. ادامه می‌دهید؟</string>
     <string name="settings_other_audio_confirm_ok">بارگذاری و حذف</string>
     <string name="settings_other_audio_needs_confirm">برای حذف آن‌ها از این گوشی تأیید کنید</string>
+    <string name="drive_marked_deleted_title">تماس‌های حذف‌شده از Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d تماس از Drive حذف شد، بنابراین CallVault آن را دوباره بارگذاری نمی‌کند. هنوز روی این گوشی است. تنظیمات ← Drive ← بارگذاری دوباره.</item>
+        <item quantity="other">%d تماس از Drive حذف شدند، بنابراین CallVault آن‌ها را دوباره بارگذاری نمی‌کند. هنوز روی این گوشی هستند. تنظیمات ← Drive ← بارگذاری دوباره.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d تماس حذف‌شده از Drive دوباره بارگذاری نمی‌شود.</item>
+        <item quantity="other">%d تماس حذف‌شده از Drive دوباره بارگذاری نمی‌شوند.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">بارگذاری دوباره</string>
 </resources>

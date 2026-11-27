@@ -18,4 +18,18 @@
     <string name="settings_other_audio_confirm_text">Ці файли буде завантажено на Диск, а потім видалено з цього телефона. Продовжити?</string>
     <string name="settings_other_audio_confirm_ok">Завантажити й видалити</string>
     <string name="settings_other_audio_needs_confirm">Підтвердьте, щоб видалити їх із цього телефона</string>
+    <string name="drive_marked_deleted_title">Дзвінки, видалені з Диска</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d дзвінок видалено з Диска, тому CallVault не завантажуватиме його знову. Він досі на цьому телефоні. Налаштування → Диск → Завантажити знову.</item>
+        <item quantity="few">%d дзвінки видалено з Диска, тому CallVault не завантажуватиме їх знову. Вони досі на цьому телефоні. Налаштування → Диск → Завантажити знову.</item>
+        <item quantity="many">%d дзвінків видалено з Диска, тому CallVault не завантажуватиме їх знову. Вони досі на цьому телефоні. Налаштування → Диск → Завантажити знову.</item>
+        <item quantity="other">%d дзвінка видалено з Диска, тому CallVault не завантажуватиме їх знову. Вони досі на цьому телефоні. Налаштування → Диск → Завантажити знову.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d дзвінок, видалений з Диска, не завантажується знову.</item>
+        <item quantity="few">%d дзвінки, видалені з Диска, не завантажуються знову.</item>
+        <item quantity="many">%d дзвінків, видалених з Диска, не завантажуються знову.</item>
+        <item quantity="other">%d дзвінка, видалені з Диска, не завантажуються знову.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Завантажити знову</string>
 </resources>

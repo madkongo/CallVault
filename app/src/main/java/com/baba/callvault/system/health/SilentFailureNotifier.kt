@@ -95,12 +95,15 @@ object SilentFailureNotifier {
     /** G07-A (N2-018): the keep-alive is down and Android will not start it by itself; see KeepAliveDownNotice. */
     internal const val ID_KEEPALIVE_DOWN = 4741
 
+    /** G16-C (AIDL-SLOTS.md): "N calls were deleted from Drive" (one per marking pass, §4.4). */
+    internal const val ID_DRIVE_MARKED_DELETED = 4746
+
     /** Every id this object posts, for the uniqueness guard test (review C36). */
     internal val ALL_IDS = listOf(
         ID_RECORDER_UNAVAILABLE, ID_SYNC_STALLED, ID_SHIZUKU_STOPPED, ID_PAIRING_LOST, ID_CUT_OFF_SAVED,
         ID_TURNED_OFF_FOR_ANDROID, ID_STOPPED_BY_USER, ID_RETENTION_WAITING_FOR_DRIVE, ID_DRIVE_BACKUP_BROKEN,
         ID_RECORDING_AT_RISK, ID_CALL_SAVED_AFTER_RESTART, ID_WD_TURNED_OFF_ASK, ID_MIC_HELD_BY_OTHER,
-        ID_WD_WRITE_BLOCKED_INFO, ID_WD_NEEDS_USER, ID_AUTO_BLOCKER, ID_KEEPALIVE_DOWN,
+        ID_WD_WRITE_BLOCKED_INFO, ID_WD_NEEDS_USER, ID_AUTO_BLOCKER, ID_KEEPALIVE_DOWN, ID_DRIVE_MARKED_DELETED,
     )
 
     /**
@@ -393,6 +396,21 @@ object SilentFailureNotifier {
 
     /** Drive was reached again. */
     fun clearDriveBackupBroken(context: Context) = clear(context, ID_DRIVE_BACKUP_BROKEN)
+
+    /**
+     * G16 §4.4: a presence pass marked [count] calls deleted in Drive (two listed GONEs a day apart), so they are not uploaded again;
+     * they are still on this phone. An information notice; the caller posts it once per marking pass. Returns whether it was shown.
+     */
+    fun warnDriveCallsMarkedDeleted(context: Context, count: Int): Boolean {
+        val localized = LocalizedContext.of(context)
+        return post(
+            context,
+            id = ID_DRIVE_MARKED_DELETED,
+            title = localized.getString(R.string.drive_marked_deleted_title),
+            text = localized.resources.getQuantityString(R.plurals.drive_marked_deleted_notice, count, count),
+            info = true,
+        )
+    }
 
     /** The pairing works again. */
     fun clearPairingLost(context: Context) = clear(context, ID_PAIRING_LOST)

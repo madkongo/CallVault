@@ -83,6 +83,8 @@ object RecordingCatalog {
                     },
                 )
                 dao.upsert(merged)
+                // A new recording under the name (another device document): the old Drive-gone marks were about another call (§4.4).
+                if (existing != null && existing.localUri != localUri.toString()) dao.clearDriveGoneMarks(displayName)
                 outcome == RecordingOrigin.MergeOutcome.CONFLICT
             }
             if (conflict) UsbDebuggingEvents.record(context, "catalog: origin conflict ${CallEndLog.safeName(displayName)}")
@@ -241,7 +243,7 @@ object RecordingCatalog {
                     AppLogger.w(TAG, "A Drive upload under the new name is not proven yet; the old-name copy is kept and tracked")
                     return@runCatching
                 }
-                dao.upsert(existing.copy(driveUri = driveUri.toString(), driveSizeBytes = size, driveNameStale = false))
+                dao.upsert(existing.copy(driveUri = driveUri.toString(), driveSizeBytes = size, driveNameStale = false, driveGoneAt = null, driveGoneFirstAt = null))
                 existing.driveUri?.let { old ->
                     val gone = com.baba.callvault.system.storage.SafHelper.deleteDocument(
                         androidx.documentfile.provider.DocumentFile.fromSingleUri(context, Uri.parse(old)), "the old-name Drive copy",
@@ -263,6 +265,8 @@ object RecordingCatalog {
                 )
             } else {
                 dao.setDrive(displayName, driveUri.toString(), size)
+                // A Drive copy exists again (re-uploaded, or listed): the Drive-gone marks are evidence about a copy that is back.
+                if (dao.clearDriveGoneMarks(displayName) > 0) AppLogger.i(TAG, "A Drive copy is back; its Drive-gone marks are cleared")
                 if (deleteLocalAfter) dao.clearLocal(displayName)
             }
         }.onFailure { AppLogger.w(TAG, "markDrive('$displayName') failed: ${it.message}") }

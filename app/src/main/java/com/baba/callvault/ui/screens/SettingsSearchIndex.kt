@@ -52,6 +52,7 @@ internal object SettingsSearchIndex {
         "DriveFolderRow" to Entry(listOf(R.string.settings_drive_folder_desc, R.string.settings_drive_folder_label), listOf("google drive", "cloud", "backup")),
         "UploadScheduleSubSection" to Entry(listOf(R.string.wizard_schedule_day_label, R.string.wizard_schedule_hour_label, R.string.wizard_schedule_minute_label, R.string.wizard_schedule_mode_label), listOf("google drive", "sync", "daily", "weekly", "upload")),
         "OtherAudioRow" to Entry(listOf(R.string.settings_other_audio_label, R.string.settings_other_audio_confirm_text, R.string.settings_other_audio_needs_confirm), listOf("google drive", "backup", "other apps", "foreign", "imported audio")),
+        "UploadAgainRow" to Entry(listOf(R.string.settings_drive_upload_again_action), listOf("google drive", "deleted", "upload", "backup")),
         "HideRecordingsRow" to Entry(listOf(R.string.settings_hide_recordings_desc, R.string.settings_hide_recordings_hint, R.string.settings_hide_recordings_label), listOf()),
         "MetadataFileRow" to Entry(listOf(R.string.settings_details_file_user_block, R.string.settings_metadata_file_desc, R.string.settings_metadata_file_hint, R.string.settings_metadata_file_label), listOf()),
         "TranscriptSidecarRow" to Entry(listOf(R.string.settings_transcript_sidecar_desc, R.string.settings_transcript_sidecar_hint, R.string.settings_transcript_sidecar_label), listOf()),

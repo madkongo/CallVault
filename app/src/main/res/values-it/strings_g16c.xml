@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">Questi file verranno caricati su Drive e poi eliminati da questo telefono. Continuare?</string>
     <string name="settings_other_audio_confirm_ok">Carica e rimuovi</string>
     <string name="settings_other_audio_needs_confirm">Conferma per rimuoverli da questo telefono</string>
+    <string name="drive_marked_deleted_title">Chiamate eliminate da Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d chiamata è stata eliminata da Drive, quindi CallVault non la caricherà di nuovo. È ancora su questo telefono. Impostazioni → Drive → Carica di nuovo.</item>
+        <item quantity="other">%d chiamate sono state eliminate da Drive, quindi CallVault non le caricherà di nuovo. Sono ancora su questo telefono. Impostazioni → Drive → Carica di nuovo.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d chiamata eliminata da Drive non viene caricata di nuovo.</item>
+        <item quantity="other">%d chiamate eliminate da Drive non vengono caricate di nuovo.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Carica di nuovo</string>
 </resources>

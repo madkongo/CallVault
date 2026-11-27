@@ -33,7 +33,11 @@ class FileOwnership private constructor(
     private val mergedNames: Set<String>,
     private val template: String,
     private val ledger: Set<String>,
+    private val markedDeleted: Set<String> = emptySet(),
 ) {
+    /** The user deleted this call's Drive copy (`driveGoneAt`, G16 §4.4): it is not uploaded again, in any mode. */
+    fun isMarkedDeletedInDrive(name: String): Boolean = name in markedDeleted
+
     fun classOf(name: String): Ownership {
         val origin = origins[name]
         if (origin == RecordingOrigin.UNKNOWN) return Ownership.UNKNOWN
@@ -61,6 +65,7 @@ class FileOwnership private constructor(
                 mergedNames = merged,
                 template = AppPreferences(context).getFileNameTemplate(),
                 ledger = OwnPublishLedger.hashedNames(context).orEmpty(),
+                markedDeleted = rows.filter { it.driveGoneAt != null }.mapTo(HashSet()) { it.displayName },
             )
         }
 

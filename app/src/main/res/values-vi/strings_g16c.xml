@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">Các tệp này sẽ được tải lên Drive rồi xóa khỏi điện thoại này. Tiếp tục?</string>
     <string name="settings_other_audio_confirm_ok">Tải lên và xóa</string>
     <string name="settings_other_audio_needs_confirm">Xác nhận để xóa chúng khỏi điện thoại này</string>
+    <string name="drive_marked_deleted_title">Cuộc gọi đã xóa khỏi Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d cuộc gọi đã bị xóa khỏi Drive nên CallVault sẽ không tải lên lại. Cuộc gọi vẫn còn trên điện thoại này. Cài đặt → Drive → Tải lên lại.</item>
+        <item quantity="other">%d cuộc gọi đã bị xóa khỏi Drive nên CallVault sẽ không tải lên lại. Các cuộc gọi vẫn còn trên điện thoại này. Cài đặt → Drive → Tải lên lại.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d cuộc gọi đã xóa khỏi Drive sẽ không được tải lên lại.</item>
+        <item quantity="other">%d cuộc gọi đã xóa khỏi Drive sẽ không được tải lên lại.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Tải lên lại</string>
 </resources>

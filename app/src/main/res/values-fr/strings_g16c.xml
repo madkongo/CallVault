@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">Ces fichiers seront envoyés sur Drive, puis supprimés de ce téléphone. Continuer ?</string>
     <string name="settings_other_audio_confirm_ok">Envoyer et retirer</string>
     <string name="settings_other_audio_needs_confirm">Confirmez pour les retirer de ce téléphone</string>
+    <string name="drive_marked_deleted_title">Appels supprimés de Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d appel a été supprimé de Drive, CallVault ne l’enverra donc plus. Il est toujours sur ce téléphone. Paramètres → Drive → Envoyer à nouveau.</item>
+        <item quantity="other">%d appels ont été supprimés de Drive, CallVault ne les enverra donc plus. Ils sont toujours sur ce téléphone. Paramètres → Drive → Envoyer à nouveau.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d appel supprimé de Drive n’est plus envoyé.</item>
+        <item quantity="other">%d appels supprimés de Drive ne sont plus envoyés.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Envoyer à nouveau</string>
 </resources>

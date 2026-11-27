@@ -13,4 +13,14 @@
     <string name="settings_other_audio_confirm_text">These files will be uploaded to Drive and then deleted from this phone. Continue?</string>
     <string name="settings_other_audio_confirm_ok">Upload and remove</string>
     <string name="settings_other_audio_needs_confirm">Confirm to remove them from this phone</string>
+    <string name="drive_marked_deleted_title">Calls deleted from Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d call was deleted from Drive, so CallVault will not upload it again. It is still on this phone. Settings → Drive → Upload again.</item>
+        <item quantity="other">%d calls were deleted from Drive, so CallVault will not upload them again. They are still on this phone. Settings → Drive → Upload again.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d call deleted from Drive is not uploaded again.</item>
+        <item quantity="other">%d calls deleted from Drive are not uploaded again.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Upload again</string>
 </resources>

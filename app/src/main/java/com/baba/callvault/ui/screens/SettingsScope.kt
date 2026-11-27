@@ -137,7 +137,7 @@ object SettingsGroups {
         )
         SettingsGroup.SOUND_AND_NAMES -> listOf("AudioSection", "FileNameTemplateRow", "SimLabelRow")
         SettingsGroup.SAVE_AND_SYNC -> listOf(
-            "StorageTargetRow", "RecordingFolderRow", "DriveFolderRow", "UploadScheduleSubSection", "OtherAudioRow",
+            "StorageTargetRow", "RecordingFolderRow", "DriveFolderRow", "UploadScheduleSubSection", "OtherAudioRow", "UploadAgainRow",
             "HideRecordingsRow", "MetadataFileRow", "TranscriptSidecarRow",
         )
         SettingsGroup.CLEANING_UP -> listOf("RetentionPolicyRows", "MergeSubSection")
@@ -199,7 +199,7 @@ object SettingsGroups {
 
 /** The rows of "Save and sync", in screen order. */
 enum class SaveAndSyncRow {
-    STORAGE_TARGET, RECORDING_FOLDER, DRIVE_FOLDER, UPLOAD_SCHEDULE, OTHER_AUDIO, HIDE_RECORDINGS, METADATA_FILE, TRANSCRIPT_SIDECAR,
+    STORAGE_TARGET, RECORDING_FOLDER, DRIVE_FOLDER, UPLOAD_SCHEDULE, OTHER_AUDIO, UPLOAD_AGAIN, HIDE_RECORDINGS, METADATA_FILE, TRANSCRIPT_SIDECAR,
 }
 
 /**
@@ -213,7 +213,7 @@ object SaveAndSyncRows {
 
     fun visibleRows(target: StorageTarget): List<SaveAndSyncRow> = SaveAndSyncRow.entries.filter { row ->
         when (row) {
-            SaveAndSyncRow.DRIVE_FOLDER, SaveAndSyncRow.UPLOAD_SCHEDULE, SaveAndSyncRow.OTHER_AUDIO -> uploads(target)
+            SaveAndSyncRow.DRIVE_FOLDER, SaveAndSyncRow.UPLOAD_SCHEDULE, SaveAndSyncRow.OTHER_AUDIO, SaveAndSyncRow.UPLOAD_AGAIN -> uploads(target)
             else -> true
         }
     }

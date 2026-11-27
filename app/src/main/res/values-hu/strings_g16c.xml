@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">Ezek a fájlok feltöltődnek a Drive-ra, majd törlődnek erről a telefonról. Folytatja?</string>
     <string name="settings_other_audio_confirm_ok">Feltöltés és eltávolítás</string>
     <string name="settings_other_audio_needs_confirm">Erősítse meg, hogy eltávolítsuk őket erről a telefonról</string>
+    <string name="drive_marked_deleted_title">A Drive-ról törölt hívások</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d hívást törölték a Drive-ról, ezért a CallVault nem tölti fel újra. Még megvan ezen a telefonon. Beállítások → Drive → Feltöltés újra.</item>
+        <item quantity="other">%d hívást töröltek a Drive-ról, ezért a CallVault nem tölti fel őket újra. Még megvannak ezen a telefonon. Beállítások → Drive → Feltöltés újra.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d, a Drive-ról törölt hívás nem töltődik fel újra.</item>
+        <item quantity="other">%d, a Drive-ról törölt hívás nem töltődik fel újra.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Feltöltés újra</string>
 </resources>

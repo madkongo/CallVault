@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">Αυτά τα αρχεία θα μεταφορτωθούν στο Drive και μετά θα διαγραφούν από αυτό το τηλέφωνο. Συνέχεια;</string>
     <string name="settings_other_audio_confirm_ok">Μεταφόρτωση και αφαίρεση</string>
     <string name="settings_other_audio_needs_confirm">Επιβεβαιώστε για να αφαιρεθούν από αυτό το τηλέφωνο</string>
+    <string name="drive_marked_deleted_title">Κλήσεις που διαγράφηκαν από το Drive</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">%d κλήση διαγράφηκε από το Drive, οπότε το CallVault δεν θα τη μεταφορτώσει ξανά. Είναι ακόμα σε αυτό το τηλέφωνο. Ρυθμίσεις → Drive → Νέα μεταφόρτωση.</item>
+        <item quantity="other">%d κλήσεις διαγράφηκαν από το Drive, οπότε το CallVault δεν θα τις μεταφορτώσει ξανά. Είναι ακόμα σε αυτό το τηλέφωνο. Ρυθμίσεις → Drive → Νέα μεταφόρτωση.</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d κλήση που διαγράφηκε από το Drive δεν μεταφορτώνεται ξανά.</item>
+        <item quantity="other">%d κλήσεις που διαγράφηκαν από το Drive δεν μεταφορτώνονται ξανά.</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">Νέα μεταφόρτωση</string>
 </resources>

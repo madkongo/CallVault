@@ -169,6 +169,7 @@ private fun SaveAndSyncBody(
                 SearchFiltered("UploadScheduleSubSection") { UploadScheduleSubSection(preferences, updateTrigger, actions) }
             }
             SaveAndSyncRow.OTHER_AUDIO -> SearchFiltered("OtherAudioRow") { OtherAudioRow(preferences, updateTrigger, actions) }
+            SaveAndSyncRow.UPLOAD_AGAIN -> SearchFiltered("UploadAgainRow") { UploadAgainRow(updateTrigger, actions) }
             SaveAndSyncRow.HIDE_RECORDINGS -> {
                 SettingsDivider()
                 SearchFiltered("HideRecordingsRow") { HideRecordingsRow(preferences, updateTrigger, actions) }

@@ -122,6 +122,7 @@ internal class DrivePresencePass(
         val report = pass(isStopped)
         if (report.completed) DrivePresenceStamps.recordChecked(context, now())
         UsbDebuggingEvents.record(context, report.line())
+        if (report.marked > 0) announceMarked(report.marked)
         dailySummary()
         report
     }
@@ -249,6 +250,17 @@ internal class DrivePresencePass(
         }
         if (at - first < GONE_CONFIRM_AFTER_MS) return false
         return dao.dropDriveAsGone(row.displayName, uri, at) > 0
+    }
+
+    /**
+     * This pass marked [marked] calls deleted in Drive (G16 §4.4, carry (a)): the always-on line and ONE notice for the pass (the decision
+     * key is the pass itself, never a time). True to its words because the sweep and the catch-up skip marked rows; "still on this
+     * phone" holds because a mark needs a device copy ([RecordingDao.dropDriveAsGone]) and a marked row is never moved.
+     */
+    private fun announceMarked(marked: Int) {
+        UsbDebuggingEvents.record(context, "drive: $marked call(s) marked deleted in Drive after two checks a day apart; not re-uploaded")
+        val shown = runCatching { com.baba.callvault.system.health.SilentFailureNotifier.warnDriveCallsMarkedDeleted(context, marked) }.getOrDefault(false)
+        if (!shown) UsbDebuggingEvents.record(context, "drive: the marked-deleted notice could not be shown (no notification permission, or refused)")
     }
 
     private suspend fun countUnknown(name: String) {

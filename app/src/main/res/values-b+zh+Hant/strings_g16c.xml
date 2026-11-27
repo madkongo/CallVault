@@ -14,4 +14,14 @@
     <string name="settings_other_audio_confirm_text">這些檔案會上傳到 Drive，然後從這支手機刪除。要繼續嗎？</string>
     <string name="settings_other_audio_confirm_ok">上傳並移除</string>
     <string name="settings_other_audio_needs_confirm">請確認以從這支手機移除</string>
+    <string name="drive_marked_deleted_title">已從 Drive 刪除的通話</string>
+    <plurals name="drive_marked_deleted_notice">
+        <item quantity="one">有 %d 通通話已從 Drive 刪除，因此 CallVault 不會再上傳。它們仍在這支手機上。設定 → Drive → 重新上傳。</item>
+        <item quantity="other">有 %d 通通話已從 Drive 刪除，因此 CallVault 不會再上傳。它們仍在這支手機上。設定 → Drive → 重新上傳。</item>
+    </plurals>
+    <plurals name="settings_drive_upload_again_desc">
+        <item quantity="one">%d 通已從 Drive 刪除的通話不會再上傳。</item>
+        <item quantity="other">%d 通已從 Drive 刪除的通話不會再上傳。</item>
+    </plurals>
+    <string name="settings_drive_upload_again_action">重新上傳</string>
 </resources>

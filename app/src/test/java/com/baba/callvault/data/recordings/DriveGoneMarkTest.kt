@@ -21,12 +21,14 @@ import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.storage.DriveCopyHandler
 import com.baba.callvault.system.storage.DriveCopyProtocol.Presence
 import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,6 +49,10 @@ class DriveGoneMarkTest {
     @get:Rule
     val isolatedDb = IsolatedDbRule()
 
+    // Upload again (G16-C) may queue the catch-up.
+    @get:Rule
+    val workManager = IsolatedWorkManagerRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val dao get() = RecordingDatabase.get(context).recordingDao()
     private val copier = FakePresenceCopier()
@@ -60,6 +66,7 @@ class DriveGoneMarkTest {
 
     @Before
     fun setUp(): Unit = runBlocking {
+        workManager.start()
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         DrivePresenceStamps.clearForTest(context)
         AppPreferences(context).setDriveFolderUri("content://drive.test/tree/root".toUri())
@@ -72,6 +79,56 @@ class DriveGoneMarkTest {
     fun tearDown(): Unit = runBlocking {
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         AppPreferences(context).setDriveFolderUri(null)
+    }
+
+    private fun markedNotices(): Int {
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        return org.robolectric.Shadows.shadowOf(nm).allNotifications.size
+    }
+
+    private suspend fun markByTwoPasses() {
+        copier.listing = listOf(listedOther)
+        pass().run()
+        clock += 24 * hour
+        assertEquals(1, pass().run().marked)
+    }
+
+    @Test
+    fun `G16-C - the marking pass posts one notice and the always-on line, a pass that marks nothing posts none`() = runBlocking {
+        org.robolectric.Shadows.shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        copier.listing = listOf(listedOther)
+        pass().run()
+        assertEquals("the first listed GONE marks nothing and says nothing", 0, markedNotices())
+        clock += 24 * hour
+        pass().run()
+        assertEquals(1, markedNotices())
+        val log = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
+        assertTrue(log, log.contains("drive: 1 call(s) marked deleted in Drive after two checks a day apart; not re-uploaded"))
+    }
+
+    @Test
+    fun `G16-C - Upload again clears only the snapshot's rows`() = runBlocking {
+        markByTwoPasses()
+        val snapshot = com.baba.callvault.system.storage.DriveUploadAgain.snapshot(context, now = clock)!!
+        assertEquals(1, snapshot.count)
+        // A call marked after the row was drawn is not swept along (checklist 9).
+        val later = "20260103_101010.000+0200_in_0503333333.ogg"
+        dao.upsert(RecordingEntry(later, localUri = "content://dev/$later", lastModified = 5L, driveGoneAt = clock + 1, origin = RecordingOrigin.RECORDED))
+        assertEquals(1, com.baba.callvault.system.storage.DriveUploadAgain.run(context, snapshot))
+        val row = dao.findByName(call)!!
+        assertNull(row.driveGoneAt)
+        assertNull(row.driveGoneFirstAt)
+        assertEquals(clock + 1, dao.findByName(later)!!.driveGoneAt)
+    }
+
+    @Test
+    fun `G16-C carry (b) - a re-uploaded copy clears both marks`() = runBlocking {
+        markByTwoPasses()
+        RecordingCatalog.markDrive(context, call, "content://drive.test/tree/root/document/new-$call".toUri(), 9L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+        val row = dao.findByName(call)!!
+        assertNull(row.driveGoneAt)
+        assertNull("retention no longer waits for the next listed pass (rv-g16b L1(a))", row.driveGoneFirstAt)
+        assertEquals(true, com.baba.callvault.system.storage.RetentionPolicy.deviceCopyMayGo(com.baba.callvault.data.StorageTarget.BOTH, row))
     }
 
     @Test

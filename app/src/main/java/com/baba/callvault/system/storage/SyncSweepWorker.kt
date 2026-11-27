@@ -263,6 +263,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         val otherAudioOn = prefs.isBackupOtherAudioEnabled()
         val otherAudioMayLeave = otherAudioOn && prefs.isBackupOtherAudioDriveConfirmed()
         var foreign = 0
+        var goneByUser = 0
         for (file in sourceDir.listFiles()) {
             val name = file.name ?: continue
             if (!file.isFile) continue
@@ -319,6 +320,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 if (loggedSkips.add(name)) journal("not copied to Drive: ${CallEndLog.safeName(name)} $why")
                 continue
             }
+            // A call whose Drive copy the user deleted is not uploaded again (G16 §4.4, M5a): the same rule as the catch-up's.
+            if (ownership.isMarkedDeletedInDrive(name)) { goneByUser++; continue }
             // T5 step 4: a file CallVault did not write goes to Drive only with the user's switch, and is counted either way.
             val owner = ownership.classOf(name)
             if (owner == Ownership.FOREIGN) {
@@ -460,7 +463,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         // what is still unproven as really waiting for Drive (review C7/N3).
         if (!isStopped && done == total) RecordingCatalog.markDriveSizesReconfirmed(applicationContext)
         AppLogger.i(TAG, "Sweep complete (target=$target copied=$copied failures=$failures skipped=$skipped deleteLocal=$deleteLocal).")
-        journal("sweep complete: copied=$copied failures=$failures skipped=$skipped stubs=$stubs deleteLocal=$deleteLocal deleted=$deleted kept=$kept unverified=$unverified foreign=$foreign")
+        journal("sweep complete: copied=$copied failures=$failures skipped=$skipped stubs=$stubs deleteLocal=$deleteLocal deleted=$deleted kept=$kept unverified=$unverified foreign=$foreign gone_by_user=$goneByUser")
         if (!isStopped) DriveBackupNotice.onCopyRunEnd(applicationContext, driveProved || (failures > 0 && newestListedAt > newestFailedAt), tried = done, failures = failures)
         // A sweep that keeps failing backs off rather than hammering the provider: the next scheduled run
         // picks the stragglers up anyway, so there is nothing to gain from an unbounded retry chain.
