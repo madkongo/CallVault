@@ -436,6 +436,8 @@ class TranscriptionRunner(
                         // Verify (step 3.2): a delete that landed during the store, or a recording gone without a cascade,
                         // undoes this run's rows; an unreadable catalog keeps them with the durable mark.
                         verified = withContext(NonCancellable) { RunStore.verify(context, token, stored) }
+                        // Stored (DONE) or undone: either way the finished passes are spent (§4.4).
+                        PassCheckpoint.deleteFor(context, listOf(displayName))
                         if (verified == RunStore.Outcome.UNDONE) return false
                     }
                 }
@@ -483,7 +485,9 @@ class TranscriptionRunner(
                     withContext(NonCancellable) { localUriFor(displayName) } == null
                 // What it really cost on this phone, so the next estimate is measured rather than
                 // inherited from whatever hardware the published figure came from.
-                if (!isCloud) recordSpeed(modelId, audioMs, firstDecodeMs, firstSetupMs)
+                // Not from a resumed run (M8): it would divide the time of the passes that ran by the whole audio length.
+                if (!isCloud && token.resumedPasses > 0) CallEndLog.record(context, "speed not learned: resumed run")
+                else if (!isCloud) recordSpeed(modelId, audioMs, firstDecodeMs, firstSetupMs)
                 // Count, never content: a transcript is the substance of a private call.
                 AppLogger.i(TAG, "Transcribed '$displayName' (${segments.size} segment(s))")
                 // After the words, the DONE row and the audio decision are all settled, so the
@@ -516,6 +520,9 @@ class TranscriptionRunner(
                     if (!previousKept) {
                         mark(displayName, TranscriptState.FAILED, modelId, language, failure.message)
                     }
+                    // An on-device failure is final: its passes go. A cloud refusal keeps them (r2 M6): the key protects them
+                    // and the 7-day prune bounds them, so the user's retry tap does not re-upload or re-bill passes 0..k−1.
+                    if (!isCloud) PassCheckpoint.deleteFor(context, listOf(displayName))
                     // A failure was as silent as a success until now: the row gained a red icon on a
                     // page the user had been given no reason to open. Only a real failure reaches here
                     // — a stop, an abort and a refusal for length have all returned above.
@@ -547,6 +554,7 @@ class TranscriptionRunner(
                 is Interrupt.Delete -> {
                     // The recording (or its text) is gone: nothing of this run stays, and the backup is never restored.
                     dao.deleteFor(displayName)
+                    PassCheckpoint.deleteFor(context, listOf(displayName))
                     TranscribeAgainBackup.clear(context, displayName)
                     val what = if (stop.scope == Interrupt.Delete.Scope.TEXT) "text deleted" else "recording deleted"
                     CallEndLog.record(context, "transcription stopped: $what ($safe, kind=${token.kind})")
@@ -559,6 +567,8 @@ class TranscriptionRunner(
                         dao.findTranscript(displayName)?.state != TranscriptState.DONE
                     ) dao.deleteFor(displayName)
                     TranscribeAgainBackup.forgetSummaryChoice(context, displayName)
+                    // A Stop is the user's: the next run starts over (§2.5).
+                    PassCheckpoint.deleteFor(context, listOf(displayName))
                     AppLogger.i(TAG, "Transcription of '$displayName' was stopped; left for a later run")
                 }
                 is Interrupt.SystemStop, is Interrupt.Yield -> {
