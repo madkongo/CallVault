@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">একটি কল চলছে। কিছুই বদলানো হয়নি। কল শেষ হলে আবার বদলান।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">CallVault যাচাই করতে পারেনি কোনো কল রেকর্ড হচ্ছে কি না, এবং ফোন নিশ্চিত করেনি যে কোনো কল চলছে না। কিছুই বদলানো হয়নি।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">CallVault-এর রেকর্ডার তখনও চালু হচ্ছিল, তাই কিছুই বদলানো হয়নি।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">বিল্ট-ইন মোড এখনও সেট আপ করা হয়নি</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">এই ফোনে CallVault-এর নিজস্ব রেকর্ডার এখনও পেয়ার করা হয়নি। এখন বদলালে Shizuku-এর রেকর্ডার থেমে যাবে এবং সেটআপে পেয়ারিং শেষ না করা পর্যন্ত কল রেকর্ড হবে না।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">তবুও বদলান</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">Shizuku-তেই থাকুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">Wi-Fi ছাড়া রেকর্ড করার জন্য CallVault-এর ডিবাগিং পোর্ট ফোন রিস্টার্ট না হওয়া পর্যন্ত খোলা থাকে। এই নেটওয়ার্কে শুধু সেই কম্পিউটারই এতে যুক্ত হতে পারে যাকে আপনি USB ডিবাগিংয়ের অনুমতি দিয়েছেন।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">Shizuku CallVault-এর রেকর্ডার চালু করেনি (%1$s)। CallVault আবার নিজের রেকর্ডার ব্যবহার করছে, তাই কল রেকর্ড হচ্ছে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">CallVault-এর নিজস্ব রেকর্ডার চালু হয়নি (%1$s)। CallVault আবার Shizuku ব্যবহার করছে, তাই কল রেকর্ড হচ্ছে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">নতুন মোড চালু হয়নি (%1$s), এবং আগেরটি এখনও ফিরে আসেনি। এই মুহূর্তে কল রেকর্ড হচ্ছে না।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">নতুন রেকর্ডার অ্যাপ-কল সেটআপে সাড়া দেয়নি, তাই CallVault আগে যে মোড ব্যবহার করত সেখানে ফিরে গেছে। কল রেকর্ড হচ্ছে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">বিল্ট-ইন রাখুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">Shizuku রাখুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">আবার চেষ্টা করুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">তবুও Shizuku ব্যবহার করুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">তবুও বিল্ট-ইন ব্যবহার করুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">আপনি Shizuku মোড বেছে নিয়েছেন। এটি ঠিক না হওয়া পর্যন্ত কল রেকর্ড হবে না: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">আপনি বিল্ট-ইন মোড বেছে নিয়েছেন। এটি ঠিক না হওয়া পর্যন্ত কল রেকর্ড হবে না: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">নতুন মোডের রেকর্ডার দেরিতে চালু হয়েছে এবং একটি কল রেকর্ড করছে, তাই CallVault এটি রেখে দিয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">নতুন মোডের রেকর্ডার দেরিতে চালু হয়েছে এবং সাড়া দেয়নি, তাই CallVault এটি রেখে দিয়েছে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">বর্তমান রেকর্ডার সাড়া দেয়নি, তাই কিছু বদলানো হয়নি। CallVault এটি আবার চালু করছে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">বদলাতে যতটা সময় লাগার কথা তার চেয়ে বেশি লাগছে। হোম স্ক্রিনের স্ট্যাটাস দেখায় কোন রেকর্ডার চলছে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">এটি সময়মতো সাড়া দেয়নি</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">Shizuku চালু করার অনুরোধ গ্রহণ করেনি</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">Shizuku থেমে গেছে বা আর CallVault-কে অনুমতি দেয় না</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">এটি প্রস্তুত হওয়ার আগেই একটি কল শুরু হয়েছে</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">নতুন রেকর্ডার অ্যাপ-কল সেটআপে সাড়া দেয়নি</string>
+</resources>

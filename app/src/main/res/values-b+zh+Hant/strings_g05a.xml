@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">正在通話。未做任何變更。請在通話結束後再切換。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">CallVault 無法確認是否正在錄製通話，且手機未確認目前沒有通話。未做任何變更。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">CallVault 的錄音器仍在啟動，因此未做任何變更。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">內建模式尚未設定</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">此手機尚未配對 CallVault 自己的錄音器。如果現在切換，Shizuku 的錄音器會停止，在你於設定中完成配對之前通話不會被錄音。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">仍然切換</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">繼續使用 Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">CallVault 用於無 Wi-Fi 錄音的偵錯連接埠會保持開啟，直到手機重新啟動。在此網路中，只有你允許過 USB 偵錯的電腦可以連線。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">Shizuku 未啟動 CallVault 的錄音器（%1$s）。CallVault 已重新使用自己的錄音器，因此通話會被錄音。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">CallVault 自己的錄音器未啟動（%1$s）。CallVault 已重新使用 Shizuku，因此通話會被錄音。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">新模式未啟動（%1$s），之前的模式也尚未恢復。目前通話不會被錄音。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">新錄音器未回應應用程式通話設定，因此 CallVault 已返回之前使用的模式。通話會被錄音。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">保留內建</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">保留 Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">重試</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">仍然使用 Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">仍然使用內建</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">你選擇了 Shizuku 模式。在解決以下問題之前通話不會被錄音：%1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">你選擇了內建模式。在解決以下問題之前通話不會被錄音：%1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">新模式的錄音器啟動較晚且正在錄製通話，因此 CallVault 保留了它。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">新模式的錄音器啟動較晚且沒有回應，因此 CallVault 保留了它。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">目前的錄音器沒有回應，因此未進行切換。CallVault 正在重新啟動它。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">切換所用時間比預期長。主畫面上的狀態會顯示正在執行的錄音器。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">它沒有及時回應</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">Shizuku 未接受啟動要求</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">Shizuku 已停止或不再允許 CallVault</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">它就緒之前有通話開始了</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">新錄音器未回應應用程式通話設定</string>
+</resources>

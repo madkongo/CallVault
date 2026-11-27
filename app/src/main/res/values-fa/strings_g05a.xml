@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">تماسی در جریان است. چیزی تغییر نکرد. پس از پایان تماس دوباره تغییر دهید.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">CallVault نتوانست بررسی کند که آیا تماسی ضبط می‌شود، و تلفن تأیید نکرد که تماسی در جریان نیست. چیزی تغییر نکرد.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">ضبط‌کننده CallVault هنوز در حال راه‌اندازی بود، بنابراین چیزی تغییر نکرد.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">حالت داخلی هنوز راه‌اندازی نشده است</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">ضبط‌کننده خود CallVault هنوز روی این تلفن جفت نشده است. اگر اکنون تغییر دهید، ضبط‌کننده Shizuku متوقف می‌شود و تا زمانی که جفت‌سازی را در راه‌اندازی تمام نکنید تماس‌ها ضبط نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">در هر صورت تغییر بده</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">ماندن روی Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">درگاه اشکال‌زدایی CallVault برای ضبط بدون Wi-Fi تا راه‌اندازی مجدد تلفن باز می‌ماند. در این شبکه فقط رایانه‌ای که اجازه اشکال‌زدایی USB به آن داده‌اید می‌تواند به آن وصل شود.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">Shizuku ضبط‌کننده CallVault را راه‌اندازی نکرد (%1$s). CallVault دوباره از ضبط‌کننده خودش استفاده می‌کند، بنابراین تماس‌ها ضبط می‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">ضبط‌کننده خود CallVault راه‌اندازی نشد (%1$s). CallVault دوباره از Shizuku استفاده می‌کند، بنابراین تماس‌ها ضبط می‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">حالت جدید راه‌اندازی نشد (%1$s) و حالت قبلی هنوز برنگشته است. اکنون تماس‌ها ضبط نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">ضبط‌کننده جدید به تنظیم تماس‌های برنامه پاسخ نداد، بنابراین CallVault به حالتی که قبلاً استفاده می‌کرد برگشت. تماس‌ها ضبط می‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">نگه داشتن داخلی</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">نگه داشتن Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">تلاش دوباره</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">در هر صورت از Shizuku استفاده کن</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">در هر صورت از داخلی استفاده کن</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">شما حالت Shizuku را انتخاب کردید. تا رفع این مورد تماس‌ها ضبط نمی‌شوند: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">شما حالت داخلی را انتخاب کردید. تا رفع این مورد تماس‌ها ضبط نمی‌شوند: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">ضبط‌کننده حالت جدید دیر راه‌اندازی شد و در حال ضبط یک تماس است، بنابراین CallVault آن را نگه داشت.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">ضبط‌کننده حالت جدید دیر راه‌اندازی شد و پاسخ نداد، بنابراین CallVault آن را نگه داشت.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">ضبط‌کننده فعلی پاسخ نداد، بنابراین تغییری انجام نشد. CallVault آن را دوباره راه‌اندازی می‌کند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">تغییر حالت بیش از حد معمول طول می‌کشد. وضعیت در صفحه اصلی نشان می‌دهد کدام ضبط‌کننده در حال اجراست.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">به‌موقع پاسخ نداد</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">Shizuku درخواست راه‌اندازی را نپذیرفت</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">Shizuku متوقف شد یا دیگر به CallVault اجازه نمی‌دهد</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">تماسی پیش از آماده شدن آن شروع شد</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">ضبط‌کننده جدید به تنظیم تماس‌های برنامه پاسخ نداد</string>
+</resources>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">توجد مكالمة جارية. لم يتغير شيء. بدّل مرة أخرى بعد انتهاء المكالمة.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">تعذّر على CallVault التحقق مما إذا كانت مكالمة تُسجَّل، ولم يؤكد الهاتف عدم وجود مكالمة جارية. لم يتغير شيء.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">كان مسجّل CallVault لا يزال قيد التشغيل، لذا لم يتغير شيء.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">الوضع المدمج غير مُعدّ بعد</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">لم يُقرن مسجّل CallVault الخاص على هذا الهاتف بعد. إذا بدّلت الآن، يتوقف مسجّل Shizuku ولا تُسجَّل المكالمات حتى تُكمل الإقران في الإعداد.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">التبديل على أي حال</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">البقاء على Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">يبقى منفذ تصحيح الأخطاء الخاص بـ CallVault للتسجيل دون Wi-Fi مفتوحًا حتى إعادة تشغيل الهاتف. على هذه الشبكة، لا يمكن الاتصال به إلا من كمبيوتر سمحت له بتصحيح أخطاء USB.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">لم يشغّل Shizuku مسجّل CallVault (%1$s). يستخدم CallVault مسجّله الخاص مجددًا، لذا تُسجَّل المكالمات.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">لم يبدأ مسجّل CallVault الخاص (%1$s). يستخدم CallVault ‏Shizuku مجددًا، لذا تُسجَّل المكالمات.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">لم يبدأ الوضع الجديد (%1$s)، ولم يعد الوضع السابق بعد. لا تُسجَّل المكالمات الآن.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">لم يستجب المسجّل الجديد لإعداد مكالمات التطبيقات، لذا عاد CallVault إلى الوضع الذي كان يستخدمه من قبل. تُسجَّل المكالمات.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">الإبقاء على المدمج</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">الإبقاء على Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">إعادة المحاولة</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">استخدام Shizuku على أي حال</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">استخدام المدمج على أي حال</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">اخترت وضع Shizuku. لا تُسجَّل المكالمات حتى يُصلح هذا: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">اخترت الوضع المدمج. لا تُسجَّل المكالمات حتى يُصلح هذا: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">بدأ مسجّل الوضع الجديد متأخرًا وهو يسجّل مكالمة، لذا أبقاه CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">بدأ مسجّل الوضع الجديد متأخرًا ولم يستجب، لذا أبقاه CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">لم يستجب المسجّل الحالي، لذا لم يحدث أي تبديل. يعيد CallVault تشغيله.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">يستغرق التبديل وقتًا أطول مما ينبغي. تُظهر الحالة على الشاشة الرئيسية أي مسجّل يعمل.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">لم يستجب في الوقت المناسب</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">لم يقبل Shizuku طلب التشغيل</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">توقف Shizuku أو لم يعد يسمح لـ CallVault</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">بدأت مكالمة قبل أن يكون جاهزًا</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">لم يستجب المسجّل الجديد لإعداد مكالمات التطبيقات</string>
+</resources>

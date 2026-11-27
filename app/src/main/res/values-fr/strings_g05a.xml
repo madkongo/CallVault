@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">Un appel est en cours. Rien n’a été modifié. Changez à nouveau une fois l’appel terminé.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">CallVault n’a pas pu vérifier si un appel est enregistré, et le téléphone n’a pas confirmé qu’aucun appel n’est en cours. Rien n’a été modifié.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">L’enregistreur de CallVault était encore en train de démarrer, donc rien n’a été modifié.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">Le mode intégré n’est pas encore configuré</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">L’enregistreur intégré de CallVault n’a pas encore été associé sur ce téléphone. Si vous changez maintenant, l’enregistreur de Shizuku s’arrête et les appels ne sont pas enregistrés tant que vous n’avez pas terminé l’association dans la configuration.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">Changer quand même</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">Rester sur Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">Le port de débogage de CallVault pour l’enregistrement hors Wi-Fi reste ouvert jusqu’au redémarrage du téléphone. Sur ce réseau, seul un ordinateur que vous avez autorisé pour le débogage USB peut s’y connecter.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">Shizuku n’a pas démarré l’enregistreur de CallVault (%1$s). CallVault utilise de nouveau son propre enregistreur, les appels sont donc enregistrés.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">L’enregistreur intégré de CallVault n’a pas démarré (%1$s). CallVault utilise de nouveau Shizuku, les appels sont donc enregistrés.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">Le nouveau mode n’a pas démarré (%1$s) et le précédent n’est pas encore revenu. Les appels ne sont pas enregistrés pour le moment.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">Le nouvel enregistreur n’a pas répondu à la configuration des appels d’applis, donc CallVault est revenu au mode utilisé avant. Les appels sont enregistrés.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">Garder le mode intégré</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">Garder Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">Réessayer</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">Utiliser Shizuku quand même</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">Utiliser le mode intégré quand même</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">Vous avez choisi le mode Shizuku. Les appels ne sont pas enregistrés tant que ceci n’est pas corrigé : %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">Vous avez choisi le mode intégré. Les appels ne sont pas enregistrés tant que ceci n’est pas corrigé : %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">L’enregistreur du nouveau mode a démarré en retard et enregistre un appel, donc CallVault l’a conservé.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">L’enregistreur du nouveau mode a démarré en retard et n’a pas répondu, donc CallVault l’a conservé.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">L’enregistreur actuel n’a pas répondu, donc rien n’a été changé. CallVault le redémarre.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">Le changement prend plus de temps que prévu. L’état sur l’écran d’accueil indique quel enregistreur fonctionne.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">il n’a pas répondu à temps</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">Shizuku n’a pas accepté la demande de démarrage</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">Shizuku s’est arrêté ou n’autorise plus CallVault</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">un appel a commencé avant qu’il soit prêt</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">le nouvel enregistreur n’a pas répondu à la configuration des appels d’applis</string>
+</resources>

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">Hívás van folyamatban. Semmi sem változott. A hívás vége után váltson újra.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">A CallVault nem tudta ellenőrizni, hogy folyik-e hívásrögzítés, és a telefon nem erősítette meg, hogy nincs hívás. Semmi sem változott.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">A CallVault rögzítője még indult, ezért semmi sem változott.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">A beépített mód még nincs beállítva</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">A CallVault saját rögzítője még nincs párosítva ezen a telefonon. Ha most vált, a Shizuku rögzítője leáll, és a hívások nem lesznek rögzítve, amíg be nem fejezi a párosítást a Beállításban.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">Váltás mégis</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">Maradok a Shizukunál</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">A CallVault Wi-Fi nélküli rögzítéshez használt hibakeresési portja nyitva marad a telefon újraindításáig. Ezen a hálózaton csak olyan számítógép csatlakozhat hozzá, amelynek engedélyezte az USB-hibakeresést.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">A Shizuku nem indította el a CallVault rögzítőjét (%1$s). A CallVault ismét a saját rögzítőjét használja, így a hívások rögzítésre kerülnek.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">A CallVault saját rögzítője nem indult el (%1$s). A CallVault ismét a Shizukut használja, így a hívások rögzítésre kerülnek.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">Az új mód nem indult el (%1$s), és az előző még nem állt vissza. A hívások most nem kerülnek rögzítésre.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">Az új rögzítő nem válaszolt az alkalmazáshívások beállítására, ezért a CallVault visszatért a korábbi módhoz. A hívások rögzítésre kerülnek.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">Beépített marad</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">Shizuku marad</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">Újra</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">Shizuku használata mégis</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">Beépített használata mégis</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">A Shizuku módot választotta. A hívások nem kerülnek rögzítésre, amíg ez nincs megoldva: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">A beépített módot választotta. A hívások nem kerülnek rögzítésre, amíg ez nincs megoldva: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">Az új mód rögzítője késve indult el, és éppen hívást rögzít, ezért a CallVault megtartotta.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">Az új mód rögzítője késve indult el, és nem válaszolt, ezért a CallVault megtartotta.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">A jelenlegi rögzítő nem válaszolt, ezért nem történt váltás. A CallVault újraindítja.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">A váltás a vártnál tovább tart. A kezdőképernyő állapota mutatja, melyik rögzítő fut.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">nem válaszolt időben</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">a Shizuku nem fogadta el az indítási kérést</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">a Shizuku leállt, vagy már nem engedélyezi a CallVaultot</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">egy hívás elkezdődött, mielőtt készen állt volna</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">az új rögzítő nem válaszolt az alkalmazáshívások beállítására</string>
+</resources>

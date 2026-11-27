@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">Đang có cuộc gọi. Không có gì thay đổi. Hãy chuyển lại sau khi cuộc gọi kết thúc.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">CallVault không thể kiểm tra xem có cuộc gọi nào đang được ghi âm không, và điện thoại không xác nhận là không có cuộc gọi. Không có gì thay đổi.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">Trình ghi âm của CallVault vẫn đang khởi động, nên không có gì thay đổi.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">Chế độ tích hợp chưa được thiết lập</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">Trình ghi âm riêng của CallVault chưa được ghép nối trên điện thoại này. Nếu bạn chuyển ngay, trình ghi âm của Shizuku sẽ dừng và cuộc gọi sẽ không được ghi âm cho đến khi bạn hoàn tất ghép nối trong phần Thiết lập.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">Vẫn chuyển</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">Giữ Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">Cổng gỡ lỗi của CallVault để ghi âm khi không có Wi-Fi vẫn mở cho đến khi điện thoại khởi động lại. Trên mạng này, chỉ máy tính mà bạn đã cho phép gỡ lỗi USB mới có thể kết nối.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">Shizuku không khởi động trình ghi âm của CallVault (%1$s). CallVault đang dùng lại trình ghi âm riêng, nên cuộc gọi được ghi âm.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">Trình ghi âm riêng của CallVault không khởi động (%1$s). CallVault đang dùng lại Shizuku, nên cuộc gọi được ghi âm.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">Chế độ mới không khởi động (%1$s) và chế độ trước chưa hoạt động lại. Hiện cuộc gọi không được ghi âm.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">Trình ghi âm mới không phản hồi việc thiết lập cuộc gọi qua ứng dụng, nên CallVault đã quay lại chế độ dùng trước đó. Cuộc gọi được ghi âm.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">Giữ chế độ tích hợp</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">Giữ Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">Thử lại</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">Vẫn dùng Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">Vẫn dùng chế độ tích hợp</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">Bạn đã chọn chế độ Shizuku. Cuộc gọi sẽ không được ghi âm cho đến khi khắc phục: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">Bạn đã chọn chế độ tích hợp. Cuộc gọi sẽ không được ghi âm cho đến khi khắc phục: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">Trình ghi âm của chế độ mới khởi động muộn và đang ghi một cuộc gọi, nên CallVault giữ nó lại.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">Trình ghi âm của chế độ mới khởi động muộn và không phản hồi, nên CallVault giữ nó lại.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">Trình ghi âm hiện tại không phản hồi, nên không chuyển gì cả. CallVault đang khởi động lại nó.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">Việc chuyển đổi đang lâu hơn mức cần thiết. Trạng thái trên màn hình chính cho biết trình ghi âm nào đang chạy.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">nó không phản hồi kịp</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">Shizuku không chấp nhận yêu cầu khởi động</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">Shizuku đã dừng hoặc không còn cho phép CallVault</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">một cuộc gọi bắt đầu trước khi nó sẵn sàng</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">trình ghi âm mới không phản hồi việc thiết lập cuộc gọi qua ứng dụng</string>
+</resources>
