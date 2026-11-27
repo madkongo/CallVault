@@ -425,11 +425,13 @@ class VoipCallDetector(private val context: Context) {
      * A held tap whose candidate is gone (the pair ended, the mode left NORMAL, the call ended) or whose call another start
      * claimed: dropped with the always-on no-call line, and the prompt for that call withdrawn. Never kept for a later call.
      */
-    private fun dropHeldTap() {
+    private fun dropHeldTap(why: String) {
         if (!heldTap) return
         heldTap = false
         handler.removeCallbacks(heldTapDeadline)
-        CallEndLog.record(context, "record tap: no app call found after first check")
+        // Says WHY (G07-B r2d): a call was found and went away, or something else claimed it; "no app call found" is only the
+        // judge's own final no ([resolveHeldTap]).
+        CallEndLog.record(context, "record tap dropped: $why; not started, the prompt is withdrawn")
         VoipRecordPrompt.cancel(context)
     }
 
@@ -484,7 +486,7 @@ class VoipCallDetector(private val context: Context) {
 
     /** The live episode is over: its start run stops, its cache and any wait for the recorder go. Main thread. */
     private fun endEpisode() {
-        dropHeldTap() // a call ending takes any tap with it
+        dropHeldTap(TAP_DROP_CALL_ENDED) // a call ending takes any tap with it
         startRun?.end()
         startRun = null
         extraStart.clear()
@@ -633,7 +635,7 @@ class VoipCallDetector(private val context: Context) {
      * A held tap belongs to that candidate only: any other start is another call and must ask again (G07-B r2c).
      */
     private fun startAppCall(viaNormalMode: Boolean, tapAnswers: Boolean = false) {
-        if (!tapAnswers) dropHeldTap()
+        if (!tapAnswers) dropHeldTap(TAP_DROP_NEW_CALL)
         try {
             startAppCallBody(viaNormalMode, answeredByTap = tapAnswers || coldTap)
         } finally {
@@ -644,7 +646,7 @@ class VoipCallDetector(private val context: Context) {
                 }
                 callActive && tapAnswers -> resolveHeldTap(atDeadline = false)
                 // Its own start was refused (a carrier call, the master switch): there is no app call for the tap.
-                tapAnswers -> dropHeldTap()
+                tapAnswers -> dropHeldTap(TAP_DROP_PHONE_CALL)
             }
         }
     }
@@ -749,7 +751,13 @@ class VoipCallDetector(private val context: Context) {
         val voiceAudio = snap.voiceCallPlayers > 0 || snap.voiceCommRecorders > 0
         if (snap.mode != AudioManager.MODE_NORMAL || !voiceAudio) {
             lastNormalVoiceKey = null
-            clearNormalCandidate()
+            clearNormalCandidate(
+                dropWhy = when (snap.mode) {
+                    AudioManager.MODE_NORMAL -> TAP_DROP_CALL_ENDED
+                    AudioManager.MODE_IN_CALL, AudioManager.MODE_RINGTONE -> TAP_DROP_PHONE_CALL
+                    else -> TAP_DROP_NEW_CALL
+                },
+            )
             // A mode change is the mode path's to judge (it resolves the tap when it starts); a pair gone in NORMAL is no call.
             if (snap.mode == AudioManager.MODE_NORMAL) resolveHeldTap(atDeadline = false)
             return
@@ -780,8 +788,8 @@ class VoipCallDetector(private val context: Context) {
     }
 
     /** The candidate is gone: a tap held for it goes too (no app call found), unless its own start takes it ([keepTap]). */
-    private fun clearNormalCandidate(keepTap: Boolean = false) {
-        if (!keepTap) dropHeldTap()
+    private fun clearNormalCandidate(keepTap: Boolean = false, dropWhy: String = TAP_DROP_CALL_ENDED) {
+        if (!keepTap) dropHeldTap(dropWhy)
         normalCandidateSince = 0L
         normalCandidateJudged = false
         normalJudgeTries = 0
@@ -1078,6 +1086,11 @@ class VoipCallDetector(private val context: Context) {
          * holding an encoder, a muxer and the output fd the entire time.
          */
         const val SUSPEND_MAX_MS = 45L * 60L * 1000L
+
+        /** Why a held tap was withdrawn (its always-on line, G07-B r2d). */
+        const val TAP_DROP_CALL_ENDED = "call ended"
+        const val TAP_DROP_PHONE_CALL = "turned out to be a phone call"
+        const val TAP_DROP_NEW_CALL = "new call"
 
         /** The longest a Record tap is held for the first check: the hold, then every fast judge (G07-B r2, H1). */
         const val TAP_HOLD_MAX_MS = VoipNormalModePolicy.HOLD_MS + VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES * VoipNormalModePolicy.JUDGE_RETRY_MS

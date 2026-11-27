@@ -246,7 +246,8 @@ class VoipHeldRecordTapTest {
         voicePlayers(false)
         voiceRecording(false)
         shadowOf(Looper.getMainLooper()).idle()
-        assertTrue(log(), log().contains("record tap: no app call found after first check"))
+        assertTrue(log(), log().contains("record tap dropped: turned out to be a phone call"))
+        assertFalse("a call was found: never \"no app call found\"", log().contains("no app call found"))
         am.mode = AudioManager.MODE_NORMAL
 
         newCallMustPrompt()
@@ -262,8 +263,10 @@ class VoipHeldRecordTapTest {
 
         am.mode = AudioManager.MODE_IN_COMMUNICATION // another start, not the tap's candidate
         voicePlayers(true)
-        runUntil(5_000) { log().contains(TAP_RECORDS) || log().contains("no app call found after first check") }
+        runUntil(5_000) { log().contains(TAP_RECORDS) || log().contains("record tap dropped") }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertTrue(log(), log().contains("record tap dropped: new call"))
+        assertFalse(log(), log().contains("no app call found"))
 
         assertFalse("an ignored caller must never be recorded on an old tap:\n${log()}", log().contains(TAP_RECORDS))
         assertNull("an ignored caller gets no prompt", shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
@@ -274,6 +277,7 @@ class VoipHeldRecordTapTest {
         tapHeldPastDeadline()
         voiceRecording(false) // the pair breaks: the candidate is gone though a call-voice player lingers in NORMAL
         shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(log(), log().contains("record tap dropped: call ended"))
 
         newCallMustPrompt()
 
