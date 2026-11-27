@@ -117,6 +117,7 @@ internal object KnownLogKeys {
         "health",
         "heap",
         "held",
+        "hops",
         "importance",
         "index",
         "inserted",
