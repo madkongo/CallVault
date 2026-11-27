@@ -436,6 +436,8 @@ class RecordingNotificationHelper(base: Context) {
             .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setContentIntent(open)
             .addAction(0, context.getString(R.string.recording_error_start_refused_action), open)
+            // The same keep-alive start as 4741's (G07 §2.1): a notification action is a foreground-start exemption.
+            .addAction(0, context.getString(R.string.keepalive_down_action_restart), KeepAliveDownNotice.restartIntent(context))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_ERROR)
             .build()

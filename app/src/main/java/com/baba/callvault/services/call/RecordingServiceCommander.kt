@@ -11,6 +11,7 @@ package com.baba.callvault.services.call
 import android.content.Context
 import android.content.Intent
 import com.baba.callvault.data.recordings.RecordingMetadata
+import com.baba.callvault.services.recording.KeepAliveDownNotice
 import com.baba.callvault.services.recording.RecordingForegroundService
 import com.baba.callvault.services.recording.RecordingNotificationHelper
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -39,7 +40,9 @@ class RecordingServiceCommander(private val appContext: Context) {
                 CallEndLog.record(appContext, ForegroundStartGuard.describe(action, outcome.cause, batteryExempt()))
                 ForegroundStartGuard.markRefused(appContext)
                 runCatching { RecordingNotificationHelper(appContext).showBatteryExemptionNotification() }
-                    .onFailure { CallEndLog.record(appContext, "could not post the start-refused notice: ${it.message}") }
+                    // One message per cause (G07 §2.1, M3): 4733 now says it and carries Restart now, so 4741 goes. One cancel, no I/O.
+                    .onSuccess { KeepAliveDownNotice.clear(appContext) }
+                    .onFailure { CallEndLog.record(appContext, "could not post the start-refused notice: ${it.javaClass.simpleName}") }
             }
         }
     }
