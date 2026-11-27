@@ -212,6 +212,9 @@ class UserSidecarWriteTest {
 
     @Test
     fun `an attach starts the ledger under the new name`() = runBlocking {
+        // A device that has a transcripts database (onRenamed does nothing without one). This test used to get it from whatever
+        // earlier test in the fork had opened it; with IsolatedDbRule each test starts without one (BabApps #470).
+        tdb.userSyncDao().find("attached.ogg")
         UserDataStore.onRenamed(context, "forgotten:abc:" + name, "attached.ogg")
 
         assertTrue(tdb.userSyncDao().find("attached.ogg")!!.isDirty)

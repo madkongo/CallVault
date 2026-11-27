@@ -1,9 +1,7 @@
 package com.baba.callvault
 
-import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import java.io.File
 
@@ -16,9 +14,6 @@ import java.io.File
  * route must call `UnstarGuard`; a new internal one must be added here on purpose.
  */
 class UnstarGuardTest {
-
-    @get:Rule
-    val isolatedDb = IsolatedDbRule()
 
     private val roots: List<File> = listOf("src/main", "src/debug", "app/src/main", "app/src/debug")
         .map { File(it, "java/com/baba/callvault") }.filter { it.isDirectory }
