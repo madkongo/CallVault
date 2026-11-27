@@ -53,11 +53,18 @@ class HeavyAdbLock {
 
     /**
      * Runs [block] holding the lock. Waits in [SLICE_MS] slices, asking [stop] before each, so a waiting caller can give
-     * up. When [stop] says so (even before the first try), returns [onBusy] with the holder's name and never runs [block].
+     * up. When [stop] says so (before the first try, or right after the lock was taken), returns [onBusy] with the
+     * holder's name and never runs [block]; a lock taken that way is released at once.
      * An interrupt while waiting does not end the wait (the monitor ignored it too); the flag is set again for [block].
      */
     inline fun <T> withLockWaiting(what: String, noinline stop: () -> Boolean, onBusy: (holder: String?) -> T, block: () -> T): T {
         if (!acquireWaiting(stop)) return onBusy(holder)
+        // A stop that fired during the last slice: give the lock back at once, never run the block (G06-A r2).
+        if (stop()) {
+            val busyHolder = holder
+            lock.unlock()
+            return onBusy(busyHolder)
+        }
         val outer = enter(what)
         try {
             return block()

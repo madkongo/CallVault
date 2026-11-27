@@ -144,4 +144,20 @@ class HeavyAdbLockTest {
         Thread { lock.withLockWaiting("next", stop = { false }, onBusy = { }) { other.set(true) } }.apply { start(); join(5_000) }
         assertTrue(other.get())
     }
+
+    @Test
+    fun `a stop that fires as the lock is taken releases it and never runs the block`() {
+        val lock = HeavyAdbLock()
+        var asks = 0
+        val ran = AtomicBoolean(false)
+        // The first ask (before the try) says go on; every later ask says stop: the stop fired during the last slice.
+        val result = lock.withLockWaiting("late stop", stop = { asks++ > 0 }, onBusy = { "busy" }) { ran.set(true); "entered" }
+        assertEquals("busy", result)
+        assertFalse("the block never runs after the stop fired", ran.get())
+        assertFalse("the lock was released", lock.isHeldByCurrentThread)
+        assertNull(lock.holderName)
+        val other = AtomicBoolean(false)
+        Thread { lock.withLockBlocking("next") { other.set(true) } }.apply { start(); join(5_000) }
+        assertTrue("another thread can take it", other.get())
+    }
 }
