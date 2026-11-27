@@ -421,6 +421,18 @@ class VoipCallDetector(private val context: Context) {
         VoipRecordPrompt.cancel(context)
     }
 
+    /**
+     * A held tap whose candidate is gone (the pair ended, the mode left NORMAL, the call ended) or whose call another start
+     * claimed: dropped with the always-on no-call line, and the prompt for that call withdrawn. Never kept for a later call.
+     */
+    private fun dropHeldTap() {
+        if (!heldTap) return
+        heldTap = false
+        handler.removeCallbacks(heldTapDeadline)
+        CallEndLog.record(context, "record tap: no app call found after first check")
+        VoipRecordPrompt.cancel(context)
+    }
+
     /** The edges the start run needs, bound to this detector. */
     private fun host(): VoipStartHost = VoipStartHost(
         context, { liveEpisode }, handler,
@@ -472,6 +484,7 @@ class VoipCallDetector(private val context: Context) {
 
     /** The live episode is over: its start run stops, its cache and any wait for the recorder go. Main thread. */
     private fun endEpisode() {
+        dropHeldTap() // a call ending takes any tap with it
         startRun?.end()
         startRun = null
         extraStart.clear()
@@ -615,20 +628,28 @@ class VoipCallDetector(private val context: Context) {
      * The body of what used to be inline in [evaluate]; [viaNormalMode] is the only difference (item 108):
      * the call was recognised from its audio, the mode is NORMAL, and the log says so.
      */
-    private fun startAppCall(viaNormalMode: Boolean) {
+    /**
+     * [tapAnswers]: this start is the one a held Record tap was given for (the judge of the tap's own normal-mode candidate).
+     * A held tap belongs to that candidate only: any other start is another call and must ask again (G07-B r2c).
+     */
+    private fun startAppCall(viaNormalMode: Boolean, tapAnswers: Boolean = false) {
+        if (!tapAnswers) dropHeldTap()
         try {
-            startAppCallBody(viaNormalMode)
+            startAppCallBody(viaNormalMode, answeredByTap = tapAnswers || coldTap)
         } finally {
-            if (callActive && coldTap) {
-                coldTap = false
-                startNow()
-            } else if (callActive) {
-                resolveHeldTap(atDeadline = false)
+            when {
+                callActive && coldTap -> {
+                    coldTap = false
+                    startNow()
+                }
+                callActive && tapAnswers -> resolveHeldTap(atDeadline = false)
+                // Its own start was refused (a carrier call, the master switch): there is no app call for the tap.
+                tapAnswers -> dropHeldTap()
             }
         }
     }
 
-    private fun startAppCallBody(viaNormalMode: Boolean) {
+    private fun startAppCallBody(viaNormalMode: Boolean, answeredByTap: Boolean) {
         run {
             // The mode alone does not prove this is an app call. A carrier call carried over IMS
             // (Wi-Fi calling, some VoLTE stacks) can present as MODE_IN_COMMUNICATION too, and acting
@@ -694,7 +715,7 @@ class VoipCallDetector(private val context: Context) {
             // confirmation (two agreeing reads, nothing captured in between), the ignored caller (#51), then the prompt or
             // the start. An ignored caller gets no prompt either: asking "record this?" about someone the user listed to
             // skip would make the list mean nothing.
-            if (action == RecordingPolicy.VoipAction.OFFER && (heldTap || coldTap)) {
+            if (action == RecordingPolicy.VoipAction.OFFER && answeredByTap) {
                 // The user already answered "Record" while this call was being checked: no second prompt, the tap records it.
                 openEpisodeForHeldTap()
                 return
@@ -758,7 +779,9 @@ class VoipCallDetector(private val context: Context) {
         }
     }
 
-    private fun clearNormalCandidate() {
+    /** The candidate is gone: a tap held for it goes too (no app call found), unless its own start takes it ([keepTap]). */
+    private fun clearNormalCandidate(keepTap: Boolean = false) {
+        if (!keepTap) dropHeldTap()
         normalCandidateSince = 0L
         normalCandidateJudged = false
         normalJudgeTries = 0
@@ -892,8 +915,9 @@ class VoipCallDetector(private val context: Context) {
         val why = failure?.name?.lowercase() ?: verdict?.name?.lowercase() ?: "?"
         when (VoipNormalModePolicy.afterJudge(failure, verdict, appSeesPair, normalJudgeTries)) {
             VoipNormalModePolicy.JudgeNext.STARTED -> {
-                clearNormalCandidate()
-                startAppCall(viaNormalMode = true)
+                val tapForThis = heldTap
+                clearNormalCandidate(keepTap = true)
+                startAppCall(viaNormalMode = true, tapAnswers = tapForThis)
             }
             VoipNormalModePolicy.JudgeNext.FINAL -> resolveHeldTap(atDeadline = false)   // judged: not looked at again until the pair ends
             VoipNormalModePolicy.JudgeNext.RETRY_AFTER_LOOKUP -> {

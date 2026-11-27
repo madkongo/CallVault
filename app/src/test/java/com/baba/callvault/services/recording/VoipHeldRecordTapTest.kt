@@ -203,4 +203,80 @@ class VoipHeldRecordTapTest {
         assertTrue(log(), log().contains("a Record tap held during its check answers the prompt; no second prompt"))
         assertNull("no second prompt over the recording", shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
     }
+
+    // ---- round 2c: a held tap belongs to its own call ----
+
+    /** Holds a tap on a LINE candidate whose check never answers, past the deadline. */
+    private fun tapHeldPastDeadline(): VoipCallDetector {
+        silentJudges = Int.MAX_VALUE
+        lineCallUp()
+        VoipRecordPrompt.show(context, null)
+        val d = VoipCallDetector(context).also { detector = it }
+        d.sync()
+        d.startNow()
+        runUntil(VoipNormalModePolicy.HOLD_MS + VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES * VoipNormalModePolicy.JUDGE_RETRY_MS + 2_000) { log().contains("the tap stays held") }
+        assertTrue(log(), log().contains("the tap stays held"))
+        return d
+    }
+
+    private fun voicePlayers(on: Boolean) = shadowOf(am).setActivePlaybackConfigurationsFor(
+        if (on) listOf(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        else emptyList(),
+        true,
+    )
+
+    private fun voiceRecording(on: Boolean) = shadowOf(am).setActiveRecordingConfigurations(
+        if (on) listOf(shadowOf(am).createActiveRecordingConfiguration(2, MediaRecorder.AudioSource.VOICE_COMMUNICATION, "com.example.other")) else emptyList(),
+        true,
+    )
+
+    /** A new app call in call mode: the "Ask me" prompt must come back and nothing may record without it. */
+    private fun newCallMustPrompt() {
+        nm.cancel(VoipRecordPrompt.NOTIFICATION_ID)
+        am.mode = AudioManager.MODE_IN_COMMUNICATION
+        voicePlayers(true)
+        runUntil(5_000) { shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID) != null || log().contains(TAP_RECORDS) }
+        assertFalse("a new call must never record on an old tap:\n${log()}", log().contains(TAP_RECORDS))
+    }
+
+    @Test
+    fun `r2c, a carrier call after an expired tap, then a new app call, prompts and does not record`() {
+        tapHeldPastDeadline()
+        am.mode = AudioManager.MODE_IN_CALL // a phone call: the pair goes
+        voicePlayers(false)
+        voiceRecording(false)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(log(), log().contains("record tap: no app call found after first check"))
+        am.mode = AudioManager.MODE_NORMAL
+
+        newCallMustPrompt()
+
+        assertNotNull("the new call must be asked about", shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
+    }
+
+    @Test
+    fun `r2c, the call moving into call mode for an ignored caller after an expired tap does not record`() {
+        mockkObject(VoipIgnoredCallers)
+        every { VoipIgnoredCallers.checkOffMain(any(), any()) } returns VoipIgnoredCallers.OffMainCheck(true, emptyList())
+        tapHeldPastDeadline()
+
+        am.mode = AudioManager.MODE_IN_COMMUNICATION // another start, not the tap's candidate
+        voicePlayers(true)
+        runUntil(5_000) { log().contains(TAP_RECORDS) || log().contains("no app call found after first check") }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+
+        assertFalse("an ignored caller must never be recorded on an old tap:\n${log()}", log().contains(TAP_RECORDS))
+        assertNull("an ignored caller gets no prompt", shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
+    }
+
+    @Test
+    fun `r2c, a call whose recording ends while a player lingers, then a new call, prompts and does not record`() {
+        tapHeldPastDeadline()
+        voiceRecording(false) // the pair breaks: the candidate is gone though a call-voice player lingers in NORMAL
+        shadowOf(Looper.getMainLooper()).idle()
+
+        newCallMustPrompt()
+
+        assertNotNull(shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
+    }
 }
