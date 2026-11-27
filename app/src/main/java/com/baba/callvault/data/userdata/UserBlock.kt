@@ -39,9 +39,14 @@ data class UserBlock(
     val mergedFrom: List<MergedFrom> = emptyList(),
     /** Which install wrote this block ([UserOrigin]); null for a file from before origins or a BCR-made one. Compared, never shown. */
     val origin: String? = null,
+    /**
+     * G02-E2 (design §5c step 6, r2 L2): this recording is a 2.5.1 original a "(repaired)" copy of this name stands for. A rebuilt
+     * catalog recreates the superseded mark from it, so the unplayable original is not shown again, starred, after a reinstall.
+     */
+    val supersededBy: String? = null,
 ) {
     /** True when there is nothing in this block worth a file of its own. */
-    val isEmpty: Boolean get() = !starred && tags.isEmpty() && mergedFrom.isEmpty()
+    val isEmpty: Boolean get() = !starred && tags.isEmpty() && mergedFrom.isEmpty() && supersededBy == null
 }
 
 /** What reading one `.json` sidecar said about user data. Missing is "no information", never "not starred". */
@@ -69,6 +74,7 @@ object UserBlockFormat {
     const val USER_SCHEMA = 1
 
     private const val CALLVAULT = "callvault"
+    private const val SUPERSEDED_BY = "superseded_by"
     private const val USER = "user"
 
     /** Top-level keys a BCR details file has and a user-only file never does. */
@@ -94,6 +100,7 @@ object UserBlockFormat {
                     rev = user.optLong("rev", 0L),
                     updatedMs = user.optLong("updated_unix_ms", 0L),
                     origin = if (user.isNull("origin")) null else user.optString("origin", "").takeIf { it.isNotEmpty() },
+                    supersededBy = if (user.isNull(SUPERSEDED_BY)) null else user.optString(SUPERSEDED_BY, "").takeIf { it.isNotEmpty() },
                     mergedFrom = user.optJSONArray("merged_from")?.let { a ->
                         (0 until a.length()).mapNotNull { i ->
                             val o = a.optJSONObject(i) ?: return@mapNotNull null
@@ -136,6 +143,7 @@ object UserBlockFormat {
         put("rev", b.rev)
         put("updated_unix_ms", b.updatedMs)
         b.origin?.let { put("origin", it) }
+        b.supersededBy?.let { put(SUPERSEDED_BY, it) }
         if (b.mergedFrom.isNotEmpty()) {
             put(
                 "merged_from",
@@ -148,6 +156,32 @@ object UserBlockFormat {
                 })
             )
         }
+    }
+
+    /**
+     * The text of a `.json` sidecar copied to a "(repaired)" copy (G02-E2, design §5c step 5): every key kept, but the original's
+     * `superseded_by` and content key dropped, because the copy is other bytes and must never inherit the mark. Text that does not
+     * parse is copied as it is.
+     */
+    fun forCopy(text: String): String {
+        val root = runCatching { JSONObject(text) }.getOrNull() ?: return text
+        val user = root.optJSONObject(CALLVAULT)?.optJSONObject(USER) ?: return text
+        user.remove(SUPERSEDED_BY)
+        user.put("content_key", JSONObject.NULL)
+        return root.toString(4)
+    }
+
+    /**
+     * [existing] (the original's `.json`, or null when it has none) with `superseded_by` = [repaired] in its user block, every other
+     * key and the star and tags kept. Null when the file must not be written: a user block from a newer schema, or torn JSON.
+     */
+    fun withSupersededBy(existing: String?, repaired: String, nowMs: Long, origin: String?): String? {
+        val block = when (val read = if (existing == null) UserRead.NoInfo else read(existing)) {
+            is UserRead.Present -> read.block.copy(supersededBy = repaired)
+            UserRead.NoInfo -> UserBlock(contentKey = null, starred = false, tags = emptyList(), rev = 0L, updatedMs = nowMs, origin = origin, supersededBy = repaired)
+            is UserRead.Unreadable -> return null
+        }
+        return write(existing, block)
     }
 
     /**
