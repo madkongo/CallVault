@@ -93,6 +93,35 @@ class TwoStopsTest {
         assertEquals(WorkInfo.State.ENQUEUED, QueueTestKit.afterCallInfos(context, "B.ogg").single().state)
     }
 
+    /** A request parked for mobile data that has since STARTED (which clears its record) and deferred again. */
+    private fun startedParkedRun(name: String?): String {
+        AppPreferences(context).setTranscriptionCloudMobileData(false)
+        val parked = TranscriptionParking.Parked(name, null, userRequested = name != null, service = "groq", afterCall = false)
+        TranscriptionScheduler.parkForMobileData(context, parked)
+        TranscriptionParking.clear(context, parked.key)
+        val unique = TranscriptionScheduler.PARKED_WORK_PREFIX + parked.key
+        assertEquals(WorkInfo.State.ENQUEUED, QueueTestKit.infos(context, unique).single().state)
+        return unique
+    }
+
+    @Test
+    fun `a recording's Stop cancels its parked request even after that request started and lost its record`() = runBlocking {
+        val unique = startedParkedRun("A.ogg")
+
+        TranscriptionScheduler.stopNow(context, "A.ogg")
+
+        assertEquals("the parked request outlived the recording's Stop (R2-M1)", WorkInfo.State.CANCELLED, QueueTestKit.infos(context, unique).single().state)
+    }
+
+    @Test
+    fun `the pill Stop cancels a parked queue drain even after it started and lost its record`() = runBlocking {
+        val unique = startedParkedRun(null)
+
+        TranscriptionScheduler.stopNow(context)
+
+        assertEquals("the parked queue drain outlived the pill's Stop (R2-L1)", WorkInfo.State.CANCELLED, QueueTestKit.infos(context, unique).single().state)
+    }
+
     @Test
     fun `the pill Stop during an after-call SIM wait does not cancel that run`() = runBlocking {
         // A worker in its prelude (the SIM wait comes before the gate) holds no gate slot and no token.

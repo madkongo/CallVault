@@ -73,6 +73,9 @@ object TranscriptionStops {
             TranscriptionParking.clear(context, it.key)
             workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + it.key)
         }
+        // A parked queue drain that already started has lost its record and carries kind:sweep, so neither the loop above
+        // nor the tap tag reaches it: cancelled by its unique name, unconditionally (R2-L1). Parked taps carry kind:tap.
+        workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.Parked(null, null, false, null, false).key)
         // Cancelling the periodic work removes its schedule too; the schedule is put back as the mode says.
         TranscriptionScheduler.apply(context)
         val released = TranscriptionQueue.releaseStaleWork(context)
@@ -98,10 +101,10 @@ object TranscriptionStops {
                     TranscriptionWorkList.byUniqueName(context, prefix + name)?.forEach { TranscriptionDeferrals.clear(context, it.id) }
                     workManager.cancelUniqueWork(prefix + name)
                 }
-                TranscriptionParking.all(context).filter { it.displayName == name }.forEach {
-                    TranscriptionParking.clear(context, it.key)
-                    workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + it.key)
-                }
+                TranscriptionParking.all(context).filter { it.displayName == name }.forEach { TranscriptionParking.clear(context, it.key) }
+                // By its unique name, unconditionally, as Delete does: a parked request that started has lost its record
+                // and may be waiting again (R2-M1). The key is `n:<name>` whatever the record held.
+                workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.Parked(name, null, false, null, false).key)
             }
         }
         val released = TranscriptionQueue.releaseStaleWork(context)
