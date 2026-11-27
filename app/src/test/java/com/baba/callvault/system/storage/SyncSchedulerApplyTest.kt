@@ -112,6 +112,10 @@ class SyncSchedulerApplyTest {
 
     @Test
     fun `switching to device-only clears a posted Drive backup notice`() {
+        // Its own WorkManager: apply() schedules work. It used to run on whatever WorkManager an earlier test left (BabApps #470).
+        workManagerRule.start(
+            Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
+        )
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
         DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "test")
@@ -125,6 +129,10 @@ class SyncSchedulerApplyTest {
 
     @Test
     fun `immediate mode keeps a posted Drive backup notice, because Drive is still in use`() {
+        // Its own WorkManager: apply() schedules work. It used to run on whatever WorkManager an earlier test left (BabApps #470).
+        workManagerRule.start(
+            Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
+        )
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
         DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "test")

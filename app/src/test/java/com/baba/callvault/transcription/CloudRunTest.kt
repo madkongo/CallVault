@@ -52,7 +52,7 @@ class CloudRunTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Before
-    fun setUp() = runBlocking {
+    fun setUp(): Unit = runBlocking {
         RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
         AppPreferences(context).setTranscriptionService(TranscriptionService.ON_DEVICE)
         AppPreferences(context).setTranscriptionCloudMobileData(false)
