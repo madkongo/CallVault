@@ -176,4 +176,13 @@ class RedactionNormaliseTest {
             if (Character.isHighSurrogate(c)) assertTrue(Character.isLowSurrogate(emoji[i + 1]))
         }
     }
+
+    // ---- round 3 (security S3) ----
+
+    @Test
+    fun aCombiningMarkAfterASeparatorIsRemoved() {
+        assertRedactsNumber(number, "call from 054-\u0301455-7278 ended")
+        assertRedactsNumber(number, "call from 054 \u0301455 7278 ended")
+        assertRedactsNumber(number, "call from \u0301054 455 7278")
+    }
 }

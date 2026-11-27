@@ -39,7 +39,7 @@ internal object RedactionNormaliser {
      * separator a space, every dash and U+2212 a `-`, and every decimal digit, supplementary planes included, its ASCII
      * digit. Round 2: a line or paragraph separator (U+2028, U+2029) and NEL (U+0085) become a space, and a combining
      * mark (Mn, Me) right after a digit is removed, so `0́5́4́…` is read as one number (a mark on a letter is text and
-     * stays). A known text change: Hebrew maqaf U+05BE becomes `-`. An ASCII line is already in this form and is
+     * stays; round 3: a mark after anything but a letter is removed). A known text change: Hebrew maqaf U+05BE becomes `-`. An ASCII line is already in this form and is
      * returned as it is, with no allocation.
      */
     fun normalise(text: String): String {
@@ -62,8 +62,10 @@ internal object RedactionNormaliser {
                 out.append(' ')
                 return
             }
+            // A mark stays only on a letter (an accent, Hebrew points); after a digit, a separator or at the start it is
+            // dropped, so `0́5́4́` and `054-́455` still read as one number (security S3).
             Character.NON_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt() ->
-                if (out.isNotEmpty() && out[out.length - 1] in '0'..'9') return
+                if (out.isEmpty() || !Character.isLetter(Character.codePointBefore(out, out.length))) return
             Character.DASH_PUNCTUATION.toInt() -> { out.append('-'); return }
             Character.DECIMAL_DIGIT_NUMBER.toInt() -> {
                 val digit = Character.digit(cp, DECIMAL)
