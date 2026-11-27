@@ -13,6 +13,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
 import androidx.work.workDataOf
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.transcription.QueueTestKit.Outcome
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -22,6 +24,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,13 +41,19 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class KickTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val script = QueueTestKit.Script()
 
     @Before
     fun setUp() {
         QueueTestKit.reset(context)
-        QueueTestKit.startWorkManager(context, script)
+        QueueTestKit.startWorkManager(workManagerRule, script)
         FakeNativeAbort.install()
     }
 

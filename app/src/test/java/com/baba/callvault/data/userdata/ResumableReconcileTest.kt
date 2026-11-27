@@ -20,6 +20,7 @@ import com.baba.callvault.data.transcripts.FavouriteRepository
 import com.baba.callvault.data.transcripts.TagRepository
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,6 +28,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -39,6 +41,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ResumableReconcileTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private lateinit var context: Context
     private lateinit var io: FakeSidecarFolderIo

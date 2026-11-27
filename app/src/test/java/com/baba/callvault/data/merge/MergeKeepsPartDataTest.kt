@@ -35,6 +35,7 @@ import com.baba.callvault.system.storage.StorageRouter
 import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.system.interop.TranscriptSidecar
+import com.baba.callvault.testing.IsolatedDbRule
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkStatic
@@ -51,6 +52,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -67,6 +69,9 @@ import java.io.FileOutputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MergeKeepsPartDataTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private lateinit var context: Context
     private val partA = "20260901_143200.000+0300_out_5551234.m4a"

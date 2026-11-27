@@ -24,13 +24,13 @@ import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.services.recording.KeepAliveBackupAlarm.State
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,6 +38,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -55,6 +56,9 @@ import org.robolectric.shadows.ShadowAlarmManager
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class KeepAliveBackupAlarmTest {
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val app: Application = ApplicationProvider.getApplicationContext()
@@ -75,8 +79,7 @@ class KeepAliveBackupAlarmTest {
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         KeepAliveStartLog.forgetForTest()

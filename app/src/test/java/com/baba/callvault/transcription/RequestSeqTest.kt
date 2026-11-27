@@ -12,6 +12,8 @@ import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Data
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.transcripts.LibraryRowActions
 import com.baba.callvault.data.transcripts.LibraryTextDeleter
@@ -35,6 +37,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -49,6 +52,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class RequestSeqTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val script = QueueTestKit.Script()
     private val db get() = TranscriptDatabase.get(context)
@@ -58,7 +67,7 @@ class RequestSeqTest {
     fun setUp() {
         FakeNativeAbort.install()
         QueueTestKit.reset(context, rows = names, catalogued = names)
-        QueueTestKit.startWorkManager(context, script)
+        QueueTestKit.startWorkManager(workManagerRule, script)
         // Its own database (review r2 L1): a delete on a phone with no transcripts.db deletes nothing and stamps nothing, so this
         // class must never depend on an earlier class having created it.
         TranscriptDatabase.get(context)

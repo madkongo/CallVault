@@ -19,13 +19,13 @@ import androidx.work.Worker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 
@@ -76,9 +76,9 @@ internal object QueueTestKit {
         }
     }
 
-    fun startWorkManager(context: Context, script: Script? = null) {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+    /** A fresh test WorkManager for this test, owned by its [rule] (BabApps #470), running [script] in place of the worker. */
+    fun startWorkManager(rule: IsolatedWorkManagerRule, script: Script? = null) {
+        rule.start(
             Configuration.Builder()
                 .setMinimumLoggingLevel(Log.DEBUG)
                 .setExecutor(SynchronousExecutor())
@@ -100,10 +100,7 @@ internal object QueueTestKit {
     fun reset(context: Context, rows: Collection<String> = emptyList(), catalogued: Collection<String> = emptyList()) {
         // A mode-change cancel that apply() started must not outlive the test and act on the next class's work.
         runBlocking { TranscriptionScheduler.afterCallCancel?.join() }
-        runCatching {
-            WorkManager.getInstance(context).cancelAllWork().result.get()
-            WorkManagerTestInitHelper.closeWorkDatabase()
-        }
+        // The WorkManager itself is cancelled and dropped by each test's IsolatedWorkManagerRule.
         TranscriptionWorkList.unreadForTest = false
         TranscriptionKick.uninstallForTest()
         EngineRuns.clearForTest()

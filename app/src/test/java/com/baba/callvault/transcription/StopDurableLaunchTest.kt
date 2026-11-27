@@ -13,6 +13,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,7 @@ import org.junit.After
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -39,12 +42,18 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class StopDurableLaunchTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Before
     fun setUp() {
         QueueTestKit.reset(context, rows = listOf(ROW))
-        QueueTestKit.startWorkManager(context)
+        QueueTestKit.startWorkManager(workManagerRule)
         runBlocking {
             TranscriptDatabase.get(context).transcriptDao().upsertTranscript(TranscriptEntry(displayName = ROW, state = TranscriptState.RUNNING))
         }

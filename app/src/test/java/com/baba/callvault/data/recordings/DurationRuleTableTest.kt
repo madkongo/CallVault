@@ -13,14 +13,16 @@ import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.recordings.db.MergePartEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -42,6 +44,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class DurationRuleTableTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val db get() = RecordingDatabase.get(context)
     private fun n(i: Int) = "20260101_10%02d00.000+0200_in_050111111$i.ogg".format(i)
@@ -50,9 +58,7 @@ class DurationRuleTableTest {
 
     @Before
     fun setUp(): Unit = runBlocking {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
-        )
+        workManagerRule.start(Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build())
         db.recordingDao().getAll().forEach { db.recordingDao().deleteByName(it.displayName) }
         db.recordingDao().upsert(RecordingEntry(a, localUri = "content://dev/a", localSizeBytes = 1L, lastModified = 1L, durationSeconds = 12L))
         listOf(b, c, d).forEachIndexed { i, x -> db.recordingDao().upsert(RecordingEntry(x, localUri = "content://dev/$i", localSizeBytes = 1L + i, lastModified = 1L)) }

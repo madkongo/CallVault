@@ -19,6 +19,7 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.storage.DriveCopyProtocol
 import com.baba.callvault.system.storage.DriveCopyProtocol.Presence
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -27,6 +28,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -51,6 +53,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class PresenceRulesTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val db get() = RecordingDatabase.get(context)

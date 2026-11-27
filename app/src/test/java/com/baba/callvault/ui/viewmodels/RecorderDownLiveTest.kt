@@ -22,6 +22,7 @@ import com.baba.callvault.services.recording.DownSource
 import com.baba.callvault.services.recording.ReadinessNotice
 import com.baba.callvault.services.recording.RecorderDownState
 import com.baba.callvault.system.health.SilentFailureNotifier
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -33,6 +34,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,6 +46,9 @@ import java.lang.reflect.Proxy
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RecorderDownLiveTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val nm get() = app.getSystemService(NotificationManager::class.java)

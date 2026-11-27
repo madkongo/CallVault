@@ -17,16 +17,17 @@ import androidx.work.WorkManager
 import androidx.work.impl.WorkManagerImpl
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
-import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.TranscriptionMode
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,6 +41,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class AfterCallSimWiringTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "20261112_143520_in_0541234567.ogg"
     private var asked = 0
@@ -47,8 +51,7 @@ class AfterCallSimWiringTest {
     @Before
     fun setUp() {
         TranscriptionRunGate.reset()
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build()
         )
         TranscriptionWorker.afterCallSimSkip = { _, _, _ -> asked++; true }
@@ -60,8 +63,6 @@ class AfterCallSimWiringTest {
     fun tearDown() {
         // Nothing this class enqueued may outlive it (FIXER-RULES test isolation).
         runBlocking { TranscriptionScheduler.afterCallCancel?.join() }
-        WorkManager.getInstance(context).cancelAllWork().result.get()
-        WorkManagerTestInitHelper.closeWorkDatabase()
         TranscriptionWorker.afterCallSimSkip = AfterCallSimGate::skipTranscription
         TranscriptionRunGate.reset()
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.MANUAL)

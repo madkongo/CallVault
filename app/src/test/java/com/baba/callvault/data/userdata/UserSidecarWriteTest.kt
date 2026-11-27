@@ -19,6 +19,7 @@ import com.baba.callvault.data.transcripts.FavouriteRepository
 import com.baba.callvault.data.transcripts.TagRepository
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.After
@@ -28,6 +29,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,6 +42,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class UserSidecarWriteTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private lateinit var context: Context
     private val device = "content://fake.docs/tree/primary%3ARec"
@@ -207,6 +212,9 @@ class UserSidecarWriteTest {
 
     @Test
     fun `an attach starts the ledger under the new name`() = runBlocking {
+        // A device that has a transcripts database (onRenamed does nothing without one). This test used to get it from whatever
+        // earlier test in the fork had opened it; with IsolatedDbRule each test starts without one (BabApps #470).
+        tdb.userSyncDao().find("attached.ogg")
         UserDataStore.onRenamed(context, "forgotten:abc:" + name, "attached.ogg")
 
         assertTrue(tdb.userSyncDao().find("attached.ogg")!!.isDirty)

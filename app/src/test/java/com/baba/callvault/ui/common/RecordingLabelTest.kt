@@ -10,7 +10,9 @@ package com.baba.callvault.ui.common
 
 import android.net.Uri
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
+import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,6 +31,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RecordingLabelTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private fun recording(
         displayName: String,

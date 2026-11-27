@@ -18,11 +18,12 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.db.CatalogMetaEntry
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -30,6 +31,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -53,6 +55,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class CatalogSeedWorkerTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val db get() = RecordingDatabase.get(context)
     private val dao get() = db.recordingDao()
@@ -73,9 +81,7 @@ class CatalogSeedWorkerTest {
 
     @Before
     fun setUp(): Unit = runBlocking {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
-        )
+        workManagerRule.start(Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build())
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         // The seed's keys: the state, and round 2's restart floor and give-up (a run in another test leaves its start stamp).
         listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP, CatalogSeed.KEY_TRIES).forEach { db.catalogMetaDao().delete(it) }

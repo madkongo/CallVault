@@ -26,7 +26,6 @@ import androidx.core.app.NotificationCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
@@ -34,12 +33,14 @@ import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.system.health.SilentFailureNotifier
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -52,6 +53,9 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class KeepAliveSettleCoalesceTest {
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val app: Application = ApplicationProvider.getApplicationContext()
@@ -71,8 +75,7 @@ class KeepAliveSettleCoalesceTest {
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         KeepAliveStartLog.forgetForTest()

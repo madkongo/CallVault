@@ -23,6 +23,7 @@ import com.baba.callvault.services.recording.CarrierAnswerAbort
 import com.baba.callvault.services.recording.RecordingForegroundService
 import com.baba.callvault.services.recording.VoipArmState
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.After
@@ -30,6 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,6 +46,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CarrierAnswerWiringTest {
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
 
     /** The app context: Telecom says a carrier call is up; every service start is recorded in [events] in order. */
     private class Ctx(base: Context, private val events: MutableList<String>) : ContextWrapper(base) {
@@ -64,7 +69,8 @@ class CarrierAnswerWiringTest {
 
     @Before
     fun setUp() {
-        com.baba.callvault.testing.OwnTestWorkManager.own(app)   // the manager queues call-end work: into our own WorkManager
+        // The manager queues call-end work: into our own WorkManager
+        workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
         AppPreferences(app).setRecordingState(RecordingState.ACTIVE)
         AppPreferences(app).setVoipRecordingEnabled(false)
         RecordingForegroundService.lastCallCommandHandledAtMs = 0L
@@ -77,7 +83,6 @@ class CarrierAnswerWiringTest {
 
     @After
     fun tearDown() {
-        com.baba.callvault.testing.OwnTestWorkManager.release(app)
         recordingField.set(null, false)
         VoipArmState.resetForTest()
         com.baba.callvault.services.recording.AppCallMissWatch.resetForTest()   // the manager registered its evidence reader

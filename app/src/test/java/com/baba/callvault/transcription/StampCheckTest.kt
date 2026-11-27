@@ -11,6 +11,8 @@ package com.baba.callvault.transcription
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.data.recordings.RecordingCatalog
@@ -27,6 +29,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +44,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class StampCheckTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val script = QueueTestKit.Script()
     private val db get() = TranscriptDatabase.get(context)
@@ -50,7 +59,7 @@ class StampCheckTest {
     fun setUp() {
         FakeNativeAbort.install()
         QueueTestKit.reset(context, rows = listOf("A.ogg"), catalogued = listOf("A.ogg"))
-        QueueTestKit.startWorkManager(context, script)
+        QueueTestKit.startWorkManager(workManagerRule, script)
         TextDeleteTestKit.reset(context)
         DeleteStamps.reader = DeleteStamps.RoomReader
     }

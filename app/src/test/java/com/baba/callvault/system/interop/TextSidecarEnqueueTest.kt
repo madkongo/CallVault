@@ -18,13 +18,15 @@ import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.transcripts.TextDeleteTestKit
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,6 +40,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class TextSidecarEnqueueTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val files = FakeSidecarFiles()
     private val original = TranscriptSidecar.files
@@ -45,8 +53,8 @@ class TextSidecarEnqueueTest {
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
+        workManagerRule.start(
+            Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         TextDeleteTestKit.reset(context)
         TranscriptSidecar.files = files
@@ -55,7 +63,6 @@ class TextSidecarEnqueueTest {
 
     @After
     fun tearDown() {
-        runCatching { wm.cancelAllWork().result.get(); WorkManagerTestInitHelper.closeWorkDatabase() }
         TranscriptSidecar.files = original
         TextDeleteTestKit.reset(context)
         val prefs = AppPreferences(context)

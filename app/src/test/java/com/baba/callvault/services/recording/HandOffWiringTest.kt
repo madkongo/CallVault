@@ -22,11 +22,13 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.services.call.CallSessionManager
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -50,6 +52,9 @@ import java.util.concurrent.TimeUnit
 @Config(sdk = [35])
 class HandOffWiringTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
     private val app: Context = ApplicationProvider.getApplicationContext()
     private val realSleep = RecordingForegroundService.handOffSleep
     private val audio = app.getSystemService(AudioManager::class.java)
@@ -59,7 +64,8 @@ class HandOffWiringTest {
 
     @Before
     fun setUp() {
-        com.baba.callvault.testing.OwnTestWorkManager.own(app)   // the service and the call-end IDLE queue work: into our own WorkManager
+        // The service and the call-end IDLE queue work: into our own WorkManager
+        workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
         VoipArmState.resetForTest()
         AppCallMissWatch.resetForTest()
         AppPreferences(app).setRecordingState(RecordingState.ACTIVE)
@@ -75,7 +81,6 @@ class HandOffWiringTest {
 
     @After
     fun tearDown() {
-        com.baba.callvault.testing.OwnTestWorkManager.release(app)
         RecordingForegroundService.handOffSleep = realSleep
         audio.mode = AudioManager.MODE_NORMAL
         VoipArmState.resetForTest()

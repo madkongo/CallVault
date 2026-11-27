@@ -20,9 +20,10 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
-import androidx.work.testing.WorkManagerTestInitHelper
 import androidx.work.workDataOf
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -30,6 +31,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -44,6 +46,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class TranscriptionParkingTest {
 
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val prefs = AppPreferences(context)
     private val call = "20261106_101500_in_0501234567.ogg"
@@ -51,8 +59,7 @@ class TranscriptionParkingTest {
     @Before
     fun setUp() {
         TranscriptionRunGate.reset()
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         TranscriptionParking.all(context).forEach { TranscriptionParking.clear(context, it.key) }

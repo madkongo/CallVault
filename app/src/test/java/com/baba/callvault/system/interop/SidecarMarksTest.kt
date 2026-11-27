@@ -18,6 +18,8 @@ import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.system.interop.SidecarMarks.Mark
 import com.baba.callvault.system.interop.TranscriptSidecar.SidecarApply
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -27,6 +29,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +44,12 @@ import java.util.concurrent.CountDownLatch
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SidecarMarksTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val folder: Uri = Uri.parse("content://tree/marks")
@@ -68,13 +77,9 @@ class SidecarMarksTest {
 
     @After
     fun tearDown() = runBlocking {
-        // A test WorkManager with a network-constrained request left waiting outlives this class in the JVM fork and broke a
-        // later class's own WorkManager (DurationBudgetTest's enqueue, the 2026-11-27 gate): cancel it and close its database.
-        if (workStarted) {
-            androidx.work.WorkManager.getInstance(context).cancelAllWork().result.get()
-            androidx.work.testing.WorkManagerTestInitHelper.closeWorkDatabase()
-            workStarted = false
-        }
+        // A test WorkManager with a network-constrained request left waiting outlived this class in the JVM fork and broke a
+        // later class's own WorkManager (DurationBudgetTest's enqueue, the 2026-11-27 gate): [workManagerRule] now cancels it and drops
+        // it after every test.
         RecordingExtrasRepository.saveNote(context, name, "")
         RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)
         TranscriptSidecar.files = original
@@ -310,13 +315,8 @@ class SidecarMarksTest {
         }
     }
 
-    private var workStarted = false
-
     private fun initWork() {
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
-            context, androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build(),
-        )
-        workStarted = true
+        workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
     }
 
     private fun checkWork() = androidx.work.WorkManager.getInstance(context)

@@ -18,13 +18,14 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.DrivePresencePass.Network
 import com.baba.callvault.data.recordings.FakePresenceCopier.Answer
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.storage.DriveCopyProtocol.Presence
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -32,6 +33,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,6 +49,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class PresenceWorkerWiringTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val dao get() = RecordingDatabase.get(context).recordingDao()
     private val copier = FakePresenceCopier()
@@ -55,9 +63,7 @@ class PresenceWorkerWiringTest {
 
     @Before
     fun setUp(): Unit = runBlocking {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
-        )
+        workManagerRule.start(Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build())
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         DrivePresenceStamps.clearForTest(context)
         AppPreferences(context).setDriveFolderUri("content://drive.test/tree/root".toUri())

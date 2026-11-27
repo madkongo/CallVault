@@ -26,12 +26,14 @@ import com.baba.callvault.system.storage.DriveCopier
 import com.baba.callvault.system.storage.DriveCopyClient
 import com.baba.callvault.system.storage.DriveCopyHandler
 import com.baba.callvault.system.storage.DriveCopyProtocol
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -47,6 +49,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CopierLoadingListTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     class LoadingProvider : ContentProvider() {
         override fun onCreate() = true

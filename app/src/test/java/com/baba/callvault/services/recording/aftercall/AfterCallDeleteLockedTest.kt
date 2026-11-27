@@ -18,12 +18,13 @@ import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -35,14 +36,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class AfterCallDeleteLockedTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "20261106_101500_in_0501234567.ogg"
     private val uri = "content://test/tree/doc/$name".toUri()
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)

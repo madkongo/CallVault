@@ -18,15 +18,17 @@ import androidx.work.Worker
 import androidx.work.WorkerFactory
 import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +43,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DurationBudgetTest {
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val dao get() = RecordingDatabase.get(context).recordingDao()
@@ -67,14 +75,12 @@ class DurationBudgetTest {
 
     @Before
     fun setUp(): Unit = runBlocking {
-        // Its own preconditions, whatever an earlier class in the fork left: a leftover WorkManager's waiting work is cancelled and its
-        // database closed before a fresh one starts; the catalog is emptied; the failed-probe marks of its rows are reset. The probe
-        // and clock are per call ([seams]), so no other class's code, and no backfill worker, can reach this class's counter.
-        runCatching { WorkManager.getInstance(context).cancelAllWork().result.get() }
-        runCatching { WorkManagerTestInitHelper.closeWorkDatabase() }
-        WorkManagerTestInitHelper.initializeTestWorkManager(
+        // Its own preconditions: the rules drop any WorkManager and catalog rows an earlier class left; [workManagerRule] then starts a
+        // fresh WorkManager. The probe and clock are per call ([seams]), so no other class's code, and no backfill worker, can reach
+        // this class's counter.
+        workManagerRule.start(
             // Both executors synchronous: the list pass's enqueue is done when it returns, under any load or leftover threads.
-            context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor())
+            Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor())
                 .setTaskExecutor(SynchronousExecutor()).setWorkerFactory(idleBackfill).build(),
         )
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
@@ -85,8 +91,6 @@ class DurationBudgetTest {
     fun tearDown(): Unit = runBlocking {
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         clearFailedProbeMarks()
-        runCatching { WorkManager.getInstance(context).cancelAllWork().result.get() }
-        runCatching { WorkManagerTestInitHelper.closeWorkDatabase() }
     }
 
     /** The failed-probe marks are process-wide: none of this class's rows may start marked. */

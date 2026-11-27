@@ -19,10 +19,12 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.services.recording.RecordingForegroundService
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,6 +40,9 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class StartIntentConfirmTest {
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
 
     /** The app context, with `startForegroundService` counted and refusable. */
     private class Ctx(base: Context) : ContextWrapper(base) {
@@ -60,7 +65,8 @@ class StartIntentConfirmTest {
 
     @Before
     fun setUp() {
-        com.baba.callvault.testing.OwnTestWorkManager.own(app)   // the manager queues call-end work: into our own WorkManager
+        // The manager queues call-end work: into our own WorkManager
+        workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
         AppPreferences(app).setRecordingState(RecordingState.ACTIVE)
         AppPreferences(app).setVoipRecordingEnabled(false)
         RecordingForegroundService.lastCallCommandHandledAtMs = 0L
@@ -71,7 +77,6 @@ class StartIntentConfirmTest {
 
     @org.junit.After
     fun tearDown() {
-        com.baba.callvault.testing.OwnTestWorkManager.release(app)
         com.baba.callvault.services.recording.AppCallMissWatch.resetForTest()   // the manager registered its evidence reader (#469)
     }
 
