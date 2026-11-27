@@ -18,6 +18,8 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONObject
+import java.io.File
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -39,37 +41,25 @@ class CatalogMetaMigrationTest {
         context.deleteDatabase(name)
     }
 
-    /** The v7 schema, as RecordingDatabase had it before G16-B; [withRow] puts one catalog row in. */
+    /**
+     * The v7 database built from Room's own exported schema (app/schemas/.../7.json: every table's createSql, its indices and the
+     * room_master_table setup), not hand-written SQL, so a drift between the two cannot pass unnoticed (round 2, L7). [withRow] puts one
+     * catalog row and one merge manifest in.
+     */
     private fun seedVersion7(withRow: Boolean) {
+        val schema = JSONObject(File("schemas/com.baba.callvault.data.recordings.db.RecordingDatabase/7.json").readText()).getJSONObject("database")
+        assertEquals(7, schema.getInt("version"))
         val db = SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath(name), null)
-        db.execSQL(
-            "CREATE TABLE IF NOT EXISTS `recordings` (`displayName` TEXT NOT NULL, `localUri` TEXT, `driveUri` TEXT, `localSizeBytes` INTEGER, " +
-                "`driveSizeBytes` INTEGER, `lastModified` INTEGER NOT NULL, `durationSeconds` INTEGER, `fingerprint` TEXT, " +
-                "`driveNameStale` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(`displayName`))",
-        )
-        db.execSQL(
-            "CREATE TABLE IF NOT EXISTS `merge_parts` (`mergedName` TEXT NOT NULL, `position` INTEGER NOT NULL, `partName` TEXT NOT NULL, " +
-                "`frameStart` INTEGER NOT NULL, `frameCount` INTEGER NOT NULL, `startTimeUs` INTEGER NOT NULL, `durationUs` INTEGER NOT NULL, " +
-                "`originalLastModified` INTEGER NOT NULL, `encoderDelayUs` INTEGER NOT NULL, `encoderPaddingUs` INTEGER NOT NULL, " +
-                "PRIMARY KEY(`mergedName`, `position`))",
-        )
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_merge_parts_partName` ON `merge_parts` (`partName`)")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `pending_user_deletes` (`displayName` TEXT NOT NULL, `createdMs` INTEGER NOT NULL, `copyUris` TEXT NOT NULL DEFAULT '', PRIMARY KEY(`displayName`))")
-        db.execSQL(
-            "CREATE TABLE IF NOT EXISTS `sidecar_cache` (`docId` TEXT NOT NULL, `lastModified` INTEGER NOT NULL, `size` INTEGER NOT NULL, " +
-                "`starred` INTEGER NOT NULL, `contentKey` TEXT, `tagsHash` INTEGER NOT NULL, PRIMARY KEY(`docId`))",
-        )
-        db.execSQL(
-            "CREATE TABLE IF NOT EXISTS `repair_pending` (`originalName` TEXT NOT NULL, `localUri` TEXT NOT NULL, `localSize` INTEGER NOT NULL, " +
-                "`foundAt` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, `stops` INTEGER NOT NULL, `callCancels` INTEGER NOT NULL, " +
-                "`state` TEXT NOT NULL, `repairId` TEXT, `userAsked` INTEGER NOT NULL, PRIMARY KEY(`originalName`))",
-        )
-        db.execSQL(
-            "CREATE TABLE IF NOT EXISTS `repair_superseded` (`originalName` TEXT NOT NULL, `originalLocalUri` TEXT, `originalLocalSize` INTEGER, " +
-                "`originalDriveUri` TEXT, `originalDriveSize` INTEGER, `repairedName` TEXT NOT NULL, `repairId` TEXT NOT NULL, " +
-                "`confirmed` INTEGER NOT NULL, `at` INTEGER NOT NULL, `partial` INTEGER NOT NULL, PRIMARY KEY(`originalName`))",
-        )
-        db.execSQL("CREATE TABLE IF NOT EXISTS `repair_scan_state` (`id` INTEGER NOT NULL, `completedAt` INTEGER, `cursor` TEXT, `passHadUnknown` INTEGER NOT NULL, `restarts` INTEGER NOT NULL, `skipped` TEXT NOT NULL, PRIMARY KEY(`id`))")
+        val entities = schema.getJSONArray("entities")
+        for (i in 0 until entities.length()) {
+            val e = entities.getJSONObject(i)
+            val table = e.getString("tableName")
+            db.execSQL(e.getString("createSql").replace("\${TABLE_NAME}", table))
+            val indices = e.optJSONArray("indices") ?: continue
+            for (j in 0 until indices.length()) db.execSQL(indices.getJSONObject(j).getString("createSql").replace("\${TABLE_NAME}", table))
+        }
+        val setup = schema.getJSONArray("setupQueries")
+        for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
         if (withRow) {
             db.execSQL("INSERT INTO recordings (displayName, localUri, driveUri, lastModified) VALUES ('a.m4a', 'content://local/a', 'content://drive/a', 1700000000000)")
             db.execSQL("INSERT INTO merge_parts VALUES ('m.m4a', 1, 'p.m4a', 0, 10, 0, 1000, 1, 0, 0)")
