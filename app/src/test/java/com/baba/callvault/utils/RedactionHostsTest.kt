@@ -43,7 +43,7 @@ class RedactionHostsTest {
             "a,Kfir.local", "a;Kfir.lan", "(Kfir.home)", "[Kfir.internal]", "<Kfir.localdomain>", "'Kfir.local'",
             "\"Kfir.local\"", "host=Kfir.local", "Kfir-Phone.home.arpa", "Kfir_PC.fritz.box", "KFIR.LOCAL",
         ).forEach { line -> assertRedactsWords(line, "Kfir", "KFIR") }
-        assertRedactsWords("resolved קפיר.local at <lan-ip>", "קפיר")
+        assertRedactsWords("resolved קפיר.local at <ip:private>", "קפיר")
         assertRedactsWords("resolved Galaxy-S23-of-John.lan", "John", "Galaxy")
     }
 
@@ -83,5 +83,39 @@ class RedactionHostsTest {
             "aa:bb:cc:dd:ee:ff", "http://Kfir.local:5555", "hostname=Kfir-Phone next=1", "device_name=Kfir's Galaxy S23",
             "adb-R58M123ABCD-AbCdEf._adb-tls-connect._tcp", "com.android.internal.os.ZygoteInit",
         ).forEach { assertIdempotent(it) }
+    }
+
+    // ---- round 2 ----
+
+    @Test
+    fun everyMdnsServiceNameShapeLosesTheSerial() {
+        assertEquals(listOf("found adb-[id] ok", "found adb-[id] ok"), both("found adb-R58M123ABCD ok"))
+        assertRedactsWords("found adb-R58M-123ABCD-AbCdEf._adb-tls-connect._tcp", "R58M", "123ABCD", "AbCdEf")
+        assertRedactsWords("name=adb-R58M123ABCD:5555", "R58M123ABCD")
+        assertSurvives("service _adb-tls-connect._tcp and adb-tls-pairing")
+        assertSurvives("adb-[SERIAL]-")
+    }
+
+    @Test
+    fun everyMacFormIsHidden() {
+        listOf("mac 0a1b2c3d4e5f up", "mac 0A1B.2C3D.4E5F up", "mac 0a:1b:2c:3d:4e:5f up", "mac 0A-1B-2C-3D-4E-5F up").forEach { line ->
+            both(line).forEach { out -> assertEquals("$line -> $out", "mac [mac] up", out) }
+        }
+        assertSurvives("version 1a2b.3c4d")
+        // Found by the round-2 replay: a UUID's last group is 12 hex, and is not a MAC.
+        assertSurvives("work faecc005-90b3-4adb-9809-0a1b2c3d4e5f done")
+        assertSurvives("deadbeef01")
+    }
+
+    @Test
+    fun aQuotedHostValueWithAnEscapedQuoteGoesWhole() {
+        assertRedactsWords("device_name=\"Kfir \\\"Big\\\" Phone\" next=1", "Kfir", "Big", "Phone")
+        both("device_name=\"Kfir \\\"Big\\\" Phone\" next=1").forEach { assertTrue(it, it.endsWith(" next=1")) }
+    }
+
+    @Test
+    fun aHostLabelLongerThanSixtyThreeCharactersIsStillHidden() {
+        val label = "Kfir" + "x".repeat(80)
+        assertRedactsWords("resolved $label.local ok", "Kfir")
     }
 }

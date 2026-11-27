@@ -27,20 +27,64 @@ internal object RedactionHosts {
     private const val MAC_LENGTH = 17
     private const val MAC_GROUPS = 6
 
-    /** Six two-hex-digit groups joined by one `:` or one `-` throughout, with no hex digit or joiner on either side. */
+    /**
+     * Every MAC form (security R9): six two-hex-digit groups joined by one `:` or one `-` throughout; three four-hex
+     * groups joined by `.` (`0a1b.2c3d.4e5f`); and 12 bare hex characters with a letter and a digit (`0a1b2c3d4e5f`;
+     * an all-digit run is the phone rule's). None may have a hex digit, a letter or a joiner on either side.
+     */
     fun macs(text: String): String {
         val edits = TextEdits(text)
         var i = 0
-        while (i + MAC_LENGTH <= text.length) {
-            val sep = text[i + 2]
-            if ((sep == ':' || sep == '-') && isMacAt(text, i, sep)) {
-                edits.replace(i, i + MAC_LENGTH, MAC_PLACEHOLDER)
-                i += MAC_LENGTH
+        while (i < text.length) {
+            val end = macEnd(text, i)
+            if (end > i) {
+                edits.replace(i, end, MAC_PLACEHOLDER)
+                i = end
             } else {
                 i++
             }
         }
         return edits.result()
+    }
+
+    private fun macEnd(text: String, i: Int): Int {
+        if (!isHex(text[i]) || charBefore(text, i)?.let { isAsciiAlnum(it) } == true) return i
+        if (i + MAC_LENGTH <= text.length) {
+            val sep = text[i + 2]
+            if ((sep == ':' || sep == '-') && isMacAt(text, i, sep)) return i + MAC_LENGTH
+        }
+        // Not after a `-`: the last group of a UUID is 12 hex (found by the round-2 replay in WorkManager ids).
+        if (charBefore(text, i) == '-') return i
+        if (isDottedMacAt(text, i)) return i + DOTTED_LENGTH
+        return if (isBareMacAt(text, i)) i + BARE_LENGTH else i
+    }
+
+    private const val DOTTED_LENGTH = 14
+    private const val BARE_LENGTH = 12
+
+    /** `hhhh.hhhh.hhhh`, nothing hex, alphanumeric or `.` after it. */
+    private fun isDottedMacAt(text: String, i: Int): Boolean {
+        if (i + DOTTED_LENGTH > text.length) return false
+        for (k in 0 until DOTTED_LENGTH) {
+            val c = text[i + k]
+            if (if (k == 4 || k == 9) c != '.' else !isHex(c)) return false
+        }
+        val after = charAt(text, i + DOTTED_LENGTH)
+        return after == null || !(isAsciiAlnum(after) || after == '.')
+    }
+
+    /** 12 bare hex characters, at least one letter and one digit, nothing alphanumeric or `:` `-` `.` after them. */
+    private fun isBareMacAt(text: String, i: Int): Boolean {
+        if (i + BARE_LENGTH > text.length) return false
+        var letter = false
+        var digit = false
+        for (k in i until i + BARE_LENGTH) {
+            val c = text[k]
+            if (!isHex(c)) return false
+            if (c in '0'..'9') digit = true else letter = true
+        }
+        val after = charAt(text, i + BARE_LENGTH)
+        return letter && digit && (after == null || !(isAsciiAlnum(after) || after == ':' || after == '-' || after == '.'))
     }
 
     private fun isMacAt(text: String, i: Int, sep: Char): Boolean {
@@ -58,7 +102,8 @@ internal object RedactionHosts {
 
     /** Longest first, so `.home.arpa` is tried before `.home`. */
     private val SUFFIXES = listOf(".localdomain", ".home.arpa", ".fritz.box", ".internal", ".local", ".home", ".lan")
-    private const val MAX_LABEL = 63
+    /** A DNS name's limit; a label over 63 characters is not valid DNS but is still a name to hide (Kotlin review L5). */
+    private const val MAX_LABEL = 253
 
     /**
      * A LAN host name: one label of 1-63 letters (any script), digits, `-` or `_`, then a LAN suffix, with no dotted
@@ -123,12 +168,18 @@ internal object RedactionHosts {
         return edits.result()
     }
 
-    /** A quoted value to its closing quote (or the end), else up to `,` `;` `)` `]`, the end, or a space before another `key=`. */
+    /**
+     * A quoted value to its closing quote, skipping a backslash-escaped one (or the end), else up to `,` `;` `)` `]`, the
+     * end, or a space before another `key=`.
+     */
     private fun valueEnd(text: String, from: Int): Int {
         val first = charAt(text, from) ?: return from
         if (first == '"' || first == '\'') {
-            val close = text.indexOf(first, from + 1)
-            return if (close < 0) text.length else close + 1
+            var k = from + 1
+            while (k < text.length) {
+                if (text[k] == '\\') k += 2 else if (text[k] == first) return k + 1 else k++
+            }
+            return text.length
         }
         var i = from
         while (i < text.length) {
@@ -150,9 +201,11 @@ internal object RedactionHosts {
     }
 
     /**
-     * `adb-<serial>-<suffix>` (an mDNS service name for Wireless debugging, AdbMdns) → `adb-[id]`: the serial is the
-     * device's. Not after a letter, digit, `_`, `-` or `.`, so the service types `_adb-tls-connect` and
-     * `_adb-tls-pairing` stay; nor `adb-tls-…` written without its underscore.
+     * `adb-<serial>[-<suffix>…]` (an mDNS service name for Wireless debugging, AdbMdns) → `adb-[id]`: the serial is the
+     * device's. Round 2 (security R8): everything after `adb-` up to a character that is not a letter, digit or `-`
+     * (a `.`, `:`, space or the end), so a serial alone, or one holding a dash, goes whole. Not after a letter, digit,
+     * `_`, `-` or `.`, so the service types `_adb-tls-connect` and `_adb-tls-pairing` stay; nor `adb-tls-…` written
+     * without its underscore.
      */
     fun mdnsSerials(text: String): String {
         val edits = TextEdits(text)
@@ -160,22 +213,16 @@ internal object RedactionHosts {
         while (i >= 0) {
             val before = charBefore(text, i)
             val starts = before == null || !(isAsciiAlnum(before) || before == '_' || before == '-' || before == '.')
-            val serialEnd = alnumEnd(text, i + 4)
-            val suffixEnd = if (serialEnd > i + 4 && charAt(text, serialEnd) == '-') alnumEnd(text, serialEnd + 1) else serialEnd
+            var end = i + 4
+            while (end < text.length && (isAsciiAlnum(text[end]) || text[end] == '-')) end++
             val isServiceType = hasAt(text, i + 4, "tls-")
-            if (starts && !isServiceType && suffixEnd > serialEnd + 1 && i >= edits.end) {
-                edits.replace(i, suffixEnd, SERIAL_PLACEHOLDER)
-                i = text.indexOf("adb-", suffixEnd)
+            if (starts && !isServiceType && end > i + 4 && i >= edits.end) {
+                edits.replace(i, end, SERIAL_PLACEHOLDER)
+                i = text.indexOf("adb-", end)
             } else {
                 i = text.indexOf("adb-", i + 4)
             }
         }
         return edits.result()
-    }
-
-    private fun alnumEnd(text: String, from: Int): Int {
-        var i = from
-        while (i < text.length && isAsciiAlnum(text[i])) i++
-        return i
     }
 }
