@@ -63,6 +63,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         runCatching { com.baba.callvault.services.recording.OrphanRecorderSession.settle(applicationContext, settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))) }
             .onFailure { AppLogger.e(TAG, "Orphan recorder check failed: ${it.message}", it) }
         sweepStaleTemps(applicationContext)
+        sweepStagingLeftovers(applicationContext)
         val dir = SafHelper.stagingDirOrNull(applicationContext) ?: return Result.success()
         val files = dir.listFiles().orEmpty()
         // A note whose recording is gone was left by a normal finish (callers delete only the staged file).
@@ -352,6 +353,55 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             }
         }
 
+        /**
+         * G16 §2.4 T13: the staging documents a killed publish left in the user's folder, from the staging register (never a
+         * listing). Not while a call is up (provider I/O, and a finish hands work on). Never throws; one line when it had rows.
+         */
+        internal suspend fun sweepStagingLeftovers(context: Context) {
+            com.baba.callvault.utils.runCatchingSuspend {
+                val register = StagingRegister.of(context)
+                val rows = register.rows()
+                if (rows.isEmpty()) return@runCatchingSuspend
+                if (com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(context)) return@runCatchingSuspend
+                val faults = com.baba.callvault.server.DebugFaults.current()
+                val minAge = if (faults.has(com.baba.callvault.server.DebugFaults.Fault.G16_STAGING_AGE_MS)) {
+                    faults.ms(com.baba.callvault.server.DebugFaults.Fault.G16_STAGING_AGE_MS)
+                } else {
+                    StagingLeftoverSweep.MIN_AGE_MS
+                }
+                val report = StagingLeftoverSweep(LeftoverEnv(context, register)).run(rows, System.currentTimeMillis(), minAge)
+                CallEndLog.record(context, report.line)
+            }.onFailure {
+                CallEndLog.record(context, "temp sweep: staging register pass FAILED (${it.javaClass.simpleName})")
+            }
+        }
+
+        /** The phone side of [StagingLeftoverSweep]: one tree adapter per row's folder, the catalog, the after-save step. */
+        private class LeftoverEnv(private val context: Context, private val register: StagingRegister) : StagingLeftoverSweep.Env {
+            private fun tree(folder: String) = SafPublish.TreeSaf(context, Uri.parse(folder), File(""))
+            override fun query(uri: String) = SafPublish.queryDoc(context, uri)
+            override fun contentKey(uri: String, size: Long): String? =
+                com.baba.callvault.data.recordings.FileFingerprint.of(context, Uri.parse(uri), size, 0L)?.contentKey()
+            override fun findByName(folder: String, name: String): String? = tree(folder).find(name)
+            override fun delete(uri: String): Boolean = android.provider.DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(uri))
+            override fun rename(uri: String, name: String): String? =
+                android.provider.DocumentsContract.renameDocument(context.contentResolver, Uri.parse(uri), name)?.toString()
+            override fun privateSize(path: String): Long? = File(path).takeIf { it.isFile }?.length()
+            override suspend fun catalogued(name: String): Boolean? = RecordingCatalog.contains(context, name)
+            override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) {
+                // G16-C: origin from register.caller, provenUri = register.uri (a URI in our own register proves we wrote it).
+                RecordingCatalog.recordLocal(context, name, Uri.parse(uri), size, row.createdAt)
+                if (row.caller == StagingRegister.Caller.MERGE) return // catalogued as merged, without its merge manifest
+                val mime = runCatching { SafPublish.queryDoc(context, uri)?.mime }.getOrNull()?.takeIf { it.startsWith("audio/") }
+                    ?: if (name.endsWith(".m4a", ignoreCase = true)) "audio/mp4" else "audio/ogg"
+                SavedCallSteps.afterSaved(
+                    context, SavedCallSteps.Saved(name, Uri.parse(uri), mime, size, null, SavedCallSteps.Kind.FINISHED, held = false, cut = null),
+                )
+            }
+            override fun removeRow(uri: String) { register.remove(uri, durable = true) }
+            override fun record(line: String) = CallEndLog.record(context, line)
+        }
+
         private fun mergeTempDir(context: Context): File? = File(context.cacheDir, "merge-temp").takeIf { it.isDirectory }
 
         /**
@@ -361,7 +411,9 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
          * as before.
          */
         fun scheduleAtStartIfNeeded(context: Context) {
-            val needed = runCatching { hasStagedWork(SafHelper.stagingDirOrNull(context), mergeTempDir(context)) }.getOrDefault(true)
+            val needed = runCatching {
+                hasStagedWork(SafHelper.stagingDirOrNull(context), mergeTempDir(context)) || StagingRegister.of(context).rows().isNotEmpty()
+            }.getOrDefault(true)
             if (needed) schedule(context) else AppLogger.d(TAG, "Nothing staged at start; rescue check not queued")
         }
 
