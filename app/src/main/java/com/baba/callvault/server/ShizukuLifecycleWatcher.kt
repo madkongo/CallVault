@@ -60,6 +60,8 @@ object ShizukuLifecycleWatcher {
         AppLogger.w(TAG, "Shizuku stopped; calls will not be recorded until it is started again")
         // The binder-death event is positive and newer than any read: Shizuku's server is gone now (design W3-G07 §3.2).
         ShizukuStatusCache.record(ShizukuStatus.NOT_RUNNING, SystemClock.elapsedRealtime())
+        // Shizuku's own death takes our recorder with it: never counted as the phone killing the recorder (r2 L5).
+        ShizukuRecorderHealth.onShizukuDied(SystemClock.elapsedRealtime())
         Thread {
             runCatching { SilentFailureNotifier.warnRecorderDownNow(context, DownSource.SHIZUKU_DIED, CauseHint.SHIZUKU_DIED) }
                 .onFailure { AppLogger.w(TAG, "Could not post the Shizuku-stopped alert: ${it.javaClass.simpleName}") }

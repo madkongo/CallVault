@@ -86,7 +86,8 @@ class ShizukuNoticeDecisionTest {
     @Test fun `not running is SHIZUKU_NOT_RUNNING`() = assertEquals(SHIZUKU_NOT_RUNNING, of(ShizukuStatus.NOT_RUNNING))
     @Test fun `no permission is SHIZUKU_NO_PERMISSION`() = assertEquals(SHIZUKU_NO_PERMISSION, of(ShizukuStatus.NO_PERMISSION))
     @Test fun `running with two quick deaths is SHIZUKU_KILLED`() = assertEquals(SHIZUKU_KILLED, of(ShizukuStatus.READY, ShizukuRecorderHealth.Counts(0, 2)))
-    @Test fun `running with one bind timeout is SHIZUKU_NO_BIND`() = assertEquals(SHIZUKU_NO_BIND, of(ShizukuStatus.READY, ShizukuRecorderHealth.Counts(1, 0)))
+    @Test fun `running with two bind timeouts is SHIZUKU_NO_BIND`() = assertEquals(SHIZUKU_NO_BIND, of(ShizukuStatus.READY, ShizukuRecorderHealth.Counts(2, 0)))
+    @Test fun `running with one bind timeout names nothing (r2, L5)`() = assertEquals(STARTING, of(ShizukuStatus.READY, ShizukuRecorderHealth.Counts(1, 0)))
     @Test fun `KILLED outranks NO_BIND`() = assertEquals(SHIZUKU_KILLED, of(ShizukuStatus.READY, ShizukuRecorderHealth.Counts(4, 2)))
     @Test fun `one death alone names nothing`() = assertEquals(STARTING, of(ShizukuStatus.READY, ShizukuRecorderHealth.Counts(0, 1)))
     @Test fun `running with neither is STARTING`() = assertEquals(STARTING, of(ShizukuStatus.READY))
@@ -103,7 +104,7 @@ class ShizukuNoticeDecisionTest {
     fun `current reads the fresh cache and the health`() {
         shizukuMode()
         ShizukuStatusCache.record(ShizukuStatus.READY, SystemClock.elapsedRealtime())
-        ShizukuRecorderHealth.onBindOutcome(ShizukuBind.BindTimedOut)
+        repeat(2) { ShizukuRecorderHealth.onBindOutcome(ShizukuBind.BindTimedOut) }
 
         assertEquals(SHIZUKU_NO_BIND, ReadinessNoticeText.current(context, ready = false))
     }
@@ -224,7 +225,7 @@ class ShizukuNoticeDecisionTest {
         shizukuMode()
         var status = ShizukuStatus.READY
         repeat(3) { ShizukuDownDiagnosis.refresh(context, readStatus = { status }) }
-        ShizukuRecorderHealth.onBindOutcome(ShizukuBind.BindTimedOut)
+        repeat(2) { ShizukuRecorderHealth.onBindOutcome(ShizukuBind.BindTimedOut) }
         repeat(2) { ShizukuDownDiagnosis.refresh(context, readStatus = { status }) }
         ShizukuRecorderHealth.onBindOutcome(ShizukuBind.BindTimedOut) // a count change alone is not a new cause
         ShizukuDownDiagnosis.refresh(context, readStatus = { status })
@@ -234,7 +235,7 @@ class ShizukuNoticeDecisionTest {
         val lines = UsbDebuggingEvents.readForReport(context).orEmpty().lines().filter { "shizuku cause:" in it }
         assertEquals(lines.joinToString("\n"), 3, lines.size)
         assertTrue(lines[0], lines[0].endsWith("shizuku cause: STARTING (status=READY, bindTimeouts=0, deathsAfterBind=0)"))
-        assertTrue(lines[1], lines[1].endsWith("shizuku cause: SHIZUKU_NO_BIND (status=READY, bindTimeouts=1, deathsAfterBind=0)"))
+        assertTrue(lines[1], lines[1].endsWith("shizuku cause: SHIZUKU_NO_BIND (status=READY, bindTimeouts=2, deathsAfterBind=0)"))
         assertTrue(lines[2], lines[2].contains("shizuku cause: SHIZUKU_NOT_RUNNING (status=NOT_RUNNING"))
     }
 

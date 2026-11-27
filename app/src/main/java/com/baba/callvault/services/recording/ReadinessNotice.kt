@@ -165,13 +165,16 @@ enum class ReadinessNotice {
                 status == com.baba.callvault.server.ShizukuStatus.NOT_RUNNING -> SHIZUKU_NOT_RUNNING
             status == com.baba.callvault.server.ShizukuStatus.NO_PERMISSION -> SHIZUKU_NO_PERMISSION
             status == com.baba.callvault.server.ShizukuStatus.READY && counts.deathsAfterBind >= KILLED_AFTER_DEATHS -> SHIZUKU_KILLED
-            status == com.baba.callvault.server.ShizukuStatus.READY && counts.bindTimeouts >= 1 -> SHIZUKU_NO_BIND
+            status == com.baba.callvault.server.ShizukuStatus.READY && counts.bindTimeouts >= NO_BIND_AFTER_TIMEOUTS -> SHIZUKU_NO_BIND
             recoveryStuck -> STUCK
             else -> STARTING
         }
 
         /** Quick deaths after a bind before the phone is said to keep stopping the recorder: one can be a single kill. */
         const val KILLED_AFTER_DEATHS = 2
+
+        /** Bind failures in a row before Shizuku is said not to start the recorder: one slow bind after a boot is normal (r2 L5). */
+        const val NO_BIND_AFTER_TIMEOUTS = 2
     }
 }
 

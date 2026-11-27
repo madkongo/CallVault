@@ -28,11 +28,19 @@ object ShizukuRecorderHealth {
     /** A death this soon after a fresh binder counts as "this phone stopped it". */
     const val DEATH_WINDOW_MS = 10 * 60_000L
 
+    /**
+     * Shizuku's own death and our recorder's death arrive as two binder deaths in either order; within this much of each other
+     * they are one event, Shizuku's (G07-B r2 L5).
+     */
+    const val SHIZUKU_DEATH_EXPLAINS_MS = 10_000L
+
     data class Counts(val bindTimeouts: Int, val deathsAfterBind: Int)
 
     private var bindTimeouts = 0
     private var deathsAfterBind = 0
     private var boundAtMs: Long? = null
+    private var lastCountedDeathAtMs: Long? = null
+    private var shizukuDiedAtMs: Long? = null
 
     @Synchronized
     fun onBindOutcome(bind: ShizukuBind) {
@@ -57,10 +65,31 @@ object ShizukuRecorderHealth {
         val age = nowMs - at
         if (age < 0) return
         boundAtMs = null
-        if (age <= DEATH_WINDOW_MS) deathsAfterBind++ else deathsAfterBind = 0
+        // Shizuku died just before: its own death took our recorder with it. That is SHIZUKU_NOT_RUNNING, never KILLED.
+        val shizukuDied = shizukuDiedAtMs
+        if (shizukuDied != null && nowMs - shizukuDied in 0..SHIZUKU_DEATH_EXPLAINS_MS) return
+        if (age <= DEATH_WINDOW_MS) {
+            deathsAfterBind++
+            lastCountedDeathAtMs = nowMs
+        } else {
+            deathsAfterBind = 0
+        }
     }
 
-    fun onShizukuDied(nowMs: Long) = Unit
+    /**
+     * Shizuku's server died (its binder): a recorder death counted just before is taken back, and one that follows soon is not
+     * counted. KILLED is only our user service dying while Shizuku runs (G07-B r2 L5, coordinator decision).
+     */
+    @Synchronized
+    fun onShizukuDied(nowMs: Long) {
+        shizukuDiedAtMs = nowMs
+        boundAtMs = null
+        val counted = lastCountedDeathAtMs
+        if (counted != null && nowMs - counted in 0..SHIZUKU_DEATH_EXPLAINS_MS && deathsAfterBind > 0) {
+            deathsAfterBind--
+            lastCountedDeathAtMs = null
+        }
+    }
 
     @Synchronized
     fun counts(): Counts = Counts(bindTimeouts, deathsAfterBind)
@@ -71,5 +100,7 @@ object ShizukuRecorderHealth {
         bindTimeouts = 0
         deathsAfterBind = 0
         boundAtMs = null
+        lastCountedDeathAtMs = null
+        shizukuDiedAtMs = null
     }
 }

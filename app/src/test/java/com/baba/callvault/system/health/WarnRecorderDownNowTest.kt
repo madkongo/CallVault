@@ -158,7 +158,7 @@ class WarnRecorderDownNowTest {
         every { RecorderBackend.shizukuStatus(any()) } returns ShizukuStatus.READY
         val asked = CountDownLatch(1)
         every { RecorderBackend.ensureRunning(any(), any(), any()) } answers {
-            ShizukuRecorderHealth.onBindOutcome(com.baba.callvault.server.ShizukuBind.BindTimedOut)
+            repeat(2) { ShizukuRecorderHealth.onBindOutcome(com.baba.callvault.server.ShizukuBind.BindTimedOut) }
             asked.countDown(); false
         }
 
