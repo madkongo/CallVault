@@ -36,6 +36,17 @@ object RecorderApiLevel {
         }
     }
 
+    /**
+     * The onDaemonReady pre-probe (§2c): reads the level once for a fresh binder, bounded (the recorder answers at once; a hung one
+     * costs at most [PREFETCH_CAP_MS] on the callback thread), so the call-start path rarely pays for it. A timeout or a throw caches
+     * nothing: the start probes again (r2 L1).
+     */
+    fun prefetch(service: IRecorderService, log: (String) -> Unit) {
+        com.baba.callvault.integrations.adb.BoundedCall.run("cv-recorder-level", PREFETCH_CAP_MS, log) { of(service, log) }
+    }
+
+    const val PREFETCH_CAP_MS = 2_000L
+
     internal fun clearForTest() = synchronized(cache) { cache.clear() }
 }
 

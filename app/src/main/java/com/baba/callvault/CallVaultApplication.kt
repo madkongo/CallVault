@@ -351,6 +351,10 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     // A fresh host collects nothing until it is told to. Do this first and cheaply, so a daemon
     // that relaunched mid-session is logging again before anything else happens to it.
     RecorderBackend.syncDiagnostics(applicationContext)
+    // G02-E §2c: the recorder's API level, read once per fresh binder here, so the call start rarely pays the probe. Bounded.
+    RecorderConnection.service?.let { svc ->
+        com.baba.callvault.server.RecorderApiLevel.prefetch(svc) { AppLogger.w("CV:CallVaultApplication", it) }
+    }
     // Shizuku mode's Wi-Fi join watch lives in the recorder and dies with it: arm it on every fresh binder
     // (review N15). Async, and a no-op unless Shizuku mode and the setting are on.
     com.baba.callvault.services.recording.WifiJoinWatch.sync(applicationContext)

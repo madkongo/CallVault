@@ -90,4 +90,24 @@ class RecorderApiLevelTest {
         RecorderStart.recording(s, "voice_call", "opus", 32_000, null, null) {}
         verify(exactly = 1) { s.startRecording(any(), any(), any(), any()) }
     }
+
+    @Test
+    fun `the onDaemonReady prefetch caches a real reading, so the start pays no probe`() {
+        var calls = 0
+        val s = service { calls++; 1 }
+        RecorderApiLevel.prefetch(s) {}
+        assertEquals(1, calls)
+        RecorderStart.recording(s, "voice_call", "aac", 64_000, null, fd()) {}
+        assertEquals(1, calls)
+        verify(exactly = 1) { s.startRecording2(any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `a prefetch that throws caches nothing - the start probes again`() {
+        var calls = 0
+        val s = service { calls++; if (calls == 1) throw android.os.RemoteException("busy") else 1 }
+        RecorderApiLevel.prefetch(s) {}
+        RecorderStart.recording(s, "voice_call", "aac", 64_000, null, fd()) {}
+        assertEquals(2, calls)
+    }
 }
