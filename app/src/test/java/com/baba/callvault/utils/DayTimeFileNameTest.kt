@@ -15,6 +15,7 @@ import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.recordings.RecordingMetadata
 import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.integrations.scrcpy.ScrcpyAudioCodec
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.utils.CustomFileNameTemplate.Problem
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -26,6 +27,7 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -35,6 +37,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DayTimeFileNameTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     /** 2026-11-12 14:35:20 in the test JVM's own time zone, which is the zone the formatter and the parser both use. */

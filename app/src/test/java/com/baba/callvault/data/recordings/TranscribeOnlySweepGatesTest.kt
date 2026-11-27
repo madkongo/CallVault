@@ -15,9 +15,11 @@ import com.baba.callvault.system.health.SyncHealthPolicy
 import com.baba.callvault.system.storage.CloudCopyPolicy
 import com.baba.callvault.system.storage.RetentionPolicy
 import com.baba.callvault.system.storage.StorageCapPolicy
+import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,6 +42,9 @@ import org.robolectric.annotation.Config
 // SDK 35 while the app targets 36, same as MergeCandidatesTest beside it.
 @Config(sdk = [35])
 class TranscribeOnlySweepGatesTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val DEFAULT_TEMPLATE = com.baba.callvault.data.AppPreferences.DefaultsValue.FILE_NAME_TEMPLATE
 

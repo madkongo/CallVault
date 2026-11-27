@@ -15,6 +15,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.system.storage.FolderCheckState
 import com.baba.callvault.system.storage.FolderReading
 import com.baba.callvault.system.storage.RecordingFolderCheck
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
@@ -24,6 +25,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,6 +38,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class HomeFolderLiveTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val folder = "content://com.android.externalstorage.documents/tree/primary%3ARecordings".toUri()

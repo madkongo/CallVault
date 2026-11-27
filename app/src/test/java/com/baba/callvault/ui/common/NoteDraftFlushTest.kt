@@ -11,6 +11,7 @@ package com.baba.callvault.ui.common
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.UserWrites
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.ui.screens.HomeUserWrites
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -20,6 +21,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -34,6 +36,9 @@ import java.util.Collections
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class NoteDraftFlushTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val written: MutableList<String> = Collections.synchronizedList(ArrayList())

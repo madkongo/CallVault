@@ -11,9 +11,11 @@ package com.baba.callvault.data.waveform
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,6 +33,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35]) // Robolectric 4.14 max; project targets SDK 36
 class RecordingNoteTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 

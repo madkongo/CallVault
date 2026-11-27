@@ -13,12 +13,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.summary.SummaryControl
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +30,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class TranscriptionControlTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val cancelled = mutableListOf<String>()

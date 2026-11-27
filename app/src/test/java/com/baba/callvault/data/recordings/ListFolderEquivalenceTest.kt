@@ -18,11 +18,13 @@ import android.provider.DocumentsContract
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.system.storage.SafHelper
+import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -46,6 +48,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class ListFolderEquivalenceTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     /** One folder: [rows] (name, mime, size, modified); every query counted; [nullCursor] / [throwOnList] for the failure rows. */
     class Provider : ContentProvider() {

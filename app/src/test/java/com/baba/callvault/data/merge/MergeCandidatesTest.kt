@@ -11,9 +11,11 @@ package com.baba.callvault.data.merge
 import androidx.core.net.toUri
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingSource
+import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +30,9 @@ import org.robolectric.annotation.Config
 // Robolectric 4.14 tops out at SDK 35 while the app targets 36, same as RecordingSelectionTest.
 @Config(sdk = [35])
 class MergeCandidatesTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private fun call(name: String, number: String?, onDevice: Boolean = true) =
         RecordingItem(

@@ -12,9 +12,11 @@ import android.net.Uri
 import androidx.core.net.toUri
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingSource
+import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -29,6 +31,9 @@ import org.robolectric.annotation.Config
 // Robolectric 4.14 tops out at SDK 35 while the app targets 36, same as CallLogReaderTest.
 @Config(sdk = [35])
 class RecordingSelectionTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private fun device(name: String) = item(name, RecordingSource.LOCAL, local = "content://dev/$name")
     private fun drive(name: String) = item(name, RecordingSource.DRIVE, drive = "content://drv/$name")

@@ -11,7 +11,9 @@ package com.baba.callvault.data.transcripts
 import android.net.Uri
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.transcripts.db.RecordingLabelEntry
+import com.baba.callvault.testing.IsolatedDbRule
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -25,6 +27,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class LibraryLabelsTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     @Test
     fun `a recording is labelled the way its row is titled`() {

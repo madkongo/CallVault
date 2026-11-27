@@ -22,6 +22,7 @@ import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import kotlinx.coroutines.runBlocking
@@ -44,6 +45,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class TranscriptionParkingTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     @get:Rule
     val workManagerRule = IsolatedWorkManagerRule()

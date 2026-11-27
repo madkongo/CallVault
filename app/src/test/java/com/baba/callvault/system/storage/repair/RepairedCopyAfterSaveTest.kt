@@ -11,8 +11,10 @@ package com.baba.callvault.system.storage.repair
 import android.net.Uri
 import com.baba.callvault.system.storage.SavedCallSteps
 import com.baba.callvault.system.storage.SavedCallStepsTableTest
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -26,6 +28,10 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RepairedCopyAfterSaveTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     @Test
     fun `a repaired copy stores its length and never routes its details file a second time`() = runBlocking {
         val steps = SavedCallStepsTableTest.RecordingSteps()

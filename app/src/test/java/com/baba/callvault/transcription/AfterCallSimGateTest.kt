@@ -16,6 +16,7 @@ import com.baba.callvault.data.calls.CallSim
 import com.baba.callvault.data.calls.SimCard
 import com.baba.callvault.data.calls.SimChoice
 import com.baba.callvault.data.calls.SimId
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.transcription.AfterCallSimGate.Verdict
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
@@ -26,6 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,6 +40,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AfterCallSimGateTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val work = SimCard(label = "Work", slot = 2, subId = 4, iccId = null, accountId = "4")

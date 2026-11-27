@@ -18,6 +18,7 @@ import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import io.mockk.every
 import io.mockk.mockk
@@ -42,6 +43,9 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class FingerprintBackfillWorkerTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     @get:Rule
     val workManagerRule = IsolatedWorkManagerRule()

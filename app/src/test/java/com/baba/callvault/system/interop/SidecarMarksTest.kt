@@ -18,6 +18,7 @@ import com.baba.callvault.data.transcripts.CascadeReason
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.system.interop.SidecarMarks.Mark
 import com.baba.callvault.system.interop.TranscriptSidecar.SidecarApply
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -43,6 +44,9 @@ import java.util.concurrent.CountDownLatch
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class SidecarMarksTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     @get:Rule
     val workManagerRule = IsolatedWorkManagerRule()

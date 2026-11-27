@@ -26,6 +26,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.AppPreferences.AfterCallAskStyle
 import com.baba.callvault.data.AppPreferences.AfterCallMode
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.testing.IsolatedDbRule
 import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -47,6 +48,9 @@ import org.robolectric.shadows.ShadowSettings
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AfterCallDecisionTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     @get:Rule
     val workManagerRule = IsolatedWorkManagerRule()
