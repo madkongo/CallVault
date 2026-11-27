@@ -10,19 +10,19 @@ package com.baba.callvault.data
 
 import android.annotation.SuppressLint
 import android.content.Context
-import com.baba.callvault.utils.DurablePrefs
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Note texts whose database write failed (G11-A, #268 M5): `(name, text, attempt)`, retried at the next app start, the
- * next ON_START and the next successful write. Prefs, not a table, on purpose: an entry exists exactly when the database
- * write failed (SQLiteFull), so the database cannot hold it. Per-device state: G09 keeps it out of settings export.
+ * The note journal (G11-A, #268 M5, r2 #5): `(name, text, attempt)` for every note save from the moment it is made until the
+ * same text is in Room, and for a save whose Room write failed. Retried at the next app start, the next ON_START and the
+ * next successful write. Prefs, not a table, on purpose: it must hold exactly when the database cannot (SQLiteFull).
+ * Per-device state: G09 keeps it out of settings export.
  *
  * Every write is a `commit()`; when even that fails (a full disk) the text is held in memory for the life of the process
- * and retried the same way. Only [UserWrites]' consumer touches it, on IO.
+ * and retried the same way. NOT `@DurablePrefs(offMain)`: [UserWrites.note] journals on its caller's thread, the main
+ * thread on a rotation, so that no kill can land between "typed" and "on disk"; the consumer's updates run on IO.
  */
-@DurablePrefs(offMain = "only UserWrites' FIFO consumer calls it, on Dispatchers.IO")
 internal object PendingNoteWrites {
 
     const val PREFS_NAME = "pending_note_writes"
@@ -35,6 +35,7 @@ internal object PendingNoteWrites {
     private val inMemory = ConcurrentHashMap<String, Entry>()
 
     /** Stores [entry], replacing any older text for the name. False when only the in-memory copy holds it. */
+    @Synchronized
     fun put(context: Context, entry: Entry): Boolean {
         val value = JSONObject().put(FIELD_TEXT, entry.text).put(FIELD_ATTEMPT, entry.attempt).toString()
         val committed = commit(context) { putString(entry.name, value) }
@@ -42,7 +43,22 @@ internal object PendingNoteWrites {
         return committed
     }
 
+    /** Drops [name]'s entry only while it still holds [text]: a newer edit journaled meanwhile stays. */
+    @Synchronized
+    fun dropIfSame(context: Context, name: String, text: String) {
+        if (current(context, name)?.text == text) drop(context, name)
+    }
+
+    /** Records a failed attempt for [entry] only while the journal still holds its text. */
+    @Synchronized
+    fun replaceIfSame(context: Context, entry: Entry) {
+        if (current(context, entry.name)?.text == entry.text) put(context, entry)
+    }
+
+    private fun current(context: Context, name: String): Entry? = all(context).firstOrNull { it.name == name }
+
     /** Drops [name]'s entry: its write succeeded, a newer edit replaced it, or the recording is gone. */
+    @Synchronized
     fun drop(context: Context, name: String) {
         inMemory.remove(name)
         if (prefs(context).contains(name)) commit(context) { remove(name) }

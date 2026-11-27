@@ -167,6 +167,55 @@ class UserWritesTest {
         assertEquals(Presence.UNKNOWN, UserWrites.presenceOf(context, "x.ogg", other))
     }
 
+    @Test
+    fun `r2 M3 - a note on a summary-only reading view (no catalog, no transcript row) is saved`() = runBlocking {
+        UserWrites.reads = UserWrites.Reads({ _, _ -> false }, { _, _ -> false }, { null }, otherRows = { _, _ -> true })
+        assertEquals(Presence.PRESENT, UserWrites.presenceOf(context, "summary-only.ogg", emptySet()))
+        UserWrites.note(context, "summary-only.ogg", "about the summary")
+        settle()
+        assertEquals(listOf("summary-only.ogg=about the summary"), written.toList())
+    }
+
+    @Test
+    fun `r2 #5 - the typed text is on disk before it is only in memory`() {
+        val gate = CompletableDeferred<Unit>()
+        UserWrites.write(context, UserWrites.Kind.TAGS, null) { gate.await() } // the FIFO is busy: the note waits in memory
+        UserWrites.note(context, "kill.ogg", "typed just before a kill")
+        // A kill now: the journal already holds it, so the next start writes it.
+        val journaled = PendingNoteWrites.all(context).filter { it.name == "kill.ogg" }.map { it.text }
+        gate.complete(Unit) // always freed, so a failing assertion cannot stall the shared FIFO for the next tests
+        assertEquals(listOf("typed just before a kill"), journaled)
+        settle()
+        assertEquals(listOf("kill.ogg=typed just before a kill"), written.toList())
+        assertTrue("dropped once the same text is in Room", PendingNoteWrites.all(context).none { it.name == "kill.ogg" })
+    }
+
+    @Test
+    fun `r2 #5 - an older write's success never drops a newer journaled edit`() {
+        val gate = CompletableDeferred<Unit>()
+        UserWrites.noteRowWriter = { _, name, text -> if (text == "older") gate.await(); written += "$name=$text" }
+        UserWrites.note(context, "two.ogg", "older")
+        UserWrites.note(context, "two.ogg", "newer")
+        gate.complete(Unit)
+        UserWrites.barrier(context) // keep the order visible: both writes land, newest last
+        settle()
+        assertEquals(listOf("two.ogg=older", "two.ogg=newer"), written.toList())
+        assertTrue(PendingNoteWrites.all(context).none { it.name == "two.ogg" })
+    }
+
+    @Test
+    fun `r2 - a failed save is reported to the note field, and cleared by the retry`() {
+        var fail = true
+        UserWrites.noteRowWriter = { _, name, text -> if (fail) throw SQLiteFullException("disk full") else written += "$name=$text" }
+        UserWrites.note(context, "f.ogg", "text")
+        settle()
+        assertTrue("f.ogg" in UserWrites.failedNotes.value)
+        fail = false
+        UserWrites.retryPending(context)
+        settle(); settle()
+        assertFalse("f.ogg" in UserWrites.failedNotes.value)
+    }
+
     // ---- M5: a failed save is kept and retried ----
 
     @Test

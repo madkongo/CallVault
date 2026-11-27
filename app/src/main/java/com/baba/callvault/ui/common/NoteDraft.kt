@@ -46,6 +46,18 @@ class NoteDraft(
     var text by mutableStateOf(initial)
         private set
 
+    /**
+     * True while the last save failed and waits for a retry (r2): the field keeps the user's text and never snaps back to
+     * the older stored value; the screen says it is not saved yet.
+     */
+    var retrying by mutableStateOf(false)
+        private set
+
+    /** The writer's answer for this note: true while its last save is waiting for a retry. */
+    fun saveFailed(failed: Boolean) {
+        retrying = failed
+    }
+
     /** True when the store holds what the field shows. */
     var isSaved by mutableStateOf(true)
         private set
@@ -80,6 +92,7 @@ class NoteDraft(
 
     /** The store's current value: adopted unless letters are being typed over it, or it is an older echo (L7). */
     fun stored(value: String) {
+        if (retrying && value != text) return // a failed save: the typed text stays, the older store value is not adopted
         val waiting = lastEnqueued
         if (waiting != null) {
             if (value != waiting && clock() - lastEnqueuedAt < ECHO_WAIT_MS) return
@@ -110,7 +123,7 @@ class NoteDraft(
  * starts, so a note half-typed on one call is never written under the next.
  */
 @Composable
-fun rememberNoteDraft(stored: String, key: Any?, onSave: (String) -> Unit): NoteDraft {
+fun rememberNoteDraft(stored: String, key: Any?, onSave: (String) -> Unit, saveFailed: Boolean = false): NoteDraft {
     val scope = rememberCoroutineScope()
     val latestSave = rememberUpdatedState(onSave)
     val latestKey = rememberUpdatedState(key)
@@ -120,6 +133,7 @@ fun rememberNoteDraft(stored: String, key: Any?, onSave: (String) -> Unit): Note
             ownerBoundSave(key, { latestKey.value }, onSave) { latestSave.value },
         )
     }
+    LaunchedEffect(draft, saveFailed) { draft.saveFailed(saveFailed) }
     LaunchedEffect(draft, stored) { draft.stored(stored) }
     DisposableEffect(draft) { onDispose { draft.flush() } }
     // Leaving the app (Home, the app-lock swap, a swipe-kill after ON_STOP) saves too: onDispose may never come (#268).

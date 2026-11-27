@@ -22,9 +22,11 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
@@ -68,8 +70,21 @@ object UserWrites {
      * Saves [text] as [displayName]'s note (blank removes it). [copyKeys] are the document keys
      * ([RecordingDeleter.keyOf]) of the copies the page showed when the edit was made; a transcript-only note has none.
      */
-    fun note(context: Context, displayName: String, text: String, copyKeys: Set<String> = emptySet()) =
+    fun note(context: Context, displayName: String, text: String, copyKeys: Set<String> = emptySet()) {
+        // On disk BEFORE it is only in memory (r2 #5): a kill between here and the Room write never loses the typed text;
+        // the next start retries it. A small prefs commit on the calling thread (the main thread on a rotation) is the
+        // price of that; the consumer drops the entry once the same text is in Room.
+        PendingNoteWrites.put(context.applicationContext, PendingNoteWrites.Entry(displayName, text, attempt = 1))
+        queued.merge(displayName, 1, Int::plus)
         send(context, Item.Note(displayName, text, copyKeys, attempt = 1))
+    }
+
+    /** Names whose last note save failed and is waiting for a retry: the note field keeps the text and says so. */
+    val failedNotes: StateFlow<Set<String>> get() = _failedNotes
+    private val _failedNotes = MutableStateFlow<Set<String>>(emptySet())
+
+    /** How many note saves per name are still in the channel; a retry never re-sends a name that is queued. */
+    private val queued = java.util.concurrent.ConcurrentHashMap<String, Int>()
 
     /** Runs [block], one short Room write about [displayName] (or about no single recording), in the FIFO. */
     fun write(context: Context, kind: Kind, displayName: String?, copyKeys: Set<String> = emptySet(), block: suspend () -> Unit) =
@@ -90,10 +105,11 @@ object UserWrites {
 
     /**
      * The one durable-launch pattern for UI work that must outlive the screen (CH04, CH12; G10's Stop sites use it).
-     * Starts at once (UNDISPATCHED), on the process scope; a throw is logged with its class name, never a crash.
+     * Runs on the process scope (IO); a throw is logged with its class name, never a crash.
      */
     fun launchDurable(kind: Kind, block: suspend () -> Unit): Job =
-        ProcessScope.scope.launch(handler, start = CoroutineStart.UNDISPATCHED) {
+        // Dispatched on the process scope's IO dispatcher, never on the caller's thread (a UI caller stays light).
+        ProcessScope.scope.launch(handler) {
             runCatchingSuspend { block() }.onFailure { logFailure(kind.name, it) }
         }
 
@@ -124,28 +140,32 @@ object UserWrites {
                 }
                 runCatchingSuspend { item.block() }.onFailure { logFailure(item.kind.name, it) }
             }
-            is Item.Note -> writeNote(context, item)
+            is Item.Note -> try { writeNote(context, item) } finally { queued.computeIfPresent(item.name) { _, n -> if (n <= 1) null else n - 1 } }
             Item.RetryPending -> retryPendingNow(context)
         }
     }
 
     private suspend fun writeNote(context: Context, item: Item.Note) {
         if (presenceOf(context, item.name, item.copyKeys) == Presence.GONE) {
-            PendingNoteWrites.drop(context, item.name)
+            PendingNoteWrites.dropIfSame(context, item.name, item.text)
+            _failedNotes.update { it - item.name }
             CallEndLog.record(context, "note write dropped: recording deleted")
             return
         }
         val written = runCatchingSuspend { noteRowWriter(context, item.name, item.text) }
         if (written.isFailure) {
             val failure = written.exceptionOrNull()!!
-            PendingNoteWrites.put(context, PendingNoteWrites.Entry(item.name, item.text, item.attempt))
+            // Kept for a retry, unless a newer edit has already replaced it in the journal.
+            PendingNoteWrites.replaceIfSame(context, PendingNoteWrites.Entry(item.name, item.text, item.attempt))
+            _failedNotes.update { it + item.name }
             val failureClass = failure.javaClass.simpleName
             CallEndLog.record(context, "note write failed; kept to retry ($failureClass)")
             if (item.attempt == 1) toast(context, R.string.note_save_failed_retrying)
             return
         }
-        // A newer edit replaces an older failed one; a success clears it.
-        PendingNoteWrites.drop(context, item.name)
+        // A success clears the journal entry, but only for this text: a newer edit queued behind it stays on record.
+        PendingNoteWrites.dropIfSame(context, item.name, item.text)
+        _failedNotes.update { it - item.name }
         launchDurable(Kind.NOTE) { sidecarRefresher(context, item.name) }
         retryPendingNow(context)
     }
@@ -153,6 +173,7 @@ object UserWrites {
     /** Re-enqueues every pending note behind what is already queued, so a newer edit queued meanwhile still wins. */
     private fun retryPendingNow(context: Context) {
         PendingNoteWrites.all(context).forEach { entry ->
+            if (queued.containsKey(entry.name)) return@forEach // its own save is still in the channel
             if (!queuedRetries.add(entry.name)) return@forEach
             channel.trySend(Item.Write(Kind.NOTE, null, emptySet()) {
                 queuedRetries.remove(entry.name)
@@ -167,7 +188,7 @@ object UserWrites {
     private val queuedRetries = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap<String, Boolean>())
 
     /**
-     * M5 and R2-M3, in this order: a catalog row or a transcript row READ present is PRESENT (a re-import or a restored file
+     * M5 and R2-M3, in this order: a catalog, transcript, summary or note row READ present is PRESENT (a re-import or a restored file
      * under the same name keeps its note); both READ absent is GONE; a catalog read that failed, with an entry in
      * [RecordingDeleter.completedThisProcess] whose deleted keys include every (non-empty, L5) copy key the write was queued
      * with, is GONE; anything else is UNKNOWN, and a note is written: losing a note is worse than an orphan row.
@@ -175,8 +196,9 @@ object UserWrites {
     internal suspend fun presenceOf(context: Context, name: String, copyKeys: Set<String>): Presence {
         val inCatalog = reads.catalog(context, name)
         val transcript = reads.transcript(context, name)
-        if (inCatalog == true || transcript == true) return Presence.PRESENT
-        if (inCatalog == false && transcript == false) return Presence.GONE
+        val other = reads.otherRows(context, name)
+        if (inCatalog == true || transcript == true || other == true) return Presence.PRESENT
+        if (inCatalog == false && transcript == false && other == false) return Presence.GONE
         if (inCatalog == null && copyKeys.isNotEmpty()) {
             val deleted = reads.completed(name)
             if (deleted != null && deleted.containsAll(copyKeys)) return Presence.GONE
@@ -189,6 +211,8 @@ object UserWrites {
         val catalog: suspend (Context, String) -> Boolean?,
         val transcript: suspend (Context, String) -> Boolean?,
         val completed: (String) -> Set<String>?,
+        /** A summary row or the note row itself (review M3: a summary-only reading view has neither catalog nor transcript). */
+        val otherRows: suspend (Context, String) -> Boolean? = { _, _ -> false },
     )
 
     @androidx.annotation.VisibleForTesting
@@ -199,6 +223,13 @@ object UserWrites {
             else runCatchingSuspend { TranscriptDatabase.get(context).transcriptDao().findTranscript(name) != null }.getOrNull()
         },
         completed = { name -> RecordingDeleter.completedThisProcess(name) },
+        otherRows = { context, name ->
+            if (!TranscriptDatabase.exists(context)) false
+            else runCatchingSuspend {
+                val db = TranscriptDatabase.get(context)
+                db.summaryDao().summary(name) != null || db.noteDao().note(name) != null
+            }.getOrNull()
+        },
     )
 
     /** The Room half of a note save. A seam for tests (a SQLiteFull); always [RecordingExtrasRepository.writeNoteRow]. */

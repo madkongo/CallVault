@@ -18,6 +18,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -76,6 +77,21 @@ class NoteDraftFlushTest {
         draft.stored("first and second") // its own echo
         draft.stored("from a merge") // idle adoption resumes
         assertEquals("from a merge", draft.text)
+    }
+
+    @Test
+    fun `r2 - after a failed save the typed text stays, whatever the store says, until the retry lands`() {
+        var now = 0L
+        val draft = NoteDraft("old", CoroutineScope(Job()), NoteDraft.DEBOUNCE_MS, save = {}, clock = { now })
+        draft.edit("new words"); draft.flush()
+        draft.saveFailed(true)
+        now += NoteDraft.ECHO_WAIT_MS * 2
+        draft.stored("old")
+        assertEquals("new words", draft.text)
+        assertTrue(draft.retrying)
+        draft.saveFailed(false)
+        draft.stored("new words")
+        assertEquals("new words", draft.text)
     }
 
     @Test

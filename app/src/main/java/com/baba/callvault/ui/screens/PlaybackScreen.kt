@@ -60,6 +60,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -1148,7 +1149,8 @@ private val TAG_REMOVE_TARGET = 32.dp
  */
 @Composable
 private fun NoteCard(note: String, recordingKey: String, onNoteChange: (String) -> Unit) {
-    val draft = rememberNoteDraft(stored = note, key = recordingKey, onSave = onNoteChange)
+    val failedNotes by com.baba.callvault.data.UserWrites.failedNotes.collectAsStateWithLifecycle()
+    val draft = rememberNoteDraft(stored = note, key = recordingKey, onSave = onNoteChange, saveFailed = recordingKey in failedNotes)
     CvCard(contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -1164,9 +1166,15 @@ private fun NoteCard(note: String, recordingKey: String, onNoteChange: (String) 
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(Modifier.weight(1f))
-            if (draft.text.isNotBlank() || !draft.isSaved) {
+            if (draft.text.isNotBlank() || !draft.isSaved || draft.retrying) {
                 Text(
-                    text = stringResource(if (draft.isSaved) R.string.note_saved else R.string.note_saving),
+                    text = stringResource(
+                        when {
+                            draft.retrying -> R.string.note_not_saved_retrying
+                            draft.isSaved -> R.string.note_saved
+                            else -> R.string.note_saving
+                        }
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

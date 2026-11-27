@@ -194,6 +194,8 @@ fun TranscriptView(
      * name) and the same export: this is a second door onto one note, never a second note.
      */
     onNoteChange: ((String) -> Unit)? = null,
+    /** The note's last save failed and waits for a retry (r2): the note dialog keeps the text and says so. */
+    noteSaveFailed: Boolean = false,
     tags: List<String> = emptyList(),
     onDelete: () -> Unit,
     /**
@@ -255,6 +257,7 @@ fun TranscriptView(
             onExport = onExport,
             note = note,
             onNoteChange = onNoteChange,
+            noteSaveFailed = noteSaveFailed,
             tags = tags,
             onDelete = onDelete,
             speakerNames = speakerNames,
@@ -363,6 +366,7 @@ private fun ColumnScope.TranscriptBody(
     onExport: (TranscriptFormat, ExportDocument) -> Unit,
     note: String,
     onNoteChange: ((String) -> Unit)?,
+    noteSaveFailed: Boolean,
     tags: List<String>,
     onDelete: () -> Unit,
     speakerNames: SpeakerNames,
@@ -608,6 +612,7 @@ private fun ColumnScope.TranscriptBody(
                     note = note,
                     onNoteChange = onNoteChange,
                     onDismiss = { noteOpen = false },
+                    saveFailed = noteSaveFailed,
                 )
             }
         }
@@ -668,10 +673,11 @@ private fun TranscriptNoteDialog(
     note: String,
     onNoteChange: (String) -> Unit,
     onDismiss: () -> Unit,
+    saveFailed: Boolean = false,
 ) {
     // One draft per dialog: saved a moment after the typing pauses and when the dialog closes,
     // rather than on every keystroke.
-    val draft = rememberNoteDraft(stored = note, key = Unit, onSave = onNoteChange)
+    val draft = rememberNoteDraft(stored = note, key = Unit, onSave = onNoteChange, saveFailed = saveFailed)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -685,6 +691,7 @@ private fun TranscriptNoteDialog(
                 value = draft.text,
                 onValueChange = draft::edit,
                 placeholder = { Text(stringResource(R.string.transcript_note_hint)) },
+                supportingText = if (draft.retrying) { { Text(stringResource(R.string.note_not_saved_retrying)) } } else null,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 120.dp),
                 // Content direction: a note is written in the language the call was in, not the
                 // app's.

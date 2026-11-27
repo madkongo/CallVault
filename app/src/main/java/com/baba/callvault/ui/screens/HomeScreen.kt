@@ -1988,6 +1988,7 @@ fun HomeScreen(
         // a null row?.uri would call an idle player "this recording".
         val isThisTrack = row != null && playback.activeUri == row.uri
 
+        val noteSavesFailed by com.baba.callvault.data.UserWrites.failedNotes.collectAsStateWithLifecycle()
         val sheetSummary by rememberSummaryState(displayName)
         // forName, not the raw name: this page is the ordinary destination for a transcript whose
         // recording is gone — every finished transcribe-only import is one — and without it the
@@ -2083,6 +2084,7 @@ fun HomeScreen(
             // second door onto one note, not a second note. It is the ONLY door for a transcript
             // whose recording is gone, which has no playback screen to reach.
             onNoteChange = HomeUserWrites.noteSaver(context, displayName, row),
+            noteSaveFailed = displayName in noteSavesFailed,
             tags = sheetTags,
             positionMs = if (isThisTrack) playback.positionMs.toLong() else -1L,
             // Before play the sheet showed 0:00 / 0:00 for EVERY recording, a healthy 12 s import included
