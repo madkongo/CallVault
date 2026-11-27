@@ -31,4 +31,5 @@
         <item quantity="one">Drive 備份正在等待不計量的 Wi-Fi：%d 通通話</item>
         <item quantity="other">Drive 備份正在等待不計量的 Wi-Fi：%d 通通話</item>
     </plurals>
+    <string name="drive_checking_copies">正在檢查 Drive 副本</string>
 </resources>

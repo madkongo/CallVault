@@ -47,7 +47,11 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
     override suspend fun doWork(): Result {
         val minAge = inputData.getLong(KEY_MIN_AGE_MS, DriveCatchUp.DEFAULT_MIN_AGE_MS)
         val ignoreBackoff = inputData.getBoolean(KEY_IGNORE_BACKOFF, false)
-        val report = DriveCatchUp.run(applicationContext, System.currentTimeMillis(), minAge, ignoreBackoff) ?: return Result.retry()
+        val report = DriveCatchUp.run(
+            applicationContext, System.currentTimeMillis(), minAge, ignoreBackoff,
+            isStopped = { isStopped },
+            onFirstProof = { com.baba.callvault.utils.runCatchingSuspend { setForeground(com.baba.callvault.transcription.HeavyWorkNotification.forDriveCheck(applicationContext)) } },
+        ) ?: return Result.retry()
         AppLogger.i(TAG, "Catch-up: requeued=${report.requeued} backoff=${report.backoff} gone_by_user=${report.goneByUser}")
         return Result.success()
     }
@@ -145,8 +149,26 @@ object DriveCatchUp {
         return Selection(queue, waiting, gone)
     }
 
-    /** One catch-up. Null when the catalog (or a list it needs) cannot be read: the worker retries with back-off. */
-    suspend fun run(context: Context, now: Long, minAgeMs: Long, ignoreBackoff: Boolean): Report? {
+    /** Tests only: stands in for the `:drive` copier of the move step. Null (the real [DriveCopyClient]) in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var copierFactory: ((Context) -> DriveCopier)? = null
+
+    /** Tests only: the device side of the move proofs. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var deviceForTest: MoveProof.DeviceSide? = null
+
+    /** Tests only: the network and call reads of the move step. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var networkForTest: (() -> com.baba.callvault.data.recordings.DrivePresencePass.Network)? = null
+
+    /**
+     * One catch-up. Null when the catalog (or a list it needs) cannot be read: the worker retries with back-off. In Drive-only mode it
+     * then finishes moves ([moveStep]); [isStopped] is the worker's own stop (never DriveCopyStop), [onFirstProof] its foreground.
+     */
+    suspend fun run(
+        context: Context, now: Long, minAgeMs: Long, ignoreBackoff: Boolean,
+        isStopped: () -> Boolean = { false }, onFirstProof: suspend () -> Unit = {},
+    ): Report? {
         val prefs = AppPreferences(context)
         if (prefs.getStorageTarget() == StorageTarget.LOCAL || prefs.getSyncScheduleMode() != SyncScheduleMode.IMMEDIATE) return Report(0, 0, 0)
         val db = RecordingDatabase.get(context)
@@ -173,7 +195,60 @@ object DriveCatchUp {
         }
         val report = Report(requeued, pick.backoff, pick.goneByUser)
         if (report.any) UsbDebuggingEvents.record(context, report.line())
+        if (prefs.getStorageTarget() == StorageTarget.DRIVE) moveStep(context, now, rows, ownership, held, isStopped, onFirstProof)
         return report
+    }
+
+    /**
+     * Immediate + Drive-only (G16 §4.3, r3 N4): the move candidates are own rows with a device copy and a Drive reference, not skipped
+     * (M2) and not held. None: the step stops here, with no listing and no copier start. Otherwise one MSG_LIST updates their sightings
+     * (a loading or unanswered listing changes nothing), then T4 runs unchanged ([MoveProof]).
+     */
+    private suspend fun moveStep(
+        context: Context, now: Long, rows: List<RecordingEntry>, ownership: FileOwnership, held: Set<String>,
+        isStopped: () -> Boolean, onFirstProof: suspend () -> Unit,
+    ) {
+        val skips = MoveSkips.load(context, rows, now)
+        val candidates = rows.filter {
+            it.localUri != null && it.driveUri != null && !RecordingCatalog.isSidecarFile(it.displayName) &&
+                ownership.classOf(it.displayName) == Ownership.OWN && !skips.skips(it.displayName) &&
+                CloudCopyPolicy.mayGoToCloud(it.displayName) && !AfterCallPolicy.isHeldFile(it.displayName, held)
+        }
+        if (candidates.isEmpty()) return
+        val folder = AppPreferences(context).getDriveFolderUri() ?: return
+        val copier = copierFactory?.invoke(context) ?: DriveCopyClient(context, honorStop = false)
+        try {
+            val outcome = copier.call(DriveCopyProtocol.MSG_LIST, DriveCopyProtocol.listRequest(folder), CloudCopyPolicy.LIST_TIMEOUT_MS)
+            val listing = (outcome as? DriveCopyClient.Outcome.Reply)?.let { DriveCopyProtocol.readListing(it.data) }
+            if (listing == null) {
+                UsbDebuggingEvents.record(context, "drive catch-up: move step without a listing; sightings unchanged")
+                return
+            }
+            val listed = listing.names.indices.associate { listing.names[it] to (listing.uris[it] to listing.sizes[it]) }
+            val (set, clear) = MoveSkips.sightings(candidates, listed.mapValues { it.value.second }) { it.localSizeBytes }
+            RecordingCatalog.updateSightings(context, set, clear, now)
+            val device = deviceForTest ?: MoveProof.RealDevice(context)
+            val proofCandidates = candidates.mapNotNull { r ->
+                val (driveUri, driveSize) = listed[r.displayName] ?: return@mapNotNull null
+                val local = r.localUri!!.toUri()
+                if (driveSize != r.localSizeBytes || FolderOverlap.isSameFile(context, local, driveUri)) return@mapNotNull null
+                val baseline = com.baba.callvault.utils.runCatchingSuspend { device.reRead(local) }.getOrNull() ?: return@mapNotNull null
+                if (baseline.first != driveSize) return@mapNotNull null
+                MoveProof.Candidate(r.displayName, local, baseline.first, baseline.second, driveUri, driveSize, r.driveSeenEqualAt?.takeIf { r.displayName !in set })
+            }
+            val proof = MoveProof(
+                context, copier, now = { now }, inCall = { CallGuard.shouldSkip(context, "Drive move proofs") },
+                stopped = isStopped, journal = { DriveCopyJournal.record(context, it) },
+                network = networkForTest ?: { com.baba.callvault.data.recordings.DrivePresencePass.Network.read(context) }, device = device,
+            ).run(proofCandidates, onFirstProof)
+            // GONE: the listing lied; the catch-up queues the upload (no Drive copy is recorded any more after a later presence pass).
+            for (g in proof.gone) {
+                com.baba.callvault.data.recordings.DriveCatalogRepair.forgetGoneCopy(context, g.driveUri.toString())
+                StorageRouter.routeCopy(context, g.deviceUri, g.name, mimeOf(g.name), fromCatchUp = true)
+            }
+        } finally {
+            copier.close()
+        }
     }
 
     /** The sidecars in the device folder by name, read with one listing, only when a sidecar setting is on (R43); else empty. */

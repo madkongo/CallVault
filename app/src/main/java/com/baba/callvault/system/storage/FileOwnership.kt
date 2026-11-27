@@ -34,7 +34,14 @@ class FileOwnership private constructor(
     private val template: String,
     private val ledger: Set<String>,
     private val markedDeleted: Set<String> = emptySet(),
+    private val rows: Map<String, com.baba.callvault.data.recordings.db.RecordingEntry> = emptyMap(),
 ) {
+    /** The catalog row of [name] as read at [load], or null. */
+    fun entryOf(name: String): com.baba.callvault.data.recordings.db.RecordingEntry? = rows[name]
+
+    /** Every row read at [load]. */
+    val allRows: Collection<com.baba.callvault.data.recordings.db.RecordingEntry> get() = rows.values
+
     /** The user deleted this call's Drive copy (`driveGoneAt`, G16 §4.4): it is not uploaded again, in any mode. */
     fun isMarkedDeletedInDrive(name: String): Boolean = name in markedDeleted
 
@@ -66,6 +73,7 @@ class FileOwnership private constructor(
                 template = AppPreferences(context).getFileNameTemplate(),
                 ledger = OwnPublishLedger.hashedNames(context).orEmpty(),
                 markedDeleted = rows.filter { it.driveGoneAt != null }.mapTo(HashSet()) { it.displayName },
+                rows = rows.associateBy { it.displayName },
             )
         }
 

@@ -31,4 +31,5 @@
         <item quantity="one">A Drive-mentés nem forgalomkorlátos Wi-Fi-re vár: %d hívás</item>
         <item quantity="other">A Drive-mentés nem forgalomkorlátos Wi-Fi-re vár: %d hívás</item>
     </plurals>
+    <string name="drive_checking_copies">Drive-másolatok ellenőrzése</string>
 </resources>

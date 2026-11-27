@@ -31,4 +31,5 @@
         <item quantity="one">Drive yedeklemesi sınırsız Wi-Fi bekliyor: %d arama</item>
         <item quantity="other">Drive yedeklemesi sınırsız Wi-Fi bekliyor: %d arama</item>
     </plurals>
+    <string name="drive_checking_copies">Drive kopyaları denetleniyor</string>
 </resources>

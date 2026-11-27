@@ -41,4 +41,5 @@
         <item quantity="many">Сохранение на Диск ждёт безлимитный Wi-Fi: %d звонков</item>
         <item quantity="other">Сохранение на Диск ждёт безлимитный Wi-Fi: %d звонка</item>
     </plurals>
+    <string name="drive_checking_copies">Проверка копий на Диске</string>
 </resources>

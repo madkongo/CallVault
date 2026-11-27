@@ -31,4 +31,5 @@
         <item quantity="one">Il backup su Drive attende una Wi-Fi non a consumo: %d chiamata</item>
         <item quantity="other">Il backup su Drive attende una Wi-Fi non a consumo: %d chiamate</item>
     </plurals>
+    <string name="drive_checking_copies">Verifica delle copie su Drive</string>
 </resources>

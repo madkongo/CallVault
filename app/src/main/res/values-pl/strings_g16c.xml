@@ -41,4 +41,5 @@
         <item quantity="many">Kopia na Dysk czeka na Wi-Fi bez limitu: %d rozmów</item>
         <item quantity="other">Kopia na Dysk czeka na Wi-Fi bez limitu: %d rozmowy</item>
     </plurals>
+    <string name="drive_checking_copies">Sprawdzanie kopii na Dysku</string>
 </resources>

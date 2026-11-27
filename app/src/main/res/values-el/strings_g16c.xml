@@ -31,4 +31,5 @@
         <item quantity="one">Το αντίγραφο στο Drive περιμένει Wi-Fi χωρίς όριο χρήσης: %d κλήση</item>
         <item quantity="other">Το αντίγραφο στο Drive περιμένει Wi-Fi χωρίς όριο χρήσης: %d κλήσεις</item>
     </plurals>
+    <string name="drive_checking_copies">Έλεγχος αντιγράφων στο Drive</string>
 </resources>

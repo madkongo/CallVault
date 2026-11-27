@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * G16-C test kit: a device recording folder that lists, sizes and DELETES its files ([Source]), and a `:drive` copier stand-in
- * ([Copier]) that lists a Drive folder, copies (adding the file to that folder) and (G16-C T4 adds MSG_VERIFY). Shared by the T4, T5
+ * ([Copier]) that lists a Drive folder, copies (adding the file to that folder) and answers MSG_VERIFY as told. Shared by the T4, T5
  * and catch-up tests so each runs the real [SyncSweepWorker] / [DriveCatchUpWorker] through their production wiring.
  */
 object DriveSweepHarness {
@@ -83,12 +83,14 @@ object DriveSweepHarness {
         override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
     }
 
-    /** The `:drive` copier: [drive] is the Drive folder (name -> size); copies succeed unless [copyFails]. */
+    /** The `:drive` copier: [drive] is the Drive folder (name -> size); copies succeed unless [copyFails]; verify answers [verify]. */
     class Copier(
         val drive: MutableMap<String, Long> = LinkedHashMap(),
         var copyFails: Boolean = false,
+        var verify: (String) -> DriveCopyProtocol.Verify = { DriveCopyProtocol.Verify.VERIFIED },
     ) : DriveCopier {
         val copies = ArrayList<String>()
+        val verifies = ArrayList<String>()
         var lists = 0
         override val where = "test copier"
         override suspend fun call(what: Int, data: Bundle, timeoutMs: Long): DriveCopyClient.Outcome = when (what) {
@@ -106,6 +108,12 @@ object DriveSweepHarness {
                     drive[r.name] = r.sourceSize
                     DriveCopyClient.Outcome.Reply(DriveCopyProtocol.copyReply(SafHelper.CopyResult.Copied(driveUri(r.name), r.sourceSize), CopyTimings(), r.sourceSize, r.name))
                 }
+            }
+            DriveCopyProtocol.MSG_VERIFY -> {
+                val r = DriveCopyProtocol.readVerifyRequest(data)!!
+                val name = drive.keys.firstOrNull { driveUri(it) == r.uri } ?: "?"
+                verifies += name
+                DriveCopyClient.Outcome.Reply(DriveCopyProtocol.verifyReply(verify(name), bytesRead = r.expectedSize, ms = 1L))
             }
             else -> DriveCopyClient.Outcome.Died
         }

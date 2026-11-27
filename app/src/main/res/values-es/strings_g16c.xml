@@ -31,4 +31,5 @@
         <item quantity="one">La copia en Drive espera una Wi-Fi sin límite de datos: %d llamada</item>
         <item quantity="other">La copia en Drive espera una Wi-Fi sin límite de datos: %d llamadas</item>
     </plurals>
+    <string name="drive_checking_copies">Comprobando copias en Drive</string>
 </resources>

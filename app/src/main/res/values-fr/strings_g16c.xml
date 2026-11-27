@@ -31,4 +31,5 @@
         <item quantity="one">La sauvegarde Drive attend un Wi-Fi non limité : %d appel</item>
         <item quantity="other">La sauvegarde Drive attend un Wi-Fi non limité : %d appels</item>
     </plurals>
+    <string name="drive_checking_copies">Vérification des copies sur Drive</string>
 </resources>

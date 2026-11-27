@@ -99,6 +99,26 @@ object HeavyWorkNotification {
         return ForegroundInfo(DRIVE_COPY_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
     }
 
+    /**
+     * "Checking Drive copies" (G16 §4.3): the move proofs' foreground notice, on the Drive copy's id. No Stop action: the catch-up
+     * stops on its own `isStopped` and never touches the sweep's DriveCopyStop (checklist 1).
+     */
+    fun forDriveCheck(base: Context): ForegroundInfo {
+        val context = LocalizedContext.of(base)
+        ensureChannel(context)
+        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle(context.getString(R.string.drive_checking_copies))
+            .setOngoing(true)
+            .setSilent(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setCategory(NotificationCompat.CATEGORY_PROGRESS)
+            .setVisibility(NotificationCompat.VISIBILITY_SECRET)
+            .build()
+        return ForegroundInfo(DRIVE_COPY_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+    }
+
     /** Idempotent: creating an existing channel updates nothing the user has since changed. */
     private fun ensureChannel(context: Context) {
         val channel = NotificationChannel(

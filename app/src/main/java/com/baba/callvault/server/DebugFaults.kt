@@ -28,6 +28,7 @@ import com.baba.callvault.BuildConfig
  * - g16_crash_after_rename, g16_staging_age_ms=<ms>, g16_note_kill_after_truncate: G16-A's publish, leftover and note hooks.
  * - g16_presence=gone|present|unknown|timeout: G16-B's copier presence answer (the copier process reads it).
  * - g16_record_local_fail: G16-C's own-publish ledger: the next own catalog write fails (app side, once per process).
+ * - g16_move_proof=verified|different|gone|unknown|unseekable: G16-C's copier move-proof answer (the copier process reads it).
  * - switch_slow_teardown=<ms>, shizuku_bind_never_answers, shizuku_bind_late=<ms> (G05-A §0, app side): hold the mode switch
  *   after its teardown, drop a Shizuku delivery, or handle it late, for the switch device runs 3-5.
  * - backup_scale=<n> (G07-A §11 E3, app side): the keep-alive backup alarm's steps and re-arm interval divided by n
@@ -68,6 +69,9 @@ object DebugFaults {
 
         /** G16 §0 (G16-C): the next own catalog write (`recordLocal` by a CallVault writer) fails, once per process (ledger test). */
         G16_RECORD_LOCAL_FAIL("g16_record_local_fail"),
+
+        /** G16 §0 (G16-C): the copier's move-proof answer, `verified`, `different`, `gone`, `unknown` or `unseekable`. */
+        G16_MOVE_PROOF("g16_move_proof", textValued = true),
 
         /** G07-A §11 E3: the backup alarm's delays divided by n (app side, debug builds only). */
         BACKUP_SCALE("backup_scale"),

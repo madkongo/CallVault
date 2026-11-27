@@ -167,6 +167,14 @@ interface RecordingDao {
     @Query("SELECT COUNT(*) FROM recordings WHERE driveGoneAt IS NOT NULL")
     suspend fun markedDeletedCount(): Int
 
+    /** The first equal sighting (G16 §4.3, M1a): set only where none is stored, so the oldest sighting stands. */
+    @Query("UPDATE recordings SET driveSeenEqualAt = :at WHERE displayName IN (:names) AND driveSeenEqualAt IS NULL")
+    suspend fun setSeenEqualIfNull(names: List<String>, at: Long): Int
+
+    /** A listing showed the name absent or with another size (or a proof said DIFFERENT / GONE): the sighting is forgotten. */
+    @Query("UPDATE recordings SET driveSeenEqualAt = NULL WHERE displayName IN (:names) AND driveSeenEqualAt IS NOT NULL")
+    suspend fun clearSeenEqual(names: List<String>): Int
+
     @Query("UPDATE recordings SET origin = :origin WHERE displayName = :displayName AND origin IS NOT :origin")
     suspend fun setOrigin(displayName: String, origin: RecordingOrigin): Int
 

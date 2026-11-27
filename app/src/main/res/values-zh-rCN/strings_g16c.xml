@@ -31,4 +31,5 @@
         <item quantity="one">Drive 备份正在等待不按流量计费的 Wi-Fi：%d 个通话</item>
         <item quantity="other">Drive 备份正在等待不按流量计费的 Wi-Fi：%d 个通话</item>
     </plurals>
+    <string name="drive_checking_copies">正在检查 Drive 副本</string>
 </resources>

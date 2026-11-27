@@ -31,4 +31,5 @@
         <item quantity="one">پشتیبان‌گیری Drive منتظر Wi-Fi بدون محدودیت حجم است: %d تماس</item>
         <item quantity="other">پشتیبان‌گیری Drive منتظر Wi-Fi بدون محدودیت حجم است: %d تماس</item>
     </plurals>
+    <string name="drive_checking_copies">در حال بررسی نسخه‌های Drive</string>
 </resources>

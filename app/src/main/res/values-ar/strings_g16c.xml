@@ -51,4 +51,5 @@
         <item quantity="many">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
         <item quantity="other">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
     </plurals>
+    <string name="drive_checking_copies">جارٍ التحقق من نسخ Drive</string>
 </resources>
