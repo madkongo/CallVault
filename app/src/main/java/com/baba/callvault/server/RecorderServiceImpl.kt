@@ -641,6 +641,7 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (key == DebugLeakDump.KEY || key == DebugLeakDump.KEY_STOPPED) {
             return DebugLeakDump.handle(key, com.baba.callvault.BuildConfig.DEBUG) { stopOp -> leakCaptureForTest(stopOp) }
         }
+        if (key == StaleRecorderScan.DUMP_KEY) return staleScan.last
         if (key == SELF_STOP_DUMP_KEY) return AppStartBinderSender.selfStopFact()
         if (key == CALL_EPISODES_DUMP_KEY) return AppStartBinderSender.callEpisodesFact()
         if (key == CALL_EPISODES_DETAIL_DUMP_KEY) return AppStartBinderSender.callEpisodeDetailFact()
@@ -719,57 +720,18 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         //
         // Measured on the OP9 across this work: an ADB daemon running in Shizuku mode, two sibling
         // user services, and a stale pair that survived an update, a switch and a restart.
-        val me = android.os.Process.myPid()
-        val matched = PROCESS_PATTERNS
-            .flatMap { pattern -> pidsMatching(pattern) }
-            .distinct()
-            .filterNot { it == me }
-        // pgrep -f matches whole command lines, so it also finds the adb shell that LAUNCHED this host (BabApps #95).
-        // That shell is not a recorder: leave it alone and say so.
-        val (victims, launchers) = matched.partition { RecorderProcessFilter.isRecorderHost(readCmdline(it)) }
-        if (launchers.isNotEmpty()) {
-            AppLogger.i(TAG, "Not clearing ${launchers.size} launcher process(es) that only mention the recorder: ${launchers.map { describe(it) }} (I am $me)")
-        }
-
-        if (victims.isEmpty()) {
-            AppLogger.d(TAG, "No other recorder processes to clear")
-            return
-        }
-        // Who launched the other one: its parent, its start time and its command line (BabApps #95).
-        AppLogger.i(TAG, "Clearing ${victims.size} other recorder process(es): ${victims.map { describe(it) }} (I am $me, parent ${parentOf(me)})")
-        victims.forEach { pid ->
-            runCatching { android.os.Process.killProcess(pid) }
-                .onFailure { AppLogger.w(TAG, "Could not kill $pid: ${it.message}") }
-        }
+        //
+        // In process and bounded (G06-A, #214): no forked pgrep. What it did is answered by the stale_clear_last dump.
+        staleScan.clear()
     }
 
-    private fun readCmdline(pid: Int): String? =
-        runCatching { java.io.File("/proc/$pid/cmdline").readText() }.getOrNull()
-
-    /** `/proc/<pid>/stat` fields after the ")" of the name: [0]=state, [1]=ppid, ... [19]=starttime (clock ticks). */
-    private fun statFields(pid: Int): List<String>? = runCatching {
-        java.io.File("/proc/$pid/stat").readText().substringAfterLast(')').trim().split(' ')
-    }.getOrNull()
-
-    private fun parentOf(pid: Int): Int? = statFields(pid)?.getOrNull(1)?.toIntOrNull()
-
-    /** `pid=123 ppid=45 start=<ticks since boot> argv=app_process / …` for the log. */
-    private fun describe(pid: Int): String {
-        val f = statFields(pid)
-        val argv = readCmdline(pid)?.replace('\u0000', ' ')?.trim()?.take(120) ?: "?"
-        return "pid=$pid ppid=${f?.getOrNull(1) ?: "?"} start=${f?.getOrNull(19) ?: "?"} argv=$argv"
-    }
-
-    /** Pids whose command line matches [pattern], excluding the pgrep we run to find them. */
-    private fun pidsMatching(pattern: String): List<Int> = runCatching {
-        val process = ProcessBuilder(PGREP, "-f", pattern).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        process.waitFor(5, TimeUnit.SECONDS)
-        output.lineSequence().mapNotNull { it.trim().toIntOrNull() }.toList()
-    }.getOrElse {
-        AppLogger.w(TAG, "pgrep '$pattern' failed: ${it.message}")
-        emptyList()
-    }
+    /** The in-process stale-recorder clear (G06-A); its last answer is the [StaleRecorderScan.DUMP_KEY] dump. */
+    private val staleScan = StaleRecorderScan(
+        myPid = android.os.Process.myPid(),
+        kill = { pid -> android.system.Os.kill(pid, android.system.OsConstants.SIGKILL) },
+        log = { AppLogger.i(TAG, it) },
+        warn = { AppLogger.w(TAG, it) },
+    )
 
     override fun stopHandoff() {
         AppLogger.i(TAG, "stopHandoff requested")
@@ -845,13 +807,6 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
         private const val TAG = "CV:RecorderServer"
 
-        /**
-         * Absolute, because this runs in the privileged (shell-uid) daemon and PATH is inherited
-         * rather than chosen. The sibling exec sites already spell out /system/bin — this one was
-         * the odd one out, which is what CodeQL's java/relative-path-command picked up.
-         */
-        private const val PGREP = "/system/bin/pgrep"
-
 
         /**
          * The transaction Shizuku's server sends to shut a user service down.
@@ -870,14 +825,5 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         const val VOIP_RINGING = 0
         const val VOIP_NO_TIMER = -1
         const val VOIP_NO_NOTIFICATION = -2
-
-        /**
-         * How to recognise a CallVault recorder process, of either kind.
-         *
-         * The ADB daemon carries its main class on the command line; a Shizuku user service is named
-         * `<package>:recorder`. Matching both, then excluding our own pid, is what makes the cleanup
-         * safe to run from inside either one.
-         */
-        private val PROCESS_PATTERNS = listOf("com.baba.callvault.server.RecorderServer", ":recorder")
     }
 }

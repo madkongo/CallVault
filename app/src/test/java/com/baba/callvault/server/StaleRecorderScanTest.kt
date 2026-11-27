@@ -1,0 +1,141 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+import com.baba.callvault.integrations.adb.BoundedCall
+import java.io.File
+import java.nio.file.Files
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+/**
+ * G06-A (BabApps #436, #214, r1 L1): the recorder clears other CallVault recorders by walking /proc in its own process,
+ * bounded, with no forked pgrep. A fake /proc tree stands in for the kernel's.
+ */
+class StaleRecorderScanTest {
+
+    private val nul = "\u0000"
+    private lateinit var proc: File
+    private val killed = mutableListOf<Int>()
+    private val lines = mutableListOf<String>()
+
+    @Before
+    fun setUp() {
+        BoundedCall.forgetForTest()
+        proc = Files.createTempDirectory("proc").toFile()
+        File(proc, "self").mkdirs() // not a pid: ignored
+    }
+
+    @After
+    fun tearDown() {
+        proc.deleteRecursively()
+        BoundedCall.forgetForTest()
+    }
+
+    private fun process(pid: Int, vararg argv: String, ppid: Int = 1) {
+        val dir = File(proc, "$pid").apply { mkdirs() }
+        File(dir, "cmdline").writeText(argv.joinToString(nul, postfix = nul))
+        File(dir, "stat").writeText("$pid (x) S $ppid 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 4242 0")
+    }
+
+    private fun scan(kill: (Int) -> Unit = { killed += it }, capMs: Long = 1_500) =
+        StaleRecorderScan(myPid = 100, kill = kill, log = { lines += it }, warn = { lines += it }, procRoot = proc, capMs = capMs)
+
+    private val daemon = arrayOf("app_process", "/", "com.baba.callvault.server.RecorderServer", "/data/app/x/base.apk")
+
+    @Test
+    fun `a sibling daemon and our Shizuku recorder are cleared, never this process`() {
+        process(100, *daemon)
+        process(201, *daemon)
+        process(202, "com.baba.callvault:recorder")
+        process(203, "com.baba.callvault.instrtest:recorder")
+        process(300, "system_server")
+
+        val answer = scan().clear()
+
+        assertEquals(listOf(201, 202, 203), killed.sorted())
+        assertEquals("v1;cleared=3;failed=0", answer)
+    }
+
+    @Test
+    fun `the adb launcher shell that only mentions the class is left alone`() {
+        process(201, "sh", "-c", "setsid sh -c 'CLASSPATH=/a/base.apk exec app_process / com.baba.callvault.server.RecorderServer /a/base.apk' >/dev/null & sleep 3")
+        assertEquals("v1;cleared=0;failed=0", scan().clear())
+        assertTrue(killed.isEmpty())
+        assertTrue(lines.toString(), lines.any { it.contains("launcher process") })
+    }
+
+    @Test
+    fun `another app's recorder process is not ours and is never killed`() {
+        process(201, "com.example.voicememo:recorder")
+        process(202, "org.other.app:recorder")
+        assertEquals("v1;cleared=0;failed=0", scan().clear())
+        assertTrue(killed.isEmpty())
+    }
+
+    @Test
+    fun `a self-check process is not a recorder host`() {
+        process(201, "app_process", "/", "com.baba.callvault.server.RecorderServer", "--selfcheck")
+        assertEquals("v1;cleared=0;failed=0", scan().clear())
+        assertTrue(killed.isEmpty())
+    }
+
+    @Test
+    fun `an unreadable entry is skipped and said once, the rest is still cleared`() {
+        process(201, *daemon)
+        File(proc, "202").mkdirs() // no cmdline file: the process ended mid-walk
+        File(proc, "203").mkdirs()
+        assertEquals("v1;cleared=1;failed=0", scan().clear())
+        assertEquals(listOf(201), killed)
+        assertEquals(1, lines.count { it.contains("could not be read") })
+        assertTrue(lines.first { it.contains("could not be read") }.contains("2 "))
+    }
+
+    @Test
+    fun `a kill refused with EPERM is counted as failed, not cleared`() {
+        process(201, *daemon)
+        process(202, *daemon)
+        val answer = scan(kill = { pid -> if (pid == 201) throw SecurityException("EPERM") else killed += pid }).clear()
+        assertEquals("v1;cleared=1;failed=1", answer)
+        assertTrue(lines.any { it.contains("Could not kill 201") })
+    }
+
+    @Test
+    fun `a walk that does not finish in time kills nothing and answers unknown`() {
+        process(201, *daemon)
+        // A /proc whose listing never ends stands in for a parked read.
+        val parkedRoot = object : File(proc.path) {
+            override fun list(): Array<String> { Thread.sleep(10_000); return super.list() }
+        }
+        val s = StaleRecorderScan(myPid = 100, kill = { killed += it }, log = { lines += it }, warn = { lines += it }, procRoot = parkedRoot, capMs = 300)
+        val began = System.nanoTime()
+        val answer = s.clear()
+        val tookMs = (System.nanoTime() - began) / 1_000_000
+        assertTrue("took $tookMs ms", tookMs < 2_000)
+        assertTrue(answer, answer.startsWith("unknown:"))
+        assertEquals(answer, s.last)
+        assertTrue("UNKNOWN never kills", killed.isEmpty())
+    }
+
+    @Test
+    fun `before any clear the dump says none`() {
+        assertEquals("none", scan().last)
+    }
+
+    @Test
+    fun `the filter excludes a self-check process and keeps the old answers`() {
+        assertFalse(RecorderProcessFilter.isRecorderHost("app_process$nul/${nul}com.baba.callvault.server.RecorderServer$nul--selfcheck$nul"))
+        assertTrue(RecorderProcessFilter.isRecorderHost("app_process$nul/${nul}com.baba.callvault.server.RecorderServer$nul/a/base.apk$nul"))
+        assertTrue(RecorderProcessFilter.isRecorderHost(null))
+    }
+}

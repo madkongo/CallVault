@@ -19,9 +19,16 @@ package com.baba.callvault.server
  */
 object RecorderProcessFilter {
 
-    /** [cmdline] is `/proc/<pid>/cmdline` (NUL-separated). Unreadable (null/blank) counts as a host, as before. */
+    /** The self-check run of the recorder's main (G06-D); it is never a host and must not be killed mid-check. */
+    const val SELF_CHECK_ARG = "--selfcheck"
+
+    /**
+     * [cmdline] is `/proc/<pid>/cmdline` (NUL-separated). Unreadable (null/blank) counts as a host, as before. A process
+     * with a [SELF_CHECK_ARG] argument is not a host (G06-A; harmless before G06-D adds the self-check).
+     */
     fun isRecorderHost(cmdline: String?): Boolean {
         if (cmdline.isNullOrBlank()) return true
+        if (cmdline.split('\u0000', ' ').any { it.trim() == SELF_CHECK_ARG }) return false
         val argv0 = cmdline.substringBefore('\u0000').trim().substringAfterLast('/')
         return argv0.startsWith("app_process") || argv0.endsWith(":recorder")
     }
