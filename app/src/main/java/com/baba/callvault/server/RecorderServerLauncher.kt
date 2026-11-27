@@ -183,12 +183,13 @@ object RecorderServerLauncher {
      * (cleared when the kernel delivers the death notice) without any IPC: AOSP frameworks/native/libs/binder/BpBinder.cpp, reached
      * through `android_os_BinderProxy_isBinderAlive` in frameworks/base/core/jni/android_util_Binder.cpp. Its cost is one JNI call
      * and a field read. (`pingBinder()` is the call that transacts; it is deliberately not used here.) Unreadable means alive:
-     * today's reuse. A binder that dies after this read fails the call's first binder call, as before this check; the per-path
-     * re-verify (W3-G06 §2.4) that will cover it is not built yet (G06-B round 2).
+     * today's reuse. A binder that dies after this read is caught by the per-path re-verify right before the start (W3-G06 §2.4,
+     * PathReverify).
      */
     private fun dropDeadHeldBinder(context: Context) {
         val held = RecorderConnection.service?.asBinder() ?: return
-        if (runCatching { held.isBinderAlive }.getOrDefault(true)) return
+        val forcedDead = DebugFaults.current().has(DebugFaults.Fault.BRINGUP_DEAD_REUSE) // run D2
+        if (!forcedDead && runCatching { held.isBinderAlive }.getOrDefault(true)) return
         timeline(context, "daemon launch: the held recorder binder is dead; dropping it and launching (M2)")
         RecorderConnection.forceClear("the held recorder binder is dead (M2)")
     }
@@ -196,8 +197,11 @@ object RecorderServerLauncher {
     private fun ensureServerRunningLocked(context: Context, launch: LaunchContext, timeoutMs: Long): Boolean {
         // Sweep M2 (the twin of Shizuku's C66): `isConnected` is only "a binder is held". A recorder that died before its death
         // notice arrived was reused here, and the call's first binder call failed. A held binder that reads dead is dropped and
-        // this run launches. `isBinderAlive` can go stale the other way (alive, then dies): the per-path re-verify (§2.4) will
-        // cover that, and is not built yet.
+        // this run launches. `isBinderAlive` can go stale the other way (alive, then dies), which the per-path re-verify covers.
+        DebugFaults.current().let { f ->
+            // Run E5: a launch that crosses no boundary for this long (the keep-alive must cut it 45 s after its last stamp).
+            if (f.has(DebugFaults.Fault.BRINGUP_NO_PROGRESS)) runCatching { Thread.sleep(f.ms(DebugFaults.Fault.BRINGUP_NO_PROGRESS)) }
+        }
         dropDeadHeldBinder(context)
         if (RecorderConnection.isConnected) {
             AppLogger.d(TAG, "Recorder daemon already connected; reusing existing binder")

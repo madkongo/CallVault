@@ -238,6 +238,13 @@ object RecorderBackend {
     /** One standalone run, led by this thread: the launch, then the clearing of leftovers. */
     private fun standaloneRun(context: Context, launch: LaunchContext, timeoutMs: Long): LaunchResult {
         val caller = launch.caller
+        // G06-B debug faults (compiled out of release by DebugFaults): a slow leader (E2) and a run that never gets a binder (E3).
+        val faults = DebugFaults.current()
+        if (faults.has(DebugFaults.Fault.BRINGUP_SLOW_LEADER)) runCatching { Thread.sleep(faults.ms(DebugFaults.Fault.BRINGUP_SLOW_LEADER)) }
+        if (faults.has(DebugFaults.Fault.BRINGUP_NO_BINDER)) {
+            timeline(context, "recorder bring-up by $caller: debug fault bringup_no_binder, no recorder")
+            return LaunchResult(false, launch)
+        }
         val launched = RecorderServerLauncher.ensureServerRunning(context, launch, timeoutMs)
         // The launch can take many seconds. If the user moved to Shizuku meanwhile, this bring-up served the
         // mode they left: its cleanup below would kill the Shizuku recorder (C107).
