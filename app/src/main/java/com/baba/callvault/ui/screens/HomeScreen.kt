@@ -2218,7 +2218,7 @@ fun HomeScreen(
                     // Leave the screen only once it is settled: the recording is about to stop
                     // existing, and the list is where the result belongs. Cancelling stays put.
                     playbackFor = null
-                    deletePinned(action, onDeleteAll = { viewModel.deleteRecording(row) }, onDeleteUri = { viewModel.deleteUri(it) },
+                    deletePinned(action, onDeleteAll = { viewModel.deleteRecording(row) },
                         onDeletePinned = { viewModel.deletePinnedCopy(row, it) })
                 },
                 onDismiss = { confirmDeleteFor = null }
@@ -3913,21 +3913,19 @@ private sealed interface DeleteTarget {
  * Applies a confirmed single delete (G11-A, N2-026) to one recording.
  *
  * Shared by the row's overflow menu and the playback screen so the two cannot drift into deleting
- * different files from the same answer to the same question. A one-copy row deletes exactly the
- * file it stands for, never the delete-every-same-named-copy path: if the catalogue is stale and a
- * second copy exists that the row never showed, the name walk would destroy a file the user was not
- * told about. A BOTH row with "both" keeps the long-standing name walk; one side of a BOTH row is
- * resolved against its pin first, and nothing is deleted when it cannot be found.
+ * different files from the same answer to the same question. A one-copy row never takes the
+ * delete-every-same-named-copy path (a stale catalogue could hide a second copy the row never showed),
+ * and never deletes a bare URI either (a stale URI reads "missing" and would cascade the data away
+ * while the audio survives): like one side of a BOTH row, it is resolved against its pin first, and
+ * nothing is deleted when it cannot be found. A BOTH row with "both" keeps the long-standing name walk.
  */
 private fun deletePinned(
     action: DeleteAction,
     onDeleteAll: () -> Unit,
-    onDeleteUri: (Uri) -> Unit,
     onDeletePinned: (DeleteAction.PinnedCopy) -> Unit,
 ) {
     when (action) {
         DeleteAction.WholeRecording -> onDeleteAll()
-        is DeleteAction.Exact -> onDeleteUri(Uri.parse(action.uri))
         is DeleteAction.PinnedCopy -> onDeletePinned(action)
         DeleteAction.Nothing -> Unit
     }
@@ -4024,7 +4022,7 @@ private fun RecordingRow(
                 name = primaryLabel,
                 onConfirm = { action ->
                     deleteTarget = null
-                    deletePinned(action, onDeleteAll, onDeleteUri, onDeletePinned)
+                    deletePinned(action, onDeleteAll, onDeletePinned)
                 },
                 onDismiss = { deleteTarget = null }
             )

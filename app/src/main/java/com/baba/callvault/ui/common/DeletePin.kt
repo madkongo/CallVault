@@ -59,10 +59,10 @@ sealed interface DeleteAction {
     /** Every copy of the recording, through the name walk (it exists for stale URIs); a BOTH row, scope BOTH. */
     object WholeRecording : DeleteAction
 
-    /** Exactly the one copy a one-copy row showed (the plain dialog). */
-    data class Exact(val uri: String) : DeleteAction
-
-    /** One side of a BOTH row: resolved first ([com.baba.callvault.data.recordings.PinnedCopyResolver]), then deleted. */
+    /**
+     * One copy: the one a one-copy row showed (the plain dialog), or one side of a BOTH row. Always resolved first
+     * ([com.baba.callvault.data.recordings.PinnedCopyResolver]): a stale URI is never read as "gone" (r2 M4).
+     */
     data class PinnedCopy(val kind: CopyKind, val pin: CopyPin) : DeleteAction
 
     /** Nothing: the row is gone, its copies changed (ask again), or nothing was chosen. */
@@ -74,8 +74,13 @@ sealed interface DeleteAction {
             if (live == null) return Nothing
             val pin = state.pin ?: return Nothing
             if (pin != PinnedCopies.of(live)) return Nothing
+            // One copy needs no scope: a re-asked plain dialog's Delete always acts (Kotlin MED).
+            if (!pin.isBoth) {
+                pin.device?.let { return PinnedCopy(CopyKind.DEVICE, it) }
+                pin.drive?.let { return PinnedCopy(CopyKind.DRIVE, it) }
+                return Nothing
+            }
             val scope = state.scope ?: return Nothing
-            if (!pin.isBoth) return (pin.device ?: pin.drive)?.let { Exact(it.uri) } ?: Nothing
             return when (scope) {
                 DeleteScope.BOTH -> WholeRecording
                 DeleteScope.DEVICE -> PinnedCopy(CopyKind.DEVICE, pin.device!!)

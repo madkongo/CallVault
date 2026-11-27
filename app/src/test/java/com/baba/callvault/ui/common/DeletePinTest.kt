@@ -73,7 +73,8 @@ class DeletePinTest {
         val shown = DeleteDialogState.settle(chosen, live)
         assertTrue(shown.reasked)
         assertNull("no option pre-selected", shown.scope)
-        assertEquals(DeleteAction.Nothing, DeleteAction.of(shown, live))
+        // r2: the re-asked dialog is the plain one-copy one, whose Delete acts on that copy (through the resolver).
+        assertEquals(DeleteAction.PinnedCopy(CopyKind.DRIVE, CopyPin(drv, 200L)), DeleteAction.of(shown, live))
     }
 
     @Test
@@ -82,6 +83,35 @@ class DeletePinTest {
         val live = item(RecordingSource.BOTH)
         assertEquals(DeleteAction.Nothing, DeleteAction.of(opened, live))
         assertTrue(DeleteDialogState.settle(opened, live).reasked)
+    }
+
+    @Test
+    fun `r2 - BOTH drops to one copy - the re-asked plain dialog's Delete acts on that copy, through the resolver`() {
+        val chosen = DeleteDialogState.opened(item(RecordingSource.BOTH)).copy(scope = DeleteScope.DEVICE)
+        val live = item(RecordingSource.DRIVE)
+        val shown = DeleteDialogState.settle(chosen, live)
+        assertTrue(shown.reasked)
+        assertEquals(DeleteAction.PinnedCopy(CopyKind.DRIVE, CopyPin(drv, 200L)), DeleteAction.of(shown, live))
+    }
+
+    @Test
+    fun `r2 M4 - a stale one-copy URI is resolved in its own folder, never read as gone`() = runBlocking {
+        seedRow()
+        val moved = "content://dev/tree/d/document/d%2Fmoved".toUri()
+        PinnedCopyResolver.io = FakeIo(DocState.MISSING, null, DriveCopyProtocol.Listing(listOf(name), listOf(moved), listOf(100L)))
+        val action = DeleteAction.of(DeleteDialogState.opened(item(RecordingSource.LOCAL)), item(RecordingSource.LOCAL)) as DeleteAction.PinnedCopy
+        assertEquals(Resolution.Resolved(moved), PinnedCopyResolver.resolve(context, name, action.kind, action.pin))
+        PinnedCopyResolver.io = FakeIo(DocState.MISSING, null, DriveCopyProtocol.Listing(emptyList(), emptyList(), emptyList()))
+        assertEquals(Resolution.Unknown, PinnedCopyResolver.resolve(context, name, action.kind, action.pin))
+    }
+
+    @Test
+    fun `r2 L3 - a pin with no stored size resolves when its URI reads present`() = runBlocking {
+        seedRow()
+        PinnedCopyResolver.io = FakeIo(DocState.PRESENT, 100L, null)
+        assertEquals(Resolution.Resolved(dev.toUri()), PinnedCopyResolver.resolve(context, name, CopyKind.DEVICE, CopyPin(dev, null)))
+        PinnedCopyResolver.io = FakeIo(DocState.MISSING, null, null)
+        assertEquals(Resolution.Unknown, PinnedCopyResolver.resolve(context, name, CopyKind.DEVICE, CopyPin(dev, null)))
     }
 
     @Test
@@ -94,7 +124,8 @@ class DeletePinTest {
     fun `equal - the choice acts on exactly the pinned copy`() {
         val chosen = DeleteDialogState.opened(item(RecordingSource.BOTH)).copy(scope = DeleteScope.DEVICE)
         assertEquals(DeleteAction.PinnedCopy(CopyKind.DEVICE, CopyPin(dev, 100L)), DeleteAction.of(chosen, item(RecordingSource.BOTH)))
-        assertEquals(DeleteAction.Exact(dev), DeleteAction.of(DeleteDialogState.opened(item(RecordingSource.LOCAL)), item(RecordingSource.LOCAL)))
+        // r2 M4: the plain one-copy dialog goes through the resolver too, never a bare URI.
+        assertEquals(DeleteAction.PinnedCopy(CopyKind.DEVICE, CopyPin(dev, 100L)), DeleteAction.of(DeleteDialogState.opened(item(RecordingSource.LOCAL)), item(RecordingSource.LOCAL)))
     }
 
     @Test

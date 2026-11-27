@@ -65,9 +65,11 @@ object PinnedCopyResolver {
     }
 
     private suspend fun find(context: Context, name: String, kind: CopyKind, pin: CopyPin): Uri? {
-        val size = pin.size ?: return null // a pin without a size identifies nothing
         val uri = Uri.parse(pin.uri)
-        if (bounded { io.state(context, uri) } == DocState.PRESENT && bounded { io.size(context, uri) } == size) return uri
+        val present = bounded { io.state(context, uri) } == DocState.PRESENT
+        // An older row with no stored size (review L3): the URI reading PRESENT is the whole identity there is.
+        val size = pin.size ?: return uri.takeIf { present }
+        if (present && bounded { io.size(context, uri) } == size) return uri
         val prefs = AppPreferences(context)
         val folder = (if (kind == CopyKind.DEVICE) prefs.getRecordingFolderUri() else prefs.getDriveFolderUri()) ?: return null
         val listing = bounded { io.list(context, folder) } ?: return null
