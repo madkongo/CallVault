@@ -133,7 +133,8 @@ object TranscriptSidecar {
                     DocumentFile.fromTreeUri(context, uri)?.let { FolderIndex(it, it.listFiles().toList()) }
                 }.getOrNull()
             }
-            RecordingCatalog.all(context).forEach { entry ->
+            // A superseded 2.5.1 original (G02-E2) keeps its old sidecar as it is.
+            (com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(context, RecordingCatalog.all(context)) { it.displayName } ?: emptyList()).forEach { entry ->
                 if (isSidecarName(entry.displayName)) return@forEach
                 writeOrClear(context, entry.displayName, clearWhenEmpty = false, index = index)
                 yield()

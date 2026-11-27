@@ -430,7 +430,8 @@ object SilentFailureNotifier {
                 return@runCatching
             }
 
-            val catalogued = RecordingCatalog.all(context)
+            // A superseded 2.5.1 original (G02-E2) is not synced on purpose, so it never counts as stalled.
+            val catalogued = com.baba.callvault.data.recordings.SupersededOriginals.withoutForDisplay(context, RecordingCatalog.all(context)) { it.displayName }
             val unsynced = catalogued
                 // Asked of the policy, which is where the rule can be proved without a device. An
                 // import is excluded there, and that exclusion is what stops this notification

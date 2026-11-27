@@ -66,9 +66,14 @@ object RateFromReading {
         val journalLastStampMs: Long?,
         /** The raw file's mtime (a staged or waiting raw), or a 2.5.1 file's in the folder. */
         val rawLastModifiedMs: Long?,
-        /** A 2.5.1 folder file: the matched call-log start and the catalog row's earliest time. */
+        /**
+         * A 2.5.1 file in the folder ([OriginalReading]): the call-log row that UNIQUELY fits its name's time (start and end), the
+         * name's own time, and whether more than one call fitted (then the reading is AMBIGUOUS).
+         */
         val folderCallStartMs: Long? = null,
-        val folderCatalogEarliestMs: Long? = null,
+        val folderCallEndMs: Long? = null,
+        val folderNameStartMs: Long? = null,
+        val folderCallLogAmbiguous: Boolean = false,
         val isFolderFile: Boolean = false,
         /** Now, on both clocks, and this boot's count, for the same-boot cross-check. */
         val wallNowMs: Long,
@@ -85,8 +90,12 @@ object RateFromReading {
             return Reading(i.journalLastStampMs + STAMP_BOUND_MS - i.noteStartedElapsedMs, Source.ELAPSED)
         }
         if (i.isFolderFile) {
-            val start = listOfNotNull(i.folderCallStartMs, i.folderCatalogEarliestMs).minOrNull()
-            val end = i.rawLastModifiedMs
+            // A 2.5.1 file (G02-E2 correction 3): the latest end minus the earliest start of a UNIQUE call-log match and the name's
+            // time to the mtime. More than one fitting call, or a logged clock change in the window, is AMBIGUOUS.
+            if (i.folderCallLogAmbiguous) return Reading(null, Source.WALL_FOLDER, "call_log_not_unique")
+            if (i.clockChangedDuringCall) return Reading(null, Source.WALL_FOLDER, "clock_changed")
+            val start = listOfNotNull(i.folderCallStartMs, i.folderNameStartMs).minOrNull()
+            val end = listOfNotNull(i.folderCallEndMs, i.rawLastModifiedMs).maxOrNull()
             if (start == null || end == null) return Reading(null, Source.NONE, "no_source")
             return Reading(end - start, Source.WALL_FOLDER)
         }

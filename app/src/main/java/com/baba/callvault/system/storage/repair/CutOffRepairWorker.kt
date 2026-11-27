@@ -49,15 +49,17 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
 
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val runner = CutOffRepairRunner(PhoneEnv(applicationContext) { isStopped })
+        val originals = OriginalRepairRunner(OriginalRepairEnv(applicationContext) { isStopped })
         try {
-            when (runner.runOnce()) {
+            when (runBoth(runner::runOnce, originals::runOnce, FileTurns(File(File(applicationContext.filesDir, ClockChangeLog.DIR), FAIR_TURN_FILE)))) {
                 CutOffRepairRunner.Run.RETRY_CALL, CutOffRepairRunner.Run.RETRY_LATER -> Result.retry()
                 CutOffRepairRunner.Run.MORE -> { kick(applicationContext); Result.success() }
                 CutOffRepairRunner.Run.DONE -> Result.success()
             }
         } catch (e: CancellationException) {
-            // A WorkManager stop or cancellation, not our own call check: one attempt for the raw this run held (E6).
+            // A WorkManager stop or cancellation, not our own call check: one attempt for the raw or original this run held (E6).
             runner.current?.let { com.baba.callvault.utils.runCatchingSuspend { runner.onStopped(it) } }
+            originals.current?.let { com.baba.callvault.utils.runCatchingSuspend { originals.onStopped(it) } }
             throw e
         }
     }
@@ -78,7 +80,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         override fun record(line: String) = CallEndLog.record(context, line)
         override fun kickPublisher() = WaitingRecordingsWorker.schedule(context)
 
-        override fun repair(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
+        override suspend fun repair(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
             val dir = repairDir()
             if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(dir, RepairDebugFaults.Fault.REPAIR_FORCE_FAIL)) {
                 return RepairOutcome(RepairOutcome.Result.FAILED, RepairOutcome.Reason.VERIFY, format = "fault")
@@ -88,8 +90,8 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             return repairWith(raw, out, stop)
         }
 
-        private fun repairWith(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
-            val note = StagingNote.fileFor(raw).takeIf { it.exists() }?.let { runCatching { StagingNote.decode(it.readText()) }.getOrNull() }
+        private suspend fun repairWith(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome {
+            val note = StagingNote.fileFor(raw).takeIf { it.exists() }?.let { com.baba.callvault.utils.runCatchingSuspend { StagingNote.decode(it.readText()) }.getOrNull() }
             val clockLines = ClockChangeLog.read(repairDir())
             val inputs = { journalBoot: Int?, journalStamp: Long? ->
                 RateFromReading.Inputs(
@@ -99,7 +101,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                     clockChangedDuringCall = ClockChangeLog.changedDuring(clockLines, note?.bootCount, note?.startedElapsedMs, note?.startedAtMillis, raw.lastModified()),
                 )
             }
-            return CutOffRepair(media).repair(CutOffRepair.Input(raw, AacJournal.fileFor(raw), out, inputs, reference = null, shouldStop = shouldStop))
+            return CutOffRepair(media).repair(CutOffRepair.Input(raw, AacJournal.fileFor(raw), out, inputs, reference = ReferenceConfig.forRun(context)::forChannels, shouldStop = shouldStop))
         }
 
         override fun publish(raw: File, out: File, name: String, mime: String, repairId: String, budgetMs: Long, shouldStop: () -> Boolean): RepairPublish.Result =
@@ -115,7 +117,39 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             )
         }
 
-        override fun notice(kind: CutOffRepairRunner.Notice) {
+        override fun notice(kind: CutOffRepairRunner.Notice) = postNotice(context, kind)
+    }
+
+    companion object {
+        /** How many runs in a row the waiting queue took before the originals get a turn (Kotlin review LOW 1). */
+        const val FAIR_TURN_AFTER = 3
+        private const val FAIR_TURN_FILE = "fair_turns"
+
+
+        /**
+         * One repair per run, across both queues (design §4a). A pending waiting raw (a fresh cut-off call) goes first, then the oldest
+         * pending 2.5.1 original. After [FAIR_TURN_AFTER] runs in a row that the waiting queue took without emptying (a raw stuck on no
+         * space or an unsettled publish, or a long stream of fresh calls), the next run serves the originals first, so a stuck raw never
+         * starves them (Kotlin review LOW 1). A call up stops both and counts nothing.
+         */
+        internal suspend fun runBoth(
+            waiting: suspend () -> CutOffRepairRunner.Run, originals: suspend () -> CutOffRepairRunner.Run, turns: RepairTurns = NoTurns,
+        ): CutOffRepairRunner.Run {
+            if (turns.get() >= FAIR_TURN_AFTER) {
+                turns.set(0)
+                val o = originals()
+                if (o != CutOffRepairRunner.Run.DONE) return o
+            }
+            val first = waiting()
+            return when (first) {
+                CutOffRepairRunner.Run.DONE -> { turns.set(0); originals() }
+                CutOffRepairRunner.Run.RETRY_CALL -> first
+                else -> { turns.set(turns.get() + 1); first }
+            }
+        }
+
+        /** The repair's notice (§5e). Never throws. */
+        fun postNotice(context: Context, kind: CutOffRepairRunner.Notice) {
             val text = context.getString(
                 when (kind) {
                     CutOffRepairRunner.Notice.REPAIRED -> R.string.recording_repaired
@@ -127,9 +161,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             runCatching { com.baba.callvault.services.recording.RecordingNotificationHelper(context).showErrorNotification(text) }
                 .onFailure { AppLogger.w(TAG, "Could not post the repair notice: ${it.message}") }
         }
-    }
 
-    companion object {
         private const val TAG = "CV:CutOffRepair"
         const val WORK_NAME = "cut_off_repair"
 
@@ -177,4 +209,15 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             return state
         }
     }
+}
+
+/** The count of runs the waiting queue took in a row, for the originals' fair turn; durable across processes. Unreadable is 0. */
+internal interface RepairTurns { fun get(): Int; fun set(value: Int) }
+
+private object NoTurns : RepairTurns { override fun get() = 0; override fun set(value: Int) = Unit }
+
+/** App-private, the repair worker's only: an unreadable or missing file reads 0, which only delays the originals' turn. */
+private class FileTurns(private val file: java.io.File) : RepairTurns {
+    override fun get(): Int = runCatching { file.readText().trim().toInt() }.getOrDefault(0)
+    override fun set(value: Int) { runCatching { file.parentFile?.mkdirs(); file.writeText(value.toString()) } }
 }

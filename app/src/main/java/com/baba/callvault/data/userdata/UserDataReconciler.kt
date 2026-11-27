@@ -142,6 +142,13 @@ object UserDataReconciler {
                 val text = io.read(uri)
                 if (text == null) { checkedEverywhere = false; continue } // a failed read is UNCHECKED
                 val read = UserBlockFormat.read(text)
+                // A 2.5.1 original a "(repaired)" copy stands for (G02-E2): its mark comes back from the sidecar, and its old star and tags
+                // are not adopted, because everything moved to the repaired copy. A mark that cannot be read is UNCHECKED, never "none".
+                when (supersededState(context, name, read)) {
+                    Superseded.YES -> { newChecks += ReconcileFolderCheck(name, key); continue }
+                    Superseded.UNKNOWN -> { checkedEverywhere = false; continue }
+                    Superseded.NO -> Unit
+                }
                 newChecks += ReconcileFolderCheck(name, key)
                 val entry = RecordingDatabase.get(context).recordingDao().findByName(name)
                 val fileKey = entry?.fingerprint?.let { FileFingerprint.parse(it)?.contentKey() }
@@ -265,6 +272,38 @@ object UserDataReconciler {
             orphans.remove(match)
             iterator.remove()
         }
+    }
+
+    /**
+     * Whether [name] is a superseded 2.5.1 original (G02-E2, r2 L2): already marked, or its sidecar says `superseded_by` and the repaired
+     * copy it names is catalogued, in which case the mark is recreated from the sidecar. With the repaired copy gone, the original is
+     * the only record of the call: it is NOT hidden, and its star and tags are adopted as usual.
+     */
+    private enum class Superseded { YES, NO, UNKNOWN }
+
+    private suspend fun supersededState(context: Context, name: String, read: UserRead): Superseded {
+        val dao = RecordingDatabase.get(context).repairDao()
+        val marked = runCatchingSuspend { dao.findSuperseded(name) }.getOrElse { return Superseded.UNKNOWN }
+        if (marked != null) return Superseded.YES
+        val repaired = (read as? UserRead.Present)?.block?.supersededBy ?: return Superseded.NO
+        val db = RecordingDatabase.get(context).recordingDao()
+        val repairedRow = runCatchingSuspend { db.findByName(repaired) }.getOrElse { return Superseded.UNKNOWN }
+        if (repairedRow == null) {
+            AppLogger.i(TAG, "A sidecar names a repaired copy that is not in the library; the original stays shown")
+            return Superseded.NO
+        }
+        val row = runCatchingSuspend { db.findByName(name) }.getOrElse { return Superseded.UNKNOWN }
+        val ok = runCatchingSuspend {
+            dao.upsertSuperseded(
+                com.baba.callvault.data.recordings.db.RepairSupersededEntry(
+                    originalName = name, originalLocalUri = row?.localUri, originalLocalSize = row?.localSizeBytes,
+                    originalDriveUri = row?.driveUri, originalDriveSize = row?.driveSizeBytes, repairedName = repaired, repairId = "",
+                    confirmed = false, at = System.currentTimeMillis(),
+                ),
+            )
+        }.isSuccess
+        if (ok) DriveCopyJournal.record(context, "user data: a repaired 2.5.1 recording's original was hidden again from its sidecar's mark")
+        return if (ok) Superseded.YES else Superseded.UNKNOWN
     }
 
     /** Rebuilds the merge manifest of [mergedName] from its sidecar's `merged_from` (a new phone: recordings.db did not travel). */

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">Цей запис обірвався, коли CallVault закрився, тому він не відкривається.</string>
+    <string name="repair_it_action">Відновити</string>
+    <string name="repair_it_queued">Поставлено в чергу на відновлення. Відновлену копію збережено поруч з оригіналом; див. головний екран.</string>
+    <string name="original_row_unverified">%1$s відновлено лише зі звуку і збережено як %2$s, із зірочкою, тегами, нотатками та розшифровкою. Будь ласка, прослухайте її. Оригінал зберігається, доки ви його не видалите.</string>
+    <string name="original_row_partial">%1$s відновлено як %2$s, але частину не вдалося прочитати. Оригінал зберігається, доки ви його не видалите.</string>
+    <string name="original_row_confirmed">%1$s: відновлена копія %2$s звучить правильно. Невідтворюваний оригінал досі в теці.</string>
+    <string name="original_row_failed">%1$s не вдалося відновити. Оригінал збережено як є.</string>
+    <string name="original_row_kept_both">%1$s відновлено, але відновлена копія вже мала власні нотатки, тому зірочка, теги, нотатки й розшифровка залишилися в оригіналу. Обидва файли збережено.</string>
+    <string name="original_action_delete">Видалити невідтворюваний оригінал</string>
+    <string name="original_delete_body">Буде видалено лише невідтворюваний оригінальний файл, на цьому телефоні та в Drive. Відновлений запис збереже зірочку, теги, нотатки й розшифровку.</string>
+    <string name="original_sounds_right_body">Відновлений запис залишається. Потім можна видалити невідтворюваний оригінал.</string>
+</resources>

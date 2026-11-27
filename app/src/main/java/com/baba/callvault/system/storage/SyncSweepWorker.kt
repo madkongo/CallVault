@@ -246,6 +246,12 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         // sidecars go to Drive until the user says keep: copying one they then delete would leave the call
         // in the cloud, and under DRIVE-only the copy would take it off the phone before they had answered.
         val heldNames = AfterCallDecisions.pendingNames(applicationContext)
+        // A superseded 2.5.1 original (G02-E2) is not uploaded (and so never taken off the phone in Drive-only mode): it does not play,
+        // and its copies go only on the user's "Delete the unplayable original". Unknown means no sweep this run.
+        val supersededNames = com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(applicationContext) ?: run {
+            journal("sweep not started: the superseded originals could not be read; tried at the next run")
+            return Result.success()
+        }
         for (file in sourceDir.listFiles()) {
             val name = file.name ?: continue
             if (!file.isFile) continue
@@ -260,6 +266,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             // would upload and then delete from the phone. See [CloudCopyPolicy.mayGoToCloud].
             if (!CloudCopyPolicy.mayGoToCloud(name)) continue
             if (AfterCallPolicy.isHeldFile(name, heldNames)) continue
+            if (name in supersededNames) continue
 
             val sourceSize = runCatching { file.length() }.getOrDefault(-1L)
             if (sourceSize <= 0L) {

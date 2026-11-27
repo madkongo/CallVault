@@ -30,7 +30,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  * every recording, so a drop turns the first launch after an update into the slowest one — the exact
  * complaint [MIGRATION_1_2] exists to end.
  */
-@Database(entities = [RecordingEntry::class, MergePartEntry::class, PendingUserDeleteEntry::class, SidecarCacheEntry::class], version = RecordingDatabase.SCHEMA_VERSION, exportSchema = true)
+@Database(entities = [RecordingEntry::class, MergePartEntry::class, PendingUserDeleteEntry::class, SidecarCacheEntry::class, RepairPendingEntry::class, RepairSupersededEntry::class, RepairScanStateEntry::class], version = RecordingDatabase.SCHEMA_VERSION, exportSchema = true)
 abstract class RecordingDatabase : RoomDatabase() {
 
     abstract fun recordingDao(): RecordingDao
@@ -41,6 +41,8 @@ abstract class RecordingDatabase : RoomDatabase() {
 
     abstract fun sidecarCacheDao(): SidecarCacheDao
 
+    abstract fun repairDao(): RepairDao
+
     companion object {
 
         /**
@@ -48,7 +50,7 @@ abstract class RecordingDatabase : RoomDatabase() {
          * [ALL_MIGRATIONS]; RecordingDatabaseMigrationChainTest fails otherwise, because the
          * destructive fallback below would drop the merge manifests (C136).
          */
-        const val SCHEMA_VERSION = 6
+        const val SCHEMA_VERSION = 7
 
         /**
          * Adds the remembered length. Additive and nullable, so every existing row keeps its URIs,
@@ -124,7 +126,28 @@ abstract class RecordingDatabase : RoomDatabase() {
             }
         }
 
-        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+        /**
+         * G02-E2 (BabApps #432): the repair queue of 2.5.1 originals, the superseded mark and the scan's state. Additive; every row
+         * keeps everything. A migration, not a drop: a dropped `repair_superseded` would show the unplayable originals again until the
+         * sidecars rebuild it, and a dropped queue would forget repairs the user asked for.
+         */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `repair_pending` (`originalName` TEXT NOT NULL, `localUri` TEXT NOT NULL, `localSize` INTEGER NOT NULL, " +
+                        "`foundAt` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, `stops` INTEGER NOT NULL, `callCancels` INTEGER NOT NULL, " +
+                        "`state` TEXT NOT NULL, `repairId` TEXT, `userAsked` INTEGER NOT NULL, PRIMARY KEY(`originalName`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `repair_superseded` (`originalName` TEXT NOT NULL, `originalLocalUri` TEXT, `originalLocalSize` INTEGER, " +
+                        "`originalDriveUri` TEXT, `originalDriveSize` INTEGER, `repairedName` TEXT NOT NULL, `repairId` TEXT NOT NULL, " +
+                        "`confirmed` INTEGER NOT NULL, `at` INTEGER NOT NULL, `partial` INTEGER NOT NULL, PRIMARY KEY(`originalName`))"
+                )
+                db.execSQL("CREATE TABLE IF NOT EXISTS `repair_scan_state` (`id` INTEGER NOT NULL, `completedAt` INTEGER, `cursor` TEXT, `passHadUnknown` INTEGER NOT NULL, `restarts` INTEGER NOT NULL, `skipped` TEXT NOT NULL, PRIMARY KEY(`id`))")
+            }
+        }
+
+        val ALL_MIGRATIONS: List<Migration> = listOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
 
         @Volatile
         private var INSTANCE: RecordingDatabase? = null

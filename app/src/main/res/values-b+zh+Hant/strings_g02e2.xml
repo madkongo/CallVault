@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (g02e2), needs a native-speaker check -->
+    <string name="repair_it_title">CallVault 關閉時這段錄音被中斷，所以無法開啟。</string>
+    <string name="repair_it_action">修復</string>
+    <string name="repair_it_queued">已排入修復。修復後的副本會儲存在原始檔旁邊；請查看首頁。</string>
+    <string name="original_row_unverified">%1$s 已僅根據音訊修復，並另存為 %2$s，星號、標籤、筆記和轉錄都已帶上。請聽聽看。原始檔會一直保留，直到你刪除它。</string>
+    <string name="original_row_partial">%1$s 已修復為 %2$s，但有一部分無法讀取。原始檔會一直保留，直到你刪除它。</string>
+    <string name="original_row_confirmed">%1$s：修復後的副本 %2$s 聽起來沒問題。無法播放的原始檔仍在資料夾中。</string>
+    <string name="original_row_failed">%1$s 無法修復。原始檔原樣保留。</string>
+    <string name="original_row_kept_both">%1$s 已修復，但修復後的副本已有自己的筆記，所以星號、標籤、筆記和轉錄留在原始檔上。兩個檔案都會保留。</string>
+    <string name="original_action_delete">刪除無法播放的原始檔</string>
+    <string name="original_delete_body">這只會刪除無法播放的原始檔（本手機上和 Drive 中）。修復後的錄音保留其星號、標籤、筆記和轉錄。</string>
+    <string name="original_sounds_right_body">修復後的錄音會保留。之後你可以刪除無法播放的原始檔。</string>
+</resources>

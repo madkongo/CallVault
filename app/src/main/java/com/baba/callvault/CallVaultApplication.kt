@@ -207,6 +207,8 @@ class CallVaultApplication : Application() {
         runCatching { com.baba.callvault.system.settings.TransferSnapshot.install(applicationContext) }
         // Stars, tags and merge outputs marked before the user block existed get their block written, resumably (BabApps #431).
         com.baba.callvault.data.userdata.UserSidecarBackfill.schedule(applicationContext)
+        // G02-E2: the one-time look for 2.5.1's cut-off recordings (a minute after start, cheap once done), and their repair queue.
+        com.baba.callvault.system.storage.repair.RepairScanWorker.schedule(applicationContext)
         // A delete the user made that a process death interrupted is finished now (BabApps #258, #431).
         RecordingDeleter.scheduleDrain(applicationContext)
         runCatching { SyncScheduler.apply(applicationContext) }

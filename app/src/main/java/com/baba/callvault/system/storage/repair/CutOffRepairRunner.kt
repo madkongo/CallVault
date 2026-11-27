@@ -29,7 +29,7 @@ class CutOffRepairRunner(private val env: Env) {
         fun freeBytes(): Long
         fun elapsedMs(): Long
         fun repairDir(): File
-        fun repair(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome
+        suspend fun repair(raw: File, out: File, shouldStop: () -> Boolean): RepairOutcome
         /** The crash-safe publish of [out] for [raw] ([RepairPublish] over the folder and the raw's note). */
         fun publish(raw: File, out: File, name: String, mime: String, repairId: String, budgetMs: Long, shouldStop: () -> Boolean): RepairPublish.Result
         /** Library entry, length, health record and hand-offs of a cut-off (as the rescue does), for the published copy. */

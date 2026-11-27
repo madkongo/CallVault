@@ -68,6 +68,7 @@ class UserSidecar(
         internal class Folder(val audio: MutableSet<String>, val json: MutableMap<String, Uri>)
         internal val folders = HashMap<Uri, Folder?>()
         internal var hidden: Set<String>? = null
+        internal var superseded: Set<String>? = null
     }
 
     /** Brings the sidecars of [name] up to the ledger's revision. Never throws except for cancellation. */
@@ -88,8 +89,9 @@ class UserSidecar(
     private suspend fun writeLocked(name: String, scope: Scope, session: Session): Outcome {
         val tdb = TranscriptDatabase.get(context)
         var ledger = tdb.userSyncDao().find(name) ?: return Outcome.NOTHING_TO_DO
-        // A parked call's data and a hidden merge part have no file of their own to put a block beside.
-        if (name.startsWith(UserDataStore.PARKED_PREFIX) || name in hiddenParts(session)) {
+        // A parked call's data and a hidden merge part have no file of their own to put a block beside. A 2.5.1 original a "(repaired)"
+        // copy stands for keeps its old sidecar with its superseded_by mark (G02-E2): its data moved, and nothing is written over it.
+        if (name.startsWith(UserDataStore.PARKED_PREFIX) || name in hiddenParts(session) || name in supersededNames(session)) {
             tdb.userSyncDao().markWritten(name, ledger.rev)
             return Outcome.NOTHING_TO_DO
         }
@@ -167,6 +169,10 @@ class UserSidecar(
     private suspend fun hiddenParts(session: Session): Set<String> =
         session.hidden ?: runCatchingSuspend { RecordingDatabase.get(context).mergePartDao().hiddenPartNames().toSet() }
             .getOrDefault(emptySet()).also { session.hidden = it }
+
+    /** Not caught: a failed read of the mark is UNKNOWN, so the write fails (tried later) instead of writing over a marked file. */
+    private suspend fun supersededNames(session: Session): Set<String> =
+        session.superseded ?: com.baba.callvault.data.recordings.SupersededOriginals.names(context).also { session.superseded = it }
 
     private fun filesOf(folder: Uri, session: Session): Session.Folder? = session.folders.getOrPut(folder) {
         val listing = io.list(folder) ?: return@getOrPut null
