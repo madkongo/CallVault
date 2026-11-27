@@ -50,6 +50,7 @@ class PendingDisarmShizukuTest {
         mockkObject(AdbShell)
         every { AdbShell.isOwnLoopbackListenerOpen(any()) } returns false
         every { AdbShell.disarmLoopback(any(), any()) } returns true
+        every { AdbShell.ownLoopbackListenerOpenOrUnknown(any()) } returns true
         AppPreferences(app).setOfflineRecordingEnabled(false)
     }
 
@@ -128,5 +129,45 @@ class PendingDisarmShizukuTest {
         verify { AdbShell.isOwnLoopbackListenerOpen(any()) }
         assertFalse("DROP: the listener is already closed", store.isPending)
         assertFalse(timeline().contains(held))
+    }
+
+    // ---- round 2 (rv-g05b-r1 general L2, L3) ----
+
+    @Test
+    fun `in Shizuku mode a listener positively read as closed (after a reboot) drops the mark, said once`() {
+        AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
+        store.set()
+        every { AdbShell.ownLoopbackListenerOpenOrUnknown(any()) } returns false
+
+        OfflineRecording.runPendingDisarmIfDue(app, "test tick")
+
+        assertFalse("DROP: the listener is already closed", store.isPending)
+        verify(exactly = 0) { AdbShell.disarmLoopback(any(), any()) }
+        assertTrue(timeline(), timeline().contains("pending close of the off-Wi-Fi listener dropped: the listener is already closed (Shizuku mode)"))
+        assertFalse(timeline().contains(held))
+    }
+
+    @Test
+    fun `in Shizuku mode an unreadable listener keeps the mark held`() {
+        AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
+        store.set()
+        every { AdbShell.ownLoopbackListenerOpenOrUnknown(any()) } returns null
+
+        OfflineRecording.runPendingDisarmIfDue(app, "test tick")
+
+        assertTrue(store.isPending)
+        assertTrue(timeline(), timeline().contains(held))
+    }
+
+    @Test
+    fun `a call-end time from before Shizuku mode is forgotten, so built-in mode waits its full quiet period again`() {
+        AppPreferences(app).setPrivilegedMode(PrivilegedMode.SHIZUKU)
+        store.set()
+        store.recordCallEnded(1_000L)
+
+        OfflineRecording.runPendingDisarmIfDue(app, "test tick")
+
+        assertTrue(store.isPending)
+        assertNull("unknown again: the next built-in look records now and waits the quiet period", store.callEndedAtWallMs)
     }
 }

@@ -382,6 +382,17 @@ object AdbShell {
     private fun adbdTcpPort(): Int? = LoopbackPorts.parse(getSystemProperty("service.adb.tcp.port"))
 
     /**
+     * [isOwnLoopbackListenerOpen] for a decision that CLEARS state (rv-g05b-r1 L2): null when the port property cannot be read at all,
+     * so only a positive reading of "not our listener" counts as closed. A property read, no ADB I/O.
+     */
+    internal fun ownLoopbackListenerOpenOrUnknown(context: Context): Boolean? {
+        val raw = runCatching {
+            Class.forName("android.os.SystemProperties").getMethod("get", String::class.java).invoke(null, "service.adb.tcp.port") as? String
+        }.getOrNull() ?: return null
+        return runCatching { LoopbackPorts.isOurs(AppPreferences(context).getLoopbackAdbPort(), LoopbackPorts.parse(raw)) }.getOrNull()
+    }
+
+    /**
      * Whether adbd is actually running, from Android's own `init.svc.adbd`.
      *
      * The switch settings are not evidence of this: turning USB debugging off stops adbd while Wireless
