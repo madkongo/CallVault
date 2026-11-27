@@ -176,7 +176,20 @@ object RecordingsRepository {
         return SupersededOriginals.withoutForDisplay(context, rows) { it.displayName }
     }
 
-    suspend fun listRecordings(context: Context): List<RecordingItem> = withContext(Dispatchers.IO) {
+    suspend fun listRecordings(context: Context): List<RecordingItem> = listRecordings(context, ListPassSeams.APP)
+
+    /**
+     * Tests only: the list pass's own length probe (ms) and budget clock, passed per call. A test that counts this pass's probes
+     * needs them here rather than in [durationProbe], which the [DurationBackfillWorker] the pass enqueues also reads: that worker runs
+     * on its own thread and probed the rows left over into the same counter (BabApps #470). [ListPassSeams.APP] is the app's path.
+     */
+    @androidx.annotation.VisibleForTesting
+    internal class ListPassSeams(val probe: ((Context, Uri) -> Long)? = null, val clock: (() -> Long)? = null) {
+        companion object { val APP = ListPassSeams() }
+    }
+
+    @androidx.annotation.VisibleForTesting
+    internal suspend fun listRecordings(context: Context, seams: ListPassSeams): List<RecordingItem> = withContext(Dispatchers.IO) {
         runCatching {
             // The seed decision only (G16 §3.3): the walk itself runs in CatalogSeedWorker, never on this path.
             CatalogSeed.onListLoad(context)
@@ -210,7 +223,7 @@ object RecordingsRepository {
 
             var probes = 0
             // At most 20 probes or 1500 ms per pass (G16 §3.3); the rest goes to DurationBackfillWorker.
-            val budget = DurationBackfill.Budget(probeClock ?: android.os.SystemClock::elapsedRealtime)
+            val budget = DurationBackfill.Budget(seams.clock ?: android.os.SystemClock::elapsedRealtime)
             var leftForBackfill = 0
             val startedAtNs = System.nanoTime()
 
@@ -263,7 +276,7 @@ object RecordingsRepository {
                             context, item.displayName, localUri, item.sizeBytes, item.lastModified, android.os.SystemClock.elapsedRealtime(),
                             probe = { uri ->
                                 val probeStartedAt = android.os.SystemClock.elapsedRealtime()
-                                val probedMs = (durationProbe ?: AudioDecoder::durationMs)(context, uri)
+                                val probedMs = (seams.probe ?: durationProbe ?: AudioDecoder::durationMs)(context, uri)
                                 // Logging only: a probe over two seconds is what stalls the one-piece list emit.
                                 CallEndLog.slowRowProbe(
                                     item.displayName, item.sizeBytes, android.os.SystemClock.elapsedRealtime() - probeStartedAt, probedMs
@@ -371,10 +384,6 @@ object RecordingsRepository {
     /** Tests only: the call log read (start time -> match). Null (the real [CallDurationLookup.matchesFor]) in the app. */
     @androidx.annotation.VisibleForTesting
     @Volatile internal var callLogOverride: ((Context, List<Long>) -> Map<Long, CallDurationLookup.CallMatch>)? = null
-
-    /** Tests only: the elapsed-time clock of the probe budget. Null (SystemClock.elapsedRealtime) in the app. */
-    @androidx.annotation.VisibleForTesting
-    @Volatile internal var probeClock: (() -> Long)? = null
 
     /**
      * What the seed walks ([CatalogSeedWorker], G16 §3.3), per [target] (the rules of the old one-time scan, unchanged): the device
