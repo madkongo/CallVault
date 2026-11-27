@@ -55,6 +55,12 @@ class VoipHeldRecordTapTest {
     private val nm get() = context.getSystemService(NotificationManager::class.java)
     private val am get() = context.getSystemService(AudioManager::class.java)
     private val lineUid = 10_321
+
+    /** The start worker's line for a Record tap's start (VoipStartHost.recordTap). */
+    private val TAP_RECORDS = "-> RECORD (a tap outranks the app list)"
+
+    /** How many owner lookups the recorder host leaves unanswered before it answers (r2b N2). */
+    private var silentJudges = 0
     private var detector: VoipCallDetector? = null
     private var savedReady: (() -> Unit)? = null
 
@@ -104,7 +110,8 @@ class VoipHeldRecordTapTest {
             "  riid 1; active? true\n" +
             "    rec ... source client=VOICE_COMMUNICATION -- uid:$lineUid -- pack:$owner -- session:1\n"
         val service = mockk<IRecorderService>(relaxed = true)
-        every { service.diagnosticDump("voip_owners", any()) } returns dump
+        var calls = 0
+        every { service.diagnosticDump("voip_owners", any()) } answers { if (++calls <= silentJudges) null else dump }
         every { service.asBinder() } returns mockk(relaxed = true)
         RecorderConnection.onBinderReceived(service)
     }
@@ -132,8 +139,8 @@ class VoipHeldRecordTapTest {
 
         assertNotNull("the tap must not withdraw the prompt while the call is still being checked",
             shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
-        runUntil(30_000) { log().contains("record tap:") && log().contains("-> RECORD") }
-        assertTrue("the held tap must record once the check finds the call:\n${log()}", log().contains("-> RECORD"))
+        runUntil(30_000) { log().contains(TAP_RECORDS) }
+        assertTrue("the held tap must record once the check finds the call:\n${log()}", log().contains(TAP_RECORDS))
     }
 
     @Test
@@ -148,6 +155,52 @@ class VoipHeldRecordTapTest {
 
         assertTrue(log(), log().contains("record tap: no app call found after first check"))
         assertNull(shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
-        assertFalse(log(), log().contains("-> RECORD"))
+        assertFalse(log(), log().contains(TAP_RECORDS))
+    }
+
+    // ---- round 2b ----
+
+    @Test
+    fun `N1, detection stopping while a tap is held says so always-on and keeps the prompt`() {
+        lineCallUp()
+        VoipRecordPrompt.show(context, null)
+        val d = VoipCallDetector(context).also { detector = it }
+        d.sync()
+        d.startNow()
+
+        d.stop()
+
+        assertTrue(log(), log().contains("record tap: detection stopped while the tap was held; not started, the prompt stays"))
+        assertNotNull(shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
+    }
+
+    @Test
+    fun `N2, a start after the deadline still uses the tap the user gave, with no new prompt`() {
+        silentJudges = VoipNormalModePolicy.MAX_FAST_JUDGE_TRIES // the host answers only at the first slow check
+        lineCallUp()
+        VoipRecordPrompt.show(context, null)
+        val d = VoipCallDetector(context).also { detector = it }
+        d.sync()
+        d.startNow()
+
+        runUntil(60_000) { log().contains(TAP_RECORDS) }
+
+        assertTrue(log(), log().contains("record tap: the app-call check had no answer by its deadline; the tap stays held while this call's audio lasts"))
+        assertTrue("the slow check's start must use the held tap:\n${log()}", log().contains(TAP_RECORDS))
+        assertTrue(log(), log().contains("a Record tap held during its check answers the prompt; no second prompt"))
+    }
+
+    @Test
+    fun `N4, a cold tap on a call already in call mode is the prompt's answer, with no second prompt`() {
+        am.mode = AudioManager.MODE_IN_COMMUNICATION
+        VoipRecordPrompt.show(context, null)
+        val d = VoipCallDetector(context).also { detector = it }
+
+        d.onRecordTap() // what the keep-alive does with the tap that started it
+
+        runUntil(10_000) { log().contains(TAP_RECORDS) }
+        assertTrue(log(), log().contains(TAP_RECORDS))
+        assertTrue(log(), log().contains("a Record tap held during its check answers the prompt; no second prompt"))
+        assertNull("no second prompt over the recording", shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
     }
 }

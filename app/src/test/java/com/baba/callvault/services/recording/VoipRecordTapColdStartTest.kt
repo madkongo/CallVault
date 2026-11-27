@@ -82,10 +82,10 @@ class VoipRecordTapColdStartTest {
         try {
             controller.create().startCommand(0, 1)
 
-            verifyOrder {
-                detector.sync()
-                detector.startNow()
-            }
+            // r2b N4: the tap goes to the detector as one step, which starts detection with the tap already known
+            // (its order against sync() is pinned on the real detector in VoipHeldRecordTapTest).
+            io.mockk.verify(exactly = 1) { detector.onRecordTap() }
+            io.mockk.verify(exactly = 0) { detector.startNow() }
         } finally {
             controller.destroy()
         }

@@ -54,6 +54,9 @@ class VoipCallDetector(private val context: Context) {
      * long as the candidate (this call's audio) lives, so a slow check's start still uses it (r2b N2). Main thread only.
      */
     private var heldTap = false
+
+    /** A Record tap known before detection started ([onRecordTap]); consumed by the start that answers it. Main thread only. */
+    private var coldTap = false
     private val heldTapDeadline = Runnable { resolveHeldTap(atDeadline = true) }
 
     /** True while we believe a VoIP call is up, so repeat signals don't restart the recording. */
@@ -323,9 +326,21 @@ class VoipCallDetector(private val context: Context) {
      * Ignored unless a call is actually up: the prompt is dismissable and the action could arrive
      * late, and starting a capture with no call would produce a file of silence.
      */
+    /**
+     * The prompt's Record tap, possibly the very event that started this process (sweep H2, r2b N4): detection starts with the
+     * tap already known, so a call found by that start takes the tap as its answer (no second prompt), and the tap is then
+     * acted on, held or told like any other. Main thread.
+     */
     fun onRecordTap() {
-        sync()
-        startNow()
+        coldTap = true
+        try {
+            sync()
+        } finally {
+            if (coldTap) {
+                coldTap = false
+                startNow()
+            }
+        }
     }
 
     fun startNow() {
@@ -604,7 +619,12 @@ class VoipCallDetector(private val context: Context) {
         try {
             startAppCallBody(viaNormalMode)
         } finally {
-            if (callActive) resolveHeldTap(atDeadline = false)
+            if (callActive && coldTap) {
+                coldTap = false
+                startNow()
+            } else if (callActive) {
+                resolveHeldTap(atDeadline = false)
+            }
         }
     }
 
@@ -674,7 +694,7 @@ class VoipCallDetector(private val context: Context) {
             // confirmation (two agreeing reads, nothing captured in between), the ignored caller (#51), then the prompt or
             // the start. An ignored caller gets no prompt either: asking "record this?" about someone the user listed to
             // skip would make the list mean nothing.
-            if (action == RecordingPolicy.VoipAction.OFFER && heldTap) {
+            if (action == RecordingPolicy.VoipAction.OFFER && (heldTap || coldTap)) {
                 // The user already answered "Record" while this call was being checked: no second prompt, the tap records it.
                 openEpisodeForHeldTap()
                 return

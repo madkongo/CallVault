@@ -1213,8 +1213,7 @@ class DaemonKeepAliveService : Service() {
         if (intent?.action == ACTION_VOIP_RECORD_NOW) {
             // The prompt outlives a killed process, so this tap may be what started the service: start detection first, or
             // the tap meets a detector that has not looked for the call yet (sweep H2). The sync() below is idempotent.
-            voipDetector?.sync()
-            voipDetector?.startNow()
+            voipDetector?.onRecordTap()
         }
         if (intent?.action == ACTION_CARRIER_CALL_STARTED) {
             voipDetector?.abortForCarrierCall()
