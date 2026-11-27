@@ -858,7 +858,9 @@ fun HomeScreen(
      *  it serves a first transcription, a retry and "transcribe again" alike — and the queue skips
      *  FAILED and DONE rows, so leaving the row in place would make the tap do nothing. */
     val enqueueTranscription: (String, String?) -> Unit = { displayName, language ->
-        transcriptScope.launch { TranscriptRepository.retry(context, displayName, language) }
+        // On the process scope (review r1 L1): a rotation between the row reset and the enqueue never leaves a QUEUED row with no work.
+        val app = context.applicationContext
+        com.baba.callvault.data.UserWrites.launchDurable(com.baba.callvault.data.UserWrites.Kind.TRANSCRIBE) { TranscriptRepository.retry(app, displayName, language) }
     }
 
     /**

@@ -38,6 +38,8 @@ object TranscribeAgain {
         service: TranscriptionService?,
         deleteSummary: Boolean,
     ) {
+        // A text delete tapped just before this commits first (review r1 LOW): the request below reads a sequence above its stamp.
+        LibraryTextDeleter.awaitInFlight(context)
         val dao = TranscriptDatabase.get(context).transcriptDao()
         // The user's own Transcribe again: automatic runs may take this recording again (#475).
         UserDeletedText.clearOnUserRequest(context, displayName)

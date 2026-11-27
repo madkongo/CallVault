@@ -46,6 +46,15 @@ class TextDeleteWiringTest {
     }
 
     @Test
+    fun `the Transcribe tap runs on the process scope, never the screen's (review r1 L1)`() {
+        val home = File(main, "com/baba/callvault/ui/screens/HomeScreen.kt").readText()
+        val onScreen = Regex("""transcriptScope\.launch\s*\{\s*TranscriptRepository\.retry""")
+        assertTrue(!onScreen.containsMatchIn(home))
+        assertTrue(Regex("""launchDurable\([^)]*Kind\.TRANSCRIBE\)\s*\{\s*TranscriptRepository\.retry""").containsMatchIn(home))
+        assertTrue(onScreen.containsMatchIn("transcriptScope.launch { TranscriptRepository.retry(context, displayName, language) }"))
+    }
+
+    @Test
     fun `every library text delete goes through LibraryTextDeleter`() {
         val found = sources().filter { (_, src) -> oldDeletes.containsMatchIn(src) }.keys
         assertEquals(emptySet<String>(), found)

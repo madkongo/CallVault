@@ -25,7 +25,9 @@ import com.baba.callvault.transcription.TranscriptionControl
 import com.baba.callvault.utils.runCatchingSuspend
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -84,6 +86,7 @@ object LibraryTextDeleter {
     internal fun resetForTest() {
         _results.value = emptyList()
         seqs.set(0)
+        inFlight.clear()
     }
 
     /** The non-blocking per-recording cancels of step 0. Seams for tests; G10's per-name APIs in the app. */
@@ -120,12 +123,39 @@ object LibraryTextDeleter {
         val picked = names.distinct()
         if (picked.isEmpty()) return 0L
         val seq = seqs.incrementAndGet()
+        val done = CompletableDeferred<Unit>()
+        inFlight[seq] = done // before this returns, so a tap made after it waits for it
+        val finish = { inFlight.remove(seq); done.complete(Unit) }
         UserWrites.launchDurable(UserWrites.Kind.TEXT_DELETE) {
-            issueCancels(app, picked, page)
-            // The FIFO item is enqueued only after the cancels were issued (L10).
-            UserWrites.write(app, UserWrites.Kind.TEXT_DELETE, null) { publish(deleteNow(app, picked, page, seq)) }
+            try {
+                issueCancels(app, picked, page)
+                // The FIFO item is enqueued only after the cancels were issued (L10).
+                UserWrites.write(app, UserWrites.Kind.TEXT_DELETE, null) {
+                    try { publish(deleteNow(app, picked, page, seq)) } finally { finish() }
+                }
+            } catch (e: Throwable) {
+                finish()
+                throw e
+            }
         }
         return seq
+    }
+
+    /** Deletes tapped and not yet committed. A user's Transcribe waits for them ([awaitInFlight]). */
+    private val inFlight = java.util.concurrent.ConcurrentHashMap<Long, CompletableDeferred<Unit>>()
+
+    private const val IN_FLIGHT_WAIT_MS = 10_000L
+
+    /**
+     * Waits (bounded) until every text delete tapped before now has committed, so a Transcribe tapped after a delete reads a
+     * sequence at or above its stamp and clears a mark set before it (review r1 LOW). On a timeout the request goes on and the
+     * line says so; the worst case is the old "tap again" message, never deleted text coming back.
+     */
+    suspend fun awaitInFlight(context: Context) {
+        val pending = inFlight.values.toList()
+        if (pending.isEmpty()) return
+        val settled = withTimeoutOrNull(IN_FLIGHT_WAIT_MS) { pending.forEach { it.await() } } != null
+        if (!settled) CallEndLog.record(context, "transcription request: an earlier text delete has not finished; requested anyway")
     }
 
     /** Step 0. Each cancel on its own: one that throws never skips the other, and never stops the delete. */

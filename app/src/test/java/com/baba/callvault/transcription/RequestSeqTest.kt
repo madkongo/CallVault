@@ -24,7 +24,10 @@ import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.transcription.QueueTestKit.Outcome
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -103,6 +106,44 @@ class RequestSeqTest {
         LibraryTextDeleter.deleteNow(context, listOf("b.ogg"), LibraryRowActions.Page.Transcripts, seq = 2L)
         run("b.ogg", tapB)
         assertNull("deleted text came back", db.transcriptDao().observe("b.ogg").first())
+    }
+
+    @Test
+    fun `review r1 LOW - a tap made while a delete is still committing waits for it and is not blocked by its stamp`() = runBlocking {
+        catalogued("a.ogg")
+        db.transcriptDao().upsertTranscript(TranscriptEntry("a.ogg", TranscriptState.DONE, "m", "he", 5L, null))
+        val release = java.util.concurrent.CountDownLatch(1)
+        LibraryTextDeleter.cancels = LibraryTextDeleter.Cancels({ _, _ -> release.await(30, java.util.concurrent.TimeUnit.SECONDS) }, { _, _ -> })
+        LibraryTextDeleter.delete(context, listOf("a.ogg"), LibraryRowActions.Page.Transcripts) // the delete tap: still committing
+
+        val tap = async(kotlinx.coroutines.Dispatchers.IO) { TranscriptRepository.retry(context, "a.ogg") } // the Transcribe tap after it
+        kotlinx.coroutines.delay(200)
+        release.countDown()
+        tap.await()
+
+        val request = requestOf(script.runs.last().second)
+        assertTrue("the tap read a sequence below the delete's stamp", request.requestSeq!! >= db.textDeleteDao().newestId("a.ogg", TextKind.TRANSCRIPT)!!)
+        run("a.ogg", request)
+        assertEquals(TranscriptState.DONE, db.transcriptDao().findTranscript("a.ogg")?.state)
+        assertNull("the tap cleared the user-deleted mark", db.textDeleteDao().userDeleted("a.ogg"))
+    }
+
+    @Test
+    fun `review r1 LOW - a tap whose caller is cancelled after the row reset still enqueues its run`() = runBlocking {
+        catalogued("a.ogg")
+        val release = java.util.concurrent.CountDownLatch(1)
+        LibraryTextDeleter.cancels = LibraryTextDeleter.Cancels({ _, _ -> release.await(30, java.util.concurrent.TimeUnit.SECONDS) }, { _, _ -> })
+        LibraryTextDeleter.delete(context, listOf("other.ogg"), LibraryRowActions.Page.Transcripts)
+        val before = script.runs.size
+
+        val tap = launch(kotlinx.coroutines.Dispatchers.IO) { TranscriptRepository.retry(context, "a.ogg") }
+        kotlinx.coroutines.delay(200)
+        tap.cancel() // a rotation cancels the screen's scope while the tap waits
+        release.countDown()
+        tap.join()
+        withTimeout(10_000) { while (script.runs.size == before) kotlinx.coroutines.delay(20) }
+
+        assertEquals("a.ogg", script.runs.last().second.getString(TranscriptionWorker.KEY_DISPLAY_NAME))
     }
 
     @Test

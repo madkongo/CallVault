@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.transcripts
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import android.content.Context
 import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
@@ -132,7 +134,12 @@ object TranscriptRepository {
      *
      * [language] is the language picked for this recording alone, null meaning "use the setting".
      */
-    suspend fun retry(context: Context, displayName: String, language: String? = null) {
+    suspend fun retry(context: Context, displayName: String, language: String? = null) = withContext(NonCancellable) {
+        // NonCancellable (review r1 LOW): the row reset, the sequence read and the enqueue are one step; a caller cancelled
+        // between them would leave a QUEUED row with no work.
+        // A text delete tapped just before this one commits first, so this request reads a sequence at or above its stamp and is
+        // not blocked as "deleted after request" (review r1 LOW).
+        LibraryTextDeleter.awaitInFlight(context)
         // The user's own Transcribe: automatic runs may take this recording again (#475).
         UserDeletedText.clearOnUserRequest(context, displayName)
         resetForRun(context, displayName)
