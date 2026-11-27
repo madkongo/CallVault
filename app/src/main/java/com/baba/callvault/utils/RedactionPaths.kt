@@ -53,7 +53,7 @@ internal object RedactionPaths {
     private val QUOTE_DELIMITERS = setOf(' ', '\t', ',', ':', ';', ')', ']', '>')
 
     fun paths(text: String): String {
-        if (text.indexOf('/') < 0 && text.indexOf(':') < 0) return text // every root holds one of them
+        if (text.indexOf('/') < 0 && text.indexOf(':') < 0 && text.indexOf('%') < 0) return text // every root holds one
         val edits = TextEdits(text)
         var i = 0
         while (i < text.length) {
@@ -76,7 +76,22 @@ internal object RedactionPaths {
         if (c == '/') return SLASH_ROOTS.any { hasAt(text, i, it) }
         if (c != 'f' && c != 'p' && c != 'A' && c != 'M' && c != 'R' && c != 'C' && c != 'S' && !isHex(c)) return false
         if (charBefore(text, i)?.let { isAsciiAlnum(it) } == true) return false
-        return hasAt(text, i, FILE_SCHEME) || WORD_ROOTS.any { hasAt(text, i, it) } || isVolumeId(text, i)
+        return hasAt(text, i, FILE_SCHEME) || WORD_ROOTS.any { hasAt(text, i, it) } || isVolumeId(text, i) ||
+            hasAt(text, i, ENCODED_PRIMARY, ignoreCase = true) || isEncodedVolumeId(text, i)
+    }
+
+    /**
+     * Security S4: a document id printed percent-encoded with no `content://` in front (`primary%3ACalls%2FSara`, from
+     * `uri.encodedPath`); its `/` are `%2F`, so it runs to the end of the line like any root.
+     */
+    private const val ENCODED_PRIMARY = "primary%3A"
+
+    /** `XXXX-XXXX%3A`, an SD card's volume id, percent-encoded. */
+    private fun isEncodedVolumeId(text: String, i: Int): Boolean {
+        val colonAt = i + VOLUME_ID_LENGTH - 1
+        if (!hasAt(text, colonAt, "%3A", ignoreCase = true) || text[i + 4] != '-') return false
+        for (k in 0 until 4) if (!isHex(text[i + k]) || !isHex(text[i + 5 + k])) return false
+        return true
     }
 
     /** `XXXX-XXXX:`, an SD card's document-id volume. */
@@ -116,7 +131,9 @@ internal object RedactionPaths {
      * Security R1 (G12-B0 r2): a `content://` URI keeps its scheme and authority, and everything after the authority
      * becomes [PATH_PLACEHOLDER] (`content://com.android.externalstorage.documents/[path]`). A SAF tree or document id
      * carries the folder and file names percent-encoded (`primary%3ACalls%2FSara%20Cohen`), which no path root or name
-     * rule can see; the authority still says which provider (local storage, Drive, downloads) a problem is about.
+     * rule can see; the authority still says which provider (local storage, Drive, downloads) a problem is about. The
+     * authority is kept whole by design: a SAF or Drive authority is a provider's package-style name, never a user or a
+     * host (a `user@host` authority does not occur in the URIs we log; Kotlin review r2 L3).
      */
     fun contentUris(text: String): String {
         var i = text.indexOf(CONTENT_SCHEME)

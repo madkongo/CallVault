@@ -102,8 +102,10 @@ object Redaction {
     private fun newRules(text: String): String {
         var t = RedactionDigits.unprotectedStamps(text)
         t = RedactionDigits.phoneUris(t)
+        // content:// first (security R1, r2; both targets), so its encoded document id is cut with it and keeps the
+        // text after the URI; then the path rule, which owns file:// and bare roots.
+        t = RedactionPaths.contentUris(t)
         t = RedactionPaths.paths(t)
-        t = RedactionPaths.contentUris(t) // both targets (security R1, r2): a file:// path is the path rule's
         t = RedactionHosts.mdnsSerials(t)
         t = RedactionHosts.hostValuesByKey(t)
         t = RedactionHosts.hostNames(t)

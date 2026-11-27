@@ -115,4 +115,12 @@ class RedactionPathsTest {
             "/mnt/expand/1234-abcd/Sara Cohen", "MIUI/sound_recorder/call_rec/Sara Cohen.mp3", "Recordings/Call/Sara Cohen.m4a",
         ).forEach { assertRedactsWords("open $it now", "Sara", "Cohen") }
     }
+
+    // ---- round 3 (security S4) ----
+
+    @Test
+    fun aPercentEncodedDocumentIdLosesItsName() {
+        listOf("primary%3ACalls%2FSara%20Cohen.ogg", "1A2B-3C4D%3ACalls%2FSara%20Cohen", "primary%3aCalls%2fSara")
+            .forEach { assertRedactsWords("path $it now", "Sara", "Cohen", "Calls") }
+    }
 }
