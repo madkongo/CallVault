@@ -97,8 +97,10 @@ class VoipStartPathGuardTest {
 
     @Test fun `the start re-checks its episode right before the capture opens, so an abandoned retry opens nothing (Kotlin LOW)`() {
         val start = body(src("VoipRecordingCoordinator.kt"), "onCallStarted")
-        val open = start.indexOf("service.startVoipRecording(")
-        assertTrue(open > 0)
+        // G02-E (BabApps #432): the binder start goes through RecorderStart.voip, which picks startVoipRecording2 (journal) or
+        // startVoipRecording by recorderApiLevel; either is "the capture opens".
+        val open = listOf("service.startVoipRecording(", "RecorderStart.voip(service").map { start.indexOf(it) }.filter { it >= 0 }.minOrNull() ?: -1
+        assertTrue("no binder start (service.startVoipRecording / RecorderStart.voip) in onCallStarted", open > 0)
         val lastCheck = start.lastIndexOf("start.isLive()", open)
         assertTrue("an isLive check just before the binder start", lastCheck > start.indexOf("WaitingRecordings.chooseOutput"))
     }
