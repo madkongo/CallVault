@@ -235,6 +235,16 @@ object ReadinessNoticeText {
             text(notice)
         }
 
+    /**
+     * The words of a recorder-down alert (design W3-G07 §3.1): the notice's own text for a named cause; for no named cause
+     * (STARTING, STUCK) or an unreadable one (null), the generic sentence that is true for every cause, in every mode.
+     */
+    @StringRes
+    fun downTextNow(context: Context, notice: ReadinessNotice?): Int = when (notice) {
+        null, ReadinessNotice.STARTING, ReadinessNotice.STUCK -> R.string.notif_health_down_generic_text
+        else -> textNow(context, notice)
+    }
+
     @StringRes
     fun title(notice: ReadinessNotice): Int = when (notice) {
         ReadinessNotice.READY, ReadinessNotice.READY_OFFLINE_PAUSED -> R.string.notif_readiness_ready_title

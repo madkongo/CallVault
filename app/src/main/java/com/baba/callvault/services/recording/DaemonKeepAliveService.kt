@@ -204,7 +204,9 @@ class DaemonKeepAliveService : Service() {
             runCatching {
                 if (com.baba.callvault.services.boot.DeferredBootAlert.shared.dueOnTick(alive, SystemClock.elapsedRealtime())) {
                     AppLogger.i(TAG, "keep-alive: the recorder is still down after the boot grace; posting the held-back alert")
-                    SilentFailureNotifier.warnRecorderUnavailable(applicationContext)
+                    // Off main (the cause read and its line); run here only if the worker is gone.
+                    val held = Runnable { SilentFailureNotifier.warnRecorderDownNow(applicationContext, DownSource.BOOT_HELD) }
+                    if (!downDiagnosisThread.post(held)) held.run()
                 }
             }.onFailure { AppLogger.w(TAG, "Held-back boot alert check failed: ${it.message}") }
             runCatching { downAlert.onTick(alive) }
@@ -332,14 +334,13 @@ class DaemonKeepAliveService : Service() {
         isSwitchedOff = { AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED },
         nowMs = { SystemClock.elapsedRealtime() },
         describeCause = {
+            // The one diagnosis (§3.1): no sentence picked by mode; the mode is only logged.
             val notice = ReadinessNoticeText.current(this, ready = false)
-            val shizuku = runCatching { AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false)
-            val reasonRes = when {
-                notice == ReadinessNotice.STARTING || notice == ReadinessNotice.STUCK ->
-                    if (shizuku) R.string.notif_health_recorder_text_shizuku else R.string.notif_health_down_generic_text
-                else -> ReadinessNoticeText.textNow(this, notice)
-            }
-            RecorderDownAlertRunner.Cause(notice.name, LocalizedContext.of(this).getString(reasonRes), shizuku)
+            val reason = LocalizedContext.of(this).getString(ReadinessNoticeText.downTextNow(this, notice))
+            RecorderDownAlertRunner.Cause(
+                notice.name, reason,
+                shizukuMode = runCatching { AppPreferences(applicationContext).getPrivilegedMode().needsShizuku }.getOrDefault(false),
+            )
         },
         post = { reason -> SilentFailureNotifier.warnRecorderDown(applicationContext, reason) },
         clear = { SilentFailureNotifier.clearRecorderUnavailable(applicationContext) },

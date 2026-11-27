@@ -93,7 +93,7 @@ class AdbConnectionService : Service() {
                 when (BootAlertPolicy.decide(reason, sinceBoot)) {
                     BootAlertPolicy.Action.POST -> {
                         DeferredBootAlert.shared.cancel()
-                        SilentFailureNotifier.warnRecorderUnavailable(applicationContext)
+                        SilentFailureNotifier.warnRecorderDownNow(applicationContext, com.baba.callvault.services.recording.DownSource.BOOT)
                     }
                     BootAlertPolicy.Action.DEFER -> {
                         DeferredBootAlert.shared.defer(bootCompletedAtMs)

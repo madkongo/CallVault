@@ -947,7 +947,6 @@
     <string name="storage_cap_caption">Once your recordings pass this, the daily clean-up deletes the oldest from this phone until they fit. Starred recordings are never deleted, even if that means going over. A recording kept in Drive as well only loses its copy here. Audio you imported is never deleted by the limit either: it has no copy in Drive, so this phone holds the only one.</string>
     <string name="storage_cap_confirm_message">Recordings will be deleted from this phone whenever they exceed the limit, oldest first. Starred recordings are never taken. This cannot be undone.</string>
     <string name="notif_health_channel">Problems that need you</string>
-    <string name="notif_health_recorder_title">CallVault cannot record right now</string>
     <string name="notif_health_down_title">Calls are not being recorded</string>
     <string name="notif_health_down_generic_text">CallVault could not bring the recorder back up. Open the app to see why and what to do.</string>
     <string name="notif_health_shizuku_stopped_title">Shizuku was stopped</string>
@@ -956,7 +955,6 @@
     <string name="notif_health_shizuku_restarted_text">CallVault had to restart Android\'s debugging service, which stops Shizuku, so it started Shizuku again for you. There is nothing to do.</string>
     <string name="notif_health_shizuku_restart_failed_title">Shizuku was stopped</string>
     <string name="notif_health_shizuku_restart_failed_text">CallVault had to restart Android\'s debugging service, and that stops Shizuku. It tried to start Shizuku again and could not — open Shizuku and start it yourself.</string>
-    <string name="notif_health_recorder_text">Calls will not be recorded until this phone joins a Wi-Fi network once. Any network will do and it does not need internet — a few seconds is enough, then it keeps working even off Wi-Fi.</string>
     <string name="notif_health_sync_title">Recordings are not reaching Drive</string>
     <string name="notif_health_sync_text">Copying to Google Drive stopped some time ago. Nothing is lost — the recordings are still on this phone — but they are not backed up. Open CallVault to check your storage settings.</string>
     <string name="notif_drive_backup_title">Drive backup isn\'t working</string>

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.health
 
+import com.baba.callvault.services.recording.ReadinessNoticeText
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -128,42 +129,42 @@ object SilentFailureNotifier {
     fun clearKeepAliveDown(context: Context) = clear(context, ID_KEEPALIVE_DOWN)
 
     /**
-     * The recorder could not be started. Posted from the boot path, where a failure is invisible.
-     *
-     * The wording says **associate with a Wi-Fi network**, not "connect to the internet". They are
-     * not the same, and the difference is the whole recovery: the gate is a Wi-Fi association, so any
-     * access point will do — a café, a neighbour's locked router the phone still remembers, a second
-     * phone's hotspot the user is not even using for data. Telling people they "need internet" makes
-     * a ten-second fix sound like a trip home.
+     * A recorder-down alert from the boot path, the held-back boot alert or Shizuku's lifecycle (design W3-G07 §3.1, N2-072): the
+     * cause is the one diagnosis ([ReadinessNoticeText.current], with [hint], an event newer than any cached read), the words are
+     * the R1 alert's own ([ReadinessNoticeText.downTextNow]), so no surface picks its sentence by mode and none promises recording
+     * off Wi-Fi. Recording switched off is the user's choice: nothing is posted (C61). Every call writes one always-on line, the
+     * R1 runner's shape. Call it off the main thread (the cause read, a file append). Returns whether the alert was shown.
      */
-    fun warnRecorderUnavailable(context: Context) {
-        // Recording switched off is the user's own choice, and the recorder is down by design: nothing is wrong, so
-        // nothing is said. Without this every reboot with recording off posted "cannot record" (C61).
+    fun warnRecorderDownNow(
+        context: Context,
+        source: com.baba.callvault.services.recording.DownSource,
+        hint: com.baba.callvault.services.recording.CauseHint? = null,
+    ): Boolean {
+        val notice = runCatching { ReadinessNoticeText.current(context, ready = false, hint = hint) }.getOrNull()
+        val cause = notice?.name ?: "UNREADABLE"
         if (AppPreferences(context).getRecordingState() == com.baba.callvault.data.RecordingState.STOPPED) {
-            AppLogger.i(TAG, "Not warning that the recorder is unavailable: recording is switched off by the user")
-            return
+            downLine(context, "recorder-down alert SHOWN source=$source cause=$cause posted=false (recording switched off)")
+            return false
         }
-        // The advice has to match the mode, the same rule the empty-file warning already follows.
-        // Telling a Shizuku user to join a Wi-Fi network sends them to a setting they have never
-        // touched and do not need, and away from the one thing that is actually actionable: whether
-        // Shizuku is running. A confidently wrong instruction is worse than no notification.
-        val text =
-            if (AppPreferences(context).getPrivilegedMode().needsShizuku) {
-                R.string.notif_health_recorder_text_shizuku
-            } else {
-                R.string.notif_health_recorder_text
-            }
-        post(
+        val loc = LocalizedContext.of(context)
+        val shown = post(
             context,
             id = ID_RECORDER_UNAVAILABLE,
-            title = LocalizedContext.of(context).getString(R.string.notif_health_recorder_title),
-            text = LocalizedContext.of(context).getString(text)
+            title = loc.getString(R.string.notif_health_down_title),
+            text = loc.getString(ReadinessNoticeText.downTextNow(context, notice)),
         )
+        downLine(context, "recorder-down alert SHOWN source=$source cause=$cause posted=$shown")
+        return shown
+    }
+
+    private fun downLine(context: Context, line: String) {
+        AppLogger.i(TAG, line)
+        runCatching { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(context, line) }
     }
 
     /**
      * The recorder has stayed down past the grace period (review R1; see
-     * [com.baba.callvault.services.recording.RecorderDownAlertPolicy]). Same id as [warnRecorderUnavailable], so it
+     * [com.baba.callvault.services.recording.RecorderDownAlertPolicy]). Same id as [warnRecorderDownNow], so it
      * replaces the boot/Shizuku warning instead of stacking, and the ready-clear that already exists takes it down.
      * [reason] is the localized sentence for the cause. Returns whether it was actually shown.
      */

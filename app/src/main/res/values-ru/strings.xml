@@ -249,9 +249,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault закрылся во время звонка, но запись продолжилась и сохранила весь звонок как %1$s. Запись шла ещё %2$d с после окончания звонка.</string>
     <string name="notif_cut_off_saved_title">Звонок был прерван</string>
     <string name="notif_health_channel">Проблемы, требующие внимания</string>
-    <string name="notif_health_recorder_text">Звонки не будут записываться, пока телефон один раз не подключится к сети Wi-Fi. Подойдёт любая сеть, интернет не нужен — хватит нескольких секунд, дальше всё работает и без Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">Звонки не будут записываться, пока снова не заработает Shizuku. Перезагрузка останавливает его, поэтому после перезапуска телефона его нужно один раз запустить.</string>
-    <string name="notif_health_recorder_title">CallVault сейчас не может записывать</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Звонки не записываются</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->

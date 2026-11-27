@@ -229,9 +229,7 @@
     <string name="notif_call_saved_after_restart_ran_on_text">CallVault a été fermé pendant un appel, mais l’enregistrement a continué et a sauvegardé tout l’appel sous %1$s. Il a continué d’enregistrer pendant %2$d s après la fin de l’appel.</string>
     <string name="notif_cut_off_saved_title">Un appel a été interrompu</string>
     <string name="notif_health_channel">Problèmes qui vous concernent</string>
-    <string name="notif_health_recorder_text">Aucun appel ne sera enregistré tant que ce téléphone ne se sera pas connecté une fois à un réseau Wi-Fi. N\'importe quel réseau convient et Internet n\'est pas nécessaire : quelques secondes suffisent, puis cela continue de fonctionner même hors Wi-Fi.</string>
     <string name="notif_health_recorder_text_shizuku">Aucun appel ne sera enregistré tant que Shizuku ne fonctionne pas à nouveau. Un redémarrage l\'arrête : il doit être relancé une fois après chaque redémarrage du téléphone.</string>
-    <string name="notif_health_recorder_title">CallVault ne peut pas enregistrer</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
     <string name="notif_health_down_title">Les appels ne sont pas enregistrés</string>
     <!-- 🧪 machine translation 2026-11-26 (W0/#444), needs a native-speaker check -->
