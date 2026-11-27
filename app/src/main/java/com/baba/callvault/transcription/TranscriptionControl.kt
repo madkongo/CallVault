@@ -21,10 +21,10 @@ import com.baba.callvault.utils.AppLogger
  *    user just deleted (enqueue/cancel only, no WorkManager query, so it is cheap and never waits);
  * 3. clears that recording's parked record.
  *
- * Seams to later batches, stated so nobody builds them here: the per-recording tap work name is G10-B's (until it lands,
- * taps share `cv_transcription_now`, which is never cancelled here because it would reach other recordings; such a run
- * still meets the delete: its catalog row is gone, or G11-A2's stamp blocks its store); forwarding of renamed names is
- * G10-B's (until then the resolved names are the names); checkpoints are G10-C's.
+ * Each tap has its own unique work `cv_transcription_tap:<name>` (G10-B), so it is cancelled by name; the 2.5.1 shared chain
+ * `cv_transcription_now` is never cancelled here because it would reach other recordings (its run of this recording still
+ * meets the delete: its catalog row is gone, or G11-A2's stamp blocks its store). Renamed names are followed through
+ * [RenameForwarding]. Checkpoints are G10-C's.
  */
 object TranscriptionControl {
 
@@ -49,7 +49,7 @@ object TranscriptionControl {
 
     fun cancelFor(context: Context, names: Collection<String>, scope: Scope): Int {
         if (names.isEmpty()) return 0
-        val resolved = resolvedNames(names)
+        val resolved = resolvedNames(context, names)
         val reason = Interrupt.Delete(if (scope == Scope.RECORDING) Interrupt.Delete.Scope.RECORDING else Interrupt.Delete.Scope.TEXT)
         val reached = EngineRuns.interruptFor(resolved, kindsFor(scope), reason)
         resolved.forEach { name ->
@@ -64,6 +64,10 @@ object TranscriptionControl {
         return reached
     }
 
-    /** Until G10-B's forwarding lands, a name resolves to itself (§2.7). */
-    internal fun resolvedNames(names: Collection<String>): Set<String> = names.toSet()
+    /**
+     * [names] plus every older name that forwards to one of them (G10 §3.2): work queued before a rename still carries the
+     * old name in its unique name and tags, and it belongs to the same recording. Reads only the forwarding store.
+     */
+    internal fun resolvedNames(context: Context, names: Collection<String>): Set<String> =
+        RenameForwarding.withNamesForwardingTo(context, names)
 }

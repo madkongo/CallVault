@@ -1,0 +1,105 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.transcription
+
+import android.content.Context
+import androidx.work.WorkManager
+import com.baba.callvault.data.UserWrites
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.AppLogger
+import kotlinx.coroutines.Job
+
+/**
+ * The two transcription Stops (G10 §3.1, #271, H6). Neither ever touches another call's after-call run that is waiting.
+ *
+ * | Stop | Acts on | Never touches |
+ * |---|---|---|
+ * | pill / sheet: [stopWhatRuns] | the decoding runs (gate-tracked, any stage), the queued taps, the sweep and its retry | after-call runs queued or in their prelude; parked after-call runs |
+ * | a recording's Stop: [stopRecording] | that recording's runs and its own tap chain, through renames | every other recording; the 2.5.1 shared chain |
+ *
+ * Both write UserStop on the tokens BEFORE cancelling work, so the worker's own system stop cannot win (H5), and both end
+ * with the per-name stale-row release, from this still-alive process.
+ */
+object TranscriptionStops {
+
+    private const val TAG = "CV:TranscriptionStops"
+
+    /**
+     * The one launch every Stop button uses (§3.6, N2-105): on the process scope, so a sheet that closes or a screen that
+     * rotates the moment Stop is tapped cannot cut the clean-up short. [displayName] null is the pill's Stop.
+     */
+    fun fromScreen(context: Context, displayName: String? = null): Job {
+        val app = context.applicationContext
+        return UserWrites.launchDurable(UserWrites.Kind.STOP) {
+            if (displayName == null) TranscriptionScheduler.stopNow(app) else TranscriptionScheduler.stopNow(app, displayName)
+        }
+    }
+
+    /** The pill's "stop what runs". Returns how many stale rows were released. */
+    suspend fun stopWhatRuns(context: Context): Int {
+        val workManager = WorkManager.getInstance(context)
+        // 1. The decoding runs: their tokens first (in memory, so this holds even when WorkManager does not answer), then
+        // exactly their work ids. A worker still in its prelude (an after-call SIM wait, a gate refusal) holds no gate slot.
+        val decoding = TranscriptionRunGate.decodingWorkIds()
+        EngineRuns.interruptDecoding(Interrupt.UserStop)
+        decoding.forEach { id ->
+            workManager.cancelWorkById(id)
+            TranscriptionDeferrals.clear(context, id)
+        }
+        // 2. The queued taps, by their kind tag; never an after-call run.
+        val taps = TranscriptionWorkList.byTag(context, TranscriptionTags.Kind.TAP.tag)
+        if (taps == null) {
+            workManager.cancelAllWorkByTag(TranscriptionTags.Kind.TAP.tag)
+            CallEndLog.record(context, "transcription stop: work list unread")
+        } else {
+            taps.filterNot { it.state.isFinished }.forEach {
+                workManager.cancelWorkById(it.id)
+                TranscriptionDeferrals.clear(context, it.id)
+            }
+        }
+        // 3. The 2.5.1 tap chain and the queue drain (both on the old shared name, §3.10), and the sweep with its retry.
+        workManager.cancelUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME)
+        workManager.cancelUniqueWork(TranscriptionScheduler.WORK_NAME)
+        workManager.cancelUniqueWork(TranscriptionScheduler.SWEEP_RETRY_WORK_NAME)
+        // 4. Parked taps and a parked queue drain are queued taps too; a parked after-call run is another call's and stays.
+        TranscriptionParking.all(context).filterNot { it.afterCall }.forEach {
+            TranscriptionParking.clear(context, it.key)
+            workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + it.key)
+        }
+        // Cancelling the periodic work removes its schedule too; the schedule is put back as the mode says.
+        TranscriptionScheduler.apply(context)
+        val released = TranscriptionQueue.releaseStaleWork(context)
+        AppLogger.i(TAG, "Transcription stopped from the pill (${decoding.size} decoding); $released row(s) released")
+        return released
+    }
+
+    /**
+     * A recording's Stop: [displayName] and every name forwarding to it (a rename since it was queued, §3.2). Needs no
+     * WorkManager query: the token interrupt and the cancel by unique name both act without one. The 2.5.1 shared chain
+     * cannot be split per recording, so it is never cancelled here (§3.10); its run of this recording still meets the token.
+     */
+    suspend fun stopRecording(context: Context, displayName: String): Int {
+        val workManager = WorkManager.getInstance(context)
+        val names = TranscriptionControl.resolvedNames(context, listOf(displayName))
+        val reached = EngineRuns.interruptFor(names, RunKind.TRANSCRIPTION, Interrupt.UserStop)
+        names.forEach { name ->
+            val unique = TranscriptionControl.TAP_WORK_PREFIX + name
+            // Only to clear the deferral counts of what is cancelled; an unread list leaves them to the app-start prune.
+            TranscriptionWorkList.byUniqueName(context, unique)?.forEach { TranscriptionDeferrals.clear(context, it.id) }
+            workManager.cancelUniqueWork(unique)
+            TranscriptionParking.all(context).filter { it.displayName == name && !it.afterCall }.forEach {
+                TranscriptionParking.clear(context, it.key)
+                workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + it.key)
+            }
+        }
+        val released = TranscriptionQueue.releaseStaleWork(context)
+        AppLogger.i(TAG, "A recording's transcription stopped ($reached run(s) reached); $released row(s) released")
+        return released
+    }
+}

@@ -185,7 +185,7 @@ class CloudRunTest {
     }
 
     private fun manualNetworkType(): NetworkType =
-        WorkManager.getInstance(context).getWorkInfosForUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME).get()
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork(TranscriptionControl.TAP_WORK_PREFIX + "x.ogg").get()
             .last().constraints.requiredNetworkType
 
     private suspend fun catalogued(name: String) {

@@ -30,7 +30,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -43,9 +42,9 @@ import androidx.work.WorkManager
 import com.baba.callvault.R
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.transcription.TranscriptionScheduler
+import com.baba.callvault.transcription.TranscriptionStops
 import com.baba.callvault.transcription.TranscriptionWorker
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.launch
 
 /**
  * Observes whether anything is being transcribed, and what.
@@ -192,11 +191,11 @@ fun TranscribingSheet(
                 .padding(horizontal = 12.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.End
         ) {
-            val scope = rememberCoroutineScope()
             TextButton(onClick = {
-                // Stops the run without giving up the nightly schedule, and releases the row it was
-                // working on — see stopNow. Off the main thread: it touches the database.
-                scope.launch { TranscriptionScheduler.stopNow(context) }
+                // Stops what runs (the decoding run and the queued taps, never another call's waiting after-call run)
+                // without giving up the nightly schedule, and releases the rows left behind. On the process scope: the
+                // sheet closes at once below, and that must not cut the clean-up short (G10 §3.6).
+                TranscriptionStops.fromScreen(context)
                 onStopped()
             }) {
                 Text(stringResource(R.string.transcribing_sheet_stop))

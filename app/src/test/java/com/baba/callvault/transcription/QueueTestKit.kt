@@ -1,0 +1,117 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.transcription
+
+import android.content.Context
+import android.util.Log
+import androidx.work.Configuration
+import androidx.work.Data
+import androidx.work.ListenableWorker
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.WorkManagerTestInitHelper
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.TranscriptionMode
+import com.baba.callvault.data.transcripts.CascadeReason
+import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
+
+/**
+ * The shared set-up and the full reset for the G10-B queue tests (FIXER-RULES test isolation): every static, store and
+ * the test WorkManager these tests touch are put back in [reset], so no class leaks into the next one in the same JVM.
+ */
+internal object QueueTestKit {
+
+    /** What the scripted stand-in for [TranscriptionWorker] does on each run. */
+    enum class Outcome { DEFER, REAL_FAILURE, SUCCESS }
+
+    /**
+     * Runs in place of [TranscriptionWorker] (same request, same tags and inputs): records each run's inputs and does the
+     * worker's own retry bookkeeping, a deferral counted (`retryLater(isDeferral = true)`) or a real failure not counted
+     * (`retryLater("a passing cloud failure", isDeferral = false)`, the 429 path).
+     */
+    class Script {
+        val runs = mutableListOf<Pair<UUID, Data>>()
+        /** The `runAttemptCount` each run was started with: 0 is a fresh back-off. */
+        val attempts = mutableListOf<Int>()
+        var next: (attempt: Int) -> Outcome = { Outcome.DEFER }
+
+        val factory = object : WorkerFactory() {
+            override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? =
+                if (workerClassName == TranscriptionWorker::class.java.name) Scripted(appContext, workerParameters, this@Script) else null
+        }
+    }
+
+    class Scripted(context: Context, params: WorkerParameters, private val script: Script) : Worker(context, params) {
+        override fun doWork(): Result {
+            script.runs += id to inputData
+            script.attempts += runAttemptCount
+            return when (script.next(runAttemptCount)) {
+                Outcome.DEFER -> Result.retry().also { TranscriptionDeferrals.record(applicationContext, id) }
+                Outcome.REAL_FAILURE -> Result.retry()
+                Outcome.SUCCESS -> Result.success().also { TranscriptionDeferrals.clear(applicationContext, id) }
+            }
+        }
+    }
+
+    fun startWorkManager(context: Context, script: Script? = null) {
+        WorkManagerTestInitHelper.initializeTestWorkManager(
+            context,
+            Configuration.Builder()
+                .setMinimumLoggingLevel(Log.DEBUG)
+                .setExecutor(SynchronousExecutor())
+                .apply { script?.let { setWorkerFactory(it.factory) } }
+                .build(),
+        )
+    }
+
+    fun infos(context: Context, unique: String): List<WorkInfo> =
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork(unique).get()
+
+    fun tapInfos(context: Context, name: String) = infos(context, TranscriptionControl.TAP_WORK_PREFIX + name)
+
+    fun afterCallInfos(context: Context, name: String) = infos(context, TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + name)
+
+    fun timeline(context: Context): String = UsbDebuggingEvents.readForReport(context).orEmpty()
+
+    /** Everything the G10-B tests can leave behind: work, statics, prefs files and rows. */
+    fun reset(context: Context, rows: Collection<String> = emptyList(), catalogued: Collection<String> = emptyList()) {
+        // A mode-change cancel that apply() started must not outlive the test and act on the next class's work.
+        runBlocking { TranscriptionScheduler.afterCallCancel?.join() }
+        runCatching {
+            WorkManager.getInstance(context).cancelAllWork().result.get()
+            WorkManagerTestInitHelper.closeWorkDatabase()
+        }
+        TranscriptionWorkList.unreadForTest = false
+        TranscriptionKick.uninstallForTest()
+        EngineRuns.clearForTest()
+        TranscriptionRunGate.reset()
+        TranscriptionInFlight.releaseAll()
+        RenameForwarding.catalogContains = { c, n -> RecordingCatalog.contains(c, n) }
+        LegacyTranscriptionWork.versionCode = { com.baba.callvault.BuildConfig.VERSION_CODE }
+        TranscriptionWorker.afterCallSimSkip = AfterCallSimGate::skipTranscription
+        TranscriptionWorker.isSummaryRunning = { com.baba.callvault.summary.SummaryEngine.isRunning }
+        TranscriptionScheduler.afterCallCancel = null
+        listOf("cv_transcription_deferrals", RenameForwarding.FILE, "cv_transcription_parked", "cv_transcription_legacy")
+            .forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.MANUAL)
+        AppPreferences(context).setTranscriptionRequiresCharging(false)
+        runBlocking {
+            if (TranscriptDatabase.exists(context)) rows.forEach { TranscriptDatabase.get(context).transcriptDao().deleteFor(it) }
+            catalogued.forEach { RecordingCatalog.removeName(context, it, CascadeReason.USER_DELETE) }
+        }
+    }
+}
