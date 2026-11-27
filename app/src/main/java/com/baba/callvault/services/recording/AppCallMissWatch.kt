@@ -235,6 +235,9 @@ object AppCallMissWatch {
      * write is said: a restart during this call would then not be told.
      */
     fun persistStarted(context: Context, token: Long, sinceMs: Long) {
+        // R4-L1: a record from an earlier call is never silently overwritten: decided first (a gone process's: the notice).
+        runCatching { checkLeftover(context, atStart = false) }
+            .onFailure { CallEndLog.record(context, "#469 the earlier hand-off record could not be checked: ${CallEndLog.describe(it)}") }
         val ok = runCatching {
             HandOffRecordStore(context).write(HandOffRecordStore.Record(token, processId, sinceMs, wallClock()))
         }.getOrDefault(false)

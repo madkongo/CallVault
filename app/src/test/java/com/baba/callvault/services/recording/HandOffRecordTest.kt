@@ -155,4 +155,43 @@ class HandOffRecordTest {
         assertEquals(0, told)
         assertTrue(log().contains("#469 app-call recorder took the call after 5000 ms; no notice (process restarted during the call)"))
     }
+
+    // R4-L1: no call is ever silently untold.
+
+    @Test
+    fun `R4-L1 - a new hand-off decides an earlier call's record from a gone process before writing its own`() {
+        unprovenHandOff()   // call 1, then the process dies before its end
+        advance(40_000)
+        AppCallMissWatch.simulateRestartForTest()
+        installFakes()
+        // No start check ran (or it left the record for a call still up); call 2 rings and is handed off.
+        AppCallMissWatch.onPhoneNonIdle(context)
+        val token = AppCallMissWatch.onHandOffStarted(context, elapsed)
+        AppCallMissWatch.persistStarted(context, token, elapsed)
+        assertEquals("call 1 is told, not overwritten", 1, told)
+        assertTrue(log().contains("#469 notice: process restarted during the call"))
+        assertEquals("call 2's record is the one on disk", token, HandOffRecordStore(context).read()?.token)
+    }
+
+    @Test
+    fun `R4-L1 - the start check runs at every main-process start, not behind the privileged-transport gate`() {
+        val src = java.io.File(com.baba.callvault.guards.GuardKit.mainRoot, "CallVaultApplication.kt").readText()
+        val call = "AppCallMissWatch.checkLeftover(applicationContext, atStart = true)"
+        val at = src.indexOf(call)
+        assertTrue("the start check is wired", at >= 0)
+        assertEquals("exactly once", at, src.lastIndexOf(call))
+        val gate = src.indexOf("if (AppPreferences(applicationContext).isPrivilegedTransportSetUp()) {")
+        assertTrue(gate >= 0)
+        // The gate's block: from its brace to the matching one.
+        var depth = 0
+        var end = src.indexOf('{', gate)
+        while (true) {
+            when (src[end]) {
+                '{' -> depth++
+                '}' -> if (--depth == 0) break
+            }
+            end++
+        }
+        assertTrue("the start check is outside the privileged-transport gate", at !in gate..end)
+    }
 }

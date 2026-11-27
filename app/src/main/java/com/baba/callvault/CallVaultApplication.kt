@@ -257,8 +257,15 @@ class CallVaultApplication : Application() {
         // Also keeps the periodic check and saves calls kept while the folder was not usable (review N5).
         com.baba.callvault.system.storage.FolderProtection.installInBackground(applicationContext)
 
-        // Tell the user once if the previous process ended because they stopped the app (BabApps item 115).
-        Thread { UserStopNotice.onAppStart(applicationContext) }.apply { isDaemon = true }.start()
+        // Tell the user once if the previous process ended because they stopped the app (BabApps item 115). On the same thread, at
+        // EVERY main-process start (R4-L1, not behind the privileged-transport gate): a #469 hand-off record left by a process that
+        // died during a call is decided and told (a prefs read; nothing when there is none).
+        Thread {
+            runCatching { UserStopNotice.onAppStart(applicationContext) }
+                .onFailure { AppLogger.w(TAG, "User-stop notice at start failed: ${it.message}") }
+            runCatching { com.baba.callvault.services.recording.AppCallMissWatch.checkLeftover(applicationContext, atStart = true) }
+                .onFailure { AppLogger.w(TAG, "#469 leftover hand-off check at start failed: ${it.message}") }
+        }.apply { isDaemon = true }.start()
 
         // If ADB was already paired, proactively bring up the persistent recorder daemon in the
         // background: this (transiently) enables Wireless debugging if needed, launches the daemon,
@@ -329,8 +336,6 @@ class CallVaultApplication : Application() {
         // start raced an unbound recorder.
         if (AppPreferences(applicationContext).isPrivilegedTransportSetUp()) {
             Thread {
-                // #469 (round 4b): a hand-off record left by a process that died during a call is decided (and told) now.
-                com.baba.callvault.services.recording.AppCallMissWatch.checkLeftover(applicationContext, atStart = true)
                 // The boot count, once per process, for the cut-off repair's elapsed reading (G02-E §3c.3), off the call path.
                 com.baba.callvault.system.storage.repair.CaptureClock.prime(applicationContext)
                 // Raws an earlier process kept unfinished, or left pending, are queued again (G02-E §4a: the queue is on disk).
