@@ -185,6 +185,8 @@ import com.baba.callvault.ui.common.rememberPageSearch
 import com.baba.callvault.ui.common.MergeCallsDialog
 import com.baba.callvault.ui.common.UnMergeDialog
 import com.baba.callvault.ui.common.MergeProgressState
+import com.baba.callvault.data.transcripts.export.ExportParts
+import com.baba.callvault.ui.common.DeleteAction
 import com.baba.callvault.ui.common.DeleteCopiesDialog
 import com.baba.callvault.ui.common.ListPlayback
 import com.baba.callvault.ui.common.ListSeekBar
@@ -1568,6 +1570,7 @@ fun HomeScreen(
                 onSeek = { viewModel.seekTo(it) },
                 onDeleteAll = { viewModel.deleteRecording(item) },
                 onDeleteUri = { uri -> viewModel.deleteUri(uri) },
+                onDeletePinned = { viewModel.deletePinnedCopy(item, it) },
                 transcriptStatus = transcriptStatuses[item.displayName] ?: TranscriptStatus.NONE,
                 // Only the recording actually in hand gets the number; every other row that
                 // happens to be queued keeps spinning, because none of them has started.
@@ -2205,17 +2208,13 @@ fun HomeScreen(
             DeleteCopiesDialog(
                 item = row,
                 name = RecordingLabel.of(row) ?: RecordingLabel.forName(displayName),
-                onConfirm = { scope ->
+                onConfirm = { action ->
                     confirmDeleteFor = null
                     // Leave the screen only once it is settled: the recording is about to stop
                     // existing, and the list is where the result belongs. Cancelling stays put.
                     playbackFor = null
-                    deleteByScope(
-                        item = row,
-                        scope = scope,
-                        onDeleteAll = { viewModel.deleteRecording(row) },
-                        onDeleteUri = { viewModel.deleteUri(it) }
-                    )
+                    deletePinned(action, onDeleteAll = { viewModel.deleteRecording(row) }, onDeleteUri = { viewModel.deleteUri(it) },
+                        onDeletePinned = { viewModel.deletePinnedCopy(row, it) })
                 },
                 onDismiss = { confirmDeleteFor = null }
             )
@@ -3906,34 +3905,26 @@ private sealed interface DeleteTarget {
 }
 
 /**
- * Applies a chosen [DeleteScope] to one recording.
+ * Applies a confirmed single delete (G11-A, N2-026) to one recording.
  *
  * Shared by the row's overflow menu and the playback screen so the two cannot drift into deleting
- * different files from the same answer to the same question.
+ * different files from the same answer to the same question. A one-copy row deletes exactly the
+ * file it stands for, never the delete-every-same-named-copy path: if the catalogue is stale and a
+ * second copy exists that the row never showed, the name walk would destroy a file the user was not
+ * told about. A BOTH row with "both" keeps the long-standing name walk; one side of a BOTH row is
+ * resolved against its pin first, and nothing is deleted when it cannot be found.
  */
-private fun deleteByScope(
-    item: RecordingItem,
-    scope: DeleteScope,
+private fun deletePinned(
+    action: DeleteAction,
     onDeleteAll: () -> Unit,
-    onDeleteUri: (Uri) -> Unit
+    onDeleteUri: (Uri) -> Unit,
+    onDeletePinned: (DeleteAction.PinnedCopy) -> Unit,
 ) {
-    when {
-        // One copy: delete exactly the file this row stands for, and nothing else.
-        //
-        // NOT the delete-every-same-named-copy path, even though it would usually agree. The card
-        // says this recording is in one place; if the catalogue is stale and a second copy exists
-        // that the row never showed, deleting it would destroy a file the user was not told about.
-        item.source != RecordingSource.BOTH -> onDeleteUri(item.uri)
-
-        // Both copies: the long-standing delete-everything-by-this-name path, unchanged. It is a
-        // superset of the two URIs below, which is what "delete this recording" has always meant.
-        scope == DeleteScope.BOTH -> onDeleteAll()
-
-        // One side of a two-copy recording. Delegated rather than hand-rolled: RecordingSelection
-        // is where the bulk delete works out which files a scope means, it is free of Compose, and
-        // it is under test — the last property being the one that matters when the answer is a
-        // list of files about to be destroyed.
-        else -> RecordingSelection.urisToDelete(listOf(item), scope).forEach(onDeleteUri)
+    when (action) {
+        DeleteAction.WholeRecording -> onDeleteAll()
+        is DeleteAction.Exact -> onDeleteUri(Uri.parse(action.uri))
+        is DeleteAction.PinnedCopy -> onDeletePinned(action)
+        DeleteAction.Nothing -> Unit
     }
 }
 
@@ -3971,6 +3962,7 @@ private fun RecordingRow(
     onSeek: (Int) -> Unit,
     onDeleteAll: () -> Unit,
     onDeleteUri: (Uri) -> Unit,
+    onDeletePinned: (DeleteAction.PinnedCopy) -> Unit,
     transcriptStatus: TranscriptStatus,
     onTranscribe: () -> Unit,
     onOpenTranscript: () -> Unit,
@@ -4025,9 +4017,9 @@ private fun RecordingRow(
             DeleteCopiesDialog(
                 item = item,
                 name = primaryLabel,
-                onConfirm = { scope ->
+                onConfirm = { action ->
                     deleteTarget = null
-                    deleteByScope(item, scope, onDeleteAll, onDeleteUri)
+                    deletePinned(action, onDeleteAll, onDeleteUri, onDeletePinned)
                 },
                 onDismiss = { deleteTarget = null }
             )

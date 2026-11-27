@@ -1656,6 +1656,20 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
+     * "This phone only" / "Drive only" on a two-copy recording (G11-A, N2-026): the pinned copy is found first, and only
+     * that file is deleted; when it cannot be found exactly once, nothing is deleted and the user is told.
+     */
+    fun deletePinnedCopy(item: RecordingItem, action: com.baba.callvault.ui.common.DeleteAction.PinnedCopy) {
+        viewModelScope.launch {
+            when (val r = com.baba.callvault.data.recordings.PinnedCopyResolver.resolve(appContext, item.displayName, action.kind, action.pin)) {
+                is com.baba.callvault.data.recordings.PinnedCopyResolver.Resolution.Resolved -> deleteUris(listOf(r.uri))
+                com.baba.callvault.data.recordings.PinnedCopyResolver.Resolution.Unknown ->
+                    com.baba.callvault.data.UserWrites.tell(appContext, com.baba.callvault.R.string.delete_copy_not_found)
+            }
+        }
+    }
+
+    /**
      * Deletes a whole multi-selection thoroughly (every copy of each recording, matched by name, plus sidecars), batched:
      * the "delete both copies" bulk path. The per-URI [deleteUris] stays for a narrowed Device-only / Drive-only bulk delete.
      */
