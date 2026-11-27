@@ -53,10 +53,15 @@ object TraceText {
      * with "::" or all eight groups, so clock times such as 12:34:56 are left alone.
      */
     fun scrubHosts(text: String): String {
-        val versions = VERSION_SHAPES.flatMap { shape -> shape.findAll(text).mapNotNull { it.groups[1]?.range }.toList() }
-        val v4 = IPV4.replace(text) { m ->
+        // Cheap pre-checks (G12-B0 cost budget): an IPv4 literal needs a '.', an IPv6 one at least two ':'.
+        val mayHoldV4 = text.indexOf('.') >= 0
+        val mayHoldV6 = text.indexOf(':').let { it >= 0 && text.indexOf(':', it + 1) >= 0 }
+        if (!mayHoldV4 && !mayHoldV6) return text
+        val versions by lazy { VERSION_SHAPES.flatMap { shape -> shape.findAll(text).mapNotNull { it.groups[1]?.range }.toList() } }
+        val v4 = if (!mayHoldV4) text else IPV4.replace(text) { m ->
             if (m.value == "127.0.0.1" || versions.any { m.range.first >= it.first && m.range.last <= it.last }) m.value else LAN_PLACEHOLDER
         }
+        if (!mayHoldV6) return v4
         return IPV6.replace(v4) {
             val v = it.value
             val looksV6 = v.contains("::") || v.count { c -> c == ':' } == 7
