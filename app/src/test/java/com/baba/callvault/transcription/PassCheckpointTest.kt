@@ -126,6 +126,8 @@ class PassCheckpointTest {
         assertEquals("nothing is stitched on a doubt: pass 1 is decoded again for whisper", listOf(0, 1, 2, 3), whispered)
         assertEquals(0, resume.resumed)
         assertEquals("the labeller heard each pass once", listOf(0, 1, 2, 3), decoded.filter { it.second }.map { it.first })
+        // One slice on the heap (#63, r1 L6): the doubtful slice is dropped while 0 is decoded again, then decoded again itself.
+        assertEquals(listOf(0 to true, 1 to true, 0 to false, 1 to false, 2 to true, 3 to true), decoded)
     }
 
     @Test
@@ -154,8 +156,34 @@ class PassCheckpointTest {
 
     @Test
     fun `a segment outside its pass discards`() {
-        session().write(seekablePass(0, listOf(seg(1000, plan20[0].endMs + 1))))
+        session().write(seekablePass(0, listOf(seg(1000, plan20[0].endMs + PassCheckpoint.END_TOLERANCE_MS + 1))))
         assertTrue(session(token = 2).load(Plan.Seekable(plan20), cloud = false).isEmpty())
+    }
+
+    @Test
+    fun `every pass end allows 250 ms and clamps to it, past that it discards`() {
+        // Pass 1 of 4 (not the last): whisper stamped its last word 250 ms past the slice.
+        session().apply { write(seekablePass(0, listOf(seg(1000, plan20[0].endMs + 250, "w", listOf(seg(1000, plan20[0].endMs + 250)))))) }
+        val back = session(token = 2).load(Plan.Seekable(plan20), cloud = false)
+        assertEquals(plan20[0].endMs, back.single().segments.single().endMs)
+        assertEquals("parts clamped too", plan20[0].endMs, back.single().segments.single().parts.single().endMs)
+
+        PassCheckpoint.root(context).deleteRecursively()
+        session().write(seekablePass(0, listOf(seg(1000, plan20[0].endMs + 251))))
+        assertTrue(session(token = 2).load(Plan.Seekable(plan20), cloud = false).isEmpty())
+    }
+
+    @Test
+    fun `a delete wins over a run still writing, nothing is written under a deleted name`() {
+        val running = session(name = "gone.ogg")
+        running.write(Pass(0, 0, 0, emptyList()))
+
+        PassCheckpoint.deleteFor(context, listOf("gone.ogg"))
+        running.write(Pass(1, plan20[1].decodeFromMs, plan20[1].decodeFromMs, emptyList()))
+
+        assertFalse(dirOf("gone.ogg").exists())
+        session(name = "gone.ogg", token = 3).write(Pass(0, 0, 0, emptyList()))
+        assertTrue("a run opened after the delete writes as usual", dirOf("gone.ogg").exists())
     }
 
     @Test
@@ -169,7 +197,7 @@ class PassCheckpointTest {
         PassCheckpoint.root(context).deleteRecursively()
         session().apply {
             (0 until last).forEach { write(seekablePass(it)) }
-            write(seekablePass(last, listOf(seg(plan20[last].keepFromMs, 20 * min + 1))))
+            write(seekablePass(last, listOf(seg(plan20[last].keepFromMs, 20 * min + 251))))
         }
         assertTrue(session(token = 2).load(Plan.Seekable(plan20), cloud = false).isEmpty())
     }
@@ -185,7 +213,7 @@ class PassCheckpointTest {
         session().apply { (0 until 6).forEach { write(Pass(it, plan.plannedFromMs(it), plan.plannedFromMs(it), emptyList())) } }
         assertEquals(6, session(token = 2).load(plan, cloud = true).size)
 
-        assertEquals(5 * p - o + p + o, plan.passEndMs(5, isLast = true))
+        assertEquals("the last stored pass may hold a minimum tail", 5 * p - o + p + o + ChunkPlan.MIN_TAIL_MS, plan.passEndMs(5, isLast = true))
         assertEquals(6 * p, plan.passEndMs(5, isLast = false))
     }
 
@@ -208,9 +236,12 @@ class PassCheckpointTest {
         val dir = File(context.cacheDir, "models").apply { mkdirs() }
         val model = File(dir, "ggml-small.bin").apply { writeBytes(ByteArray(10)) }
         val vad = File(dir, "silero-v5.bin").apply { writeBytes(ByteArray(3)) }
-        fun key() = PassCheckpoint.onDeviceKey(context, "a.ogg", Uri.parse("content://x/a.ogg"), model.path, vad.path, "he", "Dana", DecodeSettings.DEFAULT, 20 * min)
+        fun key() = PassCheckpoint.onDeviceKey(context, "a.ogg", Uri.parse("content://x/a.ogg"), model.path, vad.path, "he", "Dana", DecodeSettings.DEFAULT, PassCheckpoint.seekablePlan(20 * min))
 
         val first = key()!!
+        val sequential = PassCheckpoint.onDeviceKey(context, "a.ogg", Uri.parse("content://x/a.ogg"), model.path, vad.path, "he", "Dana", DecodeSettings.DEFAULT, PassCheckpoint.SEQUENTIAL_PLAN)!!
+        assertTrue("a walk's key names its plan (§4.4)", sequential.contains("plan:sequential"))
+        assertNotEquals(first, sequential)
         vad.writeBytes(ByteArray(4))
         assertNotEquals("a VAD model change", first, key())
         val second = key()

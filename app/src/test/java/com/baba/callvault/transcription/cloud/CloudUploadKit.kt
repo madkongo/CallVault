@@ -82,15 +82,17 @@ internal object CloudUploadKit {
 
         override fun decodeSequential(stop: () -> Boolean, onWindow: (AudioDecoder.DecodedWindow) -> Unit) {
             calls += "decodeSequential"
-            val step = ChunkPlan.TARGET_CHUNK_MS - CloudSeam.CLOUD_OVERLAP_MS
+            // The ChunkPlan grid, as SequentialWindows cuts it (G10-C r2): window k starts at k × PASS − overlap.
+            val pass = ChunkPlan.TARGET_CHUNK_MS
             var index = 0
-            var start = 0L
-            while (start < durationMs) {
-                val end = minOf(start + ChunkPlan.TARGET_CHUNK_MS, durationMs)
-                val keep = if (index == 0) 0L else start + CloudSeam.CLOUD_OVERLAP_MS
+            while (index * pass < durationMs) {
+                val start = ChunkPlan.plannedFromMs(index, CloudSeam.CLOUD_OVERLAP_MS, pass)
+                val keep = index * pass
+                var end = minOf((index + 1) * pass, durationMs)
+                if (durationMs - end in 1 until ChunkPlan.MIN_TAIL_MS) end = durationMs
                 onWindow(AudioDecoder.DecodedWindow(FloatArray(wavSamplesPerPass), ChunkPlan.Chunk(start, keep, end), index))
+                if (end == durationMs) break
                 index++
-                start += step
             }
         }
 

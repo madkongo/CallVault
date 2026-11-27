@@ -43,9 +43,9 @@ internal class PassResume(
         val all = mutableListOf<TranscriptSegment>()
         for (index in plan.indices) {
             if (isInterrupted()) break
-            val slice = decode(index, true)
+            var slice: Slice? = decode(index, true)
             if (index < stored.size) {
-                if (slice.startMs == stored[index].actualFromMs) {
+                if (slice?.startMs == stored[index].actualFromMs) {
                     all += stored[index].segments
                     resumed = index + 1
                     continue
@@ -54,10 +54,14 @@ internal class PassResume(
                 stored = emptyList()
                 resumed = 0
                 all.clear()
+                // One slice on the heap (#63): this one is dropped while the earlier passes are decoded again, then decoded
+                // again itself, for whisper only (the labeller already heard it).
+                slice = null
                 all += redo(index, isInterrupted, decode, whisper)
                 if (isInterrupted()) break
+                slice = decode(index, false)
             }
-            all += pass(slice, index, isInterrupted, whisper)
+            all += pass(requireNotNull(slice), index, isInterrupted, whisper)
         }
         return all
     }
@@ -87,5 +91,68 @@ internal class PassResume(
         // Written only when the pass returned AND the token is clear: an aborted pass's partial list is never kept (H3).
         if (!isInterrupted()) session?.write(PassCheckpoint.Pass(index, plan[index].decodeFromMs, slice.startMs, segments))
         return segments
+    }
+}
+
+/**
+ * The sequential walk with resume (G10-C r2): a recording that declares no length is decoded once, front to back, in windows
+ * on the ChunkPlan grid ([SequentialWindows]); every window reaches the labeller, a window the checkpoint holds (same index,
+ * the same start exactly) is not sent to whisper. A start that differs is a doubt: the checkpoint is discarded and the walk
+ * starts again from the front, offering the labeller only the windows it has not heard yet, so nothing is stitched on a doubt
+ * and no turn is counted twice. Pure orchestration over [walk]; [TranscriptionEngine] gives it the real decode.
+ */
+internal class SequentialResume(
+    private val session: PassCheckpoint.Session?,
+    private val passMs: Long = ChunkPlan.TARGET_CHUNK_MS,
+    private val overlapMs: Long = ChunkPlan.OVERLAP_MS,
+) {
+    class Window(val index: Int, val audio: FloatArray, val chunk: ChunkPlan.Chunk)
+
+    /** How many windows came from the checkpoint; 0 after a doubt or with none. */
+    var resumed: Int = 0
+        private set
+
+    /**
+     * @param walk one front-to-back decode: windows below `labelFrom` are not offered to the labeller; it ends early (the way
+     *   a stop does) once `stopWalk` is true; each window goes to `onWindow`.
+     * @param whisper one native pass over a window, returning its stitched segments; throws when the pass failed.
+     */
+    fun run(
+        isInterrupted: () -> Boolean,
+        walk: (labelFrom: Int, stopWalk: () -> Boolean, onWindow: (Window) -> Unit) -> Unit,
+        whisper: (audio: FloatArray, chunk: ChunkPlan.Chunk, index: Int) -> List<TranscriptSegment>,
+    ): List<TranscriptSegment> {
+        var stored = session?.load(PassCheckpoint.Plan.Sequential(passMs, overlapMs), cloud = false).orEmpty()
+        var labelFrom = 0
+        while (true) {
+            val all = mutableListOf<TranscriptSegment>()
+            var doubtAt = -1
+            walk(labelFrom, { doubtAt >= 0 }) { window ->
+                if (doubtAt >= 0 || isInterrupted()) return@walk
+                val kept = stored.getOrNull(window.index)
+                if (kept != null) {
+                    if (window.chunk.decodeFromMs == kept.actualFromMs) {
+                        all += kept.segments
+                        resumed = window.index + 1
+                    } else {
+                        session?.discard("actual start")
+                        stored = emptyList()
+                        resumed = 0
+                        doubtAt = window.index
+                    }
+                    return@walk
+                }
+                val segments = if (window.audio.isEmpty()) emptyList() else whisper(window.audio, window.chunk, window.index)
+                if (!isInterrupted()) {
+                    session?.write(
+                        PassCheckpoint.Pass(window.index, ChunkPlan.plannedFromMs(window.index, overlapMs, passMs), window.chunk.decodeFromMs, segments),
+                    )
+                }
+                all += segments
+            }
+            if (doubtAt < 0) return all
+            // The labeller heard windows 0..doubtAt in this walk.
+            labelFrom = doubtAt + 1
+        }
     }
 }

@@ -378,43 +378,58 @@ object TranscriptionEngine {
                 return ChunkPlan.stitch(raw, chunk)
             }
 
-            if (sequential) {
-                var passes = 0
-                AudioDecoder.decodeWindows(
-                    context, uri,
-                    onInterleaved = speakers?.let { labeller ->
-                        { pcm, len, channels, rate, startMs ->
-                            runCatching { labeller.accept(pcm, len, channels, rate, startMs) }
-                                .onFailure { AppLogger.w(TAG, "speaker labelling skipped this pass: ${it.message}") }
-                            Unit
-                        }
-                    },
-                    shouldStop = { token.isInterrupted },
-                ) { window ->
-                    passes = window.index + 1
-                    chunkIndex = window.index
-                    if (passes > chunkCount) chunkCount = passes
-                    if (token.isInterrupted) return@decodeWindows
-                    if (window.audio.isEmpty()) {
-                        AppLogger.w(TAG, "Pass $passes decoded no audio")
-                        return@decodeWindows
-                    }
-                    all += passOver(window.audio, window.chunk, window.index, chunkCount)
-                }
-                if (passes == 0) AppLogger.w(TAG, "The recording decoded no audio")
-            } else {
-                // Finished passes are kept and a resumed run skips them (G10 §4.4); every pass is still decoded, for the
-                // labeller. Only the first DEFAULT decode of a transcription run (never a fallback or a clip) is checkpointed.
-                val checkpoint = if (speakers != null && settings == DecodeSettings.DEFAULT && token.kind in RunKind.TRANSCRIPTION &&
-                    plan.all { it.endMs > 0L }
-                ) {
+            // Finished passes are kept and a resumed run skips them (G10 §4.4); every pass is still decoded, for the
+            // labeller. Only the first DEFAULT decode of a transcription run (never a fallback or a clip) is checkpointed.
+            fun checkpoint(plan: String): PassCheckpoint.Session? =
+                if (speakers != null && settings == DecodeSettings.DEFAULT && token.kind in RunKind.TRANSCRIPTION) {
                     PassCheckpoint.open(
                         context, token.name,
-                        PassCheckpoint.onDeviceKey(context, token.name, uri, modelPath, vadModelPath, language, prompt, settings, length.seekableMs),
+                        PassCheckpoint.onDeviceKey(context, token.name, uri, modelPath, vadModelPath, language, prompt, settings, plan),
                         token.id,
                     )
                 } else null
-                val resume = PassResume(checkpoint, plan)
+
+            if (sequential) {
+                var passes = 0
+                val resume = SequentialResume(checkpoint(PassCheckpoint.SEQUENTIAL_PLAN))
+                all += resume.run(
+                    isInterrupted = { token.isInterrupted },
+                    walk = { labelFrom, stopWalk, onWindow ->
+                        var offered = 0
+                        try {
+                            AudioDecoder.decodeWindows(
+                                context, uri,
+                                onInterleaved = speakers?.let { labeller ->
+                                    { pcm, len, channels, rate, startMs ->
+                                        // A window the labeller already heard in a walk a doubt cut short is not offered twice.
+                                        if (offered++ >= labelFrom) {
+                                            runCatching { labeller.accept(pcm, len, channels, rate, startMs) }
+                                                .onFailure { AppLogger.w(TAG, "speaker labelling skipped this pass: ${it.message}") }
+                                        }
+                                        Unit
+                                    }
+                                },
+                                shouldStop = { token.isInterrupted || stopWalk() },
+                            ) { window ->
+                                passes = window.index + 1
+                                chunkIndex = window.index
+                                if (passes > chunkCount) chunkCount = passes
+                                token.passIndex = passes
+                                token.passCount = chunkCount
+                                if (window.audio.isEmpty()) AppLogger.w(TAG, "Pass $passes decoded no audio")
+                                onWindow(SequentialResume.Window(window.index, window.audio, window.chunk))
+                            }
+                        } catch (e: InterruptedException) {
+                            // A doubt ends this walk on purpose; a stop goes on to the runner as before.
+                            if (!stopWalk() || token.isInterrupted) throw e
+                        }
+                    },
+                    whisper = { audio, chunk, index -> passOver(audio, chunk, index, chunkCount) },
+                )
+                token.resumedPasses = resume.resumed
+                if (passes == 0) AppLogger.w(TAG, "The recording decoded no audio")
+            } else {
+                val resume = PassResume(checkpoint(PassCheckpoint.seekablePlan(length.seekableMs)).takeIf { plan.all { it.endMs > 0L } }, plan)
                 all += resume.run(
                     isInterrupted = { token.isInterrupted },
                     decode = { index, feedLabeller ->

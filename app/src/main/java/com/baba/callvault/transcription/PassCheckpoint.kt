@@ -68,6 +68,18 @@ internal object PassCheckpoint {
 
     const val LINE_DISCARDED = "pass checkpoint discarded"
 
+    /**
+     * How far a segment may end past its pass end (G10-C r2): whisper and the services can stamp the last word of any slice
+     * a little past it. Within it the end is clamped to the pass end; past it the checkpoint is a doubt.
+     */
+    const val END_TOLERANCE_MS = 250L
+
+    /**
+     * Per recording directory, how many deletes this process has done: a session opened before a delete never writes after
+     * it, so a delete always wins over a run still writing (r1 Kotlin LOW: no orphan directory under a deleted name).
+     */
+    private val deletions = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
     /** One finished pass. [segments] are on the call's timeline (stitched). */
     data class Pass(val index: Int, val plannedFromMs: Long, val actualFromMs: Long, val segments: List<TranscriptSegment>)
 
@@ -88,8 +100,12 @@ internal object PassCheckpoint {
         data class Sequential(val passMs: Long, val overlapMs: Long) : Plan {
             override fun plannedFromMs(index: Int): Long = ChunkPlan.plannedFromMs(index, overlapMs, passMs)
 
+            /**
+             * [isLast]: the last STORED pass, which may be the final window of the walk: it can hold up to a minimum tail
+             * past its pass ([ChunkPlan.MIN_TAIL_MS], the "no short tail" rule), so that much more is allowed.
+             */
             override fun passEndMs(index: Int, isLast: Boolean): Long =
-                if (isLast) plannedFromMs(index) + passMs + overlapMs else plannedFromMs(index + 1) + overlapMs
+                if (isLast) plannedFromMs(index) + passMs + overlapMs + ChunkPlan.MIN_TAIL_MS else plannedFromMs(index + 1) + overlapMs
         }
     }
 
@@ -103,13 +119,17 @@ internal object PassCheckpoint {
      */
     fun open(context: Context, displayName: String, key: String?, tokenId: Long): Session? {
         if (key == null) return null
-        return Session(File(dirFor(context, displayName), sha256(key) + ".json"), key, tokenId) { line ->
+        val dir = dirFor(context, displayName)
+        val generation = deletions[dir.name] ?: 0L
+        return Session(File(dir, sha256(key) + ".json"), key, tokenId, { (deletions[dir.name] ?: 0L) != generation }) { line ->
             CallEndLog.record(context, line)
         }
     }
 
     /** Deletes the checkpoints of [names] (their whole directories). Never throws; returns how many directories went. */
     fun deleteFor(context: Context, names: Collection<String>): Int = names.count { name ->
+        // Counted first: a session still running for this name writes nothing more (delete wins).
+        deletions.merge(sha256(name), 1L, Long::plus)
         // App-private cache files (never a DocumentFile): a directory that lists is there.
         runCatching { dirFor(context, name).let { it.listFiles() != null && it.deleteRecursively() } }
             .onFailure { AppLogger.w(TAG, "A checkpoint could not be deleted: ${it.javaClass.simpleName}") }
@@ -137,6 +157,8 @@ internal object PassCheckpoint {
         private val file: File,
         val key: String,
         private val tokenId: Long,
+        /** True once its recording's checkpoints were deleted after this session opened: it then never writes again. */
+        private val deletedSinceOpen: () -> Boolean,
         private val alwaysOn: (String) -> Unit,
     ) {
         private val written = mutableListOf<Pass>()
@@ -156,10 +178,24 @@ internal object PassCheckpoint {
                 ?: return discard("schema or key")
             val reason = invalid(passes, plan, cloud)
             if (reason != null) return discard(reason)
+            // Within the tolerance a segment end is clamped to its pass end (never below its own start).
+            val clamped = passes.map { pass ->
+                val end = plan.passEndMs(pass.index, isLast(plan, pass.index, passes.lastIndex))
+                pass.copy(segments = pass.segments.map { clamp(it, end) })
+            }
             written.clear()
-            written += passes
-            return passes
+            written += clamped
+            return clamped
         }
+
+        private fun isLast(plan: Plan, index: Int, lastStored: Int): Boolean = when (plan) {
+            is Plan.Seekable -> index == plan.chunks.lastIndex
+            is Plan.Sequential -> index == lastStored
+        }
+
+        private fun clamp(s: TranscriptSegment, end: Long): TranscriptSegment =
+            if (s.endMs <= end && s.parts.all { it.endMs <= end }) s
+            else s.copy(endMs = minOf(s.endMs, end).coerceAtLeast(s.startMs), parts = s.parts.map { clamp(it, end) })
 
         private fun parse(text: String): List<Pass>? {
             val json = JSONObject(text)
@@ -178,8 +214,7 @@ internal object PassCheckpoint {
             for (pass in passes) {
                 if (pass.plannedFromMs != plan.plannedFromMs(pass.index)) return "planned start"
                 if (cloud && pass.actualFromMs !in (pass.plannedFromMs - SEEK_SLOP_MS)..pass.plannedFromMs) return "actual start"
-                val isLast = plan is Plan.Seekable && pass.index == plan.chunks.lastIndex
-                val end = plan.passEndMs(pass.index, isLast)
+                val end = plan.passEndMs(pass.index, isLast(plan, pass.index, passes.lastIndex)) + END_TOLERANCE_MS
                 if (pass.segments.any { it.startMs < pass.actualFromMs || it.endMs > end }) return "segment range"
             }
             return null
@@ -202,16 +237,21 @@ internal object PassCheckpoint {
                 AppLogger.w(TAG, "Checkpoint pass ${pass.index + 1} not written: ${written.size} pass(es) before it")
                 return
             }
+            if (deletedSinceOpen()) {
+                AppLogger.i(TAG, "Checkpoint pass ${pass.index + 1} not written: the recording's checkpoints were deleted meanwhile")
+                return
+            }
             written += pass
+            val temp = File(file.parentFile, file.nameWithoutExtension + ".$tokenId.tmp")
             runCatching {
                 file.parentFile?.mkdirs()
-                val temp = File(file.parentFile, file.nameWithoutExtension + ".$tokenId.tmp")
                 temp.writeText(render())
-                if (!temp.renameTo(file)) {
-                    temp.delete()
-                    error("rename refused")
-                }
-            }.onFailure { AppLogger.w(TAG, "Checkpoint pass ${pass.index + 1} not written: ${it.javaClass.simpleName}") }
+                if (!temp.renameTo(file)) error("rename refused")
+            }.onFailure {
+                // No half-written temp is left for the prune to find.
+                runCatching { temp.delete() }
+                AppLogger.w(TAG, "Checkpoint pass ${pass.index + 1} not written: ${it.javaClass.simpleName}")
+            }
         }
 
         /** The passes written so far (loaded or new). */
@@ -270,7 +310,7 @@ internal object PassCheckpoint {
     /** The on-device key (§4.4 table). Null when a field cannot be read. */
     fun onDeviceKey(
         context: Context, displayName: String, uri: Uri, modelPath: String, vadModelPath: String?, language: String?,
-        prompt: String?, settings: DecodeSettings, seekableMs: Long,
+        prompt: String?, settings: DecodeSettings, plan: String,
     ): String? {
         val stamp = audioStamp(context, uri) ?: return null
         val model = File(modelPath).takeIf { it.isFile }?.let { "${it.name}:${it.length()}" } ?: return null
@@ -278,10 +318,14 @@ internal object PassCheckpoint {
         return listOf(
             "engine:device", "name:$displayName", "model:$model", vad, "lang:${language ?: "auto"}",
             "prompt:${sha256(prompt.orEmpty())}", "settings:$settings", "audio:$stamp",
-            "plan:seekable:$seekableMs:${ChunkPlan.TARGET_CHUNK_MS}:${ChunkPlan.OVERLAP_MS}:${ChunkPlan.MIN_TAIL_MS}:${ChunkPlan.MAX_CHUNK_MS}",
+            "plan:$plan:${ChunkPlan.TARGET_CHUNK_MS}:${ChunkPlan.OVERLAP_MS}:${ChunkPlan.MIN_TAIL_MS}:${ChunkPlan.MAX_CHUNK_MS}",
             "version:${versionCode()}",
         ).joinToString("|")
     }
+
+    /** The on-device plan part of the key: `seekable:<ms>` for a declared length, `sequential` for a walk (§4.4). */
+    fun seekablePlan(seekableMs: Long): String = "seekable:$seekableMs"
+    const val SEQUENTIAL_PLAN = "sequential"
 
     /** The cloud key (§4.4 table) without its upload mode; [cloudKey] adds it once the mode is fixed (K2). */
     fun cloudBase(context: Context, displayName: String, uri: Uri, url: String, model: String, language: String?, plan: String): String? {

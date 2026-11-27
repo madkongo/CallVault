@@ -114,6 +114,21 @@ class SequentialWindowsTest {
     }
 
     @Test
+    fun `window k starts on the ChunkPlan grid, one run-up before k windows, like a seekable pass`() {
+        val w = windows()
+        val sink = PcmShortSink(1024)
+        val starts = mutableListOf<Long>()
+        for (second in 0 until 45) {
+            append(sink, 1, second * rate)
+            while (w.ready(sink, rate, channels)) starts += w.next(sink, rate, channels, 0L).startMs
+        }
+        w.finish(sink, rate, channels, 0L)?.let { starts += it.startMs }
+
+        assertEquals((0 until starts.size).map { ChunkPlan.plannedFromMs(it, 1_000L, 10_000L) }, starts)
+        assertEquals(listOf(0L, 9_000L, 19_000L, 29_000L, 39_000L), starts)
+    }
+
+    @Test
     fun `stereo at another rate sizes the window in frames, not samples`() {
         val w = SequentialWindows(windowMs = 1_000L, overlapMs = 100L, minTailMs = 500L)
         val sink = PcmShortSink(1024)

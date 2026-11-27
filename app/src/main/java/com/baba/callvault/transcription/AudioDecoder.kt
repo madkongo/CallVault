@@ -547,7 +547,8 @@ object AudioDecoder {
         private val onInterleaved: ((pcm: ShortArray, length: Int, channels: Int, sampleRate: Int, startMs: Long) -> Unit)?,
         private val onWindow: (DecodedWindow) -> Unit,
     ) {
-        val spanUs: Long = (ChunkPlan.TARGET_CHUNK_MS + ChunkPlan.MIN_TAIL_MS) * 1000L
+        /** One window (a pass plus its run-up, G10-C r2) and its minimum tail. */
+        val spanUs: Long = (ChunkPlan.TARGET_CHUNK_MS + windows.overlapMs + ChunkPlan.MIN_TAIL_MS) * 1000L
 
         /** Hands out every window that is ready; true when at least one went. */
         fun drain(sink: PcmShortSink, sampleRate: Int, channels: Int, firstOutMs: Long): Boolean {
