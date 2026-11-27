@@ -120,6 +120,31 @@ class OfflineToggleRunnerTest {
     }
 
     @Test
+    fun `r2 - an enable that never returns ends in an unknown result, never stuck working`() {
+        val never = CountDownLatch(1)
+        OfflineToggleRunner.boundMs = 200L
+        try {
+            OfflineToggleRunner.enable = { never.await(); LoopbackArm.ARMED }
+            OfflineToggleRunner.start(context, OfflineDialogMode.ENABLE)
+            val done = awaitDone()
+            assertEquals(DialogView.Unknown(done.seq), OfflineToggleRunner.dialogView(OfflineToggleRunner.state.value, asking = null))
+            OfflineToggleRunner.markSeen(done.seq)
+        } finally {
+            OfflineToggleRunner.boundMs = 90_000L
+            never.countDown()
+        }
+    }
+
+    @Test
+    fun `r2 L4 - a thrown enable is shown as unknown, not as a reason nobody observed`() {
+        OfflineToggleRunner.enable = { throw IllegalStateException("boom") }
+        OfflineToggleRunner.start(context, OfflineDialogMode.ENABLE)
+        val done = awaitDone()
+        assertEquals(DialogView.Unknown(done.seq), OfflineToggleRunner.dialogView(OfflineToggleRunner.state.value, asking = null))
+        OfflineToggleRunner.markSeen(done.seq)
+    }
+
+    @Test
     fun `the warning is the only local step`() {
         assertEquals(DialogView.Warning, OfflineToggleRunner.dialogView(Transition.Idle, asking = OfflineDialogMode.ENABLE))
         assertEquals(DialogView.Working(OfflineDialogMode.ENABLE), OfflineToggleRunner.dialogView(Transition.Working(OfflineDialogMode.ENABLE), asking = OfflineDialogMode.ENABLE))

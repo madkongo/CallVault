@@ -587,6 +587,7 @@ internal fun OfflineRecordingToggle() {
                     is OfflineToggleRunner.DialogView.Succeeded -> OfflineToggleRunner.markSeen(shown.seq)
                     is OfflineToggleRunner.DialogView.Failed -> OfflineToggleRunner.markSeen(shown.seq)
                     is OfflineToggleRunner.DialogView.LeftOpen -> OfflineToggleRunner.markSeen(shown.seq)
+                    is OfflineToggleRunner.DialogView.Unknown -> OfflineToggleRunner.markSeen(shown.seq)
                     else -> Unit
                 }
             },

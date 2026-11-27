@@ -97,6 +97,7 @@ fun OfflineRecordingDialog(
                 // The reason, not a guess: see LoopbackArm. Shown after a rotation too (N2-084).
                 is OfflineToggleRunner.DialogView.Failed -> Text(stringResource(view.reason.messageRes()))
                 is OfflineToggleRunner.DialogView.LeftOpen -> Text(stringResource(R.string.offline_left_open_recording))
+                is OfflineToggleRunner.DialogView.Unknown -> Text(stringResource(R.string.offline_toggle_result_unknown))
             }
         },
         confirmButton = {

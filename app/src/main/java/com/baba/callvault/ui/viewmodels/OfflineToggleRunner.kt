@@ -57,22 +57,38 @@ object OfflineToggleRunner {
         val app = context.applicationContext
         _state.value = Transition.Working(mode)
         ProcessScope.scope.launch {
+            // Bounded (r2): a call that never returns ends in an "unknown" result with its own message, never a switch stuck
+            // in Working. The blocking call is interrupted; OfflineRecording's own lock keeps a later start from overlapping it.
             val done = com.baba.callvault.utils.runCatchingSuspend {
-                when (mode) {
-                    OfflineDialogMode.ENABLE -> Transition.Done(mode, enable(app), null, seqs.incrementAndGet(), seen = false)
-                    // A listener closed at once needs no result dialog: it closes on its own, as before.
-                    OfflineDialogMode.DISABLE -> disable(app).let { closed -> Transition.Done(mode, null, closed, seqs.incrementAndGet(), seen = closed) }
+                kotlinx.coroutines.withTimeoutOrNull(boundMs) {
+                    kotlinx.coroutines.runInterruptible {
+                        when (mode) {
+                            OfflineDialogMode.ENABLE -> Transition.Done(mode, enable(app), null, seqs.incrementAndGet(), seen = false)
+                            // A listener closed at once needs no result dialog: it closes on its own, as before.
+                            OfflineDialogMode.DISABLE -> disable(app).let { closed -> Transition.Done(mode, null, closed, seqs.incrementAndGet(), seen = closed) }
+                        }
+                    }
+                } ?: run {
+                    CallEndLog.record(app, "off-wifi toggle: transition timed out; result unknown")
+                    unknown(mode)
                 }
             }.getOrElse {
-                // OfflineRecording reports its outcomes as values; a throw is unknown, shown as the arm failing.
+                // OfflineRecording reports its outcomes as values; a throw is UNKNOWN, never a specific reason (review L4).
                 val failureClass = it.javaClass.simpleName
                 CallEndLog.record(app, "off-wifi toggle: transition threw ($failureClass)")
-                Transition.Done(mode, if (mode == OfflineDialogMode.ENABLE) LoopbackArm.NO_ADB_SERVICE else null, if (mode == OfflineDialogMode.DISABLE) false else null, seqs.incrementAndGet(), seen = false)
+                unknown(mode)
             }
             _state.value = done
         }
         return true
     }
+
+    /** A result nobody observed: no arm reason and no close answer, shown as "couldn't confirm". */
+    private fun unknown(mode: OfflineDialogMode) = Transition.Done(mode, null, null, seqs.incrementAndGet(), seen = false)
+
+    /** The bound on one enable or disable: about three times the slowest arming seen (a Wireless-debugging restart). */
+    @androidx.annotation.VisibleForTesting
+    internal var boundMs: Long = 90_000L
 
     /** The user saw the result of [seq] (OK, or the success auto-close). */
     @Synchronized
@@ -95,14 +111,17 @@ object OfflineToggleRunner {
         data class Working(val mode: OfflineDialogMode) : DialogView
         data class Succeeded(val seq: Long) : DialogView
         data class Failed(val reason: LoopbackArm, val seq: Long) : DialogView
+        /** The transition threw or did not return in time: what happened is unknown. */
+        data class Unknown(val seq: Long) : DialogView
         data class LeftOpen(val seq: Long) : DialogView
     }
 
     fun dialogView(transition: Transition, asking: OfflineDialogMode?): DialogView? {
         if (transition is Transition.Working) return DialogView.Working(transition.mode)
         if (transition is Transition.Done && !transition.seen) return when {
+            transition.armed == null && transition.closed == null -> DialogView.Unknown(transition.seq)
             transition.mode == OfflineDialogMode.ENABLE && transition.armed == LoopbackArm.ARMED -> DialogView.Succeeded(transition.seq)
-            transition.mode == OfflineDialogMode.ENABLE -> DialogView.Failed(transition.armed ?: LoopbackArm.NO_ADB_SERVICE, transition.seq)
+            transition.mode == OfflineDialogMode.ENABLE -> transition.armed?.let { DialogView.Failed(it, transition.seq) } ?: DialogView.Unknown(transition.seq)
             else -> DialogView.LeftOpen(transition.seq)
         }
         return if (asking == OfflineDialogMode.ENABLE) DialogView.Warning else null
