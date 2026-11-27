@@ -12,7 +12,11 @@ package com.baba.callvault.utils
  * same file if it has one, else from the first file by path that does. Anything else (a local, a call) becomes `1`,
  * so it still reads as a quantifier bound. Constants that refer to themselves stop resolving instead of looping.
  */
-internal class RegexSourceScanner(private val sources: Map<String, String>) {
+internal class RegexSourceScanner(
+    private val sources: Map<String, String>,
+    /** What an unresolvable template becomes; RegexCostGuardTest passes a marker so it can fail on one. */
+    private val unknown: String = UNKNOWN,
+) {
 
     data class Found(val path: String, val line: Int, val pattern: String)
 
@@ -146,8 +150,8 @@ internal class RegexSourceScanner(private val sources: Map<String, String>) {
     private fun templateValue(expression: String, path: String, stack: Set<String>): String {
         if (expression == "'$'") return "$"
         val name = expression.substringAfterLast('.')
-        if (!IDENTIFIER.matches(name) || name in stack) return UNKNOWN
-        val def = lookup(name, path) ?: return UNKNOWN
+        if (!IDENTIFIER.matches(name) || name in stack) return unknown
+        val def = lookup(name, path) ?: return unknown
         def.number?.let { return it }
         return resolve(def.pieces!!, def.path, stack + name)
     }

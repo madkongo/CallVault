@@ -75,11 +75,12 @@ object SetupSnapshot {
     }
 
     /**
-     * A build id with its dots turned into underscores. Found on the emulator: the log redactor reads
+     * A build id with its dots turned into colons. Found on the emulator: the log redactor reads
      * `DP11.261030.003` as a phone number (nine digits split by dots) and printed `[PHONE_REDACTED]` in its place,
-     * which would have blanked the very field asked for. Underscores are not number separators to it.
+     * which would have blanked the very field asked for. Since G12-B0 underscores are number separators too (security
+     * R2-3), so the joiner is `:`, which no number rule joins across.
      */
-    fun safeBuild(build: String): String = build.replace('.', '_')
+    fun safeBuild(build: String): String = build.replace('.', ':')
 
     /** Collects and logs. Call from a worker thread: the reads touch settings and Shizuku. */
     fun record(context: Context, screen: String) {

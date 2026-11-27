@@ -99,19 +99,36 @@ class RevivalTraceTest {
     }
 
     @Test fun `lan ipv4 is replaced, loopback and port kept`() {
-        assertEquals("Wireless debugging <lan-ip>:37215 failed", TraceText.scrubHosts("Wireless debugging 192.168.1.23:37215 failed"))
+        assertEquals("Wireless debugging <ip:private>:37215 failed", TraceText.scrubHosts("Wireless debugging 192.168.1.23:37215 failed"))
         assertEquals("connect 127.0.0.1:5555", TraceText.scrubHosts("connect 127.0.0.1:5555"))
     }
 
     @Test fun `ipv6 is replaced, loopback and clock times kept`() {
-        assertEquals("to <lan-ip> port 5", TraceText.scrubHosts("to fe80::1c2:3dff:fe4a:5b6c port 5"))
-        assertEquals("to <lan-ip>", TraceText.scrubHosts("to 2001:db8:0:0:0:0:0:1"))
+        assertEquals("to <ip:linklocal> port 5", TraceText.scrubHosts("to fe80::1c2:3dff:fe4a:5b6c port 5"))
+        assertEquals("to <ip:public>", TraceText.scrubHosts("to 2001:db8:0:0:0:0:0:1"))
         assertEquals("via ::1", TraceText.scrubHosts("via ::1"))
         assertEquals("at 12:34:56", TraceText.scrubHosts("at 12:34:56"))
     }
 
     @Test fun `failure cause scrubs addresses inside the message`() {
         val c = TraceText.failureCause(IOException("failed to connect to /192.168.0.7 (port 41234) after 8000ms"))
-        assertEquals("IOException: failed to connect to /<lan-ip> (port 41234) after 8000ms", c)
+        assertEquals("IOException: failed to connect to /<ip:private> (port 41234) after 8000ms", c)
+    }
+
+    @Test fun `each address class gets its own marker`() {
+        assertEquals("<ip:private> <ip:private> <ip:private>", TraceText.scrubHosts("10.1.2.3 172.20.0.9 192.168.43.1"))
+        assertEquals("<ip:linklocal> <ip:cgnat> <ip:public>", TraceText.scrubHosts("169.254.10.20 100.64.3.4 8.8.8.8"))
+        assertEquals("127.0.0.1 <ip:loopback> 0.0.0.0", TraceText.scrubHosts("127.0.0.1 127.0.0.2 0.0.0.0"))
+        assertEquals("<ip:private> <ip:linklocal> <ip:public> ::1", TraceText.scrubHosts("fd12:3456::1 fe80::1 2a00:1450::200e ::1"))
+    }
+
+    @Test fun `the message is bounded before the address scrub runs, and no part of an address survives the cut`() {
+        val long = "x".repeat(500) + " 192.168.1.2"
+        assertEquals("IOException: " + "x".repeat(200), TraceText.failureCause(IOException(long)))
+        val straddling = TraceText.failureCause(IOException("x".repeat(195) + "192.168.1.2"))
+        assertFalse(straddling, straddling.contains("192.1"))
+        // A huge message is bounded before any regex sees it.
+        val huge = TraceText.failureCause(IOException("1.".repeat(500_000)))
+        assertTrue(huge.length <= "IOException: ".length + 200)
     }
 }

@@ -110,8 +110,8 @@ class AlwaysOnLogPrivacyTest {
 
     @Test
     fun realAddressesStillGo() {
-        assertEquals("connect <lan-ip>:5555 failed", cleaned("connect 192.168.1.23:5555 failed"))
-        assertEquals("gw <lan-ip>, dns <lan-ip>.", cleaned("gw 10.0.0.1, dns 172.16.254.3."))
+        assertEquals("connect <ip:private>:5555 failed", cleaned("connect 192.168.1.23:5555 failed"))
+        assertEquals("gw <ip:private>, dns <ip:private>.", cleaned("gw 10.0.0.1, dns 172.16.254.3."))
         assertFalse(cleaned("peer fe80::1ff:fe23:4567:890a%wlan0 up").contains("fe80"))
         assertFalse(cleaned("addr 2001:db8::1 up").contains("2001:db8"))
         assertTrue(cleaned("loop 127.0.0.1 ok").contains("127.0.0.1"))

@@ -14,19 +14,61 @@ package com.baba.callvault.integrations.adb
  */
 object TraceText {
     private const val MAX_MESSAGE = 200
+    private const val MAX_SCRUBBED = 2 * MAX_MESSAGE
 
     /** Why a connect did not work: `Class: message`, or an explicit "no exception" when it simply returned false. */
     fun failureCause(e: Throwable?): String {
         if (e == null) return "returned false (no exception)"
-        val message = e.message?.takeIf { it.isNotBlank() }?.let { scrubHosts(it).take(MAX_MESSAGE) } ?: "(no message)"
+        // Bounded BEFORE the scrub (Kotlin review L1), but wider than the kept part, so an address straddling the cut is
+        // scrubbed whole and no part of it is kept.
+        val message = e.message?.takeIf { it.isNotBlank() }?.let { scrubHosts(it.take(MAX_SCRUBBED)).take(MAX_MESSAGE) } ?: "(no message)"
         return "${e.javaClass.simpleName}: $message"
     }
 
     /** What `adb_wifi_enabled` read as right after we wrote 0; null when the read threw. */
     fun readBack(value: Int?): String = "adb_wifi_enabled read-back=${value ?: "unreadable"}"
 
-    /** Placeholder for a LAN address in an always-on line (these lines end up in reports people attach to public issues). */
-    const val LAN_PLACEHOLDER = "<lan-ip>"
+    /**
+     * What an address becomes in a line (these lines end up in reports people attach to public issues): its class only,
+     * G12-B0 r2 (security R4), so a reader still tells a home network from a carrier NAT, a link-local peer or the
+     * internet. Loopback 127.0.0.1 and ::1 and the "no address" 0.0.0.0 are kept as they are.
+     */
+    const val IP_PRIVATE = "<ip:private>"
+    const val IP_PUBLIC = "<ip:public>"
+    const val IP_LINK_LOCAL = "<ip:linklocal>"
+    const val IP_CGNAT = "<ip:cgnat>"
+    const val IP_LOOPBACK = "<ip:loopback>"
+
+    private const val CGNAT_FIRST = 64
+    private const val CGNAT_LAST = 127
+    private const val PRIVATE_172_FIRST = 16
+    private const val PRIVATE_172_LAST = 31
+
+    /** The class marker of an IPv4 literal, or the literal itself for 127.0.0.1 and 0.0.0.0. */
+    internal fun v4Marker(address: String): String {
+        if (address == "127.0.0.1" || address == "0.0.0.0") return address
+        val octets = address.split('.').map { it.toInt() }
+        val (a, b) = octets[0] to octets[1]
+        return when {
+            a == 127 -> IP_LOOPBACK
+            a == 10 || (a == 172 && b in PRIVATE_172_FIRST..PRIVATE_172_LAST) || (a == 192 && b == 168) -> IP_PRIVATE
+            a == 169 && b == 254 -> IP_LINK_LOCAL
+            a == 100 && b in CGNAT_FIRST..CGNAT_LAST -> IP_CGNAT
+            else -> IP_PUBLIC
+        }
+    }
+
+    /** The class marker of an IPv6 literal (fe80::/10 link-local, fc00::/7 unique-local), or ::1 and :: as they are. */
+    internal fun v6Marker(address: String): String {
+        val v = address.substringBefore('%').lowercase()
+        if (v == "::1" || v == "::") return address
+        val first = v.substringBefore(':').padStart(4, '0')
+        return when {
+            first.startsWith("fe8") || first.startsWith("fe9") || first.startsWith("fea") || first.startsWith("feb") -> IP_LINK_LOCAL
+            first.startsWith("fc") || first.startsWith("fd") -> IP_PRIVATE
+            else -> IP_PUBLIC
+        }
+    }
 
     // Strict: four octets 0..255 anywhere in the text, whatever is glued to either side ("host_192.168.1.23", "ip=192.168.1.23(wlan0)",
     // "192.168.1.23-dhcp", "192.168.1.23.5555", "wlan0192.168.1.23" are all addresses). Only a digit right after the last octet
@@ -48,19 +90,24 @@ object TraceText {
     private val IPV6 = Regex("(?<![0-9A-Za-z:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?:%[0-9A-Za-z_.-]+)?(?![0-9A-Za-z:])")
 
     /**
-     * Replaces IPv4 and IPv6 literals with [LAN_PLACEHOLDER]; loopback (127.0.0.1, ::1) is kept because "loopback or
-     * not" is exactly what a connect trace needs. Ports and everything else stay. A colon group counts as IPv6 only
+     * Replaces IPv4 and IPv6 literals with their class marker ([v4Marker], [v6Marker]); loopback (127.0.0.1, ::1) is kept
+     * because "loopback or not" is exactly what a connect trace needs. Ports and everything else stay. A colon group counts as IPv6 only
      * with "::" or all eight groups, so clock times such as 12:34:56 are left alone.
      */
     fun scrubHosts(text: String): String {
-        val versions = VERSION_SHAPES.flatMap { shape -> shape.findAll(text).mapNotNull { it.groups[1]?.range }.toList() }
-        val v4 = IPV4.replace(text) { m ->
-            if (m.value == "127.0.0.1" || versions.any { m.range.first >= it.first && m.range.last <= it.last }) m.value else LAN_PLACEHOLDER
+        // Cheap pre-checks (G12-B0 cost budget): an IPv4 literal needs a '.', an IPv6 one at least two ':'.
+        val mayHoldV4 = text.indexOf('.') >= 0
+        val mayHoldV6 = text.indexOf(':').let { it >= 0 && text.indexOf(':', it + 1) >= 0 }
+        if (!mayHoldV4 && !mayHoldV6) return text
+        val versions by lazy { VERSION_SHAPES.flatMap { shape -> shape.findAll(text).mapNotNull { it.groups[1]?.range }.toList() } }
+        val v4 = if (!mayHoldV4) text else IPV4.replace(text) { m ->
+            if (versions.any { m.range.first >= it.first && m.range.last <= it.last }) m.value else v4Marker(m.value)
         }
+        if (!mayHoldV6) return v4
         return IPV6.replace(v4) {
             val v = it.value
             val looksV6 = v.contains("::") || v.count { c -> c == ':' } == 7
-            if (!looksV6 || v == "::1") v else LAN_PLACEHOLDER
+            if (!looksV6) v else v6Marker(v)
         }
     }
 

@@ -8,28 +8,24 @@
 
 package com.baba.callvault.system.diagnostics
 
-import com.baba.callvault.integrations.adb.TraceText
-import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.Redaction
 
 /**
  * One place that cleans a line before it reaches an always-on file (CallEndLog, TransportTimeline, UsbDebuggingEvents,
  * SetupJournal). Those files end up in reports people attach to public issues, so nothing private may be in them.
  *
- * It removes phone numbers, recording and contact names that sit in a recording's file name, e-mail addresses and API
- * keys ([AppLogger.redactForReport]), LAN addresses ([TraceText.scrubHosts]) and any content:// or file:// address,
- * which names a folder and often a person. A contact name written on its own, with no file name around it, cannot be
- * found by pattern: the call sites must not pass one (AlwaysOnLogPrivacyTest scans for that).
+ * Since G12-B0 (BabApps #442) this is [Redaction.clean] with the always-on target: it normalises the line first (every
+ * digit form, bidi and zero-width marks, every space and dash), removes numbers, long ids, MAC addresses, LAN host names
+ * and addresses, storage paths to the end of their segment, e-mail addresses, API keys and every content:// or
+ * file:// address, and removes a contact name (there is no salt here). It FAILS CLOSED: any error withholds the line
+ * with its known keys only. A contact name written on its own, with no file name around it, cannot be found by
+ * pattern: the call sites must not pass one (AlwaysOnLogScanGuardTest scans for that).
  */
 object AlwaysOnRedactor {
 
     /** What a content or file address becomes. */
     const val URI_PLACEHOLDER = "[URI]"
 
-    private val URI = Regex("""(?:content|file)://[^\s"'<>)\]]+""")
-
-    /** [line] with every private value above taken out. Never throws; a failure returns the line with only the address cut. */
-    fun clean(line: String): String {
-        val masked = URI.replace(line, URI_PLACEHOLDER)
-        return runCatching { TraceText.scrubHosts(AppLogger.redactForReport(masked)) }.getOrDefault(masked)
-    }
+    /** [line] with every private value above taken out. Never throws; on any error the line is withheld, not passed. */
+    fun clean(line: String): String = Redaction.clean(line, Redaction.Target.ALWAYS_ON)
 }

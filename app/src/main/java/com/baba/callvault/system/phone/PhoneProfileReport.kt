@@ -10,6 +10,8 @@ package com.baba.callvault.system.phone
 
 import android.content.Context
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SaltedKey
 
 /**
  * Where the profile reaches a human: the debug report header, and the always-on log (usb_debugging_events.txt, written by
@@ -22,14 +24,14 @@ object PhoneProfileReport {
     private const val KEY_HASH = "hash"
     private const val KEY_ACTIVE = "active"
 
-    /** Report lines for a profile; pure. */
-    fun lines(profile: PhoneProfile): List<String> {
+    /** Report lines for a profile; pure. [salt] is this install's log salt, for the profile key. */
+    fun lines(profile: PhoneProfile, salt: String): List<String> {
         val active = PhoneRules.evaluate(profile)
         val inactive = PhoneRules.entries.count { it.applies != null } - active.size
         return buildList {
             add("--- Phone profile ---")
             add(profile.logLine())
-            add("profile id: ${profile.hash()}")
+            add("profile id: ${SaltedKey.render(profile.hash(), salt)}")
             add("--- Active phone rules ---")
             add(if (active.isEmpty()) "none" else active.joinToString("\n") { "${it.id} ${it.severity?.name ?: ""}".trim() })
             add(appsLine(profile))
@@ -48,14 +50,14 @@ object PhoneProfileReport {
 
     /** Report lines read from the phone now; never throws. */
     fun linesNow(context: Context): List<String> =
-        runCatching { lines(PhoneProfileReader.read(context)) }
+        runCatching { lines(PhoneProfileReader.read(context), AppLogger.logSaltOf(context)) }
             .getOrElse { listOf("--- Phone profile ---", "unavailable: ${it.javaClass.simpleName}") }
 
     /** What to write to the always-on log: nothing when [oldHash] equals the profile's. Pure. */
-    fun changeLines(oldHash: String?, oldActive: Set<String>, profile: PhoneProfile): List<String> {
+    fun changeLines(oldHash: String?, oldActive: Set<String>, profile: PhoneProfile, salt: String): List<String> {
         val activeNow = PhoneRules.evaluate(profile).map { it.id }.toSet()
         return buildList {
-            if (oldHash != profile.hash()) add("profile: ${profile.hash()} ${profile.logLine()}")
+            if (oldHash != profile.hash()) add("profile: ${SaltedKey.render(profile.hash(), salt)} ${profile.logLine()}")
             (activeNow - oldActive).sorted().forEach { add("rule: $it on") }
             (oldActive - activeNow).sorted().forEach { add("rule: $it off") }
         }
@@ -67,7 +69,7 @@ object PhoneProfileReport {
             val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val profile = PhoneProfileReader.read(context)
             val oldActive = prefs.getStringSet(KEY_ACTIVE, emptySet()).orEmpty()
-            val lines = changeLines(prefs.getString(KEY_HASH, null), oldActive, profile)
+            val lines = changeLines(prefs.getString(KEY_HASH, null), oldActive, profile, AppLogger.logSaltOf(context))
             lines.forEach { UsbDebuggingEvents.record(context, it) }
             if (lines.isNotEmpty()) {
                 prefs.edit()

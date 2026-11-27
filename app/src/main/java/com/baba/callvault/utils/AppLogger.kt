@@ -408,7 +408,7 @@ object AppLogger {
                 // The setup journal goes FIRST and unconditionally. It is the only part of this report
                 // that exists on a phone where logging was never switched on — which is every phone
                 // that failed during setup, the case the rest of the report cannot cover.
-                SetupJournal.readForReport()?.let { journal ->
+                SetupJournal.readForReport()?.let(::recleanForReport)?.let { journal ->
                     writer.println(
                         "--- Setup journal (always on: the first run, then each time a setup screen showed while no " +
                             "recorder was connected, plus every mode change; an older journal is cut to its newest " +
@@ -421,7 +421,7 @@ object AppLogger {
 
                 // Always on: every uncaught exception of the app's own processes, logging on or off. Said even
                 // when there are none, so a reader can tell "no crashes" from "this report has no crash section".
-                val crashes = com.baba.callvault.system.diagnostics.CrashJournal.readForReport(context)
+                val crashes = com.baba.callvault.system.diagnostics.CrashJournal.readForReport(context)?.let(::recleanForReport)
                 if (crashes != null) {
                     writer.println("--- Crashes (always on; newest last) ---")
                     writer.println(crashes.trimEnd())
@@ -432,7 +432,7 @@ object AppLogger {
                 writer.println()
 
                 // Always on as well: every time USB debugging went off, and the phone's own log around it.
-                com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context)?.let { events ->
+                com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context)?.let(::recleanForReport)?.let { events ->
                     writer.println("--- USB debugging switched off (always on) ---")
                     writer.println(events.trimEnd())
                     writer.println("===========================================")
@@ -448,7 +448,7 @@ object AppLogger {
                 }
 
                 // Always on as well: every Drive copy with its timings, and the sweep's pace.
-                com.baba.callvault.system.storage.DriveCopyJournal.readForReport(context)?.let { copies ->
+                com.baba.callvault.system.storage.DriveCopyJournal.readForReport(context)?.let(::recleanForReport)?.let { copies ->
                     writer.println("--- Drive copies (always on) ---")
                     writer.println(copies.trimEnd())
                     writer.println("===========================================")
@@ -459,7 +459,7 @@ object AppLogger {
                 // across two processes — "the app asked the daemon to stop" and "the daemon released
                 // its AudioRecord" are three lines apart in time and were previously in different files,
                 // one of which did not exist.
-                (appEntries + daemonEntries)
+                (appEntries.map(::recleanForReport) + daemonEntries)
                     .sortedBy { it.take(TIMESTAMP_LENGTH) }
                     .forEach { writer.println(it) }
 
@@ -790,12 +790,28 @@ object AppLogger {
     fun redactForReport(line: String): String = redact(line)
 
     /**
-     * Strips personal data from a line before it is written anywhere. See [LogRedaction] for the rules.
+     * This install's log salt for [SaltedKey.render], READ ONLY from preferences: blank when none exists yet or it cannot
+     * be read, and then no key is produced (`k:?`). It never creates a salt (Kotlin review r2 L2): `:drive` and other
+     * processes have their own preference snapshot, and a salt written there could differ from the main process's. The
+     * main process creates the salt (its own log redaction reads it at start). Never a per-process fallback either.
+     */
+    fun logSaltOf(context: Context): String = runCatching { AppPreferences(context).peekLogPseudonymSalt() }.getOrNull().orEmpty()
+
+    /**
+     * G12-B0 (design §3.8, brief correction 5): the files read into a report were written by older versions too, whose
+     * redactor let ICCIDs, MAC addresses, host names and path tails through. The export cleans them again, line by
+     * line; [Redaction] is idempotent, so a line written by this version comes out unchanged.
+     */
+    private fun recleanForReport(text: String): String = redact(text)
+
+    /**
+     * Strips personal data from a line before it is written anywhere. See [Redaction] for the rules (G12-B0: the same
+     * fail-closed redactor as the always-on files, with this install's salt so contacts read as stable tokens).
      *
      * The rules themselves live in [LogRedaction] so they can be unit tested without Android; all this
      * has to do is find the salt, which is the one part that needs a process and a preference store.
      */
-    private fun redact(msg: String): String = LogRedaction.redact(msg, pseudonymSalt(), namesAroundDate())
+    private fun redact(msg: String): String = Redaction.clean(msg, Redaction.Target.EXPORT, pseudonymSalt(), namesAroundDate())
 
     /**
      * Whether the user's file-name template puts text on both sides of the date, which makes [LogRedaction] hide

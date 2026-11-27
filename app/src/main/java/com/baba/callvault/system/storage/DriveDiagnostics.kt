@@ -17,6 +17,7 @@ import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Process
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.SaltedKey
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -32,9 +33,13 @@ object DriveDiagnostics {
     /** Name of the copier process's suffix as the system reports it. */
     private const val COPIER = DriveCopyProtocol.PROCESS_SUFFIX
 
-    /** A short stable tag for a tree URI: enough to tell two folders apart, nothing that names one. */
-    fun uriTag(uri: Uri?): String =
-        if (uri == null) "none" else "${uri.authority}#${Integer.toHexString(uri.toString().hashCode())}"
+    /**
+     * A short stable tag for a tree URI: enough to tell two folders apart, nothing that names one. The key is
+     * [SaltedKey.render] of the URI with this install's log salt (G12-B0), the `k:` form the redactor protects; it never
+     * holds the URI.
+     */
+    fun uriTag(context: Context, uri: Uri?): String =
+        if (uri == null) "none" else "${uri.authority}#${SaltedKey.render(uri.toString(), AppLogger.logSaltOf(context))}"
 
     /**
      * Whether this process holds a persisted grant on [tree], and whether the system accepts it for this uid.

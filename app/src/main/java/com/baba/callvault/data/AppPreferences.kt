@@ -1764,6 +1764,9 @@ class AppPreferences(context: Context) {
      * Losing it (uninstall/clear-data) only means new tokens differ from old ones. That is fine: it
      * wipes the log those tokens appeared in at the same time.
      */
+    /** The stored log salt, or null when none exists yet. Never creates one (see [AppLogger.logSaltOf]). */
+    fun peekLogPseudonymSalt(): String? = getString(Key.LOG_PSEUDONYM_SALT)?.takeIf { it.isNotBlank() }
+
     fun getLogPseudonymSalt(): String {
         getString(Key.LOG_PSEUDONYM_SALT)?.takeIf { it.isNotBlank() }?.let { return it }
         val bytes = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }

@@ -128,7 +128,10 @@ object ServerExtractor {
             val actualHash = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
             val matches = actualHash.equals(ScrcpyConfig.EXPECTED_SERVER_SHA256, ignoreCase = true)
             if (!matches) {
-                AppLogger.w(TAG, "SHA-256 mismatch: expected=${ScrcpyConfig.EXPECTED_SERVER_SHA256} actual=$actualHash")
+                // The first 10 hex of each digest: enough to tell a stale or damaged file, and short of the 12-hex bare
+                // MAC rule and the 16-hex id rule, so the redactor keeps it (G12-B0). A public file's digest, not a salted
+                // key; SaltedKeyLogGuardTest accepts a literal prefix of at most 10.
+                AppLogger.w(TAG, "SHA-256 mismatch: expected=${ScrcpyConfig.EXPECTED_SERVER_SHA256.take(10)} actual=${actualHash.take(10)}")
             }
             matches
         } catch (e: Exception) {

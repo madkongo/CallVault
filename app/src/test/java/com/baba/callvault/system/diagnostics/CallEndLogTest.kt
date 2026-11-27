@@ -32,20 +32,35 @@ class CallEndLogTest {
 
     @Test
     fun `a name keeps its timestamp marker and extension but not the contact`() {
+        // G12-B0: the stamp is written as `stamp=<17 digits>.<ext>`, the form the redactor protects (brief correction 1).
         assertEquals(
-            "20261110_101010.000+0200_in.ogg",
+            "stamp=20261110101010000.ogg dir=in",
             CallEndLog.safeName("20261110_101010.000+0200_in_Some Person.ogg"),
         )
         assertEquals(
-            "20261110_101010.000+0200_voip-WhatsApp.m4a",
+            "stamp=20261110101010000.m4a dir=voip-WhatsApp",
             CallEndLog.safeName("20261110_101010.000+0200_voip-WhatsApp_Some Person.m4a"),
         )
+        assertEquals("stamp=20261112143520000.ogg dir=in", CallEndLog.safeName("20261112_143520_in_Some Person.ogg"))
+        assertEquals("stamp=20261112143520000.ogg", CallEndLog.safeName("2026-11-12_14-35-20_Some Person.ogg"))
+    }
+
+    @Test
+    fun `a safe name passes both redactor targets unchanged`() {
+        listOf(
+            "20261110_101010.000+0200_in_Some Person.ogg", "20261110_101010.000%2B0200_out_Some Person.opus",
+            "20261110_101010.000+0200_voip-WhatsApp_Some Person.m4a", "Some Person_+972501234567_20261110_101010.000+0200.ogg",
+        ).forEach { name ->
+            val line = "saved ${CallEndLog.safeName(name)} size=1 bytes"
+            assertEquals(line, com.baba.callvault.utils.Redaction.clean(line, com.baba.callvault.utils.Redaction.Target.ALWAYS_ON))
+            assertEquals(line, com.baba.callvault.utils.Redaction.clean(line, com.baba.callvault.utils.Redaction.Target.EXPORT, "salt"))
+        }
     }
 
     @Test
     fun `a contact-first name is cut down to the timestamp too`() {
         val safe = CallEndLog.safeName("Some Person_+972501234567_20261110_101010.000+0200.ogg")
-        assertEquals("20261110_101010.000+0200.ogg", safe)
+        assertEquals("stamp=20261110101010000.ogg", safe)
         assertFalse(safe.contains("Person"))
         assertFalse(safe.contains("972"))
     }

@@ -88,10 +88,12 @@ class LogRedactionLookBehindRewriteTest {
                 "(?<!(?:$OLD_MEASUREMENT_KEYS)[=:]\\s?)" +
                 "(?<!(?:$OLD_WHOLE_NUMBER_KEYS)[=:]\\s?$OLD_WHOLE_NUMBER_VALUE)" +
                 "(?<!$OLD_EPOCH_MS_KEY[=:]\\s?$OLD_EPOCH_MS_VALUE)" +
-                "(?:\\+?\\d{1,3}[-.\\s]?)?" +
+                // The digit groups follow G12-B0's widened separators ([-.\\s/_]{0,3}, the (0) trunk): this test pins the
+                // look-behind REWRITE, so only the look-behinds above are the old text.
+                "(?:\\+?\\d{1,3}[-.\\s/_]{0,3}(?:\\(0\\)[-.\\s/_]{0,3})?)?" +
                 "(?:\\(\\d{1,4}\\)|\\d{1,4})" +
-                "[-.\\s]?\\d{3,4}" +
-                "[-.\\s]?\\d{3,4}" +
+                "[-.\\s/_]{0,3}\\d{3,4}" +
+                "[-.\\s/_]{0,3}\\d{3,4}" +
                 "(?!\\d)" +
                 "(?!\\s*(?:$OLD_MEASUREMENT_UNITS)\\b)" +
                 "(?![sB]\\b)"
