@@ -72,7 +72,7 @@ object OfflineToggleRunner {
             val done = com.baba.callvault.utils.runCatchingSuspend {
                 kotlinx.coroutines.withTimeoutOrNull(boundMs) { work.await() } ?: run {
                     CallEndLog.record(app, "off-wifi toggle: transition timed out; result unknown")
-                    work.invokeOnCompletion { CallEndLog.record(app, "off-wifi toggle: a timed-out transition finished late; result ignored") }
+                    work.invokeOnCompletion { cause -> lateFinish(app, work, cause) }
                     unknown(mode, seq)
                 }
             }.getOrElse {
@@ -84,6 +84,15 @@ object OfflineToggleRunner {
             _state.value = done
         }
         return true
+    }
+
+    /** Logs what a timed-out transition finally did (r4): an enable that armed late is on record, though not shown. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun lateFinish(app: Context, work: kotlinx.coroutines.Deferred<Transition.Done>, cause: Throwable?) {
+        val failureClass = cause?.javaClass?.simpleName
+        val outcome = if (cause != null) "threw $failureClass"
+        else runCatching { work.getCompleted() }.getOrNull()?.let { "armed=${it.armed} closed=${it.closed}" } ?: "unread"
+        CallEndLog.record(app, "off-wifi toggle: a timed-out transition finished late ($outcome); result ignored")
     }
 
     /** A result nobody observed: no arm reason and no close answer, shown as "couldn't confirm". */
