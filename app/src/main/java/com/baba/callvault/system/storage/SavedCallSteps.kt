@@ -54,6 +54,10 @@ object SavedCallSteps {
         val kind: Kind,
         val held: Boolean,
         val cut: CutFacts?,
+        /** The length step: always for a cut or repaired copy; a FINISHED call that has none in the library yet asks for it. */
+        val storeLength: Boolean = kind != Kind.FINISHED,
+        /** The details file was already copied into every folder (G02-E2's repaired 2.5.1 copy): no second Drive copy is queued. */
+        val sidecarAlreadyCopied: Boolean = false,
     )
 
     /** The steps on the phone; a seam for tests. Each one may throw. */
@@ -99,10 +103,10 @@ object SavedCallSteps {
             }
         }
         try {
-            step("sidecar", !held) { env.routeSidecar(saved.name) }
+            step("sidecar", !held && !saved.sidecarAlreadyCopied) { env.routeSidecar(saved.name) }
             step("transcribe", !held) { env.transcribe(saved.name) }
             step("waveform", true) { env.waveform(saved.name, saved.uri) }
-            step("length", cut) { env.storeLength(saved.name, saved.uri) }
+            step("length", saved.storeLength) { env.storeLength(saved.name, saved.uri) }
             step("health", cut) { env.recordHealth(saved) }
             step("route", !held) { env.route(saved.uri, saved.name, saved.mimeType) }
         } finally {
