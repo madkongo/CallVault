@@ -790,6 +790,12 @@ object AppLogger {
     fun redactForReport(line: String): String = redact(line)
 
     /**
+     * This install's log salt for [SaltedKey.render], read from preferences; blank when it cannot be read, and then no
+     * key is produced (`k:?`). Never a per-process fallback: a key must mean the same in every process and report.
+     */
+    fun logSaltOf(context: Context): String = runCatching { AppPreferences(context).getLogPseudonymSalt() }.getOrDefault("")
+
+    /**
      * G12-B0 (design §3.8, brief correction 5): the files read into a report were written by older versions too, whose
      * redactor let ICCIDs, MAC addresses, host names and path tails through. The export cleans them again, line by
      * line; [Redaction] is idempotent, so a line written by this version comes out unchanged.

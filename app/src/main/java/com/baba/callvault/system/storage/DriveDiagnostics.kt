@@ -35,10 +35,11 @@ object DriveDiagnostics {
 
     /**
      * A short stable tag for a tree URI: enough to tell two folders apart, nothing that names one. The key is
-     * [SaltedKey.render] of the URI (G12-B0), the `k:` form the redactor protects; it never holds the URI.
+     * [SaltedKey.render] of the URI with this install's log salt (G12-B0), the `k:` form the redactor protects; it never
+     * holds the URI.
      */
-    fun uriTag(uri: Uri?): String =
-        if (uri == null) "none" else "${uri.authority}#${SaltedKey.render(uri.toString())}"
+    fun uriTag(context: Context, uri: Uri?): String =
+        if (uri == null) "none" else "${uri.authority}#${SaltedKey.render(uri.toString(), AppLogger.logSaltOf(context))}"
 
     /**
      * Whether this process holds a persisted grant on [tree], and whether the system accepts it for this uid.

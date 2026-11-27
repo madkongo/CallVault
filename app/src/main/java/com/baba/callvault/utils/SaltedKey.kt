@@ -15,8 +15,11 @@ import java.security.MessageDigest
  * How a salted key, digest or hash reaches a log line (design W3-G12 §3.8 step 3; security R3-3, R4; brief
  * correction 2): `k:` + exactly 16 lowercase hex with at least one a-f letter, the form [Redaction] protects as a span.
  *
- * The value passed in is ALWAYS hashed again (SHA-256 with a fixed context string), so the output never holds the
- * input, even when a caller passes a raw value by mistake. Stable: the same value always renders the same key. When a
+ * The value passed in is ALWAYS hashed again, with this install's log salt (G12-B0 r2, security R2: without the salt a
+ * low-entropy value such as a MAC or a phone number could be tested offline from a report). So the output never holds
+ * the input, even when a caller passes a raw value by mistake. Stable for one install. There is NO unsalted form: with
+ * a blank salt (the recorder process has none) no key is produced, only `k:?`. SaltedKeyLogGuardTest keeps `render`
+ * out of the recorder's sources. When a
  * hash has no letter (about 1 in 1800), it is hashed again with a counter until it has one; after [MAX_ROUNDS] (never
  * reached in practice) the last character is set to `a`, so the form holds for every input.
  *
@@ -31,10 +34,14 @@ object SaltedKey {
     private const val CONTEXT = "callvault-log-key"
     private const val HEX = "0123456789abcdef"
 
-    fun render(value: String): String {
+    /** What a key prints as where there is no salt: not a key, and not the value. */
+    const val NO_SALT = "k:?"
+
+    fun render(value: String, salt: String): String {
+        if (salt.isBlank()) return NO_SALT
         var hex = ""
         for (round in 0 until MAX_ROUNDS) {
-            hex = hexOf("$CONTEXT\u0000$round\u0000$value")
+            hex = hexOf("$CONTEXT\u0000$salt\u0000$round\u0000$value")
             if (hex.any { it in 'a'..'f' }) return PREFIX + hex
         }
         return PREFIX + hex.dropLast(1) + "a"

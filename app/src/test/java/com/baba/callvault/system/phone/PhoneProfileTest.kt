@@ -50,7 +50,7 @@ class PhoneProfileTest {
     }
 
     @Test fun reportLinesHaveBothSections() {
-        val lines = PhoneProfileReport.lines(PhoneProfile.UNKNOWN)
+        val lines = PhoneProfileReport.lines(PhoneProfile.UNKNOWN, "salt")
         assertTrue(lines.contains("--- Phone profile ---"))
         assertTrue(lines.contains("--- Active phone rules ---"))
     }

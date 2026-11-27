@@ -67,18 +67,18 @@ class KnownConflictingAppsTest {
 
     @Test fun reportListsPackagesWithTheirIdsAndOnlyMatches() {
         val p = PhoneProfile.UNKNOWN.copy(conflictingApps = listOf("com.jemcik.jemrec"))
-        val lines = PhoneProfileReport.lines(p)
+        val lines = PhoneProfileReport.lines(p, "salt")
         val line = lines.single { it.startsWith("other apps") }
         assertTrue(line, line.contains("com.jemcik.jemrec A1/A2/A4/A5"))
         assertFalse(lines.joinToString("\n").contains("com.truecaller"))
-        assertTrue(PhoneProfileReport.lines(PhoneProfile.UNKNOWN).single { it.startsWith("other apps") }.endsWith("none of the known packages"))
+        assertTrue(PhoneProfileReport.lines(PhoneProfile.UNKNOWN, "salt").single { it.startsWith("other apps") }.endsWith("none of the known packages"))
     }
 
     @Test fun alwaysOnLogWritesOnlyWhenTheMatchesChange() {
         val a = PhoneProfile.UNKNOWN.copy(conflictingApps = listOf("com.jemcik.jemrec"))
-        assertTrue(PhoneProfileReport.changeLines(a.hash(), emptySet(), a).isEmpty())
+        assertTrue(PhoneProfileReport.changeLines(a.hash(), emptySet(), a, "salt").isEmpty())
         val b = a.copy(conflictingApps = listOf("com.jemcik.jemrec", "com.truecaller"))
-        val lines = PhoneProfileReport.changeLines(a.hash(), emptySet(), b)
+        val lines = PhoneProfileReport.changeLines(a.hash(), emptySet(), b, "salt")
         assertEquals(1, lines.size)
         assertTrue(lines[0].contains("apps=com.jemcik.jemrec,com.truecaller"))
     }

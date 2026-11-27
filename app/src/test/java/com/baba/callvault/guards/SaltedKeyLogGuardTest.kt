@@ -65,7 +65,7 @@ class SaltedKeyLogGuardTest {
         assertEquals(1, Scanner.scan("""DriveCopyJournal.record(ctx, "folder ${'$'}{uri.hashCode()}")""").size)
         assertEquals(0, Scanner.scan("""AppLogger.w(TAG, "mismatch ${'$'}{actualHash.take(12)}")""").size)
         assertEquals(1, Scanner.scan("""AppLogger.w(TAG, "mismatch ${'$'}{actualHash.take(13)}")""").size)
-        assertEquals(0, Scanner.scan("""AppLogger.i(TAG, "profile ${'$'}{SaltedKey.render(profile.hash())}")""").size)
+        assertEquals(0, Scanner.scan("""AppLogger.i(TAG, "profile ${'$'}{SaltedKey.render(profile.hash(), salt)}")""").size)
         assertEquals(0, Scanner.scan("""AppLogger.i(TAG, "mode ${'$'}mode")""").size)
     }
 
@@ -73,5 +73,21 @@ class SaltedKeyLogGuardTest {
     fun followsALocalValPassedToTheSink() {
         val bad = "fun f(ctx: Context, h: String) {\n    val line = \"id ${'$'}{fingerprint}\"\n    CallEndLog.record(ctx, line)\n}"
         assertEquals(listOf(2), Scanner.scan(bad).map { it.line })
+    }
+
+    /**
+     * Security R2: the recorder process (server/) has no per-install salt, so it may not produce a `k:` key at all. A key
+     * made there would be unsalted, and a low-entropy value (a MAC, a number) could be tested offline.
+     */
+    @Test
+    fun theRecorderProcessNeverRendersAKey() {
+        val hits = GuardKit.mainSources().filter { (p, _) -> p.startsWith("server/") || p.contains("/server/") }
+            .flatMap { (p, s) -> GuardKit.clean(s).let { cl -> RENDER.findAll(cl.masked).map { "$p:${cl.lineOf(it.range.first)}" }.toList() } }
+        assertEquals(emptyList<String>(), hits)
+        assertEquals(1, RENDER.findAll("val k = SaltedKey.render(mac, salt)").count())
+    }
+
+    private companion object {
+        val RENDER = Regex("""\bSaltedKey\.render\s*\(""")
     }
 }

@@ -61,8 +61,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         journal(
             "sweep begin: attempt ${runAttemptCount + 1}, target=$target, deleteLocal=${target == StorageTarget.DRIVE}, " +
                 "constraints met (network CONNECTED required), network: ${DriveDiagnostics.network(applicationContext)}; " +
-                "Drive folder ${DriveDiagnostics.uriTag(driveFolderUri)}: ${DriveDiagnostics.permission(applicationContext, driveFolderUri)}; " +
-                "device folder ${DriveDiagnostics.uriTag(sourceFolderUri)}: ${DriveDiagnostics.permission(applicationContext, sourceFolderUri)}; " +
+                "Drive folder ${DriveDiagnostics.uriTag(applicationContext, driveFolderUri)}: ${DriveDiagnostics.permission(applicationContext, driveFolderUri)}; " +
+                "device folder ${DriveDiagnostics.uriTag(applicationContext, sourceFolderUri)}: ${DriveDiagnostics.permission(applicationContext, sourceFolderUri)}; " +
                 "${DriveDiagnostics.memory(applicationContext)}",
         )
         journal("copier process, last exits: ${DriveDiagnostics.copierExits(applicationContext)}")

@@ -64,7 +64,7 @@ object DriveCopyHandler {
     ): Bundle {
         @Suppress("DEPRECATION")
         val folder = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_FOLDER)
-        log("$where: LIST received, folder=${DriveDiagnostics.uriTag(folder)}, ${DriveDiagnostics.permission(context, folder)}, ${DriveDiagnostics.memory(context)}")
+        log("$where: LIST received, folder=${DriveDiagnostics.uriTag(context, folder)}, ${DriveDiagnostics.permission(context, folder)}, ${DriveDiagnostics.memory(context)}")
         fun fail(reason: String): Bundle {
             log("$where: LIST failed after ${SystemClock.elapsedRealtime() - start}ms: $reason")
             return DriveCopyProtocol.failureReply(reason)
