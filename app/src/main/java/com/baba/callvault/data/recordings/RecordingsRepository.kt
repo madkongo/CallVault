@@ -167,6 +167,18 @@ object RecordingsRepository {
      * @param context App context used to access the catalog and resolve contact names.
      * @return The sorted list of recordings (possibly empty); never throws.
      */
+    /**
+     * The catalog rows the library shows: every row but the 2.5.1 originals a "(repaired)" copy stands for (G02-E2, design §5c step 6),
+     * as hidden merge parts are left out. Their rows stay in the catalog, so a rescan knows the files. Display-only: a failed read
+     * shows them (logged) rather than hiding real recordings.
+     */
+    internal suspend fun visibleRows(context: Context, rows: List<RecordingEntry>): List<RecordingEntry> {
+        val superseded = com.baba.callvault.utils.runCatchingSuspend { RecordingDatabase.get(context).repairDao().supersededNames().toSet() }
+            .onFailure { AppLogger.w(TAG, "Could not read the superseded originals; showing everything: ${it.javaClass.simpleName}") }
+            .getOrDefault(emptySet())
+        return if (superseded.isEmpty()) rows else rows.filterNot { it.displayName in superseded }
+    }
+
     suspend fun listRecordings(context: Context): List<RecordingItem> = withContext(Dispatchers.IO) {
         runCatching {
             // One-time seed for pre-catalog recordings; no-op once any row exists.
@@ -174,7 +186,7 @@ object RecordingsRepository {
             // Sidecar rows that Drive sync created in earlier versions (BabApps item 6).
             RecordingCatalog.removeStaleSidecarRows(context)
 
-            val items = RecordingCatalog.all(context).mapNotNull { toItem(it) }
+            val items = visibleRows(context, RecordingCatalog.all(context)).mapNotNull { toItem(it) }
 
             // Resolve contact names from the parsed numbers (PhoneLookup only when READ_CONTACTS is
             // granted), caching by number within this call to avoid duplicate queries. Voicemail is
