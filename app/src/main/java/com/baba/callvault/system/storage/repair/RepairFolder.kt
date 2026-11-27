@@ -48,6 +48,27 @@ object RepairFolder {
             ?: throw java.io.IOException("the provider gave no size for the copy")
     }
 
+    /**
+     * The document called [name] in [folder]: its URI, size and mtime; null only when the folder was listed and has no child of that
+     * name. DocumentFile.findFile reads a failed listing as "no child", and length()/lastModified() read a provider error as 0, which
+     * the crash-window resume would take for its own empty create (G02-E LOW): the listing must succeed, and the found document is
+     * asked directly through [DocumentProbe]. Any other answer throws (UNKNOWN), so the publish answers Retry.
+     */
+    internal fun findDocument(context: Context, folder: Uri, name: String): RepairPublish.Found? {
+        val listing = SafHelper.listChildren(context, folder) ?: throw java.io.IOException("the folder could not be listed")
+        val at = listing.names.indexOf(name).takeIf { it >= 0 } ?: return null
+        val uri = listing.uris[at]
+        return when (DocumentProbe.stateOf(context, uri)) {
+            DocState.MISSING -> null
+            DocState.UNKNOWN -> throw java.io.IOException("the provider cannot say whether the document exists")
+            DocState.PRESENT -> context.contentResolver.query(
+                uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE, DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null,
+            )?.use { c ->
+                if (!c.moveToFirst() || c.isNull(0) || c.isNull(1)) null else RepairPublish.Found(uri.toString(), c.getLong(0), c.getLong(1))
+            } ?: throw java.io.IOException("the provider gave no size or time for the document")
+        }
+    }
+
     fun publish(
         context: Context, folder: Uri?, raw: File, src: File, name: String, mime: String, publishId: String, budgetMs: Long,
         shouldStop: () -> Boolean, keyPrefix: String = "",
@@ -73,9 +94,7 @@ object RepairFolder {
             }
             override fun write(uri: String): Boolean = bounded("write", WRITE_CAP_MS) { copy(context, src, uri.toUri(), shouldStop) } == true
             override fun size(uri: String): Long? = bounded("size", META_CAP_MS) { documentSize(context, uri.toUri()) }
-            override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) {
-                dir.findFile(name)?.let { RepairPublish.Found(it.uri.toString(), it.length(), it.lastModified()) }
-            }
+            override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) { findDocument(context, target, name) }
             override fun delete(uri: String): Boolean =
                 bounded("delete", META_CAP_MS) { DocumentsContract.deleteDocument(context.contentResolver, uri.toUri()) } == true
         }
