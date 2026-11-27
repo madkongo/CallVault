@@ -6,7 +6,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="merge_failed_busy">Нотатки ще зберігаються. Спробуйте ще раз за мить.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="library_text_file_kept">Текст видалено, але файл поруч із записом не вдалося оновити, і він досі його містить.</string>
+    <string name="library_text_file_kept">Текст видалено, але файл поруч із записом не вдалося оновити, і він, можливо, досі його містить.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="delete_only_copy_device_title">Видалити копію на цьому телефоні?</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
@@ -17,4 +17,8 @@
     <string name="delete_copy_not_found">Цю копію не знайдено, тому нічого не видалено.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="export_include_note_and_tags">Додати мою нотатку й теги</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="note_not_saved_retrying">Ще не збережено. CallVault і далі намагатиметься.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="offline_toggle_result_unknown">CallVault не зміг підтвердити, чи це завершилося. Перевірте перемикач і спробуйте ще раз.</string>
 </resources>

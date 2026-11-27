@@ -59,6 +59,8 @@ class TranscriptRepositorySidecarTest {
         AppPreferences(context).setWriteTranscriptSidecarEnabled(true)
         TranscriptSidecar.files = files
         files.put(folderUri, md, "old text with Chasing invoice 4021")
+        context.getSharedPreferences("sidecar_marks", Context.MODE_PRIVATE).edit().clear().commit()
+        com.baba.callvault.system.interop.SidecarMarks.markMayExist(context, md)
         files.creates = 0
     }
 

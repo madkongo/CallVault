@@ -6,7 +6,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="merge_failed_busy">নোট এখনও সংরক্ষণ হচ্ছে। একটু পরে আবার চেষ্টা করুন।</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="library_text_file_kept">লেখাটি মুছে ফেলা হয়েছে, কিন্তু রেকর্ডিংয়ের পাশের ফাইলটি আপডেট করা যায়নি এবং সেটিতে এখনও লেখাটি আছে।</string>
+    <string name="library_text_file_kept">লেখাটি মুছে ফেলা হয়েছে, কিন্তু রেকর্ডিংয়ের পাশের ফাইলটি আপডেট করা যায়নি এবং সেটিতে এখনও লেখাটি থাকতে পারে।</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="delete_only_copy_device_title">এই ফোনের কপিটি মুছবেন?</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
@@ -17,4 +17,8 @@
     <string name="delete_copy_not_found">এই কপিটি খুঁজে পাওয়া যায়নি, তাই কিছুই মোছা হয়নি।</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="export_include_note_and_tags">আমার নোট ও ট্যাগ যোগ করুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="note_not_saved_retrying">এখনও সংরক্ষণ হয়নি। CallVault চেষ্টা চালিয়ে যাবে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="offline_toggle_result_unknown">এটি শেষ হয়েছে কিনা CallVault নিশ্চিত করতে পারেনি। সুইচটি দেখে আবার চেষ্টা করুন।</string>
 </resources>

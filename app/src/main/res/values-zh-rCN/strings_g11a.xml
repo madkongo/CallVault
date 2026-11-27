@@ -6,7 +6,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="merge_failed_busy">笔记仍在保存中。请稍后再试。</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="library_text_file_kept">文字已删除，但无法更新录音旁边的文件，该文件仍包含此文字。</string>
+    <string name="library_text_file_kept">文字已删除，但无法更新录音旁边的文件，该文件可能仍包含此文字。</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="delete_only_copy_device_title">删除这部手机上的副本？</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
@@ -17,4 +17,8 @@
     <string name="delete_copy_not_found">找不到这个副本，因此没有删除任何内容。</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="export_include_note_and_tags">包含我的笔记和标签</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="note_not_saved_retrying">尚未保存。CallVault 会继续尝试。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="offline_toggle_result_unknown">CallVault 无法确认此操作是否已完成。请检查开关后重试。</string>
 </resources>

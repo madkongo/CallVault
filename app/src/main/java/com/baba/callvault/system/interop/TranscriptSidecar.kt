@@ -28,6 +28,8 @@ import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.yield
@@ -96,7 +98,17 @@ object TranscriptSidecar {
         settingOn: Boolean = AppPreferences(context).isWriteTranscriptSidecarEnabled(),
         index: FolderIndex? = null,
         drive: Boolean = true,
-    ): SidecarApply {
+    ): SidecarApply = withContext(Dispatchers.IO) {
+        // One run per name at a time (review M2): the last run to start reads Room after the last commit, so a refresh that
+        // read the text before a text delete can never write it back after the delete's own run.
+        lockFor(displayName).withLock { applyLocked(context, displayName, settingOn, index, drive) }
+    }
+
+    private val locks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
+
+    private fun lockFor(displayName: String): Mutex = locks.getOrPut(displayName) { Mutex() }
+
+    private suspend fun applyLocked(context: Context, displayName: String, settingOn: Boolean, index: FolderIndex?, drive: Boolean): SidecarApply {
         if (isSidecarName(displayName)) return SidecarApply.SKIPPED_BY_SETTING
         val prefs = AppPreferences(context)
         val folderUri = index?.folder ?: prefs.getRecordingFolderUri()
@@ -105,6 +117,18 @@ object TranscriptSidecar {
             return SidecarApply.SKIPPED_BY_SETTING
         }
         val name = sidecarNameFor(displayName)
+        // With the setting off, a recording no `.md` can exist for costs nothing (R43): no listing on the save path.
+        if (!settingOn && index == null) {
+            when (SidecarMarks.markOf(context, name)) {
+                SidecarMarks.Mark.NONE -> return SidecarApply.SKIPPED_BY_SETTING
+                SidecarMarks.Mark.UNKNOWN -> {
+                    SidecarMarks.noteSkipped(context, displayName)
+                    SidecarMarks.scheduleCheck(context)
+                    return SidecarApply.SKIPPED_BY_SETTING
+                }
+                SidecarMarks.Mark.MAY_EXIST -> Unit
+            }
+        }
         val content = runCatchingSuspend { buildContent(context, displayName) }.getOrElse {
             val failureClass = it.javaClass.simpleName
             CallEndLog.record(context, "text sidecar: content unread; file kept ($failureClass)")
@@ -116,11 +140,15 @@ object TranscriptSidecar {
             CallEndLog.record(context, "text sidecar: not brought up to date (device=$local drive=$remote); kept")
             return SidecarApply.FAILED_KEPT
         }
+        if (local == SidecarApply.WROTE || remote == DriveSide.REPLACED) SidecarMarks.markMayExist(context, name)
+        // Positively no file on any side: later saves with the setting off cost nothing.
+        val noLocal = local == SidecarApply.CLEARED || local == SidecarApply.SKIPPED_BY_SETTING
+        if (drive && noLocal && remote in setOf(DriveSide.NOT_CONFIGURED, DriveSide.DELETED, DriveSide.ABSENT)) SidecarMarks.markNone(context, name)
         return local
     }
 
     /** What the Drive side did. */
-    internal enum class DriveSide { NOT_CONFIGURED, ROUTED, REPLACED, DELETED, ABSENT, FAILED }
+    internal enum class DriveSide { NOT_CONFIGURED, NOT_CHECKED, ROUTED, REPLACED, DELETED, ABSENT, FAILED }
 
     private suspend fun applyLocal(
         context: Context, displayName: String, folder: Uri, name: String, content: String?, settingOn: Boolean, index: FolderIndex?,
@@ -146,9 +174,15 @@ object TranscriptSidecar {
     private suspend fun createLocal(context: Context, displayName: String, folder: Uri, name: String, content: String, index: FolderIndex?): SidecarApply {
         when (recordingPresence(context, displayName)) {
             false -> return SidecarApply.SKIPPED_BY_SETTING
-            null -> return SidecarApply.FAILED_KEPT
+            // No file exists, so none holds old text: nothing is created, and this is not a "kept file" (review L2).
+            null -> {
+                CallEndLog.record(context, "text sidecar: recording presence unread; no file created")
+                return SidecarApply.SKIPPED_BY_SETTING
+            }
             true -> Unit
         }
+        // On record BEFORE the file exists, so a crash in between leaves "may exist", never "none".
+        if (!SidecarMarks.markMayExist(context, name)) return SidecarApply.FAILED_KEPT
         val uri = files.create(context, folder, FORMAT.mimeType, name) ?: return SidecarApply.FAILED_KEPT
         index?.put(name, uri)
         if (!files.write(context, uri, content.toByteArray())) return SidecarApply.FAILED_KEPT
@@ -172,13 +206,14 @@ object TranscriptSidecar {
      * setting off a Drive `.md` is only ever replaced or deleted, never created (R3-M3). A cleared text deletes the Drive file.
      */
     private fun applyDrive(context: Context, displayName: String, name: String, content: String?, settingOn: Boolean, local: SidecarApply): DriveSide {
-        if (local == SidecarApply.FAILED_KEPT || local == SidecarApply.SKIPPED_BY_SETTING && settingOn) return DriveSide.NOT_CONFIGURED
+        if (local == SidecarApply.FAILED_KEPT || local == SidecarApply.SKIPPED_BY_SETTING && settingOn) return DriveSide.NOT_CHECKED
         val prefs = AppPreferences(context)
         val driveFolder = prefs.getDriveFolderUri() ?: return DriveSide.NOT_CONFIGURED
         if (prefs.getStorageTarget() == StorageTarget.LOCAL) return DriveSide.NOT_CONFIGURED
         if (!CloudCopyPolicy.mayGoToCloud(displayName)) return DriveSide.NOT_CONFIGURED
         if (FolderOverlap.overlaps(prefs.getRecordingFolderUri(), driveFolder)) return DriveSide.NOT_CONFIGURED
         if (settingOn && content != null) {
+            SidecarMarks.markMayExist(context, name)
             return runCatching { StorageRouter.routeSidecar(context, displayName, name, FORMAT.mimeType); DriveSide.ROUTED }
                 .getOrElse { AppLogger.w(TAG, "Could not route the transcript sidecar to Drive: ${it.javaClass.simpleName}"); DriveSide.FAILED }
         }

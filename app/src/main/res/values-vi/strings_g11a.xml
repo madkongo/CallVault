@@ -6,7 +6,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="merge_failed_busy">Ghi chú vẫn đang được lưu. Hãy thử lại sau giây lát.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="library_text_file_kept">Văn bản đã bị xóa, nhưng không thể cập nhật tệp bên cạnh bản ghi và tệp đó vẫn chứa văn bản.</string>
+    <string name="library_text_file_kept">Văn bản đã bị xóa, nhưng không thể cập nhật tệp bên cạnh bản ghi và tệp đó có thể vẫn chứa văn bản.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="delete_only_copy_device_title">Xóa bản sao trên điện thoại này?</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
@@ -17,4 +17,8 @@
     <string name="delete_copy_not_found">Không tìm thấy bản sao này nên không có gì bị xóa.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="export_include_note_and_tags">Bao gồm ghi chú và thẻ của tôi</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="note_not_saved_retrying">Chưa được lưu. CallVault sẽ tiếp tục thử.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="offline_toggle_result_unknown">CallVault không thể xác nhận việc này đã xong chưa. Hãy kiểm tra công tắc và thử lại.</string>
 </resources>

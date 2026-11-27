@@ -55,6 +55,9 @@ class SidecarDriveSettingOffTest {
         }
         RecordingCatalog.recordLocal(context, name, Uri.parse("content://local/$name"), 10L, 1L)
         RecordingExtrasRepository.saveNote(context, name, "kept part")
+        // A sidecar may exist (written while the setting was on): set after the note save, which settles nothing here.
+        context.getSharedPreferences("sidecar_marks", Context.MODE_PRIVATE).edit().clear().commit()
+        SidecarMarks.markMayExist(context, md)
         files.creates = 0
     }
 
@@ -93,8 +96,8 @@ class SidecarDriveSettingOffTest {
 
     @Test
     fun `a cleared text deletes the Drive copy too, with no device file (a Drive-only target)`() = runBlocking {
+        files.put(drive, md, "deleted words") // the Drive copy exists before the note is emptied
         RecordingExtrasRepository.saveNote(context, name, "")
-        files.put(drive, md, "deleted words")
         // No device file and the setting off: nothing on the device; the Drive file still loses the deleted text.
         assertEquals(SidecarApply.SKIPPED_BY_SETTING, apply())
         assertNull(files.textOf(drive, md))

@@ -6,7 +6,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="merge_failed_busy">لا تزال الملاحظات قيد الحفظ. حاول مرة أخرى بعد لحظة.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="library_text_file_kept">حُذف النص، لكن تعذّر تحديث الملف الموجود بجانب التسجيل ولا يزال يحتويه.</string>
+    <string name="library_text_file_kept">حُذف النص، لكن تعذّر تحديث الملف الموجود بجانب التسجيل وقد يظل يحتويه.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="delete_only_copy_device_title">هل تريد حذف النسخة الموجودة على هذا الهاتف؟</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
@@ -17,4 +17,8 @@
     <string name="delete_copy_not_found">تعذّر العثور على هذه النسخة، لذلك لم يُحذف أي شيء.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="export_include_note_and_tags">تضمين ملاحظتي ووسومي</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="note_not_saved_retrying">لم يُحفظ بعد. سيواصل CallVault المحاولة.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="offline_toggle_result_unknown">تعذّر على CallVault التأكد من اكتمال ذلك. تحقّق من المفتاح وحاول مرة أخرى.</string>
 </resources>

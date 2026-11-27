@@ -6,7 +6,7 @@
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="merge_failed_busy">As notas ainda estão sendo salvas. Tente de novo em instantes.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
-    <string name="library_text_file_kept">O texto foi excluído, mas o arquivo ao lado da gravação não pôde ser atualizado e ainda o contém.</string>
+    <string name="library_text_file_kept">O texto foi excluído, mas o arquivo ao lado da gravação não pôde ser atualizado e talvez ainda o contenha.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="delete_only_copy_device_title">Excluir a cópia neste telefone?</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
@@ -17,4 +17,8 @@
     <string name="delete_copy_not_found">Esta cópia não foi encontrada, então nada foi excluído.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g11a), needs a native-speaker check -->
     <string name="export_include_note_and_tags">Incluir minha nota e minhas tags</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="note_not_saved_retrying">Ainda não foi salva. O CallVault vai continuar tentando.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a r2), needs a native-speaker check -->
+    <string name="offline_toggle_result_unknown">O CallVault não conseguiu confirmar se isso terminou. Verifique a chave e tente de novo.</string>
 </resources>
