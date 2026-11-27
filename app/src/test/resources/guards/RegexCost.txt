@@ -1,0 +1,17 @@
+# A regex that is not linear by construction: a nested or overlapping unbounded quantifier, a bound over 64, or an unresolved piece.
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+data/calls/SimLabels.kt 1 # anchored ^…$ over a SIM label (a few dozen characters from the system); \s* runs meet \d* only around fixed literals; G12-B0 baseline
+data/merge/MergeNaming.kt 1 # [^@]* then _ is anchored by @ and \d{14}$ on one file name (at most 255 characters); G12-B0 baseline
+data/transcripts/export/TranscriptExport.kt 1 # \s*\n\s*\n\s* over one transcript: quadratic only on a long run of spaces with no second newline; pre-existing, a hand loop is a follow-up; G12-B0 baseline
+integrations/adb/RevivalTrace.kt 2 # version-shape exemptions of scrubHosts: [A-Z0-9]* runs meet [0-9] inside one token bounded by a ( or - literal, on a line cut to 2 KB by Redaction; G12-B0 baseline
+server/BatteryAllowListWrite.kt 2 # PACKAGE_NAME validates one package name (at most a few hundred characters) with a matchEntire; the dot literal separates the repeated groups; G12-B0 baseline
+server/MicYield.kt 1 # one dumpsys audio record line: \s+ before a fixed word, \S+ at the end; bounded by the line; G12-B0 baseline
+server/VendorConstructorCrash.kt 1 # one exception message: [^'] runs end at fixed literals; bounded by the message; G12-B0 baseline
+services/recording/RecordingClients.kt 1 # one dumpsys audio record line, as MicYield; G12-B0 baseline
+summary/CallSummary.kt 2 # anchored ^…$ over one model answer's key list; separators and key names are disjoint classes; G12-B0 baseline
+summary/SummaryText.kt 1 # lazy .*? between <think> literals over one model answer; linear per match; G12-B0 baseline
+system/diagnostics/RecordActivityReport.kt 1 # one dumpsys audio record line, as MicYield; G12-B0 baseline
+system/diagnostics/SystemLogFilter.kt 2 # anchored logcat header: \s+ between digit groups and a bounded {0,63} tag; one logcat line; G12-B0 baseline
+system/health/MicPrivacy.kt 1 # [^{}<>]{0,80}: a bound of 80 over 64, still bounded; one dumpsys sensor_privacy section; G12-B0 baseline
+ui/common/ReleaseHighlights.kt 2 # ^\d+(?:\.\d+)* over our own versionName; the dot literal separates the groups; G12-B0 baseline
+utils/LogRedaction.kt 5 # three patterns hold EXTENSION_PATTERN, built by joinToString (the scanner cannot resolve it; it is a closed list of literals); EMAIL_REGEX's (?:[A-Za-z0-9-]+\.)+ is separated by the dot literal; every line is cut to 2 KB by Redaction first; G12-B0 baseline
