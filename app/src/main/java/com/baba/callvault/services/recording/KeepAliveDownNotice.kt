@@ -55,6 +55,7 @@ internal object KeepAliveDownNotice {
         GAVE_UP("gave-up"),
         BACKUP_ALARM("backup-alarm"),
         START_FOREGROUND_FAILED("start-foreground-failed"),
+        BACKUP_NOT_ARMED("backup-not-armed"),
     }
 
     enum class Decision { POST, NOT_NEEDED_RUNNING, STOPPED, SETUP_NOT_DONE, CALL_NOTICE_UP }
@@ -120,6 +121,7 @@ internal object KeepAliveDownNotice {
         val unknowns = buildString {
             if (setupDone == null) append(" setup=unknown")
             if (callNoticeUp == null) append(" refusedCallNotice=unknown")
+            KeepAliveBackupAlarm.armFailure(app)?.let { append(" backupAlarm=not-armed($it)") }
         }
         val shown = runCatching {
             SilentFailureNotifier.warnKeepAliveDown(app, exempt, restartIntent(app), allowIntent(app))

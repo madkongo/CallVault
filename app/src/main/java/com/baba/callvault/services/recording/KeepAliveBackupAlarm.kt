@@ -65,6 +65,10 @@ internal object KeepAliveBackupAlarm {
     private const val KEY_EXEMPT = "exempt_key"
     private const val KEY_ARMED_AT = "armed_at_elapsed"
     private const val KEY_ALIVE_LINE_AT = "alive_line_at_wall"
+    private const val KEY_ARM_FAILED = "arm_failed_class"
+
+    /** The class name of the last failed `AlarmManager.set`, while no arm has succeeded since; null otherwise or unreadable. */
+    fun armFailure(context: Context): String? = runCatching { prefs(context).getString(KEY_ARM_FAILED, null) }.getOrNull()
 
     data class State(val nextAtElapsed: Long, val step: Int, val bootCount: Int, val exemptKey: String, val armedAtElapsed: Long)
 
@@ -248,15 +252,20 @@ internal object KeepAliveBackupAlarm {
             alarmManager(context).set(AlarmManager.ELAPSED_REALTIME, state.nextAtElapsed, pendingIntent(context))
         }
         if (set.isFailure) {
+            val cls = set.exceptionOrNull()!!.javaClass.simpleName
+            runCatching { prefs(context).edit().putString(KEY_ARM_FAILED, cls).commit() }
             if (armFailureLogged.compareAndSet(false, true)) {
-                log(context, "backup alarm: could not arm ($why): ${set.exceptionOrNull()!!.javaClass.simpleName}; the next tick or process start tries again")
+                log(context, "backup alarm: could not arm ($why): $cls; the next tick or process start tries again")
             }
+            // Told, never silent (r2 L3, Q25): Home has no keep-alive health card with a cause slot, so the down notice carries
+            // it: posted now when the keep-alive is down, and its line names the unarmed alarm at every later post.
+            if (!DaemonKeepAliveService.isRunning) KeepAliveDownNotice.evaluateAndPost(context, KeepAliveDownNotice.Trigger.BACKUP_NOT_ARMED)
             return
         }
         val stored = runCatching {
             prefs(context).edit()
                 .putLong(KEY_NEXT_AT, state.nextAtElapsed).putInt(KEY_STEP, state.step).putInt(KEY_BOOT, state.bootCount)
-                .putString(KEY_EXEMPT, state.exemptKey).putLong(KEY_ARMED_AT, state.armedAtElapsed).commit()
+                .putString(KEY_EXEMPT, state.exemptKey).putLong(KEY_ARMED_AT, state.armedAtElapsed).remove(KEY_ARM_FAILED).commit()
         }.getOrDefault(false)
         if (!stored) AppLogger.w(TAG, "Backup alarm armed but its state was not stored; the next arm starts at 20 min")
     }
