@@ -66,6 +66,7 @@ object KeepAliveRetry {
             // The give-up is told, never silent (G07 §2.1): 4741 with Restart now, unless the keep-alive came up meanwhile.
             val app = context.applicationContext ?: context
             KeepAliveStartLog.worker { KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.GAVE_UP) }
+            KeepAliveBackupAlarm.armAsync(app, "retry give-up") // #362: the chain ends, the backup alarm keeps looking
             return
         }
         runCatching {

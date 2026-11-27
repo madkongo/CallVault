@@ -226,6 +226,8 @@ class DaemonKeepAliveService : Service() {
             com.baba.callvault.system.health.RecordingRiskNotice.evaluate(
                 this@DaemonKeepAliveService, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.TICK,
             )
+            // #362: pushes the backup alarm on by ELAPSED time (no I/O here; at most once per 15 min, on the worker).
+            KeepAliveBackupAlarm.onTick(applicationContext)
             watchdogHandler.postDelayed(this, WATCHDOG_INTERVAL_MS)
         }
     }
@@ -1153,6 +1155,7 @@ class DaemonKeepAliveService : Service() {
             // Told at once, from outside this dying instance (G07 §2.1).
             val app = applicationContext
             KeepAliveStartLog.worker { KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.START_FOREGROUND_FAILED) }
+            KeepAliveBackupAlarm.armAsync(app, "startForeground failed") // #362: re-checked even if no retry runs
             stopSelf()
             return START_NOT_STICKY
         }
@@ -1254,6 +1257,7 @@ class DaemonKeepAliveService : Service() {
     private fun onForegroundStarted(intent: Intent?): Boolean {
         val app = applicationContext
         KeepAliveStartLog.worker { KeepAliveDownNotice.clear(app); KeepAliveGiveUp.forget(app) }
+        KeepAliveBackupAlarm.onStartedAsync(app) // a back-off in progress is over (#362)
         if (intent?.action != KeepAliveDownNotice.ACTION_RESTART_FROM_NOTICE) return true
         if (runCatching { AppPreferences(app).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)) {
             KeepAliveDownNotice.logAsync(app, "keep-alive: Restart now tapped while recording is stopped by the user; not kept running")
@@ -2005,7 +2009,10 @@ class DaemonKeepAliveService : Service() {
             // Always attempted (BabApps #421): Android also allows starts nothing here can see (a notification action,
             // an exact alarm, an overlay permission). A process woken for a broadcast is refused and logged once; the
             // component that woke it then starts the service with its own exemption and cancels the retry.
-            if (!startOnce(context, retryAttempt = 0)) {
+            val accepted = startOnce(context, retryAttempt = 0)
+            // #362: armed at every main-process start, the refusal included (keeps a pending back-off; nothing when STOPPED).
+            KeepAliveBackupAlarm.armAsync(context, "app start")
+            if (!accepted) {
                 // Told within seconds, from outside the keep-alive (G07 §2.1): after the 15 s settle, if it is still down.
                 KeepAliveDownNotice.scheduleSettleCheck(context)
                 // Not re-queued when a retry was already refused this boot with no exemption at all (N2-124); decided off main.
@@ -2068,6 +2075,8 @@ class DaemonKeepAliveService : Service() {
             // Stopped on purpose: the down notice goes with it (G07 §2.1).
             val app = context.applicationContext ?: context
             KeepAliveStartLog.worker { KeepAliveDownNotice.clear(app) }
+            // The backup alarm is cancelled here only, never by onDestroy (#362).
+            KeepAliveBackupAlarm.cancelAsync(app)
             runCatching { context.stopService(Intent(context, DaemonKeepAliveService::class.java)) }
         }
     }

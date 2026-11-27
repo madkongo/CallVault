@@ -279,6 +279,12 @@
 
         <!-- Re-anchors the daily retention sweep to local time on a time-zone/clock change (travel). -->
         <!-- The readiness notification's "Turn USB debugging on" button. Internal only. -->
+        <!-- G07-A #362: the keep-alive backup alarm (an explicit, non-wakeup AlarmManager broadcast). Not exported. -->
+        <receiver
+            android:name=".services.recording.KeepAliveBackupReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
         <receiver
             android:name=".services.recording.UsbDebuggingActionReceiver"
             android:enabled="true"
