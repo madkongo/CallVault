@@ -65,6 +65,7 @@ class HandOffWiringTest {
         AppPreferences(app).setVoipRecordingEnabled(true)
         AppPreferences(app).setVoipAutoStartEnabled(true)
         audio.mode = AudioManager.MODE_IN_COMMUNICATION   // the audio mode says app call
+        AppCallMissWatch.sampleEvery = { _, _ -> {} }   // no background reads in these tests
         RecordingForegroundService.handOffSleep = { ms ->
             onTurn()
             ShadowSystemClock.advanceBy(Duration.ofMillis(ms))
@@ -124,6 +125,7 @@ class HandOffWiringTest {
 
     @Test
     fun `cold app-call START - keep-alive requested, no capture, service stopped, the notice only at the call's end`() {
+        AppCallMissWatch.readEvidence = { listOf(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION) }   // the call was answered
         val controller = service()
         val rfs = controller.get()
         start(rfs)
@@ -140,6 +142,16 @@ class HandOffWiringTest {
         callEnds()
         assertEquals("told once, at the call's end", 1, missedNotices().size)
         assertTrue(log().contains("#469 call end: no app-call recorder took this call (the app-call detector did not start); the user is told"))
+    }
+
+    @Test
+    fun `R2-M1 - a cold unanswered ring-out, read through the real evidence on each wait turn, gets no notice`() {
+        val rfs = service().get()
+        start(rfs)
+        until("the unproven hand-off") { log().contains("#469 hand-off not proven") && shadowOf(rfs).isStoppedBySelf }
+        callEnds()
+        assertEquals(0, missedNotices().size)
+        assertTrue(log().contains("#469 no notice: unanswered (no call capture seen)"))
     }
 
     @Test

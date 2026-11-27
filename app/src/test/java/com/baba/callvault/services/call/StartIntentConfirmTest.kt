@@ -68,6 +68,11 @@ class StartIntentConfirmTest {
             .apply { isAccessible = true }.newInstance(ctx)
     }
 
+    @org.junit.After
+    fun tearDown() {
+        com.baba.callvault.services.recording.AppCallMissWatch.resetForTest()   // the manager registered its evidence reader (#469)
+    }
+
     /** One OFFHOOK broadcast, then waits (bounded) for its evaluation, which hops to a worker and back to main. */
     private fun offhook(expectedStarts: Int) {
         manager.handlePhoneState(TelephonyManager.EXTRA_STATE_OFFHOOK, "+15555550123", numberProven = true)

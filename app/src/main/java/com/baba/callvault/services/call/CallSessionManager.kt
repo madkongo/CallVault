@@ -44,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -201,6 +202,20 @@ class CallSessionManager private constructor(context: Context) {
 
     // The handler (review C40): an exception nobody caught here used to crash the app at the start or end of a call.
     private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CallSessionErrors.handler(appContext, "call session"))
+
+    init {
+        // #469 (R2-M1): the hand-off's call-evidence read repeats on this scope, once a second, until the call's IDLE cancels it.
+        // This manager owns the calls' phone state for the process's life; no thread of its own (threading policy).
+        com.baba.callvault.services.recording.AppCallMissWatch.sampleEvery = { everyMs, task ->
+            val job = managerScope.launch(Dispatchers.IO) {
+                while (isActive) {   // cancelled at the call's IDLE
+                    delay(everyMs)
+                    task.run()
+                }
+            }
+            ({ job.cancel() })
+        }
+    }
 
     /**
      * The number the user dialled, from the last [Intent.ACTION_NEW_OUTGOING_CALL], and when it arrived

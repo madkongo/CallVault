@@ -460,7 +460,11 @@ class RecordingForegroundService : Service() {
                     arm = VoipArmState::snapshot,
                     stopped = { serials.stopCount != run.stopsAtStart },
                     clock = android.os.SystemClock::elapsedRealtime,
-                    sleep = handOffSleep,
+                    // R2-M1: each wait turn also reads the call evidence (one binder call), so an unanswered ring-out is told apart.
+                    sleep = { ms ->
+                        AppCallMissWatch.sample(watchToken)
+                        handOffSleep(ms)
+                    },
                 ).run()
                 reportHandOff(outcome)
                 AppCallMissWatch.onHandOffEnded(watchToken, outcome)

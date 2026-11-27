@@ -34,6 +34,9 @@ class AppCallMissWatchTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private var told = 0
+    private val voiceCall = listOf(android.media.MediaRecorder.AudioSource.VOICE_COMMUNICATION)
+    private val repeating = mutableListOf<Runnable>()
+    private var cancelled = 0
     private val none = Marks(null, null, null, null)
     private val idleArm = VoipArmState.Snapshot(registered = false, phase = VoipArmState.Phase.IDLE, callDetectedAtMs = 0)
 
@@ -42,6 +45,8 @@ class AppCallMissWatchTest {
         VoipArmState.resetForTest()
         AppCallMissWatch.resetForTest()
         AppCallMissWatch.tell = { told++ }
+        AppCallMissWatch.readEvidence = { voiceCall }   // an answered call, unless a test says otherwise
+        AppCallMissWatch.sampleEvery = { _, task -> repeating += task; { cancelled++ } }
         AppPreferences(context).setRecordingState(RecordingState.ACTIVE)
         AppPreferences(context).setVoipRecordingEnabled(true)
         AppPreferences(context).setVoipAutoStartEnabled(true)
@@ -58,6 +63,7 @@ class AppCallMissWatchTest {
     /** A hand-off at 1 000 that was not proven within its wait, then the call's IDLE at [endMs]. */
     private fun handOffNotProvenThenIdle(endMs: Long = 60_000L, arm: VoipArmState.Snapshot = idleArm) {
         val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.sample(token)   // one wait turn's read
         AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the app-call detector did not start"))
         AppCallMissWatch.onPhoneIdle(context, endMs, arm)
     }
@@ -188,5 +194,51 @@ class AppCallMissWatchTest {
         AppCallMissWatch.onHandOffEnded(first, AppCallHandOff.Outcome.Proven(10, "armed"))
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
         assertEquals("the newer, unproven hand-off is still decided", 1, told)
+    }
+
+    // Review R2-M1: an unanswered ring-out is not a missed call (issue #29's CallEvidence, sampled during the call).
+
+    /** A hand-off whose wait turns read [during], then the repeating read after the wait reads [after]; the call ends at 60 s. */
+    private fun ringFor(during: List<Int>?, after: List<Int>?) {
+        AppCallMissWatch.readEvidence = { during }
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        repeat(30) { AppCallMissWatch.sample(token) }
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("the keep-alive start was refused"))
+        AppCallMissWatch.readEvidence = { after }
+        repeat(5) { repeating.forEach(Runnable::run) }
+        AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
+    }
+
+    @Test
+    fun `R2-M1 - an unanswered ring-out over 3 s gets no notice, and the line says why`() {
+        ringFor(during = emptyList(), after = emptyList())
+        assertEquals(0, told)
+        assertTrue(log().contains("#469 no notice: unanswered (no call capture seen)"))
+    }
+
+    @Test
+    fun `R2-M1 - a call answered after the wait (capture seen once) gets the notice`() {
+        ringFor(during = emptyList(), after = voiceCall)
+        assertEquals(1, told)
+        assertTrue(log().contains("the user is told (call capture seen)"))
+    }
+
+    @Test
+    fun `R2-M1 - an evidence list that cannot be read gets the notice, and the line says so`() {
+        ringFor(during = null, after = null)
+        assertEquals(1, told)
+        assertTrue(log().contains("the user is told (evidence unreadable)"))
+    }
+
+    @Test
+    fun `R2-M1 - the read repeats after the wait, once a second, and stops when the call ends`() {
+        var every = 0L
+        AppCallMissWatch.sampleEvery = { ms, task -> every = ms; repeating += task; { cancelled++ } }
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        assertEquals(AppCallMissWatch.EVIDENCE_EVERY_MS, every)
+        assertEquals(1, repeating.size)
+        AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
+        assertEquals("stopped at the call's end", 1, cancelled)
     }
 }

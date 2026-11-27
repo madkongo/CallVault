@@ -78,6 +78,7 @@ class CarrierAnswerWiringTest {
     fun tearDown() {
         recordingField.set(null, false)
         VoipArmState.resetForTest()
+        com.baba.callvault.services.recording.AppCallMissWatch.resetForTest()   // the manager registered its evidence reader
         CarrierAnswerAbort.coordinatorEnd = { VoipRecordingCoordinator.endInBackground(it, android.os.SystemClock.elapsedRealtime()) }
     }
 
