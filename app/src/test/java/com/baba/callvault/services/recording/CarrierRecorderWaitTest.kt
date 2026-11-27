@@ -141,14 +141,28 @@ class CarrierRecorderWaitTest {
     }
 
     @Test
-    fun `the gate re-reads RINGING right before the start and holds it`() {
+    fun `RINGING at the gate holds the late start only until it ends - the start follows within one turn, not at the next retry`() {
         up = { true }
+        connected = true
         var reads = 0
-        line = { t -> reads++; if (reads == 3) Line.RINGING else if (t >= 300_000L) Line.IDLE else Line.OFFHOOK }
-        val o = wait().awaitRecorder()
-        // The first attempt's pre-start read saw RINGING: held. The next attempt (+20 s) starts.
-        assertTrue(o is Outcome.Recovered)
-        assertEquals(2, (o as Outcome.Recovered).attempts)
+        line = { t -> reads++; if (reads > 1 && t < 103_000L) Line.RINGING else Line.OFFHOOK }
+        val o = wait().awaitRecorder() as Outcome.Recovered
+        assertEquals("no second attempt was needed", 1, o.attempts)
+        assertTrue("started on the turn the ringing ended, waited ${o.waitedMs}", o.waitedMs in 3_000L..3_000L + CarrierRecorderWait.TURN_MS)
+    }
+
+    @Test
+    fun `a recorder that goes away while the gate is shut sends the wait back to the retry schedule`() {
+        // Attempt 1 at the start: up, but RINGING at the gate. The recorder then disconnects; nothing starts until attempt 2 (+20 s).
+        var reads = 0
+        line = { reads++; if (reads == 3) Line.RINGING else Line.OFFHOOK }
+        val result = CarrierRecorderWait(
+            budget = budget, line = { line(now) }, newCallAnnounced = { false },
+            bringUp = { attemptsAt += now; true }, connected = { now < 100_100L }, nudged = { false }, gate = { null },
+            clock = { now }, sleep = { now += it }, log = {},
+        ).awaitRecorder() as Outcome.Recovered
+        assertEquals(listOf(100_000L, 120_000L), attemptsAt)
+        assertEquals(2, result.attempts)
     }
 
     @Test

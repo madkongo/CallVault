@@ -60,7 +60,7 @@ class CarrierRecorderWait(
 
     fun awaitRecorder(): Outcome {
         budget.endReason()?.let { return Outcome.NotEntered("the start already ended ($it)") }
-        val first = runCatching { line() }.getOrDefault(Line.UNREAD)
+        val first = guarded(Line.UNREAD) { line() }
         if (first != Line.OFFHOOK) return Outcome.NotEntered("the call state reads ${first.name.lowercase()}, not off-hook")
         onWaiting(true)
         try {
@@ -77,12 +77,15 @@ class CarrierRecorderWait(
         var idleSince = -1L
         var unreadSince = -1L
         var wasConnected = connected()
+        // General M2: an attempt found the recorder up but the gate shut (a waiting call ringing, Telecom not yet managed). From then
+        // on the gate is re-read every turn while the recorder stays connected, so the late start goes ahead on the turn it opens.
+        var gateWatch = false
         log("carrier wait: entered (every path failed; the call is off-hook)")
         while (true) {
             val now = clock()
             budget.endReason()?.let { return Outcome.Ended(it, now - start, attempts) }
             if (newCallAnnounced()) return Outcome.Ended("a new call was announced", now - start, attempts)
-            when (runCatching { line() }.getOrDefault(Line.UNREAD)) {
+            when (guarded(Line.UNREAD) { line() }) {
                 Line.IDLE -> {
                     unreadSince = -1L
                     if (idleSince < 0) idleSince = now
@@ -99,17 +102,29 @@ class CarrierRecorderWait(
                     unreadSince = -1L
                 }
             }
-            val isConnected = connected()
+            val isConnected = guarded(false) { connected() }
             val connectedNow = isConnected && !wasConnected
             wasConnected = isConnected
-            if (now >= nextAttemptAt || connectedNow || runCatching { nudged() }.getOrDefault(false)) {
+            if (gateWatch) {
+                if (!isConnected) {
+                    gateWatch = false
+                    log("carrier wait: the recorder went away while the late start was held; back to the retry schedule")
+                } else if (lateStartBlock() == null) {
+                    log("carrier wait: the late-start gate opened")
+                    return Outcome.Recovered(now - start, attempts, now - budget.startedAtMs)
+                }
+            }
+            if (now >= nextAttemptAt || connectedNow || guarded(false) { nudged() }) {
                 attempts++
-                val up = runCatching { bringUp(budget.renewed(now)) }.getOrDefault(false)
+                val up = guarded(false) { bringUp(budget.renewed(now)) }
                 val after = clock()
                 nextAttemptAt = after + retryDelayMs(attempts)
                 log("carrier wait: attempt $attempts: recorder ${if (up) "up" else "not up"}")
-                if (up) lateStartBlock()?.let { log("carrier wait: recorder up but no late start yet: $it") }
-                    ?: return Outcome.Recovered(after - start, attempts, after - budget.startedAtMs)
+                if (up) {
+                    val block = lateStartBlock() ?: return Outcome.Recovered(after - start, attempts, after - budget.startedAtMs)
+                    log("carrier wait: recorder up but no late start yet: $block; the gate is re-read every turn")
+                    gateWatch = true
+                }
             }
             sleep(TURN_MS)
         }
@@ -119,9 +134,22 @@ class CarrierRecorderWait(
     private fun lateStartBlock(): String? {
         budget.endReason()?.let { return it }
         if (newCallAnnounced()) return "a new call was announced"
-        val now = runCatching { line() }.getOrDefault(Line.UNREAD)
+        val now = guarded(Line.UNREAD) { line() }
         if (now != Line.OFFHOOK) return "the call state reads ${now.name.lowercase()}"
-        return runCatching { gate() }.getOrElse { "the late-start gate could not be read" }
+        return guarded<String?>("the late-start gate could not be read") { gate() }
+    }
+
+    /**
+     * Kotlin L1: a source that throws reads as [fallback]; an interrupt is never swallowed: its flag is set again, so the next
+     * [sleep] ends the wait the way an interrupt always did.
+     */
+    private inline fun <T> guarded(fallback: T, read: () -> T): T = try {
+        read()
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        fallback
+    } catch (e: Exception) {
+        fallback
     }
 
     companion object {
