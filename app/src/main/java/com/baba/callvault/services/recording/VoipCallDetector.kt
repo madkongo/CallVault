@@ -863,6 +863,13 @@ class VoipCallDetector(private val context: Context) {
             audioManager.registerAudioRecordingCallback(recordingTrigger, handler)
             registered = true
             VoipArmState.onRegistered()
+            // Sweep H3: the call-session manager ends an app call for an answered phone call in process, not by a service start
+            // that may reach a detector that has not synced. Posted: the detector's state belongs to the main thread.
+            VoipArmState.abortForCarrierCall = {
+                // On the main thread (the phone-state broadcast) it runs now, so it is done before the phone-call service's start,
+                // which reaches the same looper later. From any other thread it is posted.
+                if (Looper.myLooper() == Looper.getMainLooper()) abortForCarrierCall() else handler.post { abortForCarrierCall() }
+            }
             AppLogger.i(TAG, "VoIP call detection active")
             // G03-B r2 (M1): the ignore check at a call's start may not load the number data on main; warm it on IO now.
             com.baba.callvault.utils.NumberDataWarmup.request(context)
@@ -896,6 +903,7 @@ class VoipCallDetector(private val context: Context) {
         }
         modeSubscription = null
         registered = false
+        VoipArmState.abortForCarrierCall = null
         VoipArmState.onUnregistered()
         AppLogger.i(TAG, "VoIP call detection stopped")
     }

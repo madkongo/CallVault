@@ -17,6 +17,8 @@ import com.baba.callvault.data.RecordingState
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -63,6 +65,7 @@ class VoipArmStateWiringTest {
         val s = VoipArmState.snapshot()
         assertFalse(s.registered)
         assertEquals(VoipArmState.Phase.IDLE, s.phase)
+        assertNull(VoipArmState.abortForCarrierCall)
     }
 
     @Test
@@ -72,6 +75,7 @@ class VoipArmStateWiringTest {
         val s = VoipArmState.snapshot()
         assertTrue(s.registered)
         assertEquals(VoipArmState.Phase.ARMED, s.phase)
+        assertNotNull("the in-process abort is offered while registered (H3)", VoipArmState.abortForCarrierCall)
     }
 
     @Test
@@ -92,6 +96,15 @@ class VoipArmStateWiringTest {
     }
 
     @Test
+    fun `the in-process carrier abort ends the held call and clears the proof (H3)`() {
+        audio.mode = AudioManager.MODE_IN_COMMUNICATION
+        startDetector()
+        VoipArmState.abortForCarrierCall!!.invoke()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertEquals(VoipArmState.Phase.IDLE, VoipArmState.snapshot().phase)
+    }
+
+    @Test
     fun `stopping the detector withdraws the proof and the abort`() {
         audio.mode = AudioManager.MODE_IN_COMMUNICATION
         startDetector()
@@ -100,5 +113,6 @@ class VoipArmStateWiringTest {
         val s = VoipArmState.snapshot()
         assertFalse(s.registered)
         assertEquals(VoipArmState.Phase.IDLE, s.phase)
+        assertNull(VoipArmState.abortForCarrierCall)
     }
 }

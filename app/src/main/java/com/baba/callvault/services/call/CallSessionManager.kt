@@ -25,7 +25,6 @@ import com.baba.callvault.data.health.SetupPrerequisites
 import com.baba.callvault.data.health.recordMissedForMissingPrerequisite
 import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.recordings.RecordingMetadata
-import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.services.recording.OrphanRecorderSession
 import com.baba.callvault.services.recording.OrphanSessionPolicy
 import com.baba.callvault.services.recording.RecordingForegroundService
@@ -330,13 +329,8 @@ class CallSessionManager private constructor(context: Context) {
             // From here the phone call is the live call (C1): its beginning is noted now, so the app call's recording,
             // older than it, is never taken for the phone call's own if it is still running when the phone call starts.
             OrphanRecorderSession.noteCallBegan(appContext)
-            runCatching {
-                appContext.startService(
-                    Intent(appContext, DaemonKeepAliveService::class.java).apply {
-                        action = DaemonKeepAliveService.ACTION_CARRIER_CALL_STARTED
-                    }
-                )
-            }.onFailure { AppLogger.w(TAG, "Could not signal the app-call stop: ${it.message}") }
+            // Sweep H3: in process and confirmed by a line, never a fire-and-forget service start (see CarrierAnswerAbort).
+            com.baba.callvault.services.recording.CarrierAnswerAbort.signal(appContext)
         }
 
         // When this call began, for telling its own recording from an earlier call's after a process kill (C2). Only

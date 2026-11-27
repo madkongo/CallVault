@@ -44,6 +44,13 @@ object VoipArmState {
     @Volatile
     private var current: Snapshot = IDLE
 
+    /**
+     * The detector's own abort for "a carrier call was answered" (sweep H3), set while it is registered. Called in process by the
+     * call-session manager instead of a fire-and-forget service start; it posts to the detector's main thread.
+     */
+    @Volatile
+    internal var abortForCarrierCall: (() -> Unit)? = null
+
     fun snapshot(): Snapshot = current
 
     internal fun onRegistered() {
@@ -70,5 +77,6 @@ object VoipArmState {
     /** Test hook: back to a cold process. */
     internal fun resetForTest() {
         current = IDLE
+        abortForCarrierCall = null
     }
 }
