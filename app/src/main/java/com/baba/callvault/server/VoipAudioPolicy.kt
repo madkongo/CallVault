@@ -121,7 +121,7 @@ internal object VoipAudioPolicy {
             val register = Class.forName("android.media.AudioManager")
                 .getDeclaredMethod("registerAudioPolicyStatic", policyCls).apply { isAccessible = true }
             // M8: the snapshot is read BEFORE the registration, so a track created while it registers is never in it.
-            val registered = armState.arm(readPlayers = { VcPlayerIds.read(activeOnly = false) }, register = {
+            val registered = armState.arm(readPlayers = { VcPlayerIds.read(activeOnly = VcPlayerIds.ARM_SNAPSHOT_ACTIVE_ONLY) }, register = {
                 val rc = register.invoke(null, builtPolicy) as Int
                 if (rc != 0) AppLogger.w(TAG, "registerAudioPolicy rejected (rc=$rc) — CAPTURE_VOICE_COMMUNICATION_OUTPUT missing?")
                 rc == 0

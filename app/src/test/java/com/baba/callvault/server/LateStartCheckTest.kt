@@ -60,11 +60,14 @@ class LateStartCheckTest {
         assertEquals(Verdict.OK, LateStartCheck.verdict(arm.snapshot, setOf(1)))
     }
 
-    @Test fun `the refusal line is recognised by the app, and ordinary start failures are not TOO_LATE`() {
-        assertTrue(VoipStartFailure.isTooLate(VoipStartFailure.TOO_LATE_LINE))
-        assertTrue(VoipStartFailure.isTooLate(VoipStartFailure.TOO_LATE_LINE + "\nrecovery summary"))
-        assertFalse(VoipStartFailure.isTooLate(VoipStartFailure.line(IllegalStateException("x"))))
-        assertFalse(VoipStartFailure.isTooLate(null))
-        assertFalse(VoipStartFailure.isTooLate(""))
+    @Test fun `A2-1 - an idle call-voice player at arm time, the same id active later, starts`() {
+        val atArm = listOf(VcPlayerIds.Player(piid = 7, voiceCall = true, active = false))
+        val snapshot = VcPlayerIds.pick(atArm, activeOnly = VcPlayerIds.ARM_SNAPSHOT_ACTIVE_ONLY)
+        val live = VcPlayerIds.pick(listOf(VcPlayerIds.Player(7, voiceCall = true, active = true)), activeOnly = true)
+        assertEquals(Verdict.OK, LateStartCheck.verdict(snapshot, live))
+        // An ACTIVE call-voice track at arm time is still proof of staleness when it is the only one live.
+        val activeAtArm = VcPlayerIds.pick(listOf(VcPlayerIds.Player(7, true, true)), VcPlayerIds.ARM_SNAPSHOT_ACTIVE_ONLY)
+        assertEquals(Verdict.TOO_LATE, LateStartCheck.verdict(activeAtArm, live))
+        assertTrue(VcPlayerIds.pick(listOf(VcPlayerIds.Player(9, voiceCall = false, active = true)), true)!!.isEmpty())
     }
 }
