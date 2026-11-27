@@ -249,6 +249,10 @@ object DeviceFolderRescan {
             .onFailure { AppLogger.w(TAG, "Could not re-key a renamed part in its merge manifest: ${it.message}") }
         runCatching { TranscriptionScheduler.renameParked(context, from, to) }
             .onFailure { AppLogger.w(TAG, "Could not re-key a parked transcription run: ${it.message}") }
+        // Work queued under the old name follows the recording (G10 §3.2, N2-104): its run, claim and both Stops resolve it.
+        if (!runCatchingSuspend { com.baba.callvault.transcription.RenameForwarding.commit(context, from, to) }.getOrDefault(false)) {
+            journal(context, "The forwarding of a renamed recording could not be saved; its queued transcription may not follow it")
+        }
         // The Drive copy could not be renamed with the call: the row tracks it under the old name, and one upload of the new name is queued
         // (the router follows the chosen target and schedule), which settles it (N2-003, BabApps #431).
         if (RecordingCatalog.all(context).firstOrNull { it.displayName == to }?.driveNameStale == true) {
