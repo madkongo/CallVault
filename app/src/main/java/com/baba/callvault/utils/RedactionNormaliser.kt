@@ -37,8 +37,10 @@ internal object RedactionNormaliser {
      * (fullwidth forms, circled and superscript digits), then: format characters (bidi marks and isolates, zero-width
      * space, joiner and non-joiner, word joiner, soft hyphen, BOM, U+061C) and variation selectors removed, every space
      * separator a space, every dash and U+2212 a `-`, and every decimal digit, supplementary planes included, its ASCII
-     * digit. A known text change: Hebrew maqaf U+05BE becomes `-`. An ASCII line is already in this form and is returned
-     * as it is, with no allocation.
+     * digit. Round 2: a line or paragraph separator (U+2028, U+2029) and NEL (U+0085) become a space, and a combining
+     * mark (Mn, Me) right after a digit is removed, so `0́5́4́…` is read as one number (a mark on a letter is text and
+     * stays). A known text change: Hebrew maqaf U+05BE becomes `-`. An ASCII line is already in this form and is
+     * returned as it is, with no allocation.
      */
     fun normalise(text: String): String {
         if (isAscii(text)) return text
@@ -56,7 +58,12 @@ internal object RedactionNormaliser {
     private fun appendNormalised(out: StringBuilder, cp: Int) {
         when (Character.getType(cp)) {
             Character.FORMAT.toInt(), Character.PRIVATE_USE.toInt() -> return
-            Character.SPACE_SEPARATOR.toInt() -> { out.append(' '); return }
+            Character.SPACE_SEPARATOR.toInt(), Character.LINE_SEPARATOR.toInt(), Character.PARAGRAPH_SEPARATOR.toInt() -> {
+                out.append(' ')
+                return
+            }
+            Character.NON_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt() ->
+                if (out.isNotEmpty() && out[out.length - 1] in '0'..'9') return
             Character.DASH_PUNCTUATION.toInt() -> { out.append('-'); return }
             Character.DECIMAL_DIGIT_NUMBER.toInt() -> {
                 val digit = Character.digit(cp, DECIMAL)
@@ -66,12 +73,14 @@ internal object RedactionNormaliser {
         when {
             isVariationSelector(cp) -> Unit
             cp == MINUS_SIGN -> out.append('-')
+            cp == NEXT_LINE -> out.append(' ')
             else -> out.appendCodePoint(cp)
         }
     }
 
     private const val DECIMAL = 10
     private const val MINUS_SIGN = 0x2212
+    private const val NEXT_LINE = 0x85
 
     private fun isVariationSelector(cp: Int) = cp in 0xFE00..0xFE0F || cp in 0xE0100..0xE01EF
 
@@ -100,11 +109,19 @@ internal object RedactionNormaliser {
      * Over [limit] characters: cut so that the text plus [suffix] fits in [limit], back up to the last space, drop the
      * partial token, and append [suffix]. A number straddling the cut therefore goes whole (never a 4-6 digit stub), and
      * the cut, right after a space, can never split a surrogate pair.
+     *
+     * With no space in the part that fits (a CJK or Thai line, a blob; Kotlin review L3), the first part is kept, cut at a
+     * code-point boundary, and any digits and number separators at its end are dropped, so no stub of a number is left.
      */
     fun capAtToken(text: String, limit: Int, suffix: String): String {
         if (text.length <= limit) return text
         val room = limit - suffix.length
         val keep = text.lastIndexOf(' ', room - 1) + 1
-        return text.substring(0, keep) + suffix
+        if (keep > 0) return text.substring(0, keep) + suffix
+        var end = if (Character.isLowSurrogate(text[room])) room - 1 else room
+        while (end > 0 && (text[end - 1] in '0'..'9' || text[end - 1] in NUMBER_JOINERS)) end--
+        return text.substring(0, end) + suffix
     }
+
+    private const val NUMBER_JOINERS = "-./_()+"
 }

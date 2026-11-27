@@ -133,4 +133,47 @@ class RedactionNormaliseTest {
             "ﷺ".repeat(3000),
         ).forEach { assertIdempotent(it) }
     }
+
+    // ---- round 2 (G12-B0 r2) ----
+
+    @Test
+    fun combiningMarksBetweenDigitsAreRemoved() {
+        // Kotlin review L2: an acute (Mn) or an enclosing circle (Me) on each digit split the run for the phone rule.
+        assertRedactsNumber(number, "call from 0\u03015\u03014\u03014\u03015\u03015\u03017\u03012\u03017\u03018\u0301 ended")
+        assertRedactsNumber(number, "call from 0\u20DD5\u20DD4\u20DD-4\u20DD5\u20DD5\u20DD-7\u20DD2\u20DD7\u20DD8\u20DD ended")
+        // A mark on a letter (Hebrew vowels, an accent) is text and stays.
+        assertEquals("caf\u00E9 \u05E9\u05C1", always("cafe\u0301 \u05E9\u05C1").let { java.text.Normalizer.normalize(it, java.text.Normalizer.Form.NFC) })
+    }
+
+    @Test
+    fun lineAndParagraphSeparatorsAndNelAreSpaces() {
+        listOf("\u2028", "\u2029", "\u0085").forEach { sep ->
+            assertRedactsNumber(number, "call from 054${sep}455${sep}7278 ended")
+            assertRedactsNumber("8997201234567890123", "iccid 8997${sep}2012${sep}3456${sep}7890123")
+        }
+    }
+
+    @Test
+    fun aTabJoinsALongIdLikeASpace() {
+        assertRedactsNumber("8997201234567890123", "iccid 8997\t2012\t3456\t7890123")
+        assertRedactsNumber("12345", "ext\t12345")
+    }
+
+    @Test
+    fun aLongLineWithNoSpaceKeepsItsFirstPartWithoutADigitStub() {
+        val line = "x".repeat(2030) + "0544557278" + "y".repeat(100)
+        val out = always(line)
+        assertTrue(out, out.endsWith(Redaction.CUT_SUFFIX))
+        assertTrue(out, out.startsWith("x".repeat(2000)))
+        assertFalse(out, out.contains("054"))
+        assertEquals(out, always(out))
+        val cjk = "\u4E2D".repeat(3000)
+        val cut = always(cjk)
+        assertTrue(cut.length in 2000..Redaction.LINE_CAP_CHARS)
+        assertTrue(cut.startsWith("\u4E2D\u4E2D"))
+        val emoji = "\uD83D\uDE00".repeat(1500)
+        always(emoji).dropLast(Redaction.CUT_SUFFIX.length).forEachIndexed { i, c ->
+            if (Character.isHighSurrogate(c)) assertTrue(Character.isLowSurrogate(emoji[i + 1]))
+        }
+    }
 }

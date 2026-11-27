@@ -29,10 +29,14 @@ internal object RedactionAsserts {
      */
     fun assertNoNumber(number: String, out: String) {
         // NFKC first, so a circled or fullwidth digit (category No, or a compatibility form) counts as its digit too.
+        // Combining marks (Mn, Me) are dropped too, so digits split by marks still read as one run.
         val folded = java.text.Normalizer.normalize(out, java.text.Normalizer.Form.NFKC)
         val digits = folded.codePoints().toArray().joinToString("") { cp ->
-            if (Character.getType(cp) == Character.DECIMAL_DIGIT_NUMBER.toInt()) Character.digit(cp, 10).toString()
-            else String(Character.toChars(cp))
+            when (Character.getType(cp)) {
+                Character.DECIMAL_DIGIT_NUMBER.toInt() -> Character.digit(cp, 10).toString()
+                Character.NON_SPACING_MARK.toInt(), Character.ENCLOSING_MARK.toInt() -> ""
+                else -> String(Character.toChars(cp))
+            }
         }
         val runs = Regex("[0-9]{4,}").findAll(digits).map { it.value }.toList()
         val leaked = runs.filter { run -> (0..run.length - 4).any { number.contains(run.substring(it, it + 4)) } }
