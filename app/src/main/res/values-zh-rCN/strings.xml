@@ -1125,4 +1125,6 @@
     <string name="home_skipped_app_call_keep_off">保持关闭</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">在这部手机上，CallVault 无法判断通话属于哪个应用，因此即使是你已关闭的应用，其通话也会被录音。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">这通电话在录音准备好之前就开始了，因此无法录音。下一通电话会录音。</string>
 </resources>

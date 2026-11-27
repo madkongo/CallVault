@@ -1130,4 +1130,6 @@
     <string name="home_skipped_app_call_keep_off">Aus lassen</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Auf diesem Telefon kann CallVault nicht erkennen, zu welcher App ein Anruf gehört. App-Anrufe werden daher auch für Apps aufgenommen, die du ausgeschaltet hast.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Dieser Anruf hat begonnen, bevor die Aufnahme bereit war, daher kann er nicht aufgenommen werden. Der nächste Anruf wird aufgenommen.</string>
 </resources>

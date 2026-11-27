@@ -1149,4 +1149,6 @@
     <string name="home_skipped_app_call_keep_off">বন্ধই রাখুন</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">এই ফোনে CallVault বুঝতে পারে না কোন অ্যাপের কল, তাই যেসব অ্যাপ আপনি বন্ধ করেছেন সেগুলোর কলও রেকর্ড হয়।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">রেকর্ডিং প্রস্তুত হওয়ার আগেই এই কলটি শুরু হয়েছে, তাই এটি রেকর্ড করা যাবে না। পরের কলটি রেকর্ড হবে।</string>
 </resources>

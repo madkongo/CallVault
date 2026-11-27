@@ -1298,4 +1298,6 @@
     <string name="home_skipped_app_call_turn_on">Turn on</string>
     <string name="home_skipped_app_call_keep_off">Keep off</string>
     <string name="home_app_identity_unreadable">On this phone CallVault can\'t tell which app a call belongs to, so app calls are recorded even for apps you switched off.</string>
+    <!-- G03 section 5.1 (in G03-A r2): a start refused because the call's audio predates the capture policy. -->
+    <string name="voip_missed_too_late">This call started before recording was ready, so it can\'t be recorded. The next call will be.</string>
 </resources>

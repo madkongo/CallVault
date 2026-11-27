@@ -1137,4 +1137,6 @@
     <string name="home_skipped_app_call_keep_off">Manter desativado</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Neste telefone o CallVault não consegue saber a qual app uma chamada pertence, então as chamadas de apps são gravadas mesmo nos apps que você desativou.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Esta chamada começou antes de a gravação estar pronta, por isso não pode ser gravada. A próxima chamada será gravada.</string>
 </resources>

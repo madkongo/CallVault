@@ -55,8 +55,9 @@ class VoipStartEffectsTest {
         override fun isLive(episode: Int) = live
         override fun onMain(work: Runnable) = work.run()
         override fun afterAct() = Unit
-        override fun read(): CallAppIdentity.Verdict = reads.removeFirst()
-        override fun start(request: StartRequest) { started += request }
+        override fun read(gate: DeepReadGate?): CallAppIdentity.Verdict = reads.removeFirst()
+        override fun start(request: StartRequest): VoipRecordingCoordinator.StartResult { started += request; return VoipRecordingCoordinator.StartResult.STARTED }
+        override fun onTooLate(episode: Int) = Unit
         override fun callerFor(pkg: String): String? = null
     }
 

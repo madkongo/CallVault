@@ -39,6 +39,8 @@ object VoipOutcome {
         FILE_NOT_CREATED(Kind.NOT_STARTED, "the output file could not be created"),
         RECORDER_REFUSED(Kind.NOT_STARTED, "the recorder refused the app-call capture"),
         ENDED_DURING_START_CHECK(Kind.NOT_STARTED, "the call ended while its start waited for the leftover-session check"),
+        STARTED_TOO_LATE(Kind.NOT_STARTED, "the call's audio began before the capture policy was armed, so only one side could be captured; refused, nothing recorded (G03 §5.1)"),
+        START_FAILED(Kind.NOT_STARTED, "a start step threw (see the step line before this one); not recorded"),
         ENDED_BEFORE_START(Kind.NOT_STARTED, "the call ended while its start was being decided (identity read off the main thread)"),
 
         // Started, then deliberately not kept.
@@ -75,6 +77,6 @@ object VoipOutcome {
      */
     private val NAMES_APP = setOf(
         Reason.APP_SWITCHED_OFF, Reason.APP_SWITCHED_OFF_LATE, Reason.CALLER_IGNORED, Reason.IGNORED_AT_START,
-        Reason.SAVED, Reason.SAVED_UNCHECKED,
+        Reason.SAVED, Reason.SAVED_UNCHECKED, Reason.STARTED_TOO_LATE,
     )
 }

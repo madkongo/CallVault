@@ -1150,4 +1150,6 @@
     <string name="home_skipped_app_call_keep_off">Залишити вимкненим</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">На цьому телефоні CallVault не може визначити, до якого застосунку належить дзвінок, тому дзвінки в застосунках записуються навіть для застосунків, які ви вимкнули.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Цей дзвінок почався до того, як запис був готовий, тому його не можна записати. Наступний дзвінок буде записано.</string>
 </resources>

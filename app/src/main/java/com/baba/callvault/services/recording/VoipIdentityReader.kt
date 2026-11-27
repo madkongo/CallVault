@@ -36,13 +36,28 @@ internal object VoipIdentityReader {
     /** The app's cap on the whole read; the recorder keeps its own work under 750 ms of it. */
     const val READ_CAP_MS = 1_000L
 
+    /** The start's reads (R1, R2, skip-watch, Record tap) and the identity job's: two slots, so a job read never makes R1 Busy (A1-4). */
+    const val START_SLOT = "voip-candidates"
+    const val JOB_SLOT = "voip-candidates-job"
+
     /** Test hook: the main-thread check (Robolectric runs tests on the main looper). */
     @Volatile internal var isMainThreadForTest: (() -> Boolean)? = null
 
     /** Once per app process: Telecom's dump format was not recognised (L3). */
     private val telFormatLogged = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    fun read(context: Context, service: IRecorderService?, readTelecom: Boolean = false): CallAppIdentity.Verdict {
+    /**
+     * [slot]: [START_SLOT] or [JOB_SLOT]; a busy slot is UNKNOWN (record). [gate]: this call's dump budget (A1-2); a read it
+     * does not allow deep asks the recorder for the reflection pass only (no excluded uids, so nothing is forked) and reuses
+     * the call's last deep mode and Telecom result, or NOT_READ (never a skip).
+     */
+    fun read(
+        context: Context,
+        service: IRecorderService?,
+        readTelecom: Boolean = false,
+        slot: String = START_SLOT,
+        gate: DeepReadGate? = null,
+    ): CallAppIdentity.Verdict {
         val excluded = AppPreferences(context).getVoipExcludedPackages()
         val pm = context.packageManager
         val onMain = isMainThreadForTest?.invoke() ?: (Looper.myLooper() == Looper.getMainLooper())
@@ -51,14 +66,20 @@ internal object VoipIdentityReader {
             return decide(null, pm, excluded)
         }
         if (service == null) return decide(null, pm, excluded)
-        val excludedUids = excluded.mapNotNull { pkg -> runCatching { pm.getPackageUid(pkg, 0) }.getOrNull() }.toIntArray()
-        val answer = when (val r = BoundedCall.run("voip-candidates", READ_CAP_MS, log = { AppLogger.w(TAG, it) }) {
+        val deep = gate?.mayReadDeep() ?: true
+        val excludedUids = if (!deep) IntArray(0) else excluded.mapNotNull { pkg -> runCatching { pm.getPackageUid(pkg, 0) }.getOrNull() }.toIntArray()
+        val answer = when (val r = BoundedCall.run(slot, READ_CAP_MS, log = { AppLogger.w(TAG, it) }) {
             service.voipCallCandidates(excludedUids, readTelecom)
         }) {
             is BoundedResult.Done -> r.value
             else -> null
         }
-        val parsed = CallCandidatesAnswer.parse(answer)
+        val raw = CallCandidatesAnswer.parse(answer)
+        val parsed = when {
+            gate == null -> raw
+            deep -> raw.also { gate.remember(it) }
+            else -> gate.merge(raw)
+        }
         if (parsed.telFormatMismatch && telFormatLogged.compareAndSet(false, true)) {
             CallEndLog.record(context, "tel: dump format not recognised; Telecom is read as unread (it can only remove a skip)")
         }

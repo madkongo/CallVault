@@ -134,6 +134,12 @@ class VoipCallDetector(private val context: Context) {
     /** The live episode's start run (main thread only). */
     private var startRun: VoipStartRun? = null
 
+    /** The live episode was "Ask me" (its extra start after TOO_LATE is then the Record tap's). */
+    private var liveEpisodeAsk = false
+
+    /** §5.1: one more start per episode after a TOO_LATE refusal, on a new call-voice player (main thread only). */
+    private val extraStart = ExtraStartGate()
+
 
     /** Set while a recording is running, so the host can reflect it in its notification. */
     @Volatile
@@ -201,6 +207,7 @@ class VoipCallDetector(private val context: Context) {
     private val playbackTrigger = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
             startRun?.onAudioChange()
+            maybeExtraStart()
             evaluate(audioManager?.mode ?: AudioManager.MODE_NORMAL)
             probe("playback")
             watchNormalMode()
@@ -339,9 +346,24 @@ class VoipCallDetector(private val context: Context) {
     }
 
     /** The edges the start run needs, bound to this detector. */
-    private fun host(): VoipStartHost = VoipStartHost(context, { liveEpisode }, handler) {
-        isRecording = VoipRecordingCoordinator.isRecording
-        onRecordingStateChanged?.invoke()
+    private fun host(): VoipStartHost = VoipStartHost(
+        context, { liveEpisode }, handler,
+        refresh = {
+            isRecording = VoipRecordingCoordinator.isRecording
+            onRecordingStateChanged?.invoke()
+        },
+        tooLate = { ep -> if (ep == liveEpisode) extraStart.onTooLate(ep, vcPlayersNow()) },
+    )
+
+    private fun vcPlayersNow(): Int = audioManager?.let { am -> runCatching { VoipEndProbe.capture(am) }.getOrNull()?.voiceCallPlayers } ?: 0
+
+    /** §5.1: a new call-voice player after a TOO_LATE refusal gets ONE more start (ExtraStartGate caps it per episode). */
+    private fun maybeExtraStart() {
+        if (!callActive || liveEpisode == 0 || VoipRecordingCoordinator.isRecording) return
+        if (!extraStart.onPlayback(liveEpisode, vcPlayersNow())) return
+        CallEndLog.record(context, "app call #$liveEpisode: a new call-voice player after the too-late refusal; one more start (§5.1)")
+        if (liveEpisodeAsk) recordTap(normalModeCall)
+        else beginEpisode(ask = false, viaNormalMode = normalModeCall, trigger = VoipStartEffects.TRIGGER_NEW_PLAYER)
     }
 
     /**
@@ -352,12 +374,13 @@ class VoipCallDetector(private val context: Context) {
         startRun?.end()
         val ep = if (trigger == VoipStartEffects.TRIGGER_START) ++episodeCounter else liveEpisode
         liveEpisode = ep
+        if (trigger == VoipStartEffects.TRIGGER_START) liveEpisodeAsk = ask
         val fx = VoipStartEffects(
             context,
             VoipStartEffects.CallInfo(ask, viaNormalMode, callDetectedAt, VoipRecordingCoordinator.callEndCount, trigger),
             identityCache, host(),
         )
-        val run = VoipStartRun(ep, startWorker, fx) { android.os.SystemClock.elapsedRealtime() }
+        val run = VoipStartRun(ep, startWorker.fenced(), fx) { android.os.SystemClock.elapsedRealtime() }
         startRun = run
         if (!run.begin()) CallEndLog.record(context, "app call #$ep: the start worker is not running; not started")
     }
@@ -366,6 +389,7 @@ class VoipCallDetector(private val context: Context) {
     private fun endEpisode() {
         startRun?.end()
         startRun = null
+        extraStart.clear()
         val ep = liveEpisode
         liveEpisode = 0
         if (ep != 0) {

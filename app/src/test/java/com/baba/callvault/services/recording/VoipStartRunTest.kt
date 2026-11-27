@@ -59,6 +59,7 @@ class VoipStartRunTest {
         }
         override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) { events += "reverse ${read.identity.label?.pkg}" }
         override fun endedUndecided(run: VoipStartRun) { events += "ended undecided" }
+        override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) { events += "failed $step $errorClass final=$final" }
     }
 
     @Test fun `the #450 shape records at once, attributed to Devyce, although Teams is switched off`() {
@@ -148,22 +149,53 @@ class VoipStartRunTest {
             override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) { events += "skip" }
             override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) { events += "reverse" }
             override fun endedUndecided(run: VoipStartRun) { events += "ended" }
+            override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) { events += "failed $step" }
         }
         VoipStartRun(1, q, fx) { clock }.begin()
         q.drain()
         assertEquals(listOf("proceed UNKNOWN"), fx.events)
     }
 
-    @Test fun `an action that throws is contained`() {
-        val q = Queue()
-        val fx = object : VoipStartRun.Effects {
-            override fun read(run: VoipStartRun, purpose: StartSkipFlow.Purpose) = verdict(devyceUnderTeamsMode)
-            override fun proceed(run: VoipStartRun, read: CallAppIdentity.Verdict, confirmTookMs: Long?, trigger: String?) = throw IllegalStateException("boom")
-            override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) = Unit
-            override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) = Unit
-            override fun endedUndecided(run: VoipStartRun) = Unit
+    private class Throwing(val proceedThrows: Int, val skipThrows: Boolean = false, val answers: List<CallAppIdentity.Verdict>) : VoipStartRun.Effects {
+        val events = mutableListOf<String>()
+        private var proceeds = 0
+        private val queue = ArrayDeque(answers)
+        override fun read(run: VoipStartRun, purpose: StartSkipFlow.Purpose) = queue.removeFirst()
+        override fun proceed(run: VoipStartRun, read: CallAppIdentity.Verdict, confirmTookMs: Long?, trigger: String?) {
+            if (++proceeds <= proceedThrows) throw IllegalStateException("boom secret-name")
+            events += "proceed"
         }
+        override fun skip(run: VoipStartRun, pkg: String, read: CallAppIdentity.Verdict, confirmTookMs: Long, trigger: String) {
+            if (skipThrows) throw SecurityException("nope")
+            events += "skip"
+        }
+        override fun reverse(run: VoipStartRun, read: CallAppIdentity.Verdict) = Unit
+        override fun endedUndecided(run: VoipStartRun) = Unit
+        override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) { events += "failed $step $errorClass final=$final" }
+    }
+
+    @Test fun `a start that throws gets ONE more attempt, which records`() {
+        val q = Queue()
+        val fx = Throwing(proceedThrows = 1, answers = listOf(verdict(devyceUnderTeamsMode)))
         VoipStartRun(1, q, fx) { clock }.begin()
-        q.drain()   // must not throw
+        q.drain()
+        assertEquals(listOf("failed start IllegalStateException final=false", "proceed"), fx.events)
+    }
+
+    @Test fun `a start that throws twice is said, counts only, and ends in a failed outcome, no third try`() {
+        val q = Queue()
+        val fx = Throwing(proceedThrows = 5, answers = listOf(verdict(devyceUnderTeamsMode)))
+        VoipStartRun(1, q, fx) { clock }.begin()
+        q.drain()
+        assertEquals(listOf("failed start IllegalStateException final=false", "failed start IllegalStateException final=true"), fx.events)
+        assertTrue(fx.events.none { it.contains("secret-name") })
+    }
+
+    @Test fun `a skip that throws is said and ends in a failed outcome`() {
+        val q = Queue()
+        val fx = Throwing(proceedThrows = 0, skipThrows = true, answers = listOf(verdict(teamsCall), verdict(teamsCall)))
+        VoipStartRun(1, q, fx) { clock }.begin()
+        q.drain(); q.fireDelayed()
+        assertEquals(listOf("failed skip SecurityException final=true"), fx.events)
     }
 }

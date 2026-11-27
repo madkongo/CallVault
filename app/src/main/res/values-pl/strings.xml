@@ -1162,4 +1162,6 @@
     <string name="home_skipped_app_call_keep_off">Pozostaw wyłączone</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Na tym telefonie CallVault nie może ustalić, do której aplikacji należy połączenie, więc połączenia w aplikacjach są nagrywane także dla aplikacji, które wyłączyłeś.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">To połączenie zaczęło się, zanim nagrywanie było gotowe, więc nie można go nagrać. Następne połączenie zostanie nagrane.</string>
 </resources>

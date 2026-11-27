@@ -49,6 +49,12 @@ internal class VoipStartRun(
 
         /** The call ended before its start was decided (a read or the skip confirmation still running): one outcome line. */
         fun endedUndecided(run: VoipStartRun)
+
+        /**
+         * A step threw [errorClass] (the class only, never the message). [final]: no further attempt; write the start-failed
+         * outcome. Always on, counts only (M1).
+         */
+        fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean)
     }
 
     private val flow = StartSkipFlow<CallAppIdentity.Verdict>(now)
@@ -89,12 +95,47 @@ internal class VoipStartRun(
 
     private companion object {
         const val TAG = "CV:VoipStartRun"
+        /** The start's one retry (M1, brief correction 5). */
+        const val RETRY_CAP_MS = 2_000L
         val UNDECIDED = setOf(StartSkipFlow.Phase.IDLE, StartSkipFlow.Phase.READING_R1, StartSkipFlow.Phase.CONFIRMING, StartSkipFlow.Phase.READING_R2)
     }
 
-    /** An action that throws is logged and contained: the worker thread is the process's, and a throw there ends it. */
+    /**
+     * The start abandoned after its one retry timed out: a late start of that retry finds the episode not live and opens
+     * nothing, so the start-failed outcome already written stays the call's only outcome.
+     */
+    @Volatile var startAbandoned = false
+        private set
+
+    /**
+     * An action that throws is contained (the worker thread is the process's; a throw there ends it) and said, ALWAYS ON and
+     * counts only: the step and the exception class, never its message (M1); then the start-failed outcome.
+     */
     private fun contained(what: String, action: () -> Unit) {
-        runCatching(action).onFailure { AppLogger.e(TAG, "app call #$episode $what threw: ${it.javaClass.simpleName}", it) }
+        val error = runCatching(action).exceptionOrNull() ?: return
+        AppLogger.e(TAG, "app call #$episode $what threw: ${error.javaClass.simpleName}", error)
+        runCatching { effects.stepFailed(this, what, error.javaClass.simpleName, final = true) }
+    }
+
+    /**
+     * The start, and ONE more attempt if it throws, bounded to [RETRY_CAP_MS]. TIMEOUT MEANING: no answer from the retry; it is
+     * abandoned (it can no longer open a capture) and the start-failed outcome is written. Never a third attempt.
+     */
+    private fun startWithOneRetry(step: Step.Proceed<CallAppIdentity.Verdict>) {
+        val first = runCatching { effects.proceed(this, step.read, step.confirmTookMs, step.trigger) }.exceptionOrNull() ?: return
+        AppLogger.e(TAG, "app call #$episode start threw: ${first.javaClass.simpleName}", first)
+        runCatching { effects.stepFailed(this, "start", first.javaClass.simpleName, final = false) }
+        if (ended) return
+        val retry = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-start-retry", RETRY_CAP_MS) {
+            effects.proceed(this, step.read, step.confirmTookMs, step.trigger); true
+        }
+        val failure = when (retry) {
+            is com.baba.callvault.integrations.adb.BoundedResult.Done, com.baba.callvault.integrations.adb.BoundedResult.NoValue -> return
+            is com.baba.callvault.integrations.adb.BoundedResult.Threw -> retry.error.javaClass.simpleName
+            com.baba.callvault.integrations.adb.BoundedResult.TimedOut -> { startAbandoned = true; "TimedOut" }
+            com.baba.callvault.integrations.adb.BoundedResult.Busy -> "Busy"
+        }
+        runCatching { effects.stepFailed(this, "start", failure, final = true) }
     }
 
     private fun exec(steps: List<Step<CallAppIdentity.Verdict>>) {
@@ -109,7 +150,7 @@ internal class VoipStartRun(
                     if (ended) return
                     exec(flow.onRead(read, read.skipCandidate))
                 }
-                is Step.Proceed -> contained("start") { effects.proceed(this, step.read, step.confirmTookMs, step.trigger) }
+                is Step.Proceed -> startWithOneRetry(step)
                 is Step.Skip -> contained("skip") { effects.skip(this, step.pkg, step.read, step.confirmTookMs, step.trigger) }
                 is Step.Reverse -> contained("reversal") { effects.reverse(this, step.read) }
                 is Step.ScheduleTimer -> scheduler.postDelayed(timer, step.ms)

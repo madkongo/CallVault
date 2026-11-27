@@ -1223,4 +1223,6 @@
     <string name="home_skipped_app_call_keep_off">خاموش بماند</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">در این گوشی CallVault نمی‌تواند تشخیص دهد تماس متعلق به کدام برنامه است، بنابراین تماس‌های برنامه‌ها حتی برای برنامه‌هایی که خاموش کرده‌اید ضبط می‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">این تماس پیش از آماده شدن ضبط شروع شد، بنابراین ضبط نمی‌شود. تماس بعدی ضبط خواهد شد.</string>
 </resources>

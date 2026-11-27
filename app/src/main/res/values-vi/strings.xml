@@ -1126,4 +1126,6 @@
     <string name="home_skipped_app_call_keep_off">Giữ tắt</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Trên điện thoại này CallVault không thể biết cuộc gọi thuộc ứng dụng nào, nên cuộc gọi ứng dụng vẫn được ghi âm kể cả với ứng dụng bạn đã tắt.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Cuộc gọi này bắt đầu trước khi ghi âm sẵn sàng nên không thể ghi âm. Cuộc gọi tiếp theo sẽ được ghi âm.</string>
 </resources>

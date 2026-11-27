@@ -1134,4 +1134,6 @@
     <string name="home_skipped_app_call_keep_off">Laisser désactivé</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Sur ce téléphone, CallVault ne peut pas savoir à quelle appli appartient un appel : les appels d\'applis sont donc enregistrés même pour les applis que vous avez désactivées.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Cet appel a commencé avant que l\'enregistrement soit prêt, il ne peut donc pas être enregistré. Le prochain appel le sera.</string>
 </resources>

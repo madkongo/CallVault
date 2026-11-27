@@ -1284,4 +1284,6 @@
     <string name="home_skipped_app_call_keep_off">Να μείνει απενεργοποιημένο</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Σε αυτό το τηλέφωνο το CallVault δεν μπορεί να καταλάβει σε ποια εφαρμογή ανήκει μια κλήση, οπότε οι κλήσεις εφαρμογών ηχογραφούνται ακόμη και για εφαρμογές που απενεργοποίησες.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Αυτή η κλήση ξεκίνησε πριν είναι έτοιμη η ηχογράφηση, οπότε δεν μπορεί να ηχογραφηθεί. Η επόμενη κλήση θα ηχογραφηθεί.</string>
 </resources>

@@ -1077,4 +1077,6 @@
     <string name="home_skipped_app_call_keep_off">保持關閉</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">在這支手機上，CallVault 無法判斷通話屬於哪個應用程式，因此即使是你已關閉的應用程式，其通話也會被錄音。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">這通電話在錄音準備好之前就開始了，因此無法錄音。下一通電話會錄音。</string>
 </resources>

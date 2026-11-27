@@ -161,6 +161,9 @@ object VoipRecordingCoordinator {
     /** The identity job of the running recording (3, 8 and 20 s in): relabel, or a late discard by its strict rule. */
     private var lateAppJob: Job? = null
 
+    /** The running recording's identity job, for its fallback label at publish (L: the old-recorder window). */
+    @Volatile private var identityJob: VoipIdentityJob? = null
+
     /** The detector's episode id of the running recording, for its lines. */
     @Volatile private var currentEpisode = 0
 
@@ -289,14 +292,14 @@ object VoipRecordingCoordinator {
         orphanSettled: Boolean = false,
         callDetectedAt: Long? = null,
         start: StartRequest? = null,
-    ) {
-        if (recording) return
-        if (orphanCheckInFlight) return
+    ): StartResult {
+        if (recording) return StartResult.NOT_STARTED
+        if (orphanCheckInFlight) return StartResult.NOT_STARTED
         // M2: the read ran outside this lock; the call may have ended meanwhile. Checked here, under the lock, before acting.
         if (start != null && (callEnds != start.endsAtPost || !start.isLive())) {
             CallEndLog.record(context, "app call start #${start.episode} (${start.trigger}): the call ended while its start was decided; not starting")
             logOutcome(context, VoipOutcome.Reason.ENDED_BEFORE_START)
-            return
+            return StartResult.NOT_STARTED
         }
         // A not-ready record of an earlier call whose end never came must never decide this one (N18).
         val notReadyEnv = NotReadyEnv(context.applicationContext)
@@ -308,11 +311,11 @@ object VoipRecordingCoordinator {
             AppLogger.i(TAG, "Master recording switch is $recordingState — not recording this VoIP call.")
             logOutcome(context, VoipOutcome.Reason.MASTER_SWITCH_OFF)
             notReadyMiss.clear("the master recording switch is off", notReadyEnv)
-            return
+            return StartResult.NOT_STARTED
         }
         if (!prefs.isVoipRecordingEnabled()) {
             notReadyMiss.clear("app-call recording is switched off", notReadyEnv)
-            return
+            return StartResult.NOT_STARTED
         }
 
         val service = RecorderConnection.service
@@ -324,11 +327,15 @@ object VoipRecordingCoordinator {
             AppLogger.w(TAG, "VoIP call detected but the daemon is not connected — not recording; a miss is decided at the call's end")
             logOutcome(context, VoipOutcome.Reason.RECORDER_NOT_CONNECTED)
             CallEndLog.record(context, "app call start: the recorder is not connected; whether the call went unrecorded is decided when it ends")
-            return
+            return StartResult.NOT_CONNECTED
         }
         // From here this start has a recorder: it records, or says itself why not (a refusal, no folder, a switched-off
-        // app, an ignored caller). An earlier not-ready start of the same call no longer stands.
-        notReadyMiss.clear("a later start of this call found the recorder connected", notReadyEnv)
+        // app, an ignored caller). An earlier not-ready start of the same call no longer stands. A recorder-reconnect
+        // re-entry (§2.5) keeps it until the capture opens: a refusal there posts no notice, and the not-ready record reports
+        // the call once at its end (one message per call).
+        val reentry = start?.trigger == VoipStartEffects.TRIGGER_RECONNECT
+        val ownNotice = start == null || start.trigger !in NO_NOTICE_TRIGGERS
+        if (!reentry) notReadyMiss.clear("a later start of this call found the recorder connected", notReadyEnv)
 
         // vivo only: turn its audioserver's verbose logging on BEFORE the call opens, so vivo writes its own
         // record-silencing decision for THIS call (voip_audio_log reads it at the end). Re-armed every call,
@@ -358,10 +365,11 @@ object VoipRecordingCoordinator {
         // that cannot take it either (its cap or the phone's space is reached) is the call refused, as before.
         if (!folderUsable && !WaitingRecordings.canAccept(context)) {
             // User-owned and permanent until they fix it: every call goes the same way until then.
+            if (reentry) notReadyMiss.clear("its start reports the missing folder itself", notReadyEnv)
             reportMissedIfReal(context, R.string.voip_missed_no_folder, Prerequisite.RECORDING_FOLDER)
             AppLogger.e(TAG, "VoIP call detected but the recording folder is missing/unwritable")
             logOutcome(context, VoipOutcome.Reason.NO_FOLDER)
-            return
+            return StartResult.NOT_STARTED
         }
 
         // Review C2: a session the recorder still runs for a CallVault the phone killed. One whose call is over is
@@ -371,7 +379,7 @@ object VoipRecordingCoordinator {
         // The cheap check below is one binder call; the usual call (nothing to settle) never leaves this thread.
         if (!orphanSettled && OrphanRecorderSession.needsSettling()) {
             settleOrphanThenStart(context, manual, viaNormalMode, callDetectedAt, start)
-            return
+            return StartResult.DEFERRED
         }
         if (!orphanSettled && DaemonSessionOwnership.isOwnedHere &&
             runCatching { service.isRecording() }.getOrDefault(false)
@@ -391,10 +399,11 @@ object VoipRecordingCoordinator {
             },
         )
         if (saf == null) {
+            if (reentry) notReadyMiss.clear("its start reports the file it could not create itself", notReadyEnv)
             reportMissedIfReal(context, R.string.voip_missed_no_folder, Prerequisite.RECORDING_FOLDER)
             AppLogger.e(TAG, "Could not create the VoIP output file")
             logOutcome(context, VoipOutcome.Reason.FILE_NOT_CREATED)
-            return
+            return StartResult.NOT_STARTED
         }
 
         // Ours from before the start is sent, so no orphan check can take it for a leftover (C2); and the file it
@@ -409,17 +418,31 @@ object VoipRecordingCoordinator {
         if (!started) {
             DaemonSessionOwnership.release(this)
             OrphanRecorderSession.noteSessionEnded(context, saf.stagingFile)
+            // G03 §5.1 (in A since r2, A1-1): the recorder's LateStartCheck refuses a start whose every call-voice track predates
+            // its arm, which would capture the near side only. Its reason is in the diagnostics slot, read right here, bounded.
+            // TIMEOUT MEANING: no reason known, so the generic refusal below. An older recorder never sends it.
+            if (VoipStartFailure.isTooLate(readRefusalReason(service))) {
+                CallEndLog.record(
+                    context,
+                    "app call start #${start?.episode ?: 0} (${start?.trigger ?: "start"}): refused, the call's audio began before the capture policy was armed; " +
+                        "nothing recorded, never one side" + if (ownNotice) "" else " (no notice of its own)",
+                )
+                if (ownNotice) reportMissedIfReal(context, R.string.voip_missed_too_late, null)
+                discardStarted(context, saf, VoipOutcome.Reason.STARTED_TOO_LATE, null, "the too-late app call", app = callPackage)
+                return StartResult.TOO_LATE
+            }
             // Most likely the policy was not armed before the call — nothing can be captured now, so
             // remove the empty file rather than leaving a 0-byte recording in the user's folder.
-            reportMissedIfReal(context, R.string.voip_missed_not_ready, null)
+            if (ownNotice) reportMissedIfReal(context, R.string.voip_missed_not_ready, null)
             AppLogger.e(TAG, "VoIP recording refused by the daemon; discarding the empty file")
             // Nothing in the user's folder yet: the destination is not created until a recording has actually
             // been made. Only the staging file exists, and it holds nothing.
             discardStarted(context, saf, VoipOutcome.Reason.RECORDER_REFUSED, null, "the refused app call")
-            return
+            return StartResult.REFUSED
         }
 
         recording = true
+        if (reentry) notReadyMiss.clear("the recorder-reconnect start recorded the call", notReadyEnv)
         // This capture's own finish id, said by the recorder when it accepted the start (B1-2): only that line is this call's end.
         // Bounded (round 5). TIMEOUT MEANING (round 6, R5-3): no id; the end then reads its line by the "newer than last" rule and
         // still waits while it says UNFINALISED, so an unread id never switches the finish gate off.
@@ -503,6 +526,7 @@ object VoipRecordingCoordinator {
         } else if (viaNormalMode && prefs.isRecordFromAnswerEnabled()) {
             CallEndLog.record(context, "app call answer hold: not held: normal-mode call, no proven answer signal for this app; recording from the start")
         }
+        return StartResult.STARTED
     }
 
     /** The route/latency report of the call in flight — see [reportAudioRoute]. */
@@ -743,6 +767,8 @@ object VoipRecordingCoordinator {
         val call = pending
         val episode = currentEpisode
         val job = VoipIdentityJob(start, manual)
+        identityJob = job
+        val gate = DeepReadGate { android.os.SystemClock.elapsedRealtime() }
         return ioLaunch {
             var elapsed = 0L
             var lastKey = identityKey(start)
@@ -752,7 +778,7 @@ object VoipRecordingCoordinator {
                 var confirms = 0
                 while (true) {
                     if (!recording || pending !== call) return@ioLaunch
-                    val read = VoipIdentityReader.read(context, RecorderConnection.service)
+                    val read = VoipIdentityReader.read(context, RecorderConnection.service, slot = VoipIdentityReader.JOB_SLOT, gate = gate)
                     if (read.identity.kind == CallAppIdentity.Kind.UNKNOWN) job.onReadMissed()
                     val key = identityKey(read)
                     if (key != lastKey) {
@@ -867,12 +893,29 @@ object VoipRecordingCoordinator {
      * Starts the capture for a call the worker decided to record, from its thread. A recorder that is not connected is
      * remembered for this episode ([VoipStartRecovery]); its next connection starts this call once, through today's path.
      */
-    internal fun startFromWorker(context: Context, request: StartRequest) {
+    internal fun startFromWorker(context: Context, request: StartRequest): StartResult {
         val missing = RecorderConnection.service == null
-        runCatching { onCallStarted(context, request.manual, request.viaNormalMode, callDetectedAt = request.callDetectedAt, start = request) }
+        val result = runCatching { onCallStarted(context, request.manual, request.viaNormalMode, callDetectedAt = request.callDetectedAt, start = request) }
             .onFailure { AppLogger.w(TAG, "VoIP start failed: ${it.message}") }
-        if (missing && !recording && request.isLive()) VoipStartRecovery.waitFor(request.episode, request.manual)
+            .getOrDefault(StartResult.NOT_STARTED)
+        if (missing && !recording && request.isLive()) {
+            VoipStartRecovery.register(request.episode, request.manual, recorderUp = { RecorderConnection.service != null })
+        }
+        return result
     }
+
+    /** Starts that post no notice of their own: a re-entry (§2.5, one message per call) and the one extra start (§5.1). */
+    private val NO_NOTICE_TRIGGERS = setOf(VoipStartEffects.TRIGGER_RECONNECT, VoipStartEffects.TRIGGER_NEW_PLAYER)
+
+    /** The refusal reason the recorder put in the diagnostics slot; null when it did not answer in time. */
+    private fun readRefusalReason(service: IRecorderService): String? =
+        when (val r = com.baba.callvault.integrations.adb.BoundedCall.run("cv-voip-refusal-reason", START_ID_READ_CAP_MS) { service.captureDiagnostics() ?: "" }) {
+            is com.baba.callvault.integrations.adb.BoundedResult.Done -> r.value
+            else -> null
+        }
+
+    /** What a start did, for the worker (G03-A r2): TOO_LATE arms the one extra start on a new player (§5.1). */
+    internal enum class StartResult { STARTED, DEFERRED, TOO_LATE, REFUSED, NOT_CONNECTED, NOT_STARTED }
 
 
     /**
@@ -1212,8 +1255,10 @@ object VoipRecordingCoordinator {
         heldForAnswer = false
         val caller = lateCaller
         lateCaller = null
-        val lateApp = lateAppLabel
+        // A call the recorder answered nothing about (an old recorder, every read failed) gets the generic label, never a guess.
+        val lateApp = lateAppLabel ?: identityJob?.fallbackLabel
         lateAppLabel = null
+        identityJob = null
         // The name the recording is published and catalogued under: what was learned late filled in.
         directionJob?.cancel()
         directionJob = null

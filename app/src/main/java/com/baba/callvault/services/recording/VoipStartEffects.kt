@@ -63,11 +63,17 @@ internal class VoipStartEffects(
         fun onMain(work: Runnable)
         /** On the main thread, after a start or a prompt: the detector refreshes its recording state. */
         fun afterAct()
-        fun read(): CallAppIdentity.Verdict
-        fun start(request: StartRequest)
+        fun read(gate: DeepReadGate?): CallAppIdentity.Verdict
+        fun start(request: StartRequest): VoipRecordingCoordinator.StartResult
+
+        /** The start of [episode] was refused as TOO_LATE (§5.1): the detector arms its one extra start on a new player. */
+        fun onTooLate(episode: Int)
         /** The caller shown by [pkg]'s call notification, bounded; null when none or unreadable. */
         fun callerFor(pkg: String): String?
     }
+
+    /** This call's dump budget (A1-2): at most one deep read per 10 s; R2 and the skip-watch reuse its mode. */
+    private val gate = DeepReadGate { android.os.SystemClock.elapsedRealtime() }
 
     /** When R1 began, for the start-timing line; reset per read. */
     private var readStartedAt = 0L
@@ -81,7 +87,7 @@ internal class VoipStartEffects(
 
     override fun read(run: VoipStartRun, purpose: StartSkipFlow.Purpose): CallAppIdentity.Verdict {
         val t0 = android.os.SystemClock.elapsedRealtime()
-        val read = host.read()
+        val read = host.read(gate)
         lastReadMs = android.os.SystemClock.elapsedRealtime() - t0
         cache.put(run.episode, read)
         if (purpose == StartSkipFlow.Purpose.R1) {
@@ -127,6 +133,14 @@ internal class VoipStartEffects(
         act(run, read, 0L, TRIGGER_REVERSED)
     }
 
+    override fun stepFailed(run: VoipStartRun, step: String, errorClass: String, final: Boolean) {
+        CallEndLog.record(
+            context,
+            "app call identity #${run.episode}: the $step step threw $errorClass; " + if (final) "not recorded" else "trying the start once more",
+        )
+        if (final) CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.START_FAILED, null, null))
+    }
+
     override fun endedUndecided(run: VoipStartRun) {
         CallEndLog.record(context, "app call identity #${run.episode}: the call ended before its ${if (call.ask) "prompt" else "start"} was decided; nothing was captured")
         CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.ENDED_BEFORE_START, null, null))
@@ -140,13 +154,15 @@ internal class VoipStartEffects(
             prompt(run, read)
             return
         }
-        host.start(
+        val result = host.start(
             StartRequest(
                 episode = run.episode, verdict = read, endsAtPost = call.endsAtPost, manual = false,
                 viaNormalMode = call.viaNormalMode, callDetectedAt = call.callDetectedAt, trigger = trigger,
-                readMs = readMs.coerceAtLeast(0L), confirmMs = confirmMs, isLive = { host.isLive(run.episode) && !run.ended },
+                readMs = readMs.coerceAtLeast(0L), confirmMs = confirmMs,
+                isLive = { host.isLive(run.episode) && !run.ended && !run.startAbandoned },
             ),
         )
+        if (result == VoipRecordingCoordinator.StartResult.TOO_LATE) host.onTooLate(run.episode)
         host.onMain { host.afterAct() }
     }
 
@@ -176,6 +192,14 @@ internal class VoipStartEffects(
     }
 
     private fun noteReadability(read: CallAppIdentity.Verdict) {
+        val blocked = read.modeBlockedPkg
+        if (!read.capUnread && blocked != null) {
+            val n = IdentityReadability.notePackage(context, blocked, blocked = true)
+            if (n.justCrossed) {
+                CallEndLog.record(context, "app call identity: $blocked owned the call voice on ${n.streak} calls in a row but the mode owner was unreadable; its switch cannot skip on this phone, so its calls are recorded")
+            }
+            return
+        }
         val note = IdentityReadability.note(context, read.capUnread)
         if (note.justCrossed) {
             CallEndLog.record(
@@ -191,6 +215,8 @@ internal class VoipStartEffects(
         const val TRIGGER_REVERSED = "skip reversed"
         const val TRIGGER_RECONNECT = "recorder reconnect"
         const val TRIGGER_RECORD_TAP = "record tap"
+        /** The one extra start after a TOO_LATE refusal, on a new call-voice player (§5.1). */
+        const val TRIGGER_NEW_PLAYER = "new player"
     }
 }
 
@@ -203,12 +229,14 @@ internal class VoipStartHost(
     private val liveEpisode: () -> Int,
     private val mainHandler: Handler,
     private val refresh: () -> Unit,
+    private val tooLate: (Int) -> Unit = {},
 ) : VoipStartEffects.Host {
     override fun isLive(episode: Int): Boolean = episode != 0 && liveEpisode() == episode
     override fun onMain(work: Runnable) { mainHandler.post(work) }
     override fun afterAct() = refresh()
-    override fun read(): CallAppIdentity.Verdict = VoipIdentityReader.read(context, RecorderConnection.service)
-    override fun start(request: StartRequest) = VoipRecordingCoordinator.startFromWorker(context, request)
+    override fun read(gate: DeepReadGate?): CallAppIdentity.Verdict = VoipIdentityReader.read(context, RecorderConnection.service, gate = gate)
+    override fun start(request: StartRequest): VoipRecordingCoordinator.StartResult = VoipRecordingCoordinator.startFromWorker(context, request)
+    override fun onTooLate(episode: Int) { mainHandler.post { tooLate(episode) } }
     override fun callerFor(pkg: String): String? {
         val service = RecorderConnection.service ?: return null
         return (BoundedCall.run("cv-voip-caller", CALLER_READ_CAP_MS) { service.voipCallerName(pkg) } as? BoundedResult.Done)?.value
@@ -236,16 +264,17 @@ internal class VoipStartHost(
             return worker.post {
                 val t0 = android.os.SystemClock.elapsedRealtime()
                 val verdict = cache.forRecordTap(episode, CallAppIdentity.UNKNOWN_VERDICT) {
-                    host.read().takeIf { it.identity.kind != CallAppIdentity.Kind.UNKNOWN }
+                    host.read(null).takeIf { it.identity.kind != CallAppIdentity.Kind.UNKNOWN }
                 }
                 CallEndLog.record(context, "app call identity #$episode record tap: ${verdict.summary} -> RECORD (a tap outranks the app list)")
-                host.start(
+                val result = host.start(
                     StartRequest(
                         episode, verdict, endsAtPost, manual = true, viaNormalMode = viaNormalMode, callDetectedAt = callDetectedAt,
                         trigger = VoipStartEffects.TRIGGER_RECORD_TAP, readMs = android.os.SystemClock.elapsedRealtime() - t0, confirmMs = 0L,
                         isLive = { host.isLive(episode) },
                     ),
                 )
+                if (result == VoipRecordingCoordinator.StartResult.TOO_LATE) host.onTooLate(episode)
                 host.onMain { host.afterAct() }
             }
         }

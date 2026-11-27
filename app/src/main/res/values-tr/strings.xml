@@ -1226,4 +1226,6 @@
     <string name="home_skipped_app_call_keep_off">Kapalı kalsın</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="home_app_identity_unreadable">Bu telefonda CallVault bir aramanın hangi uygulamaya ait olduğunu anlayamıyor; bu yüzden kapattığınız uygulamaların aramaları da kaydedilir.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Bu arama kayıt hazır olmadan başladı, bu yüzden kaydedilemiyor. Sonraki arama kaydedilecek.</string>
 </resources>
