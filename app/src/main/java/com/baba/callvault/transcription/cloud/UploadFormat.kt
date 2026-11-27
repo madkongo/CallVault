@@ -60,12 +60,29 @@ object UploadFormat {
     const val SINGLE_UPLOAD_MAX_DURATION_MS = 10L * 60 * 1000
 
     /**
-     * Whether a file of [sizeBytes] named [fileName] and [durationMs] long can go up whole, in one
-     * request. A [durationMs] of 0 means the length is unknown, and then only the size decides.
+     * 📐 The largest file of UNKNOWN length sent whole (G10 §5.1, #106, N2-125, H8): 10 minutes at 8 kbps, the lowest
+     * bitrate CallVault offers (ScrcpyAudioCodec `AUDIO_BIT_RATE_OPTIONS`), for Opus and AAC alike, so it stands in for
+     * [SINGLE_UPLOAD_MAX_DURATION_MS] when the length cannot be read. Imports have unknown bitrates; speech codecs below
+     * 8 kbps (AMR-NB) are not in the accepted list, so they never go whole.
      */
-    fun sendsWhole(fileName: String?, sizeBytes: Long, durationMs: Long = 0L): Boolean =
-        sizeBytes in 1..SINGLE_UPLOAD_MAX_BYTES && forFileName(fileName) != null &&
-            durationMs <= SINGLE_UPLOAD_MAX_DURATION_MS
+    const val UNKNOWN_WHOLE_MAX_BYTES = 600L * 1024
+
+    /** Whether [durationMs] says nothing about the length: absent, 0 or negative. */
+    fun isUnknownLength(durationMs: Long?): Boolean = durationMs == null || durationMs <= 0L
+
+    /**
+     * Whether a file of [sizeBytes] named [fileName] and [durationMs] long can go up whole, in one request: a known
+     * length up to [SINGLE_UPLOAD_MAX_DURATION_MS] and [SINGLE_UPLOAD_MAX_BYTES]; an unknown one (null or ≤ 0) only up
+     * to [UNKNOWN_WHOLE_MAX_BYTES]. A larger unknown-length file goes in container pieces ([SequentialRemux]).
+     */
+    fun sendsWhole(fileName: String?, sizeBytes: Long, durationMs: Long?): Boolean {
+        if (forFileName(fileName) == null || sizeBytes <= 0L) return false
+        return if (isUnknownLength(durationMs)) {
+            sizeBytes <= UNKNOWN_WHOLE_MAX_BYTES
+        } else {
+            sizeBytes <= SINGLE_UPLOAD_MAX_BYTES && durationMs!! <= SINGLE_UPLOAD_MAX_DURATION_MS
+        }
+    }
 
     /**
      * The container a cut pass is remuxed into (no re-encode), by the track's codec, or null when only a

@@ -8,13 +8,20 @@
 
 package com.baba.callvault.transcription.cloud
 
+import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.transcription.TranscriptSegment
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** The answer to one POST: its status and, when it succeeded, its body. */
-data class HttpReply(val status: Int, val body: String, val retryAfter: String? = null)
+/**
+ * The answer to one POST: its status and, when it succeeded, its body. For a refusal (non-2xx), [errorBody] holds at most
+ * [ErrorBody.MAX_BYTES] of the refusal's own text, only for [FormatRefusal]; it is never logged or stored.
+ */
+data class HttpReply(val status: Int, val body: String, val retryAfter: String? = null, val errorBody: String = "") {
+    /** Sizes only: a reply printed by mistake must not carry words or the refusal's text into a log. */
+    override fun toString(): String = "HttpReply(status=$status, body=${body.length} chars, errorBody=${errorBody.length} chars)"
+}
 
 /** One HTTPS POST. Substituted in tests, which must never reach a real service. */
 fun interface HttpPoster {
@@ -107,11 +114,21 @@ class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoste
         } catch (e: IOException) {
             throw CloudError.network(endpoint.label, e)
         }
-        if (reply.status !in HTTP_OK_RANGE) throw CloudError.forHttpStatus(reply.status, endpoint.label).withRetryAfter(PassRetry.parseRetryAfter(reply.retryAfter))
+        if (reply.status !in HTTP_OK_RANGE) {
+            throw CloudError.forHttpStatus(reply.status, endpoint.label, refusalBody(reply))
+                .withRetryAfter(PassRetry.parseRetryAfter(reply.retryAfter))
+        }
         return reply.body
     }
 
+    /** The refusal's body for the classifier; in a debug build, `cloud_400_body=<text>` stands in for a 400's (run E7). */
+    private fun refusalBody(reply: HttpReply): String {
+        if (reply.status != HTTP_BAD_REQUEST) return reply.errorBody
+        return DebugFaults.current().text(DebugFaults.Fault.CLOUD_400_BODY) ?: reply.errorBody
+    }
+
     companion object {
+        private const val HTTP_BAD_REQUEST = 400
         private val WAV = UploadFormat.Named("chunk.wav", "audio/wav")
         private val HTTP_OK_RANGE = 200..299
         private const val ISO_639_1_LENGTH = 2
@@ -154,14 +171,13 @@ class UrlConnectionPoster(
             headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
             connection.outputStream.use { it.write(body) }
             val status = connection.responseCode
-            val text = if (status in 200..299) {
-                connection.inputStream.use { readCapped(it) }.toString(Charsets.UTF_8)
-            } else {
-                // Discarded unread: never surfaced — see CloudError — and of no use to us.
-                ""
+            if (status in 200..299) {
+                return HttpReply(status, connection.inputStream.use { readCapped(it) }.toString(Charsets.UTF_8))
             }
-            val retryAfter = if (status in 200..299) null else connection.getHeaderField("Retry-After")
-            return HttpReply(status, text, retryAfter)
+            // A refusal: its body is read (4 KB, 5 s) only so FormatRefusal can tell a refused container from any
+            // other refusal; it is never surfaced (see CloudError), logged or stored.
+            val errorBody = ErrorBody.read({ connection.readTimeout = it }) { connection.errorStream }
+            return HttpReply(status, "", connection.getHeaderField("Retry-After"), errorBody)
         } finally {
             connection.disconnect()
         }

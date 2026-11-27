@@ -31,6 +31,10 @@ import com.baba.callvault.BuildConfig
  *   after its teardown, drop a Shizuku delivery, or handle it late, for the switch device runs 3-5.
  * - backup_scale=<n> (G07-A §11 E3, app side): the keep-alive backup alarm's steps and re-arm interval divided by n
  *   (1..3600, at least 1 s), so the 20 min → 1 h → 3 h → 6 h back-off can be watched on an emulator.
+ * - cloud_400_body=<text> (G10-E §5.2, run E7, app side): a cloud 400's body reads as <text> for the refusal classifier
+ *   (no commas: the property is a comma list). Nothing is sent that would not be sent anyway.
+ * - tx_pass_fail_after=<n> (G10-E/C, run E6, app side): cloud passes with a 0-based index of n or more fail as a passing
+ *   cloud failure (RETRY_LATER, after PassRetry's tries) without being sent. Clear it to let the retry through.
  */
 object DebugFaults {
     /** [textValued]: the value is text (`key=<text>`), not a number of ms. */
@@ -95,6 +99,12 @@ object DebugFaults {
 
         /** G06-B §0: the launcher stamps no progress for this many ms (run E5). App side. */
         BRINGUP_NO_PROGRESS("bringup_no_progress"),
+
+        /** G10-E §5.2 (run E7): a cloud 400's body, as the refusal classifier reads it. App side, debug builds only. */
+        CLOUD_400_BODY("cloud_400_body", textValued = true),
+
+        /** G10-E/C (run E6): cloud passes from this 0-based index on fail as a passing failure, unsent. App side, debug only. */
+        TX_PASS_FAIL_AFTER("tx_pass_fail_after"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

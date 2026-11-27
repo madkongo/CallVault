@@ -1,0 +1,410 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.transcription.cloud
+
+import android.media.MediaMuxer
+import com.baba.callvault.server.DebugFaults
+import com.baba.callvault.transcription.ChunkPlan
+import com.baba.callvault.transcription.TranscriptSegment
+import com.baba.callvault.transcription.cloud.FormatRefusal.Reading
+import com.baba.callvault.utils.AppLogger
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * One recording's upload to a cloud service: whole where it fits, else in passes, and what each refusal means
+ * (issue #48, R21, G10 §5). Built per recording by [CloudTranscriber]; the media work is behind [CloudAudio].
+ *
+ * Passes are sent one at a time and in order; [stop] (the run's own token) is read before every request, so nothing is
+ * sent after a Stop.
+ *
+ * What a refusal means (G10 §5.2, r2 H8): only a POSITIVE reading ([Reading.FORMAT]) marks the service's container as
+ * refused and sends WAV (11x the data). An ambiguous refusal ([Reading.NONE]: a bare 400, a timed-out body, a format word
+ * next to a model word) is settled by two more readings: the whole upload goes to container passes (an "audio too long"
+ * is answered there), and a NONE on container pass 1 gets ONE WAV pass 1. That WAV accepted means the container was
+ * refused (mark, WAV for the rest); refused too means the audio was, said so honestly (REJECTED, no mark). Never more
+ * than one WAV probe per recording, none over [wavProbeMaxBytes], and none again this session for a service whose probe
+ * was refused ([WavProbeVerdicts]). A real failure (429, 5xx, network) stays a retry: it is thrown as it came.
+ */
+internal class CloudUploadRun(
+    private val endpoint: CloudEndpoint,
+    private val client: CloudTranscriptionClient,
+    private val key: String,
+    private val language: String?,
+    private val audio: CloudAudio,
+    private val refusals: ContainerRefusals,
+    private val stop: () -> Boolean,
+    private val onProgress: (Int) -> Unit,
+    /** The always-on log (CallEndLog): sizes, statuses and our own token words only. */
+    private val alwaysOn: (String) -> Unit,
+    /** 📐 A 5 min 30 s WAV pass is ≈ 10.5 MB; over this the probe is not sent. */
+    private val wavProbeMaxBytes: Long = UploadFormat.SINGLE_UPLOAD_MAX_BYTES,
+) {
+
+    /** True once this recording's one WAV probe was sent (r2 H8: never a second). */
+    private var probed = false
+
+    private val verdictKey = WavProbeVerdicts.keyOf(endpoint, language)
+
+    /** Debug builds only (run E6): passes from this index on fail as a passing cloud failure, without being sent. */
+    private val failFromPass: Int? = DebugFaults.current().takeIf { it.has(DebugFaults.Fault.TX_PASS_FAIL_AFTER) }
+        ?.ms(DebugFaults.Fault.TX_PASS_FAIL_AFTER)?.toInt()
+
+    fun run(): List<TranscriptSegment> {
+        // A run interrupted while it waited sends nothing (and bills nothing).
+        if (stop()) return emptyList()
+        val mark = refusals.check(endpoint)
+        try {
+            return upload(mark)
+        } catch (e: CloudError) {
+            // A recheck that ended OTHER (the model, language, length or size refused, nothing said about the container)
+            // keeps the old mark another day, so the next run does not re-probe at once (L4k). A passing failure leaves
+            // RECHECK_DUE, so its retry probes again; so does a refusal of both formats, which the session cache answers
+            // without another WAV (marking it would send WAV the service refuses on every run).
+            if (mark == ContainerRefusals.Mark.RECHECK_DUE && e.containerReading == Reading.OTHER &&
+                refusals.check(endpoint) == ContainerRefusals.Mark.RECHECK_DUE
+            ) {
+                refusals.markRefused(endpoint)
+                alwaysOn("cloud container: recheck inconclusive (status=${e.httpStatus ?: 0}), mark kept a day")
+            }
+            throw e
+        }
+    }
+
+    private fun upload(mark: ContainerRefusals.Mark): List<TranscriptSegment> {
+        when (mark) {
+            ContainerRefusals.Mark.REFUSED -> {
+                // This service refused the container less than a day ago (R21): straight to WAV, no container first.
+                AppLogger.i(TAG, "${endpoint.label} refused the recording's container before; sending WAV passes")
+                return wavPasses()
+            }
+            // A day after the mark the container is tried once again: success clears the mark, FORMAT sets it again.
+            ContainerRefusals.Mark.RECHECK_DUE -> AppLogger.i(TAG, "${endpoint.label}: rechecking the container refused a day ago")
+            ContainerRefusals.Mark.NOT_MARKED -> Unit
+        }
+        val probe = audio.probe
+        if (UploadFormat.sendsWhole(probe.fileName, probe.sizeBytes, audio.length.ms)) {
+            val format = requireNotNull(UploadFormat.forFileName(probe.fileName))
+            // Sizes only — never words, never the key.
+            AppLogger.i(TAG, "Sending the recording whole: ${probe.sizeBytes / BYTES_PER_KB} KB as ${format.contentType}")
+            try {
+                return client.transcribe(endpoint, key, audio.readAll(), format, language)
+                    .also { onProgress(PERCENT); refusals.noteContainerWorked(endpoint) }
+            } catch (e: CloudError) {
+                // A 413 is a size complaint: container passes answer it. Any refusal that is not of the container (a
+                // retired model name, a 404) would be refused again, so it is thrown without a second upload (R21).
+                val reading = if (e.kind == CloudError.Kind.TOO_LARGE) Reading.NONE else e.containerReading ?: throw e
+                when (reading) {
+                    Reading.FORMAT -> {
+                        containerLine("FORMAT", e)
+                        refusals.markRefused(endpoint)
+                        return wavPasses()
+                    }
+                    Reading.OTHER -> {
+                        containerLine("OTHER", e)
+                        throw e
+                    }
+                    Reading.NONE -> {
+                        AppLogger.w(TAG, "${endpoint.label} refused the whole upload without naming the format (${e.httpStatus}); sending container passes")
+                        return containerPasses(wholeNone = e)
+                    }
+                }
+            }
+        }
+        return containerPasses(wholeNone = null)
+    }
+
+    // ── Container passes ────────────────────────────────────────────────────────────────────
+
+    /** [wholeNone]: the whole upload's ambiguous refusal, when there was one (for the always-on line). */
+    private fun containerPasses(wholeNone: CloudError?): List<TranscriptSegment> {
+        val remuxAs = UploadFormat.forRemuxedCodec(audio.probe.trackMime) ?: return wavPasses()
+        return if (audio.length.declared) seekableContainer(remuxAs, wholeNone) else sequentialContainer(remuxAs, wholeNone)
+    }
+
+    /** What to do after a container pass was refused. FORMAT, OTHER and NONE on a later pass end here (G10 §5.2). */
+    private enum class AfterRefusal { WAV_FROM_HERE, PROBE_WAV_PASS_ONE }
+
+    private fun afterRefusal(e: CloudError, index: Int): AfterRefusal {
+        // Not a refusal of the container (429 after its retries, 5xx, network, 404, 413 on a pass): thrown as it came.
+        val reading = e.containerReading ?: throw e
+        return when (reading) {
+            Reading.FORMAT -> {
+                containerLine("FORMAT", e)
+                refusals.markRefused(endpoint)
+                AfterRefusal.WAV_FROM_HERE
+            }
+            Reading.OTHER -> {
+                containerLine("OTHER", e)
+                throw e
+            }
+            // Pass 1 is the first container request (after a NONE on the whole upload, or as the run's first request).
+            Reading.NONE -> if (index == 0) {
+                AfterRefusal.PROBE_WAV_PASS_ONE
+            } else {
+                // Earlier passes were accepted, so the container is not refused: REJECTED, no mark, no WAV.
+                containerLine("NONE→rejected at pass ${index + 1}", e)
+                throw e
+            }
+        }
+    }
+
+    /** The first container pass was accepted: the container works here (clears an old mark). */
+    private fun firstPassAccepted(wholeNone: CloudError?) {
+        refusals.noteContainerWorked(endpoint)
+        wholeNone?.let { containerLine("NONE→passes ok", it) }
+    }
+
+    /** Passes of five minutes with a [CloudSeam.CLOUD_OVERLAP_MS] run-up, each remuxed (no decode). */
+    private fun seekableContainer(remuxAs: UploadFormat.Named, wholeNone: CloudError?): List<TranscriptSegment> {
+        val plan = cloudPlan()
+        AppLogger.i(TAG, "Sending ${audio.length.seekableMs / MS_PER_SECOND}s in ${plan.size} pass(es), ${remuxAs.contentType}")
+        val passes = mutableListOf<CloudSeam.Pass>()
+        for (index in plan.indices) {
+            if (stop()) break
+            val sent = try {
+                sendRemuxed(plan, index, remuxAs)
+            } catch (e: CloudError) {
+                return when (afterRefusal(e, index)) {
+                    AfterRefusal.WAV_FROM_HERE -> seekableWav(plan, from = index, passes)
+                    AfterRefusal.PROBE_WAV_PASS_ONE -> {
+                        val first = probeSeekablePassOne(plan, e) ?: return join(passes)
+                        passes += first
+                        seekableWav(plan, from = 1, passes)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The cut itself failed on the phone (a muxer error): nothing about the service, so no mark.
+                cutFailed(e.javaClass.simpleName)
+                return seekableWav(plan, from = index, passes)
+            }
+            if (index == 0) firstPassAccepted(wholeNone)
+            passes += sent
+            onProgress((index + 1) * PERCENT / plan.size)
+        }
+        return join(passes)
+    }
+
+    /** The one WAV probe on seekable pass 1; null when stopped first. */
+    private fun probeSeekablePassOne(plan: List<ChunkPlan.Chunk>, refusal: CloudError): CloudSeam.Pass? {
+        ensureProbeAllowed(refusal)
+        if (stop()) return null
+        val (startMs, samples) = audio.decodePass(plan, 0, stop)
+        val chunk = plan[0].copy(decodeFromMs = startMs)
+        if (stop()) return null
+        if (samples.isEmpty()) return CloudSeam.Pass(chunk, emptyList())
+        val segments = probeWav(refusal, samples, "Pass 1/${plan.size} (WAV probe)")
+        onProgress(PERCENT / plan.size)
+        return CloudSeam.Pass(chunk, shift(segments, startMs))
+    }
+
+    /** One seekable pass, packets copied, on the call's timeline. */
+    private fun sendRemuxed(plan: List<ChunkPlan.Chunk>, index: Int, format: UploadFormat.Named): CloudSeam.Pass {
+        val chunk = plan[index]
+        val cut = audio.remuxPass(plan, index, muxerFormat(format)) ?: error("No audio track")
+        if (cut.bytes.isEmpty()) return CloudSeam.Pass(chunk.copy(decodeFromMs = cut.startMs), emptyList())
+        AppLogger.i(TAG, "Pass ${index + 1}/${plan.size}: uploading ${cut.bytes.size / BYTES_PER_KB} KB from ${cut.startMs} ms")
+        val segments = send("Pass ${index + 1}/${plan.size}", index) { client.transcribe(endpoint, key, cut.bytes, format, language) }
+        return CloudSeam.Pass(chunk.copy(decodeFromMs = cut.startMs), shift(segments, cut.startMs))
+    }
+
+    /**
+     * A recording whose length is not declared, so it cannot be sought: cut into container pieces in one read
+     * ([SequentialRemux]), all made before any is sent, then sent in order.
+     */
+    private fun sequentialContainer(remuxAs: UploadFormat.Named, wholeNone: CloudError?): List<TranscriptSegment> {
+        val pieces = when (val outcome = audio.remuxSequential(muxerFormat(remuxAs), stop)) {
+            is SequentialRemux.Outcome.Pieces -> outcome.pieces
+            SequentialRemux.Outcome.Stopped -> return emptyList()
+            is SequentialRemux.Outcome.Refused -> {
+                // The cut failed on the phone, which says nothing about the service: no mark, and the decode still works.
+                cutFailed(outcome.reason)
+                return sequentialWav(mutableListOf(), coveredUntilMs = 0L)
+            }
+        }
+        try {
+            AppLogger.i(TAG, "Sending the recording (length not declared) in ${pieces.size} piece(s), ${remuxAs.contentType}")
+            val passes = mutableListOf<CloudSeam.Pass>()
+            for (piece in pieces) {
+                if (stop()) break
+                val label = "Piece ${piece.index + 1}/${pieces.size}"
+                val segments = try {
+                    AppLogger.i(TAG, "$label: uploading ${piece.file.length() / BYTES_PER_KB} KB from ${piece.actualFromMs} ms")
+                    send(label, piece.index) { client.transcribe(endpoint, key, piece.file.readBytes(), remuxAs, language) }
+                } catch (e: CloudError) {
+                    val next = afterRefusal(e, piece.index)
+                    // The WAV fallback decodes the whole call: no container piece is kept on disk meanwhile (L2k).
+                    UriCloudAudio.deletePieces(pieces)
+                    return when (next) {
+                        AfterRefusal.WAV_FROM_HERE -> sequentialWav(passes, coveredUntilMs = piece.keepFromMs)
+                        // Only on piece 1, so nothing is covered yet: WAV window 1 is the probe.
+                        AfterRefusal.PROBE_WAV_PASS_ONE -> sequentialWav(passes, coveredUntilMs = 0L, probeFor = e)
+                    }
+                }
+                if (piece.index == 0) firstPassAccepted(wholeNone)
+                passes += CloudSeam.Pass(piece.chunk, shift(segments, piece.actualFromMs))
+                onProgress((piece.index + 1) * PERCENT / pieces.size)
+            }
+            return join(passes)
+        } finally {
+            UriCloudAudio.deletePieces(pieces)
+        }
+    }
+
+    // ── WAV passes (the rescue for a refused container, or a codec that cannot be remuxed) ──
+
+    private fun wavPasses(): List<TranscriptSegment> =
+        if (audio.length.declared) seekableWav(cloudPlan(), from = 0, mutableListOf())
+        else sequentialWav(mutableListOf(), coveredUntilMs = 0L)
+
+    /** Seekable passes [from] on, each decoded to WAV, after the container [passes] already sent. */
+    private fun seekableWav(plan: List<ChunkPlan.Chunk>, from: Int, passes: MutableList<CloudSeam.Pass>): List<TranscriptSegment> {
+        if (from == 0) AppLogger.i(TAG, "Sending ${audio.length.seekableMs / MS_PER_SECOND}s in ${plan.size} pass(es), audio/wav")
+        for (index in from until plan.size) {
+            if (stop()) break
+            passes += sendDecoded(plan, index)
+            onProgress((index + 1) * PERCENT / plan.size)
+        }
+        return join(passes)
+    }
+
+    private fun sendDecoded(plan: List<ChunkPlan.Chunk>, index: Int): CloudSeam.Pass {
+        val (startMs, samples) = audio.decodePass(plan, index, stop)
+        val chunk = plan[index].copy(decodeFromMs = startMs)
+        if (samples.isEmpty()) return CloudSeam.Pass(chunk, emptyList())
+        val wav = WavEncoder.encode(samples)
+        AppLogger.i(TAG, "Pass ${index + 1}/${plan.size}: uploading ${wav.size / BYTES_PER_KB} KB of WAV")
+        val segments = send("Pass ${index + 1}/${plan.size}", index) { client.transcribe(endpoint, key, wav, language) }
+        return CloudSeam.Pass(chunk, shift(segments, startMs))
+    }
+
+    /**
+     * The recording decoded once, front to back, and sent as WAV windows (C122). Windows whose audio the container
+     * [passes] already covered (they end by [coveredUntilMs]) are decoded but not sent. With [probeFor], the first window
+     * sent is the one WAV probe for that container refusal.
+     */
+    private fun sequentialWav(
+        passes: MutableList<CloudSeam.Pass>,
+        coveredUntilMs: Long,
+        probeFor: CloudError? = null,
+    ): List<TranscriptSegment> {
+        probeFor?.let(::ensureProbeAllowed)
+        AppLogger.i(TAG, "Sending ${audio.length.ms / MS_PER_SECOND}s (length not declared) in sequential passes, audio/wav")
+        val estimated = ChunkPlan.plan(audio.length.ms, overlapMs = CloudSeam.CLOUD_OVERLAP_MS).size.coerceAtLeast(1)
+        audio.decodeSequential(stop) { window ->
+            if (stop() || window.audio.isEmpty() || window.chunk.endMs <= coveredUntilMs) return@decodeSequential
+            val label = "Pass ${window.index + 1}"
+            val segments = if (probeFor != null && !probed) {
+                probeWav(probeFor, window.audio, "$label (WAV probe)")
+            } else {
+                val wav = WavEncoder.encode(window.audio)
+                AppLogger.i(TAG, "$label: uploading ${wav.size / BYTES_PER_KB} KB of WAV")
+                send(label, window.index) { client.transcribe(endpoint, key, wav, language) }
+            }
+            passes += CloudSeam.Pass(window.chunk, shift(segments, window.chunk.decodeFromMs))
+            onProgress(((window.index + 1) * PERCENT / maxOf(estimated, window.index + 2)).coerceAtMost(PERCENT - 1))
+        }
+        return join(passes)
+    }
+
+    // ── Shared ──────────────────────────────────────────────────────────────────────────────
+
+    // ── The WAV probe (G10 §5.2, r2 H8, r3 L1) ──────────────────────────────────────────────
+
+    /** Before anything is decoded: at most one probe per recording, and none again this session after a refused one. */
+    private fun ensureProbeAllowed(refusal: CloudError) {
+        if (probed) throw refusal
+        if (WavProbeVerdicts.isRefused(verdictKey)) {
+            containerLine("NONE→wav-probe 400 (rejected, this session)", refusal)
+            throw CloudError.refusedBothFormats(endpoint.label, refusal.httpStatus)
+        }
+    }
+
+    /** Sends [samples] as the one WAV pass 1 after an ambiguous container refusal, and settles what it meant. */
+    private fun probeWav(refusal: CloudError, samples: FloatArray, label: String): List<TranscriptSegment> {
+        val wavBytes = WavEncoder.HEADER_BYTES + samples.size.toLong() * WAV_BYTES_PER_SAMPLE
+        if (wavBytes > wavProbeMaxBytes) {
+            containerLine("NONE→wav-probe too large (rejected)", refusal)
+            throw CloudError.refusedNoWavTried(endpoint.label, refusal.httpStatus)
+        }
+        probed = true
+        val wav = WavEncoder.encode(samples)
+        AppLogger.i(TAG, "$label: uploading ${wav.size / BYTES_PER_KB} KB of WAV")
+        val segments = try {
+            send(label, 0) { client.transcribe(endpoint, key, wav, language) }
+        } catch (e: CloudError) {
+            // A real failure (busy, network) stays a retry. A refusal naming the model, language, length or size is that
+            // problem, not the audio's (G10E-R1-G-L7): passed through as it came, and not remembered. Only FORMAT or NONE
+            // on WAV too means the audio itself was refused.
+            if (e.containerReading == null || e.containerReading == Reading.OTHER) throw e
+            WavProbeVerdicts.noteRefused(verdictKey)
+            containerLine("NONE→wav-probe 400 (rejected)", refusal)
+            throw CloudError.refusedBothFormats(endpoint.label, e.httpStatus)
+        }
+        // WAV was taken where the container was not: the container is what the service refused.
+        refusals.markRefused(endpoint)
+        containerLine("NONE→wav-probe ok (marked)", refusal)
+        return segments
+    }
+
+    // ── Shared ──────────────────────────────────────────────────────────────────────────────
+
+    /** One request for pass [index], retried in place while the service is busy (C168). */
+    private fun send(label: String, index: Int, request: () -> List<TranscriptSegment>): List<TranscriptSegment> =
+        PassRetry.run(label, stop) {
+            val failFrom = failFromPass
+            if (failFrom != null && index >= failFrom) {
+                throw CloudError(CloudError.Kind.RETRY_LATER, "Debug fault: pass ${index + 1} failed on purpose.", DEBUG_FAULT_STATUS)
+                    .withRetryAfter(0L) // no wait between PassRetry's tries: the run gives up at once
+            }
+            request()
+        }
+
+    /** A cut on the phone failed, so WAV goes instead (≈ 11x the data): told in the always-on log (G10E-R1-G-L1). */
+    private fun cutFailed(reason: String) {
+        AppLogger.w(TAG, "Could not cut the recording for upload ($reason); sending WAV passes")
+        alwaysOn("cloud container: cut failed ($reason) → wav passes")
+    }
+
+    /** The always-on `cloud container:` line (App. C): statuses, sizes and our own token word, never the body or a name. */
+    private fun containerLine(outcome: String, refusal: CloudError) {
+        alwaysOn(
+            "cloud container: $outcome (status=${refusal.httpStatus ?: 0}, body=${refusal.bodyBytes} bytes, " +
+                "token=${refusal.refusal.token ?: "none"})",
+        )
+    }
+
+    private fun cloudPlan(): List<ChunkPlan.Chunk> = ChunkPlan.plan(audio.length.seekableMs, overlapMs = CloudSeam.CLOUD_OVERLAP_MS)
+
+    /** Joins the passes; a run of more than one says how many seams met at a shared pause (§5.3). */
+    private fun join(passes: List<CloudSeam.Pass>): List<TranscriptSegment> {
+        val joined = CloudSeam.joinCounted(passes)
+        if (passes.size > 1) {
+            if (joined.agreed < joined.total) AppLogger.i(TAG, "seam: midpoint fallback (${joined.total - joined.agreed} of ${joined.total})")
+            alwaysOn("cloud passes: passes=${passes.size} seams=${joined.agreed}/${joined.total}")
+        }
+        return joined.segments
+    }
+
+    private fun muxerFormat(format: UploadFormat.Named): Int =
+        if (format.contentType == "audio/ogg") MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4
+
+    private fun shift(segments: List<TranscriptSegment>, byMs: Long) =
+        segments.map { it.copy(startMs = it.startMs + byMs, endMs = it.endMs + byMs) }
+
+    private companion object {
+        const val TAG = "CV:CloudTranscribe"
+        const val MS_PER_SECOND = 1000L
+        const val BYTES_PER_KB = 1024
+        const val PERCENT = 100
+        const val WAV_BYTES_PER_SAMPLE = 2L
+        const val DEBUG_FAULT_STATUS = 503
+    }
+}
