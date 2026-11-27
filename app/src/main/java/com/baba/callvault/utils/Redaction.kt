@@ -43,6 +43,11 @@ object Redaction {
     /** What a cut line ends with. ASCII, so NFKC on a second pass leaves it alone. */
     const val CUT_SUFFIX = "...(cut)"
 
+    const val WITHHELD_PREFIX = "[line withheld: redactor error "
+
+    private const val MAX_KEYS = 16
+    private const val MAX_KEY_CHARS = 32
+    private const val UNKNOWN_KEY = "<key>"
 
     /**
      * Test hook: called with each stage's name and text; a throw from it is a redactor fault. Null in production.
@@ -52,23 +57,29 @@ object Redaction {
     @Volatile
     internal var faultHook: ((stage: String, line: String) -> Unit)? = null
 
-    /** Cleans [text] for [target]. [salt] is the app's per-install salt for [Target.EXPORT]. */
+    /** Cleans [text] for [target]. [salt] is the app's per-install salt for [Target.EXPORT]; never throws. */
     fun clean(text: String, target: Target, salt: String? = null, namesAroundDate: Boolean = false): String {
         val effectiveSalt = if (target == Target.ALWAYS_ON) null else salt
-        return if (text.indexOf('\n') < 0) {
-            cleanLineClosed(text, target, effectiveSalt, namesAroundDate)
-        } else {
-            text.split('\n').joinToString("\n") { cleanLineClosed(it, target, effectiveSalt, namesAroundDate) }
+        return try {
+            if (text.indexOf('\n') < 0) {
+                cleanLineClosed(text, target, effectiveSalt, namesAroundDate)
+            } else {
+                text.split('\n').joinToString("\n") { cleanLineClosed(it, target, effectiveSalt, namesAroundDate) }
+            }
+        } catch (t: Throwable) {
+            withheld(t, text)
         }
     }
 
-    private fun cleanLineClosed(line: String, target: Target, salt: String?, namesAroundDate: Boolean): String {
+    private fun cleanLineClosed(line: String, target: Target, salt: String?, namesAroundDate: Boolean): String = try {
         val capped = RedactionNormaliser.rawCap(line)
         stage("raw", capped)
         val normalised = RedactionNormaliser.capAtToken(RedactionNormaliser.normalise(capped), LINE_CAP_CHARS, CUT_SUFFIX)
         stage("normalised", normalised)
         val out = matchStage(normalised, target, salt, namesAroundDate)
-        return RedactionNormaliser.capAtToken(out, LINE_CAP_CHARS, CUT_SUFFIX).also { stage("done", it) }
+        RedactionNormaliser.capAtToken(out, LINE_CAP_CHARS, CUT_SUFFIX).also { stage("done", it) }
+    } catch (t: Throwable) {
+        withheld(t, line)
     }
 
     /**
@@ -91,8 +102,7 @@ object Redaction {
     private val URI = Regex("""(?:content|file)://[^\s"'<>)\]]+""")
 
     private fun newRules(text: String, target: Target): String {
-        var t = text
-        t = RedactionDigits.unprotectedStamps(t)
+        var t = RedactionDigits.unprotectedStamps(text)
         t = RedactionDigits.phoneUris(t)
         t = RedactionPaths.paths(t)
         if (target == Target.ALWAYS_ON && t.contains("://")) t = URI.replace(t, RedactionDigits.URI_PLACEHOLDER)
@@ -102,11 +112,36 @@ object Redaction {
         t = RedactionHosts.macs(t)
         t = RedactionDigits.longHexRuns(t)
         t = RedactionDigits.longDigitRuns(t)
-        t = RedactionDigits.shortNumbersAfterPhoneWords(t)
-        return t
+        return RedactionDigits.shortNumbersAfterPhoneWords(t)
     }
 
     private fun stage(name: String, text: String) {
         faultHook?.invoke(name, text)
+    }
+
+    /** The fail-closed form: the error's class and the known keys of [raw]; nothing else of the line. */
+    private fun withheld(t: Throwable, raw: String): String {
+        val keys = try {
+            keysOf(RedactionNormaliser.rawCap(raw))
+        } catch (_: Throwable) {
+            "?"
+        }
+        return "$WITHHELD_PREFIX${t.javaClass.simpleName}] keys=$keys"
+    }
+
+    /** Every `key=` in [raw], in order, at most [MAX_KEYS]: a known key as itself, anything else as [UNKNOWN_KEY]. */
+    internal fun keysOf(raw: String): String {
+        val keys = ArrayList<String>(MAX_KEYS)
+        var eq = raw.indexOf('=')
+        while (eq >= 0 && keys.size < MAX_KEYS) {
+            var start = eq
+            while (start > 0 && (RedactionChars.isAsciiAlnum(raw[start - 1]) || raw[start - 1] == '_')) start--
+            if (start < eq) {
+                val key = raw.substring(start, eq)
+                keys += if (key.length <= MAX_KEY_CHARS && key in KnownLogKeys.ALL) key else UNKNOWN_KEY
+            }
+            eq = raw.indexOf('=', eq + 1)
+        }
+        return keys.joinToString(",")
     }
 }
