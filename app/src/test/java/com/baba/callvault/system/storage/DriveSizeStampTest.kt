@@ -74,7 +74,8 @@ class DriveSizeStampTest {
 
     private fun copyReturns(result: SafHelper.CopyResult, driveReported: Long) {
         coEvery { anyConstructed<DriveCopyClient>().call(any(), any(), any()) } returns
-            DriveCopyClient.Outcome.Reply(DriveCopyProtocol.copyReply(result, CopyTimings(), driveReported, name))
+            // Round 4b: the copier also reports the fresh copy's lastModified, read after the stream closed (UPLOAD evidence needs it).
+            DriveCopyClient.Outcome.Reply(DriveCopyProtocol.copyReply(result, CopyTimings(), driveReported, name, driveMtime = 1_700_000_000_000L))
     }
 
     private fun runCopy() = runBlocking {

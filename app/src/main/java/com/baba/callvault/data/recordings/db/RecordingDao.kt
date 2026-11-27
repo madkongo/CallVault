@@ -179,10 +179,14 @@ interface RecordingDao {
 
     /** Records strong evidence for the Drive copy [driveUri] (Q36, round 4), only while it is still the row's Drive copy. */
     @Query(
-        "UPDATE recordings SET driveEvidenceUri = :driveUri, driveEvidenceSize = :size, driveEvidenceKind = :kind " +
+        "UPDATE recordings SET driveEvidenceUri = :driveUri, driveEvidenceSize = :size, driveEvidenceKind = :kind, driveEvidenceMtime = :mtime " +
             "WHERE displayName = :displayName AND driveUri = :driveUri"
     )
-    suspend fun setDriveEvidence(displayName: String, driveUri: String, size: Long, kind: String): Int
+    suspend fun setDriveEvidence(displayName: String, driveUri: String, size: Long, kind: String, mtime: Long?): Int
+
+    /** The Drive copy changed since its evidence was taken (round 4b): the evidence is dropped, so nothing relies on it any more. */
+    @Query("UPDATE recordings SET driveEvidenceUri = NULL, driveEvidenceSize = NULL, driveEvidenceKind = NULL, driveEvidenceMtime = NULL WHERE displayName = :displayName")
+    suspend fun clearDriveEvidence(displayName: String): Int
 
     @Query("UPDATE recordings SET origin = :origin WHERE displayName = :displayName AND origin IS NOT :origin")
     suspend fun setOrigin(displayName: String, origin: RecordingOrigin): Int

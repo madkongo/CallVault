@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 9,
-    "identityHash": "d5886615713fc36cea5723c447c12644",
+    "identityHash": "99905811d446906b4a26e8030f0b26cc",
     "entities": [
       {
         "tableName": "recordings",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `localUri` TEXT, `driveUri` TEXT, `localSizeBytes` INTEGER, `driveSizeBytes` INTEGER, `lastModified` INTEGER NOT NULL, `durationSeconds` INTEGER, `fingerprint` TEXT, `driveNameStale` INTEGER NOT NULL DEFAULT 0, `driveGoneFirstAt` INTEGER, `driveGoneAt` INTEGER, `driveSeenEqualAt` INTEGER, `origin` TEXT NOT NULL DEFAULT 'LEGACY', `driveEvidenceUri` TEXT, `driveEvidenceSize` INTEGER, `driveEvidenceKind` TEXT, PRIMARY KEY(`displayName`))",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `localUri` TEXT, `driveUri` TEXT, `localSizeBytes` INTEGER, `driveSizeBytes` INTEGER, `lastModified` INTEGER NOT NULL, `durationSeconds` INTEGER, `fingerprint` TEXT, `driveNameStale` INTEGER NOT NULL DEFAULT 0, `driveGoneFirstAt` INTEGER, `driveGoneAt` INTEGER, `driveSeenEqualAt` INTEGER, `origin` TEXT NOT NULL DEFAULT 'LEGACY', `driveEvidenceUri` TEXT, `driveEvidenceSize` INTEGER, `driveEvidenceKind` TEXT, `driveEvidenceMtime` INTEGER, PRIMARY KEY(`displayName`))",
         "fields": [
           {
             "fieldPath": "displayName",
@@ -93,6 +93,11 @@
             "fieldPath": "driveEvidenceKind",
             "columnName": "driveEvidenceKind",
             "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "driveEvidenceMtime",
+            "columnName": "driveEvidenceMtime",
+            "affinity": "INTEGER"
           }
         ],
         "primaryKey": {
@@ -555,7 +560,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd5886615713fc36cea5723c447c12644')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '99905811d446906b4a26e8030f0b26cc')"
     ]
   }
 }

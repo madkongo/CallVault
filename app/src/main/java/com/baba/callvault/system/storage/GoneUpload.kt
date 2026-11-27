@@ -57,7 +57,7 @@ internal object GoneUpload {
             return false
         }
         RecordingCatalog.markDrive(context, c.name, copied.uri, CloudCopyPolicy.driveSizeToRecord(reply.driveSize), deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
-        if (reply.driveSize == c.deviceSize) DriveEvidence.record(context, c.name, copied.uri, c.deviceSize, DriveEvidence.UPLOAD)
+        DriveEvidence.record(context, c.name, copied.uri, c.deviceSize, DriveEvidence.UPLOAD, reply.driveSize, reply.driveMtime)
         journal("copy $safe after a GONE proof -> uploaded again; the device copy is kept")
         return true
     }

@@ -80,7 +80,7 @@ class RetentionKeepsUnsyncedTest {
                 localSizeBytes = 500L, driveSizeBytes = 500L, lastModified = old + 1,
                 origin = RecordingOrigin.RECORDED,
                 // Round 4 (Q36): proven by our confirmed upload, and confirmed by URI in the run (statForTest below).
-                driveEvidenceUri = "content://drive/$synced", driveEvidenceSize = 500L, driveEvidenceKind = DriveEvidence.UPLOAD,
+                driveEvidenceUri = "content://drive/$synced", driveEvidenceSize = 500L, driveEvidenceKind = DriveEvidence.UPLOAD, driveEvidenceMtime = 77L,
             )
         )
         // A Drive copy that stopped short: not proof that the call reached Drive.
@@ -91,7 +91,7 @@ class RetentionKeepsUnsyncedTest {
                 origin = RecordingOrigin.RECORDED,
             )
         )
-        DriveStillThere.statForTest = { DriveCopyProtocol.Presence.PRESENT to 500L }
+        DriveStillThere.statForTest = { DriveCopyProtocol.Stat(DriveCopyProtocol.Presence.PRESENT, 500L, 77L) }
         mockkObject(RecordingsRepository)
         coEvery { RecordingsRepository.deleteCopy(any(), any(), any()) } returns true
     }

@@ -160,14 +160,20 @@ object DriveCopyProtocol {
 
     fun statRequest(uri: Uri) = Bundle().apply { putParcelable(K_URI, uri) }
 
-    fun statReply(answer: Presence, size: Long) = Bundle().apply {
+    const val K_STAT_MTIME = "statMtime"
+
+    fun statReply(answer: Presence, size: Long, mtime: Long = -1L) = Bundle().apply {
         putBoolean(K_OK, true)
         putInt(K_PRESENCE, answer.wire)
         putLong(K_STAT_SIZE, size)
+        putLong(K_STAT_MTIME, mtime)
     }
 
-    /** (answer, size); a failed reply or an unknown value is UNKNOWN. */
-    fun readStat(reply: Bundle): Pair<Presence, Long> = readPresence(reply) to reply.getLong(K_STAT_SIZE, -1L)
+    /** One metadata answer: presence, size and lastModified (-1 unknown). */
+    data class Stat(val presence: Presence, val size: Long, val mtime: Long)
+
+    /** A failed reply or an unknown value is UNKNOWN. */
+    fun readStat(reply: Bundle): Stat = Stat(readPresence(reply), reply.getLong(K_STAT_SIZE, -1L), reply.getLong(K_STAT_MTIME, -1L))
     const val K_EXPECTED_SIZE = "expectedSize"
     const val K_EXPECTED_KEY = "expectedKey"
     const val K_MODE = "mode"
@@ -335,9 +341,10 @@ object DriveCopyProtocol {
      * not say). It is what the app checks before deleting the device copy: a delete never rests on "the copy
      * call returned". [name] is the recording the request named, so the app can refuse a reply for another one.
      */
-    fun copyReply(result: SafHelper.CopyResult, timings: CopyTimings, driveSize: Long, name: String) = Bundle().apply {
+    fun copyReply(result: SafHelper.CopyResult, timings: CopyTimings, driveSize: Long, name: String, driveMtime: Long = -1L) = Bundle().apply {
         putBoolean(K_OK, true)
         putLong(K_DRIVE_SIZE, driveSize)
+        putLong(K_DRIVE_MTIME, driveMtime)
         putString(K_NAME, name)
         when (result) {
             is SafHelper.CopyResult.Copied -> {
@@ -356,7 +363,10 @@ object DriveCopyProtocol {
     }
 
     /** A copy reply read back: the result, the copier's step timings, and the Drive document's reported length. */
-    data class CopyReply(val result: SafHelper.CopyResult, val steps: String, val driveSize: Long)
+    data class CopyReply(val result: SafHelper.CopyResult, val steps: String, val driveSize: Long, val driveMtime: Long = -1L)
+
+    /** Round 4b: the fresh copy's lastModified, read from the provider after the stream was closed; -1 unknown. */
+    const val K_DRIVE_MTIME = "driveMtime"
 
     /**
      * The reply turned back into a result. A successful reply that names another recording than [expectedName]
@@ -385,7 +395,7 @@ object DriveCopyProtocol {
             else SafHelper.CopyResult.Failed("the copier returned no document")
             else -> SafHelper.CopyResult.Failed(reply.getString(K_ERROR) ?: "copy failed")
         }
-        return CopyReply(result, timing, driveSize)
+        return CopyReply(result, timing, driveSize, reply.getLong(K_DRIVE_MTIME, -1L))
     }
 }
 

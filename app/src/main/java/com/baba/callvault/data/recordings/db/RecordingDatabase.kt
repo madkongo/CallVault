@@ -195,6 +195,7 @@ abstract class RecordingDatabase : RoomDatabase() {
             "ALTER TABLE recordings ADD COLUMN driveEvidenceUri TEXT",
             "ALTER TABLE recordings ADD COLUMN driveEvidenceSize INTEGER",
             "ALTER TABLE recordings ADD COLUMN driveEvidenceKind TEXT",
+            "ALTER TABLE recordings ADD COLUMN driveEvidenceMtime INTEGER",
             "CREATE TABLE IF NOT EXISTS `drive_catchup` (`displayName` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `nextAt` INTEGER NOT NULL, " +
                 "`notifiedEpisode` INTEGER NOT NULL, PRIMARY KEY(`displayName`))",
         )

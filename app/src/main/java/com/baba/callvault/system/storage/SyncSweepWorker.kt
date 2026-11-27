@@ -393,10 +393,11 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             val copyResult: SafHelper.CopyResult
             val stepTimes: String
             var driveSize = -1L
+            var driveMtime = -1L
             when (outcome) {
                 is DriveCopyClient.Outcome.Reply -> {
                     val reply = DriveCopyProtocol.readCopyReply(outcome.data, name)
-                    copyResult = reply.result; stepTimes = reply.steps; driveSize = reply.driveSize; stalls = 0
+                    copyResult = reply.result; stepTimes = reply.steps; driveSize = reply.driveSize; driveMtime = reply.driveMtime; stalls = 0
                 }
                 else -> {
                     // Timed out or the copier died (Drive's process going away takes it down): leave the file
@@ -482,7 +483,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             // Strong evidence (Q36, round 4): a VERIFIED proof, or our own fresh upload whose full size Drive reported. Never a listing.
             when {
                 proofThisFile?.verified == true -> DriveEvidence.record(applicationContext, name, driveUri, sourceSize, DriveEvidence.PROOF)
-                !foundByName && CloudCopyPolicy.mayDeleteLocal(driveSize, sourceSize) -> DriveEvidence.record(applicationContext, name, driveUri, sourceSize, DriveEvidence.UPLOAD)
+                !foundByName && CloudCopyPolicy.mayDeleteLocal(driveSize, sourceSize) -> DriveEvidence.record(applicationContext, name, driveUri, sourceSize, DriveEvidence.UPLOAD, driveSize, driveMtime)
             }
         }
 

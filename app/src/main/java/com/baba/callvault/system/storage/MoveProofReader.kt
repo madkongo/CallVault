@@ -56,12 +56,15 @@ internal object MoveProofReader {
         @Suppress("DEPRECATION")
         val uri = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_URI)
             ?: return DriveCopyProtocol.failureReply("bad stat request").also { log("$where: STAT refused: no document") }
+        var mtime = -1L
         val (answer, size) = try {
-            context.contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use { c ->
+            context.contentResolver.query(
+                uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_SIZE, android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null,
+            )?.use { c ->
                 when {
                     !c.moveToFirst() -> statGone(context)
                     c.isNull(0) -> DriveCopyProtocol.Presence.UNKNOWN to -1L
-                    else -> DriveCopyProtocol.Presence.PRESENT to c.getLong(0)
+                    else -> { if (!c.isNull(1)) mtime = c.getLong(1); DriveCopyProtocol.Presence.PRESENT to c.getLong(0) }
                 }
             } ?: (DriveCopyProtocol.Presence.UNKNOWN to -1L)
         } catch (e: java.io.FileNotFoundException) {
@@ -70,7 +73,7 @@ internal object MoveProofReader {
             DriveCopyProtocol.Presence.UNKNOWN to -1L
         }
         log("$where: STAT answered ${answer.name} in ${SystemClock.elapsedRealtime() - start}ms")
-        return DriveCopyProtocol.statReply(answer, size)
+        return DriveCopyProtocol.statReply(answer, size, mtime)
     }
 
     private fun statGone(context: Context) =

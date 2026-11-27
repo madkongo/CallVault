@@ -35,12 +35,20 @@ object DriveEvidence {
     fun isStrong(entry: RecordingEntry): Boolean {
         val local = entry.localSizeBytes ?: return false
         val kindOk = entry.driveEvidenceKind == PROOF || (UPLOAD_COUNTS && entry.driveEvidenceKind == UPLOAD)
-        return kindOk && entry.driveUri != null && entry.driveEvidenceUri == entry.driveUri && entry.driveEvidenceSize == local && local > 0L
+        // An UPLOAD also needs the document's lastModified from that moment (round 4b), so a later change can be seen.
+        val mtimeOk = entry.driveEvidenceKind != UPLOAD || (entry.driveEvidenceMtime ?: 0L) > 0L
+        return kindOk && mtimeOk && entry.driveUri != null && entry.driveEvidenceUri == entry.driveUri && entry.driveEvidenceSize == local && local > 0L
     }
 
-    /** Records evidence for [driveUri] (after markDrive stamped it). Never throws. */
-    suspend fun record(context: Context, name: String, driveUri: Uri, size: Long, kind: String) {
-        if (size <= 0L) return
-        runCatchingSuspend { RecordingDatabase.get(context).recordingDao().setDriveEvidence(name, driveUri.toString(), size, kind) }
+    /**
+     * Records evidence for [driveUri] (after markDrive stamped it). Never throws. An UPLOAD is recorded only when [providerSize] (re-queried
+     * from the provider AFTER the output stream closed, never the bytes written) equals [localSize] and [providerMtime] is known (round 4b).
+     */
+    suspend fun record(context: Context, name: String, driveUri: Uri, localSize: Long, kind: String, providerSize: Long = localSize, providerMtime: Long = -1L) {
+        if (localSize <= 0L || providerSize != localSize) return
+        if (kind == UPLOAD && providerMtime <= 0L) return
+        runCatchingSuspend {
+            RecordingDatabase.get(context).recordingDao().setDriveEvidence(name, driveUri.toString(), localSize, kind, providerMtime.takeIf { it > 0L })
+        }
     }
 }

@@ -88,9 +88,11 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             CloudCopyPolicy.fileTimeoutMs(srcSize),
         )
         var driveSize = -1L
+        var driveMtime = -1L
         val copyResult = when (outcome) {
-            is DriveCopyClient.Outcome.Reply -> DriveCopyProtocol.readCopyReply(outcome.data, name).let { (r, steps, size) ->
+            is DriveCopyClient.Outcome.Reply -> DriveCopyProtocol.readCopyReply(outcome.data, name).let { (r, steps, size, mtime) ->
                 driveSize = size
+                driveMtime = mtime
                 DriveCopyJournal.record(
                     applicationContext,
                     "copy '$name' ${srcSize}B total=${SystemClock.elapsedRealtime() - started}ms $steps -> ${r.javaClass.simpleName}" +
@@ -124,7 +126,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
 
             is SafHelper.CopyResult.Copied -> {
                 AppLogger.i(TAG, "Recording copied to Drive ('$name', ${result.bytes} bytes, deleteLocal=$deleteLocal)")
-                finish(copier, name, result.uri, deleteLocal, src, isSidecar, driveSize, foundByName = false)
+                finish(copier, name, result.uri, deleteLocal, src, isSidecar, driveSize, foundByName = false, driveMtime = driveMtime)
             }
 
             is SafHelper.CopyResult.Failed -> giveUpOrRetry(name, result.reason, isSidecar, fromCatchUp)
@@ -141,6 +143,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         isSidecar: Boolean,
         driveSize: Long,
         foundByName: Boolean,
+        driveMtime: Long = -1L,
     ): Result {
         // SAF providers can refuse deletion. Do not remove the local catalog
         // reference unless deletion actually completed; otherwise the UI loses
@@ -193,7 +196,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             val srcSize = SafHelper.fileSize(applicationContext, src)
             when {
                 proof?.verified == true -> DriveEvidence.record(applicationContext, name, driveUri, srcSize, DriveEvidence.PROOF)
-                !foundByName && verified -> DriveEvidence.record(applicationContext, name, driveUri, srcSize, DriveEvidence.UPLOAD)
+                !foundByName && verified -> DriveEvidence.record(applicationContext, name, driveUri, srcSize, DriveEvidence.UPLOAD, driveSize, driveMtime)
             }
         }
         if (deleteLocal) {

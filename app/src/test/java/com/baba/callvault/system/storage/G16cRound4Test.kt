@@ -51,6 +51,7 @@ class G16cRound4Test {
     private val call = "20240101_101010.000+0200_in_0501111111.ogg"
     private val size = 50_000L
     private val drive get() = DriveSweepHarness.driveUri(call).toString()
+    private val MTIME = 1_700_000_000_000L
 
     @Before
     fun setUp() {
@@ -77,7 +78,7 @@ class G16cRound4Test {
             RecordingEntry(
                 call, localUri = DriveSweepHarness.deviceUri(call).toString(), localSizeBytes = size, driveUri = drive, driveSizeBytes = size,
                 lastModified = 1_000L, origin = RecordingOrigin.RECORDED,
-                driveEvidenceUri = kind?.let { drive }, driveEvidenceSize = kind?.let { size }, driveEvidenceKind = kind,
+                driveEvidenceUri = kind?.let { drive }, driveEvidenceSize = kind?.let { size }, driveEvidenceKind = kind, driveEvidenceMtime = kind?.let { MTIME },
             ),
         )
     }
@@ -88,9 +89,29 @@ class G16cRound4Test {
     }
 
     @Test
+    fun `4b - an UPLOAD whose Drive copy's lastModified changed is not deleted, and its evidence is downgraded`() = runBlocking<Unit> {
+        row(DriveEvidence.UPLOAD)
+        DriveStillThere.statForTest = { DriveCopyProtocol.Stat(Presence.PRESENT, size, MTIME + 1) }
+        retention()
+        assertTrue(call in DriveSweepHarness.files)
+        assertEquals(null, RecordingDatabase.get(context).recordingDao().findByName(call)!!.driveEvidenceKind)
+    }
+
+    @Test
+    fun `4b - no UPLOAD evidence when the provider's size after the upload differs, or its lastModified is unknown`() = runBlocking<Unit> {
+        RecordingCatalog.markDrive(context, call, DriveSweepHarness.driveUri(call), size, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+        DriveEvidence.record(context, call, DriveSweepHarness.driveUri(call), size, DriveEvidence.UPLOAD, providerSize = size - 1, providerMtime = MTIME)
+        assertEquals(null, RecordingDatabase.get(context).recordingDao().findByName(call)!!.driveEvidenceKind)
+        DriveEvidence.record(context, call, DriveSweepHarness.driveUri(call), size, DriveEvidence.UPLOAD, providerSize = size, providerMtime = -1L)
+        assertEquals(null, RecordingDatabase.get(context).recordingDao().findByName(call)!!.driveEvidenceKind)
+        DriveEvidence.record(context, call, DriveSweepHarness.driveUri(call), size, DriveEvidence.UPLOAD, providerSize = size, providerMtime = MTIME)
+        assertEquals(MTIME, RecordingDatabase.get(context).recordingDao().findByName(call)!!.driveEvidenceMtime)
+    }
+
+    @Test
     fun `a listing-only Drive size never lets retention delete the phone copy`() = runBlocking<Unit> {
         row(kind = null)
-        DriveStillThere.statForTest = { Presence.PRESENT to size }
+        DriveStillThere.statForTest = { DriveCopyProtocol.Stat(Presence.PRESENT, size, MTIME) }
         retention()
         assertTrue(call in DriveSweepHarness.files)
     }
@@ -98,7 +119,7 @@ class G16cRound4Test {
     @Test
     fun `strong evidence but the Drive copy is gone at the same-run check - kept`() = runBlocking<Unit> {
         row(DriveEvidence.UPLOAD)
-        DriveStillThere.statForTest = { Presence.GONE to -1L }
+        DriveStillThere.statForTest = { DriveCopyProtocol.Stat(Presence.GONE, -1L, -1L) }
         retention()
         assertTrue(call in DriveSweepHarness.files)
     }
@@ -106,7 +127,7 @@ class G16cRound4Test {
     @Test
     fun `strong evidence but the Drive copy changed size - kept`() = runBlocking<Unit> {
         row(DriveEvidence.PROOF)
-        DriveStillThere.statForTest = { Presence.PRESENT to size - 1 }
+        DriveStillThere.statForTest = { DriveCopyProtocol.Stat(Presence.PRESENT, size - 1, MTIME) }
         retention()
         assertTrue(call in DriveSweepHarness.files)
     }
@@ -122,7 +143,7 @@ class G16cRound4Test {
     @Test
     fun `strong evidence and the Drive copy confirmed by URI in the same run - the phone copy ages out`() = runBlocking<Unit> {
         row(DriveEvidence.PROOF)
-        DriveStillThere.statForTest = { uri -> if (uri.toString() == drive) Presence.PRESENT to size else null }
+        DriveStillThere.statForTest = { uri -> if (uri.toString() == drive) DriveCopyProtocol.Stat(Presence.PRESENT, size, MTIME) else null }
         retention()
         assertFalse(call in DriveSweepHarness.files)
     }
@@ -147,7 +168,7 @@ class G16cRound4Test {
                 override val where = "upload"
                 override suspend fun call(what: Int, data: Bundle, timeoutMs: Long): DriveCopyClient.Outcome {
                     val r = DriveCopyProtocol.readCopyRequest(data)!!
-                    return DriveCopyClient.Outcome.Reply(DriveCopyProtocol.copyReply(SafHelper.CopyResult.Copied(DriveSweepHarness.driveUri(r.name), r.sourceSize), CopyTimings(), r.sourceSize, r.name))
+                    return DriveCopyClient.Outcome.Reply(DriveCopyProtocol.copyReply(SafHelper.CopyResult.Copied(DriveSweepHarness.driveUri(r.name), r.sourceSize), CopyTimings(), r.sourceSize, r.name, MTIME))
                 }
                 override fun close() = Unit
             }

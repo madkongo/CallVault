@@ -88,4 +88,6 @@ data class RecordingEntry(
     val driveEvidenceUri: String? = null,
     val driveEvidenceSize: Long? = null,
     val driveEvidenceKind: String? = null,
+    /** Round 4b: the Drive document's lastModified when the UPLOAD evidence was taken (read from the provider after the stream closed). */
+    val driveEvidenceMtime: Long? = null,
 )

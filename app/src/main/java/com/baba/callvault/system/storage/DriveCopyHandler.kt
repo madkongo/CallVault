@@ -217,8 +217,21 @@ object DriveCopyHandler {
             is SafHelper.CopyResult.Failed -> "FAILED (${result.reason})"
         }
         log("$where: COPY done '${r.name}' $kind in ${SystemClock.elapsedRealtime() - start}ms, Drive reports $driveSize bytes" + if (verifyTries > 0) " (asked $verifyTries extra times)" else "")
-        return DriveCopyProtocol.copyReply(result, timings, driveSize, r.name)
+        // Round 4b (Q36): the document's lastModified, read from the provider after the stream was closed (as the size above), so the
+        // evidence of a fresh upload can be checked for change later. Unreadable is -1: no UPLOAD evidence then.
+        val driveMtime = when (result) {
+            is SafHelper.CopyResult.Copied -> documentMtime(context, result.uri)
+            else -> -1L
+        }
+        return DriveCopyProtocol.copyReply(result, timings, driveSize, r.name, driveMtime)
     }
+
+    /** The document's COLUMN_LAST_MODIFIED, or -1 when unknown. */
+    internal fun documentMtime(context: Context, uri: android.net.Uri): Long = runCatching {
+        context.contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_LAST_MODIFIED), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) c.getLong(0).takeIf { it > 0L } else null
+        }
+    }.getOrNull() ?: -1L
 
     /**
      * The destination of an after-call copy (the caller has not listed the folder), from ONE listing of it:

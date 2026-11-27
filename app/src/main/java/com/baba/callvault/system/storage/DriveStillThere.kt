@@ -27,16 +27,25 @@ internal class DriveStillThere(private val context: Context) {
     suspend fun confirms(entry: RecordingEntry): Boolean {
         val uri = entry.driveUri ?: return false
         val expected = entry.driveEvidenceSize ?: return false
-        val (answer, size) = statForTest?.invoke(Uri.parse(uri)) ?: realStat(Uri.parse(uri)) ?: return false.also { unknown++ }
+        val stat = statForTest?.invoke(Uri.parse(uri)) ?: realStat(Uri.parse(uri)) ?: return false.also { unknown++ }
+        val evidenceMtime = entry.driveEvidenceMtime
         return when {
-            answer == DriveCopyProtocol.Presence.PRESENT && size == expected -> true
-            answer == DriveCopyProtocol.Presence.PRESENT -> false.also { changed++ }
-            answer == DriveCopyProtocol.Presence.GONE -> false.also { gone++ }
-            else -> false.also { unknown++ }
+            stat.presence == DriveCopyProtocol.Presence.GONE -> false.also { gone++ }
+            stat.presence != DriveCopyProtocol.Presence.PRESENT -> false.also { unknown++ }
+            // Round 4b: an UPLOAD's evidence also holds the document's lastModified; it must be unchanged (and readable) too.
+            stat.size == expected && (evidenceMtime == null || stat.mtime == evidenceMtime) -> true
+            evidenceMtime != null && stat.mtime <= 0L -> false.also { unknown++ }
+            else -> false.also {
+                changed++
+                // The Drive copy changed since its evidence was taken: downgrade it, so nothing relies on it until a new proof or upload.
+                com.baba.callvault.utils.runCatchingSuspend {
+                    com.baba.callvault.data.recordings.db.RecordingDatabase.get(context).recordingDao().clearDriveEvidence(entry.displayName)
+                }
+            }
         }
     }
 
-    private suspend fun realStat(uri: Uri): Pair<DriveCopyProtocol.Presence, Long>? {
+    private suspend fun realStat(uri: Uri): DriveCopyProtocol.Stat? {
         if (!DocumentProbe.networkValidated(context)) return null // Drive unreachable: unknown, keep
         val c = copier ?: DriveCopyClient(context, honorStop = false).also { copier = it }
         val outcome = c.call(DriveCopyProtocol.MSG_STAT, DriveCopyProtocol.statRequest(uri), STAT_TIMEOUT_MS)
@@ -56,6 +65,6 @@ internal class DriveStillThere(private val context: Context) {
 
         /** Tests only: the stat answer per Drive URI (null answer = no reply). */
         @androidx.annotation.VisibleForTesting
-        @Volatile internal var statForTest: ((Uri) -> Pair<DriveCopyProtocol.Presence, Long>?)? = null
+        @Volatile internal var statForTest: ((Uri) -> DriveCopyProtocol.Stat?)? = null
     }
 }
