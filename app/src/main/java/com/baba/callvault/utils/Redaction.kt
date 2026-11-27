@@ -77,11 +77,15 @@ object Redaction {
      */
     @VisibleForTesting
     internal fun matchStage(normalised: String, target: Target, salt: String? = null, namesAroundDate: Boolean = false): String {
-        var t = newRules(normalised, target)
+        val spans = RedactionSpans()
+        var t = spans.protect(normalised)
+        stage("protected", t)
+        t = newRules(t, target)
         stage("rules", t)
+        t = spans.restoreContactTokens(t)
         t = TraceText.scrubHosts(LogRedaction.redact(t, salt, namesAroundDate))
         stage("existing", t)
-        return t
+        return spans.restoreAll(t)
     }
 
     private val URI = Regex("""(?:content|file)://[^\s"'<>)\]]+""")
