@@ -51,6 +51,9 @@ class TranscriptionSchedulerTest {
         )
     }
 
+    @org.junit.After
+    fun tearDown() = QueueTestKit.reset(context)
+
     private fun sweepStates(): List<WorkInfo.State> =
         WorkManager.getInstance(context)
             .getWorkInfosForUniqueWork(TranscriptionScheduler.WORK_NAME)
@@ -105,10 +108,11 @@ class TranscriptionSchedulerTest {
 
         runBlocking { TranscriptionScheduler.stopNow(context) }
 
-        val manual = WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME)
+        val tapped = WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWork(TranscriptionControl.TAP_WORK_PREFIX + "call.ogg")
             .get()
-        assertTrue(manual.all { it.state.isFinished })
+        assertTrue(tapped.isNotEmpty())
+        assertTrue(tapped.all { it.state.isFinished })
     }
 
     // -- C127: a new hour moves the nightly run ------------------------------------------------
@@ -166,8 +170,9 @@ class TranscriptionSchedulerTest {
 
     // -- C124: an after-call run is its own work, not a link in the tap chain ---------------------
 
+    /** A tap is its own unique work since G10-B (§3.1). */
     private fun manualInfos() =
-        WorkManager.getInstance(context).getWorkInfosForUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME).get()
+        WorkManager.getInstance(context).getWorkInfosForUniqueWork(TranscriptionControl.TAP_WORK_PREFIX + "tapped.ogg").get()
 
     @Test
     fun an_after_call_run_waiting_for_a_charger_does_not_block_a_tapped_run() {
@@ -199,15 +204,19 @@ class TranscriptionSchedulerTest {
     }
 
     @Test
-    fun stopping_also_cancels_a_queued_after_call_run() {
+    fun the_pill_stop_leaves_another_calls_waiting_after_call_run() {
+        // G10 §3.1 (H6) reverses C124's "Stop also cancels a queued after-call run": the pill stops what RUNS. A waiting
+        // after-call run is another call's, and in after-call mode nothing else would ever transcribe it.
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)
+        AppPreferences(context).setTranscriptionRequiresCharging(true)
         TranscriptionScheduler.transcribeAfterCallIfEnabled(context, "call1.ogg")
 
         runBlocking { TranscriptionScheduler.stopNow(context) }
 
         val infos = WorkManager.getInstance(context)
             .getWorkInfosForUniqueWork(TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + "call1.ogg").get()
-        assertTrue(infos.all { it.state.isFinished })
+        assertTrue(infos.none { it.state.isFinished })
+        AppPreferences(context).setTranscriptionRequiresCharging(false)
     }
 
     // -- R10: an automatic after-call run does not start on a nearly flat battery -----------------

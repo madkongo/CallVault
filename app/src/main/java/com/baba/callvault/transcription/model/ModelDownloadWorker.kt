@@ -73,7 +73,12 @@ class ModelDownloadWorker(
         // a blocking read when the new one begins, both used to append to the same .part — a duplicated
         // chunk, a file that fails its digest, "the download was damaged" (report 2026-09-28). The new
         // attempt now waits here until the old one has let go of the file.
-        ModelWriters.forModel(model).withLock { downloadAndInstall(dir, model) }
+        ModelWriters.forModel(model).withLock { downloadAndInstall(dir, model) }.also {
+            // A transcription that waited for this model starts now, not after its back-off (G10-B r2, H1: MODEL_MISSING).
+            if (ModelRepository.isInstalled(dir, model)) {
+                com.baba.callvault.transcription.TranscriptionKick.request(applicationContext, com.baba.callvault.transcription.TranscriptionKick.Reason.MODEL_READY)
+            }
+        }
     }
 
     /** Settles what an earlier attempt left, downloads the rest, verifies, installs. Runs under [ModelWriters.forModel]. */

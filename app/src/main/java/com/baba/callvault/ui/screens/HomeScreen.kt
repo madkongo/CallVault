@@ -13,7 +13,7 @@ import com.baba.callvault.data.share.ShareableCalls
 import com.baba.callvault.data.share.ShareableCall
 import com.baba.callvault.data.share.SharePart
 import com.baba.callvault.transcription.cloud.CloudEndpoint
-import com.baba.callvault.transcription.TranscriptionScheduler
+import com.baba.callvault.transcription.TranscriptionStops
 import com.baba.callvault.ui.common.TranscribeAgainDialog
 import com.baba.callvault.data.transcripts.TranscribeAgain
 import com.baba.callvault.transcription.TranscriptionRouting
@@ -2185,7 +2185,7 @@ fun HomeScreen(
             transcribingAgainOnCloud = transcript?.transcript
                 ?.takeIf { it.state == TranscriptState.RUNNING }
                 ?.modelId?.let { CloudEndpoint.isCloudEngineId(it) } == true,
-            onStopTranscribing = { transcriptScope.launch { TranscriptionScheduler.stopNow(context) } },
+            onStopTranscribing = { TranscriptionStops.fromScreen(context, displayName) },
             callKey = displayName,
             previousCall = neighbours.first,
             nextCall = neighbours.second,

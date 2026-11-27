@@ -51,11 +51,17 @@ class AfterCallSimWiringTest {
             context,
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build()
         )
-        TranscriptionWorker.afterCallSimSkip = { _, _ -> asked++; true }
+        TranscriptionWorker.afterCallSimSkip = { _, _, _ -> asked++; true }
+        // An after-call run checks its mode first (G10 §3.5): these runs are in "after each call" mode, as queued.
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)
     }
 
     @After
     fun tearDown() {
+        // Nothing this class enqueued may outlive it (FIXER-RULES test isolation).
+        runBlocking { TranscriptionScheduler.afterCallCancel?.join() }
+        WorkManager.getInstance(context).cancelAllWork().result.get()
+        WorkManagerTestInitHelper.closeWorkDatabase()
         TranscriptionWorker.afterCallSimSkip = AfterCallSimGate::skipTranscription
         TranscriptionRunGate.reset()
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.MANUAL)
@@ -94,6 +100,11 @@ class AfterCallSimWiringTest {
     }
 
     private fun afterCallFlags(): List<Boolean> {
+        // The DAO is read directly, which skips WorkManager's serial task executor, while every enqueue before it is
+        // still queued there (this test WorkManager sets only the worker executor). A WorkManager query runs on that same
+        // serial executor, so waiting for one first means every earlier enqueue has landed. Without it the read raced the
+        // after-call enqueue (it now follows a kick-job enqueue) and saw no after-call request about 1 run in 3.
+        WorkManager.getInstance(context).getWorkInfosByTag(TranscriptionScheduler.TAG_RUN).get()
         val dao = WorkManagerImpl.getInstance(context).workDatabase.workSpecDao()
         return dao.getAllWorkSpecIds().mapNotNull { dao.getWorkSpec(it) }
             .map { it.input.getBoolean(TranscriptionWorker.KEY_AFTER_CALL, false) }
@@ -107,6 +118,8 @@ class AfterCallSimWiringTest {
         TranscriptionScheduler.enqueueSweepRetry(context)
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
         TranscriptionScheduler.apply(context)
+        // The mode-change cancel runs off the caller's thread (G10 §3.5); it ends before the mode is switched back.
+        kotlinx.coroutines.runBlocking { TranscriptionScheduler.afterCallCancel?.join() }
         assertTrue(afterCallFlags().isNotEmpty())
         assertFalse(afterCallFlags().any { it })
 

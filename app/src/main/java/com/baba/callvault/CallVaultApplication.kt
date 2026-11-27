@@ -21,7 +21,6 @@ import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.system.storage.RetentionScheduler
 import com.baba.callvault.system.storage.SyncScheduler
 import com.baba.callvault.summary.SummaryModel
-import com.baba.callvault.transcription.TranscriptionQueue
 import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.system.updates.UpdateScheduler
@@ -229,13 +228,16 @@ class CallVaultApplication : Application() {
         // the interruption may never reach the Kotlin that would reset the row. Left alone the row
         // shows an untappable spinner for ever, and the queue skips RUNNING so no automatic sweep
         // would rescue it either. A fresh process means nothing from before is still transcribing.
+        // A waiting transcription starts when the run or model it waited for is done, not after its back-off (G10 §3.9).
+        com.baba.callvault.transcription.TranscriptionKick.install(applicationContext)
         Thread {
             // One blocking bridge for both steps on this start-up thread (the threading guard allows exactly one here).
             // The second step settles finished transcripts whose recording could not be confirmed when stored (G10 §2.2 step 4).
             runCatching {
                 runBlocking {
-                    // Each step on its own: a failure in one never skips the other.
-                    val released = runCatchingSuspend { TranscriptionQueue.releaseStaleWork(applicationContext) }
+                    // Each step on its own: a failure in one never skips the other. The queue's pass is prune -> release ->
+                    // kick, in that order (G10 §3.7, r3 R3-1).
+                    val released = runCatchingSuspend { com.baba.callvault.transcription.TranscriptionAppStart.run(applicationContext) }
                         .getOrElse { AppLogger.w(TAG, "Releasing stale transcription rows failed: ${it.message}"); 0 }
                     runCatchingSuspend { com.baba.callvault.transcription.RunStore.settlePending(applicationContext) }
                         .onFailure { AppLogger.w(TAG, "Settling pending transcript checks failed: ${it.javaClass.simpleName}") }

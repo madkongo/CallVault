@@ -19,6 +19,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.baba.callvault.ProcessScope
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.transcription.cloud.TranscriptionService
@@ -27,6 +28,8 @@ import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
 
@@ -68,6 +71,9 @@ object TranscriptionScheduler {
     /** Wait before the sweep's one-time retry; WorkManager's own backoff takes over if that run retries too. */
     private const val SWEEP_RETRY_DELAY_MINUTES = 15L
 
+    /** A tap's fallback back-off when a kick is missed (G10 §3.1): LINEAR is delay x attempt, so it stays short. */
+    private const val TAP_BACKOFF_SECONDS = 30L
+
     /** Linear back-off of an after-call run that had to defer to another run: asked again every minute. */
     private const val AFTER_CALL_BACKOFF_MINUTES = 1L
 
@@ -88,6 +94,11 @@ object TranscriptionScheduler {
 
         // Manual and per-call both mean "no sweep": per-call keeps up with new calls and deliberately
         // never touches the back catalogue.
+        // A mode that no longer transcribes on call end drops the after-call runs still waiting (G10 §3.5, N2-116).
+        // One at a time (r2 Kotlin L5): a cancel already running reads the list after this call anyway.
+        if (!mode.transcribesOnCallEnd && afterCallCancel?.isActive != true) {
+            afterCallCancel = ProcessScope.scope.launch { cancelQueuedAfterCallRuns(context.applicationContext) }
+        }
         if (!mode.needsPeriodicSweep) {
             workManager.cancelUniqueWork(WORK_NAME)
             // Forgotten, so switching back on re-enqueues instead of KEEP-ing a request that no longer exists.
@@ -118,6 +129,7 @@ object TranscriptionScheduler {
             .setInitialDelay(nextDailyDelayMillis(hour, minute), TimeUnit.MILLISECONDS)
             .addTag(TAG_RUN)
             .addTag(TAG_PERIODIC)
+            .addTag(TranscriptionTags.Kind.SWEEP.tag)
             .build()
 
         // UPDATE is not used: it keeps the queued request's own timing, so a new hour was ignored once the
@@ -167,18 +179,46 @@ object TranscriptionScheduler {
         userRequested: Boolean = false,
         /** A per-run engine (#72 "transcribe again"); null uses the setting. Only reaches a named recording. */
         service: TranscriptionService? = null,
+        /** The delete-stamp sequence the request site read (G10 §2.7, written by G11-A2's sites); null = absent = 0. */
+        requestSeq: Long? = null,
     ) {
         supersedeParked(context, displayName)
-        val request = oneTimeRequest(context, displayName, requiresCharging, language, userRequested, service)
+        supersedeOldNames(context, displayName)
+        val request = oneTimeRequest(
+            context, displayName, requiresCharging, language, userRequested, service,
+            kind = if (displayName == null) TranscriptionTags.Kind.SWEEP else TranscriptionTags.Kind.TAP,
+            requestSeq = requestSeq,
+        )
 
-        // APPEND rather than KEEP: two different recordings tapped in a row must both be transcribed,
-        // while the queue-draining variant still cannot run twice at once.
+        // Each recording its own chain (G10 §3.1, #271): one tap's retry or failure never holds another recording's tap
+        // back, and a recording's Stop cancels its own chain only. APPEND_OR_REPLACE keeps a second redo of the SAME
+        // recording behind the first (C95). The queue drain keeps the old shared name, so it still cannot run twice.
         WorkManager.getInstance(context).enqueueUniqueWork(
-            MANUAL_WORK_NAME,
+            if (displayName == null) MANUAL_WORK_NAME else TranscriptionControl.TAP_WORK_PREFIX + displayName,
             ExistingWorkPolicy.APPEND_OR_REPLACE,
             request
         )
         AppLogger.i(TAG, "Transcription requested (${displayName ?: "whole queue"}).")
+    }
+
+    /**
+     * A kicked request built again from its tags (G10 §3.9), under its own unique name, with REPLACE: the same inputs and
+     * constraints (`requestSeq` carried, never re-read), and WorkManager's back-off starts again from nothing.
+     */
+    internal fun enqueueRebuilt(context: Context, uniqueName: String, tags: TranscriptionTags.Request) {
+        val afterCall = tags.kind == TranscriptionTags.Kind.AFTER_CALL
+        val request = oneTimeRequest(
+            context,
+            tags.name,
+            requiresCharging = afterCall && AppPreferences(context).getTranscriptionRequiresCharging(),
+            language = tags.language,
+            userRequested = tags.userRequested,
+            service = tags.service?.let { TranscriptionService.fromKey(it) },
+            afterCall = afterCall,
+            kind = tags.kind,
+            requestSeq = tags.requestSeq,
+        )
+        WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
     }
 
     private fun oneTimeRequest(
@@ -189,6 +229,8 @@ object TranscriptionScheduler {
         userRequested: Boolean,
         service: TranscriptionService?,
         afterCall: Boolean = false,
+        kind: TranscriptionTags.Kind? = if (afterCall) TranscriptionTags.Kind.AFTER_CALL else TranscriptionTags.Kind.TAP,
+        requestSeq: Long? = null,
     ): androidx.work.OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<TranscriptionWorker>()
             .apply {
@@ -203,6 +245,7 @@ object TranscriptionScheduler {
                             TranscriptionWorker.KEY_SERVICE to service?.key,
                             // Only an after-call run is subject to the one-SIM rule (issue #81), checked by the worker.
                             TranscriptionWorker.KEY_AFTER_CALL to afterCall,
+                            TranscriptionWorker.KEY_REQUEST_SEQ to requestSeq,
                         )
                     )
                 }
@@ -218,6 +261,19 @@ object TranscriptionScheduler {
                         .build()
                 )
                 addTag(TAG_RUN)
+                // What later readers need and WorkManager never shows again: kind, recording and inputs (G10 §3.1).
+                TranscriptionTags.tagsFor(
+                    TranscriptionTags.Request(
+                        kind = kind,
+                        name = displayName,
+                        language = language.takeIf { displayName != null },
+                        service = service?.key.takeIf { displayName != null },
+                        userRequested = userRequested && displayName != null,
+                        requestSeq = requestSeq.takeIf { displayName != null },
+                    )
+                ).forEach(::addTag)
+                // A tap's back-off is only the fallback when a kick is missed (§3.1, §3.9).
+                if (displayName != null && !afterCall) setBackoffCriteria(BackoffPolicy.LINEAR, TAP_BACKOFF_SECONDS, TimeUnit.SECONDS)
                 if (afterCall) setBackoffCriteria(BackoffPolicy.LINEAR, AFTER_CALL_BACKOFF_MINUTES, TimeUnit.MINUTES)
             }
             .build()
@@ -242,6 +298,8 @@ object TranscriptionScheduler {
             )
             .setInitialDelay(SWEEP_RETRY_DELAY_MINUTES, TimeUnit.MINUTES)
             .addTag(TAG_RUN)
+            .addTag(TranscriptionTags.Kind.SWEEP.tag)
+            .addTag(TranscriptionTags.SWEEP_RETRY)
             .build()
         WorkManager.getInstance(context)
             .enqueueUniqueWork(SWEEP_RETRY_WORK_NAME, ExistingWorkPolicy.KEEP, request)
@@ -249,36 +307,13 @@ object TranscriptionScheduler {
     }
 
     /**
-     * Stops whatever is transcribing right now, without giving up the nightly sweep.
-     *
-     * WorkManager has no "stop this execution, keep the schedule" call: cancelling the unique
-     * periodic work removes the *schedule* as well as the run. So the schedule is rebuilt immediately
-     * afterwards by [apply], which also keeps this honest in MANUAL mode — there, apply cancels, so
-     * stopping does not conjure a sweep the user never asked for.
+     * The pill's Stop, "stop what runs" (G10 §3.1): the decoding runs and the queued taps, never another call's after-call run
+     * that is waiting. See [TranscriptionStops.stopWhatRuns]. Returns how many stale rows were released.
      */
-    suspend fun stopNow(context: Context) {
-        // First, because it is the only thing that actually stops the work: cancelling the worker
-        // does not interrupt whisper, which sits in one blocking native call.
-        // Written to the runs' own tokens BEFORE the work is cancelled, so the worker's system stop cannot
-        // win over the user's (G10 §2.5, H5). Every transcription run today; G10-B narrows it per recording.
-        EngineRuns.interruptKinds(RunKind.TRANSCRIPTION, Interrupt.UserStop)
+    suspend fun stopNow(context: Context): Int = TranscriptionStops.stopWhatRuns(context)
 
-        val workManager = WorkManager.getInstance(context)
-        workManager.cancelUniqueWork(MANUAL_WORK_NAME)
-        workManager.cancelUniqueWork(WORK_NAME)
-        workManager.cancelUniqueWork(SWEEP_RETRY_WORK_NAME)
-        // Every other transcription request too (each after-call run is its own unique work, C124).
-        workManager.cancelAllWorkByTag(TAG_RUN)
-        // Parked runs are cancelled with the rest; forgotten too, or the next switch would revive what was stopped.
-        TranscriptionParking.all(context).forEach { TranscriptionParking.clear(context, it.key) }
-        apply(context)
-
-        // The cancelled worker cannot be trusted to reset the row it was working on — whisper sits in
-        // a blocking native call, so the cancellation may never reach the Kotlin that would do it.
-        // Do it here instead, from a process that is definitely still alive.
-        val released = TranscriptionQueue.releaseStaleWork(context)
-        AppLogger.i(TAG, "Transcription stopped on request; schedule re-applied, $released row(s) released.")
-    }
+    /** A recording's Stop (G10 §3.1): only [displayName]'s runs and taps. See [TranscriptionStops.stopRecording]. */
+    suspend fun stopNow(context: Context, displayName: String): Int = TranscriptionStops.stopRecording(context, displayName)
 
     /**
      * Transcribes [displayName] if the user asked for each call to be done as it ends.
@@ -292,6 +327,8 @@ object TranscriptionScheduler {
      * be transcribed at all.
      */
     fun transcribeAfterCallIfEnabled(context: Context, displayName: String) {
+        // Every mode (r2 L4): a run held for this call is due again now. Only an enqueue here; the query runs in the kick job.
+        TranscriptionKick.request(context, TranscriptionKick.Reason.CALL_END)
         val prefs = AppPreferences(context)
         val mode = prefs.getTranscriptionMode()
         if (!mode.transcribesOnCallEnd) {
@@ -321,6 +358,38 @@ object TranscriptionScheduler {
         )
     }
 
+    /** The last mode-change cancel [apply] started; tests join it. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var afterCallCancel: Job? = null
+
+    /**
+     * A mode that no longer transcribes on call end (G10 §3.5): the after-call runs still WAITING are cancelled (a RUNNING
+     * one finishes; the worker's own mode check drops one that starts later), and parked after-call runs are forgotten.
+     * Blocking (one bounded WorkManager read). UNREAD cancels nothing here and leaves it to the run-time check.
+     */
+    internal fun cancelQueuedAfterCallRuns(context: Context): Int {
+        if (AppPreferences(context).getTranscriptionMode().transcribesOnCallEnd) return 0
+        val workManager = WorkManager.getInstance(context)
+        val waiting = TranscriptionWorkList.byTag(context, TranscriptionTags.Kind.AFTER_CALL.tag)
+            ?.filter { it.state == androidx.work.WorkInfo.State.ENQUEUED || it.state == androidx.work.WorkInfo.State.BLOCKED }
+        if (waiting == null) AppLogger.w(TAG, "Mode change: the work list could not be read; each after-call run checks the mode itself")
+        waiting?.forEach {
+            // Asked again before each cancel: a switch back to "after each call" meanwhile keeps the runs it queued.
+            if (AppPreferences(context).getTranscriptionMode().transcribesOnCallEnd) return 0
+            workManager.cancelWorkById(it.id)
+            TranscriptionDeferrals.clear(context, it.id)
+        }
+        val parked = TranscriptionParking.all(context).filter { it.afterCall }
+        parked.forEach {
+            TranscriptionParking.clear(context, it.key)
+            workManager.cancelUniqueWork(PARKED_WORK_PREFIX + it.key)
+        }
+        val cancelled = (waiting?.size ?: 0) + parked.size
+        if (cancelled > 0) AppLogger.i(TAG, "Mode change: $cancelled waiting after-call run(s) cancelled")
+        return cancelled
+    }
+
     /**
      * Holds a run back until Wi-Fi (audit #16): it is remembered, and queued as one-time work whose network rule is the
      * current one, so it starts the moment an allowed network is there instead of on a back-off up to 5 h long. Replaces
@@ -335,6 +404,17 @@ object TranscriptionScheduler {
     private fun journal(context: Context, line: String) {
         AppLogger.i(TAG, line)
         com.baba.callvault.system.storage.DriveCopyJournal.record(context, "transcription: $line")
+    }
+
+    /**
+     * A new tap for [displayName] replaces taps still queued under its OLD names (a rename since, §3.2): both resolve to this
+     * recording, so leaving them would transcribe it twice (r2 Kotlin L6). The newest request is the user's latest choice.
+     */
+    private fun supersedeOldNames(context: Context, displayName: String?) {
+        if (displayName == null) return
+        val old = runCatching { RenameForwarding.withNamesForwardingTo(context, listOf(displayName)) - displayName }.getOrDefault(emptySet())
+        old.forEach { WorkManager.getInstance(context).cancelUniqueWork(TranscriptionControl.TAP_WORK_PREFIX + it) }
+        if (old.isNotEmpty()) journal(context, "a tap queued under an older name of the same recording was replaced by a new request")
     }
 
     /** A new request for [displayName] replaces its parked run: the same call must not be transcribed twice. */
@@ -355,6 +435,11 @@ object TranscriptionScheduler {
             userRequested = parked.userRequested,
             service = parked.service?.let { TranscriptionService.fromKey(it) },
             afterCall = parked.afterCall,
+            kind = when {
+                parked.displayName == null -> TranscriptionTags.Kind.SWEEP
+                parked.afterCall -> TranscriptionTags.Kind.AFTER_CALL
+                else -> TranscriptionTags.Kind.TAP
+            },
         )
         WorkManager.getInstance(context)
             .enqueueUniqueWork(PARKED_WORK_PREFIX + parked.key, ExistingWorkPolicy.REPLACE, request)

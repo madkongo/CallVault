@@ -72,6 +72,12 @@ object DebugFaults {
 
         /** G05-A §0: a Shizuku delivery is handled this many ms late (the late-delivery run). App side. */
         SHIZUKU_BIND_LATE("shizuku_bind_late"),
+
+        /** G10 §0: every bounded transcription WorkManager read answers UNREAD (G10-B's keep-everything rows). App side. */
+        TX_WM_UNREAD("tx_wm_unread"),
+
+        /** G10 §0: the recordings catalog read of the transcription queue answers UNREAD (rename resolve, kick probe). App side. */
+        TX_CATALOG_UNREAD("tx_catalog_unread"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

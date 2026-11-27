@@ -118,7 +118,10 @@ class TranscriptionRunner(
      * Set when a recording was left QUEUED by a system stop or a yield (G10 §2.5): resumable, never FAILED or DONE. The
      * worker returns retry for it and records the retry as a deferral (it bills nothing, so it may be kicked, r3 L3).
      */
-    var systemStopped: Boolean = false
+    val systemStopped: Boolean get() = deferCause != null
+
+    /** What the resumable stop waited for, so a kick restarts it only when that is resolved (G10-B r2, H1). */
+    internal var deferCause: TranscriptionDeferrals.Cause? = null
         private set
 
     /** Test seam: sees each run's token as it is created, before anything is decoded. */
@@ -197,11 +200,14 @@ class TranscriptionRunner(
         request: RunRequest = RunRequest(),
     ): Boolean {
         val isCloud = CloudEndpoint.isCloudEngineId(modelId)
-        val token = request.tokenFor(context, displayName, if (isCloud) RunEngine.CLOUD else RunEngine.ON_DEVICE)
+        // Renamed since it was queued (G10 §3.2, L6): the token, claim, checkpoint and every store use the name it has NOW.
+        // An unreadable catalog waits (resumable, the work is not consumed).
+        val resolvedName = RenameForwarding.nameForRun(context, displayName) ?: run { deferCause = TranscriptionDeferrals.Cause.CATALOG_UNREAD; return false }
+        val token = request.tokenFor(context, resolvedName, if (isCloud) RunEngine.CLOUD else RunEngine.ON_DEVICE)
         EngineRuns.register(token)
         onToken(token)
         try {
-            return runToken(token, isCloud, modelId, modelPath, language, displayName, shouldStop, canRetryLater)
+            return runToken(token, isCloud, modelId, modelPath, language, resolvedName, shouldStop, canRetryLater)
         } finally {
             EngineRuns.unregister(token)
         }
@@ -236,7 +242,7 @@ class TranscriptionRunner(
                         .onFailure { AppLogger.w(TAG, "Could not leave the row queued: ${it.javaClass.simpleName}") }
                 }
                 CallEndLog.record(context, "${RunPreCheck.LINE_STORE_UNREAD} (${CallEndLog.safeName(displayName)})")
-                systemStopped = true
+                deferCause = TranscriptionDeferrals.Cause.STORE_UNREAD
                 return false
             }
         }
@@ -556,7 +562,7 @@ class TranscriptionRunner(
                     // Updates an existing row only, never inserts one (r2 item 4): a cascade that deleted the row
                     // during the run must not see it come back.
                     dao.requeue(displayName, System.currentTimeMillis())
-                    systemStopped = true
+                    deferCause = if (stop is Interrupt.Yield) TranscriptionDeferrals.Cause.YIELD else TranscriptionDeferrals.Cause.SYSTEM_STOP
                     CallEndLog.record(
                         context,
                         if (stop is Interrupt.Yield) "transcription yielded: ${stop.reason} at pass ${token.passLabel} (kind=${token.kind})"
@@ -662,9 +668,12 @@ class TranscriptionRunner(
                 val manager = androidx.work.WorkManager.getInstance(context)
                 val named = manager.getWorkInfosForUniqueWork(TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + displayName)
                     .get(WORK_QUERY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
-                val tapped = manager.getWorkInfosForUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME)
+                val tapped = manager.getWorkInfosForUniqueWork(TranscriptionControl.TAP_WORK_PREFIX + displayName)
                     .get(WORK_QUERY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
-                (named + tapped).any { it.id != ownWork && !it.state.isFinished }
+                // The 2.5.1 shared chain may hold a run of any recording (§3.10).
+                val legacy = manager.getWorkInfosForUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME)
+                    .get(WORK_QUERY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                (named + tapped + legacy).any { it.id != ownWork && !it.state.isFinished }
             }.getOrNull()
         }
 
