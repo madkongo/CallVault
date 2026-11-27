@@ -160,4 +160,15 @@ class HeavyAdbLockTest {
         Thread { lock.withLockBlocking("next") { other.set(true) } }.apply { start(); join(5_000) }
         assertTrue("another thread can take it", other.get())
     }
+
+    @Test
+    fun `a stop that throws right after the lock is taken never leaks the lock`() {
+        val lock = HeavyAdbLock()
+        var asks = 0
+        runCatching { lock.withLockWaiting("throwing stop", stop = { if (asks++ > 0) error("stop threw") else false }, onBusy = { }) { } }
+        assertFalse("the lock is not left held", lock.isHeldByCurrentThread)
+        val other = AtomicBoolean(false)
+        Thread { lock.withLockWaiting("next", stop = { false }, onBusy = { }) { other.set(true) } }.apply { start(); join(5_000) }
+        assertTrue("another thread can take it", other.get())
+    }
 }

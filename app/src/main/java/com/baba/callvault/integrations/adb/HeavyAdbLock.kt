@@ -59,8 +59,15 @@ class HeavyAdbLock {
      */
     inline fun <T> withLockWaiting(what: String, noinline stop: () -> Boolean, onBusy: (holder: String?) -> T, block: () -> T): T {
         if (!acquireWaiting(stop)) return onBusy(holder)
-        // A stop that fired during the last slice: give the lock back at once, never run the block (G06-A r2).
-        if (stop()) {
+        // A stop that fired during the last slice: give the lock back at once, never run the block (G06-A r2). A stop
+        // that throws gives it back too, so the lock never leaks (r3).
+        val stopped = try {
+            stop()
+        } catch (t: Throwable) {
+            lock.unlock()
+            throw t
+        }
+        if (stopped) {
             val busyHolder = holder
             lock.unlock()
             return onBusy(busyHolder)
