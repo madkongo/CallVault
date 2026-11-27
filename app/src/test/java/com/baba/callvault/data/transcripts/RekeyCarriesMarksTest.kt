@@ -83,7 +83,9 @@ class RekeyCarriesMarksTest {
         assertEquals(newT, marks.newestId("new.ogg", TextKind.TRANSCRIPT))
         assertEquals(oldS, marks.newestId("new.ogg", TextKind.SUMMARY))
         val merged = marks.dirty("new.ogg")!!
-        assertEquals("the earlier mark", 100L, merged.since)
+        val targetSince = 500L
+        assertTrue("a worker that read either mark must not clear the merged one (${merged.since})", merged.since > targetSince && merged.since > 100L)
+        assertEquals(0, marks.clearDirtyIf("new.ogg", targetSince))
         assertEquals("the larger attempt count", 2, merged.attempts)
         assertTrue(marks.stampsFor("old.ogg").isEmpty())
         assertNull(marks.dirty("old.ogg"))

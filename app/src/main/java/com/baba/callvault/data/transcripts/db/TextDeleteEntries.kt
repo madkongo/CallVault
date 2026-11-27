@@ -176,7 +176,8 @@ abstract class TextDeleteDao {
     /**
      * A rename moves every mark to [to] (G11 §2.3, R3-M2; #475). Run it inside the rename's own transaction. Clashes never fail it:
      * - the lasting user-deleted mark: kept on [to] with the later time;
-     * - dirty: if [to] is already marked, one row stays with the earlier `since` and the larger `attempts`;
+     * - dirty: if [to] is already marked, one row stays with a `since` above both (so a worker that read either mark never
+     *   clears the merged one by compare-and-set; review r1 LOW) and the larger `attempts`;
      * - stamps, per kind: if [to] already has a stamp of that kind, the one with the HIGHER id is kept, the other deleted;
      *   otherwise the stamp moves with its kind and id.
      */
@@ -188,7 +189,7 @@ abstract class TextDeleteDao {
             dropDirty(from)
             putDirty(
                 if (there == null) moving.copy(displayName = to)
-                else SidecarDirtyEntry(to, since = minOf(there.since, moving.since), attempts = maxOf(there.attempts, moving.attempts)),
+                else SidecarDirtyEntry(to, since = maxOf(there.since, moving.since) + 1, attempts = maxOf(there.attempts, moving.attempts)),
             )
         }
         val deleted = userDeleted(from)
