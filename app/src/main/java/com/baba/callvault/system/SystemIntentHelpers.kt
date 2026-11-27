@@ -327,14 +327,15 @@ fun Context.shareLogFiles(files: List<File>) {
  * Copies [text] to the clipboard and shows a short confirmation message.
  * Safe to call from any thread.
  *
- * @param label A short name for the copied item (shown in clipboard managers).
- * @param text  The text to copy.
+ * @param label   A short name for the copied item (shown in clipboard managers).
+ * @param text    The text to copy.
+ * @param message The confirmation to show; null shows the general "copied to clipboard" text.
  */
-fun Context.copyToClipboard(label: String, text: String) {
+fun Context.copyToClipboard(label: String, text: String, message: String? = null) {
     val clipboard = getSystemService(ClipboardManager::class.java)
     clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     Handler(Looper.getMainLooper()).post {
-        Toast.makeText(this, getString(R.string.general_copied_to_clipboard), Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, message ?: getString(R.string.general_copied_to_clipboard), Toast.LENGTH_SHORT).show()
     }
 }
 

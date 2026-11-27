@@ -8,9 +8,6 @@
 
 package com.baba.callvault.ui.common
 
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.baba.callvault.R
 import com.baba.callvault.system.USDT_TON_ADDRESS
+import com.baba.callvault.system.copyToClipboard
 
 private val UsdtGreen = Color(0xFF2E9E4F)
 private val WarningOrange = Color(0xFFE07B00)
@@ -251,9 +249,7 @@ private fun UsdtTonPage(onBack: () -> Unit) {
         Spacer(Modifier.height(16.dp))
         Button(
             onClick = {
-                val clipboard = context.getSystemService(ClipboardManager::class.java)
-                clipboard.setPrimaryClip(ClipData.newPlainText("USDT TON", USDT_TON_ADDRESS))
-                Toast.makeText(context, copiedMessage, Toast.LENGTH_SHORT).show()
+                context.copyToClipboard("USDT TON", USDT_TON_ADDRESS, copiedMessage)
             },
             colors = ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
