@@ -166,6 +166,10 @@ class UnboundedWaitGuardTest {
         val bad2 = "fun a() { while (!stop()) { if (lock.tryLock()) return } }"
         assertEquals("a timed tryLock is a timed wait", 0, UnboundedLoopScanner.loops(ok4).size)
         assertEquals("an untimed tryLock spins", 1, UnboundedLoopScanner.loops(bad2).size)
+        val bad3 = "fun a() { while (!stop()) { if (lock.tryLock(0, TimeUnit.MILLISECONDS)) return } }"
+        val ok5 = "fun a() { while (!stop()) { if (lock.tryLock(SLICE_MS, TimeUnit.MILLISECONDS)) return } }"
+        assertEquals("a zero-timeout tryLock in a loop spins", 1, UnboundedLoopScanner.loops(bad3).size)
+        assertEquals("a named slice constant is a timed wait", 0, UnboundedLoopScanner.loops(ok5).size)
     }
 
     @Test

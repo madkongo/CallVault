@@ -11,7 +11,7 @@ object UnboundedLoopScanner {
 
     private val whileLoop = Regex("""\bwhile\s*\(\s*(?:true|!?[\w.]+(?:\(\))?)\s*\)\s*\{""")
     private val deadline = Regex(
-        """elapsedRealtime|deadline|withTimeout|ensureActive|isActive|isInterrupted|\.(?:poll|await|join|get|tryLock)\([^)]*(?:TimeUnit|Ms\b|Millis|timeout)""",
+        """elapsedRealtime|deadline|withTimeout|ensureActive|isActive|isInterrupted|\.tryLock\(\s*(?:[1-9][\d_]*L?|[A-Z][A-Z0-9_]*)\s*,|\.(?:poll|await|join|get)\([^)]*(?:TimeUnit|Ms\b|Millis|timeout)""",
         RegexOption.IGNORE_CASE,
     )
 
