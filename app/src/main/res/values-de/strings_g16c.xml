@@ -24,4 +24,11 @@
         <item quantity="other">%d in Drive gelöschte Anrufe werden nicht erneut hochgeladen.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Erneut hochladen</string>
+    <string name="settings_drive_wifi_only_label">Nur über nicht getaktetes WLAN in Drive sichern</string>
+    <string name="settings_drive_wifi_only_desc">Anrufe warten auf dem Telefon, bis Sie in einem nicht getakteten WLAN sind. Eine bereits laufende Kopie wird abgeschlossen. Ein Handy-Hotspot kann als mobile Daten zählen.</string>
+    <string name="drive_waiting_wifi_title">Warten auf WLAN</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Drive-Sicherung wartet auf nicht getaktetes WLAN: %d Anruf</item>
+        <item quantity="other">Drive-Sicherung wartet auf nicht getaktetes WLAN: %d Anrufe</item>
+    </plurals>
 </resources>

@@ -32,4 +32,13 @@
         <item quantity="other">%d звонка, удалённые с Диска, не загружаются снова.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Загрузить снова</string>
+    <string name="settings_drive_wifi_only_label">Сохранять на Диск только через безлимитный Wi-Fi</string>
+    <string name="settings_drive_wifi_only_desc">Звонки ждут на телефоне, пока вы не подключитесь к безлимитному Wi-Fi. Уже начатое копирование завершится. Точка доступа на телефоне может считаться мобильными данными.</string>
+    <string name="drive_waiting_wifi_title">Ожидание Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Сохранение на Диск ждёт безлимитный Wi-Fi: %d звонок</item>
+        <item quantity="few">Сохранение на Диск ждёт безлимитный Wi-Fi: %d звонка</item>
+        <item quantity="many">Сохранение на Диск ждёт безлимитный Wi-Fi: %d звонков</item>
+        <item quantity="other">Сохранение на Диск ждёт безлимитный Wi-Fi: %d звонка</item>
+    </plurals>
 </resources>

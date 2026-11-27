@@ -40,4 +40,15 @@
         <item quantity="other">%d مكالمة محذوفة من Drive لا تُرفع مجددًا.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">رفع مجددًا</string>
+    <string name="settings_drive_wifi_only_label">النسخ الاحتياطي إلى Drive عبر شبكة Wi-Fi غير محدودة فقط</string>
+    <string name="settings_drive_wifi_only_desc">تنتظر المكالمات على الهاتف حتى تتصل بشبكة Wi-Fi غير محدودة. أي نسخ جارٍ يكتمل. قد تُحتسب نقطة اتصال الهاتف كبيانات جوال.</string>
+    <string name="drive_waiting_wifi_title">في انتظار Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="zero">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+        <item quantity="one">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+        <item quantity="two">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+        <item quantity="few">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمات</item>
+        <item quantity="many">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+        <item quantity="other">النسخ الاحتياطي إلى Drive ينتظر شبكة Wi-Fi غير محدودة: %d مكالمة</item>
+    </plurals>
 </resources>

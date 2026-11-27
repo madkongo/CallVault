@@ -42,6 +42,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         val deleteLocal = inputData.getBoolean(KEY_DELETE_LOCAL, false)
         val isSidecar = inputData.getBoolean(KEY_IS_SIDECAR, false)
         val fromCatchUp = inputData.getBoolean(KEY_FROM_CATCH_UP, false)
+        DriveNetworkRule.recordStart(applicationContext)
 
         val srcSize = SafHelper.fileSize(applicationContext, src)
         if (srcSize <= 0L) {

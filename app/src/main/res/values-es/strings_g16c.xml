@@ -24,4 +24,11 @@
         <item quantity="other">%d llamadas borradas de Drive no se vuelven a subir.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Volver a subir</string>
+    <string name="settings_drive_wifi_only_label">Copiar en Drive solo con Wi-Fi sin límite de datos</string>
+    <string name="settings_drive_wifi_only_desc">Las llamadas esperan en el teléfono hasta que estés en una Wi-Fi sin límite de datos. Una copia ya en curso termina. Un punto de acceso de un teléfono puede contar como datos móviles.</string>
+    <string name="drive_waiting_wifi_title">Esperando Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">La copia en Drive espera una Wi-Fi sin límite de datos: %d llamada</item>
+        <item quantity="other">La copia en Drive espera una Wi-Fi sin límite de datos: %d llamadas</item>
+    </plurals>
 </resources>

@@ -32,4 +32,13 @@
         <item quantity="other">%d дзвінка, видалені з Диска, не завантажуються знову.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Завантажити знову</string>
+    <string name="settings_drive_wifi_only_label">Зберігати на Диск лише через безлімітний Wi-Fi</string>
+    <string name="settings_drive_wifi_only_desc">Дзвінки чекають на телефоні, доки ви не підключитеся до безлімітного Wi-Fi. Уже розпочате копіювання завершиться. Точка доступу на телефоні може рахуватися як мобільні дані.</string>
+    <string name="drive_waiting_wifi_title">Очікування Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Збереження на Диск чекає безлімітний Wi-Fi: %d дзвінок</item>
+        <item quantity="few">Збереження на Диск чекає безлімітний Wi-Fi: %d дзвінки</item>
+        <item quantity="many">Збереження на Диск чекає безлімітний Wi-Fi: %d дзвінків</item>
+        <item quantity="other">Збереження на Диск чекає безлімітний Wi-Fi: %d дзвінка</item>
+    </plurals>
 </resources>

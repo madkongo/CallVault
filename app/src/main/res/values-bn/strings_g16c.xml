@@ -24,4 +24,11 @@
         <item quantity="other">Drive থেকে মুছে ফেলা %d টি কল আর আপলোড হয় না।</item>
     </plurals>
     <string name="settings_drive_upload_again_action">আবার আপলোড করুন</string>
+    <string name="settings_drive_wifi_only_label">শুধু আনমিটারড Wi-Fi-তে Drive-এ ব্যাকআপ নিন</string>
+    <string name="settings_drive_wifi_only_desc">আনমিটারড Wi-Fi-তে না আসা পর্যন্ত কলগুলো ফোনে অপেক্ষা করে। যে কপি চলছে সেটি শেষ হবে। ফোনের হটস্পট মোবাইল ডেটা হিসেবে গণ্য হতে পারে।</string>
+    <string name="drive_waiting_wifi_title">Wi-Fi-এর অপেক্ষায়</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Drive ব্যাকআপ আনমিটারড Wi-Fi-এর অপেক্ষায়: %d টি কল</item>
+        <item quantity="other">Drive ব্যাকআপ আনমিটারড Wi-Fi-এর অপেক্ষায়: %d টি কল</item>
+    </plurals>
 </resources>

@@ -32,4 +32,13 @@
         <item quantity="other">%d rozmowy usunięte z Dysku nie są przesyłane ponownie.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Prześlij ponownie</string>
+    <string name="settings_drive_wifi_only_label">Kopia na Dysk tylko przez Wi-Fi bez limitu</string>
+    <string name="settings_drive_wifi_only_desc">Rozmowy czekają w telefonie, aż połączysz się z Wi-Fi bez limitu. Kopia, która już trwa, zostanie dokończona. Hotspot z telefonu może być liczony jako dane komórkowe.</string>
+    <string name="drive_waiting_wifi_title">Oczekiwanie na Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Kopia na Dysk czeka na Wi-Fi bez limitu: %d rozmowa</item>
+        <item quantity="few">Kopia na Dysk czeka na Wi-Fi bez limitu: %d rozmowy</item>
+        <item quantity="many">Kopia na Dysk czeka na Wi-Fi bez limitu: %d rozmów</item>
+        <item quantity="other">Kopia na Dysk czeka na Wi-Fi bez limitu: %d rozmowy</item>
+    </plurals>
 </resources>

@@ -24,4 +24,11 @@
         <item quantity="other">Drive\'dan silinen %d arama yeniden yüklenmez.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Yeniden yükle</string>
+    <string name="settings_drive_wifi_only_label">Drive\'a yalnızca sınırsız Wi-Fi\'da yedekle</string>
+    <string name="settings_drive_wifi_only_desc">Aramalar, sınırsız bir Wi-Fi\'a bağlanana kadar telefonda bekler. Zaten çalışan bir kopyalama tamamlanır. Bir telefon erişim noktası mobil veri sayılabilir.</string>
+    <string name="drive_waiting_wifi_title">Wi-Fi bekleniyor</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Drive yedeklemesi sınırsız Wi-Fi bekliyor: %d arama</item>
+        <item quantity="other">Drive yedeklemesi sınırsız Wi-Fi bekliyor: %d arama</item>
+    </plurals>
 </resources>

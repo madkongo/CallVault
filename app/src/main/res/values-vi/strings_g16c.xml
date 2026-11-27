@@ -24,4 +24,11 @@
         <item quantity="other">%d cuộc gọi đã xóa khỏi Drive sẽ không được tải lên lại.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Tải lên lại</string>
+    <string name="settings_drive_wifi_only_label">Chỉ sao lưu lên Drive qua Wi-Fi không đo lưu lượng</string>
+    <string name="settings_drive_wifi_only_desc">Cuộc gọi chờ trên điện thoại cho đến khi bạn dùng Wi-Fi không đo lưu lượng. Bản sao đang chạy sẽ hoàn tất. Điểm phát sóng từ điện thoại có thể bị tính là dữ liệu di động.</string>
+    <string name="drive_waiting_wifi_title">Đang chờ Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Sao lưu Drive đang chờ Wi-Fi không đo lưu lượng: %d cuộc gọi</item>
+        <item quantity="other">Sao lưu Drive đang chờ Wi-Fi không đo lưu lượng: %d cuộc gọi</item>
+    </plurals>
 </resources>

@@ -24,4 +24,11 @@
         <item quantity="other">%d appels supprimés de Drive ne sont plus envoyés.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Envoyer à nouveau</string>
+    <string name="settings_drive_wifi_only_label">Sauvegarder sur Drive uniquement en Wi-Fi non limité</string>
+    <string name="settings_drive_wifi_only_desc">Les appels attendent sur le téléphone jusqu’à ce que vous soyez sur un Wi-Fi non limité. Une copie déjà en cours se termine. Un partage de connexion d’un téléphone peut compter comme données mobiles.</string>
+    <string name="drive_waiting_wifi_title">En attente du Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">La sauvegarde Drive attend un Wi-Fi non limité : %d appel</item>
+        <item quantity="other">La sauvegarde Drive attend un Wi-Fi non limité : %d appels</item>
+    </plurals>
 </resources>

@@ -24,4 +24,11 @@
         <item quantity="other">%d تماس حذف‌شده از Drive دوباره بارگذاری نمی‌شوند.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">بارگذاری دوباره</string>
+    <string name="settings_drive_wifi_only_label">پشتیبان‌گیری در Drive فقط با Wi-Fi بدون محدودیت حجم</string>
+    <string name="settings_drive_wifi_only_desc">تماس‌ها روی گوشی منتظر می‌مانند تا به Wi-Fi بدون محدودیت حجم وصل شوید. کپی در حال انجام تمام می‌شود. هات‌اسپات گوشی ممکن است داده تلفن همراه حساب شود.</string>
+    <string name="drive_waiting_wifi_title">در انتظار Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">پشتیبان‌گیری Drive منتظر Wi-Fi بدون محدودیت حجم است: %d تماس</item>
+        <item quantity="other">پشتیبان‌گیری Drive منتظر Wi-Fi بدون محدودیت حجم است: %d تماس</item>
+    </plurals>
 </resources>

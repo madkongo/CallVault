@@ -24,4 +24,11 @@
         <item quantity="other">%d 通已從 Drive 刪除的通話不會再上傳。</item>
     </plurals>
     <string name="settings_drive_upload_again_action">重新上傳</string>
+    <string name="settings_drive_wifi_only_label">僅在不計量的 Wi-Fi 上備份到 Drive</string>
+    <string name="settings_drive_wifi_only_desc">通話會留在手機上，直到您連上不計量的 Wi-Fi。正在進行的複製會完成。手機熱點可能會被算作行動數據。</string>
+    <string name="drive_waiting_wifi_title">正在等待 Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Drive 備份正在等待不計量的 Wi-Fi：%d 通通話</item>
+        <item quantity="other">Drive 備份正在等待不計量的 Wi-Fi：%d 通通話</item>
+    </plurals>
 </resources>

@@ -108,3 +108,14 @@ internal fun UploadAgainRow(updateTrigger: Int, actions: SettingsActions) {
         showChevron = false,
     )
 }
+
+/** "Back up to Drive only on unmetered Wi-Fi" (G16 §4.1, #371, L5 words). */
+@Composable
+internal fun WifiOnlyRow(preferences: AppPreferences, updateTrigger: Int, actions: SettingsActions) {
+    SettingsToggleRow(
+        label = stringResource(R.string.settings_drive_wifi_only_label),
+        description = stringResource(R.string.settings_drive_wifi_only_desc),
+        checked = remember(updateTrigger) { preferences.isDriveWifiOnly() },
+        onCheckedChange = { actions.setDriveWifiOnly(it) },
+    )
+}

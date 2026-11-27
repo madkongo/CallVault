@@ -79,6 +79,8 @@ class AppPreferences(context: Context) {
             // What goes to Drive (G16 §4.2): the user's choice to back up audio CallVault did not write. Its Drive-only confirmation is
             // pinned to this phone's folders and is never exported.
             "backup_other_audio",
+            // G16 §4.1 (#371): back up to Drive only on unmetered Wi-Fi.
+            "drive_wifi_only",
             // Sync schedule
             "sync_schedule_mode", "sync_time_hour", "sync_time_minute", "sync_day_of_week",
             // Transcription + summary policy
@@ -285,6 +287,8 @@ class AppPreferences(context: Context) {
         const val HIDE_RECORDINGS = false
         // Off (G16 §4.2, #343): a file another app put in the recording folder is not uploaded until the user says so.
         const val BACKUP_OTHER_AUDIO = false
+        // Off (G16 §4.1): today's behaviour, any network that is not roaming.
+        const val DRIVE_WIFI_ONLY = false
         // Off. Issue #51 asked for it off by default: matching app calls by a notification's name is
         // looser than matching a number, and a wrong match skips a call for good.
         const val VOIP_APPLY_IGNORED_CONTACTS = false
@@ -432,6 +436,9 @@ class AppPreferences(context: Context) {
         // G16 §4.2: "Also back up other audio in this folder" (exported), its Drive-only confirmation (device-only, pinned to the target
         // and both folder URIs) and the foreign count of the last backup run with its time (state, refreshed by every sweep).
         BACKUP_OTHER_AUDIO("backup_other_audio"),
+        // G16 §4.1: "Back up to Drive only on unmetered Wi-Fi" (exported) and the last start of a Drive job under that rule (state).
+        DRIVE_WIFI_ONLY("drive_wifi_only"),
+        UNMETERED_SEEN_AT("drive_unmetered_seen_at"),
         BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED("backup_other_audio_drive_confirmed"),
         FOREIGN_AUDIO_COUNT("foreign_audio_count"),
         FOREIGN_AUDIO_COUNT_AT("foreign_audio_count_at"),
@@ -964,6 +971,16 @@ class AppPreferences(context: Context) {
         if (getStorageTarget() != target) prefs.edit { remove(Key.BACKUP_OTHER_AUDIO_DRIVE_CONFIRMED.id) }
         setString(Key.STORAGE_TARGET, target.key)
     }
+
+    /** "Back up to Drive only on unmetered Wi-Fi" (G16 §4.1, #371). Callers re-queue through DriveCopyRequeue after a change. */
+    fun isDriveWifiOnly(): Boolean = getBoolean(Key.DRIVE_WIFI_ONLY, DefaultsValue.DRIVE_WIFI_ONLY)
+
+    fun setDriveWifiOnly(enabled: Boolean) = setBoolean(Key.DRIVE_WIFI_ONLY, enabled)
+
+    /** When a Drive job last started under the Wi-Fi-only rule: WorkManager starts one only once UNMETERED holds, so a start proves it. */
+    fun getUnmeteredSeenAt(): Long = getLong(Key.UNMETERED_SEEN_AT, 0L)
+
+    fun setUnmeteredSeenAt(at: Long) = setLong(Key.UNMETERED_SEEN_AT, at)
 
     /** "Also back up other audio in this folder" (G16 §4.2). Turning it off also drops its Drive-only confirmation. */
     fun isBackupOtherAudioEnabled(): Boolean = getBoolean(Key.BACKUP_OTHER_AUDIO, DefaultsValue.BACKUP_OTHER_AUDIO)

@@ -53,6 +53,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         // after the listing, so anything set now is an earlier run's press (review C21).
         if (DriveCopyStop.isRequested()) journal("an earlier run's Stop for now was still set; cleared for this run")
         DriveCopyStop.reset()
+        DriveNetworkRule.recordStart(applicationContext)
         val prefs = AppPreferences(applicationContext)
         val target = prefs.getStorageTarget()
         val sourceFolderUri = prefs.getRecordingFolderUri()

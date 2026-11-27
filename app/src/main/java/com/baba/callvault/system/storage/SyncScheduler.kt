@@ -11,6 +11,7 @@ package com.baba.callvault.system.storage
 import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
+import kotlinx.coroutines.launch
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequest
@@ -53,6 +54,10 @@ object SyncScheduler {
     fun apply(context: Context) {
         // The Immediate-mode catch-up follows the same target and schedule (G16 §4.4).
         runCatching { DriveCatchUpWorker.apply(context) }.onFailure { AppLogger.w(TAG, "Catch-up schedule failed: ${it.javaClass.simpleName}") }
+        // The Wi-Fi-only stale notice (G16 §4.1), off the main thread: it reads the catalog.
+        com.baba.callvault.ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.baba.callvault.utils.runCatchingSuspend { DriveWifiWait.check(context.applicationContext) }
+        }
         val prefs = AppPreferences(context)
         val target = prefs.getStorageTarget()
         val mode = prefs.getSyncScheduleMode()
@@ -74,9 +79,8 @@ object SyncScheduler {
 
         val hour = prefs.getSyncTimeHour()
         val minute = prefs.getSyncTimeMinute()
-        val constraints = Constraints.Builder()
-            .setRequiredNetworkType(NetworkType.NOT_ROAMING)
-            .build()
+        // T6 (G16 §4.1): not roaming, or unmetered while "Drive only on unmetered Wi-Fi" is on; the rule is in the signature.
+        val constraints = DriveNetworkRule.sweepConstraints(context)
 
         val dayOfWeek = prefs.getSyncDayOfWeek()
         val initialDelayMillis = initialDelayMillis(mode, hour, minute, dayOfWeek)
@@ -91,7 +95,7 @@ object SyncScheduler {
         // Nothing here reads WorkManager's state first: apply() runs on the main thread (app start, Settings, the
         // end of a call), and that read waited up to 3 s behind WorkManager's own queue (review C25) without
         // changing what WorkManager does. Which of the two happened is read back off this thread, for the journal.
-        val signature = signature(target, mode, hour, minute, dayOfWeek)
+        val signature = signature(target, mode, hour, minute, dayOfWeek, DriveNetworkRule.signature(context))
         val decision = decide(oldSignature, signature)
         val operation = workManager.enqueueUniquePeriodicWork(WORK_NAME, decision.policy, request)
         scheduler.edit().putString(KEY_SIGNATURE, signature).apply()
@@ -190,9 +194,9 @@ object SyncScheduler {
      * so a signature stored under one language never matched one built under another and every app start
      * cancelled and re-enqueued the sweep (review C22).
      */
-    internal fun signature(target: StorageTarget, mode: SyncScheduleMode, hour: Int, minute: Int, dayOfWeek: Int): String =
+    internal fun signature(target: StorageTarget, mode: SyncScheduleMode, hour: Int, minute: Int, dayOfWeek: Int, network: String = "net-connected"): String =
         "$mode/$target/" + String.format(Locale.ROOT, "%02d:%02d", hour, minute) +
-            (if (mode == SyncScheduleMode.WEEKLY) "/day$dayOfWeek" else "") + "/net-connected"
+            (if (mode == SyncScheduleMode.WEEKLY) "/day$dayOfWeek" else "") + "/$network"
 
     /**
      * [s] with every decimal digit, of any script, turned into its Latin form. A signature stored before the

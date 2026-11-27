@@ -23,4 +23,11 @@
         <item quantity="other">%d calls deleted from Drive are not uploaded again.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Upload again</string>
+    <string name="settings_drive_wifi_only_label">Back up to Drive only on unmetered Wi-Fi</string>
+    <string name="settings_drive_wifi_only_desc">Calls wait on the phone until you are on Wi-Fi that is not metered. A copy already running finishes. A phone hotspot may count as mobile data.</string>
+    <string name="drive_waiting_wifi_title">Waiting for Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Drive backup is waiting for unmetered Wi-Fi: %d call</item>
+        <item quantity="other">Drive backup is waiting for unmetered Wi-Fi: %d calls</item>
+    </plurals>
 </resources>

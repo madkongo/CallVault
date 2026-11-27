@@ -24,4 +24,11 @@
         <item quantity="other">%d chiamate eliminate da Drive non vengono caricate di nuovo.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Carica di nuovo</string>
+    <string name="settings_drive_wifi_only_label">Backup su Drive solo con Wi-Fi non a consumo</string>
+    <string name="settings_drive_wifi_only_desc">Le chiamate restano sul telefono finché non sei su una Wi-Fi non a consumo. Una copia già in corso viene completata. Un hotspot del telefono può contare come dati mobili.</string>
+    <string name="drive_waiting_wifi_title">In attesa del Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Il backup su Drive attende una Wi-Fi non a consumo: %d chiamata</item>
+        <item quantity="other">Il backup su Drive attende una Wi-Fi non a consumo: %d chiamate</item>
+    </plurals>
 </resources>

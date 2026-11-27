@@ -24,4 +24,11 @@
         <item quantity="other">%d κλήσεις που διαγράφηκαν από το Drive δεν μεταφορτώνονται ξανά.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Νέα μεταφόρτωση</string>
+    <string name="settings_drive_wifi_only_label">Αντίγραφο στο Drive μόνο σε Wi-Fi χωρίς όριο χρήσης</string>
+    <string name="settings_drive_wifi_only_desc">Οι κλήσεις περιμένουν στο τηλέφωνο μέχρι να συνδεθείτε σε Wi-Fi χωρίς όριο χρήσης. Μια αντιγραφή που ήδη εκτελείται ολοκληρώνεται. Ένα hotspot τηλεφώνου μπορεί να μετρά ως δεδομένα κινητής.</string>
+    <string name="drive_waiting_wifi_title">Αναμονή για Wi-Fi</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">Το αντίγραφο στο Drive περιμένει Wi-Fi χωρίς όριο χρήσης: %d κλήση</item>
+        <item quantity="other">Το αντίγραφο στο Drive περιμένει Wi-Fi χωρίς όριο χρήσης: %d κλήσεις</item>
+    </plurals>
 </resources>

@@ -24,4 +24,11 @@
         <item quantity="other">%d, a Drive-ról törölt hívás nem töltődik fel újra.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Feltöltés újra</string>
+    <string name="settings_drive_wifi_only_label">Mentés a Drive-ra csak nem forgalomkorlátos Wi-Fi-n</string>
+    <string name="settings_drive_wifi_only_desc">A hívások a telefonon várnak, amíg nem forgalomkorlátos Wi-Fi-re csatlakozik. A már futó másolás befejeződik. Egy telefonos hotspot mobiladatnak számíthat.</string>
+    <string name="drive_waiting_wifi_title">Várakozás Wi-Fi-re</string>
+    <plurals name="drive_waiting_wifi_notice">
+        <item quantity="one">A Drive-mentés nem forgalomkorlátos Wi-Fi-re vár: %d hívás</item>
+        <item quantity="other">A Drive-mentés nem forgalomkorlátos Wi-Fi-re vár: %d hívás</item>
+    </plurals>
 </resources>
