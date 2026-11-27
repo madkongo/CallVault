@@ -107,4 +107,22 @@ class RedactionSinksTest {
         assertTrue(stored, stored.contains("call: saved stamp=20261110101010000.ogg dir=in"))
         assertEquals(1, stored.lines().count { it.isNotBlank() })
     }
+
+    @Test
+    fun theLogSaltIsReadNeverCreated() {
+        // Kotlin r2 L2: a key's salt is only read; a process such as :drive must never write a salt of its own.
+        val prefs = app.getSharedPreferences("callvault_prefs", android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        assertEquals("", AppLogger.logSaltOf(app))
+        assertFalse(prefs.contains("log_pseudonym_salt"))
+        val salt = com.baba.callvault.data.AppPreferences(app).getLogPseudonymSalt()
+        assertEquals(salt, AppLogger.logSaltOf(app))
+    }
+
+    @Test
+    fun theScrcpyDigestPrefixSurvives() {
+        // Kotlin r2 L1: 10 hex, short of the 12-hex bare MAC rule and the 16-hex id rule.
+        val line = "SHA-256 mismatch: expected=0a1b2c3d4e actual=9f8e7d6c5b"
+        assertEquals(line, AppLogger.redactForReport(line))
+    }
 }

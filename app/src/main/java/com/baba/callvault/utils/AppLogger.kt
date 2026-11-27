@@ -790,10 +790,12 @@ object AppLogger {
     fun redactForReport(line: String): String = redact(line)
 
     /**
-     * This install's log salt for [SaltedKey.render], read from preferences; blank when it cannot be read, and then no
-     * key is produced (`k:?`). Never a per-process fallback: a key must mean the same in every process and report.
+     * This install's log salt for [SaltedKey.render], READ ONLY from preferences: blank when none exists yet or it cannot
+     * be read, and then no key is produced (`k:?`). It never creates a salt (Kotlin review r2 L2): `:drive` and other
+     * processes have their own preference snapshot, and a salt written there could differ from the main process's. The
+     * main process creates the salt (its own log redaction reads it at start). Never a per-process fallback either.
      */
-    fun logSaltOf(context: Context): String = runCatching { AppPreferences(context).getLogPseudonymSalt() }.getOrDefault("")
+    fun logSaltOf(context: Context): String = runCatching { AppPreferences(context).peekLogPseudonymSalt() }.getOrNull().orEmpty()
 
     /**
      * G12-B0 (design §3.8, brief correction 5): the files read into a report were written by older versions too, whose

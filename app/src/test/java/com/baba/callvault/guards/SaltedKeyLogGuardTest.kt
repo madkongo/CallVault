@@ -21,8 +21,8 @@ class SaltedKeyLogGuardTest {
         private val interpolation = Regex("""\$\{([^}]*)\}|\$([A-Za-z_]\w*)""")
         private val riskyName = Regex("""(?i)hash|digest|fingerprint|sha\d*\b|salted|bssidKey|keyHex|\.take\(16\)""")
 
-        /** A literal prefix of at most 12 characters: shorter than any id the redactor keeps, and than a salted key. */
-        private val shortPrefix = Regex("""\.take\((?:[0-9]|1[0-2])\)$""")
+        /** A literal prefix of at most 10 characters: shorter than a bare MAC (12), an id (16) and a salted key. */
+        private val shortPrefix = Regex("""\.take\((?:[0-9]|10)\)$""")
 
         fun scan(src: String): List<Hit> {
             val cl = GuardKit.clean(src)
@@ -63,8 +63,10 @@ class SaltedKeyLogGuardTest {
         assertEquals(1, Scanner.scan("""UsbDebuggingEvents.record(ctx, "key ${'$'}bssidKey")""").size)
         assertEquals(1, Scanner.scan("""CallEndLog.record(ctx, "id ${'$'}{digest.take(16)}")""").size)
         assertEquals(1, Scanner.scan("""DriveCopyJournal.record(ctx, "folder ${'$'}{uri.hashCode()}")""").size)
-        assertEquals(0, Scanner.scan("""AppLogger.w(TAG, "mismatch ${'$'}{actualHash.take(12)}")""").size)
-        assertEquals(1, Scanner.scan("""AppLogger.w(TAG, "mismatch ${'$'}{actualHash.take(13)}")""").size)
+        assertEquals(0, Scanner.scan("""AppLogger.w(TAG, "mismatch ${'$'}{actualHash.take(10)}")""").size)
+        assertEquals(1, Scanner.scan("""AppLogger.w(TAG, "mismatch ${'$'}{actualHash.take(11)}")""").size)
+        // Kotlin r2 L1: 12 bare hex is a MAC to the redactor now, so a kept digest prefix is at most 10.
+        assertEquals(1, Scanner.scan("""AppLogger.w(TAG, "mismatch ${'$'}{actualHash.take(12)}")""").size)
         assertEquals(0, Scanner.scan("""AppLogger.i(TAG, "profile ${'$'}{SaltedKey.render(profile.hash(), salt)}")""").size)
         assertEquals(0, Scanner.scan("""AppLogger.i(TAG, "mode ${'$'}mode")""").size)
     }
