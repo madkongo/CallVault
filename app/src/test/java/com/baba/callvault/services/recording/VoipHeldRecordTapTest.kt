@@ -1,0 +1,153 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+
+package com.baba.callvault.services.recording
+
+import android.Manifest
+import android.app.Application
+import android.app.NotificationManager
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.MediaRecorder
+import android.os.Looper
+import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.server.IRecorderService
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.PrivilegedMode
+import com.baba.callvault.data.RecordingState
+import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.server.RecorderConnection
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkAll
+import org.junit.After
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.time.Duration
+
+/**
+ * G07-B r2 H1, against the REAL [VoipCallDetector]: a Record tap that reaches a detector still in its first check of a normal-mode
+ * call (LINE: MODE_NORMAL, a call-voice player and a call-voice recording, confirmed after [VoipNormalModePolicy.HOLD_MS] and the
+ * owners judge) is held until that check ends, then acted on. Round 1 cancelled the prompt and dropped the tap.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class VoipHeldRecordTapTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val app: Application = ApplicationProvider.getApplicationContext()
+    private val nm get() = context.getSystemService(NotificationManager::class.java)
+    private val am get() = context.getSystemService(AudioManager::class.java)
+    private val lineUid = 10_321
+    private var detector: VoipCallDetector? = null
+    private var savedReady: (() -> Unit)? = null
+
+    @Before
+    fun setUp() {
+        shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val prefs = AppPreferences(context)
+        prefs.setRecordingState(RecordingState.ACTIVE)
+        prefs.setPrivilegedMode(PrivilegedMode.STANDALONE)
+        prefs.setVoipRecordingEnabled(true)
+        prefs.setVoipAutoStartEnabled(false) // Ask me
+        nm.cancelAll()
+        java.io.File(context.filesDir, "usb_debugging_events.txt").delete()
+        mockkObject(VoipTelephonyGate)
+        every { VoipTelephonyGate.mayStartNow(any()) } returns true
+        mockkObject(VoipIdentityReader)
+        every { VoipIdentityReader.read(any(), any(), any(), any(), any()) } returns CallAppIdentity.UNKNOWN_VERDICT
+        mockkObject(VoipRecordingCoordinator)
+        every { VoipRecordingCoordinator.startFromWorker(any(), any()) } returns VoipRecordingCoordinator.StartResult.STARTED
+        shadowOf(context.packageManager).setPackagesForUid(lineUid, "jp.naver.line.android")
+        savedReady = RecorderConnection.onDaemonReady
+        RecorderConnection.onDaemonReady = null
+    }
+
+    @After
+    fun tearDown() {
+        detector?.destroy()
+        RecorderConnection.forceClear("test teardown")
+        RecorderConnection.onDaemonReady = savedReady
+        shadowOf(am).setActivePlaybackConfigurationsFor(emptyList())
+        shadowOf(am).setActiveRecordingConfigurations(emptyList(), false)
+        unmockkAll()
+    }
+
+    /** A LINE call that never leaves MODE_NORMAL, and the recorder host answering who owns its audio as [owner]. */
+    private fun lineCallUp(owner: String = "jp.naver.line.android") {
+        if (owner != "jp.naver.line.android") shadowOf(context.packageManager).setPackagesForUid(lineUid, owner)
+        am.mode = AudioManager.MODE_NORMAL
+        shadowOf(am).setActivePlaybackConfigurationsFor(
+            listOf(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()),
+        )
+        shadowOf(am).setActiveRecordingConfigurations(
+            listOf(shadowOf(am).createActiveRecordingConfiguration(1, MediaRecorder.AudioSource.VOICE_COMMUNICATION, owner)), false,
+        )
+        val dump = "  AudioPlaybackConfiguration piid:1 type:android.media.AudioTrack u/pid:$lineUid/4242 state:started " +
+            "attr:AudioAttributes: usage=USAGE_VOICE_COMMUNICATION content=CONTENT_TYPE_SPEECH flags=0x800\n" +
+            "  riid 1; active? true\n" +
+            "    rec ... source client=VOICE_COMMUNICATION -- uid:$lineUid -- pack:$owner -- session:1\n"
+        val service = mockk<IRecorderService>(relaxed = true)
+        every { service.diagnosticDump("voip_owners", any()) } returns dump
+        every { service.asBinder() } returns mockk(relaxed = true)
+        RecorderConnection.onBinderReceived(service)
+    }
+
+    private fun log() = UsbDebuggingEvents.readForReport(context).orEmpty()
+
+    /** Runs the main looper through the hold and the judge (whose owners lookup answers on its own thread). */
+    private fun runUntil(maxSimulatedMs: Long, done: () -> Boolean) {
+        var simulated = 0L
+        while (!done() && simulated < maxSimulatedMs) {
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(250))
+            simulated += 250
+            Thread.sleep(10) // the owners lookup and the start worker run on their own threads
+        }
+    }
+
+    @Test
+    fun `a Record tap during the first check of a LINE call on a cold keep-alive records`() {
+        lineCallUp()
+        VoipRecordPrompt.show(context, null)
+        val d = VoipCallDetector(context).also { detector = it }
+        d.sync() // the cold keep-alive's start: registered, the LINE pair is a candidate, not judged yet
+
+        d.startNow() // the tap, inside the hold
+
+        assertNotNull("the tap must not withdraw the prompt while the call is still being checked",
+            shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
+        runUntil(30_000) { log().contains("record tap:") && log().contains("-> RECORD") }
+        assertTrue("the held tap must record once the check finds the call:\n${log()}", log().contains("-> RECORD"))
+    }
+
+    @Test
+    fun `a held tap whose check finds no app call withdraws the prompt and says so always-on`() {
+        lineCallUp(owner = "com.example.game") // a call-voice pair of an app not on the list: the judge's answer is final
+        VoipRecordPrompt.show(context, null)
+        val d = VoipCallDetector(context).also { detector = it }
+        d.sync()
+
+        d.startNow()
+        runUntil(30_000) { log().contains("record tap: no app call found after first check") }
+
+        assertTrue(log(), log().contains("record tap: no app call found after first check"))
+        assertNull(shadowOf(nm).getNotification(VoipRecordPrompt.NOTIFICATION_ID))
+        assertFalse(log(), log().contains("-> RECORD"))
+    }
+}
