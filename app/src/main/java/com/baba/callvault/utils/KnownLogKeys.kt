@@ -283,6 +283,7 @@ internal object KnownLogKeys {
         "type",
         "uid",
         "unknown",
+        "unreadable",
         "unverified",
         "uptime",
         "usage",

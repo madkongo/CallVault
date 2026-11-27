@@ -35,7 +35,9 @@ class OriginRequiredTest {
             val args = cl.code.substring(open + 1, close)
             // The origin may be passed on through a parameter that is itself typed RecordingOrigin and required (the catalog's own
             // facade: recordLocal -> recordLocalReporting, and the entity it builds from that parameter).
-            val passedOn = path.endsWith("data/recordings/RecordingCatalog.kt") && Regex("""(?:^|[,(\s])origin\s*(?:=\s*origin\b|[,)]|$)""").containsMatchIn(args)
+            val passedOn = (path.endsWith("data/recordings/RecordingCatalog.kt") && Regex("""(?:^|[,(\s])origin\s*(?:=\s*origin\b|[,)]|$)""").containsMatchIn(args)) ||
+                // The own-publish drain replays the origin the failed writer stated, read back from the ledger entry.
+                (path.endsWith("data/recordings/OwnPublishDrain.kt") && Regex("""\be\.origin\b""").containsMatchIn(args))
             if (!args.contains("RecordingOrigin.") && !passedOn) out += "$path:${cl.lineOf(m.range.first)}"
         }
         return out
