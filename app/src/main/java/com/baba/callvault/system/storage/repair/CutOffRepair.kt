@@ -61,6 +61,9 @@ class CutOffRepair(private val media: RepairMedia) {
             OggRepair.Plan.NoAudio -> RepairOutcome(Result.NO_AUDIO, format = "ogg", payloadBytes = len)
             OggRepair.Plan.BadHeaders -> RepairOutcome(Result.FAILED, Reason.BAD_HEADERS, format = "ogg", payloadBytes = len)
             OggRepair.Plan.NotOgg -> RepairOutcome(Result.FAILED, Reason.UNKNOWN_FORMAT, format = "ogg")
+            OggRepair.Plan.Damaged ->
+                if (media.playable(input.raw)) RepairOutcome(Result.PLAYS_AS_IS, Reason.UNKNOWN_DAMAGE, format = "ogg", payloadBytes = len)
+                else RepairOutcome(Result.FAILED, Reason.UNKNOWN_DAMAGE, format = "ogg", payloadBytes = len)
             is OggRepair.Plan.Keep -> {
                 val ok = OggRepair.write(input.raw, input.out, plan) && OggRepair.verify(input.out) && media.playable(input.out)
                 when {
@@ -125,7 +128,9 @@ class CutOffRepair(private val media: RepairMedia) {
         // 2. The same frames decode, with 0 errors, 1024 samples per channel each, in the journal's format.
         val dc = media.decodeCheck({ k -> firstFrames(check[k]) }, check.size, h.rate, h.channels, h.csd, input.shouldStop)
         if (dc.stopped || input.shouldStop()) return JournalTry.Done(RepairOutcome(Result.CANCELLED, format = "mp4", src = "journal"))
-        if (dc.errors > 0 || dc.goodFrames != check.size) return JournalTry.Mismatch("reason=decode frame=${check.firstOrNull() ?: 0}")
+        if (dc.errors > 0 || dc.goodFrames != check.size) {
+            return JournalTry.Mismatch("reason=decode frame=${check.firstOrNull() ?: 0} good=${dc.goodFrames}/${check.size} err=${dc.errors} out=${dc.outRate}/${dc.outChannels}")
+        }
         if (dc.outRate != h.rate || dc.outChannels != h.channels) return JournalTry.Mismatch("reason=format frame=0")
         // 3. The tail is only the bytes no record covers (r2 N3). Exactly one valid frame is added; anything more is the hybrid path.
         var count = j.count
@@ -210,7 +215,10 @@ class CutOffRepair(private val media: RepairMedia) {
         // §3c.5: every frame decodes with 0 errors and 1024 samples per channel, in the config's format; any miss is D19.
         val dc = media.decodeCheck(frameAt, walk.count, rate, channels, csd, input.shouldStop)
         if (dc.stopped || input.shouldStop()) return base.copy(result = Result.CANCELLED, cfg = cfgName)
-        val decided = base.copy(cfg = cfgName, rateDecided = true, lengthMs = lengthMs, samples = walk.count, decodeErrors = dc.errors)
+        val decided = base.copy(
+            cfg = cfgName, rateDecided = true, lengthMs = lengthMs, samples = walk.count, decodeErrors = dc.errors,
+            decodeStats = "good=${dc.goodFrames}/${walk.count} out=${dc.outRate}/${dc.outChannels}",
+        )
         if (dc.errors > 0 || dc.goodFrames != walk.count || dc.outRate != rate || dc.outChannels != channels) return decided.copy(reason = Reason.DECODE)
         val frameUs = 1024L * 1_000_000L / rate
         if (!media.mux(input.out, frameAt, walk.count, { it * frameUs }, rate, channels, csd, input.shouldStop)) {

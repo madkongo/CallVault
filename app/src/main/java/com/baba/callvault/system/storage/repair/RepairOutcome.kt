@@ -31,6 +31,11 @@ data class RepairOutcome(
     val lostBytes: Long = 0,
     val payloadBytes: Long = 0,
     val decodeErrors: Int = 0,
+    /**
+     * The decoder's own counts when a decode check ran (decision 2026-11-27: always-on, so device runs show a decoder that does not
+     * give one 1024-sample buffer per frame): good buffers / frames, and the output rate and channels.
+     */
+    val decodeStats: String? = null,
     /** For a journal that failed its cross-check: `walker|decode|format` and the frame index (r2 L3). */
     val mismatch: String? = null,
 ) {
@@ -58,5 +63,6 @@ data class RepairOutcome(
         "repair: $safeName id=$repairId fmt=$format src=$src cfg=$cfg rate=${when (rateDecided) { true -> "decided"; false -> "ambiguous"; null -> "none" }} " +
             "L_ms=${lengthMs ?: "none"} samples=$samples kept_ms=$keptMs lost_bytes=$lostBytes payload_bytes=$payloadBytes decode_err=$decodeErrors " +
             "result=${if (result == Result.FAILED && reason != null) "FAILED($reason)" else result.name}" +
+            (decodeStats?.let { " decode $it" } ?: "") +
             (mismatch?.let { " journal_mismatch $it" } ?: "") + " elapsed_ms=$elapsedMs attempt=$attempt"
 }
