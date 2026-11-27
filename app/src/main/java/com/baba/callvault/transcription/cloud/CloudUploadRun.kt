@@ -58,7 +58,26 @@ internal class CloudUploadRun(
     fun run(): List<TranscriptSegment> {
         // A run interrupted while it waited sends nothing (and bills nothing).
         if (stop()) return emptyList()
-        when (refusals.check(endpoint)) {
+        val mark = refusals.check(endpoint)
+        try {
+            return upload(mark)
+        } catch (e: CloudError) {
+            // A recheck that ended OTHER (the model, language, length or size refused, nothing said about the container)
+            // keeps the old mark another day, so the next run does not re-probe at once (L4k). A passing failure leaves
+            // RECHECK_DUE, so its retry probes again; so does a refusal of both formats, which the session cache answers
+            // without another WAV (marking it would send WAV the service refuses on every run).
+            if (mark == ContainerRefusals.Mark.RECHECK_DUE && e.containerReading == Reading.OTHER &&
+                refusals.check(endpoint) == ContainerRefusals.Mark.RECHECK_DUE
+            ) {
+                refusals.markRefused(endpoint)
+                alwaysOn("cloud container: recheck inconclusive (status=${e.httpStatus ?: 0}), mark kept a day")
+            }
+            throw e
+        }
+    }
+
+    private fun upload(mark: ContainerRefusals.Mark): List<TranscriptSegment> {
+        when (mark) {
             ContainerRefusals.Mark.REFUSED -> {
                 // This service refused the container less than a day ago (R21): straight to WAV, no container first.
                 AppLogger.i(TAG, "${endpoint.label} refused the recording's container before; sending WAV passes")
@@ -163,7 +182,7 @@ internal class CloudUploadRun(
                 throw e
             } catch (e: Exception) {
                 // The cut itself failed on the phone (a muxer error): nothing about the service, so no mark.
-                AppLogger.w(TAG, "Pass ${index + 1}: remuxed upload failed (${e.javaClass.simpleName}); using WAV")
+                cutFailed(e.javaClass.simpleName)
                 return seekableWav(plan, from = index, passes)
             }
             if (index == 0) firstPassAccepted(wholeNone)
@@ -206,7 +225,7 @@ internal class CloudUploadRun(
             SequentialRemux.Outcome.Stopped -> return emptyList()
             is SequentialRemux.Outcome.Refused -> {
                 // The cut failed on the phone, which says nothing about the service: no mark, and the decode still works.
-                AppLogger.w(TAG, "Could not cut the recording into pieces (${outcome.reason}); sending WAV passes")
+                cutFailed(outcome.reason)
                 return sequentialWav(mutableListOf(), coveredUntilMs = 0L)
             }
         }
@@ -220,7 +239,10 @@ internal class CloudUploadRun(
                     AppLogger.i(TAG, "$label: uploading ${piece.file.length() / BYTES_PER_KB} KB from ${piece.actualFromMs} ms")
                     send(label, piece.index) { client.transcribe(endpoint, key, piece.file.readBytes(), remuxAs, language) }
                 } catch (e: CloudError) {
-                    return when (afterRefusal(e, piece.index)) {
+                    val next = afterRefusal(e, piece.index)
+                    // The WAV fallback decodes the whole call: no container piece is kept on disk meanwhile (L2k).
+                    UriCloudAudio.deletePieces(pieces)
+                    return when (next) {
                         AfterRefusal.WAV_FROM_HERE -> sequentialWav(passes, coveredUntilMs = piece.keepFromMs)
                         // Only on piece 1, so nothing is covered yet: WAV window 1 is the probe.
                         AfterRefusal.PROBE_WAV_PASS_ONE -> sequentialWav(passes, coveredUntilMs = 0L, probeFor = e)
@@ -318,8 +340,10 @@ internal class CloudUploadRun(
         val segments = try {
             send(label, 0) { client.transcribe(endpoint, key, wav, language) }
         } catch (e: CloudError) {
-            // A real failure (busy, network) stays a retry; only a refusal of the request settles the probe.
-            if (e.containerReading == null) throw e
+            // A real failure (busy, network) stays a retry. A refusal naming the model, language, length or size is that
+            // problem, not the audio's (G10E-R1-G-L7): passed through as it came, and not remembered. Only FORMAT or NONE
+            // on WAV too means the audio itself was refused.
+            if (e.containerReading == null || e.containerReading == Reading.OTHER) throw e
             WavProbeVerdicts.noteRefused(verdictKey)
             containerLine("NONE→wav-probe 400 (rejected)", refusal)
             throw CloudError.refusedBothFormats(endpoint.label, e.httpStatus)
@@ -342,6 +366,12 @@ internal class CloudUploadRun(
             }
             request()
         }
+
+    /** A cut on the phone failed, so WAV goes instead (≈ 11x the data): told in the always-on log (G10E-R1-G-L1). */
+    private fun cutFailed(reason: String) {
+        AppLogger.w(TAG, "Could not cut the recording for upload ($reason); sending WAV passes")
+        alwaysOn("cloud container: cut failed ($reason) → wav passes")
+    }
 
     /** The always-on `cloud container:` line (App. C): statuses, sizes and our own token word, never the body or a name. */
     private fun containerLine(outcome: String, refusal: CloudError) {

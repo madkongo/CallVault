@@ -247,4 +247,97 @@ class CloudTranscriberRefusalTest {
             assertFalse(lineText, lineText.contains("Dana") || lineText.contains("sk-") || lineText.contains("call.ogg"))
         }
     }
+
+    // ── Round 2 ─────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun `a 413 on the whole upload goes to container passes, not WAV (G10E-R1-G-L2)`() {
+        val service = FakeService { n, _ -> if (n == 0) HttpReply(413, "") else CloudUploadKit.ok() }
+        run(recording(3), service)
+        assertEquals(listOf(whole, ogg), service.requests)
+        assertEquals(Mark.NOT_MARKED, refusals.check(groq))
+    }
+
+    @Test
+    fun `RECHECK_DUE on a recording too long to go whole probes container pass 1, and success clears (G10E-R1-G-L2)`() {
+        refusals.markRefused(groq)
+        now += ContainerRefusals.RECHECK_AFTER_MS
+        val service = FakeService { _, _ -> CloudUploadKit.ok() }
+        run(recording(12), service)
+        assertEquals(listOf(ogg, ogg, ogg), service.requests)
+        assertEquals(Mark.NOT_MARKED, refusals.check(groq))
+    }
+
+    @Test
+    fun `a recheck that ends OTHER keeps the mark another day, so the next run does not probe again (L4k)`() {
+        refusals.markRefused(groq)
+        now += ContainerRefusals.RECHECK_AFTER_MS
+        val service = FakeService { _, _ -> HttpReply(400, "", errorBody = "model not found") }
+        rejected { run(recording(3), service) }
+        assertEquals(Mark.REFUSED, refusals.check(groq))
+        val next = FakeService { _, _ -> CloudUploadKit.ok() }
+        run(recording(3), next)
+        assertEquals(listOf(wav), next.requests)
+    }
+
+    @Test
+    fun `a recheck that ends in a passing failure keeps RECHECK_DUE, so the retry probes again`() {
+        refusals.markRefused(groq)
+        now += ContainerRefusals.RECHECK_AFTER_MS
+        val service = FakeService { _, _ -> HttpReply(503, "", retryAfter = "0") }
+        rejected { run(recording(3), service) }
+        assertEquals(Mark.RECHECK_DUE, refusals.check(groq))
+    }
+
+    @Test
+    fun `a WAV probe refused for the model passes that error through, uncached (G10E-R1-G-L7)`() {
+        val service = FakeService { _, request ->
+            if (request.contentType == "audio/ogg") bare400() else HttpReply(400, "", errorBody = "model not found")
+        }
+        val error = rejected { run(recording(12), service) }
+        assertTrue(error.message!!, error.message!!.contains("Check the model name"))
+        assertFalse(WavProbeVerdicts.isRefused(WavProbeVerdicts.keyOf(groq, "he")))
+        assertEquals(Mark.NOT_MARKED, refusals.check(groq))
+    }
+
+    @Test
+    fun `a seekable cut that fails on the phone falls back to WAV with an always-on line and no mark (G10E-R1-G-L1)`() {
+        val audio = object : CloudAudio by recording(12) {
+            override fun remuxPass(plan: List<com.baba.callvault.transcription.ChunkPlan.Chunk>, index: Int, outputFormat: Int): CloudAudioSource.Cut =
+                throw IllegalStateException("muxer")
+        }
+        val service = FakeService { _, _ -> CloudUploadKit.ok() }
+        run(audio, service)
+        assertEquals(listOf(wav, wav, wav), service.requests)
+        assertEquals(Mark.NOT_MARKED, refusals.check(groq))
+        assertEquals("cloud container: cut failed (IllegalStateException) → wav passes", alwaysOn.single { it.contains("cut failed") })
+    }
+
+    @Test
+    fun `a sequential cut that fails on the phone falls back to WAV with an always-on line and no mark (G10E-R1-G-L1)`() {
+        val audio = object : CloudAudio by recording(12, declared = false) {
+            override fun remuxSequential(outputFormat: Int, stop: () -> Boolean): SequentialRemux.Outcome =
+                SequentialRemux.Outcome.Refused("IOException")
+        }
+        val service = FakeService { _, _ -> CloudUploadKit.ok() }
+        run(audio, service)
+        assertTrue(service.requests.isNotEmpty() && service.requests.all { it == wav })
+        assertEquals(Mark.NOT_MARKED, refusals.check(groq))
+        assertEquals("cloud container: cut failed (IOException) → wav passes", alwaysOn.single { it.contains("cut failed") })
+    }
+
+    @Test
+    fun `the container pieces are deleted before the WAV fallback runs (L2k)`() {
+        val fake = recording(12, declared = false)
+        var piecesLeftDuringWav = -1
+        val audio = object : CloudAudio by fake {
+            override fun decodeSequential(stop: () -> Boolean, onWindow: (com.baba.callvault.transcription.AudioDecoder.DecodedWindow) -> Unit) {
+                piecesLeftDuringWav = fake.pieces.count { it.file.exists() }
+                fake.decodeSequential(stop, onWindow)
+            }
+        }
+        val service = FakeService { _, request -> if (request.contentType == "audio/ogg") HttpReply(415, "") else CloudUploadKit.ok() }
+        run(audio, service)
+        assertEquals(0, piecesLeftDuringWav)
+    }
 }
