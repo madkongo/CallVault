@@ -79,18 +79,38 @@ internal object BinderDelivery {
             putString(RecorderBinderProvider.EXTRA_HOST_APK, hostApk)
         })
 
-    /** Delivers the extracted IAudioRecord [binder] + [cblkFd] + ring [frameCount] + capture format. */
+    /** What the app said about a handed-over capture (sweep M4). */
+    enum class HandoffReply {
+        /** The app took it: it drains the capture. Also a reply with no flag (an app from before M4), which is today's reading. */
+        ACCEPTED,
+
+        /** The app answered that it did NOT take it (no pending target, a duplicate, a rejected re-arm, a failed open). */
+        REFUSED,
+
+        /** No reply reached us: whether the app holds it is unknown, so nothing is released on it. */
+        UNKNOWN,
+    }
+
+    /** How a reply Bundle reads: a missing flag is an older app, which took every delivery it did not log as ignored. */
+    fun handoffReplyOf(reply: Bundle?): HandoffReply = when {
+        reply == null -> HandoffReply.UNKNOWN
+        !reply.containsKey(RecorderBinderProvider.EXTRA_ACCEPTED) -> HandoffReply.ACCEPTED
+        reply.getBoolean(RecorderBinderProvider.EXTRA_ACCEPTED, true) -> HandoffReply.ACCEPTED
+        else -> HandoffReply.REFUSED
+    }
+
+    /** Delivers the extracted IAudioRecord [binder] + [cblkFd] + ring [frameCount] + capture format; the app's answer (M4). */
     fun deliverHandoffToApp(
         binder: IBinder, authority: String, cblkFd: android.os.ParcelFileDescriptor?,
         frameCount: Int, sampleRate: Int, channelCount: Int,
-    ): Boolean =
-        deliver(authority, METHOD_SEND_HANDOFF, Bundle().apply {
+    ): HandoffReply =
+        handoffReplyOf(call(authority, METHOD_SEND_HANDOFF, Bundle().apply {
             putParcelable(RecorderBinderProvider.EXTRA_BINDER, BinderContainer(binder))
             if (cblkFd != null) putParcelable(RecorderBinderProvider.EXTRA_CBLK_FD, cblkFd)
             putInt(RecorderBinderProvider.EXTRA_FRAME_COUNT, frameCount)
             putInt(RecorderBinderProvider.EXTRA_SAMPLE_RATE, sampleRate)
             putInt(RecorderBinderProvider.EXTRA_CHANNELS, channelCount)
-        })
+        }))
 
     /**
      * Hands the Wi-Fi watch's lines ([WifiJoinEvent], encoded) to the app's always-on log (review N15). Starts the

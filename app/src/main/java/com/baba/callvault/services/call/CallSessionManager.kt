@@ -25,7 +25,6 @@ import com.baba.callvault.data.health.SetupPrerequisites
 import com.baba.callvault.data.health.recordMissedForMissingPrerequisite
 import com.baba.callvault.data.recordings.RecordingDirection
 import com.baba.callvault.data.recordings.RecordingMetadata
-import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.services.recording.OrphanRecorderSession
 import com.baba.callvault.services.recording.OrphanSessionPolicy
 import com.baba.callvault.services.recording.RecordingForegroundService
@@ -45,6 +44,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -136,6 +136,18 @@ class CallSessionManager private constructor(context: Context) {
         /** The user's own settings kept this call from being recorded (review C113); it is noted as seen when it ends. */
         var wasDeliberatelySkipped: Boolean = false
 
+        /** Sweep M6: how many of this call's start commands Android refused. */
+        var startRefusals: Int = 0
+
+        /** Sweep M6: when (elapsedRealtime) Android took this call's start command; 0 = none taken. */
+        var startSentAtMs: Long = 0L
+
+        /** Sweep M6: the one re-send of an unconfirmed start was made. */
+        var startResent: Boolean = false
+
+        /** Sweep M6: sends this call's start command again, exactly as first sent; true when Android took it. */
+        var lastStart: (() -> Boolean)? = null
+
         /**
          * What the call's events said about the number (#265): known, withheld, or not read at all. Only ever upgraded
          * ([NumberEvidence.best]) and only before the start intent, like [currentMetadata].
@@ -166,6 +178,10 @@ class CallSessionManager private constructor(context: Context) {
             currentMetadata = null
             wasRecordingServiceStartIntentSend = false
             wasDeliberatelySkipped = false
+            startRefusals = 0
+            startSentAtMs = 0L
+            startResent = false
+            lastStart = null
             numberEvidence = null
             wasAutoRecorded = false
             lateNumber = null
@@ -186,6 +202,22 @@ class CallSessionManager private constructor(context: Context) {
 
     // The handler (review C40): an exception nobody caught here used to crash the app at the start or end of a call.
     private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CallSessionErrors.handler(appContext, "call session"))
+
+    init {
+        // #469 (R2-M1): the hand-off's call-evidence read repeats on this scope, once a second, until the call's IDLE cancels it.
+        // This manager owns the calls' phone state for the process's life; no thread of its own (threading policy).
+        com.baba.callvault.services.recording.AppCallMissWatch.sampleEvery = { everyMs, task ->
+            val job = managerScope.launch(Dispatchers.IO) {
+                while (isActive) {   // cancelled at the call's IDLE
+                    delay(everyMs)
+                    task.run()
+                }
+            }
+            ({ job.cancel() })
+        }
+        // #469 (round 4b): the hand-off record on disk is written and cleared off main, on this scope.
+        com.baba.callvault.services.recording.AppCallMissWatch.io = { work -> managerScope.launch(Dispatchers.IO) { work() } }
+    }
 
     /**
      * The number the user dialled, from the last [Intent.ACTION_NEW_OUTGOING_CALL], and when it arrived
@@ -276,6 +308,12 @@ class CallSessionManager private constructor(context: Context) {
             CutOffRescueWorker.schedule(appContext)
             // C3: an update install held back by this call is announced as ready (one notice, no install).
             UpdateReadyNotice.onAnyCallEnded(appContext)
+            // #469 (M1): an app call handed over at its start, and never proven taken, is judged now that it is over.
+            com.baba.callvault.services.recording.AppCallMissWatch.onPhoneIdle(appContext)
+            // Round 4b: a hand-off record left by a process that is gone (restarted during the call) is decided now, off main.
+            managerScope.launch(Dispatchers.IO) {
+                com.baba.callvault.services.recording.AppCallMissWatch.checkLeftover(appContext, atStart = false)
+            }
             // The recorder is checked for a session nobody owns: a call this process never saw start (killed and
             // restarted mid-call) left its recording running (C2). A moment later, so our own session's stop (sent
             // below) has claimed it and the audio mode has left the call; and only then is a call-free moment
@@ -310,6 +348,9 @@ class CallSessionManager private constructor(context: Context) {
             return
         }
 
+        // #469 (R2-L1): a RINGING or OFFHOOK after an IDLE opens a new call; a hand-off marker is decided only by its own call's IDLE.
+        com.baba.callvault.services.recording.AppCallMissWatch.onPhoneNonIdle(appContext)
+
         // 2. A carrier call outranks the app-call path.
         // On a ROM where an IMS call reads as MODE_IN_COMMUNICATION, an app-call capture started just
         // before would otherwise keep running right through this phone call — the mode never changes,
@@ -330,13 +371,8 @@ class CallSessionManager private constructor(context: Context) {
             // From here the phone call is the live call (C1): its beginning is noted now, so the app call's recording,
             // older than it, is never taken for the phone call's own if it is still running when the phone call starts.
             OrphanRecorderSession.noteCallBegan(appContext)
-            runCatching {
-                appContext.startService(
-                    Intent(appContext, DaemonKeepAliveService::class.java).apply {
-                        action = DaemonKeepAliveService.ACTION_CARRIER_CALL_STARTED
-                    }
-                )
-            }.onFailure { AppLogger.w(TAG, "Could not signal the app-call stop: ${it.message}") }
+            // Sweep H3: in process and confirmed by a line, never a fire-and-forget service start (see CarrierAnswerAbort).
+            com.baba.callvault.services.recording.CarrierAnswerAbort.signal(appContext)
         }
 
         // When this call began, for telling its own recording from an earlier call's after a process kill (C2). Only
@@ -382,6 +418,7 @@ class CallSessionManager private constructor(context: Context) {
 
         // After the start intent the call's details are locked (H4): a proven number is kept apart, for the rules.
         if (session.wasRecordingServiceStartIntentSend) {
+            withContext(Dispatchers.Main) { resendUnconfirmedStart() }
             if (numberProven && evidence is NumberEvidence.Known) noteLateNumber(evidence)
             return
         }
@@ -508,44 +545,100 @@ class CallSessionManager private constructor(context: Context) {
         // IGNORE is genuinely "do nothing" — note that the OFFER branch is not: it posts a standby
         // notification with a Record button, on every call. Someone who turned phone-call recording
         // off wants silence, not a prompt each time.
-        when (RecordingPolicy.forCarrierCall(
+        // Sweep M6: the command this call starts with, kept so it can be sent again exactly as it was; null = nothing to send.
+        val start: (() -> Boolean)? = when (RecordingPolicy.forCarrierCall(
             carrierEnabled = preferences.isCarrierRecordingEnabled(),
             autoRecord = autoRecord,
         )) {
-            RecordingPolicy.CarrierAction.IGNORE ->
+            RecordingPolicy.CarrierAction.IGNORE -> {
                 AppLogger.i(TAG, "Phone-call recording is off — ignoring this ${sessionMetadata.direction} call entirely.")
+                null
+            }
 
             RecordingPolicy.CarrierAction.RECORD -> {
                 session.wasAutoRecorded = true
-                reportGapIfPrerequisiteMissing(sessionMetadata)
+                if (session.startRefusals == 0) reportGapIfPrerequisiteMissing(sessionMetadata)
                 if (sessionMetadata.direction == RecordingDirection.OUTGOING && preferences.isRecordFromAnswerEnabled()) {
                     // Standby warms the daemon at the dial, exactly as it does for a call that is
                     // offered rather than recorded; the start follows when the far end picks up.
                     AppLogger.i(TAG, "Sending standby INTENT for ${sessionMetadata.direction} call; recording starts when it is answered.")
-                    sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata)
+                    answerJob?.cancel()
                     answerJob = managerScope.launch { startWhenAnswered(sessionMetadata) }
+                    ({ sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) })
                 } else {
                     AppLogger.i(TAG, "Sending start INTENT for ${sessionMetadata.direction} call to RecordingForegroundService.")
-                    sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, sessionMetadata)
+                    ({ sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, sessionMetadata) })
                 }
             }
 
             RecordingPolicy.CarrierAction.OFFER -> {
                 session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER)
                 AppLogger.i(TAG, "Sending standby INTENT for ${sessionMetadata.direction} call to RecordingForegroundService.")
-                sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata)
+                ({ sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) })
             }
 
             // #375: the user's own rule skipped this call: the same standby with Record, without the heads-up.
             RecordingPolicy.CarrierAction.OFFER_QUIET -> {
                 session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER_QUIET)
                 CallEndLog.record(appContext, "rule skip ${autoRecord.ruleSkip}: quiet standby")
-                sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) {
-                    it.putExtra(RecordingForegroundService.EXTRA_QUIET_STANDBY, true)
-                }
+                ({
+                    sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) {
+                        it.putExtra(RecordingForegroundService.EXTRA_QUIET_STANDBY, true)
+                    }
+                })
             }
         }
-        session.wasRecordingServiceStartIntentSend = true
+        if (start == null) {
+            session.wasRecordingServiceStartIntentSend = true
+            return
+        }
+        noteStartSent(start, start())
+    }
+
+    /**
+     * Sweep M6: what a start send leaves behind. Taken: the call is locked and the service is expected to confirm. A first
+     * refusal: the call stays open so the next phone-state change evaluates and sends once more. A refused re-send: locked, said.
+     */
+    private fun noteStartSent(start: () -> Boolean, sent: Boolean) {
+        session.lastStart = start
+        when (StartIntentConfirm.afterSend(sent, session.startRefusals)) {
+            StartIntentConfirm.AfterSend.LOCK -> {
+                session.startSentAtMs = android.os.SystemClock.elapsedRealtime()
+                session.wasRecordingServiceStartIntentSend = true
+            }
+            StartIntentConfirm.AfterSend.RETRY_ONCE -> {
+                session.startRefusals++
+                CallEndLog.record(appContext, "M6: the call's start was refused; it is sent once more at the next phone-state change")
+            }
+            StartIntentConfirm.AfterSend.GIVE_UP -> {
+                session.startRefusals++
+                session.wasRecordingServiceStartIntentSend = true
+                CallEndLog.record(appContext, "M6: the call's start was refused again; no more re-sends for this call")
+            }
+        }
+    }
+
+    /**
+     * Sweep M6: a start Android took but the phone-call service never handled (it died first, or the intent was lost) is sent
+     * once more at the next phone-state change of the call. Main thread.
+     */
+    private fun resendUnconfirmedStart() {
+        val start = session.lastStart ?: return
+        if (!StartIntentConfirm.resendUnconfirmed(
+                sentAtMs = session.startSentAtMs,
+                handledAtMs = RecordingForegroundService.lastCallCommandHandledAtMs,
+                alreadyResent = session.startResent,
+                nowMs = android.os.SystemClock.elapsedRealtime(),
+            )
+        ) return
+        session.startResent = true
+        val sent = start()
+        CallEndLog.record(
+            appContext,
+            "M6: the call's start was not handled by the recording service within ${StartIntentConfirm.CONFIRM_GRACE_MS} ms; " +
+                "sent once more (${if (sent) "taken" else "refused"})",
+        )
+        if (sent) session.startSentAtMs = android.os.SystemClock.elapsedRealtime()
     }
 
     /**

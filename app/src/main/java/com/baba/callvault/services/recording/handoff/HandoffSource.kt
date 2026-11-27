@@ -165,7 +165,7 @@ object HandoffSource {
         }.getOrNull()
         AppLogger.i(T, "deliver: extracted IAudioRecord ping=${runCatching { binder.pingBinder() }.getOrNull()} cblkFd=${cblkPfd?.fd} — delivering to app")
 
-        val ok = try {
+        val reply = try {
             BinderDelivery.deliverHandoffToApp(binder, authority, cblkPfd, frameCount, rate, channelCount)
         } finally {
             // The app received its own copy of the fd with the (synchronous) delivery. Ours is a dup made
@@ -176,8 +176,8 @@ object HandoffSource {
             runCatching { cblkPfd?.close() }
                 .onFailure { AppLogger.w(T, "deliver: could not close the host's copy of the cblk fd: ${it.message}") }
         }
-        AppLogger.i(T, "deliver: BinderDelivery.deliverHandoffToApp ok=$ok")
-        ok
+        AppLogger.i(T, "deliver: BinderDelivery.deliverHandoffToApp reply=$reply")
+        afterReply(reply)
     }.onFailure { AppLogger.e(T, "deliverToApp failed: ${it.message}", it) }.getOrDefault(false)
 
     /**
@@ -237,6 +237,25 @@ object HandoffSource {
                 if (freed) AppLogger.i(T, "releaseHeld: host proxy freed")
                 else AppLogger.w(T, "releaseHeld: host proxy still reachable after gc — the input may stay open")
             }.apply { isDaemon = true; name = "cv-handoff-host-release" }.start()
+        }
+    }
+
+    /**
+     * Sweep M4: the app REFUSED the capture (it had no pending target, it was a duplicate, a rejected re-arm, an encoder that would
+     * not open). Nobody drains it, so the microphone is let go now instead of staying held until a heal. An unknown reply (none
+     * reached us) keeps today's hold: the app may be draining it. Returns whether the app has the capture.
+     */
+    internal fun afterReply(reply: BinderDelivery.HandoffReply): Boolean = when (reply) {
+        BinderDelivery.HandoffReply.ACCEPTED -> true
+        BinderDelivery.HandoffReply.UNKNOWN -> false
+        BinderDelivery.HandoffReply.REFUSED -> {
+            val released = releaseHeldDescribed()
+            com.baba.callvault.server.CaptureRecoveryLog.current.note(
+                "handoff refused by the app",
+                "the app did not take the capture; ${released ?: "no held record"} released at once so the microphone is not held (M4)",
+            )
+            AppLogger.w(T, "deliver: the app refused the handoff; released ${released ?: "nothing (none held)"}")
+            false
         }
     }
 

@@ -324,6 +324,7 @@ object VoipRecordingCoordinator {
             // unrecorded is only known at its end (review N18): a CallVault restarted into a call gets here before its
             // recorder connection is back, while the recorder is still recording the call for the killed process.
             notReadyMiss.onNotReadyStart(callEnds, notReadyEnv)
+            VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())   // #469: this miss is reported by its own check at the end
             AppLogger.w(TAG, "VoIP call detected but the daemon is not connected — not recording; a miss is decided at the call's end")
             logOutcome(context, VoipOutcome.Reason.RECORDER_NOT_CONNECTED)
             CallEndLog.record(context, "app call start: the recorder is not connected; whether the call went unrecorded is decided when it ends")
@@ -452,6 +453,7 @@ object VoipRecordingCoordinator {
         }
 
         recording = true
+        VoipArmState.onRecording(android.os.SystemClock.elapsedRealtime())   // #469: the app-call recorder took the call
         if (reentry) notReadyMiss.clear("the recorder-reconnect start recorded the call", notReadyEnv)
         // This capture's own finish id, said by the recorder when it accepted the start (B1-2): only that line is this call's end.
         // Bounded (round 5). TIMEOUT MEANING (round 6, R5-3): no id; the end then reads its line by the "newer than last" rule and
@@ -944,6 +946,8 @@ object VoipRecordingCoordinator {
      * is a warning we do not print — never a call we do not record.
      */
     private fun reportMissedIfReal(context: Context, messageRes: Int, prerequisite: Prerequisite?) {
+        // #469: the app-call path decides this call's notice itself (posted, or kept quiet by its own policy); the hand-off adds none.
+        VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())
         if (!CallEvidence.looksLikeACall(context)) {
             AppLogger.i(
                 TAG,
@@ -979,6 +983,7 @@ object VoipRecordingCoordinator {
      *   since one excuses the miss and the other is precisely the failure worth chasing.
      */
     private fun reportMissed(context: Context, messageRes: Int, prerequisite: Prerequisite?) {
+        VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())   // #469: as in reportMissedIfReal
         // The user turned recording off on purpose (a tester's master switch): a call they chose not to
         // record is not a miss to warn about — neither the notification nor the status-card gap. Matches
         // the carrier sweep's master-switch gate in HomeViewModel.sweepSetupHealth.

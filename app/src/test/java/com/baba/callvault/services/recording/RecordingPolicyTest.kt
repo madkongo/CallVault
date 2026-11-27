@@ -150,7 +150,7 @@ class RecordingPolicyTest {
     @Test
     fun `stands down when an app call is already being recorded`() {
         assertTrue(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = true,
                 carrierCallUp = false,
@@ -164,7 +164,7 @@ class RecordingPolicyTest {
         // The ~230 ms in which telephony fires before the app call is detected. Without this the
         // carrier path creates a second, empty recording named from an unrelated call-log entry.
         assertTrue(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = false,
                 carrierCallUp = false,
@@ -178,7 +178,7 @@ class RecordingPolicyTest {
         // An IMS or Wi-Fi call can use MODE_IN_COMMUNICATION. Standing down for one would lose the
         // recording entirely, which is far worse than the spurious notification this rule prevents.
         assertFalse(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = false,
                 carrierCallUp = true,
@@ -192,7 +192,7 @@ class RecordingPolicyTest {
         // Review C1: a phone call answered during a recorded WhatsApp call. The app-call recording is ended
         // for it; standing down as well left the phone call recorded by nobody.
         assertFalse(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = true,
                 carrierCallUp = true,
@@ -200,7 +200,7 @@ class RecordingPolicyTest {
             )
         )
         assertFalse(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = true,
                 carrierCallUp = true,
@@ -213,7 +213,7 @@ class RecordingPolicyTest {
     fun `never stands down while app-call recording is switched off`() {
         // Inert unless the feature is on: the behaviour of every build before app calls existed.
         assertFalse(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = false,
                 voipRecording = true,
                 carrierCallUp = false,
@@ -225,7 +225,7 @@ class RecordingPolicyTest {
     @Test
     fun `records an ordinary carrier call`() {
         assertFalse(
-            RecordingPolicy.standsDownForAppCall(
+            RecordingPolicy.appCallLooksActive(
                 voipEnabled = true,
                 voipRecording = false,
                 carrierCallUp = true,
@@ -259,7 +259,7 @@ class RecordingPolicyTest {
 
     @Test
     fun `the stand-down rule itself is unchanged with app calls off`() {
-        assertFalse(RecordingPolicy.standsDownForAppCall(voipEnabled = false, voipRecording = false, carrierCallUp = false, modeIsInCommunication = true))
+        assertFalse(RecordingPolicy.appCallLooksActive(voipEnabled = false, voipRecording = false, carrierCallUp = false, modeIsInCommunication = true))
     }
 
     // Audit #9 (N29): the recording is still started (no real carrier call is ever lost), but at the end a silent

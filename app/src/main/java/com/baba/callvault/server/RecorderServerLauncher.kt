@@ -156,11 +156,11 @@ object RecorderServerLauncher {
     fun ensureServerRunning(context: Context, launch: LaunchContext, timeoutMs: Long = 24_000): Boolean =
         // Serialize with the update installer (and other daemon launches) on the shared ADB lock, so
         // a launch's reconnect/WD-toggle never tears down an in-flight update install stream.
-        // The only waiting entry (G06-A). `stop` is { false } until G06-B passes the call's own stop, so it waits for the
-        // holder exactly as the old monitor did; onBusy is reached only once a stop is passed.
+        // The only waiting entry (G06-A). A call's start passes its own stop (BringUpDeadline, G06-B): a STOP ends the wait within
+        // one slice and onBusy says so. Every other caller passes none and waits for the holder exactly as the old monitor did.
         AdbShell.heavyAdbLock.withLockWaiting(
             "the daemon launch",
-            stop = { false },
+            stop = BringUpDeadline.current(),
             onBusy = { holder ->
                 AppLogger.w(TAG, "Not launching: the heavy ADB lock is held by ${holder ?: "someone"} and this caller stopped waiting")
                 false
@@ -172,7 +172,33 @@ object RecorderServerLauncher {
             AdbShell.asAdbUser(context, "the daemon launch") { ensureServerRunningLocked(context, launch, timeoutMs) }
         }
 
+    /** The launcher's one door to the app's always-on transport timeline (this file runs in the app process, never in the daemon). */
+    private fun timeline(context: Context, line: String) = TransportTimeline.event(context, line)
+
+    /**
+     * M2: one always-on line when the held binder is dead and is dropped; nothing when it is alive or absent.
+     *
+     * BOUND (Kotlin L2): `isBinderAlive` is a liveness read, not a transaction, so it cannot wait on a frozen or hung recorder while
+     * this holds the heavy ADB lock. For a proxy it ends in `BpBinder::isBinderAlive()`, which returns the proxy's own `mAlive` flag
+     * (cleared when the kernel delivers the death notice) without any IPC: AOSP frameworks/native/libs/binder/BpBinder.cpp, reached
+     * through `android_os_BinderProxy_isBinderAlive` in frameworks/base/core/jni/android_util_Binder.cpp. Its cost is one JNI call
+     * and a field read. (`pingBinder()` is the call that transacts; it is deliberately not used here.) Unreadable means alive:
+     * today's reuse. A binder that dies after this read fails the call's first binder call, as before this check; the per-path
+     * re-verify (W3-G06 §2.4) that will cover it is not built yet (G06-B round 2).
+     */
+    private fun dropDeadHeldBinder(context: Context) {
+        val held = RecorderConnection.service?.asBinder() ?: return
+        if (runCatching { held.isBinderAlive }.getOrDefault(true)) return
+        timeline(context, "daemon launch: the held recorder binder is dead; dropping it and launching (M2)")
+        RecorderConnection.forceClear("the held recorder binder is dead (M2)")
+    }
+
     private fun ensureServerRunningLocked(context: Context, launch: LaunchContext, timeoutMs: Long): Boolean {
+        // Sweep M2 (the twin of Shizuku's C66): `isConnected` is only "a binder is held". A recorder that died before its death
+        // notice arrived was reused here, and the call's first binder call failed. A held binder that reads dead is dropped and
+        // this run launches. `isBinderAlive` can go stale the other way (alive, then dies): the per-path re-verify (§2.4) will
+        // cover that, and is not built yet.
+        dropDeadHeldBinder(context)
         if (RecorderConnection.isConnected) {
             AppLogger.d(TAG, "Recorder daemon already connected; reusing existing binder")
             // On a phone seen pausing the app, skip the advisory USB-default refresh: this is the start of a
@@ -197,9 +223,9 @@ object RecorderServerLauncher {
         launch.launchedThisRun = true
         val askedAt = SystemClock.elapsedRealtime()
         val caller = launch.caller
-        TransportTimeline.event(context, "daemon launch requested by $caller")
+        timeline(context, "daemon launch requested by $caller")
         val ok = launchWithAttempts(context, launch, apk, perAttemptMs)
-        TransportTimeline.event(
+        timeline(
             context,
             "daemon launch for $caller finished: connected=$ok after ${SystemClock.elapsedRealtime() - askedAt}ms",
         )
@@ -254,7 +280,7 @@ object RecorderServerLauncher {
                         AppLogger.w(TAG, "Attempt $n: adbd is still stopped after the revival decision; not re-arming")
                         // Always on: the decision itself is traced by AdbShell; this says what the launcher did with it.
                         runCatching {
-                            com.baba.callvault.integrations.adb.TransportTimeline.event(
+                            timeline(
                                 context,
                                 "launch attempt $n: revival decision ${revival ?: "(threw)"}; adbd ${AdbShell.adbdDescribedForReport()}; not re-arming through mDNS",
                             )

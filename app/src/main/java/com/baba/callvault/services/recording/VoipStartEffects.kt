@@ -122,6 +122,7 @@ internal class VoipStartEffects(
                 if (call.ask) "; no prompt" else "",
         )
         CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.APP_SWITCHED_OFF, null, null, app = pkg))
+        VoipArmState.onExcludedByAppRule(android.os.SystemClock.elapsedRealtime())   // #469: the user's per-app rule decided
         val at = System.currentTimeMillis()
         if (SkippedAppCalls.note(context, pkg, at)) notedSkip = pkg to at
     }
@@ -178,6 +179,7 @@ internal class VoipStartEffects(
         ignore.lines.forEach { CallEndLog.record(context, it) }
         if (ignore.ignored) {
             CallEndLog.record(context, VoipOutcome.line(VoipOutcome.Reason.CALLER_IGNORED, null, null, app = pkg))
+            VoipArmState.onExcludedByAppRule(android.os.SystemClock.elapsedRealtime())   // #469: the user's ignore list decided
             return
         }
         val label = pkg?.let { VoipAppLabels.labelFor(context, it) }
@@ -186,6 +188,7 @@ internal class VoipStartEffects(
                 CallEndLog.record(context, "app call identity #${run.episode}: the call ended before its prompt was posted; no prompt")
                 return@onMain
             }
+            VoipArmState.onReceiverTold(android.os.SystemClock.elapsedRealtime())   // #469: the user was asked about this call
             VoipRecordPrompt.show(context, label)
             host.afterAct()
         }

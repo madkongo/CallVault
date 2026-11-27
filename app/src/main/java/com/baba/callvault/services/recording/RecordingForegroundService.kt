@@ -84,11 +84,14 @@ import com.baba.callvault.data.transcripts.CapturedSpeakerTurns
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 import java.util.Date
 
@@ -173,6 +176,18 @@ class RecordingForegroundService : Service() {
         @Volatile
         var isAppMixSession: Boolean = false
             private set
+
+        /**
+         * Sweep M6: when (elapsedRealtime) this service last handled a call's START, MANUAL_START or STANDBY. The call-session
+         * manager compares it with when Android took its start command, to tell a handled start from one that never arrived.
+         */
+        @Volatile
+        var lastCallCommandHandledAtMs: Long = 0L
+
+        /** One wait turn of the #469 hand-off (on its IO thread). Replaced in tests only, to drive a fake clock. */
+        @Volatile
+        internal var handOffSleep: (Long) -> Unit = { Thread.sleep(it) }
+            internal set
     }
 
     // ── Dependencies ──────────────────────────────────────────────────────────
@@ -237,6 +252,29 @@ class RecordingForegroundService : Service() {
      */
     @Volatile
     private var stopRequested: Boolean = false
+
+    /**
+     * W3-G06 §2.2 (N2-017): the STOP count that a later START cannot reset, and the serial of the accepted START. A start's cancel
+     * ([CallStartBudget.ended]) and the scoping of its shared clean-up (R3-M1) read these, never [stopRequested] alone.
+     */
+    private val serials = com.baba.callvault.server.CallStartSerials {
+        AppPreferences(this).getRecordingState() == com.baba.callvault.data.RecordingState.STOPPED
+    }
+
+    /** The budget of the live start; a mid-call route switch ([startReplacement]) reuses it (same call, same serial, R3-L2). */
+    @Volatile private var currentBudget: com.baba.callvault.server.CallStartBudget? = null
+
+    /**
+     * R3-M1: runs a SHARED write (the notice, the service state, stopping the service) only while [serial] is still the live
+     * start; an earlier start unwinding after a STOP and a newer START never touches the newer one. Says so when it skips.
+     */
+    private inline fun ifStillCurrent(serial: Long, what: String, block: () -> Unit) {
+        if (serials.isCurrent(serial)) {
+            block()
+        } else {
+            CallEndLog.record(applicationContext, "call start #$serial is no longer the live start; its $what is skipped (R3-M1)")
+        }
+    }
 
     /**
      * Position in the saved audio, for marks placed from the notification. Excludes paused time —
@@ -341,16 +379,125 @@ class RecordingForegroundService : Service() {
      * itself uses (carrier calls are `MODE_IN_CALL`), and it covers the race where the telephony state
      * arrives before the VoIP recording has started — measured at ~230 ms on One UI.
      */
-    private fun isVoipCallInProgress(): Boolean = RecordingPolicy.standsDownForAppCall(
+    private fun isVoipCallInProgress(): Boolean = RecordingPolicy.appCallLooksActive(
         voipEnabled = AppPreferences(this).isVoipRecordingEnabled(),
         voipRecording = VoipRecordingCoordinator.isRecording,
         // Asked of Telecom rather than of the audio mode: an IMS or Wi-Fi call can sit in
         // MODE_IN_COMMUNICATION too, and standing down for one loses the recording entirely.
         carrierCallUp = VoipTelephonyGate.managedCallInProgress(this),
-        modeIsInCommunication = runCatching {
-            getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_IN_COMMUNICATION
-        }.getOrDefault(false)
+        modeIsInCommunication = modeIsInCommunication(),
     )
+
+    private fun modeIsInCommunication(): Boolean = runCatching {
+        getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_IN_COMMUNICATION
+    }.getOrDefault(false)
+
+    /**
+     * BabApps #469: the START's answer to "does the app-call path own this call?". The wide read ([isVoipCallInProgress]) only
+     * says it LOOKS like an app call; standing down also needs the receiver proven ([VoipArmState], Q34), else the call is handed
+     * over. Returns the always-on line for every branch except the plain phone call; the caller writes it off the main thread,
+     * after the foreground post (Kotlin L3), so no file write runs before `startForeground`.
+     */
+    private fun appCallAtStart(): Pair<RecordingPolicy.AppCallAtStart, String?> {
+        val voipEnabled = AppPreferences(this).isVoipRecordingEnabled()
+        val recording = VoipRecordingCoordinator.isRecording
+        val arm = VoipArmState.snapshot()
+        val verdict = RecordingPolicy.appCallAtStart(
+            voipEnabled = voipEnabled,
+            voipRecording = recording,
+            carrierCallUp = VoipTelephonyGate.managedCallInProgress(this),
+            modeIsInCommunication = modeIsInCommunication(),
+            armPhase = arm.phase,
+        )
+        if (verdict == RecordingPolicy.AppCallAtStart.CARRIER) return verdict to null
+        val decided = if (verdict == RecordingPolicy.AppCallAtStart.STAND_DOWN) "stand down" else "hand off"
+        val holds = when (arm.phase) {
+            VoipArmState.Phase.ARMED -> "an armed call"
+            VoipArmState.Phase.EXCLUDED_BY_RULE -> "a call the user's rule excludes"
+            VoipArmState.Phase.IDLE -> "no call"
+        }
+        return verdict to "#469 start: looks like an app call; $decided (app-call recording=$recording, " +
+            "detector registered=${arm.registered}, holds $holds)"
+    }
+
+    /**
+     * One always-on line written off the main thread (Kotlin L3). ATOMIC: it starts even if the service is destroyed (and its scope
+     * cancelled) right after, and the write itself does not suspend, so the line is never lost to a quick stop.
+     */
+    private fun logOffMain(line: String) {
+        serviceScope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) { CallEndLog.record(applicationContext, line) }
+    }
+
+    /**
+     * #469: the hand-off running for this service's START, null when none. A START while it runs is the same call only while no STOP
+     * came after the hand-off began ([stopsAtStart]); a START after a STOP is the next call and is handled (review L1). [serial] scopes
+     * the hand-off's own service stop: a newer accepted START is never stopped by an older hand-off (R3-M1, Kotlin L1).
+     */
+    private class HandOffRun(val serial: Long, val stopsAtStart: Long)
+
+    /** Written and cleared on the main thread only. */
+    @Volatile private var handOff: HandOffRun? = null
+
+    /**
+     * BabApps #469: the call looks like an app call and no app-call recorder has it. Start the keep-alive plainly (its `sync()`
+     * starts the detector, which applies the user's per-app rules) and wait, bounded and stop-aware, for the proof. Proven: stand
+     * down, logged. Not proven: NO phone-call capture (recording is both sides or nothing), one always-on line with the reason, and
+     * the notice when the user's settings say this call should have been recorded. Never a quiet return.
+     */
+    private fun handOffAppCall() {
+        // Only a STOP after this START ends the wait (a STOP left over from the previous call does not). The hand-off takes a serial,
+        // so its clean-up never stops a newer start (R3-M1).
+        val run = HandOffRun(serials.onAcceptedStart(android.os.SystemClock.elapsedRealtime()).serial, serials.stopCount)
+        handOff = run
+        val startedAtMs = android.os.SystemClock.elapsedRealtime()
+        // M1: whether the user is told is decided at the call's end, never at the end of this wait.
+        val watchToken = AppCallMissWatch.onHandOffStarted(applicationContext, startedAtMs)
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                // Round 4b: on disk before the wait begins, so a restart during the call is still decided (and told).
+                AppCallMissWatch.persistStarted(applicationContext, watchToken, startedAtMs)
+                val outcome = AppCallHandOff(
+                    startKeepAlive = ::startKeepAliveForHandOff,
+                    voipRecording = { VoipRecordingCoordinator.isRecording },
+                    arm = VoipArmState::snapshot,
+                    stopped = { serials.stopCount != run.stopsAtStart },
+                    clock = android.os.SystemClock::elapsedRealtime,
+                    // R2-M1: each wait turn also reads the call evidence (one binder call), so an unanswered ring-out is told apart.
+                    sleep = { ms ->
+                        AppCallMissWatch.sample(watchToken)
+                        handOffSleep(ms)
+                    },
+                ).run()
+                reportHandOff(outcome)
+                AppCallMissWatch.onHandOffEnded(watchToken, outcome)
+            } finally {
+                withContext(Dispatchers.Main + NonCancellable) {
+                    ifStillCurrent(run.serial, "#469 hand-off service stop") { stopRecordingSessionAndService() }
+                    // Cleared after the stop, on main, and only if it is still this run: no START slips in between (L1).
+                    if (handOff === run) handOff = null
+                }
+            }
+        }
+    }
+
+    /** Whether a START is the same call as the running hand-off: one runs and no STOP came since it began. */
+    private fun sameCallAsHandOff(): Boolean = handOff?.let { serials.stopCount == it.stopsAtStart } ?: false
+
+    private fun startKeepAliveForHandOff(): AppCallHandOff.KeepAliveStart = when {
+        DaemonKeepAliveService.startOnce(applicationContext, retryAttempt = 0) -> AppCallHandOff.KeepAliveStart.ACCEPTED
+        DaemonKeepAliveService.skippedForSwitch(fromSwitch = false) -> AppCallHandOff.KeepAliveStart.SWITCH_RUNNING
+        else -> AppCallHandOff.KeepAliveStart.REFUSED
+    }
+
+    private fun reportHandOff(outcome: AppCallHandOff.Outcome) {
+        val line = when (outcome) {
+            is AppCallHandOff.Outcome.Proven -> "#469 handed to VoIP recorder (${outcome.how} after ${outcome.afterMs} ms); phone-call service stands down"
+            is AppCallHandOff.Outcome.Stopped -> "#469 hand-off: the call ended after ${outcome.afterMs} ms, before the app-call recorder took it"
+            is AppCallHandOff.Outcome.NotProven -> "#469 hand-off not proven: ${outcome.reason}; no phone-call capture of an app call (both sides or nothing); " +
+                "whether the user is told is decided when the call ends"
+        }
+        CallEndLog.record(applicationContext, line)
+    }
 
     /**
      * Review N29: with app-call recording off, a self-managed call (Meet and the like) raises OFFHOOK and a phone-call
@@ -423,6 +570,9 @@ class RecordingForegroundService : Service() {
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
+        if (action == ACTION_START_RECORDING || action == ACTION_MANUAL_START || action == ACTION_STANDBY) {
+            lastCallCommandHandledAtMs = android.os.SystemClock.elapsedRealtime()   // M6: the start command arrived here
+        }
         val quietStandby = action == ACTION_STANDBY && intent?.getBooleanExtra(EXTRA_QUIET_STANDBY, false) == true
 
         var currentMeta = currentState.metadata
@@ -452,7 +602,7 @@ class RecordingForegroundService : Service() {
         // shade, and every action on that leftover started a service with no call that never went away.
         val hasCall = hasSession || isCurrentlyRecording || currentMeta != null
         // Asked once, with the opening post, so the notice and the decision below cannot disagree.
-        var voipCall = false
+        var appCall = RecordingPolicy.AppCallAtStart.CARRIER
         when (RecordingCommandPolicy.handling(action, hasCall)) {
             RecordingCommandPolicy.Handling.END_ORPHAN -> {
                 AppLogger.i(TAG, "'$action' arrived with no call in progress; ending this service instead of re-posting")
@@ -469,7 +619,7 @@ class RecordingForegroundService : Service() {
             }
             RecordingCommandPolicy.Handling.POST_THEN_HANDLE -> {
                 isShuttingDown = false
-                voipCall = postOpeningNotice(action, currentMeta, quietStandby)
+                appCall = postOpeningNotice(action, currentMeta, quietStandby)
             }
         }
 
@@ -493,7 +643,16 @@ class RecordingForegroundService : Service() {
                 // file became an error notification — while the VoIP recording itself was perfectly fine.
                 // Checked here rather than at OFFHOOK because the telephony state arrives ~230 ms BEFORE
                 // the VoIP call is detected, so there is nothing to see yet at that point.
-                if (voipCall) {
+                if (sameCallAsHandOff()) {
+                    CallEndLog.record(applicationContext, "#469 a second START during this call's hand-off is ignored (same call)")
+                    return START_NOT_STICKY
+                }
+                if (appCall == RecordingPolicy.AppCallAtStart.HAND_OFF) {
+                    // #469: it looks like an app call, but no app-call recorder has it. Hand it over; never record it here.
+                    handOffAppCall()
+                    return START_NOT_STICKY
+                }
+                if (appCall == RecordingPolicy.AppCallAtStart.STAND_DOWN) {
                     // Stand down AND stop: the VoIP recorder owns this call, so this carrier service
                     // has nothing to record. Leaving it running kept its benign opening notice up as a
                     // foreground service for the whole call — and before the stand-aside notice, that
@@ -517,6 +676,8 @@ class RecordingForegroundService : Service() {
                 }
 
                 stopRequested = false
+                val budget = serials.onAcceptedStart(android.os.SystemClock.elapsedRealtime())
+                currentBudget = budget
                 currentState = RecordingServiceState.Starting(currentMeta)
 
                 // IO dispatcher: AdbShell.ensureConnected + ScrcpyLauncher do real network I/O over the
@@ -528,7 +689,7 @@ class RecordingForegroundService : Service() {
                         // at record time — so we must NOT ensureConnected here, which would re-enable WD).
                         // AudioRecordingEngine ensures the daemon (transiently enabling WD only to relaunch it)
                         // and itself falls back to a direct ADB connection if the daemon is truly unavailable.
-                        startNewRecordingSession(currentMeta)
+                        startNewRecordingSession(currentMeta, budget)
                     } catch (e: Exception) {
                         // Don't catch coroutine cancellations, they are used for cleanup. This creates a false error notification when everything's fine.
                         if (e is CancellationException) throw e
@@ -547,13 +708,14 @@ class RecordingForegroundService : Service() {
                         // ADB, storage, …). Prefixing "ADB connection failed" mislabels e.g. a SAF storage
                         // error as an ADB problem (real field report: "Unsupported mode: rw"). Just surface
                         // the technical detail; specific causes are reported via PipelineInitializationException.
-                        notificationHelper.showErrorNotification(getString(R.string.recording_error_start_failed) + "\n" + e.localizedMessage)
-                        stopRecordingSessionAndService()
+                        ifStillCurrent(budget.serial, "error notice and service stop") {
+                            notificationHelper.showErrorNotification(getString(R.string.recording_error_start_failed) + "\n" + e.localizedMessage)
+                            stopRecordingSessionAndService()
+                        }
                     } finally {
-                        if (currentState is RecordingServiceState.Starting) {
-                            if (!hasSession) {
-                                currentState = RecordingServiceState.Standby(currentMeta)
-                            }
+                        // Shared state: only the live start may hand it back to Standby (R3-M1).
+                        if (serials.isCurrent(budget.serial) && currentState is RecordingServiceState.Starting && !hasSession) {
+                            currentState = RecordingServiceState.Standby(currentMeta)
                         }
                     }
                 }
@@ -614,6 +776,7 @@ class RecordingForegroundService : Service() {
                 // Mark stop FIRST so an in-flight start (blocked in the daemon cold-start) aborts instead
                 // of turning the mic on after the call has ended.
                 stopRequested = true
+                serials.onStop()
                 stopRecordingSessionAndService()
             }
             ACTION_NOTIFICATION_DISMISSED -> {
@@ -636,9 +799,15 @@ class RecordingForegroundService : Service() {
     private fun standbyFor(action: String?, meta: RecordingMetadata?, quiet: Boolean): RecordingServiceState? =
         if (quiet && action == ACTION_STANDBY) RecordingServiceState.Standby(meta, quiet = true) else null
 
-    private fun postOpeningNotice(action: String?, currentMeta: RecordingMetadata?, quietStandby: Boolean = false): Boolean {
+    private fun postOpeningNotice(
+        action: String?,
+        currentMeta: RecordingMetadata?,
+        quietStandby: Boolean = false,
+    ): RecordingPolicy.AppCallAtStart {
         val isStartRequest = action == ACTION_START_RECORDING || action == ACTION_MANUAL_START
-        val voipCall = isStartRequest && isVoipCallInProgress()
+        val (appCall, appCallLine) = if (isStartRequest) appCallAtStart() else RecordingPolicy.AppCallAtStart.CARRIER to null
+        // A hand-off posts the same benign placeholder as a stand-down: this service records nothing for an app call either way.
+        val voipCall = appCall != RecordingPolicy.AppCallAtStart.CARRIER
         if (isStartRequest) sharesStatusNotice = !voipCall
         val opening = RecordingNoticePolicy.opening(
             isStartRequest = isStartRequest,
@@ -661,7 +830,8 @@ class RecordingForegroundService : Service() {
             notificationHelper.getNotification(openingState)
         }
         startForegroundWithType(notification)
-        return voipCall
+        appCallLine?.let(::logOffMain)
+        return appCall
     }
 
     override fun onDestroy() {
@@ -669,6 +839,7 @@ class RecordingForegroundService : Service() {
         // This is the guaranteed last callback before the service process is cleaned up.
         AppLogger.v(TAG, "RecordingForegroundService is destroying... Ensuring cleanup...")
         stopRequested = true
+        serials.onStop()
         serviceScope.cancel()
         stopRecordingSessionAndService()
         SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
@@ -681,7 +852,7 @@ class RecordingForegroundService : Service() {
      * Creates a new [AudioRecordingEngine], starts the I/O pipeline, updates the visible notification,
      * and handles fatal [PipelineInitializationException].
      */
-    private fun startNewRecordingSession(metadata: RecordingMetadata) {
+    private fun startNewRecordingSession(metadata: RecordingMetadata, budget: com.baba.callvault.server.CallStartBudget) {
         if (hasSession) {
             AppLogger.w(TAG, "startNewRecordingSession() called while already active – ignoring")
             return
@@ -717,7 +888,17 @@ class RecordingForegroundService : Service() {
                 routeDecision("start", engineCanSwitch = true, msSinceCaptureStart = 0).route
             }.onFailure { AppLogger.w(WifiCallRoute.TAG, "route check at start failed: ${it.message}") }
                 .getOrDefault(WifiCallRoute.Route.CALL_SOURCE)
-            val started = activeSession.startPipeline(this, metadata, { stopRequested }, wanted)
+            // The budget, not the resettable flag: a STOP after this start began ends it even if a later START cleared
+            // stopRequested (N2-017). It reads no call state.
+            val started = activeSession.startPipeline(this, metadata, budget::ended, wanted)
+            if (!serials.isCurrent(budget.serial)) {
+                // R3-M1: the pipeline started after a STOP and a newer START: this capture is the old call's, begun after
+                // it ended. Its own resources go; nothing shared (the state, the notice, the service) is touched.
+                CallEndLog.record(applicationContext, "call start #${budget.serial}: the capture began after a newer start was accepted; discarding it (R3-M1)")
+                activeSession.cancel(this)
+                activeSession.abandonClaim()
+                return
+            }
             if (started == WifiCallRoute.Route.APP_CALL_MIX) {
                 switchedToMix = true
                 isAppMixSession = true
@@ -751,7 +932,7 @@ class RecordingForegroundService : Service() {
             // Belt-and-suspenders: if a STOP landed in the tiny window after the daemon accepted the
             // recording but before we reached here, tear it down immediately so capture (and the mic)
             // does not linger past the call.
-            if (stopRequested) {
+            if (stopRequested || budget.ended()) {
                 AppLogger.w(TAG, "Stop requested during startup; tearing down the just-started session")
                 stopRecordingSessionAndService()
             }
@@ -762,12 +943,14 @@ class RecordingForegroundService : Service() {
                 AppLogger.i(TAG, "Not starting a second recording: ${e.message}")
             } else {
                 AppLogger.e(TAG, e.message ?: "", e.cause ?: e)
-                notificationHelper.showErrorNotification(e.userFriendlyMessage)
+                ifStillCurrent(budget.serial, "error notice") { notificationHelper.showErrorNotification(e.userFriendlyMessage) }
             }
-            // Ensure partial resources are cleaned up
+            // Ensure partial resources are cleaned up: this start's own engine, always (R3-M1).
             activeSession.cancel(this)
-            currentState = RecordingServiceState.Standby(metadata)
-            stopRecordingSessionAndService()
+            ifStillCurrent(budget.serial, "Standby state and service stop") {
+                currentState = RecordingServiceState.Standby(metadata)
+                stopRecordingSessionAndService()
+            }
         } catch (e: Throwable) {
             // Anything else (a cancelled start, a bug) drops this engine without its release: its recorder claim must
             // not outlive it, or the recorder reads as ours for good and a real orphan is never stopped (C2 item 8).
@@ -1051,8 +1234,10 @@ class RecordingForegroundService : Service() {
         route: WifiCallRoute.Route,
     ): AudioRecordingEngine? {
         val engine = newEngine()
+        // The same call: the live start's budget (its serial and STOP baseline, R3-L2), plus the switch's own abort flag. Never waits.
+        val budget = currentBudget
         return try {
-            engine.startPipeline(this, metadata, { stopRequested }, route, startedAt)
+            engine.startPipeline(this, metadata, { stopRequested || budget?.ended() == true }, route, startedAt)
             engine
         } catch (e: Throwable) {
             when (e) {

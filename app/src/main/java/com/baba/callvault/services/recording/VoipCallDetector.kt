@@ -233,6 +233,7 @@ class VoipCallDetector(private val context: Context) {
         if (callActive) {
             endEpisode()
             callActive = false
+            VoipArmState.onCallOver()
             suspendedForCarrier = false
             handler.removeCallbacks(suspendTimeout)
             AppLogger.i(TAG, "VoIP call ended")
@@ -412,8 +413,8 @@ class VoipCallDetector(private val context: Context) {
      * MODE_IN_COMMUNICATION, the mode never changes when the phone call starts, so nothing would fire
      * and the capture would run on through it. The telephony broadcast is the signal that does arrive.
      */
-    fun abortForCarrierCall() {
-        if (!callActive) return
+    fun abortForCarrierCall(): Boolean {
+        if (!callActive) return false   // no app call held: nothing ended here (the caller says so, review L3)
         handler.removeCallbacks(debouncedEndRunnable)
         endDeferredAsRingDip = false
 
@@ -429,6 +430,7 @@ class VoipCallDetector(private val context: Context) {
         handler.removeCallbacks(normalEndRunnable)
         endEpisode()
         callActive = false
+        VoipArmState.onCallOver()
         suspendedForCarrier = false
         VoipRecordPrompt.cancel(context)
         // Off the main thread (the stop can take seconds); the phone call's start waits for it, bounded (C1).
@@ -436,6 +438,7 @@ class VoipCallDetector(private val context: Context) {
         VoipRecordingCoordinator.endInBackground(context, endSeen.take() ?: android.os.SystemClock.elapsedRealtime())
         isRecording = false
         onRecordingStateChanged?.invoke()
+        return true
     }
 
     /**
@@ -575,6 +578,7 @@ class VoipCallDetector(private val context: Context) {
             // the honest behaviour is to not raise a prompt that could not record anything.)
             if (!AppPreferences(context).getRecordingState().isRecordingAllowed) {
                 AppLogger.i(TAG, "Master recording switch is off — not recording or offering this app call")
+                VoipArmState.onExcludedByRule(callDetectedAt)   // #469: the receiver decided, by the user's own switch
                 return
             }
 
@@ -585,12 +589,18 @@ class VoipCallDetector(private val context: Context) {
                 voipEnabled = prefs.isVoipRecordingEnabled(),
                 autoStart = prefs.isVoipAutoStartEnabled(),
             )
-            if (action == RecordingPolicy.VoipAction.IGNORE) return
+            if (action == RecordingPolicy.VoipAction.IGNORE) {
+                VoipArmState.onExcludedByRule(callDetectedAt)   // #469: the receiver decided, by the user's own setting
+                return
+            }
             // "Ask me" (N2-008) and the automatic start are both decided on the start worker: the identity read, the skip
             // confirmation (two agreeing reads, nothing captured in between), the ignored caller (#51), then the prompt or
             // the start. An ignored caller gets no prompt either: asking "record this?" about someone the user listed to
             // skip would make the list mean nothing.
             if (action == RecordingPolicy.VoipAction.OFFER) AppLogger.i(TAG, "App-call auto-start is off — offering to record instead")
+            // #469 (Q34): the proof the phone-call service waits for before it stands down. Set before the episode begins, on
+            // this (main) thread, so a reader never sees a call this detector holds as "not taken".
+            VoipArmState.onArmed(callDetectedAt)
             beginEpisode(ask = action == RecordingPolicy.VoipAction.OFFER, viaNormalMode = viaNormalMode, trigger = VoipStartEffects.TRIGGER_START)
         }
     }
@@ -853,6 +863,20 @@ class VoipCallDetector(private val context: Context) {
             audioManager.registerAudioPlaybackCallback(playbackTrigger, handler)
             audioManager.registerAudioRecordingCallback(recordingTrigger, handler)
             registered = true
+            VoipArmState.onRegistered()
+            // Sweep H3: the call-session manager ends an app call for an answered phone call in process, not by a service start
+            // that may reach a detector that has not synced. Posted: the detector's state belongs to the main thread.
+            VoipArmState.abortForCarrierCall = {
+                // On the main thread (the phone-state broadcast) it runs now, so it is done before the phone-call service's start,
+                // which reaches the same looper later. From any other thread it is posted.
+                // Answers whether it ended a held app call; null when posted (not run yet, so not known).
+                if (Looper.myLooper() == Looper.getMainLooper()) {
+                    abortForCarrierCall()
+                } else {
+                    handler.post { abortForCarrierCall() }
+                    null
+                }
+            }
             AppLogger.i(TAG, "VoIP call detection active")
             // G03-B r2 (M1): the ignore check at a call's start may not load the number data on main; warm it on IO now.
             com.baba.callvault.utils.NumberDataWarmup.request(context)
@@ -886,6 +910,8 @@ class VoipCallDetector(private val context: Context) {
         }
         modeSubscription = null
         registered = false
+        VoipArmState.abortForCarrierCall = null
+        VoipArmState.onUnregistered()
         AppLogger.i(TAG, "VoIP call detection stopped")
     }
 

@@ -838,6 +838,19 @@ class AudioRecordingEngine {
         isCancelled: () -> Boolean = { false },
         route: WifiCallRoute.Route = WifiCallRoute.Route.CALL_SOURCE,
         startedAt: Date? = null,
+    ): WifiCallRoute.Route =
+        // The call's stop reaches every bring-up this start runs on this thread (W3-G06 §2.5-2.7): the launcher's wait for the
+        // heavy ADB lock and a join of a run in flight end within one slice of a STOP.
+        com.baba.callvault.server.BringUpDeadline.withStop(isCancelled) {
+            startPipelineUnderStop(context, metadata, isCancelled, route, startedAt)
+        }
+
+    private fun startPipelineUnderStop(
+        context: Service,
+        metadata: RecordingMetadata,
+        isCancelled: () -> Boolean,
+        route: WifiCallRoute.Route,
+        startedAt: Date?,
     ): WifiCallRoute.Route {
         initializationMetadata = metadata
         // The daemon bring-up below can block for tens of seconds while it cold-starts (re-enable WD →
