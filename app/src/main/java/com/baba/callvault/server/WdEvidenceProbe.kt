@@ -162,7 +162,7 @@ object WdEvidenceProbe {
      * `Detected wifi network change` is AOSP's own wording and 📐 unmeasured. A key message ("Received WIFI TLS disconnect key message: <key>", measured when
      * the switch is turned off with a TLS client connected) is NOT a network change, and neither is a bare "Read failed with count -1".
      */
-    private val NETWORK_CHANGE = Regex("""AdbDebuggingManager\s*:\s*(?:Network disconnected\. Disabling adbwifi|Detected wifi network change)""")
+    private val NETWORK_CHANGE = Regex("""AdbDebuggingManager\s{0,8}:\s{0,8}(?:Network disconnected\. Disabling adbwifi|Detected wifi network change)""")
 
     internal fun networkChangeLogged(lines: List<String>): Boolean =
         lines.any { !it.contains("key message") && NETWORK_CHANGE.containsMatchIn(it) }
