@@ -111,6 +111,8 @@ data class CallSim(
     val slot: Int?,
     /** The call-log DURATION in seconds; 0 for a call never answered (a dial cancelled before it connected). */
     val durationSeconds: Long? = null,
+    /** The call-log DATE (ms): when the call started ringing or dialling. Null when not read. */
+    val dateMillis: Long? = null,
 )
 
 object SimMatch {

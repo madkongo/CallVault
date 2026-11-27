@@ -67,6 +67,9 @@ class AfterCallSimGateTest {
             val rule = byAttempt
             return if (rule != null) rule(attempt, allowRingTime) else call
         }
+        /** The recording's declared length; null = undeclared. */
+        var lengthMs: Long? = null
+        override suspend fun recordingLengthMs(context: Context, displayName: String): Long? = lengthMs
     }
 
     private fun oneSim(sources: FakeSources): FakeSources {
@@ -216,8 +219,99 @@ class AfterCallSimGateTest {
         assertFalse("transcription_after_call_sim" in AppPreferences.EXPORTABLE_KEYS)
     }
 
+    // -- G10 §3.8 (#109, M11, L5): the cached verdict, the three-field rule, the always-on lines --------------------
+
+    private val start get() = RecordingsRepository.parseName(carrierName).startedAtMillis!!
+    private val workId = java.util.UUID.fromString("00000000-0000-0000-0000-000000000109")
+
+    /** A ring-time-only row on the OTHER SIM (found on the last try only), [ringMs] before the recording, [talkS] long. */
+    private fun ringTimeRow(fake: FakeSources, ringMs: Long, talkS: Long) {
+        fake.byAttempt = { _, ringTime -> if (ringTime) CallSim("2", 1, durationSeconds = talkS, dateMillis = start - ringMs) else null }
+    }
+
+    @Test
+    fun a_full_verdict_is_cached_for_the_work_and_reused_without_another_wait() = runTest {
+        val fake = oneSim(FakeSources(both, call = CallSim("4", 2, durationSeconds = 30)))
+        assertEquals(Reason.CHOSEN, AfterCallSimGate.evaluate(context, carrierName, workId).reason)
+        val reads = fake.callReads
+
+        assertEquals(Reason.CHOSEN, AfterCallSimGate.evaluate(context, carrierName, workId).reason)
+
+        assertEquals("the call log was read again for the same work", reads, fake.callReads)
+    }
+
+    @Test
+    fun no_row_is_never_cached_and_is_asked_again_on_the_next_attempt() = runTest {
+        val fake = oneSim(FakeSources(both, call = null))
+        assertEquals(Reason.NO_ROW, AfterCallSimGate.evaluate(context, carrierName, workId).reason)
+        val reads = fake.callReads
+
+        AfterCallSimGate.evaluate(context, carrierName, workId)
+
+        assertTrue(fake.callReads > reads)
+    }
+
+    @Test
+    fun a_ring_time_row_that_matches_all_three_fields_counts() = runTest {
+        // Rang 20 s, talked 60 s: the row describes this 60 s recording, which began when the call was answered.
+        val fake = oneSim(FakeSources(both))
+        ringTimeRow(fake, ringMs = 20_000, talkS = 60)
+        fake.lengthMs = 60_000
+
+        val outcome = AfterCallSimGate.evaluate(context, carrierName)
+
+        assertEquals(Reason.OTHER, outcome.reason)
+        assertTrue(outcome.verdict.skip)
+    }
+
+    @Test
+    fun an_equal_length_back_to_back_previous_call_is_unknown() = runTest {
+        // M11: the previous call (rang 25 s, talked 60 s) ended 5 s before this 60 s recording began. Lengths match and it
+        // started within 120 s, so (a) and (b) hold; it was over before the recording began, so (c) fails.
+        val fake = oneSim(FakeSources(both))
+        ringTimeRow(fake, ringMs = 90_000, talkS = 60)
+        fake.lengthMs = 60_000
+
+        val outcome = AfterCallSimGate.evaluate(context, carrierName)
+
+        assertEquals(Reason.RING_TIME_ONLY, outcome.reason)
+        assertFalse(outcome.verdict.skip)
+    }
+
+    @Test
+    fun a_ring_time_row_with_an_undeclared_length_is_unknown() = runTest {
+        val fake = oneSim(FakeSources(both))
+        ringTimeRow(fake, ringMs = 20_000, talkS = 60)
+        fake.lengthMs = null
+
+        assertEquals(Reason.RING_TIME_ONLY, AfterCallSimGate.evaluate(context, carrierName).reason)
+    }
+
+    @Test
+    fun the_three_fields_each_decide() {
+        val row = CallSim("2", 1, durationSeconds = 60, dateMillis = 1_000_000L)
+        val start = 1_020_000L
+        assertTrue(AfterCallSimGate.ringTimeRowDescribes(row, start, 60_000))
+        assertFalse("(a) length", AfterCallSimGate.ringTimeRowDescribes(row, start, 64_000))
+        assertFalse("(b) began after the recording", AfterCallSimGate.ringTimeRowDescribes(row, 999_000L, 60_000))
+        assertFalse("(b) more than 120 s before", AfterCallSimGate.ringTimeRowDescribes(row, 1_121_000L, 60_000))
+        assertFalse("(c) over before the recording", AfterCallSimGate.ringTimeRowDescribes(row, 1_058_000L, 60_000))
+    }
+
+    @Test
+    fun every_verdict_reaches_the_always_on_log_without_names() = runTest {
+        oneSim(FakeSources(both, call = CallSim("2", 1, durationSeconds = 42)))
+
+        AfterCallSimGate.evaluate(context, carrierName)
+
+        val log = com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context).orEmpty()
+        assertTrue(log.contains("after-call SIM: OTHER (choice=sub:4)"))
+        assertFalse("the file name reached the always-on log", log.contains("0541234567"))
+    }
+
     @After
     fun reset() {
+        context.getSharedPreferences("cv_transcription_deferrals", Context.MODE_PRIVATE).edit().clear().commit()
         AfterCallSimGate.sources = AfterCallSimGate.AndroidSources
         AppPreferences(context).setTranscriptionAutoSim(SimChoice.All)
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.MANUAL)
