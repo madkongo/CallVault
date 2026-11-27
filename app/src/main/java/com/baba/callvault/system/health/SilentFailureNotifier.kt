@@ -154,6 +154,8 @@ object SilentFailureNotifier {
             text = loc.getString(ReadinessNoticeText.downTextNow(context, notice)),
         )
         downLine(context, "recorder-down alert SHOWN source=$source cause=$cause posted=$shown")
+        // Home never reads Ready under this alert (G07-B §3.3).
+        com.baba.callvault.services.recording.RecorderDownState.alerted = true
         return shown
     }
 
@@ -390,7 +392,10 @@ object SilentFailureNotifier {
     fun clearPairingLost(context: Context) = clear(context, ID_PAIRING_LOST)
 
     /** The recorder came up. Clears any standing warning. */
-    fun clearRecorderUnavailable(context: Context) = clear(context, ID_RECORDER_UNAVAILABLE)
+    fun clearRecorderUnavailable(context: Context) {
+        com.baba.callvault.services.recording.RecorderDownState.alerted = false
+        clear(context, ID_RECORDER_UNAVAILABLE)
+    }
 
     /**
      * Says that CallVault restarted Android's debugging service and stopped the user's Shizuku with it.

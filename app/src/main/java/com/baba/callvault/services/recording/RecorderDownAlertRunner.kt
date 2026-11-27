@@ -37,6 +37,9 @@ class RecorderDownAlertRunner(
         val switchedOff = isSwitchedOff()
         val step = RecorderDownAlertPolicy.step(state, alive, switchedOff, now)
         state = step.state
+        // Home reads it (G07-B §3.3): set when the alert is due, shown or not, cleared with it.
+        if (step.action == RecorderDownAlertPolicy.Action.POST) RecorderDownState.alerted = true
+        if (step.action == RecorderDownAlertPolicy.Action.CLEAR) RecorderDownState.alerted = false
         when (step.action) {
             RecorderDownAlertPolicy.Action.NONE -> Unit
             RecorderDownAlertPolicy.Action.POST -> {
@@ -63,6 +66,7 @@ class RecorderDownAlertRunner(
     fun onServiceStopping(why: String) {
         val wasAlerted = state.alerted
         state = RecorderDownAlertPolicy.State()
+        if (wasAlerted) RecorderDownState.alerted = false
         if (!wasAlerted) return
         clear()
         alwaysOnLog("recorder-down alert CLEARED reason=keep-alive stopping ($why)")
