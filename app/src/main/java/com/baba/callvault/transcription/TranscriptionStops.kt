@@ -14,6 +14,7 @@ import com.baba.callvault.data.UserWrites
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The two transcription Stops (G10 §3.1, #271, H6). Neither ever touches another call's after-call run that is waiting.
@@ -21,7 +22,7 @@ import kotlinx.coroutines.Job
  * | Stop | Acts on | Never touches |
  * |---|---|---|
  * | pill / sheet: [stopWhatRuns] | the decoding runs (gate-tracked, any stage), the queued taps, the sweep and its retry | after-call runs queued or in their prelude; parked after-call runs |
- * | a recording's Stop: [stopRecording] | that recording's runs and its own tap chain, through renames | every other recording; the 2.5.1 shared chain |
+ * | a recording's Stop: [stopRecording] | that recording's runs, its tap chain, its own after-call run and parked runs, through renames | every other recording; the 2.5.1 shared chain |
  *
  * Both write UserStop on the tokens BEFORE cancelling work, so the worker's own system stop cannot win (H5), and both end
  * with the per-name stale-row release, from this still-alive process.
@@ -52,16 +53,16 @@ object TranscriptionStops {
             workManager.cancelWorkById(id)
             TranscriptionDeferrals.clear(context, id)
         }
-        // 2. The queued taps, by their kind tag; never an after-call run.
-        val taps = TranscriptionWorkList.byTag(context, TranscriptionTags.Kind.TAP.tag)
-        if (taps == null) {
-            workManager.cancelAllWorkByTag(TranscriptionTags.Kind.TAP.tag)
-            CallEndLog.record(context, "transcription stop: work list unread")
-        } else {
-            taps.filterNot { it.state.isFinished }.forEach {
+        // 2. The queued taps, by their kind tag; never an after-call run. Under the kick's order lock, and with a cancel by
+        // tag after the per-id ones, so a tap a kick rebuilds meanwhile is cancelled too: the Stop wins (r2 L2).
+        TranscriptionKick.stopOrder.withLock {
+            val taps = TranscriptionWorkList.byTag(context, TranscriptionTags.Kind.TAP.tag)
+            if (taps == null) CallEndLog.record(context, "transcription stop: work list unread")
+            taps?.filterNot { it.state.isFinished }?.forEach {
                 workManager.cancelWorkById(it.id)
                 TranscriptionDeferrals.clear(context, it.id)
             }
+            workManager.cancelAllWorkByTag(TranscriptionTags.Kind.TAP.tag)
         }
         // 3. The 2.5.1 tap chain and the queue drain (both on the old shared name, §3.10), and the sweep with its retry.
         workManager.cancelUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME)
@@ -88,14 +89,19 @@ object TranscriptionStops {
         val workManager = WorkManager.getInstance(context)
         val names = TranscriptionControl.resolvedNames(context, listOf(displayName))
         val reached = EngineRuns.interruptFor(names, RunKind.TRANSCRIPTION, Interrupt.UserStop)
-        names.forEach { name ->
-            val unique = TranscriptionControl.TAP_WORK_PREFIX + name
-            // Only to clear the deferral counts of what is cancelled; an unread list leaves them to the app-start prune.
-            TranscriptionWorkList.byUniqueName(context, unique)?.forEach { TranscriptionDeferrals.clear(context, it.id) }
-            workManager.cancelUniqueWork(unique)
-            TranscriptionParking.all(context).filter { it.displayName == name && !it.afterCall }.forEach {
-                TranscriptionParking.clear(context, it.key)
-                workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + it.key)
+        // Stop means stop for this recording (r2 M1): its tap chain AND its own after-call run and parked runs, so nothing
+        // queued transcribes it later against the Stop. Under the kick's order lock, so a kick cannot rebuild one after (r2 L2).
+        TranscriptionKick.stopOrder.withLock {
+            names.forEach { name ->
+                listOf(TranscriptionControl.TAP_WORK_PREFIX, TranscriptionScheduler.AFTER_CALL_WORK_PREFIX).forEach { prefix ->
+                    // Only to clear the deferral counts of what is cancelled; an unread list leaves them to the app-start prune.
+                    TranscriptionWorkList.byUniqueName(context, prefix + name)?.forEach { TranscriptionDeferrals.clear(context, it.id) }
+                    workManager.cancelUniqueWork(prefix + name)
+                }
+                TranscriptionParking.all(context).filter { it.displayName == name }.forEach {
+                    TranscriptionParking.clear(context, it.key)
+                    workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + it.key)
+                }
             }
         }
         val released = TranscriptionQueue.releaseStaleWork(context)

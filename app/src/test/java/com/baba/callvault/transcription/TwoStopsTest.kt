@@ -79,6 +79,21 @@ class TwoStopsTest {
     }
 
     @Test
+    fun `a recording's Stop cancels that recording's own waiting after-call run and parked run, never another's`() = runBlocking {
+        TranscriptionScheduler.transcribeAfterCallIfEnabled(context, "A.ogg")
+        TranscriptionScheduler.transcribeAfterCallIfEnabled(context, "B.ogg")
+        TranscriptionParking.park(context, TranscriptionParking.Parked("A.ogg", null, false, "groq", afterCall = true))
+        TranscriptionParking.park(context, TranscriptionParking.Parked("B.ogg", null, false, "groq", afterCall = true))
+
+        TranscriptionScheduler.stopNow(context, "A.ogg")
+
+        assertEquals("A is still queued to be transcribed after the user stopped it (r2 M1)",
+            WorkInfo.State.CANCELLED, QueueTestKit.afterCallInfos(context, "A.ogg").single().state)
+        assertEquals(listOf("B.ogg"), TranscriptionParking.all(context).map { it.displayName })
+        assertEquals(WorkInfo.State.ENQUEUED, QueueTestKit.afterCallInfos(context, "B.ogg").single().state)
+    }
+
+    @Test
     fun `the pill Stop during an after-call SIM wait does not cancel that run`() = runBlocking {
         // A worker in its prelude (the SIM wait comes before the gate) holds no gate slot and no token.
         TranscriptionScheduler.transcribeAfterCallIfEnabled(context, "B.ogg")
