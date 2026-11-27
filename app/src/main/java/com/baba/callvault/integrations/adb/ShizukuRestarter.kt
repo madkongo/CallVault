@@ -62,7 +62,7 @@ object ShizukuRestarter {
     /**
      * Puts Shizuku back after [what] restarted `adbd`. Call only when a server **was** answering before.
      *
-     * Returns immediately: the work runs on a daemon thread that takes [AdbShell.heavyOperationLock]
+     * Returns immediately: the work runs on a daemon thread that takes [AdbShell.heavyAdbLock]
      * first, so it queues behind whatever ADB operation is still in flight instead of racing it. That is
      * the "never at the cost of a call" rule expressed as a lock — the heal can only ever run *after*
      * the ADB work that needed `adbd`, and can never delay it.
@@ -91,7 +91,7 @@ object ShizukuRestarter {
 
     private fun healNow(context: Context, what: String, underDialog: Boolean) {
         var verified = false
-        val heal = synchronized(AdbShell.heavyOperationLock) {
+        val heal = AdbShell.heavyAdbLock.withLockBlocking("restarting Shizuku") {
             val decision = ShizukuHealPolicy.decide(
                 wasRunningBefore = true,
                 answersNow = shizukuAnswers(),

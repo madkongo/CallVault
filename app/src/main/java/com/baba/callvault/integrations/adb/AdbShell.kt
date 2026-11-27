@@ -27,8 +27,11 @@ object AdbShell {
      * installer (which streams the whole APK over one exec: stream). Run concurrently they corrupt
      * each other: the daemon launcher's reconnect closes the installer's in-flight stream ("Stream
      * closed mid-send"). Both take this lock so one waits for the other instead of colliding.
+     *
+     * A [HeavyAdbLock] (G06-A): only the launcher waits in stop-aware slices; every other site blocks as the old monitor
+     * did. Never `synchronized` on it (HeavyLockMonitorGuardTest).
      */
-    val heavyOperationLock = Any()
+    val heavyAdbLock = HeavyAdbLock()
     private const val CONNECT_SETTLE_MS = 2500L
     /** Reduced from 25 s so the recording path fails fast instead of hanging while falsely appearing to record. */
     private const val MDNS_TIMEOUT_MS = 12_000L
@@ -76,7 +79,7 @@ object AdbShell {
     /**
      * Hard cap on one ADB connect INCLUDING its CNXN/AUTH handshake. The library's connect has no
      * timeout of its own, so without this a handshake interrupted by an adbd restart parks the caller
-     * forever while it holds [connectLock] and (usually) [heavyOperationLock]. Generous enough
+     * forever while it holds [connectLock] and (usually) [heavyAdbLock]. Generous enough
      * for a healthy local handshake, which is milliseconds over loopback.
      */
     private const val CONNECT_BUDGET_MS = 8_000L
@@ -116,7 +119,7 @@ object AdbShell {
 
     /**
      * Serialises the connect paths, replacing the old `@Synchronized` object monitor (see [BoundedEntryLock]).
-     * Re-entrant like the monitor; lock order is unchanged: [heavyOperationLock] first, then this.
+     * Re-entrant like the monitor; lock order is unchanged: [heavyAdbLock] first, then this.
      */
     private val connectLock = BoundedEntryLock(CONNECT_ENTRY_WAIT_MS)
 
@@ -749,9 +752,9 @@ object AdbShell {
      * recording path and by [armLoopbackIfNeeded] for the one-time base connection it needs to arm the
      * loopback listener (arming inherently needs a transport once).
      *
-     * Holds [connectLock] — where both are held it is always acquired AFTER [heavyOperationLock], matching
+     * Holds [connectLock] — where both are held it is always acquired AFTER [heavyAdbLock], matching
      * every other lock site (heavy → connect), so no inversion. Its entry wait is bounded too: the arming
-     * path calls this while holding [heavyOperationLock], so queueing forever here froze every ADB user.
+     * path calls this while holding [heavyAdbLock], so queueing forever here froze every ADB user.
      */
     private fun connectViaWirelessDebugging(context: Context): Boolean =
         connectViaWirelessDebuggingWithReason(context) == BaseConnect.CONNECTED
@@ -842,7 +845,7 @@ object AdbShell {
             if (readBack != WdState.ON) trace(context, "wd-readback-hidden", "Wireless debugging reads back unreadable after our write (hidden on Android 17?); not treating it as a refusal")
         }
         // Last good port → mDNS → loopback search (#65: some ROMs never advertise the connect service).
-        // The search runs under whatever locks the caller holds — heavyOperationLock on the launcher and
+        // The search runs under whatever locks the caller holds — heavyAdbLock on the launcher and
         // arming paths — but it is bounded (ConnectPortFinder.SCAN_BUDGET_MS) and runs at most once per
         // Wireless-debugging session, so it never adds more than that to a wait mDNS already imposed.
         val excluded = setOfNotNull(AppPreferences(context).getLoopbackAdbPort(), adbdTcpPort())
@@ -850,7 +853,7 @@ object AdbShell {
             ?: return BaseConnect.NO_ADB_SERVICE
         // Bounded for the same reason as the loopback connect: this call runs the whole CNXN/AUTH
         // handshake with no timeout of its own, and it is reached from armLoopbackIfNeeded, which holds
-        // heavyOperationLock throughout — so one stalled handshake here freezes every ADB operation in
+        // heavyAdbLock throughout — so one stalled handshake here freezes every ADB operation in
         // the process. Seen on a fresh install (2026-07-30): onboarding's "Enabling off-Wi-Fi
         // recording…" spinner never returned, with eleven threads parked behind this lock.
         //
@@ -979,7 +982,7 @@ object AdbShell {
      *
      * A socket in `CLOSE_WAIT` (adbd hung up, we never closed our end) leaves a stream read blocked with
      * no timeout. If that read is inside [com.baba.callvault.server.RecorderServerLauncher.ensureServerRunning]
-     * the blocked thread also holds [heavyOperationLock], so every later ADB operation queues behind it.
+     * the blocked thread also holds [heavyAdbLock], so every later ADB operation queues behind it.
      * Closing the connection from another thread is what lets the blocked one unwind and release the
      * lock — the same technique `probeShellOnce` uses on its own hung read.
      *
@@ -1132,7 +1135,7 @@ object AdbShell {
      * handshake. On this ROM `adbd` restarts on screen on/off transitions, and a TCP connect can succeed
      * against a listener whose `adbd` is mid-restart — so the handshake reply never arrives, the reader
      * dies, and nothing ever signals the waiter. The caller then parks **forever**, and because
-     * [ensureConnected] holds [connectLock] and its callers hold [heavyOperationLock], it parks holding
+     * [ensureConnected] holds [connectLock] and its callers hold [heavyAdbLock], it parks holding
      * both — freezing every ADB operation in the process.
      *
      * That is not hypothetical: on 2026-07-30 it cost a device ~16 hours of silently missed recordings
@@ -1192,7 +1195,7 @@ object AdbShell {
      * calls record off-WiFi until the next reboot (tcpip mode clears on reboot → re-arm on next
      * connectivity). No-op (returns true) if the loopback port is already armed and reachable.
      *
-     * Lock order: takes [heavyOperationLock] FIRST, then the connect path acquires [connectLock] —
+     * Lock order: takes [heavyAdbLock] FIRST, then the connect path acquires [connectLock] —
      * matching the recorder launcher's heavy→connect order so the two never deadlock.
      *
      * @return true if the loopback listener is armed and reachable after the call.
@@ -1215,10 +1218,10 @@ object AdbShell {
             armLoopbackLocked(context)
         }
 
-    private fun armLoopbackLocked(context: Context): LoopbackArm = synchronized(heavyOperationLock) {
+    private fun armLoopbackLocked(context: Context): LoopbackArm = heavyAdbLock.withLockBlocking("arming the loopback listener") {
         if (connectLoopback(context)) {
             AppLogger.i(TAG, "Loopback already armed & reachable — nothing to do")
-            return@synchronized LoopbackArm.ARMED
+            return@withLockBlocking LoopbackArm.ARMED
         }
         // Need a base connection to arm through — bootstrap via Wireless Debugging directly (NOT
         // ensureConnected, which in offline mode is loopback-only and would just fail here). This is the
@@ -1226,7 +1229,7 @@ object AdbShell {
         val base = connectViaWirelessDebuggingWithReason(context)
         if (base != BaseConnect.CONNECTED) {
             AppLogger.i(TAG, "Cannot arm loopback — no base connection ($base)")
-            return@synchronized when (base) {
+            return@withLockBlocking when (base) {
                 BaseConnect.NEEDS_WIRELESS_DEBUGGING -> LoopbackArm.NEEDS_WIRELESS_DEBUGGING
                 BaseConnect.NO_WIFI -> LoopbackArm.NO_WIFI
                 BaseConnect.WIRELESS_DEBUGGING_REFUSED -> LoopbackArm.WIRELESS_DEBUGGING_REFUSED
@@ -1234,7 +1237,7 @@ object AdbShell {
             }
         }
         // ensureConnected may itself have landed us on loopback already (nothing left to arm).
-        if (connectLoopback(context)) return@synchronized LoopbackArm.ARMED
+        if (connectLoopback(context)) return@withLockBlocking LoopbackArm.ARMED
 
         val port = AppPreferences(context).getLoopbackAdbPort()
         val mgr = AdbConnectionManager.getInstance(context)
@@ -1297,30 +1300,30 @@ object AdbShell {
      * recording. Best-effort + bounded (adbd restarts on the request, so it can stall); if it can't run
      * now, the port simply closes on the next reboot. Call OFF the main thread.
      */
-    fun disarmLoopback(context: Context, mayProceed: () -> String? = { null }): Boolean = synchronized(heavyOperationLock) {
+    fun disarmLoopback(context: Context, mayProceed: () -> String? = { null }): Boolean = heavyAdbLock.withLockBlocking("closing the loopback listener") {
         // A listener another app armed (a Shizuku fork's TCP mode) is not ours to close: closing it restarts
         // adbd, stops that app, and takes away what it set up.
         // Read the port itself: offline mode is already off by now, so isLoopbackArmed would not see it.
         if (LoopbackPorts.isListening(adbdTcpPort()) && !isOwnLoopbackArmed(context)) {
             AppLogger.i(TAG, "disarmLoopback: adbd's tcp listener was armed by another app; leaving it")
-            return@synchronized true
+            return@withLockBlocking true
         }
         // Nothing is listening: `usb:` would restart adbd for no reason, and that stops a running Shizuku (C35).
         if (!LoopbackPorts.isListening(adbdTcpPort())) {
             AppLogger.i(TAG, "disarmLoopback: adbd has no tcp listener; nothing to close, adbd left alone")
-            return@synchronized true
+            return@withLockBlocking true
         }
         val mgr = AdbConnectionManager.getInstance(context)
         if (!mgr.isConnected && !ensureConnected(context)) {
             AppLogger.i(TAG, "disarmLoopback: no connection to send usb: (port closes on next reboot)")
-            return@synchronized false
+            return@withLockBlocking false
         }
         // Asked last, inside the heavy-operation lock and the caller's lease, right before `usb:` restarts adbd: a call that began
         // while this waited for the connection must not lose its recorder (audit #15).
         mayProceed()?.let { why ->
             AppLogger.i(TAG, "disarmLoopback: not closing the listener: $why")
             runCatching { TransportTimeline.event(context, "off-Wi-Fi listener not closed just now: $why") }
-            return@synchronized false
+            return@withLockBlocking false
         }
         AppLogger.i(TAG, "Disarming loopback tcpip (reverting adbd to usb mode)…")
         // Closing the listener restarts adbd exactly as opening it did, so it stops a running Shizuku the

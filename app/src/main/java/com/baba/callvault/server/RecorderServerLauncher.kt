@@ -176,7 +176,16 @@ object RecorderServerLauncher {
     fun ensureServerRunning(context: Context, timeoutMs: Long = 24_000): Boolean =
         // Serialize with the update installer (and other daemon launches) on the shared ADB lock, so
         // a launch's reconnect/WD-toggle never tears down an in-flight update install stream.
-        synchronized(AdbShell.heavyOperationLock) {
+        // The only waiting entry (G06-A). `stop` is { false } until G06-B passes the call's own stop, so it waits for the
+        // holder exactly as the old monitor did; onBusy is reached only once a stop is passed.
+        AdbShell.heavyAdbLock.withLockWaiting(
+            "the daemon launch",
+            stop = { false },
+            onBusy = { holder ->
+                AppLogger.w(TAG, "Not launching: the heavy ADB lock is held by ${holder ?: "someone"} and this caller stopped waiting")
+                false
+            },
+        ) {
             // Holds the Wireless-debugging lease across the whole launch. Without it, a settings screen
             // finishing its USB probe could switch WD off midway through — and switching it off drops
             // the embedded ADB connection this launch is running on.
@@ -250,7 +259,7 @@ object RecorderServerLauncher {
             else AdbShell.forceReconnect(context)
             // Offline mode: if we couldn't connect, the loopback listener is DOWN (e.g. tcpip cleared on
             // reboot). Re-ARM it (a deliberate, transient WD bootstrap) rather than run on persistent
-            // Wireless Debugging — WD's adbd churn is what kills the daemon. Held under heavyOperationLock
+            // Wireless Debugging — WD's adbd churn is what kills the daemon. Held under heavyAdbLock
             // (this method), so armLoopbackIfNeeded's lock is re-entrant. No-op/fast when already armed.
             if (!connected && AppPreferences(context).isOfflineRecordingEnabled()) {
                 // adbd stopped: re-arming goes through mDNS, which cannot answer, so it would only burn its
