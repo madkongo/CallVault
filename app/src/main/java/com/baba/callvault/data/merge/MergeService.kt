@@ -69,6 +69,17 @@ object MergeService {
         data class Failed(val failure: MergeFailure, val reason: String = failure.log) : Outcome
     }
 
+    /** How long a merge waits for earlier note and tag saves before it refuses with [MergeFailure.BUSY] (G11-A). */
+    private const val NOTES_BARRIER_MS = 10_000L
+
+    /**
+     * Waits until every note and tag save queued before this point has landed (G11-A, #268 M5), bounded. A merge moves
+     * notes between names; a queued save under an old name landing after the move would bring a note back. On the bound
+     * nothing starts: BUSY, "try again in a moment". A timeout is UNKNOWN, never "settled".
+     */
+    private suspend fun notesSettled(context: Context): Boolean =
+        kotlinx.coroutines.withTimeoutOrNull(NOTES_BARRIER_MS) { com.baba.callvault.data.UserWrites.barrier(context).await() } != null
+
     /**
      * Joins [primaryName] and [thenNames] into one recording, in exactly that order.
      *
@@ -88,6 +99,7 @@ object MergeService {
 
         val names = listOf(primaryName) + thenNames
         if (names.size != names.toSet().size) return Outcome.Refused(MergeFailure.DUPLICATE_PART)
+        if (!notesSettled(context)) return Outcome.Refused(MergeFailure.BUSY)
 
         val db = RecordingDatabase.get(context)
         val entries = names.map { name ->
@@ -305,6 +317,7 @@ object MergeService {
         val db = RecordingDatabase.get(context)
         val allParts = db.mergePartDao().partsOf(mergedName)
         if (allParts.isEmpty()) return Outcome.Refused(MergeFailure.NOT_A_MERGE)
+        if (!notesSettled(context)) return Outcome.Refused(MergeFailure.BUSY)
 
         val entry = db.recordingDao().findByName(mergedName)
             ?: return Outcome.Failed(MergeFailure.NOT_AVAILABLE, "$mergedName is not in the catalog")

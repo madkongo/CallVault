@@ -34,4 +34,6 @@ enum class MergeFailure(val log: String) {
     RESTORE_FAILED_PARTIAL("A call could not be restored to the folder; a partly restored call may be left"),
     CATALOGUE_FAILED("A call could not be restored to the library; nothing was changed"),
     CATALOGUE_FAILED_PARTIAL("A call could not be restored to the library; a partly restored call may be left"),
+    /** G11-A: earlier note and tag saves did not finish within the bound, so nothing was started. */
+    BUSY("Earlier note or tag saves are still being written; nothing was started"),
 }
