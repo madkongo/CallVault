@@ -54,8 +54,8 @@ class TranscriptionWorker(
         val started = SystemClock.elapsedRealtime()
         val journal = { line: String -> com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, line) }
         journal("transcription run START (attempt ${runAttemptCount + 1}, userRequested=${inputData.getBoolean(KEY_USER_REQUESTED, false)}, named=${inputData.getString(KEY_DISPLAY_NAME) != null})")
-        // A run that was parked for mobile data (audit #16) is no longer waiting once it starts.
-        TranscriptionParking.clear(applicationContext, parkedRun().key)
+        // A run that was parked for mobile data (audit #16) or held (G10-C) is no longer waiting once it starts.
+        TranscriptionParking.clearRun(applicationContext, parkedRun())
         // An after-call run is its own unique work (review C124), so two runs can now be scheduled at once;
         // the gate keeps an unattended one from decoding on top of another. Refused means try again soon.
         val kind = runKind()
@@ -73,6 +73,14 @@ class TranscriptionWorker(
             journal("transcription run SKIPPED: the call was on a SIM not chosen for after-call transcription")
             return Result.success()
         }
+        // A call, a hot phone, Battery Saver (G10 §4.1): read before the gate and before setForeground, and HELD, not retried
+        // on back-off (§4.2): an event releases it. A tap yields only to a call.
+        val yieldWatch = RunYield.Watch(kind.asRunKind())
+        yieldWatch.reason(applicationContext)?.let { reason ->
+            journal("transcription run HELD: $reason (kind=$kind)")
+            TranscriptionHolds.hold(applicationContext, parkedRun(), reason, isPeriodic)
+            return Result.success()
+        }
         // Summaries already wait for a transcription; this is the other half. Both models in the main process
         // are ~2.5 GB and 12 threads, slower and hotter, and the same pairing can crash (review R38, C83).
         // A cloud run uses no model on this phone, so a summary holding the permit does not hold it back (G10 §2.3).
@@ -80,19 +88,12 @@ class TranscriptionWorker(
             journal("transcription run DEFERRED: a summary is running")
             return retryLater("a summary is running", TranscriptionDeferrals.Cause.SUMMARY)
         }
-        // Only automatic runs: a tap is the user's own choice. Checked at the start of a run, not mid-recording
-        // (the runner's stop hook would cut a decode short); a hot phone is asked again after the back-off.
-        val thermal = thermalStatusOverride?.invoke() ?: readThermalStatus()
-        if (UnattendedRunPolicy.shouldDefer(userRequested = kind == TranscriptionRunGate.Kind.TAP, thermalStatus = thermal)) {
-            journal("transcription run DEFERRED: the phone is hot (thermal status $thermal)")
-            return retryLater("the phone is hot (thermal status $thermal)", TranscriptionDeferrals.Cause.HOT)
-        }
         if (!TranscriptionRunGate.tryEnter(kind, id)) {
             journal("transcription run DEFERRED: another transcription is running (kind=$kind)")
             return retryLater("another transcription is running", TranscriptionDeferrals.Cause.BUSY)
         }
         return try {
-            val result = runBatch()
+            val result = runBatch(yieldWatch)
             // WorkManager has no public test for "is a retry"; the class check is what the original code did, and the source-scan
             // test (TranscriptionWorkerPeriodicTest) wants no bare Result.retry() call here, so equals() is not an option.
             @SuppressLint("RestrictedApi")
@@ -111,6 +112,12 @@ class TranscriptionWorker(
         }
     }
 
+    private fun TranscriptionRunGate.Kind.asRunKind(): RunKind = when (this) {
+        TranscriptionRunGate.Kind.TAP -> RunKind.TAP
+        TranscriptionRunGate.Kind.AFTER_CALL -> RunKind.AFTER_CALL
+        TranscriptionRunGate.Kind.SWEEP -> RunKind.SWEEP
+    }
+
     /** What this run is, for [TranscriptionRunGate]: a tap, an unattended after-call run, or a queue drain. */
     private fun runKind(): TranscriptionRunGate.Kind = when {
         inputData.getBoolean(KEY_USER_REQUESTED, false) -> TranscriptionRunGate.Kind.TAP
@@ -118,7 +125,7 @@ class TranscriptionWorker(
         else -> TranscriptionRunGate.Kind.SWEEP
     }
 
-    private suspend fun runBatch(): Result = withContext(Dispatchers.IO) {
+    private suspend fun runBatch(yieldWatch: RunYield.Watch): Result = withContext(Dispatchers.IO) {
         // Promote out of cached-process priority before allocating anything. Best-effort: a phone that
         // refuses the foreground service should still transcribe, just more vulnerable to being killed
         // — failing the whole job here would be a worse outcome than the risk it guards against.
@@ -226,6 +233,9 @@ class TranscriptionWorker(
 
         // Set just before the normal end of the batch, so the watcher's own cancellation then is not read as a stop.
         var finishedNormally = false
+        // The yield watch (G10 §4.1, §4.3): a call every 5th tick (2 s), heat and Saver at each pass boundary; a yield is set
+        // on this work's tokens, which abort the native pass (or the next cloud request) through the token.
+        val yieldTicker = YieldTicker(yieldWatch) { EngineRuns.snapshot().firstOrNull { it.workId == id } }
         val abortWatcher = launch {
             runAbortWatch(
                 isStopped = { isStopped },
@@ -234,6 +244,7 @@ class TranscriptionWorker(
                 // already running, so it costs nothing to add. Whisper reports only at chunk
                 // boundaries, so the tracker fills the long gaps between its anchors.
                 sample = {
+                    yieldTicker.tick(applicationContext)?.let { reason -> EngineRuns.interruptWork(id, Interrupt.Yield(reason)) }
                     publishProgress(
                         progress.percent(
                             reportedPercent = engine.progressPercent(),
@@ -305,6 +316,11 @@ class TranscriptionWorker(
         // Anything left unfinished stays queued, so a later run resumes rather than restarts.
         when {
             runner.retryRequested -> retryLater("a passing cloud failure", cause = null)
+            // Held, not retried (G10 §2.5 Yield row, §4.2): its release is an event, never WorkManager's back-off.
+            runner.yieldReason != null -> {
+                TranscriptionHolds.hold(applicationContext, parkedRun(), requireNotNull(runner.yieldReason), isPeriodic)
+                Result.success()
+            }
             // Resumable, and it billed nothing: recorded as a deferral so it stays kickable (G10 §2.5, r3 L3).
             runner.systemStopped -> retryLater("the run was stopped by the system", runner.deferCause)
             // A stopped run's result is ignored by WorkManager, which reschedules a stopped periodic run itself.
@@ -380,19 +396,11 @@ class TranscriptionWorker(
                 .isActiveNetworkMetered
         }.getOrDefault(false) // unreadable: do not hold the run back on a guess
 
-    private fun readThermalStatus(): Int =
-        runCatching {
-            (applicationContext.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).currentThermalStatus
-        }.getOrDefault(android.os.PowerManager.THERMAL_STATUS_NONE)
-
     companion object {
         private const val TAG = "CV:TranscriptionWorker"
 
         /** A test's stand-in for "is the active network metered"; null reads the real one. */
         internal var isNetworkMeteredOverride: (() -> Boolean)? = null
-
-        /** A test's stand-in for the phone's thermal status; null reads the real one. */
-        internal var thermalStatusOverride: (() -> Int)? = null
 
         /** The one-SIM rule for after-call runs (issue #81); a seam for tests. */
         @androidx.annotation.VisibleForTesting

@@ -47,8 +47,10 @@ class TranscriptionWorkerPeriodicTest {
     @org.junit.After
     fun restoreSeam() {
         TranscriptionWorker.isSummaryRunning = { com.baba.callvault.summary.SummaryEngine.isRunning }
-        TranscriptionWorker.thermalStatusOverride = null
+        com.baba.callvault.server.DebugFaults.readForTest = null
         TranscriptionWorker.isNetworkMeteredOverride = null
+        context.getSharedPreferences("cv_transcription_parked", Context.MODE_PRIVATE).edit().clear().commit()
+        TranscriptionHolds.Listeners.resetForTest(context)
     }
 
     @Before
@@ -151,8 +153,9 @@ class TranscriptionWorkerPeriodicTest {
     }
 
     @Test
-    fun an_after_call_run_waits_while_the_phone_is_severely_hot() {
-        TranscriptionWorker.thermalStatusOverride = { android.os.PowerManager.THERMAL_STATUS_SEVERE }
+    fun an_after_call_run_is_held_while_the_phone_is_severely_hot() {
+        // G10-C §4.2: held (success, a HOT record the thermal listener releases), no longer a back-off retry.
+        com.baba.callvault.server.DebugFaults.readForTest = { "tx_thermal=${android.os.PowerManager.THERMAL_STATUS_SEVERE}" }
 
         val result = runBlocking {
             TestListenableWorkerBuilder<TranscriptionWorker>(context)
@@ -160,12 +163,13 @@ class TranscriptionWorkerPeriodicTest {
                 .build().doWork()
         }
 
-        assertEquals(ListenableWorker.Result.retry(), result)
+        assertEquals(ListenableWorker.Result.success(), result)
+        assertEquals(TranscriptionParking.HoldReason.HOT, TranscriptionParking.all(context).single().holdReason)
     }
 
     @Test
     fun a_tapped_run_ignores_heat() {
-        TranscriptionWorker.thermalStatusOverride = { android.os.PowerManager.THERMAL_STATUS_CRITICAL }
+        com.baba.callvault.server.DebugFaults.readForTest = { "tx_thermal=${android.os.PowerManager.THERMAL_STATUS_CRITICAL}" }
 
         val result = runBlocking {
             TestListenableWorkerBuilder<TranscriptionWorker>(context)

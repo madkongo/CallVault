@@ -265,3 +265,32 @@ internal object RunYield {
     }
 }
 
+/**
+ * The yield half of the worker's 400 ms watch loop (G10 §4.1): a call every [everyTicks]th tick (2 s), and heat and Saver
+ * at each pass boundary (a new pass index, or a new recording's token, of this work's live run). Nothing is read while no
+ * run runs: the loop exists only during a run.
+ */
+internal class YieldTicker(
+    private val watch: RunYield.Watch,
+    private val everyTicks: Int = CALL_EVERY_TICKS,
+    private val current: () -> RunToken?,
+) {
+    private var ticks = 0
+    private var lastPass: Pair<Long, Int>? = null
+
+    /** One tick; the reason this run must yield for now, or null. Never throws. */
+    fun tick(context: Context): YieldReason? {
+        val token = current()
+        val pass = token?.let { it.id to it.passIndex }?.takeIf { it.second >= 1 }
+        val boundary = pass != null && lastPass != null && pass != lastPass
+        if (pass != null) lastPass = pass
+        ticks++
+        if (!boundary && ticks % everyTicks != 0) return null
+        return runCatching { watch.reason(context, includeHotSaver = boundary) }.getOrNull()
+    }
+
+    companion object {
+        /** 5 × the worker's 400 ms poll = 2 s (§4.1). */
+        const val CALL_EVERY_TICKS = 5
+    }
+}

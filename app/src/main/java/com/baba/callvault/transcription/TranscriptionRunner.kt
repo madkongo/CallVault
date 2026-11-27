@@ -124,6 +124,10 @@ class TranscriptionRunner(
     internal var deferCause: TranscriptionDeferrals.Cause? = null
         private set
 
+    /** What a yielded run stood aside for (G10 §2.5 Yield row): the worker holds it (§4.2) instead of retrying. */
+    var yieldReason: YieldReason? = null
+        private set
+
     /** Test seam: sees each run's token as it is created, before anything is decoded. */
     internal var onToken: (RunToken) -> Unit = {}
 
@@ -563,6 +567,7 @@ class TranscriptionRunner(
                     // during the run must not see it come back.
                     dao.requeue(displayName, System.currentTimeMillis())
                     deferCause = if (stop is Interrupt.Yield) TranscriptionDeferrals.Cause.YIELD else TranscriptionDeferrals.Cause.SYSTEM_STOP
+                    if (stop is Interrupt.Yield) yieldReason = stop.reason
                     CallEndLog.record(
                         context,
                         if (stop is Interrupt.Yield) "transcription yielded: ${stop.reason} at pass ${token.passLabel} (kind=${token.kind})"

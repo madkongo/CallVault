@@ -56,8 +56,11 @@ object TranscriptionControl {
             runCatching {
                 cancelUniqueWork(context, TAP_WORK_PREFIX + name)
                 cancelUniqueWork(context, TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + name)
-                cancelUniqueWork(context, TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.Parked(name, null, false, null, false).key)
-                TranscriptionParking.clear(context, TranscriptionParking.Parked(name, null, false, null, false).key)
+                // Both kinds' held records and parked work (a tap's and an after-call run's, G10-C K3).
+                TranscriptionParking.keysFor(name).forEach { key ->
+                    cancelUniqueWork(context, TranscriptionScheduler.PARKED_WORK_PREFIX + key)
+                    TranscriptionParking.clear(context, key)
+                }
             }.onFailure { AppLogger.w(TAG, "Could not cancel the queued work of a deleted recording: ${it.javaClass.simpleName}") }
         }
         if (reached > 0) AppLogger.i(TAG, "Interrupted $reached run(s) of ${resolved.size} deleted recording(s) ($scope)")

@@ -43,7 +43,8 @@ import com.baba.callvault.utils.AppLogger
  * | the work list UNREAD | nothing; line `kick skipped: work list unread` |
  *
  * Taps and after-call runs only: the sweep has its own retry, 2.5.1 work cannot be rebuilt (§3.10), and the summaries'
- * side is G10-D's. Held runs (G10-C) are released through their own store.
+ * side is G10-D's. Held runs (G10-C) are released through their own store: [kick] calls [TranscriptionHolds.release] first
+ * for CALL_END, COOLED and SAVER_OFF.
  */
 internal object TranscriptionKick {
 
@@ -66,11 +67,21 @@ internal object TranscriptionKick {
     enum class Reason(val resolves: Set<TranscriptionDeferrals.Cause>) {
         PERMIT_RELEASE(setOf(TranscriptionDeferrals.Cause.SUMMARY)),
         GATE_LEAVE(setOf(TranscriptionDeferrals.Cause.BUSY)),
-        /** Nothing in B waits for a call to end; G10-C adds its CALL holds here. */
-        CALL_END(emptySet()),
+        /** A call ended (or the audio mode went back to NORMAL): CALL holds are released (G10-C), and a yield's back-off. */
+        CALL_END(setOf(TranscriptionDeferrals.Cause.YIELD)),
+        /** The thermal listener saw the phone below SEVERE: HOT holds are released (G10-C), and a hot deferral's back-off. */
+        COOLED(setOf(TranscriptionDeferrals.Cause.HOT)),
+        /** Battery Saver went off: SAVER holds are released (G10-C). No deferral waits for it. */
+        SAVER_OFF(emptySet()),
         MODEL_READY(setOf(TranscriptionDeferrals.Cause.MODEL_MISSING)),
         /** A new process: no other run holds the gate or the model any more, and a system stop's process is gone. */
-        APP_START(setOf(TranscriptionDeferrals.Cause.BUSY, TranscriptionDeferrals.Cause.SUMMARY, TranscriptionDeferrals.Cause.SYSTEM_STOP)),
+        APP_START(
+            setOf(
+                TranscriptionDeferrals.Cause.BUSY, TranscriptionDeferrals.Cause.SUMMARY, TranscriptionDeferrals.Cause.SYSTEM_STOP,
+                // A kicked run that still yields reads RunYield at its start and is held, never polled (G10-C).
+                TranscriptionDeferrals.Cause.HOT, TranscriptionDeferrals.Cause.YIELD,
+            ),
+        ),
     }
 
     /** Test seam for the trigger side: records the request instead of enqueueing the job. */
@@ -134,6 +145,11 @@ internal object TranscriptionKick {
      * run whose gate leave asked for it) is never rebuilt: a run does not kick itself (r2 H1).
      */
     suspend fun kick(context: Context, reason: Reason, self: java.util.UUID? = null): Int {
+        // Held runs first (G10-C §4.2): they are released through their own store, whatever the work list says.
+        holdTrigger(reason)?.let { trigger ->
+            com.baba.callvault.utils.runCatchingSuspend { TranscriptionHolds.release(context, trigger) }
+                .onFailure { AppLogger.w(TAG, "Held runs not released (${reason.name}): ${it.javaClass.simpleName}") }
+        }
         val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: run {
             CallEndLog.record(context, "kick skipped: work list unread")
             return 0
@@ -142,6 +158,14 @@ internal object TranscriptionKick {
         for (info in work) if (info.id != self && kickable(context, info, reason) && rebuild(context, info)) kicked++
         if (kicked > 0) AppLogger.i(TAG, "Kicked $kicked waiting transcription request(s) (${reason.name})")
         return kicked
+    }
+
+    /** Which held runs a kick reason releases (the app start re-checks every reason itself, in TranscriptionAppStart). */
+    private fun holdTrigger(reason: Reason): TranscriptionHolds.Trigger? = when (reason) {
+        Reason.CALL_END -> TranscriptionHolds.Trigger.CALL_END
+        Reason.COOLED -> TranscriptionHolds.Trigger.COOLED
+        Reason.SAVER_OFF -> TranscriptionHolds.Trigger.SAVER_OFF
+        else -> null
     }
 
     private suspend fun kickable(context: Context, info: WorkInfo, reason: Reason): Boolean {
@@ -202,8 +226,8 @@ internal object TranscriptionKick {
     /** The unique name [info] was enqueued under, with its members, among the names a request of this kind can have. */
     private fun uniqueWorkOf(context: Context, info: WorkInfo, kind: TranscriptionTags.Kind?, name: String): Pair<String, List<WorkInfo>>? {
         val own = if (kind == TranscriptionTags.Kind.AFTER_CALL) TranscriptionScheduler.AFTER_CALL_WORK_PREFIX else TranscriptionControl.TAP_WORK_PREFIX
-        val parked = TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.Parked(name, null, false, null, false).key
-        for (unique in listOf(own + name, parked)) {
+        val parked = TranscriptionParking.keysFor(name).map { TranscriptionScheduler.PARKED_WORK_PREFIX + it }
+        for (unique in listOf(own + name) + parked) {
             val members = TranscriptionWorkList.byUniqueName(context, unique) ?: return null
             if (members.any { it.id == info.id }) return unique to members
         }
