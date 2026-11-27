@@ -91,6 +91,8 @@ internal class DrivePresencePass(
         val unknown: Int = 0,
         val backoff: Int = 0,
         val marked: Int = 0,
+        /** Rows holding a first listed GONE (`driveGoneFirstAt`), other-tree ones included (rv-g16b L1(b)). */
+        val doubted: Int = 0,
         val stop: Stop = Stop.DONE,
         val postponedMetered: Boolean = false,
     ) {
@@ -99,7 +101,7 @@ internal class DrivePresencePass(
 
         fun line(): String =
             "drive: presence pass rows=$rows other_tree=$otherTree listed=$listed opened=$opened gone=$gone unknown=$unknown " +
-                "backoff=$backoff marked=$marked stopped=${stop.word} postponed=${if (postponedMetered) "metered" else "none"}"
+                "backoff=$backoff marked=$marked doubted=$doubted stopped=${stop.word} postponed=${if (postponedMetered) "metered" else "none"}"
     }
 
     /** What reading the folder through the copier gave. */
@@ -135,7 +137,7 @@ internal class DrivePresencePass(
         DrivePresenceStamps.pruneCursor(context, all.mapTo(HashSet()) { it.displayName })
         val driveRows = all.filter { it.driveUri != null }
         val (other, mine) = driveRows.partition { DriveCatalogRepair.isStaleReference(it.driveUri!!, folder.toString()) }
-        val base = Report(rows = driveRows.size, otherTree = other.size)
+        val base = Report(rows = driveRows.size, otherTree = other.size, doubted = all.count { it.driveGoneFirstAt != null })
         // No same-tree row (after a folder change, every row is another tree's): no listing and no copier start (§3.1 step 1).
         if (mine.isEmpty()) return base
 

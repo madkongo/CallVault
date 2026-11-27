@@ -82,6 +82,7 @@ internal object KnownLogKeys {
         "directory",
         "discarded",
         "document",
+        "doubted",
         "drive",
         "dropped",
         "dump",
