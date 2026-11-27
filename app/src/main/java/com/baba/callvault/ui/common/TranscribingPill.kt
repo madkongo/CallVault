@@ -201,5 +201,13 @@ fun TranscribingSheet(
                 Text(stringResource(R.string.transcribing_sheet_stop))
             }
         }
+        // Stop stops what runs; another call's after-call run that is waiting still runs, and the pill can come back
+        // with it (G10 §3.1, H6). Said here so that does not read as "Stop did not work" (r2 L6).
+        Text(
+            text = stringResource(R.string.transcribing_sheet_stop_note),
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
