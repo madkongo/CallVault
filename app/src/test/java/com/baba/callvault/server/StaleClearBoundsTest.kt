@@ -135,6 +135,19 @@ class StaleClearBoundsTest {
     }
 
     @Test
+    fun `an unknown answer that still counted kills says what was cleared before it stopped`() {
+        assertEquals(
+            "the recorder's clear stopped at its bound (timeout) after clearing 1 other recorder process(es), 0 could not be killed; the rest is unknown",
+            StaleClearLine.describe("unknown:timeout;cleared=1;failed=0;unreadable=0"),
+        )
+        assertEquals(
+            "the recorder could not tell which processes to clear (timeout); nothing was killed",
+            StaleClearLine.describe("unknown:timeout;cleared=0;failed=0;unreadable=0"),
+        )
+        assertEquals("the recorder could not tell which processes to clear (busy); nothing was killed", StaleClearLine.describe("unknown:busy"))
+    }
+
+    @Test
     fun `the old two-field answer is still read`() {
         assertEquals(null, StaleClearLine.describe("v1;cleared=0;failed=0"))
         assertEquals("cleared 1 other recorder process(es), 0 could not be killed", StaleClearLine.describe("v1;cleared=1;failed=0"))

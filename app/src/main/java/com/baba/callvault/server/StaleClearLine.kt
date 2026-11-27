@@ -29,9 +29,24 @@ internal object StaleClearLine {
      * The line for the host's [StaleRecorderScan.DUMP_KEY] answer, or null when there is nothing to say (nothing to clear).
      * An empty answer is an older recorder that predates the key.
      */
+    /** `<why>` or `<why>;cleared=<n>;failed=<n>;unreadable=<n>` (r3: a clear cut at its bound after some kills). */
+    private fun describeUnknown(rest: String): String {
+        val why = rest.substringBefore(';')
+        val fields = rest.split(';').mapNotNull { f -> f.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1].toIntOrNull() } }.toMap()
+        val cleared = fields["cleared"] ?: 0
+        val failed = fields["failed"] ?: 0
+        val unreadable = fields["unreadable"] ?: 0
+        val unread = if (unreadable > 0) "; $unreadable process entries could not be read" else ""
+        return if (cleared + failed > 0) {
+            "the recorder's clear stopped at its bound ($why) after clearing $cleared other recorder process(es), $failed could not be killed; the rest is unknown$unread"
+        } else {
+            "the recorder could not tell which processes to clear ($why); nothing was killed$unread"
+        }
+    }
+
     fun describe(answer: String): String? {
         if (answer.isEmpty()) return "the recorder gave no count of what it cleared (an older recorder)"
-        if (answer.startsWith("unknown:")) return "the recorder could not tell which processes to clear (${answer.removePrefix("unknown:")}); nothing was killed"
+        if (answer.startsWith("unknown:")) return describeUnknown(answer.removePrefix("unknown:"))
         if (answer == "none") return "the recorder has not run its clear"
         val fields = answer.split(';').mapNotNull { f -> f.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1].toIntOrNull() } }.toMap()
         val cleared = fields["cleared"]

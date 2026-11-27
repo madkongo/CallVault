@@ -29,7 +29,9 @@ import java.io.File
  *   per walk.
  * - **Only recorder uids:** a process is a target only under uid 2000 (shell) or 0 (root Shizuku or Sui).
  * - **Re-verified before each kill (G06-A r2):** right before the kill, its command line, start time and uid are read
- *   again. Any change (the pid was reused) or a failed read means no kill, logged.
+ *   again. Any change or a failed read means no kill, told in one line per scan ("pid changed or unreadable").
+ * - **All of it is bounded (r3):** the walk, the re-checks and the kills run on one worker under [BoundedCall]. When the
+ *   bound passes, nothing more is killed, and the answer is `unknown:<why>`, with the counts of any kills made before.
  * - **A failed kill** (EPERM: a uid-2000 host cannot kill a root host) is logged and counted, never taken as cleared.
  * - [last] answers `diagnosticDump(`[DUMP_KEY]`)`: `v1;cleared=<n>;failed=<n>;unreadable=<n>`, `none` before the first
  *   walk, or `unknown:<why>`. `unreadable` counts the entries the walk or the re-verify could not read, so a blind walk
@@ -43,6 +45,7 @@ internal class StaleRecorderScan(
     private val procRoot: File = File("/proc"),
     private val capMs: Long = SCAN_CAP_MS,
     private val betweenWalkAndKillsForTest: () -> Unit = {},
+    private val readText: (File) -> String = { it.readText() },
 ) {
 
     /** One of our processes as the walk saw it: what the kill re-checks. */
@@ -62,25 +65,66 @@ internal class StaleRecorderScan(
     var last: String = "none"
         private set
 
-    /** Walks, then kills the victims on this thread. Returns the [DUMP_KEY] answer, also kept in [last]. */
+    /**
+     * The kills made so far, shared between the bounded worker and the caller. A kill and its count are one step under
+     * [lock], and the caller's give-up takes the same lock: once it has given up, the worker kills nothing more, and the
+     * counts the caller reads are exactly the kills that happened (G06-A r3).
+     */
+    private class Progress {
+        private val lock = Any()
+        private var gaveUp = false
+        var cleared = 0
+            private set
+        var failed = 0
+            private set
+        var unreadable = 0
+            private set
+
+        /** Runs [kill] and counts it, unless the caller already gave up. False when it gave up (nothing was run). */
+        fun killIfGoing(kill: () -> Boolean): Boolean = synchronized(lock) {
+            if (gaveUp) return false
+            if (kill()) cleared++ else failed++
+            true
+        }
+
+        fun addUnreadable(n: Int) = synchronized(lock) { unreadable += n }
+
+        /** Gives up and returns the counts as they stand: no kill can follow. */
+        fun giveUp(): Triple<Int, Int, Int> = synchronized(lock) { gaveUp = true; Triple(cleared, failed, unreadable) }
+
+        val isGivenUp: Boolean get() = synchronized(lock) { gaveUp }
+    }
+
+    /**
+     * Walks, re-checks and kills, all on one bounded worker ([capMs]), so a /proc read that parks can never hold the
+     * caller (the recorder's binder thread). Returns the [DUMP_KEY] answer, also kept in [last].
+     */
     fun clear(): String {
-        val answer = when (val r = BoundedCall.run(SCAN_NAME, capMs, log = warn) { walk() }) {
-            is BoundedResult.Done -> killAll(r.value)
-            BoundedResult.TimedOut -> unknown("timeout", "timed out after $capMs ms")
-            BoundedResult.Busy -> unknown("busy", "found an earlier scan still running")
-            is BoundedResult.Threw -> unknown("threw", "threw ${r.error.javaClass.simpleName}")
-            BoundedResult.NoValue -> unknown("none", "gave no result")
+        val progress = Progress()
+        val r = BoundedCall.run(SCAN_NAME, capMs, log = warn, onTimeout = { progress.giveUp() }) { walkAndKill(progress) }
+        val answer = when (r) {
+            is BoundedResult.Done -> r.value
+            BoundedResult.TimedOut -> unknown("timeout", "did not finish in $capMs ms", progress)
+            BoundedResult.Busy -> unknown("busy", "found an earlier scan still running", progress)
+            is BoundedResult.Threw -> unknown("threw", "threw ${r.error.javaClass.simpleName}", progress)
+            BoundedResult.NoValue -> unknown("none", "gave no result", progress)
         }
         last = answer
         return answer
     }
 
-    private fun unknown(code: String, why: String): String {
-        warn("Not clearing other recorder processes: the scan $why, so nothing is known and nothing is killed")
-        return "unknown:$code"
+    private fun unknown(code: String, why: String, progress: Progress): String {
+        val (cleared, failed, unreadable) = progress.giveUp()
+        warn(
+            "The stale-recorder clear $why: nothing more is killed and the rest is unknown" +
+                if (cleared + failed > 0) " ($cleared cleared and $failed failed before it stopped)" else " (nothing was killed)",
+        )
+        return if (cleared + failed + unreadable == 0) "unknown:$code" else "unknown:$code;cleared=$cleared;failed=$failed;unreadable=$unreadable"
     }
 
-    private fun killAll(found: Found): String {
+    private fun walkAndKill(progress: Progress): String {
+        val found = walk()
+        progress.addUnreadable(found.unreadable)
         if (found.unreadable > 0) log("Skipped ${found.unreadable} /proc entr(ies) that could not be read (ended mid-scan or refused)")
         if (found.launchers.isNotEmpty()) {
             log("Not clearing ${found.launchers.size} launcher process(es) that only mention the recorder: ${found.launchers.map { it.description }} (I am $myPid)")
@@ -88,40 +132,37 @@ internal class StaleRecorderScan(
         if (found.foreignUid.isNotEmpty()) {
             log("Not clearing ${found.foreignUid.size} process(es) under a uid no recorder runs as: ${found.foreignUid.map { "${it.description} uid=${it.uid}" }}")
         }
-        var unreadable = found.unreadable
         if (found.victims.isEmpty()) {
             log("No other recorder processes to clear")
-            return answer(0, 0, unreadable)
+            return answer(progress)
         }
         log("Clearing ${found.victims.size} other recorder process(es): ${found.victims.map { it.description }} (I am $myPid, parent ${found.myParent})")
         betweenWalkAndKillsForTest()
-        var cleared = 0
-        var failed = 0
+        val changed = ArrayList<Int>()
         for (seen in found.victims) {
+            if (Thread.currentThread().isInterrupted || progress.isGivenUp) break
             when (stillTheSame(seen)) {
-                null -> {
-                    unreadable++
-                    warn("Not killing ${seen.pid}: it could not be read again before the kill (it may have ended)")
-                    continue
-                }
-                false -> {
-                    warn("Not killing ${seen.pid}: it changed since the scan (command line, start time or uid), so the pid was reused")
-                    continue
-                }
+                null -> { progress.addUnreadable(1); changed += seen.pid; continue }
+                false -> { changed += seen.pid; continue }
                 true -> Unit
             }
-            try {
-                kill(seen.pid)
-                cleared++
-            } catch (t: Throwable) {
-                failed++
-                warn("Could not kill ${seen.pid}: ${t.javaClass.simpleName}: ${t.message}")
+            val going = progress.killIfGoing {
+                try {
+                    kill(seen.pid)
+                    true
+                } catch (t: Throwable) {
+                    warn("Could not kill ${seen.pid}: ${t.javaClass.simpleName}: ${t.message}")
+                    false
+                }
             }
+            if (!going) break
         }
-        return answer(cleared, failed, unreadable)
+        // One line per scan, never per entry (r3).
+        if (changed.isNotEmpty()) warn("Not killing ${changed.size} process(es) whose pid changed or unreadable since the scan: $changed")
+        return answer(progress)
     }
 
-    private fun answer(cleared: Int, failed: Int, unreadable: Int) = "v1;cleared=$cleared;failed=$failed;unreadable=$unreadable"
+    private fun answer(progress: Progress) = "v1;cleared=${progress.cleared};failed=${progress.failed};unreadable=${progress.unreadable}"
 
     /** True when [seen.pid] is still the process the walk saw; false when it changed; null when it could not be read. */
     private fun stillTheSame(seen: Seen): Boolean? {
@@ -133,7 +174,7 @@ internal class StaleRecorderScan(
 
     /** The walk itself: pure reads of [procRoot]. */
     internal fun walk(): Found {
-        val pids = procRoot.list()?.mapNotNull { it.toIntOrNull() } ?: error("cannot list $procRoot")
+        val pids = procRoot.list()?.mapNotNull { it.toIntOrNull() }?.sorted() ?: error("cannot list $procRoot")
         val victims = ArrayList<Seen>()
         val launchers = ArrayList<Seen>()
         val foreign = ArrayList<Seen>()
@@ -166,20 +207,20 @@ internal class StaleRecorderScan(
     }
 
     private fun readCmdline(pid: Int): String? = try {
-        File(procRoot, "$pid/cmdline").readText()
+        readText(File(procRoot, "$pid/cmdline"))
     } catch (_: Exception) {
         null
     }
 
     /** The real uid from `/proc/<pid>/status` (`Uid:` real effective saved fs), or null when it cannot be read. */
     private fun readUid(pid: Int): Int? = runCatching {
-        File(procRoot, "$pid/status").readLines().firstOrNull { it.startsWith("Uid:") }
+        readText(File(procRoot, "$pid/status")).lines().firstOrNull { it.startsWith("Uid:") }
             ?.removePrefix("Uid:")?.split(' ', '\t')?.firstOrNull { it.isNotEmpty() }?.toIntOrNull()
     }.getOrNull()
 
     /** `/proc/<pid>/stat` fields after the ")" of the name: [0]=state, [1]=ppid, ... [19]=starttime (clock ticks). */
     private fun statFields(pid: Int): List<String>? = runCatching {
-        File(procRoot, "$pid/stat").readText().substringAfterLast(')').trim().split(' ')
+        readText(File(procRoot, "$pid/stat")).substringAfterLast(')').trim().split(' ')
     }.getOrNull()
 
     /** `pid=123 ppid=45 start=<ticks since boot> argv=app_process / …` for the log. */

@@ -49,11 +49,15 @@ class StaleRecorderScanTest {
         File(dir, "status").writeText("Name:\tx\nUmask:\t0077\nState:\tS\nUid:\t$uid\t$uid\t$uid\t$uid\nGid:\t$uid\t$uid\t$uid\t$uid\n")
     }
 
-    private fun scan(kill: (Int) -> Unit = { killed += it }, capMs: Long = 1_500, betweenWalkAndKills: () -> Unit = {}) =
-        StaleRecorderScan(
-            myPid = 100, kill = kill, log = { lines += it }, warn = { lines += it }, procRoot = proc, capMs = capMs,
-            betweenWalkAndKillsForTest = betweenWalkAndKills,
-        )
+    private fun scan(
+        kill: (Int) -> Unit = { killed += it },
+        capMs: Long = 1_500,
+        betweenWalkAndKills: () -> Unit = {},
+        readText: (File) -> String = { it.readText() },
+    ) = StaleRecorderScan(
+        myPid = 100, kill = kill, log = { lines += it }, warn = { lines += it }, procRoot = proc, capMs = capMs,
+        betweenWalkAndKillsForTest = betweenWalkAndKills, readText = readText,
+    )
 
     private val daemon = arrayOf("app_process", "/", "com.baba.callvault.server.RecorderServer", "/data/app/x/base.apk")
 
@@ -151,7 +155,7 @@ class StaleRecorderScanTest {
         val answer = scan(betweenWalkAndKills = { process(201, "com.example.music", start = 9999, uid = 10123) }).clear()
         assertTrue("no kill of a reused pid", killed.isEmpty())
         assertEquals("v1;cleared=0;failed=0;unreadable=0", answer)
-        assertTrue(lines.toString(), lines.any { it.contains("changed since the scan") })
+        assertTrue(lines.toString(), lines.any { it.contains("pid changed or unreadable") })
     }
 
     @Test
@@ -188,6 +192,68 @@ class StaleRecorderScanTest {
         process(201, *daemon)
         File(proc, "201/status").delete()
         assertEquals("v1;cleared=0;failed=0;unreadable=1", scan().clear())
+        assertTrue(killed.isEmpty())
+    }
+
+    // ---- round 3: the re-check and the kills run inside the bound ----
+
+    @Test
+    fun `a re-read that blocks before the kill is cut at the bound, and nothing is killed after it`() {
+        process(201, *daemon)
+        process(202, *daemon)
+        val cmdlineReads = java.util.concurrent.atomic.AtomicInteger()
+        val release = java.util.concurrent.CountDownLatch(1)
+        val workerDone = java.util.concurrent.CountDownLatch(1)
+        val reader: (File) -> String = { f ->
+            // The walk reads 201/cmdline once; the second read is the re-check before the kill: it parks, deaf to
+            // interrupts like a read on a wedged process, then answers unchanged once let go.
+            if (f.path.endsWith("201/cmdline") && cmdlineReads.incrementAndGet() == 2) {
+                while (release.count > 0L) try { release.await() } catch (_: InterruptedException) { }
+            }
+            f.readText()
+        }
+        val s = scan(capMs = 300, readText = reader, kill = { killed += it; workerDone.countDown() })
+        val began = System.nanoTime()
+        val answer = s.clear()
+        val tookMs = (System.nanoTime() - began) / 1_000_000
+        assertTrue("the caller's thread is free at the bound, took $tookMs ms", tookMs < 2_000)
+        assertTrue(answer, answer.startsWith("unknown:timeout"))
+        release.countDown()
+        // The worker now wakes up with an unchanged read: it must not kill 201 or 202 after the give-up.
+        assertFalse("no kill after the bound", workerDone.await(800, java.util.concurrent.TimeUnit.MILLISECONDS))
+        assertTrue(killed.isEmpty())
+        assertTrue(lines.toString(), lines.any { it.contains("nothing more is killed") })
+    }
+
+    @Test
+    fun `kills made before the bound are still counted in the unknown answer`() {
+        process(201, *daemon)
+        process(202, *daemon)
+        val release = java.util.concurrent.CountDownLatch(1)
+        var reads202 = 0
+        val reader: (File) -> String = { f ->
+            if (f.path.endsWith("202/cmdline") && ++reads202 == 2) {
+                while (release.count > 0L) try { release.await() } catch (_: InterruptedException) { }
+            }
+            f.readText()
+        }
+        val answer = scan(capMs = 500, readText = reader).clear()
+        release.countDown()
+        assertEquals("unknown:timeout;cleared=1;failed=0;unreadable=0", answer)
+        assertEquals(listOf(201), killed)
+    }
+
+    @Test
+    fun `entries that changed or could not be read again are told in one line per scan`() {
+        process(201, *daemon)
+        process(202, *daemon)
+        process(203, *daemon)
+        scan(betweenWalkAndKills = {
+            File(proc, "201").deleteRecursively()
+            File(proc, "202").deleteRecursively()
+            process(203, "other", uid = 10001)
+        }).clear()
+        assertEquals(lines.toString(), 1, lines.count { it.contains("pid changed or unreadable") })
         assertTrue(killed.isEmpty())
     }
 }
