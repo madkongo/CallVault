@@ -16,6 +16,8 @@ import androidx.documentfile.provider.DocumentFile
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.storage.DocState
+import com.baba.callvault.system.storage.DocumentProbe
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.WaitingPublisher
 import java.io.File
@@ -32,6 +34,19 @@ object RepairFolder {
     /** The copy of the file into the folder. */
     const val WRITE_CAP_MS = 4 * 60_000L
     private const val CHUNK = 64 * 1024
+
+    /**
+     * The document's size, null only when the provider says it is gone, and a throw when it cannot say ([RepairPublish.Saf.size]'s
+     * contract). DocumentFile.exists()/length() read any provider error as "gone" or 0, which would make a saved copy look deleted
+     * and publish a second one (G-6, BabApps #431): MISSING/UNKNOWN come from [DocumentProbe], the size from the provider's own column.
+     */
+    private fun documentSize(context: Context, uri: Uri): Long? = when (DocumentProbe.stateOf(context, uri)) {
+        DocState.MISSING -> null
+        DocState.UNKNOWN -> throw java.io.IOException("the provider cannot say whether the copy exists")
+        DocState.PRESENT -> context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null)
+            ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+            ?: throw java.io.IOException("the provider gave no size for the copy")
+    }
 
     fun publish(
         context: Context, folder: Uri?, raw: File, src: File, name: String, mime: String, publishId: String, budgetMs: Long,
@@ -57,10 +72,7 @@ object RepairFolder {
                 dir.createFile(mime, name)?.let { doc -> doc.uri.toString() to (runCatching { doc.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: name) }
             }
             override fun write(uri: String): Boolean = bounded("write", WRITE_CAP_MS) { copy(context, src, uri.toUri(), shouldStop) } == true
-            override fun size(uri: String): Long? = bounded("size", META_CAP_MS) {
-                val doc = DocumentFile.fromSingleUri(context, uri.toUri())
-                if (doc == null || !doc.exists()) null else doc.length()
-            }
+            override fun size(uri: String): Long? = bounded("size", META_CAP_MS) { documentSize(context, uri.toUri()) }
             override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) {
                 dir.findFile(name)?.let { RepairPublish.Found(it.uri.toString(), it.length(), it.lastModified()) }
             }
