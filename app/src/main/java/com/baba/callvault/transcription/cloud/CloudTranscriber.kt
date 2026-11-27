@@ -99,7 +99,7 @@ class CloudTranscriber(
         // A run interrupted while it waited sends nothing (and bills nothing).
         if (stop()) return emptyList()
         val refusals = refusalsOf(context)
-        if (refusals.isRefused(endpoint)) {
+        if (refusals.check(endpoint) == ContainerRefusals.Mark.REFUSED) {
             // This service already refused the container once (R21): straight to WAV, no whole upload first.
             AppLogger.i(TAG, "${endpoint.label} refused the recording's container before; sending WAV passes")
             return passes(stop, context, uri, key, language, length, remuxAs = null)
