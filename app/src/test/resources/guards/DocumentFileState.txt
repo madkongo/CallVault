@@ -11,7 +11,7 @@ server/RecorderServerLauncher.kt 1 # java.io.File in app-private or local stagin
 server/RecorderServiceImpl.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 server/RecorderSession.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 server/ScrcpyJarExtractor.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
-services/recording/AudioRecordingEngine.kt 4 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+services/recording/AudioRecordingEngine.kt 5 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 services/recording/OrphanRecorderSession.kt 4 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 services/recording/OwnCaptureHandOver.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 services/recording/VoipMissPolicy.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
@@ -29,7 +29,12 @@ system/storage/StaleTempSweep.kt 1 # java.io.File in app-private or local stagin
 system/storage/SyncSweepWorker.kt 1 # DocumentFile exists() on the source folder: an error skips the whole sweep (nothing copied, nothing deleted), the safe side
 system/storage/WaitingPolicy.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 system/storage/WaitingPublisher.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
-system/storage/WaitingRecordings.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/WaitingRecordings.kt 3 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/repair/ClockChangeLog.kt 4 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/repair/CutOffRepairWorker.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/repair/RepairDebugFaults.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/repair/RepairState.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
+system/storage/repair/UnfinishedRecordings.kt 1 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 system/updates/GitHubReleases.kt 2 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 transcription/model/ModelRepository.kt 3 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
 utils/AppLogger.kt 6 # java.io.File in app-private or local staging storage: exists() is accurate there, no provider involved
