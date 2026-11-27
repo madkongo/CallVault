@@ -124,9 +124,16 @@ class OfflineToggleRunnerTest {
         val never = CountDownLatch(1)
         OfflineToggleRunner.boundMs = 200L
         try {
-            OfflineToggleRunner.enable = { never.await(); LoopbackArm.ARMED }
+            // Ignores interrupts, like an ADB socket or OfflineRecording's lock (r3): the bound must still end Working.
+            OfflineToggleRunner.enable = {
+                while (never.count > 0) try { never.await() } catch (e: InterruptedException) { /* keep blocking */ }
+                LoopbackArm.ARMED
+            }
+            // A safety release so a broken bound fails this test instead of hanging the run: the order is asserted, not a time.
+            Thread { Thread.sleep(SAFETY_RELEASE_MS); never.countDown() }.apply { isDaemon = true }.start()
             OfflineToggleRunner.start(context, OfflineDialogMode.ENABLE)
             val done = awaitDone()
+            assertTrue("the toggle left Working while the call was still blocked", never.count > 0)
             assertEquals(DialogView.Unknown(done.seq), OfflineToggleRunner.dialogView(OfflineToggleRunner.state.value, asking = null))
             OfflineToggleRunner.markSeen(done.seq)
         } finally {
@@ -148,5 +155,9 @@ class OfflineToggleRunnerTest {
     fun `the warning is the only local step`() {
         assertEquals(DialogView.Warning, OfflineToggleRunner.dialogView(Transition.Idle, asking = OfflineDialogMode.ENABLE))
         assertEquals(DialogView.Working(OfflineDialogMode.ENABLE), OfflineToggleRunner.dialogView(Transition.Working(OfflineDialogMode.ENABLE), asking = OfflineDialogMode.ENABLE))
+    }
+
+    private companion object {
+        const val SAFETY_RELEASE_MS = 30_000L
     }
 }

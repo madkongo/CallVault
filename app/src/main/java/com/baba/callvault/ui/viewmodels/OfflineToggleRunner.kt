@@ -17,6 +17,7 @@ import com.baba.callvault.ui.common.OfflineDialogMode
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
@@ -57,26 +58,28 @@ object OfflineToggleRunner {
         val app = context.applicationContext
         _state.value = Transition.Working(mode)
         ProcessScope.scope.launch {
-            // Bounded (r2): a call that never returns ends in an "unknown" result with its own message, never a switch stuck
-            // in Working. The blocking call is interrupted; OfflineRecording's own lock keeps a later start from overlapping it.
+            // A hard bound (r3): the blocking call runs on its own lane and the wait for it is cancellable, so the toggle leaves
+            // Working by the deadline even when the call ignores interrupts (an ADB socket, OfflineRecording's own lock). The
+            // late result is logged and dropped; the lane stays busy, so a later start queues behind it and never overlaps it.
+            val seq = seqs.incrementAndGet()
+            val work = ProcessScope.scope.async(adbLane) {
+                when (mode) {
+                    OfflineDialogMode.ENABLE -> Transition.Done(mode, enable(app), null, seq, seen = false)
+                    // A listener closed at once needs no result dialog: it closes on its own, as before.
+                    OfflineDialogMode.DISABLE -> disable(app).let { closed -> Transition.Done(mode, null, closed, seq, seen = closed) }
+                }
+            }
             val done = com.baba.callvault.utils.runCatchingSuspend {
-                kotlinx.coroutines.withTimeoutOrNull(boundMs) {
-                    kotlinx.coroutines.runInterruptible {
-                        when (mode) {
-                            OfflineDialogMode.ENABLE -> Transition.Done(mode, enable(app), null, seqs.incrementAndGet(), seen = false)
-                            // A listener closed at once needs no result dialog: it closes on its own, as before.
-                            OfflineDialogMode.DISABLE -> disable(app).let { closed -> Transition.Done(mode, null, closed, seqs.incrementAndGet(), seen = closed) }
-                        }
-                    }
-                } ?: run {
+                kotlinx.coroutines.withTimeoutOrNull(boundMs) { work.await() } ?: run {
                     CallEndLog.record(app, "off-wifi toggle: transition timed out; result unknown")
-                    unknown(mode)
+                    work.invokeOnCompletion { CallEndLog.record(app, "off-wifi toggle: a timed-out transition finished late; result ignored") }
+                    unknown(mode, seq)
                 }
             }.getOrElse {
                 // OfflineRecording reports its outcomes as values; a throw is UNKNOWN, never a specific reason (review L4).
                 val failureClass = it.javaClass.simpleName
                 CallEndLog.record(app, "off-wifi toggle: transition threw ($failureClass)")
-                unknown(mode)
+                unknown(mode, seq)
             }
             _state.value = done
         }
@@ -84,7 +87,10 @@ object OfflineToggleRunner {
     }
 
     /** A result nobody observed: no arm reason and no close answer, shown as "couldn't confirm". */
-    private fun unknown(mode: OfflineDialogMode) = Transition.Done(mode, null, null, seqs.incrementAndGet(), seen = false)
+    private fun unknown(mode: OfflineDialogMode, seq: Long) = Transition.Done(mode, null, null, seq, seen = false)
+
+    /** The ADB work's own lane: one transition at a time, a parallelism-1 view of Dispatchers.IO (no new thread). */
+    private val adbLane = kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1)
 
     /** The bound on one enable or disable: about three times the slowest arming seen (a Wireless-debugging restart). */
     @androidx.annotation.VisibleForTesting
