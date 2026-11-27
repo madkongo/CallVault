@@ -50,7 +50,8 @@ class VoipCallDetector(private val context: Context) {
 
     /**
      * A Record tap that arrived while the first check of a normal-mode candidate was still running (G07-B r2, H1): held, never
-     * dropped, until that check ends ([resolveHeldTap]) or [TAP_HOLD_MAX_MS] passes. Main thread only.
+     * dropped, until that check gives an answer ([resolveHeldTap]). Past [TAP_HOLD_MAX_MS] with no answer it stays held for as
+     * long as the candidate (this call's audio) lives, so a slow check's start still uses it (r2b N2). Main thread only.
      */
     private var heldTap = false
     private val heldTapDeadline = Runnable { resolveHeldTap(atDeadline = true) }
@@ -396,7 +397,9 @@ class VoipCallDetector(private val context: Context) {
             return
         }
         if (atDeadline && normalCandidateSince != 0L) {
-            CallEndLog.record(context, "record tap: the app-call check had no answer by its deadline; not started, the prompt stays")
+            // Unknown is not "no call": the tap stays the user's answer for this call, and the prompt stays too (r2b N2).
+            heldTap = true
+            CallEndLog.record(context, "record tap: the app-call check had no answer by its deadline; the tap stays held while this call's audio lasts, the prompt stays")
             return
         }
         CallEndLog.record(context, "record tap: no app call found after first check")
@@ -889,7 +892,6 @@ class VoipCallDetector(private val context: Context) {
                 normalCandidateJudged = false
                 handler.removeCallbacks(normalConfirmRunnable)
                 handler.postDelayed(normalConfirmRunnable, VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS)
-                resolveHeldTap(atDeadline = true) // the fast tries are spent: the first check has no answer
                 if (VoipNormalModePolicy.logSlowCheck(normalJudgeTries)) {
                     CallEndLog.record(context, "normal-mode app call not started yet: no usable answer after $normalJudgeTries checks (last: $why); still checking every ${VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS} ms while its audio is live")
                 }
