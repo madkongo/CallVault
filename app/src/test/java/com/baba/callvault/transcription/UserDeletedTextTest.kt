@@ -11,6 +11,8 @@ package com.baba.callvault.transcription
 import android.content.Context
 import androidx.core.net.toUri
 import androidx.test.core.app.ApplicationProvider
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.data.merge.MergeMetadata
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.db.MergePartEntry
@@ -33,6 +35,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,6 +50,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class UserDeletedTextTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val script = QueueTestKit.Script()
     private val db get() = TranscriptDatabase.get(context)
@@ -57,7 +66,7 @@ class UserDeletedTextTest {
     fun setUp() {
         FakeNativeAbort.install()
         QueueTestKit.reset(context, rows = names, catalogued = names)
-        QueueTestKit.startWorkManager(context, script)
+        QueueTestKit.startWorkManager(workManagerRule, script)
         TextDeleteTestKit.reset(context)
         DeleteStamps.reader = DeleteStamps.RoomReader
         LibraryTextDeleter.enqueueWorker = { _, _ -> }
