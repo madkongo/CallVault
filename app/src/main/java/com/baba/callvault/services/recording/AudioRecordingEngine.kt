@@ -838,11 +838,12 @@ class AudioRecordingEngine {
         isCancelled: () -> Boolean = { false },
         route: WifiCallRoute.Route = WifiCallRoute.Route.CALL_SOURCE,
         startedAt: Date? = null,
+        carrierWait: CarrierRecorderWait? = null,
     ): WifiCallRoute.Route =
         // The call's stop reaches every bring-up this start runs on this thread (W3-G06 §2.5-2.7): the launcher's wait for the
         // heavy ADB lock and a join of a run in flight end within one slice of a STOP.
         com.baba.callvault.server.BringUpDeadline.withStop(isCancelled) {
-            startPipelineUnderStop(context, metadata, isCancelled, route, startedAt)
+            startPipelineUnderStop(context, metadata, isCancelled, route, startedAt, carrierWait)
         }
 
     private fun startPipelineUnderStop(
@@ -851,6 +852,7 @@ class AudioRecordingEngine {
         isCancelled: () -> Boolean,
         route: WifiCallRoute.Route,
         startedAt: Date?,
+        carrierWait: CarrierRecorderWait?,
     ): WifiCallRoute.Route {
         initializationMetadata = metadata
         // The daemon bring-up below can block for tens of seconds while it cold-starts (re-enable WD →
@@ -969,9 +971,13 @@ class AudioRecordingEngine {
         val adbConnected = if (mayWriteSwitch) AdbShell.ensureConnected(context)
         else AdbShell.withoutEnablingWirelessDebugging { AdbShell.ensureConnected(context) }
         if (!adbConnected) {
+            // W3-G06 §2.8: here today's code throws. A phone call still off-hook waits for the recorder and starts late instead.
+            lateStartAfterWait(context, carrierWait, route, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled)
+                ?.let { return it }
             throw PipelineInitializationException(
                 userFriendlyMessage = context.getString(R.string.recording_error_start_failed),
-                technicalLogMessage = "Neither the recorder daemon nor a direct ADB connection is available"
+                technicalLogMessage = "Neither the recorder daemon nor a direct ADB connection is available" +
+                    (lastWaitEnd?.let { "; $it" } ?: ""),
             )
         }
 
@@ -1117,6 +1123,66 @@ class AudioRecordingEngine {
         captureDispatchedAt = android.os.SystemClock.elapsedRealtime()
         livenessHandler.postDelayed(captureStartWatch, CAPTURE_START_CHECK_MS)
         return true
+    }
+
+    /** Why the carrier wait ended with nothing recorded, for the failure's technical line (Q25). */
+    private var lastWaitEnd: String? = null
+
+    /**
+     * W3-G06 §2.8: the carrier wait, then a late start through today's path order (a Wi-Fi call tries the app-call mix first, then
+     * the carrier capture, which may be silent). Null when nothing started: the caller throws today's error (Q25).
+     */
+    private fun lateStartAfterWait(
+        context: Service,
+        wait: CarrierRecorderWait?,
+        route: WifiCallRoute.Route,
+        audioSourceEnum: ScrcpyAudioSource,
+        codecEnum: ScrcpyAudioCodec,
+        bitRate: Int,
+        recordStereo: Boolean,
+        isCancelled: () -> Boolean,
+    ): WifiCallRoute.Route? {
+        if (wait == null) return null
+        val outcome = wait.awaitRecorder()
+        when (outcome) {
+            is CarrierRecorderWait.Outcome.NotEntered -> {
+                CallEndLog.record(context, "carrier wait: not entered (${outcome.reason}); the call ends as before")
+                return null
+            }
+            is CarrierRecorderWait.Outcome.Ended -> {
+                lastWaitEnd = "the wait ended after ${outcome.waitedMs / 1000} s and ${outcome.attempts} attempts: ${outcome.reason}"
+                CallEndLog.record(context, "carrier wait: ended with nothing recorded after ${outcome.waitedMs / 1000} s, ${outcome.attempts} attempts (${outcome.reason})")
+                return null
+            }
+            is CarrierRecorderWait.Outcome.Recovered -> Unit
+        }
+        val waitedMs = (outcome as CarrierRecorderWait.Outcome.Recovered).sinceStartMs
+        if (route == WifiCallRoute.Route.APP_CALL_MIX && startVoipMixPipeline(context, codecEnum, bitRate, isCancelled)) {
+            daemonMode = true
+            isAppCallMix = true
+            currentCodecEnum = codecEnum
+            noteLateStart(context, waitedMs)
+            return WifiCallRoute.Route.APP_CALL_MIX
+        }
+        if (route == WifiCallRoute.Route.APP_CALL_MIX) CallEndLog.record(context, "late carrier capture on a Wi-Fi call: may be silent")
+        if (startDaemonPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled)) {
+            daemonMode = true
+            currentCodecEnum = codecEnum
+            noteLateStart(context, waitedMs)
+            return WifiCallRoute.Route.CALL_SOURCE
+        }
+        lastWaitEnd = "the recorder came up after ${waitedMs / 1000} s but the late start was refused"
+        CallEndLog.record(context, "carrier wait: $lastWaitEnd")
+        return null
+    }
+
+    /** When the recorder came up this far into the call; read at the call's end (the `lateStartMs` fact). */
+    @Volatile var lateStartMs: Long = 0L
+        private set
+
+    private fun noteLateStart(context: Context, waitedMs: Long) {
+        lateStartMs = waitedMs
+        CallEndLog.record(context, "call start: the recorder came up ${waitedMs / 1000} s into the call; recording from now (late start)")
     }
 
     /**

@@ -78,6 +78,23 @@ object DebugFaults {
 
         /** G10 §0: the recordings catalog read of the transcription queue answers UNREAD (rename resolve, kick probe). App side. */
         TX_CATALOG_UNREAD("tx_catalog_unread"),
+        /** G06-B §0: the carrier wait's call-state read, `offhook`, `idle`, `ringing` or `unread` (runs E3, D5). App side. */
+        CARRIER_CALL_STATE("carrier_call_state", textValued = true),
+
+        /** G06-B §0: a standalone bring-up returns without a binder, as if the recorder never came (run E3). App side. */
+        BRINGUP_NO_BINDER("bringup_no_binder"),
+
+        /** G06-B §0: the leader of a bring-up holds this many ms before launching (run E2). App side. */
+        BRINGUP_SLOW_LEADER("bringup_slow_leader"),
+
+        /** G06-B §0: the held recorder binder reads dead at the launcher's reuse check (run D2, sweep M2). App side. */
+        BRINGUP_DEAD_REUSE("bringup_dead_reuse"),
+
+        /** G06-B §0: the host is dropped right before a capture path's start, after its bring-up (run E4). App side. */
+        BRINGUP_HOST_DIES_AT_START("bringup_host_dies_at_start"),
+
+        /** G06-B §0: the launcher stamps no progress for this many ms (run E5). App side. */
+        BRINGUP_NO_PROGRESS("bringup_no_progress"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

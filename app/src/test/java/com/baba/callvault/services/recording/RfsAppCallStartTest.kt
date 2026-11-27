@@ -35,8 +35,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
- * BabApps #469 through the REAL phone-call service: a START that looks like an app call with no app-call recorder is
- * handed off, never recorded here; a proven receiver stands it down.
+ * BabApps #469 and R31-M1 through the REAL phone-call service: a START that looks like an app call with no app-call recorder is
+ * handed off, never recorded here; a proven receiver stands it down; a STANDBY during a carrier wait never overwrites Starting.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -116,5 +116,20 @@ class RfsAppCallStartTest {
         start(service)
         assertTrue(log().contains("#469 start: looks like an app call; stand down"))
         assertFalse(state(service) is RecordingServiceState.Starting)
+    }
+
+    @Test
+    fun `R31-M1 a STANDBY during a carrier wait ends the wait and never overwrites Starting`() {
+        val service = Robolectric.buildService(RecordingForegroundService::class.java).create().get()
+        val cls = RecordingForegroundService::class.java
+        cls.getDeclaredField("carrierWaitSerial").apply { isAccessible = true }.setLong(service, 7L)
+        val meta = RecordingMetadata("+15555550123", RecordingDirection.INCOMING)
+        cls.getDeclaredField("currentState").apply { isAccessible = true }.set(service, RecordingServiceState.Starting(meta))
+        service.onStartCommand(Intent(app, cls).apply {
+            action = RecordingForegroundService.ACTION_STANDBY
+            putExtra(RecordingMetadata.EXTRA_METADATA, meta)
+        }, 0, 2)
+        assertEquals(7L, cls.getDeclaredField("newCallAnnouncedFor").apply { isAccessible = true }.getLong(service))
+        assertTrue("Starting kept", state(service) is RecordingServiceState.Starting)
     }
 }
