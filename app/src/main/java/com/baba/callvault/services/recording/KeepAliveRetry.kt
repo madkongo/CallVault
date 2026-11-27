@@ -38,6 +38,9 @@ object KeepAliveRetry {
     internal const val KEY_ATTEMPT = "attempt"
     internal const val KEY_QUEUED_AT = "queued_at_ms"
 
+    /** The delay this retry was really queued with (BabApps #423): the late note subtracts it, not [RETRY_DELAY_MS]. */
+    internal const val KEY_DELAY_MS = "delay_ms"
+
     /** A retry that runs this much later than planned was deferred by the system (app standby, Doze): worth a line. */
     private const val LATE_AFTER_MS = 2 * 60_000L
 
@@ -65,7 +68,7 @@ object KeepAliveRetry {
         runCatching {
             val request = OneTimeWorkRequestBuilder<KeepAliveRetryWorker>()
                 .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-                .setInputData(Data.Builder().putInt(KEY_ATTEMPT, attempt).putLong(KEY_QUEUED_AT, System.currentTimeMillis()).build())
+                .setInputData(Data.Builder().putInt(KEY_ATTEMPT, attempt).putLong(KEY_QUEUED_AT, System.currentTimeMillis()).putLong(KEY_DELAY_MS, delay).build())
                 .build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, workPolicy(fromAppStart), request)
             markPending(context, true)
@@ -119,10 +122,12 @@ object KeepAliveRetry {
                 log(app, "keep-alive: start retry $attempt not needed (running=${DaemonKeepAliveService.isRunning} userStopped=$stopped)")
                 return Result.success()
             }
-            val lateByMs = System.currentTimeMillis() - inputData.getLong(KEY_QUEUED_AT, 0L) - RETRY_DELAY_MS
+            // The delay this retry was really queued with (BabApps #423); a request queued before it was stored has the constant.
+            val plannedMs = inputData.getLong(KEY_DELAY_MS, RETRY_DELAY_MS)
+            val lateByMs = System.currentTimeMillis() - inputData.getLong(KEY_QUEUED_AT, 0L) - plannedMs
             val lateNote = if (inputData.getLong(KEY_QUEUED_AT, 0L) > 0L && lateByMs > LATE_AFTER_MS) {
                 // WorkManager held it (app standby, Doze, process kill): say when it finally ran.
-                "; start retry $attempt ran ${(lateByMs + RETRY_DELAY_MS) / 60_000} min after it was queued (planned ${RETRY_DELAY_MS / 60_000} min): the system deferred it"
+                "; start retry $attempt ran ${(lateByMs + plannedMs) / 60_000} min after it was queued (planned ${plannedMs / 60_000} min): the system deferred it"
             } else ""
             log(app, "keep-alive: start retry $attempt of $MAX_ATTEMPTS$lateNote")
             val accepted = DaemonKeepAliveService.startOnce(app, attempt)
