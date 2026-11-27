@@ -1253,7 +1253,7 @@ class DaemonKeepAliveService : Service() {
      */
     private fun onForegroundStarted(intent: Intent?): Boolean {
         val app = applicationContext
-        KeepAliveStartLog.worker { KeepAliveDownNotice.clear(app) }
+        KeepAliveStartLog.worker { KeepAliveDownNotice.clear(app); KeepAliveGiveUp.forget(app) }
         if (intent?.action != KeepAliveDownNotice.ACTION_RESTART_FROM_NOTICE) return true
         if (runCatching { AppPreferences(app).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)) {
             KeepAliveDownNotice.logAsync(app, "keep-alive: Restart now tapped while recording is stopped by the user; not kept running")
@@ -2008,7 +2008,10 @@ class DaemonKeepAliveService : Service() {
             if (!startOnce(context, retryAttempt = 0)) {
                 // Told within seconds, from outside the keep-alive (G07 §2.1): after the 15 s settle, if it is still down.
                 KeepAliveDownNotice.scheduleSettleCheck(context)
-                KeepAliveRetry.schedule(context, 1, "start refused at app start", fromAppStart = true)
+                // Not re-queued when a retry was already refused this boot with no exemption at all (N2-124); decided off main.
+                KeepAliveStartLog.worker {
+                    if (KeepAliveGiveUp.mayQueueChainAtAppStart(context)) KeepAliveRetry.schedule(context, 1, "start refused at app start", fromAppStart = true)
+                }
             }
         }
 

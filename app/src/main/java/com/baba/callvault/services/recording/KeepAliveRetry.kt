@@ -140,6 +140,8 @@ object KeepAliveRetry {
                 // A WorkManager job holds no foreground-start exemption (no exact-alarm permission is declared either), so
                 // without the battery allow-list this refusal is the platform's rule, not a fault (BabApps #421).
                 log(app, "keep-alive: start retry $attempt refused (batteryExempt=${KeepAliveAppStartGate.exemptNow(app) ?: "unknown"}): a background job has no foreground-start exemption without the battery exemption (known limit)")
+                // Remembered when nothing at all could have let it through, so app start stops re-queueing chains (N2-124).
+                KeepAliveGiveUp.noteRefusedRetry(app)
                 // Told at once (G07 §2.1): this worker runs 3 min after the first refusal, there is no settle left to wait for.
                 KeepAliveDownNotice.evaluateAndPost(app, KeepAliveDownNotice.Trigger.RETRY)
                 schedule(app, attempt + 1, "start refused again")
