@@ -405,6 +405,10 @@ android {
                 // Owner-approved 2026-11-26: four test JVMs (measured on this Mac: 254 s vs 294 s for the full suite), and
                 // a hard cap so that a hung test fails in minutes instead of holding the shared build lock for 30.
                 it.maxParallelForks = (project.findProperty("cvTestForks") as String?)?.toInt() ?: 4
+                // A fresh test JVM after every 150 test classes (BabApps #470): a static, WorkManager or Room row one class leaves
+                // behind can reach at most the later classes of the same batch, never the rest of the run. The isolation rules and
+                // TestIsolationGuardTest prevent the known leaks; this bounds the unknown ones. 0 turns it off.
+                it.forkEvery = (project.findProperty("cvTestForkEvery") as String?)?.toLong() ?: 150L
                 it.timeout.set(Duration.ofMinutes(15))
                 it.inputs.dir("src/main/java/com/baba/callvault/ui")
                 // The guard tests scan the whole main source tree, the notice and licence files and the lint exceptions
