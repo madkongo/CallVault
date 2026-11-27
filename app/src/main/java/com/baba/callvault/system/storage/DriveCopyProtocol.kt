@@ -150,6 +150,24 @@ object DriveCopyProtocol {
 
     /** G16-C: one move proof, read and hashed in the copier (C11, M11). */
     const val MSG_VERIFY = 4
+
+    /**
+     * G16-C round 4 (Q36): a cheap metadata check of ONE Drive document by its URI (never by name), in the copier: its size now, or
+     * GONE (no row or FileNotFound with a validated network), or UNKNOWN. Retention's same-run confirmation before a phone-copy delete.
+     */
+    const val MSG_STAT = 5
+    const val K_STAT_SIZE = "statSize"
+
+    fun statRequest(uri: Uri) = Bundle().apply { putParcelable(K_URI, uri) }
+
+    fun statReply(answer: Presence, size: Long) = Bundle().apply {
+        putBoolean(K_OK, true)
+        putInt(K_PRESENCE, answer.wire)
+        putLong(K_STAT_SIZE, size)
+    }
+
+    /** (answer, size); a failed reply or an unknown value is UNKNOWN. */
+    fun readStat(reply: Bundle): Pair<Presence, Long> = readPresence(reply) to reply.getLong(K_STAT_SIZE, -1L)
     const val K_EXPECTED_SIZE = "expectedSize"
     const val K_EXPECTED_KEY = "expectedKey"
     const val K_MODE = "mode"

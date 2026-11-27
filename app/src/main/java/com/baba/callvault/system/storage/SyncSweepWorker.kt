@@ -479,6 +479,11 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             val sizeToRecord = if (foundByName && proofThisFile?.verified != true) null else CloudCopyPolicy.driveSizeToRecord(driveSize)
             RecordingCatalog.markDrive(applicationContext, name, driveUri, sizeToRecord,
                 CloudCopyPolicy.shouldClearLocalReference(deleteLocal, deletedLocally), origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
+            // Strong evidence (Q36, round 4): a VERIFIED proof, or our own fresh upload whose full size Drive reported. Never a listing.
+            when {
+                proofThisFile?.verified == true -> DriveEvidence.record(applicationContext, name, driveUri, sourceSize, DriveEvidence.PROOF)
+                !foundByName && CloudCopyPolicy.mayDeleteLocal(driveSize, sourceSize) -> DriveEvidence.record(applicationContext, name, driveUri, sourceSize, DriveEvidence.UPLOAD)
+            }
         }
 
         // T4 after the uploads (M3): new calls reach Drive before old space is reclaimed.

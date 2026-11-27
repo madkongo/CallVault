@@ -188,6 +188,14 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             stamp = { clearLocal -> RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN) },
             delete = { SafHelper.deleteDocument(localDocument!!, "the device copy of '$name'") },
         )
+        // Strong evidence for this Drive copy (Q36, round 4): a VERIFIED proof, or our own fresh upload whose full size Drive reported.
+        if (!isSidecar) {
+            val srcSize = SafHelper.fileSize(applicationContext, src)
+            when {
+                proof?.verified == true -> DriveEvidence.record(applicationContext, name, driveUri, srcSize, DriveEvidence.PROOF)
+                !foundByName && verified -> DriveEvidence.record(applicationContext, name, driveUri, srcSize, DriveEvidence.UPLOAD)
+            }
+        }
         if (deleteLocal) {
             DriveCopyJournal.record(
                 applicationContext,

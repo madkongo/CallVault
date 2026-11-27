@@ -125,12 +125,15 @@ class RetentionPolicyTest {
         "20260804_101010.123+0300_in_5551234.ogg", localUri = "content://dev/x", driveUri = drive,
         localSizeBytes = local, driveSizeBytes = driveSize,
         origin = RecordingOrigin.RECORDED,
+        // Round 4 (Q36): the Drive size stands for strong evidence (a proof); a listed size alone is tested separately.
+        driveEvidenceUri = drive, driveEvidenceSize = driveSize, driveEvidenceKind = driveSize?.let { DriveEvidence.PROOF },
     )
 
     @Test
     fun `in Both or Drive mode a device copy goes only once Drive holds it at the same size`() {
         val both = com.baba.callvault.data.StorageTarget.BOTH
         assertTrue(RetentionPolicy.deviceCopyMayGo(both, row("content://drive/x", 500L, 500L)))
+        assertFalse("a listed size alone never counts (Q36)", RetentionPolicy.deviceCopyMayGo(both, row("content://drive/x", 500L, 500L).copy(driveEvidenceKind = null)))
         assertFalse(RetentionPolicy.deviceCopyMayGo(both, row(null, 500L, null)))
         assertFalse(RetentionPolicy.deviceCopyMayGo(both, row("content://drive/x", 500L, 120L)))
         assertFalse("an unknown Drive size proves nothing", RetentionPolicy.deviceCopyMayGo(both, row("content://drive/x", 500L, null)))

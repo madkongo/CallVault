@@ -79,4 +79,13 @@ data class RecordingEntry(
      * The SQL default `'LEGACY'` exists only for the rows the v9 migration found.
      */
     @ColumnInfo(defaultValue = "'LEGACY'") val origin: RecordingOrigin,
+    /**
+     * Strong evidence that the Drive copy at [driveEvidenceUri] holds [driveEvidenceSize] bytes of THIS recording (Q36, round 4):
+     * [driveEvidenceKind] UPLOAD (our own upload, its size confirmed by Drive at upload time; SAF exposes no checksum) or PROOF (a
+     * VERIFIED move or copy proof, MSG_VERIFY per PROOF_MODE). A size from a folder listing never sets it. Retention and the size cap
+     * delete a phone copy only while it matches the row's current Drive copy, plus a same-run metadata check by URI.
+     */
+    val driveEvidenceUri: String? = null,
+    val driveEvidenceSize: Long? = null,
+    val driveEvidenceKind: String? = null,
 )

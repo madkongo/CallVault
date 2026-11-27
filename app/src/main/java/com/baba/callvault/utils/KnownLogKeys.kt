@@ -54,6 +54,7 @@ internal object KnownLogKeys {
         "cancelled",
         "cap",
         "cause",
+        "changed",
         "channels",
         "charging",
         "check",

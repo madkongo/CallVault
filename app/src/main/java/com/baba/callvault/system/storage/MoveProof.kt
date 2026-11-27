@@ -120,6 +120,7 @@ internal class MoveProof(
                     }
                     clearBackoff(c.name)
                     RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+                    DriveEvidence.record(context, c.name, c.driveUri, c.deviceSize, DriveEvidence.PROOF)
                     val deleted = device.delete(c.deviceUri, c.name)
                     RecordingCatalog.markDrive(context, c.name, c.driveUri, c.driveSize, deleteLocalAfter = deleted, origin = RecordingOrigin.DRIVE_SEEN)
                     val hours = (at - c.seenAt!!) / HOUR_MS

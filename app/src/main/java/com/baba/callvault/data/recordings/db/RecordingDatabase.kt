@@ -192,6 +192,9 @@ abstract class RecordingDatabase : RoomDatabase() {
         internal val MIGRATION_8_9_SQL: List<String> = listOf(
             "ALTER TABLE recordings ADD COLUMN origin TEXT NOT NULL DEFAULT 'LEGACY'",
             "ALTER TABLE recordings ADD COLUMN driveSeenEqualAt INTEGER",
+            "ALTER TABLE recordings ADD COLUMN driveEvidenceUri TEXT",
+            "ALTER TABLE recordings ADD COLUMN driveEvidenceSize INTEGER",
+            "ALTER TABLE recordings ADD COLUMN driveEvidenceKind TEXT",
             "CREATE TABLE IF NOT EXISTS `drive_catchup` (`displayName` TEXT NOT NULL, `attempts` INTEGER NOT NULL, `nextAt` INTEGER NOT NULL, " +
                 "`notifiedEpisode` INTEGER NOT NULL, PRIMARY KEY(`displayName`))",
         )

@@ -17,7 +17,9 @@ class StorageCapCandidateForTest {
     private val ours = "20260804_101010.123+0300_in_5551234.ogg"
 
     private fun entry(name: String = ours, local: String? = "content://d/x", size: Long? = 10L, drive: String? = null, driveSize: Long? = null) =
-        RecordingEntry(displayName = name, localUri = local, driveUri = drive, localSizeBytes = size, driveSizeBytes = driveSize, lastModified = 5L, origin = RecordingOrigin.RECORDED)
+        RecordingEntry(displayName = name, localUri = local, driveUri = drive, localSizeBytes = size, driveSizeBytes = driveSize, lastModified = 5L, origin = RecordingOrigin.RECORDED,
+            // Round 4 (Q36): a "proven" Drive copy carries strong evidence for its size; a listed size alone never counts.
+            driveEvidenceUri = drive, driveEvidenceSize = driveSize, driveEvidenceKind = driveSize?.let { DriveEvidence.PROOF })
 
     private fun cand(e: RecordingEntry, fav: Boolean = false, target: StorageTarget = StorageTarget.LOCAL, merged: Set<String> = emptySet()) =
         StorageCapPolicy.candidateFor(e, fav, target, template, merged)

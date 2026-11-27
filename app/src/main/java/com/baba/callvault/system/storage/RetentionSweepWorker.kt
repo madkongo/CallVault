@@ -49,6 +49,17 @@ import com.baba.callvault.utils.AppLogger
 class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
+        // Q36 (round 4): one same-run metadata check per phone-copy delete, through one copier for the run.
+        val stillThere = DriveStillThere(applicationContext)
+        try {
+            return sweepOnce(stillThere)
+        } finally {
+            stillThere.logOnce()
+            stillThere.close()
+        }
+    }
+
+    private suspend fun sweepOnce(stillThere: DriveStillThere): Result {
         val prefs = AppPreferences(applicationContext)
         // Before any pass trusts a Drive size: sizes stamped before review C7 were the device's own. Until that clear
         // has succeeded, no device copy is deleted at all (age or cap): the old sizes would vouch for them.
@@ -154,6 +165,8 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                     keptUnproven++
                     keptForDrive += entry.displayName
                 }
+                // Q36 (b): the Drive copy is still there, unchanged, by a check of its URI in this run (Device-only: no Drive involved).
+                else if (target != StorageTarget.LOCAL && !stillThere.confirms(entry)) keptUnproven++
                 else if (RecordingsRepository.deleteCopy(applicationContext, localUri.toUri(), orphanedNames)) deletedLocal++
             }
             val driveUri = entry.driveUri
@@ -203,7 +216,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // After the age pass, never before: an expired recording should go because it expired, and
         // counting it against the cap first could evict a newer one that the age rule was going to
         // spare. Running second also means the cap only ever sees what age retention chose to keep.
-        val deletedByCap = if (capBytes > 0L && sizesTrusted) sweepStorageCap(capBytes, keptForDrive, orphanedNames, keepDevice)
+        val deletedByCap = if (capBytes > 0L && sizesTrusted) sweepStorageCap(capBytes, keptForDrive, orphanedNames, keepDevice, stillThere)
         else if (capBytes > 0L) null else 0
         RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames)
         val awaitingReconfirm = target != StorageTarget.LOCAL &&
@@ -249,6 +262,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
      */
     private suspend fun sweepStorageCap(
         capBytes: Long, keptForDrive: MutableSet<String>, orphanedNames: MutableCollection<String>, keepDevice: DurableKeep?,
+        stillThere: DriveStillThere,
     ): Int? {
         // A keep rule that could not be built must mean "protect everything", not "protect nothing". Sweeping without
         // the exemptions would delete precisely the recordings the user marked to keep, so the cap sits this run
@@ -288,6 +302,9 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 break
             }
             val uri = uriByName[name] ?: continue
+            // Q36 (b): Both/Drive mode, the Drive copy is confirmed by its URI in this run, else the phone copy stays.
+            val entry = entries.firstOrNull { it.displayName == name } ?: continue
+            if (target != StorageTarget.LOCAL && !stillThere.confirms(entry)) continue
             if (RecordingsRepository.deleteCopy(applicationContext, uri.toUri(), orphanedNames)) deleted++
         }
 

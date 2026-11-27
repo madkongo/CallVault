@@ -51,6 +51,31 @@ internal object MoveProofReader {
         return DriveCopyProtocol.verifyReply(answer, bytes, ms, unseekable)
     }
 
+    /** MSG_STAT (round 4): the document's size by URI, from one query here in the copier; the line carries no URI. */
+    fun stat(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
+        @Suppress("DEPRECATION")
+        val uri = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_URI)
+            ?: return DriveCopyProtocol.failureReply("bad stat request").also { log("$where: STAT refused: no document") }
+        val (answer, size) = try {
+            context.contentResolver.query(uri, arrayOf(android.provider.DocumentsContract.Document.COLUMN_SIZE), null, null, null)?.use { c ->
+                when {
+                    !c.moveToFirst() -> statGone(context)
+                    c.isNull(0) -> DriveCopyProtocol.Presence.UNKNOWN to -1L
+                    else -> DriveCopyProtocol.Presence.PRESENT to c.getLong(0)
+                }
+            } ?: (DriveCopyProtocol.Presence.UNKNOWN to -1L)
+        } catch (e: java.io.FileNotFoundException) {
+            statGone(context)
+        } catch (e: Exception) {
+            DriveCopyProtocol.Presence.UNKNOWN to -1L
+        }
+        log("$where: STAT answered ${answer.name} in ${SystemClock.elapsedRealtime() - start}ms")
+        return DriveCopyProtocol.statReply(answer, size)
+    }
+
+    private fun statGone(context: Context) =
+        (if (DocumentProbe.networkValidated(context)) DriveCopyProtocol.Presence.GONE else DriveCopyProtocol.Presence.UNKNOWN) to -1L
+
     /** The descriptor's stat: regular file and its size, read by [statOf] (a test replaces it). */
     internal data class Stat(val isRegular: Boolean, val size: Long)
 

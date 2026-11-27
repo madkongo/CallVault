@@ -50,6 +50,7 @@ object DriveCopyHandler {
                 DriveCopyProtocol.MSG_COPY -> copy(context, data, where, start, ::log)
                 DriveCopyProtocol.MSG_PRESENCE -> presence(context, data, where, start, ::log)
                 DriveCopyProtocol.MSG_VERIFY -> MoveProofReader.verify(context, data, where, start, ::log)
+                DriveCopyProtocol.MSG_STAT -> MoveProofReader.stat(context, data, where, start, ::log)
                 else -> {
                     log("$where: unknown message $what -> refused")
                     DriveCopyProtocol.failureReply("unknown message $what")

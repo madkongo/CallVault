@@ -112,7 +112,9 @@ object RetentionPolicy {
         if (target == StorageTarget.LOCAL) return true
         if (entry.driveGoneFirstAt != null) return false
         val local = entry.localSizeBytes ?: return false
-        return entry.driveUri != null && local > 0L && entry.driveSizeBytes == local
+        // Q36 (round 4): a listed size never counts; only our confirmed upload or a recorded proof of THIS Drive copy does. The same-run
+        // metadata check by URI is the caller's (RetentionSweepWorker), right before the delete.
+        return entry.driveUri != null && local > 0L && entry.driveSizeBytes == local && DriveEvidence.isStrong(entry)
     }
 
     /**

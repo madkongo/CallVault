@@ -177,6 +177,13 @@ interface RecordingDao {
     @Query("UPDATE recordings SET driveSeenEqualAt = NULL WHERE displayName IN (:names) AND driveSeenEqualAt IS NOT NULL")
     suspend fun clearSeenEqual(names: List<String>): Int
 
+    /** Records strong evidence for the Drive copy [driveUri] (Q36, round 4), only while it is still the row's Drive copy. */
+    @Query(
+        "UPDATE recordings SET driveEvidenceUri = :driveUri, driveEvidenceSize = :size, driveEvidenceKind = :kind " +
+            "WHERE displayName = :displayName AND driveUri = :driveUri"
+    )
+    suspend fun setDriveEvidence(displayName: String, driveUri: String, size: Long, kind: String): Int
+
     @Query("UPDATE recordings SET origin = :origin WHERE displayName = :displayName AND origin IS NOT :origin")
     suspend fun setOrigin(displayName: String, origin: RecordingOrigin): Int
 

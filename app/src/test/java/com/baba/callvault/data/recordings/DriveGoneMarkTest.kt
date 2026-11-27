@@ -70,7 +70,8 @@ class DriveGoneMarkTest {
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         DrivePresenceStamps.clearForTest(context)
         AppPreferences(context).setDriveFolderUri("content://drive.test/tree/root".toUri())
-        dao.upsert(RecordingEntry(call, localUri = "content://dev/$call", driveUri = driveUri, localSizeBytes = 9L, driveSizeBytes = 9L, lastModified = 5L, origin = RecordingOrigin.RECORDED))
+        dao.upsert(RecordingEntry(call, localUri = "content://dev/$call", driveUri = driveUri, localSizeBytes = 9L, driveSizeBytes = 9L, lastModified = 5L, origin = RecordingOrigin.RECORDED,
+            driveEvidenceUri = driveUri, driveEvidenceSize = 9L, driveEvidenceKind = com.baba.callvault.system.storage.DriveEvidence.UPLOAD))
         dao.upsert(RecordingEntry(listedOther, driveUri = "content://drive.test/tree/root/document/$listedOther", lastModified = 5L, origin = RecordingOrigin.RECORDED))
         copier.answers[driveUri] = Answer.Of(Presence.GONE)
     }
@@ -128,7 +129,10 @@ class DriveGoneMarkTest {
         val row = dao.findByName(call)!!
         assertNull(row.driveGoneAt)
         assertNull("retention no longer waits for the next listed pass (rv-g16b L1(a))", row.driveGoneFirstAt)
-        assertEquals(true, com.baba.callvault.system.storage.RetentionPolicy.deviceCopyMayGo(com.baba.callvault.data.StorageTarget.BOTH, row))
+        // Round 4 (Q36): the new copy needs its own strong evidence before retention may rely on it.
+        assertEquals(false, com.baba.callvault.system.storage.RetentionPolicy.deviceCopyMayGo(com.baba.callvault.data.StorageTarget.BOTH, row))
+        com.baba.callvault.system.storage.DriveEvidence.record(context, call, "content://drive.test/tree/root/document/new-$call".toUri(), 9L, com.baba.callvault.system.storage.DriveEvidence.UPLOAD)
+        assertEquals(true, com.baba.callvault.system.storage.RetentionPolicy.deviceCopyMayGo(com.baba.callvault.data.StorageTarget.BOTH, dao.findByName(call)!!))
     }
 
     @Test
