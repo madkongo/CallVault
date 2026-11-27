@@ -12,6 +12,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import com.baba.callvault.transcription.QueueTestKit.Outcome
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -82,7 +83,7 @@ class TapUniqueWorkTest {
         val before = QueueTestKit.tapInfos(context, "A.ogg").single()
         assertEquals(1, before.runAttemptCount)
 
-        assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
+        assertEquals(1, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) })
 
         val after = QueueTestKit.tapInfos(context, "A.ogg").single()
         assertNotEquals(before.id, after.id)

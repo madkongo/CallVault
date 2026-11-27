@@ -118,7 +118,10 @@ class TranscriptionRunner(
      * Set when a recording was left QUEUED by a system stop or a yield (G10 §2.5): resumable, never FAILED or DONE. The
      * worker returns retry for it and records the retry as a deferral (it bills nothing, so it may be kicked, r3 L3).
      */
-    var systemStopped: Boolean = false
+    val systemStopped: Boolean get() = deferCause != null
+
+    /** What the resumable stop waited for, so a kick restarts it only when that is resolved (G10-B r2, H1). */
+    internal var deferCause: TranscriptionDeferrals.Cause? = null
         private set
 
     /** Test seam: sees each run's token as it is created, before anything is decoded. */
@@ -199,7 +202,7 @@ class TranscriptionRunner(
         val isCloud = CloudEndpoint.isCloudEngineId(modelId)
         // Renamed since it was queued (G10 §3.2, L6): the token, claim, checkpoint and every store use the name it has NOW.
         // An unreadable catalog waits (resumable, the work is not consumed).
-        val resolvedName = RenameForwarding.nameForRun(context, displayName) ?: run { systemStopped = true; return false }
+        val resolvedName = RenameForwarding.nameForRun(context, displayName) ?: run { deferCause = TranscriptionDeferrals.Cause.CATALOG_UNREAD; return false }
         val token = request.tokenFor(context, resolvedName, if (isCloud) RunEngine.CLOUD else RunEngine.ON_DEVICE)
         EngineRuns.register(token)
         onToken(token)
@@ -239,7 +242,7 @@ class TranscriptionRunner(
                         .onFailure { AppLogger.w(TAG, "Could not leave the row queued: ${it.javaClass.simpleName}") }
                 }
                 CallEndLog.record(context, "${RunPreCheck.LINE_STORE_UNREAD} (${CallEndLog.safeName(displayName)})")
-                systemStopped = true
+                deferCause = TranscriptionDeferrals.Cause.STORE_UNREAD
                 return false
             }
         }
@@ -559,7 +562,7 @@ class TranscriptionRunner(
                     // Updates an existing row only, never inserts one (r2 item 4): a cascade that deleted the row
                     // during the run must not see it come back.
                     dao.requeue(displayName, System.currentTimeMillis())
-                    systemStopped = true
+                    deferCause = if (stop is Interrupt.Yield) TranscriptionDeferrals.Cause.YIELD else TranscriptionDeferrals.Cause.SYSTEM_STOP
                     CallEndLog.record(
                         context,
                         if (stop is Interrupt.Yield) "transcription yielded: ${stop.reason} at pass ${token.passLabel} (kind=${token.kind})"

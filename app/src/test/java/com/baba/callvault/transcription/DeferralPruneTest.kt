@@ -56,21 +56,21 @@ class DeferralPruneTest {
         val live = QueueTestKit.tapInfos(context, "live.ogg").single().id
         val unknown = UUID.randomUUID()
         listOf(finished.id, live, unknown).forEach {
-            TranscriptionDeferrals.record(context, it)
+            TranscriptionDeferrals.record(context, it, TranscriptionDeferrals.Cause.BUSY)
             TranscriptionDeferrals.storeSimVerdict(context, it, "CHOSEN|CHOSEN")
         }
         prefs.edit().putInt("summary:${UUID.randomUUID()}", 2).commit()
 
         TranscriptionAppStart.run(context)
 
-        assertEquals(setOf(live.toString(), "sim:$live"), prefs.all.keys.filterNot { it.startsWith("summary:") }.toSet())
+        assertEquals(setOf(live.toString(), "sim:$live", "cause:$live"), prefs.all.keys.filterNot { it.startsWith("summary:") }.toSet())
         assertEquals(1, prefs.all.keys.count { it.startsWith("summary:") })
     }
 
     @Test
     fun `an unread work list prunes nothing`() {
         val unknown = UUID.randomUUID()
-        TranscriptionDeferrals.record(context, unknown)
+        TranscriptionDeferrals.record(context, unknown, TranscriptionDeferrals.Cause.BUSY)
         TranscriptionWorkList.unreadForTest = true
 
         assertEquals(0, TranscriptionAppStart.pruneDeferrals(context))

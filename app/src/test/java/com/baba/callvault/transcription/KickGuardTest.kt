@@ -45,7 +45,7 @@ class KickGuardTest {
         QueueTestKit.reset(context)
         QueueTestKit.startWorkManager(context, script)
         TranscriptionKick.install(context)
-        TranscriptionKick.requester = { _, reason -> reasons += reason }
+        TranscriptionKick.requester = { _, reason, _ -> reasons += reason }
     }
 
     @After
@@ -61,7 +61,7 @@ class KickGuardTest {
             listOf(TranscriptionKick.Reason.GATE_LEAVE, TranscriptionKick.Reason.PERMIT_RELEASE, TranscriptionKick.Reason.CALL_END),
             reasons,
         )
-        val byTriggers = reasons.sumOf { TranscriptionKick.kick(context, it) }
+        val byTriggers = reasons.sumOf { runBlocking { TranscriptionKick.kick(context, it) } }
         // App start runs the kick itself, after the prune and the release (§3.7).
         runBlocking { TranscriptionAppStart.run(context) }
         return byTriggers
@@ -91,7 +91,7 @@ class KickGuardTest {
         val before = QueueTestKit.tapInfos(context, "A.ogg").single()
         script.next = { Outcome.SUCCESS }
 
-        assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
+        assertEquals(1, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) })
 
         val after = QueueTestKit.tapInfos(context, "A.ogg").single()
         assertNotEquals(before.id, after.id)
@@ -108,7 +108,7 @@ class KickGuardTest {
         val before = QueueTestKit.tapInfos(context, "A.ogg").single()
         assertEquals(2, before.runAttemptCount)
 
-        assertEquals(0, TranscriptionKick.kick(context, TranscriptionKick.Reason.PERMIT_RELEASE))
+        assertEquals(0, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.PERMIT_RELEASE) })
 
         assertEquals(before.id, QueueTestKit.tapInfos(context, "A.ogg").single().id)
     }
@@ -122,7 +122,7 @@ class KickGuardTest {
         context.getSharedPreferences("cv_transcription_deferrals", Context.MODE_PRIVATE).edit()
             .putString(before.id.toString(), "x").commit()
 
-        assertEquals(0, TranscriptionKick.kick(context, TranscriptionKick.Reason.APP_START))
+        assertEquals(0, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.APP_START) })
 
         assertEquals(before.id, QueueTestKit.tapInfos(context, "A.ogg").single().id)
     }
@@ -143,7 +143,7 @@ class KickGuardTest {
         assertEquals(1, c.runAttemptCount)
         script.next = { Outcome.SUCCESS }
 
-        assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.CALL_END))
+        assertEquals(1, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) })
 
         assertNotEquals(b.id, QueueTestKit.afterCallInfos(context, "B.ogg").single().id)
         assertEquals(c.id, QueueTestKit.afterCallInfos(context, "C.ogg").single().id)

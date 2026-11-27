@@ -12,9 +12,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.WorkInfo
-import androidx.work.testing.TestWorkerBuilder
 import androidx.work.workDataOf
 import com.baba.callvault.transcription.QueueTestKit.Outcome
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -50,6 +51,11 @@ class KickTest {
     @After
     fun tearDown() = QueueTestKit.reset(context)
 
+    private companion object {
+        /** How long the test lets the racing Stop run inside the window; not a timing assertion. */
+        const val WINDOW_MS = 2_000L
+    }
+
     /** A tap the gate refused (a deferral) and left on WorkManager's LINEAR back-off. */
     private fun refusedTap(name: String): WorkInfo {
         script.next = { attempt -> if (attempt == 0) Outcome.DEFER else Outcome.SUCCESS }
@@ -65,15 +71,15 @@ class KickTest {
         val before = refusedTap("A.ogg")
         val reasons = mutableListOf<TranscriptionKick.Reason>()
         TranscriptionKick.install(context)
-        TranscriptionKick.requester = { _, reason -> reasons += reason }
+        TranscriptionKick.requester = { _, reason, _ -> reasons += reason }
 
         assertTrue(TranscriptionRunGate.tryEnter(TranscriptionRunGate.Kind.SWEEP))
         TranscriptionRunGate.leave(TranscriptionRunGate.Kind.SWEEP)
         assertEquals(listOf(TranscriptionKick.Reason.GATE_LEAVE), reasons)
         // The kick job's own body, as WorkManager runs it.
-        val job = TestWorkerBuilder<TranscriptionKickWorker>(context, java.util.concurrent.Executor { it.run() })
+        val job = androidx.work.testing.TestListenableWorkerBuilder<TranscriptionKickWorker>(context)
             .setInputData(workDataOf(TranscriptionKick.KEY_REASON to reasons.single().name)).build()
-        assertEquals(ListenableWorker.Result.success(), job.doWork())
+        assertEquals(ListenableWorker.Result.success(), runBlocking { job.doWork() })
 
         val after = QueueTestKit.tapInfos(context, "A.ogg").single()
         assertNotEquals(before.id, after.id)
@@ -87,7 +93,7 @@ class KickTest {
         val before = refusedTap("A.ogg")
         TranscriptionWorkList.unreadForTest = true
 
-        assertEquals(0, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
+        assertEquals(0, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) })
 
         TranscriptionWorkList.unreadForTest = false
         assertEquals(before.id, QueueTestKit.tapInfos(context, "A.ogg").single().id)
@@ -100,10 +106,38 @@ class KickTest {
         // It started between the read and the REPLACE: its run has a token.
         val token = RunToken(RunKind.TAP, "A.ogg", RunEngine.ON_DEVICE, workId = before.id).also(EngineRuns::register)
 
-        assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
+        assertEquals(1, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) })
 
         assertEquals(Interrupt.SystemStop(TranscriptionKick.KICK), token.interrupt)
         assertFalse("a kick read as a user Stop", token.isTerminal)
+    }
+
+    @Test
+    fun `a pill Stop that comes while a kick rebuilds a tap wins`() = runBlocking {
+        refusedTap("T.ogg")
+        script.next = { Outcome.DEFER } // the rebuilt request would wait again: only the Stop can end it
+        var stop: kotlinx.coroutines.Job? = null
+        // The Stop lands in the window between the kick's re-read and its REPLACE (r2 L2).
+        TranscriptionKick.beforeReplace = {
+            stop = com.baba.callvault.ProcessScope.scope.launch { TranscriptionScheduler.stopNow(context) }
+            // Lets the Stop run, or shows the order lock holding it; a bound, not a timing assertion.
+            kotlinx.coroutines.withTimeoutOrNull(WINDOW_MS) { stop!!.join() }
+        }
+
+        TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE)
+        stop?.join()
+
+        assertTrue("a tap rebuilt by the kick outlived the Stop", QueueTestKit.tapInfos(context, "T.ogg").all { it.state.isFinished })
+    }
+
+    @Test
+    fun `a deferral with no recorded cause is never kicked`() {
+        val id = refusedTap("A.ogg").id
+        // A count with no cause (an r1-era entry, or one that cannot be read): it cannot prove what it waited for.
+        context.getSharedPreferences("cv_transcription_deferrals", Context.MODE_PRIVATE).edit().remove("cause:$id").commit()
+
+        assertEquals(0, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.APP_START) })
+        assertEquals(id, QueueTestKit.tapInfos(context, "A.ogg").single().id)
     }
 
     @Test
@@ -112,7 +146,7 @@ class KickTest {
         TranscriptionScheduler.runNow(context, "A.ogg", requiresCharging = true, userRequested = true)
         val before = QueueTestKit.tapInfos(context, "A.ogg").single()
 
-        assertEquals(0, TranscriptionKick.kick(context, TranscriptionKick.Reason.APP_START))
+        assertEquals(0, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.APP_START) })
 
         assertEquals(before.id, QueueTestKit.tapInfos(context, "A.ogg").single().id)
     }

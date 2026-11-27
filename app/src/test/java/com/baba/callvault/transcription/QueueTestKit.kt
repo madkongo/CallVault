@@ -40,11 +40,15 @@ internal object QueueTestKit {
 
     /**
      * Runs in place of [TranscriptionWorker] (same request, same tags and inputs): records each run's inputs and does the
-     * worker's own retry bookkeeping, a deferral counted (`retryLater(isDeferral = true)`) or a real failure not counted
-     * (`retryLater("a passing cloud failure", isDeferral = false)`, the 429 path).
+     * worker's own retry bookkeeping, a deferral counted with its cause (`retryLater(reason, cause)`) or a real failure not
+     * counted (`retryLater("a passing cloud failure", cause = null)`, the 429 path).
      */
     class Script {
         val runs = mutableListOf<Pair<UUID, Data>>()
+        /** The cause a DEFER records (the worker's `retryLater(reason, cause)`). */
+        var cause: TranscriptionDeferrals.Cause = TranscriptionDeferrals.Cause.BUSY
+        /** Run inside the run gate, as a real run that defers after `tryEnter` does: its leave fires the kick hook. */
+        var insideGate: Boolean = false
         /** The `runAttemptCount` each run was started with: 0 is a fresh back-off. */
         val attempts = mutableListOf<Int>()
         var next: (attempt: Int) -> Outcome = { Outcome.DEFER }
@@ -59,10 +63,15 @@ internal object QueueTestKit {
         override fun doWork(): Result {
             script.runs += id to inputData
             script.attempts += runAttemptCount
-            return when (script.next(runAttemptCount)) {
-                Outcome.DEFER -> Result.retry().also { TranscriptionDeferrals.record(applicationContext, id) }
-                Outcome.REAL_FAILURE -> Result.retry()
-                Outcome.SUCCESS -> Result.success().also { TranscriptionDeferrals.clear(applicationContext, id) }
+            if (script.insideGate) TranscriptionRunGate.tryEnter(TranscriptionRunGate.Kind.TAP, id)
+            try {
+                return when (script.next(runAttemptCount)) {
+                    Outcome.DEFER -> Result.retry().also { TranscriptionDeferrals.record(applicationContext, id, script.cause) }
+                    Outcome.REAL_FAILURE -> Result.retry()
+                    Outcome.SUCCESS -> Result.success().also { TranscriptionDeferrals.clear(applicationContext, id) }
+                }
+            } finally {
+                if (script.insideGate) TranscriptionRunGate.leave(TranscriptionRunGate.Kind.TAP, id)
             }
         }
     }
@@ -100,11 +109,14 @@ internal object QueueTestKit {
         EngineRuns.clearForTest()
         TranscriptionRunGate.reset()
         TranscriptionInFlight.releaseAll()
-        RenameForwarding.catalogContains = { c, n -> RecordingCatalog.contains(c, n) }
+        RenameForwarding.catalogContains = RenameForwarding.defaultCatalogContains
         LegacyTranscriptionWork.versionCode = { com.baba.callvault.BuildConfig.VERSION_CODE }
         TranscriptionWorker.afterCallSimSkip = AfterCallSimGate::skipTranscription
         TranscriptionWorker.isSummaryRunning = { com.baba.callvault.summary.SummaryEngine.isRunning }
         TranscriptionScheduler.afterCallCancel = null
+        TranscriptionKick.beforeReplace = {}
+        TranscriptionKick.storeReads = { _, _ -> true }
+        com.baba.callvault.server.DebugFaults.readForTest = null
         listOf("cv_transcription_deferrals", RenameForwarding.FILE, "cv_transcription_parked", "cv_transcription_legacy")
             .forEach { context.getSharedPreferences(it, Context.MODE_PRIVATE).edit().clear().commit() }
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.MANUAL)

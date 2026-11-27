@@ -12,6 +12,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import com.baba.callvault.transcription.QueueTestKit.Outcome
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -53,7 +54,7 @@ class KickChainTest {
         assertEquals(WorkInfo.State.ENQUEUED, first.state)
         assertEquals(WorkInfo.State.BLOCKED, second.state)
 
-        assertEquals(0, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
+        assertEquals(0, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) })
 
         val after = QueueTestKit.tapInfos(context, "A.ogg").associateBy { it.id }
         assertEquals("the first redo was replaced", WorkInfo.State.ENQUEUED, after.getValue(first.id).state)
@@ -67,7 +68,7 @@ class KickChainTest {
         TranscriptionScheduler.runNow(context, "A.ogg", language = "he", userRequested = true)
         val before = QueueTestKit.tapInfos(context, "A.ogg").single()
 
-        assertEquals(1, TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE))
+        assertEquals(1, runBlocking { TranscriptionKick.kick(context, TranscriptionKick.Reason.GATE_LEAVE) })
 
         assertNotEquals(before.id, QueueTestKit.tapInfos(context, "A.ogg").single().id)
     }

@@ -78,18 +78,18 @@ class TranscriptionWorker(
         // A cloud run uses no model on this phone, so a summary holding the permit does not hold it back (G10 §2.3).
         if (isSummaryRunning() && !choosesCloud()) {
             journal("transcription run DEFERRED: a summary is running")
-            return retryLater("a summary is running")
+            return retryLater("a summary is running", TranscriptionDeferrals.Cause.SUMMARY)
         }
         // Only automatic runs: a tap is the user's own choice. Checked at the start of a run, not mid-recording
         // (the runner's stop hook would cut a decode short); a hot phone is asked again after the back-off.
         val thermal = thermalStatusOverride?.invoke() ?: readThermalStatus()
         if (UnattendedRunPolicy.shouldDefer(userRequested = kind == TranscriptionRunGate.Kind.TAP, thermalStatus = thermal)) {
             journal("transcription run DEFERRED: the phone is hot (thermal status $thermal)")
-            return retryLater("the phone is hot (thermal status $thermal)")
+            return retryLater("the phone is hot (thermal status $thermal)", TranscriptionDeferrals.Cause.HOT)
         }
         if (!TranscriptionRunGate.tryEnter(kind, id)) {
             journal("transcription run DEFERRED: another transcription is running (kind=$kind)")
-            return retryLater("another transcription is running")
+            return retryLater("another transcription is running", TranscriptionDeferrals.Cause.BUSY)
         }
         return try {
             val result = runBatch()
@@ -148,7 +148,7 @@ class TranscriptionWorker(
             // once it lands instead of the user having to ask again.
             TranscriptionEngineChoice.WaitForModel -> {
                 AppLogger.i(TAG, "Model ${model.id} is not installed yet; will retry")
-                return@withContext retryLater("model ${model.id} not installed")
+                return@withContext retryLater("model ${model.id} not installed", TranscriptionDeferrals.Cause.MODEL_MISSING)
             }
             // A sweep with no key set up would mark every waiting call failed; it waits instead.
             TranscriptionEngineChoice.CloudNotSetUp -> {
@@ -162,7 +162,7 @@ class TranscriptionWorker(
             com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, "transcription run DEFERRED: cloud upload on a metered network is not allowed")
             // Parked, not retried: a retry waits out WorkManager's back-off, up to 5 h, even once the switch is on again
             // (audit #16). The nightly sweep keeps its own one-time retry.
-            if (isPeriodic) return@withContext retryLater("mobile data is not allowed for cloud transcription")
+            if (isPeriodic) return@withContext retryLater("mobile data is not allowed for cloud transcription", null)
             TranscriptionScheduler.parkForMobileData(applicationContext, parkedRun())
             return@withContext Result.success()
         }
@@ -303,9 +303,9 @@ class TranscriptionWorker(
 
         // Anything left unfinished stays queued, so a later run resumes rather than restarts.
         when {
-            runner.retryRequested -> retryLater("a passing cloud failure", isDeferral = false)
+            runner.retryRequested -> retryLater("a passing cloud failure", cause = null)
             // Resumable, and it billed nothing: recorded as a deferral so it stays kickable (G10 §2.5, r3 L3).
-            runner.systemStopped -> retryLater("the run was stopped by the system", isDeferral = true)
+            runner.systemStopped -> retryLater("the run was stopped by the system", runner.deferCause)
             // A stopped run's result is ignored by WorkManager, which reschedules a stopped periodic run itself.
             isStopped && transcribed < names.size -> if (isPeriodic) Result.success() else Result.retry()
             else -> Result.success()
@@ -335,8 +335,9 @@ class TranscriptionWorker(
      * N36), so it succeeds and queues a separate one-time retry instead. The only `Result.retry()` in this
      * class outside the stopped case; a source-scan test holds it to that.
      */
-    private fun retryLater(reason: String, isDeferral: Boolean = true): Result {
-        if (!isPeriodic) return Result.retry().also { if (isDeferral) TranscriptionDeferrals.record(applicationContext, id) }
+    /** [cause] null is a real failure (429, 5xx, network): it spends the cloud budget and is never kicked (r2 N1, H1). */
+    private fun retryLater(reason: String, cause: TranscriptionDeferrals.Cause?): Result {
+        if (!isPeriodic) return Result.retry().also { if (cause != null) TranscriptionDeferrals.record(applicationContext, id, cause) }
         AppLogger.i(TAG, "Nightly run cannot finish now ($reason); queueing a one-time retry")
         com.baba.callvault.system.storage.DriveCopyJournal.record(applicationContext, "transcription sweep: retry queued as one-time work ($reason)")
         TranscriptionScheduler.enqueueSweepRetry(applicationContext)

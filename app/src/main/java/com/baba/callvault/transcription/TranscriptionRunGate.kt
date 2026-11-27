@@ -53,16 +53,19 @@ internal object TranscriptionRunGate {
         }
         // Outside the lock: a refused run may enter now, so it is kicked instead of waiting out its back-off (G10 §3.9).
         leaveHooks.forEach { hook ->
-            runCatching(hook).onFailure { com.baba.callvault.utils.AppLogger.w("CV:TranscriptionRunGate", "A leave hook failed: ${it.javaClass.simpleName}") }
+            runCatching { hook(workId) }.onFailure { com.baba.callvault.utils.AppLogger.w("CV:TranscriptionRunGate", "A leave hook failed: ${it.javaClass.simpleName}") }
         }
     }
 
-    private val leaveHooks = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
+    private val leaveHooks = java.util.concurrent.CopyOnWriteArrayList<(java.util.UUID?) -> Unit>()
 
-    /** Called after every [leave], on the leaving run's thread; must not block. [TranscriptionKick] wires itself here. */
-    fun addLeaveHook(hook: () -> Unit) { leaveHooks += hook }
+    /**
+     * Called after every [leave] with the leaving run's work id, on its thread; must not block. [TranscriptionKick] wires
+     * itself here, and never rebuilds the run that left (r2 H1).
+     */
+    fun addLeaveHook(hook: (java.util.UUID?) -> Unit) { leaveHooks += hook }
 
-    fun removeLeaveHook(hook: () -> Unit) { leaveHooks -= hook }
+    fun removeLeaveHook(hook: (java.util.UUID?) -> Unit) { leaveHooks -= hook }
 
     /** One snapshot of the work ids inside the gate. */
     fun decodingWorkIds(): Set<java.util.UUID> = synchronized(lock) { decoding.toSet() }
