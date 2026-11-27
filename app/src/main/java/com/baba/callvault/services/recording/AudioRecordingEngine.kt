@@ -1084,8 +1084,11 @@ class AudioRecordingEngine {
             discardStaging()
             throw CancellationException("Recording aborted before start (call ended during daemon cold-start)")
         }
-        val service = RecorderConnection.service
-        if (!connected || service == null) {
+        // W3-G06 §2.4: verified right before the start; one more bring-up at once when the host is gone.
+        val service = PathReverify.hostForStart(connected, { RecorderConnection.service }) {
+            RecorderBackend.ensureRunning(context).also { CallEndLog.record(context, "call bring-up: app-call mix re-verify failed; one more bring-up: up=$it") }
+        }
+        if (service == null) {
             AppLogger.w(WifiCallRoute.TAG, "App-call capture: daemon unavailable (connected=$connected)")
             return false
         }
@@ -1233,9 +1236,17 @@ class AudioRecordingEngine {
             discardStaging()
             throw CancellationException("Recording aborted before start (call ended during daemon cold-start)")
         }
-        val service = RecorderConnection.service
-        if (!connected || service == null) {
-            AppLogger.w(TAG, "Recorder daemon unavailable (connected=$connected, service=${service != null})")
+        if (com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.BRINGUP_HOST_DIES_AT_START)) {
+            // Run E4: the host goes away between the bring-up and the start.
+            RecorderConnection.forceClear("debug fault bringup_host_dies_at_start")
+        }
+        // W3-G06 §2.4 (NH1): the host is verified right before the start. A host that died (or was replaced) since the bring-up gets
+        // one more bring-up at once, then the start runs on the new host. Today the start threw DeadObject and went to the fallback.
+        val service = PathReverify.hostForStart(connected, { RecorderConnection.service }) {
+            RecorderBackend.ensureRunning(context).also { CallEndLog.record(context, "call bring-up: daemon path re-verify failed; one more bring-up: up=$it") }
+        }
+        if (service == null) {
+            AppLogger.w(TAG, "Recorder daemon unavailable (connected=$connected)")
             return false
         }
         if (admitStart(context, "daemon")) {
@@ -1322,9 +1333,12 @@ class AudioRecordingEngine {
             discardStaging()
             throw CancellationException("Recording aborted before start (call ended during daemon cold-start)")
         }
-        val service = RecorderConnection.service
-        if (!connected || service == null) {
-            AppLogger.w(TAG, "Handoff: recorder daemon unavailable (connected=$connected, service=${service != null})")
+        // W3-G06 §2.4: verified right before the start; one more bring-up at once when the host is gone.
+        val service = PathReverify.hostForStart(connected, { RecorderConnection.service }) {
+            RecorderBackend.ensureRunning(context).also { CallEndLog.record(context, "call bring-up: handoff re-verify failed; one more bring-up: up=$it") }
+        }
+        if (service == null) {
+            AppLogger.w(TAG, "Handoff: recorder daemon unavailable (connected=$connected)")
             return false
         }
         // A leftover session's VOICE_CALL capture beside a new one drops the user's own side (Q39): settle it first.
