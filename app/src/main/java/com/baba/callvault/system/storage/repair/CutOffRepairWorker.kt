@@ -99,7 +99,7 @@ class CutOffRepairWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
                     clockChangedDuringCall = ClockChangeLog.changedDuring(clockLines, note?.bootCount, note?.startedElapsedMs, note?.startedAtMillis, raw.lastModified()),
                 )
             }
-            return CutOffRepair(media).repair(CutOffRepair.Input(raw, AacJournal.fileFor(raw), out, inputs, reference = null, shouldStop = shouldStop))
+            return CutOffRepair(media).repair(CutOffRepair.Input(raw, AacJournal.fileFor(raw), out, inputs, reference = ReferenceConfig.forRun(context)::forChannels, shouldStop = shouldStop))
         }
 
         override fun publish(raw: File, out: File, name: String, mime: String, repairId: String, budgetMs: Long, shouldStop: () -> Boolean): RepairPublish.Result =

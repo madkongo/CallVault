@@ -29,8 +29,11 @@ class CutOffRepair(private val media: RepairMedia) {
         val out: File,
         /** Builds the length reading's inputs once the journal is read (its boot and last stamp); see [RateFromReading.Inputs]. */
         val readingInputs: (journalBoot: Int?, journalLastStampMs: Long?) -> RateFromReading.Inputs,
-        /** The newest finished CallVault `.m4a`'s config, used only when its rate is decided by the same test (§3c.2). */
-        val reference: Config? = null,
+        /**
+         * The user's newest finished CallVault `.m4a` with this channel count, as a config (§3c.2, [ReferenceConfig]); asked only on the
+         * parser path, once the channels are known, and used only when its rate is the one the length test decided.
+         */
+        val reference: (channels: Int) -> Config? = { null },
         /** A call started or the attempt's bound passed. */
         val shouldStop: () -> Boolean = { false },
     )
@@ -186,6 +189,7 @@ class CutOffRepair(private val media: RepairMedia) {
         }
         if (survivors.isEmpty()) return base.copy(reason = Reason.NO_CONFIG)
         val channels = headerCfg?.channels ?: probeChannels
+        val reference = if (headerCfg == null) runCatching { input.reference(channels) }.getOrNull() else null
         val walk = AacFileWalk(AacRawParser.forRate(survivors.first())!!, read)
             .walk(payload.payloadStart, payload.payloadEnd, channels, shouldStop = input.shouldStop)
         if (walk.stopped || input.shouldStop()) return base.copy(result = Result.CANCELLED)
@@ -206,11 +210,11 @@ class CutOffRepair(private val media: RepairMedia) {
                     return base.copy(reason = Reason.AMBIGUOUS_RATE, cfg = "candidate", rateDecided = false, lengthMs = lengthMs, samples = walk.count)
                 is RateFromReading.Decision.Decided -> {
                     rate = d.rate
-                    cfgName = if (input.reference?.let { it.rate == rate && it.channels == channels } == true) "reference" else "candidate"
+                    cfgName = if (reference?.let { it.rate == rate && it.channels == channels } == true) "reference" else "candidate"
                 }
             }
         }
-        val csd = headerCfg?.csd ?: input.reference?.takeIf { it.rate == rate && it.channels == channels }?.csd ?: asc(rate, channels)
+        val csd = headerCfg?.csd ?: reference?.takeIf { it.rate == rate && it.channels == channels }?.csd ?: asc(rate, channels)
         val frameAt = { i: Int -> readFrame(read, walk.offsets[i], walk.lengths[i]) }
         // §3c.5: every frame decodes with 0 errors and 1024 samples per channel, in the config's format; any miss is D19.
         val dc = media.decodeCheck(frameAt, walk.count, rate, channels, csd, input.shouldStop)
