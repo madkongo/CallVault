@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-A (rf/g10a) strings, in a group-owned file. -->
+<resources>
+    <string name="share_clip_stopped_for_call">Stopped for the call. Try again after it.</string>
+</resources>

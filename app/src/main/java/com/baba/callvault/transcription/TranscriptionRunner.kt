@@ -32,6 +32,7 @@ import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.transcription.model.TranscriptionModelOffer
 import com.baba.callvault.server.speakers.OfflineSpeakerLabeller
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -73,8 +74,6 @@ fun interface Transcriber {
  */
 class TranscriptionRunner(
     private val context: Context,
-    /** Whether the attempt that just ended was stopped rather than finished. Injected for tests. */
-    private val wasAborted: () -> Boolean = { TranscriptionEngine.wasAborted() },
     /** One recording's length. Injected for tests, which have no real audio to measure. */
     private val audioDurationMs: (Uri) -> Long = { uri -> AudioDecoder.durationMs(context, uri) },
     /**
@@ -117,6 +116,16 @@ class TranscriptionRunner(
     private var stoppedAtCloudWall: Boolean = false
 
     /**
+     * Set when a recording was left QUEUED by a system stop or a yield (G10 §2.5): resumable, never FAILED or DONE. The
+     * worker returns retry for it and records the retry as a deferral (it bills nothing, so it may be kicked, r3 L3).
+     */
+    var systemStopped: Boolean = false
+        private set
+
+    /** Test seam: sees each run's token as it is created, before anything is decoded. */
+    internal var onToken: (RunToken) -> Unit = {}
+
+    /**
      * Transcribes each of [displayNames] in turn.
      *
      * @param shouldStop consulted between recordings; when it returns true the batch ends early and
@@ -133,6 +142,8 @@ class TranscriptionRunner(
         shouldStop: () -> Boolean = { false },
         /** A cloud run may leave a passing failure QUEUED for a retry rather than FAILED. */
         canRetryLater: Boolean = false,
+        /** Who asked, for the run tokens (G10 §2.0). A named run's request carries its own delete-stamp sequence. */
+        request: RunRequest = RunRequest(),
         onProgress: suspend (completed: Int, total: Int, current: String) -> Unit = { _, _, _ -> }
     ): Int {
         var transcribed = 0
@@ -148,7 +159,11 @@ class TranscriptionRunner(
             // the run forward, and a counter that stalls on a bad file looks like a hang.
             onProgress(reached, displayNames.size, displayName)
             reached++
-            if (runOne(modelId, modelPath, language, displayName, shouldStop, canRetryLater)) transcribed++
+            if (runOne(modelId, modelPath, language, displayName, shouldStop, canRetryLater, request)) transcribed++
+            if (systemStopped) {
+                AppLogger.i(TAG, "Stopping the batch: the run was stopped by the system; the rest stay queued")
+                break
+            }
             if (retryRequested) {
                 AppLogger.i(TAG, "Stopping the batch: the service asked to wait; the rest stay queued")
                 break
@@ -165,10 +180,13 @@ class TranscriptionRunner(
     /**
      * Transcribes one recording. Returns true when it finished and was stored.
      *
-     * @param shouldStop consulted only if the attempt throws, to tell an interruption apart from a
-     *   genuine failure. It cannot be inferred from the exception: `whisper_full` is a blocking
-     *   native call that coroutine cancellation cannot interrupt, so a stopped run surfaces as
-     *   whatever the engine throws on the way out, not as a [CancellationException].
+     * One [RunToken] per call (G10 §2.0, H1): created and registered before anything is decoded, used by the first decode
+     * and every fallback, and unregistered in the outer `finally`, after the store. It is also the in-flight claim (§2.4).
+     * How the run ended is decided from that token alone, read after the decode returns or throws and once more before
+     * the store (§2.5): never from the exception type, a worker flag, or what the engine returned (H3).
+     *
+     * @param shouldStop the worker's `isStopped`. Read only to name a stop the token did not carry: that is Android or
+     *   WorkManager stopping the work, a system stop, never a user's (H5). A user Stop writes the token first.
      */
     suspend fun runOne(
         modelId: String,
@@ -177,13 +195,55 @@ class TranscriptionRunner(
         displayName: String,
         shouldStop: () -> Boolean = { false },
         canRetryLater: Boolean = false,
+        request: RunRequest = RunRequest(),
     ): Boolean {
-        // A cloud engine (issue #48) skips everything that exists to repair or time whisper.cpp on this
-        // phone, and sends no contact name: the prompt is more than a service needs to hear.
         val isCloud = CloudEndpoint.isCloudEngineId(modelId)
+        val token = request.tokenFor(context, displayName, if (isCloud) RunEngine.CLOUD else RunEngine.ON_DEVICE)
+        EngineRuns.register(token)
+        onToken(token)
+        try {
+            return runToken(token, isCloud, modelId, modelPath, language, displayName, shouldStop, canRetryLater)
+        } finally {
+            EngineRuns.unregister(token)
+        }
+    }
+
+    private suspend fun runToken(
+        token: RunToken,
+        isCloud: Boolean,
+        modelId: String,
+        modelPath: String,
+        language: String?,
+        displayName: String,
+        shouldStop: () -> Boolean,
+        canRetryLater: Boolean,
+    ): Boolean {
+        // The pre-check (G10 §2.2 step 1b, r2 M5): one read, before any mark(RUNNING), model load or decode.
+        val current = when (val pre = RunPreCheck.check(context, token) { dao }) {
+            is RunPreCheck.Proceed -> pre.current
+            is RunPreCheck.Blocked -> {
+                withContext(NonCancellable) {
+                    RunPreCheck.settle(context, dao, token) { otherRequestExists(displayName, token.workId) }
+                }
+                CallEndLog.record(context, "${pre.line} (${CallEndLog.safeName(displayName)})")
+                if (pre.tellUser) announce(displayName, TranscriptNotice.Outcome.Failed)
+                return false
+            }
+            is RunPreCheck.StoreUnread -> {
+                // An existing row waits QUEUED with its reason. No row is ever created here: the name may have been
+                // deleted, and an unknown never re-creates anything (§0b Q5).
+                if (pre.rowExists) withContext(NonCancellable) {
+                    runCatchingSuspend { mark(displayName, TranscriptState.QUEUED, modelId, language, RunPreCheck.STORE_UNREAD_REASON) }
+                        .onFailure { AppLogger.w(TAG, "Could not leave the row queued: ${it.javaClass.simpleName}") }
+                }
+                CallEndLog.record(context, "${RunPreCheck.LINE_STORE_UNREAD} (${CallEndLog.safeName(displayName)})")
+                systemStopped = true
+                return false
+            }
+        }
         // The checkpoint. A resumed run re-offers everything it was given, so finished work must be
         // recognised and skipped rather than paid for twice.
-        if (dao.findTranscript(displayName)?.state == TranscriptState.DONE) {
+        if (current?.state == TranscriptState.DONE) {
             AppLogger.i(TAG, "$displayName is already transcribed; skipping")
             return false
         }
@@ -202,9 +262,6 @@ class TranscriptionRunner(
 
         mark(displayName, TranscriptState.RUNNING, modelId, language)
 
-        // The speed is timed around the first decode below, with the monotonic clock like every other duration in
-        // this app: the wall clock can be corrected by NTP mid-run, and this number is divided by the audio length
-        // and stored as this phone's permanent speed.
         // Named before the words are decoded, so a brand or a contact is spelled rather than
         // guessed at. Best-effort: no glossary and no resolvable name simply means no prompt.
         val prompt = if (isCloud) null else runCatching { promptFor(displayName, language) }.getOrNull()
@@ -212,9 +269,6 @@ class TranscriptionRunner(
         // wrong script can turn the language pin off, and without this line a transcript in the wrong
         // language cannot be told apart from one that was never primed at all.
         AppLogger.i(TAG, "Prompt: ${prompt?.length ?: 0} char(s), language ${language ?: "auto"}")
-        // Claimed for exactly as long as the engine is busy with this recording, so a delete
-        // arriving mid-run knows there is something to abandon — see [TranscriptionInFlight].
-        TranscriptionInFlight.claim(displayName)
         // Evidence only (R37): note a transcription that starts during a call or ring. Nothing yields to it.
         runCatching { context.getSystemService(AudioManager::class.java)?.mode }.getOrNull()
             ?.let { TranscriptionCallOverlap.lineFor(displayName, it) }
@@ -231,6 +285,8 @@ class TranscriptionRunner(
         val fallbackDecodes = HashMap<DecodeSettings, kotlin.Result<List<TranscriptSegment>>>()
         suspend fun decodeFallback(settings: DecodeSettings): List<TranscriptSegment> {
             fallbackDecodes[settings]?.let { return it.getOrThrow() }
+            // A fallback of an interrupted run is never decoded (N2-118, #190): whatever it would give is not stored.
+            if (token.isInterrupted) return emptyList()
             val outcome = try {
                 kotlin.Result.success(transcriber.transcribe(context, uri, modelPath, language, prompt, null, settings))
             } catch (e: CancellationException) {
@@ -241,86 +297,85 @@ class TranscriptionRunner(
             fallbackDecodes[settings] = outcome
             return outcome.getOrThrow()
         }
-        val attempt = try {
-            runCatching {
-                // small has no Cantonese token; whisper would reject the pin (BabApps item 117).
-                check(isCloud || TranscriptionModelOffer.canDecodeId(modelId, language)) {
-                    "The small model cannot transcribe $language; pick a large-v3-turbo model"
-                }
-                val firstStartedAt = SystemClock.elapsedRealtime()
-                val first = transcriber.transcribe(
-                    context, uri, modelPath, language, prompt, speakers, DecodeSettings.DEFAULT,
-                )
-                // Only this decode ran with DecodeSettings.DEFAULT like every ordinary run, so only it says how fast
-                // this phone is. A retry's extra decodes and model loads would be learned as a slower phone (C144).
-                // The engine's setup time is read now, before a retry overwrites it.
-                firstDecodeMs = SystemClock.elapsedRealtime() - firstStartedAt
-                firstSetupMs = TranscriptionEngine.lastSetupMs
-                // The language pin is a hint to whisper, not a guarantee: a Hebrew call came back in
-                // English on two phones with nothing in the pipeline broken. See WrongScriptRetry.
-                // Retries get no speaker detector — the first decode already heard the whole file, and
-                // feeding it again would count every turn twice.
-                val settled = if (isCloud || !WrongScriptRetry.shouldRetry(first, language, audioMs)) first
-                else {
-                    AppLogger.w(TAG, "Transcript is not in the pinned language's script ($language); decoding again")
-                    WrongScriptRetry.recover(first, language, ::decodeFallback)
-                }
-                // One token said over and over, or only non-speech tags, is whisper not understanding the
-                // audio, not a transcript (BabApps item 139). The same fallbacks are tried first; if none
-                // gives words, the run FAILS instead of storing the junk as a finished transcript.
-                val junk = TranscriptJunk.find(settled) ?: return@runCatching settled
-                val rescued = if (isCloud || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) null
-                else TranscriptJunk.recover(language, ::decodeFallback)
-                if (rescued != null) {
-                    AppLogger.w(TAG, "'$displayName' came back as junk (${junk.kind} '${junk.token}', language ${language ?: "auto"}); a retry gave real words")
-                    rescued
-                } else {
-                    // Everything the next report needs to tell silence from a wrong language: the pin, the
-                    // model, how long the audio is and how loud it gets, and the token that repeated.
-                    val peak = runCatching { peakLevel(uri) }.getOrNull()
-                    AppLogger.w(
-                        TAG,
-                        "Junk transcript for '$displayName' not saved: ${junk.kind} token '${junk.token}', " +
-                            "language ${language ?: "auto"}, model $modelId, audio $audioMs ms, " +
-                            "peak ${peak?.let { "%.4f".format(Locale.ROOT, it) } ?: "unknown"}, " +
-                            "retried ${if (isCloud || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) "no" else "yes"}"
-                    )
-                    throw TranscriptJunk.JunkTranscriptException(junk)
-                }
+        suspend fun decodeAll(): List<TranscriptSegment> {
+            // small has no Cantonese token; whisper would reject the pin (BabApps item 117).
+            check(isCloud || TranscriptionModelOffer.canDecodeId(modelId, language)) {
+                "The small model cannot transcribe $language; pick a large-v3-turbo model"
             }
-        } finally {
-            TranscriptionInFlight.release(displayName)
+            val firstStartedAt = SystemClock.elapsedRealtime()
+            val first = transcriber.transcribe(
+                context, uri, modelPath, language, prompt, speakers, DecodeSettings.DEFAULT,
+            )
+            // Only this decode ran with DecodeSettings.DEFAULT like every ordinary run, so only it says how fast
+            // this phone is. A retry's extra decodes and model loads would be learned as a slower phone (C144).
+            // The engine's setup time is read now, before a retry overwrites it.
+            firstDecodeMs = SystemClock.elapsedRealtime() - firstStartedAt
+            firstSetupMs = TranscriptionEngine.lastSetupMs
+            // An interrupted first decode is not judged at all: its partial list says nothing about the language.
+            if (token.isInterrupted) return first
+            // The language pin is a hint to whisper, not a guarantee: a Hebrew call came back in
+            // English on two phones with nothing in the pipeline broken. See WrongScriptRetry.
+            // Retries get no speaker detector — the first decode already heard the whole file, and
+            // feeding it again would count every turn twice.
+            val settled = if (isCloud || !WrongScriptRetry.shouldRetry(first, language, audioMs)) first
+            else {
+                AppLogger.w(TAG, "Transcript is not in the pinned language's script ($language); decoding again")
+                WrongScriptRetry.recover(first, language, ::decodeFallback)
+            }
+            if (token.isInterrupted) return settled
+            // One token said over and over, or only non-speech tags, is whisper not understanding the
+            // audio, not a transcript (BabApps item 139). The same fallbacks are tried first; if none
+            // gives words, the run FAILS instead of storing the junk as a finished transcript.
+            val junk = TranscriptJunk.find(settled) ?: return settled
+            val rescued = if (isCloud || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) null
+            else TranscriptJunk.recover(language, ::decodeFallback)
+            if (rescued != null) {
+                AppLogger.w(TAG, "'$displayName' came back as junk (${junk.kind} '${junk.token}', language ${language ?: "auto"}); a retry gave real words")
+                return rescued
+            }
+            if (token.isInterrupted) return settled
+            // Everything the next report needs to tell silence from a wrong language: the pin, the
+            // model, how long the audio is and how loud it gets, and the token that repeated.
+            val peak = runCatching { peakLevel(uri) }.getOrNull()
+            AppLogger.w(
+                TAG,
+                "Junk transcript for '$displayName' not saved: ${junk.kind} token '${junk.token}', " +
+                    "language ${language ?: "auto"}, model $modelId, audio $audioMs ms, " +
+                    "peak ${peak?.let { "%.4f".format(Locale.ROOT, it) } ?: "unknown"}, " +
+                    "retried ${if (isCloud || audioMs !in 1..WrongScriptRetry.MAX_RETRY_AUDIO_MS) "no" else "yes"}"
+            )
+            throw TranscriptJunk.JunkTranscriptException(junk)
+        }
+        // On this phone the whole recording -- first decode plus every fallback -- runs inside ONE permit (M3), so no
+        // summary or clip can load its model between two decodes of this call. A cloud run never takes it (§2.3).
+        val attempt = runCatching {
+            if (isCloud) withContext(token) { decodeAll() }
+            else HeavyModelPermit.withPermit(token) { withContext(token) { decodeAll() } }
         }
 
-        // A stop is not a result, and neither the exception nor `shouldStop` can be trusted to say so:
-        //  - an aborted `whisper_full` returns NORMALLY with a partial result, so a stop can arrive
-        //    dressed as success. Storing it would mark the call DONE with a transcript of its first
-        //    few minutes, and nothing ever re-offers a DONE recording.
-        //  - Stop aborts the engine before WorkManager marks the worker stopped, so a run unwinding in
-        //    that window sees shouldStop() == false and used to be recorded as FAILED — the red error
-        //    icon that appeared after an ordinary Stop.
-        // Removing the row restores exactly the state before the run: the row offers "Transcribe"
-        // again, and a recording with no row is what the queue counts as pending.
+        // How the run ended, from the token alone (§2.5). A stop the token does not carry is Android's or WorkManager's
+        // (a lost constraint, an OS stop, a cancel): a system stop, which keeps everything (H5).
         val error = attempt.exceptionOrNull()
-        if (wasAborted() || shouldStop() || error is CancellationException) {
-            // NonCancellable: by now the coroutine is usually cancelled, and a plain suspend call
-            // would abandon the very cleanup this exists to do.
-            // A "transcribe again" (#72) gets its previous transcript back instead: its words never left. And a
-            // row that is already finished is never deleted here: Stop's own cleanup can restore it first and
-            // forget the backup, and deleting then threw the old words away (OP9, 2026-11-05).
-            withContext(NonCancellable) {
-                if (!TranscribeAgainBackup.restore(context, dao, displayName) &&
-                    dao.findTranscript(displayName)?.state != TranscriptState.DONE
-                ) dao.deleteFor(displayName)
-                TranscribeAgainBackup.forgetSummaryChoice(context, displayName)
+        // A decode that returned cleanly with the token clear is complete, whatever the worker is doing now: it is stored.
+        if (!token.isInterrupted && error != null) {
+            when {
+                shouldStop() -> token.interrupt(Interrupt.SystemStop("worker stopped"))
+                error is CancellationException -> token.interrupt(Interrupt.SystemStop("cancelled"))
             }
-            AppLogger.i(TAG, "Transcription of '$displayName' was stopped; left for a later run")
+        }
+        token.interrupt?.let { stop ->
+            endInterrupted(token, stop, modelId, language)
             if (error is CancellationException) throw error
             return false
         }
-
         return attempt.fold(
             onSuccess = { decoded ->
+                // Checked once more before the store (§2.5). Only a terminal reason blocks it here: the decode returned with
+                // the token clear, so the result is complete, and a system stop arriving now has nothing to resume.
+                token.interrupt?.takeIf { it.isTerminal }?.let { stop ->
+                    endInterrupted(token, stop, modelId, language)
+                    return false
+                }
                 // Pinned Cantonese is written in Hong Kong Traditional whatever whisper (or a cloud
                 // service) answered in; every other language is stored as it came (BabApps item 117).
                 // Pinned Chinese on a zh-HK / zh-TW / zh-Hant phone or app likewise (BabApps item 125); zh-CN never.
@@ -339,8 +394,42 @@ class TranscriptionRunner(
                         SpeakerTurnsRepository.storeFromRecording(context, displayName, turns)
                     }.onFailure { AppLogger.w(TAG, "Speaker labels skipped: ${it.message}") }
                 }
-                dao.replaceSegments(displayName, segments.labelled(displayName))
-                mark(displayName, TranscriptState.DONE, modelId, language)
+                // The store (§2.2 step 3.1): stamp check, words, DONE row and verify mark in ONE transaction. A throw stores
+                // nothing and leaves the run resumable (the §2.5 system-stop row), never FAILED on a guess.
+                val labelled = segments.labelled(displayName)
+                var verified = RunStore.Outcome.KEPT
+                val stored = try {
+                    withContext(NonCancellable) {
+                        RunStore.store(context, token, labelled) { at ->
+                            TranscriptEntry(displayName, TranscriptState.DONE, modelId, language, at, null)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.w(TAG, "Could not store '$displayName': ${e.javaClass.simpleName}")
+                    endInterrupted(token, Interrupt.SystemStop("store unreadable"), modelId, language)
+                    return false
+                }
+                when (stored) {
+                    RunStore.Interrupted -> {
+                        endInterrupted(token, token.interrupt ?: Interrupt.UserStop, modelId, language)
+                        return false
+                    }
+                    RunStore.StampBlocked -> {
+                        withContext(NonCancellable) {
+                            RunPreCheck.settle(context, dao, token) { otherRequestExists(displayName, token.workId) }
+                        }
+                        CallEndLog.record(context, "transcription not stored: text deleted after request (${CallEndLog.safeName(displayName)})")
+                        return false
+                    }
+                    is RunStore.Stored -> {
+                        // Verify (step 3.2): a delete that landed during the store, or a recording gone without a cascade,
+                        // undoes this run's rows; an unreadable catalog keeps them with the durable mark.
+                        verified = withContext(NonCancellable) { RunStore.verify(context, token, stored) }
+                        if (verified == RunStore.Outcome.UNDONE) return false
+                    }
+                }
                 // The summary of the transcript this one replaces goes only now that the new one is stored, and
                 // before the sidecar below, which mirrors it (C73). A run that failed, was stopped or was
                 // junk never gets here, so the old summary stays next to the old words it was written from.
@@ -376,7 +465,9 @@ class TranscriptionRunner(
                 // runs the worker may already be stopping, and a half-done delete would leave a file
                 // with no catalog row — invisible to the app and to every sweep that walks the
                 // catalog rather than the folder.
-                withContext(NonCancellable) {
+                // Only once the recording is confirmed (r2 H1g): a pending verify keeps the import's audio, and the
+                // app-start settle deletes it when the mark clears.
+                if (verified == RunStore.Outcome.KEPT) withContext(NonCancellable) {
                     TranscribeOnlyAudio.deleteAfterTranscript(context, displayName)
                 }
                 // Whether the audio is gone is asked of the CATALOG, not of that call's return value.
@@ -438,6 +529,50 @@ class TranscriptionRunner(
                 false
             }
         )
+    }
+
+    /**
+     * The interrupt rows of G10 §2.5. A yielded or system-stopped run is never FAILED or DONE, whatever a fallback swallowed
+     * or the engine returned; only a Stop button and a delete are terminal.
+     */
+    private suspend fun endInterrupted(token: RunToken, stop: Interrupt, modelId: String, language: String?) {
+        val displayName = token.name
+        val safe = CallEndLog.safeName(displayName)
+        // NonCancellable: by now the coroutine is usually cancelled, and a plain suspend call would abandon the very
+        // cleanup this exists to do.
+        withContext(NonCancellable) {
+            when (stop) {
+                is Interrupt.Delete -> {
+                    // The recording (or its text) is gone: nothing of this run stays, and the backup is never restored.
+                    dao.deleteFor(displayName)
+                    TranscribeAgainBackup.clear(context, displayName)
+                    val what = if (stop.scope == Interrupt.Delete.Scope.TEXT) "text deleted" else "recording deleted"
+                    CallEndLog.record(context, "transcription stopped: $what ($safe, kind=${token.kind})")
+                }
+                Interrupt.UserStop -> {
+                    // Today's stop path. A "transcribe again" (#72) gets its previous transcript back: its words never
+                    // left. A row that is already finished is never deleted here: Stop's own cleanup can restore it first
+                    // and forget the backup, and deleting then threw the old words away (OP9, 2026-11-05).
+                    if (!TranscribeAgainBackup.restore(context, dao, displayName) &&
+                        dao.findTranscript(displayName)?.state != TranscriptState.DONE
+                    ) dao.deleteFor(displayName)
+                    TranscribeAgainBackup.forgetSummaryChoice(context, displayName)
+                    AppLogger.i(TAG, "Transcription of '$displayName' was stopped; left for a later run")
+                }
+                is Interrupt.SystemStop, is Interrupt.Yield -> {
+                    // Resumable: the row waits in the queue, the backup of a redo is untouched, and the retry is a deferral.
+                    // Updates an existing row only, never inserts one (r2 item 4): a cascade that deleted the row
+                    // during the run must not see it come back.
+                    dao.requeue(displayName, System.currentTimeMillis())
+                    systemStopped = true
+                    CallEndLog.record(
+                        context,
+                        if (stop is Interrupt.Yield) "transcription yielded: ${stop.reason} at pass ${token.passLabel} (kind=${token.kind})"
+                        else "transcription interrupted: ${stop.code} at pass ${token.passLabel} (kind=${token.kind})",
+                    )
+                }
+            }
+        }
     }
 
     /**
@@ -524,6 +659,23 @@ class TranscriptionRunner(
         return TranscriptionPrompt.build(contact, language)
     }
 
+    /**
+     * Whether another unfinished request for [displayName] exists, other than [ownWork] (§2.2 step 1b, r3 L2). Any
+     * unfinished tapped-chain work counts as "maybe": rows carry no request identity, so the answer errs to keeping the
+     * row. Null when WorkManager does not answer in time: the row is then left for releaseStaleWork.
+     */
+    private suspend fun otherRequestExists(displayName: String, ownWork: java.util.UUID?): Boolean? =
+        withContext(Dispatchers.IO) {
+            runCatchingSuspend {
+                val manager = androidx.work.WorkManager.getInstance(context)
+                val named = manager.getWorkInfosForUniqueWork(TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + displayName)
+                    .get(WORK_QUERY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                val tapped = manager.getWorkInfosForUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME)
+                    .get(WORK_QUERY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                (named + tapped).any { it.id != ownWork && !it.state.isFinished }
+            }.getOrNull()
+        }
+
     private suspend fun localUriFor(displayName: String): Uri? =
         RecordingCatalog.all(context)
             .firstOrNull { it.displayName == displayName }
@@ -590,6 +742,9 @@ class TranscriptionRunner(
 
     private companion object {
         const val TAG = "CV:TranscriptionRunner"
+
+        /** How long a WorkManager answer is waited for: past it the answer is UNREAD, which keeps rows. */
+        const val WORK_QUERY_SECONDS = 5L
 
         /** How much of the recording's start is read to find its loudest sample: bounded, so a long call costs the same. */
         const val PEAK_PROBE_MS = 60_000L

@@ -54,6 +54,10 @@ static void ensure_backends(const char *lib_dir) {
 // so returning true here ends the run in a fraction of a second.
 static std::atomic<bool> g_abort{false};
 
+// transcribe's own return codes, outside whisper_full's range (it returns small negatives).
+static constexpr jint WHISPERCV_ABORTED_AT_ENTRY = -100;
+static constexpr jint WHISPERCV_NO_AUDIO = -101;
+
 /**
  * How far through the current recording whisper is, 0-100.
  *
@@ -151,12 +155,31 @@ Java_com_baba_callvault_transcription_WhisperNative_requestAbort(JNIEnv *, jobje
     g_abort.store(true, std::memory_order_relaxed);
 }
 
+// Clears the flag. Called only by Kotlin, at the handover of the engine to a new run and under that
+// handover's lock (EngineRuns, N2-118). transcribe never clears it itself any more: a Stop that landed
+// between two passes, or between the model load and the first pass, used to be wiped by the next
+// native call, which then decoded its whole slice anyway.
+JNIEXPORT void JNICALL
+Java_com_baba_callvault_transcription_WhisperNative_resetAbort(JNIEnv *, jobject) {
+    g_abort.store(false, std::memory_order_relaxed);
+}
+
+// Whether the flag is set now. Read after whisper_full returns non-zero, to tell an abort nobody in
+// Kotlin asked for (which must never be filed as a failed pass) from a real failure.
+JNIEXPORT jboolean JNICALL
+Java_com_baba_callvault_transcription_WhisperNative_abortWasSet(JNIEnv *, jobject) {
+    return g_abort.load(std::memory_order_relaxed) ? JNI_TRUE : JNI_FALSE;
+}
+
 // Returns whisper_full's code: 0 when the pass was decoded, non-zero when it was not (and when it was
 // aborted). Kotlin tells those two apart by its own abort flag -- see WhisperResult (C42).
 JNIEXPORT jint JNICALL
 Java_com_baba_callvault_transcription_WhisperNative_transcribe(
         JNIEnv *env, jobject, jlong ptr, jfloatArray audio, jint threads, jstring language,
         jstring prompt, jstring vad_model_path, jint beam_size, jint max_text_ctx) {
+    // A run already told to stop decodes nothing, before any JNI string or array is acquired (r2, N2-118). Non-zero and
+    // with the flag set, so Kotlin reads it as interrupted, never as a failed pass.
+    if (g_abort.load(std::memory_order_relaxed)) return WHISPERCV_ABORTED_AT_ENTRY;
     // Greedy below beam-2, beam search at or above it. Both strategies are reachable because the
     // right answer is not the same everywhere: the Whisper paper (arXiv:2212.04356, Appendix D)
     // measures beam-5 improving twelve of fourteen sets on `large-v2` -- CallHome 17.6 -> 16.4 WER,
@@ -296,9 +319,8 @@ Java_com_baba_callvault_transcription_WhisperNative_transcribe(
     const char *hint = (prompt != nullptr) ? env->GetStringUTFChars(prompt, nullptr) : nullptr;
     params.initial_prompt = (hint != nullptr && hint[0] != '\0') ? hint : nullptr;
 
-    // Cleared here rather than by the caller, so an abort left over from a previous run can never
-    // kill the next one before it starts.
-    g_abort.store(false, std::memory_order_relaxed);
+    // NOT cleared here (N2-118). The owning run resets the flag once, when it takes the engine, so a
+    // Stop that arrives between passes is still set when the next pass starts and ends it at once.
     params.abort_callback           = abort_requested;
     params.abort_callback_user_data = nullptr;
 
@@ -314,6 +336,13 @@ Java_com_baba_callvault_transcription_WhisperNative_transcribe(
     // Set before the run so the segment callback can turn an end timestamp into a share of the whole.
     g_total_ms.store((static_cast<int64_t>(n) * 1000) / WHISPER_SAMPLE_RATE, std::memory_order_relaxed);
     jfloat *samples = env->GetFloatArrayElements(audio, nullptr);
+    if (samples == nullptr) {
+        // Out of memory pinning the audio (an OutOfMemoryError is pending): nothing to decode, so a failed pass.
+        if (lang != nullptr) env->ReleaseStringUTFChars(language, lang);
+        if (hint != nullptr) env->ReleaseStringUTFChars(prompt, hint);
+        if (vad_path != nullptr) env->ReleaseStringUTFChars(vad_model_path, vad_path);
+        return WHISPERCV_NO_AUDIO;
+    }
     const int rc = whisper_full(ctx_of(ptr), params, samples, n);
 
     // Finished is a fact, not a prediction, and it is the one number the running figure can never

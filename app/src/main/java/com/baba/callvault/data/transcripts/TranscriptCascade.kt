@@ -12,8 +12,8 @@ import android.content.Context
 import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
-import com.baba.callvault.transcription.TranscriptionEngine
-import com.baba.callvault.transcription.TranscriptionInFlight
+import com.baba.callvault.transcription.RunStore
+import com.baba.callvault.transcription.TranscriptionControl
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
 
@@ -62,10 +62,9 @@ object TranscriptCascade {
         // everything queued behind it waits for a result that is thrown away (mirror176, issue #35).
         // The runner treats an abort as "no result": it removes the row and moves on to the next
         // recording, which is exactly the behaviour wanted here.
-        if (TranscriptionInFlight.isAmong(displayNames)) {
-            AppLogger.i(TAG, "Stopping the transcription of a recording that has just been deleted")
-            TranscriptionEngine.requestAbort()
-        }
+        // Only THESE recordings' runs, waiting or decoding, every kind, and only their queued work
+        // (G10 §2.4, §2.7): a waiting tap's delete never aborts another recording's decode.
+        TranscriptionControl.cancelFor(context, displayNames, TranscriptionControl.Scope.RECORDING)
 
         displayNames.forEach { TranscribeAgainBackup.clear(context, it) }
         if (!TranscriptDatabase.exists(context)) return
@@ -75,6 +74,15 @@ object TranscriptCascade {
             displayNames.forEach { dao.deleteFor(it) }
         }.onFailure {
             AppLogger.w(TAG, "Failed to delete transcripts for ${displayNames.size} recording(s): ${it.message}")
+        }
+
+        // The deleted names' verify marks go with their rows; every other pending verify is re-checked now (G10 §2.2 step 4).
+        runCatchingSuspend {
+            val marks = TranscriptDatabase.get(context).verifyPendingDao()
+            displayNames.forEach { marks.deleteFor(it) }
+            RunStore.settlePending(context)
+        }.onFailure {
+            AppLogger.w(TAG, "Failed to settle pending transcript checks: ${it.javaClass.simpleName}")
         }
 
         runCatching {

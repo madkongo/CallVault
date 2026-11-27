@@ -97,10 +97,16 @@ object WhisperNative {
      * [transcribe] is one blocking call that neither coroutine cancellation nor WorkManager can
      * interrupt, so without this Stop stopped nothing: the phone stayed at ~600% CPU until the run
      * finished by itself. whisper checks before each computation step, so this lands in well under a
-     * second. The flag is cleared at the start of every [transcribe], so a stale abort cannot kill
-     * the following run.
+     * second. [transcribe] never clears the flag (N2-118): only [resetAbort] does, called once by the
+     * run that takes the engine, so a stop between two passes is never lost.
      */
     external fun requestAbort()
+
+    /** Clears the abort flag. Only the engine's handover calls this (see EngineRuns), never a pass. */
+    external fun resetAbort()
+
+    /** Whether the abort flag is set now; read after a non-zero [transcribe] to tell an abort from a failure. */
+    external fun abortWasSet(): Boolean
 
     /**
      * How far through the current recording whisper is, 0-100.

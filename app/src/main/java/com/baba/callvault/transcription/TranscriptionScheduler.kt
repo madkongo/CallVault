@@ -259,7 +259,9 @@ object TranscriptionScheduler {
     suspend fun stopNow(context: Context) {
         // First, because it is the only thing that actually stops the work: cancelling the worker
         // does not interrupt whisper, which sits in one blocking native call.
-        TranscriptionEngine.requestAbort()
+        // Written to the runs' own tokens BEFORE the work is cancelled, so the worker's system stop cannot
+        // win over the user's (G10 §2.5, H5). Every transcription run today; G10-B narrows it per recording.
+        EngineRuns.interruptKinds(RunKind.TRANSCRIPTION, Interrupt.UserStop)
 
         val workManager = WorkManager.getInstance(context)
         workManager.cancelUniqueWork(MANUAL_WORK_NAME)

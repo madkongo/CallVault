@@ -145,6 +145,13 @@ interface TranscriptDao {
     suspend fun deleteTranscript(displayName: String)
 
     /**
+     * Puts an EXISTING row back in the queue, with no error (G10 §2.5 system stop). Never inserts: a row the delete
+     * cascade removed during the run stays removed (r2 item 4).
+     */
+    @Query("UPDATE transcripts SET state = 'queued', errorMessage = NULL, updatedAt = :updatedAt WHERE displayName = :displayName")
+    suspend fun requeue(displayName: String, updatedAt: Long)
+
+    /**
      * Full-text search across every stored transcript, collapsed to one hit per recording at its
      * earliest match.
      *

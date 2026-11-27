@@ -69,7 +69,8 @@ class TranscriptionWorker(
         }
         // Summaries already wait for a transcription; this is the other half. Both models in the main process
         // are ~2.5 GB and 12 threads, slower and hotter, and the same pairing can crash (review R38, C83).
-        if (isSummaryRunning()) {
+        // A cloud run uses no model on this phone, so a summary holding the permit does not hold it back (G10 §2.3).
+        if (isSummaryRunning() && !choosesCloud()) {
             journal("transcription run DEFERRED: a summary is running")
             return retryLater("a summary is running")
         }
@@ -80,7 +81,7 @@ class TranscriptionWorker(
             journal("transcription run DEFERRED: the phone is hot (thermal status $thermal)")
             return retryLater("the phone is hot (thermal status $thermal)")
         }
-        if (!TranscriptionRunGate.tryEnter(kind)) {
+        if (!TranscriptionRunGate.tryEnter(kind, id)) {
             journal("transcription run DEFERRED: another transcription is running (kind=$kind)")
             return retryLater("another transcription is running")
         }
@@ -100,7 +101,7 @@ class TranscriptionWorker(
             journal("transcription run CRASHED after ${(SystemClock.elapsedRealtime() - started) / 1000}s: ${t.javaClass.simpleName}: ${t.message}")
             throw t
         } finally {
-            TranscriptionRunGate.leave(kind)
+            TranscriptionRunGate.leave(kind, id)
         }
     }
 
@@ -234,8 +235,11 @@ class TranscriptionWorker(
                         )
                     )
                 },
-                requestAbort = { TranscriptionEngine.requestAbort() },
-                ownsEngine = { TranscriptionRunGate.isOnlyRun() },
+                // This work request's own runs only (G10 §2.0): a stopped sweep never reaches a tapped run's recording, so
+                // there is no longer an "owns the engine" question to ask. Android or WorkManager stopping the work is a
+                // system stop, never a user's (H5); a user Stop wrote UserStop on the token first, and it wins.
+                requestAbort = { EngineRuns.interruptWork(id, Interrupt.SystemStop("stopReason=${workerStopReason()}")) },
+                ownsEngine = { true },
                 finishedNormally = { finishedNormally },
                 onAbort = { AppLogger.i(TAG, it) },
                 pollMs = ABORT_POLL_MS,
@@ -260,6 +264,17 @@ class TranscriptionWorker(
             displayNames = names,
             shouldStop = { isStopped },
             canRetryLater = canRetryLater,
+            request = RunRequest(
+                kind = when (runKind()) {
+                    TranscriptionRunGate.Kind.TAP -> RunKind.TAP
+                    TranscriptionRunGate.Kind.AFTER_CALL -> RunKind.AFTER_CALL
+                    TranscriptionRunGate.Kind.SWEEP -> RunKind.SWEEP
+                },
+                workId = id,
+                // A named request carries its own sequence; absent is 0 (r3 R3-2). The sweep reads it per recording.
+                requestSeq = if (single != null) inputData.getLong(KEY_REQUEST_SEQ, 0L) else null,
+                requestSeqUnread = single != null && inputData.getBoolean(KEY_REQUEST_SEQ_UNREAD, false),
+            ),
             onProgress = { completed, total, current ->
                 // Remembered as well as published, because the abort watcher republishes the whole
                 // set every tick and setProgress replaces rather than merges — dropping these would
@@ -283,6 +298,8 @@ class TranscriptionWorker(
         // Anything left unfinished stays queued, so a later run resumes rather than restarts.
         when {
             runner.retryRequested -> retryLater("a passing cloud failure", isDeferral = false)
+            // Resumable, and it billed nothing: recorded as a deferral so it stays kickable (G10 §2.5, r3 L3).
+            runner.systemStopped -> retryLater("the run was stopped by the system", isDeferral = true)
             // A stopped run's result is ignored by WorkManager, which reschedules a stopped periodic run itself.
             isStopped && transcribed < names.size -> if (isPeriodic) Result.success() else Result.retry()
             else -> Result.success()
@@ -300,6 +317,11 @@ class TranscriptionWorker(
     )
 
     private val isPeriodic: Boolean get() = tags.contains(TranscriptionScheduler.TAG_PERIODIC)
+
+    /** Whether this run will use a cloud service (its own override, else the setting): it then never takes the permit. */
+    private fun choosesCloud(): Boolean =
+        (inputData.getString(KEY_SERVICE)?.let { TranscriptionService.fromKey(it) }
+            ?: AppPreferences(applicationContext).getTranscriptionService()).isCloud
 
     /**
      * Retry, the way this run may. One-time work returns retry (WorkManager's backoff is what we want there).
@@ -376,6 +398,13 @@ class TranscriptionWorker(
         const val KEY_USER_REQUESTED = "userRequested"
 
         const val KEY_DISPLAY_NAME = "displayName"
+
+        /**
+         * The delete-stamp sequence read when this named run was requested (G10 §2.7), and the explicit flag a request site
+         * sets when it could not read it. Written by G11-A2's request sites; absent means 0, never "unreadable" (r3 R3-2).
+         */
+        const val KEY_REQUEST_SEQ = "requestSeq"
+        const val KEY_REQUEST_SEQ_UNREAD = "requestSeqUnread"
         /** True for a run queued by [TranscriptionScheduler.transcribeAfterCallIfEnabled]; absent on every other run. */
         const val KEY_AFTER_CALL = "afterCall"
 

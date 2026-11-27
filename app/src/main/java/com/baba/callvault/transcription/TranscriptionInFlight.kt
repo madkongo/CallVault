@@ -8,50 +8,47 @@
 
 package com.baba.callvault.transcription
 
+import androidx.annotation.VisibleForTesting
+
 /**
- * Which recording is being transcribed right now.
+ * Which recordings have a run right now: a view over the live [RunToken]s (G10 §2.4, the #271 note).
  *
- * Exists so a delete can tell whether it has just destroyed the subject of a run that is still
- * going. Deleting a recording mid-transcription used to leave whisper grinding through audio nobody
- * would ever read, holding the single transcription thread, so everything queued behind it waited
- * for a result that would be thrown away (mirror176, issue #35).
- *
- * Deliberately not part of [TranscriptionEngine]: the engine answers "is something running", which
- * is a question about the CPU, and this answers "running *what*", which is a question about the
- * library. Keeping it separate also keeps it free of the native library, so it can be tested.
+ * Every live token counts, waiting or decoding, of any kind (summaries and clips included), so a rename is deferred
+ * and an attach is refused for any of them. A delete no longer asks this and then aborts the one global run: the
+ * cascade interrupts exactly the deleted names' tokens (`TranscriptionControl.cancelFor`).
  */
 object TranscriptionInFlight {
 
-    @Volatile
-    private var current: String? = null
+    /** One immutable snapshot of the names with a live run. */
+    fun names(): Set<String> = EngineRuns.snapshot().mapTo(mutableSetOf()) { it.name }
 
-    /** The recording being transcribed, or null when nothing is. */
-    val displayName: String? get() = current
-
-    /** Claimed by the runner as a recording starts. */
-    fun claim(displayName: String) {
-        current = displayName
-    }
-
-    /**
-     * Released by the runner as a recording ends.
-     *
-     * Guarded on the name rather than clearing outright: in a batch the next recording may already
-     * have claimed it, and clearing that claim would leave a delete in the window with nothing to
-     * stop.
-     */
-    fun release(displayName: String) {
-        if (current == displayName) current = null
-    }
-
-    /** Only for tests, which must not leak a claim into the next one. */
-    fun releaseAll() {
-        current = null
-    }
-
-    /** True when [displayNames] includes the recording being transcribed right now. */
+    /** True when any of [displayNames] has a live run. */
     fun isAmong(displayNames: Collection<String>): Boolean {
-        val running = current ?: return false
-        return running in displayNames
+        if (displayNames.isEmpty()) return false
+        return EngineRuns.snapshot().any { it.name in displayNames }
+    }
+
+    /** A recording with a live run, or null; for tests and logs that only need one. */
+    val displayName: String? get() = EngineRuns.snapshot().firstOrNull()?.name
+
+    private val testClaims = java.util.concurrent.ConcurrentHashMap<String, RunToken>()
+
+    /** Test seam: stands for a run of [displayName] without starting one. */
+    @VisibleForTesting
+    fun claim(displayName: String) {
+        val token = RunToken(RunKind.TAP, displayName, RunEngine.CLOUD)
+        testClaims.put(displayName, token)?.let(EngineRuns::unregister)
+        EngineRuns.register(token)
+    }
+
+    @VisibleForTesting
+    fun release(displayName: String) {
+        testClaims.remove(displayName)?.let(EngineRuns::unregister)
+    }
+
+    @VisibleForTesting
+    fun releaseAll() {
+        testClaims.values.forEach(EngineRuns::unregister)
+        testClaims.clear()
     }
 }

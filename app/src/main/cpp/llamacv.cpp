@@ -94,6 +94,13 @@ Java_com_baba_callvault_summary_LlamaNative_requestAbort(JNIEnv * /* env */, job
     g_abort.store(true, std::memory_order_relaxed);
 }
 
+// Clears the flag. Called only by Kotlin, when a summary run takes the model, under that handover's
+// lock (EngineRuns, N2-118). generate no longer clears it, so a Stop between two chunks is not lost.
+extern "C" JNIEXPORT void JNICALL
+Java_com_baba_callvault_summary_LlamaNative_resetAbort(JNIEnv * /* env */, jobject /* this */) {
+    g_abort.store(false, std::memory_order_relaxed);
+}
+
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_baba_callvault_summary_LlamaNative_initContext(JNIEnv *env, jobject /* this */, jstring path,
                                                         jstring lib_dir) {
@@ -171,9 +178,11 @@ Java_com_baba_callvault_summary_LlamaNative_generate(
         jstring grammar) {
 
     if (ptr == 0) return env->NewStringUTF("");
+    // A run already told to stop generates nothing, before any JNI string is acquired (r2, N2-118).
+    if (g_abort.load(std::memory_order_relaxed)) return env->NewStringUTF("");
 
-    // Cleared here, not on abort: a stale flag left by a previous run must never kill this one.
-    g_abort.store(false, std::memory_order_relaxed);
+    // NOT cleared here (N2-118): the run that owns the model resets it once, at its handover, so a Stop
+    // that landed between two chunks still ends the next one.
 
     auto *model = reinterpret_cast<llama_model *>(ptr);
     const llama_vocab *vocab = llama_model_get_vocab(model);

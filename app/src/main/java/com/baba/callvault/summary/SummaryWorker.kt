@@ -22,6 +22,7 @@ import com.baba.callvault.transcription.TranscriptionEngine
 import com.baba.callvault.transcription.TranscriptionProgress
 import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.workerStopReason
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -131,8 +132,11 @@ class SummaryWorker(
         val ticker = launch {
             while (isActive) {
                 if (isStopped) {
+                    // This request's own run only, as a system stop (H5); a summary Stop wrote UserStop first and wins.
                     AppLogger.i(TAG, "Stopped; asking the model to abort")
-                    SummaryEngine.requestAbort()
+                    com.baba.callvault.transcription.EngineRuns.interruptWork(
+                        id, com.baba.callvault.transcription.Interrupt.SystemStop("stopReason=${workerStopReason()}"),
+                    )
                     break
                 }
                 shownPercent = TranscriptionProgress.display(
@@ -146,14 +150,16 @@ class SummaryWorker(
             }
         }
 
+        val runner = SummaryRunner(applicationContext)
         val summary = runCatching {
-            SummaryRunner(applicationContext).run(
+            runner.run(
                 displayName = displayName,
                 modelId = model.id,
                 modelPath = modelPath,
                 language = language,
                 now = System.currentTimeMillis(),
                 shouldStop = { isStopped },
+                workId = id,
                 onProgress = { completed, total ->
                     completedChunks = completed
                     totalChunks = total
@@ -165,9 +171,19 @@ class SummaryWorker(
         // The run is over, so a retry after a failure is a new request, not a double tap (C175).
         SummaryScheduler.requestFinished(displayName)
 
+        val stop = runner.interrupt
         when {
             summary != null -> Result.success()
+            // How a summary ends when its run was reached (G10 §2.0 site table): a recording delete is the truth
+            // "recording gone"; a text delete is never worded as one.
+            stop is com.baba.callvault.transcription.Interrupt.Delete ->
+                if (stop.scope == com.baba.callvault.transcription.Interrupt.Delete.Scope.RECORDING) {
+                    Result.failure(workDataOf(KEY_ERROR to ERROR_RECORDING_GONE))
+                } else {
+                    Result.failure(workDataOf(KEY_ERROR to ERROR_NO_SUMMARY, KEY_REASON to REASON_TEXT_DELETED))
+                }
             // Stopped on purpose. Not a failure, and retrying would restart work the user cancelled.
+            stop == com.baba.callvault.transcription.Interrupt.UserStop -> Result.success()
             isStopped -> Result.success()
             else -> Result.failure(workDataOf(KEY_ERROR to ERROR_NO_SUMMARY))
         }
@@ -197,5 +213,12 @@ class SummaryWorker(
 
         /** The run produced nothing that parsed, so nothing was stored. */
         const val ERROR_NO_SUMMARY = "no-summary"
+
+        /** The recording was deleted while it was summarised (G10 §2.0). */
+        const val ERROR_RECORDING_GONE = "recording-gone"
+
+        /** Why a no-summary ended, when its text was deleted under it: never worded as "recording gone" (r2 M3). */
+        const val KEY_REASON = "reason"
+        const val REASON_TEXT_DELETED = "text deleted"
     }
 }

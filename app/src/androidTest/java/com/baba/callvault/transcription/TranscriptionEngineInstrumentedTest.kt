@@ -91,12 +91,12 @@ class TranscriptionEngineInstrumentedTest {
         assumeTrue("fixtures not staged — see this class's KDoc", model != null && audio != null)
 
         val segments = runBlocking {
-            TranscriptionEngine.transcribe(
+            TestRuns.onDevice { TranscriptionEngine.transcribe(
                 context = context,
                 uri = Uri.fromFile(audio),
                 modelPath = model!!.absolutePath,
                 language = "he",
-            )
+            ) }
         }
 
         assertTrue("no segments were produced", segments.isNotEmpty())
