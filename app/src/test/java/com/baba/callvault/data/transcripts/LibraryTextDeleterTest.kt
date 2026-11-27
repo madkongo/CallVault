@@ -32,7 +32,6 @@ import com.baba.callvault.system.interop.TranscriptSidecar
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -124,7 +123,7 @@ class LibraryTextDeleterTest {
 
     private suspend fun deleteAndWait(names: List<String>, page: LibraryRowActions.Page): LibraryTextDeleter.BatchResult {
         val seq = LibraryTextDeleter.delete(context, names, page)
-        return withTimeout(10_000) { LibraryTextDeleter.results.filterNotNull().first { it.seq == seq } }
+        return withTimeout(10_000) { LibraryTextDeleter.results.first { queued -> queued.any { it.seq == seq } } }.first { it.seq == seq }
     }
 
     /** The device pass (no network). */
@@ -146,7 +145,6 @@ class LibraryTextDeleterTest {
         assertEquals(listOf("a.ogg"), result.deleted)
         assertTrue(result.failed.isEmpty())
         assertEquals(1, result.sidecarsPending)
-        assertFalse(result.seen)
         assertNull(db.transcriptDao().findTranscript("a.ogg"))
         assertNotNull("a stored summary is not deleted by a transcript delete (L6)", db.summaryDao().summary("a.ogg"))
         assertNotNull(marks.newestId("a.ogg", TextKind.TRANSCRIPT))
@@ -219,25 +217,23 @@ class LibraryTextDeleterTest {
         assertTrue("the note save waited for a blocking cancel", noteSaved.await(10, TimeUnit.SECONDS))
         assertFalse("the delete ran before its cancels", "delete" in order)
         release.countDown()
-        withTimeout(10_000) { LibraryTextDeleter.results.filterNotNull().first { it.seq == seq } }
+        withTimeout(10_000) { LibraryTextDeleter.results.first { queued -> queued.any { it.seq == seq } } }
         assertEquals(listOf("cancel", "note", "delete"), order.toList())
     }
 
     // --- the result (L4) ---
 
     @Test
-    fun `the result is published once with its seq, unseen until the page marks it`() = runBlocking {
-        transcript("a.ogg")
+    fun `results are queued - two deletes finishing before the page looks are both kept, in order, until each is seen`() = runBlocking {
+        transcript("a.ogg"); transcript("b.ogg")
         val first = deleteAndWait(listOf("a.ogg"), LibraryRowActions.Page.Transcripts)
-        LibraryTextDeleter.markSeen(first.seq)
-        assertTrue(LibraryTextDeleter.results.value!!.seen)
-
-        transcript("b.ogg")
         val second = deleteAndWait(listOf("b.ogg"), LibraryRowActions.Page.Transcripts)
-        assertTrue(second.seq > first.seq)
-        assertFalse(second.seen)
-        LibraryTextDeleter.markSeen(first.seq) // an old seq never marks a newer result
-        assertFalse(LibraryTextDeleter.results.value!!.seen)
+
+        assertEquals(listOf(first.seq, second.seq), LibraryTextDeleter.results.value.map { it.seq })
+        LibraryTextDeleter.markSeen(first.seq)
+        assertEquals(listOf(second.seq), LibraryTextDeleter.results.value.map { it.seq })
+        LibraryTextDeleter.markSeen(first.seq) // seen twice: nothing else leaves
+        assertEquals(listOf(second.seq), LibraryTextDeleter.results.value.map { it.seq })
     }
 
     // --- the worker ---

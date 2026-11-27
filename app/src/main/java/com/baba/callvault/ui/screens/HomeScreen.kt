@@ -591,10 +591,10 @@ fun HomeScreen(
 
     // A text delete's result (G11-A2 §2.3, L4): shown once, on return too, and only then is the selection cleared, keeping
     // any row that could not be deleted.
-    val textDeleteResult by LibraryTextDeleter.results.collectAsStateWithLifecycle()
-    LaunchedEffect(textDeleteResult) {
-        val result = textDeleteResult ?: return@LaunchedEffect
-        if (result.seen) return@LaunchedEffect
+    val textDeleteResults by LibraryTextDeleter.results.collectAsStateWithLifecycle()
+    LaunchedEffect(textDeleteResults) {
+        // Oldest first; marking it seen re-runs this effect for the next one, so none is lost (review r1 LOW).
+        val result = textDeleteResults.firstOrNull() ?: return@LaunchedEffect
         librarySelection = librarySelection.withoutNames(result.deleted)
         Toast.makeText(context, textDeleteMessage(context, result), Toast.LENGTH_LONG).show()
         LibraryTextDeleter.markSeen(result.seq)

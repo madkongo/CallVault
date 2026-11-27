@@ -37,6 +37,7 @@ internal object TextDeleteTestKit {
         LibraryTextDeleter.enqueueWorker = defaultEnqueue
         LibraryTextDeleter.insideTransactionForTest = null
         LibraryTextDeleter.clock = defaultClock
+        LibraryTextDeleter.resetForTest()
         TextSidecarRefresh.resetForTest()
         DeleteStamps.reader = null
     }

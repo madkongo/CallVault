@@ -40,18 +40,20 @@ import kotlinx.coroutines.flow.update
  * | 2. after the commit | the Transcribe-again backup cleared; the sidecar worker queued | the worker queued; the backup and the transcript never touched |
  *
  * - The stamps make a run REQUESTED before the delete store nothing however late it claims (G10 §2.7). The Transcripts page
- *   stamps SUMMARY too, so a summary requested from the deleted words stores nothing; a stored summary is NOT deleted (L6).
+ *   stamps SUMMARY too, so a summary requested from the deleted words stores nothing ONCE G10-D's SummaryRunner checks it;
+ *   until then only the per-name summary cancel (step 0) protects (review r1 L2). A stored summary is NOT deleted (L6).
+ * - A Transcripts delete also sets the lasting user-deleted mark (#475): no automatic run transcribes it again.
  * - The dirty mark is written for every text delete whatever the sidecar setting (R2-M4): a `.md` written while it was on must
  *   still lose the text. [TextSidecarRefresh] clears it, with retries and no give-up (Q35).
  * - A transaction that throws changes nothing for that name; the name is reported failed and stays selected.
- * - The result is published once, unseen, as [BatchResult] (L4); the page shows it on return and clears the selection then.
+ * - Each result is queued unseen as a [BatchResult] (L4); the page shows them in order on return and clears the selection then.
  *
  * Step 0 runs off the caller and off the FIFO (a cancel never delays a note save, L10); step 1 is one FIFO item of
  * [UserWrites], so writes to one recording never land out of order; nothing here suspends the caller.
  */
 object LibraryTextDeleter {
 
-    /** What one delete did. [seq] tells results apart; [seen] is set once the page has shown it (L4). */
+    /** What one delete did. [seq] tells results apart; a result leaves [results] once the page has shown it (L4). */
     data class BatchResult(
         val seq: Long,
         val page: LibraryRowActions.Page,
@@ -59,20 +61,30 @@ object LibraryTextDeleter {
         val failed: List<String>,
         /** How many `.md` files beside recordings are still to be brought in line (the worker clears them). */
         val sidecarsPending: Int,
-        val seen: Boolean = false,
     )
 
     /** How long a stamp is kept (the prune at app start, by `createdAt` only). */
     private val STAMP_KEEP_MS = TimeUnit.DAYS.toMillis(7)
 
     private val seqs = AtomicLong(0)
-    private val _results = MutableStateFlow<BatchResult?>(null)
+    private val _results = MutableStateFlow<List<BatchResult>>(emptyList())
 
-    /** The latest result, published unseen. */
-    val results: StateFlow<BatchResult?> = _results.asStateFlow()
+    /**
+     * Every result not yet shown, oldest first (review r1 LOW: two deletes finishing while the page is away both reach it, never
+     * only the last). The page shows the first and calls [markSeen], which removes it.
+     */
+    val results: StateFlow<List<BatchResult>> = _results.asStateFlow()
 
-    /** The page showed result [seq]: it is not shown again (a rotation, a return to the page). */
-    fun markSeen(seq: Long) = _results.update { if (it?.seq == seq) it.copy(seen = true) else it }
+    /** The page showed result [seq]: it leaves the queue and is not shown again (a rotation, a return to the page). */
+    fun markSeen(seq: Long) = _results.update { queued -> queued.filterNot { it.seq == seq } }
+
+    private fun publish(result: BatchResult) = _results.update { it + result }
+
+    @VisibleForTesting
+    internal fun resetForTest() {
+        _results.value = emptyList()
+        seqs.set(0)
+    }
 
     /** The non-blocking per-recording cancels of step 0. Seams for tests; G10's per-name APIs in the app. */
     internal class Cancels(
@@ -111,14 +123,7 @@ object LibraryTextDeleter {
         UserWrites.launchDurable(UserWrites.Kind.TEXT_DELETE) {
             issueCancels(app, picked, page)
             // The FIFO item is enqueued only after the cancels were issued (L10).
-            UserWrites.write(app, UserWrites.Kind.TEXT_DELETE, null) {
-                // A throw before any transaction (the database could not be opened) is "nothing deleted", told, never silent.
-                _results.value = runCatchingSuspend { deleteNow(app, picked, page, seq) }.getOrElse {
-                    val failureClass = it.javaClass.simpleName
-                    CallEndLog.record(app, "text delete: nothing deleted; the database could not be opened ($failureClass)")
-                    BatchResult(seq, page, deleted = emptyList(), failed = picked, sidecarsPending = 0)
-                }
-            }
+            UserWrites.write(app, UserWrites.Kind.TEXT_DELETE, null) { publish(deleteNow(app, picked, page, seq)) }
         }
         return seq
     }
@@ -140,7 +145,12 @@ object LibraryTextDeleter {
     internal suspend fun deleteNow(context: Context, names: List<String>, page: LibraryRowActions.Page, seq: Long): BatchResult {
         // A delete can only happen where rows exist; with no database there is no text, no file holding it, and nothing to mark.
         if (!TranscriptDatabase.exists(context)) return BatchResult(seq, page, deleted = names, failed = emptyList(), sidecarsPending = 0)
-        val db = TranscriptDatabase.get(context)
+        // Only the open can fail before any commit: then, and only then, nothing was deleted (review r1 LOW).
+        val db = runCatchingSuspend { TranscriptDatabase.get(context) }.getOrElse {
+            val failureClass = it.javaClass.simpleName
+            CallEndLog.record(context, "text delete: nothing deleted; the database could not be opened ($failureClass)")
+            return BatchResult(seq, page, deleted = emptyList(), failed = names, sidecarsPending = 0)
+        }
         val deleted = mutableListOf<String>()
         val failed = mutableListOf<String>()
         for (name in names) {
@@ -155,11 +165,18 @@ object LibraryTextDeleter {
         }
         // Step 2, after the commits. The backup clear only on the Transcripts page (R2-H1); a death before it is covered by the
         // TRANSCRIPT stamp, which stops G10 restoring the backup (L11).
-        if (page == LibraryRowActions.Page.Transcripts) deleted.forEach { TranscribeAgainBackup.clear(context, it) }
+        // Each after-commit step on its own: a throw there never turns committed deletes into "nothing deleted".
+        if (page == LibraryRowActions.Page.Transcripts) {
+            runCatchingSuspend { deleted.forEach { TranscribeAgainBackup.clear(context, it) } }.onFailure {
+                val failureClass = it.javaClass.simpleName
+                CallEndLog.record(context, "text delete: deleted, but the transcribe-again backup not cleared ($failureClass); the stamp blocks its restore")
+            }
+        }
         if (deleted.isNotEmpty()) queueWorker(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
         val pageKind = if (page == LibraryRowActions.Page.Transcripts) "transcripts" else "summaries"
         CallEndLog.record(context, "text delete: ${deleted.size} deleted, ${failed.size} not deleted ($pageKind)")
-        return BatchResult(seq, page, deleted.toList(), failed.toList(), sidecarsPending = deleted.count { mayHaveSidecar(context, it) })
+        val pending = runCatchingSuspend { deleted.count { mayHaveSidecar(context, it) } }.getOrDefault(deleted.size) // unknown: say "updating"
+        return BatchResult(seq, page, deleted.toList(), failed.toList(), sidecarsPending = pending)
     }
 
     /**
