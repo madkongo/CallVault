@@ -30,6 +30,11 @@ object OggRepair {
         data object BadHeaders : Plan
         /** Not Ogg at offset 0. */
         data object NotOgg : Plan
+        /**
+         * E1-5 (data safety): a bad page with MORE than one page after it. Neither "no audio" nor a lossless prefix: the raw is kept
+         * (published as it is if it plays, otherwise FAILED), never deleted.
+         */
+        data object Damaged : Plan
     }
 
     private const val HEADER = 27
@@ -62,8 +67,27 @@ object OggRepair {
         }
         if (index == 0) return if (length >= 4 && read.read(0, page, 4) == 4 && startsWith(page, 0, "OggS")) Plan.BadHeaders else Plan.NotOgg
         if (index < 2) return Plan.BadHeaders
+        // E1-5: what follows the last good page may be at most the one page a kill tore. More pages after it means damage inside
+        // the stream: never "no audio" (that deletes) and never a lossless prefix (that would drop audio and delete the raw).
+        val after = if (lastGood >= 0) lastGood else pos
+        if (capturesFrom(read, after, length, stopAt = 2) > 1) return Plan.Damaged
         if (lastGood < 0) return Plan.NoAudio
         return Plan.Keep(lastGood, audioPages, length - lastGood)
+    }
+
+    /** How many `OggS` capture patterns start in `[from, length)`, counting at most [stopAt]. Read in 64 KiB windows. */
+    private fun capturesFrom(read: Mp4BoxWalk.ReadAt, from: Long, length: Long, stopAt: Int): Int {
+        val buf = ByteArray(64 * 1024 + 3)
+        var at = from
+        var found = 0
+        while (at < length) {
+            val n = read.read(at, buf, minOf(buf.size.toLong(), length - at).toInt())
+            if (n < 4) break
+            for (i in 0..n - 4) if (startsWith(buf, i, "OggS")) { found++; if (found >= stopAt) return found }
+            at += n - 3 // overlap three bytes so a pattern across windows is seen once
+            if (n < buf.size) break
+        }
+        return found
     }
 
     /** Copies the kept prefix of [raw] into [out] and marks its last page EOS. False when that page could not be marked. */

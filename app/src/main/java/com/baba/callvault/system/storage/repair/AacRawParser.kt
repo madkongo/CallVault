@@ -384,7 +384,8 @@ internal class AacRawParser private constructor(private val longSwb: IntArray, p
             if (n % STOP_CHECK_FRAMES == 0 && n > 0 && shouldStop()) { stopped = true; break }
             val len = checked(data, pos, end, channels)
             if (len > 0) {
-                if (n == offsets.size) { offsets = offsets.copyOf(n * 2); lengths = lengths.copyOf(n * 2) }
+                if (n == AacRawParser.MAX_FRAMES) { lost += end - pos; break } // a bound no real call reaches (over 24 h at 48 kHz)
+                if (n == offsets.size) { offsets = offsets.copyOf(minOf(n * 2, AacRawParser.MAX_FRAMES)); lengths = lengths.copyOf(minOf(n * 2, AacRawParser.MAX_FRAMES)) }
                 if (n == 0) firstChannels = firstElementChannels
                 offsets[n] = pos.toLong(); lengths[n] = len; n++
                 pos += len
@@ -424,6 +425,8 @@ internal class AacRawParser private constructor(private val longSwb: IntArray, p
         const val INVALID = -1
         const val TRUNCATED = -2
         const val MAX_FRAME_BYTES = 1536
+        /** The most frames a walk keeps: over 24 h at 48 kHz (4,050,000). Past it the rest is counted as lost, never an OOM. */
+        const val MAX_FRAMES = 4_200_000
         const val RESYNC_WINDOW = 8 * 1024
         const val RESYNC_RUN = 10
         const val STOP_CHECK_FRAMES = 500

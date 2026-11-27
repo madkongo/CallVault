@@ -51,7 +51,8 @@ internal class AacFileWalk(private val parser: AacRawParser, private val read: M
             if (n % AacRawParser.STOP_CHECK_FRAMES == 0 && n > 0 && shouldStop()) { stopped = true; break }
             val len = lenAt(pos, end, channels)
             if (len > 0) {
-                if (n == offsets.size) { offsets = offsets.copyOf(n * 2); lengths = lengths.copyOf(n * 2) }
+                if (n == AacRawParser.MAX_FRAMES) { lost += end - pos; break } // a bound no real call reaches (over 24 h at 48 kHz)
+                if (n == offsets.size) { offsets = offsets.copyOf(minOf(n * 2, AacRawParser.MAX_FRAMES)); lengths = lengths.copyOf(minOf(n * 2, AacRawParser.MAX_FRAMES)) }
                 if (n == 0) firstChannels = parser.firstElementChannels
                 offsets[n] = pos; lengths[n] = len; n++
                 pos += len

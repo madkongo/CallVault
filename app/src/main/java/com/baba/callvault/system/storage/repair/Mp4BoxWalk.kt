@@ -60,7 +60,8 @@ object Mp4BoxWalk {
                 1L -> {
                     if (got < 16) return Result.NoPayload
                     headerLen = 16
-                    size = if (h.copyOfRange(8, 16).contentEquals(PLACEHOLDER)) -1L else u64(h, 8)
+                    // A malformed 64-bit size (negative, or past the file) never moves the position: it reads as "to the end".
+                    size = if (h.copyOfRange(8, 16).contentEquals(PLACEHOLDER)) -1L else u64(h, 8).let { if (it < 0 || it > fileLength - pos) -1L else it }
                 }
                 0L -> { headerLen = 8; size = -1L }
                 else -> { headerLen = 8; size = size32 }

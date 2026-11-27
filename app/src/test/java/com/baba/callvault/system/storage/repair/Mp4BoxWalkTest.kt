@@ -1,6 +1,7 @@
 package com.baba.callvault.system.storage.repair
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** §3b.1 on MPEG4Writer's real bytes (L2) and on a real killed ffmpeg file (mdat size 0). */
@@ -72,5 +73,17 @@ class Mp4BoxWalkTest {
         val r = walk(f) as Mp4BoxWalk.Result.CutOff
         assertEquals(f.size.toLong(), r.payloadEnd)
         assertEquals(false, r.byScan)
+    }
+
+    @Test
+    fun `a malformed 64-bit box size before the mdat never overflows the position`() {
+        val f = Mp4Fixtures.FTYP + byteArrayOf(0, 0, 0, 1) + "free".toByteArray() + byteArrayOf(0x7F, -1, -1, -1, -1, -1, -1, -1) +
+            Mp4Fixtures.MDAT_HEADER + payload
+        val r = walk(f)
+        assertTrue("$r", r is Mp4BoxWalk.Result.CutOff || r == Mp4BoxWalk.Result.NoPayload || r == Mp4BoxWalk.Result.BadContainer)
+        val neg = Mp4Fixtures.FTYP + byteArrayOf(0, 0, 0, 1) + "skip".toByteArray() + byteArrayOf(-1, -1, -1, -1, -1, -1, -1, -16) +
+            Mp4Fixtures.MDAT_HEADER + payload
+        val r2 = walk(neg)
+        assertTrue("$r2", r2 is Mp4BoxWalk.Result.CutOff && (r2 as Mp4BoxWalk.Result.CutOff).byScan)
     }
 }

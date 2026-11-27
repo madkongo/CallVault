@@ -63,6 +63,29 @@ class OggRepairTest {
         assertFalse(OggRepair.verify(raw))
     }
 
+    @Test
+    fun `E1-5 - a corrupt first audio page followed by more pages is never no-audio`() {
+        val headersEnd = headerBytes(killed)
+        val broken = killed.copyOf().also { it[headersEnd + 40] = (it[headersEnd + 40] + 1).toByte() } // the first audio page's CRC fails
+        val p = plan(broken)
+        assertTrue("$p", p != OggRepair.Plan.NoAudio)
+        assertEquals(OggRepair.Plan.Damaged, p)
+    }
+
+    @Test
+    fun `E1-5 - a corrupt middle page is never a lossless keep`() {
+        val whole = plan(killed) as OggRepair.Plan.Keep
+        // Corrupt the second audio page: two pages follow the last good one, so the prefix would drop audio.
+        var pos = headerBytes(killed)
+        val segs = killed[pos + 26].toInt() and 0xFF
+        var body = 0
+        for (k in 0 until segs) body += killed[pos + 27 + k].toInt() and 0xFF
+        pos += 27 + segs + body
+        val broken = killed.copyOf().also { it[pos + 40] = (it[pos + 40] + 1).toByte() }
+        assertEquals(OggRepair.Plan.Damaged, plan(broken))
+        assertTrue(whole.audioPages == 3)
+    }
+
     /** The end of the page on which OpusTags completes (the second page for ffmpeg). */
     private fun headerBytes(b: ByteArray): Int {
         var pos = 0
