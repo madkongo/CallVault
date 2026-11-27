@@ -178,8 +178,8 @@ object RecordingsRepository {
 
     suspend fun listRecordings(context: Context): List<RecordingItem> = withContext(Dispatchers.IO) {
         runCatching {
-            // One-time seed for pre-catalog recordings; no-op once any row exists.
-            RecordingCatalog.importIfEmpty(context) { scanFolders(context) }
+            // The seed decision only (G16 §3.3): the walk itself runs in CatalogSeedWorker, never on this path.
+            CatalogSeed.onListLoad(context)
             // Sidecar rows that Drive sync created in earlier versions (BabApps item 6).
             RecordingCatalog.removeStaleSidecarRows(context)
 
@@ -345,62 +345,6 @@ object RecordingsRepository {
     }
 
     /**
-     * Enumerates the configured SAF folders into catalog rows for the one-time [RecordingCatalog]
-     * seed. The device folder is CallVault's source of truth for LOCAL and BOTH (it always keeps the
-     * local copy), so in BOTH mode a Drive copy only ANNOTATES a name that also exists locally; a
-     * Drive-ONLY name in BOTH mode is a deleted/orphaned file (e.g. a stale Google Drive listing-cache
-     * "phantom") and is intentionally NOT seeded. In DRIVE mode the local copy is removed after sync,
-     * so Drive is the source of truth and is enumerated directly. No Drive document is ever opened.
-     */
-    private fun scanFolders(context: Context): List<RecordingEntry> {
-        val prefs = AppPreferences(context)
-        val target = prefs.getStorageTarget()
-        val deviceFolder = prefs.getRecordingFolderUri()
-        val driveFolder = prefs.getDriveFolderUri()
-        val byName = LinkedHashMap<String, RecordingEntry>()
-
-        // The device folder is walked for EVERY storage target now; what is taken from it is what
-        // depends on the target. See [seedsFromDevice].
-        if (deviceFolder != null) {
-            for (item in enumerateFolder(context, deviceFolder)) {
-                if (!seedsFromDevice(target, item.displayName)) continue
-                byName.putIfAbsent(
-                    item.displayName,
-                    RecordingEntry(
-                        displayName = item.displayName,
-                        localUri = item.uri.toString(),
-                        localSizeBytes = item.sizeBytes.takeIf { it > 0L },
-                        lastModified = item.lastModified
-                    )
-                )
-            }
-        }
-        if (target == StorageTarget.DRIVE && driveFolder != null) {
-            for (item in enumerateFolder(context, driveFolder)) {
-                byName.putIfAbsent(
-                    item.displayName,
-                    RecordingEntry(
-                        displayName = item.displayName,
-                        driveUri = item.uri.toString(),
-                        driveSizeBytes = item.sizeBytes.takeIf { it > 0L },
-                        lastModified = item.lastModified
-                    )
-                )
-            }
-        }
-        if (target == StorageTarget.BOTH && driveFolder != null) {
-            for (item in enumerateFolder(context, driveFolder)) {
-                val existing = byName[item.displayName] ?: continue
-                byName[item.displayName] = existing.copy(
-                    driveUri = item.uri.toString(),
-                    driveSizeBytes = item.sizeBytes.takeIf { it > 0L }
-                )
-            }
-        }
-        return byName.values.toList()
-    }
-
-    /**
      * Whether a file found in the DEVICE folder belongs in a catalog re-seed.
      *
      * For LOCAL and BOTH the device folder is the source of truth and everything in it counts. For
@@ -415,6 +359,75 @@ object RecordingsRepository {
      */
     internal fun seedsFromDevice(target: StorageTarget, displayName: String): Boolean =
         target != StorageTarget.DRIVE || ImportedRecording.isImported(displayName)
+
+    /** Tests only: the length probe (ms). Null (the real [AudioDecoder.durationMs]) in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var durationProbe: ((Context, Uri) -> Long)? = null
+
+    /** Tests only: the elapsed-time clock of the probe budget. Null (SystemClock.elapsedRealtime) in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var probeClock: (() -> Long)? = null
+
+    /**
+     * What the seed walks ([CatalogSeedWorker], G16 §3.3), per [target] (the rules of the old one-time scan, unchanged): the device
+     * folder for every target, taking only imports from it in Drive-only mode ([seedsFromDevice]); in Drive-only mode the Drive folder
+     * as the source of truth; in Both mode the Drive folder only ANNOTATES names found on the device (a Drive-only name there is a
+     * stale-listing phantom). A folder [list] cannot read (null) is an unknown part, and so is the Drive part when [driveAllowed] is false
+     * (no validated network). No Drive document is ever opened.
+     */
+    internal fun seedPlan(
+        target: StorageTarget,
+        deviceFolder: Uri?,
+        driveFolder: Uri?,
+        driveAllowed: Boolean,
+        list: (Uri) -> List<RecordingItem>?,
+    ): SeedPlan {
+        val byName = LinkedHashMap<String, RecordingEntry>()
+        val unknown = ArrayList<String>()
+        if (deviceFolder != null) {
+            val items = list(deviceFolder)
+            if (items == null) unknown += PART_DEVICE
+            for (item in items.orEmpty()) {
+                if (!seedsFromDevice(target, item.displayName)) continue
+                byName.putIfAbsent(
+                    item.displayName,
+                    RecordingEntry(item.displayName, localUri = item.uri.toString(), localSizeBytes = item.sizeBytes.takeIf { it > 0L }, lastModified = item.lastModified),
+                )
+            }
+        }
+        if (target != StorageTarget.LOCAL && driveFolder != null) {
+            val items = if (driveAllowed) list(driveFolder) else null
+            if (items == null) unknown += PART_DRIVE
+            for (item in items.orEmpty()) {
+                val size = item.sizeBytes.takeIf { it > 0L }
+                if (target == StorageTarget.DRIVE) {
+                    byName.putIfAbsent(
+                        item.displayName,
+                        RecordingEntry(item.displayName, driveUri = item.uri.toString(), driveSizeBytes = size, lastModified = item.lastModified),
+                    )
+                } else {
+                    val existing = byName[item.displayName] ?: continue
+                    byName[item.displayName] = existing.copy(driveUri = item.uri.toString(), driveSizeBytes = size)
+                }
+            }
+        }
+        return SeedPlan(byName.values.toList(), unknown)
+    }
+
+    /** [seedPlan] for the current settings: one query per folder; the Drive part only on a validated network. */
+    internal fun seedPlan(context: Context): SeedPlan {
+        val prefs = AppPreferences(context)
+        return seedPlan(
+            target = prefs.getStorageTarget(),
+            deviceFolder = prefs.getRecordingFolderUri(),
+            driveFolder = prefs.getDriveFolderUri(),
+            driveAllowed = runCatching { com.baba.callvault.system.storage.DocumentProbe.networkValidated(context) }.getOrDefault(false),
+            list = { enumerateFolderOrNull(context, it) },
+        )
+    }
+
+    private const val PART_DEVICE = "device"
+    private const val PART_DRIVE = "drive"
 
     /**
      * Deletes the recording represented by [item] everywhere the app surfaces it: the [item]'s own

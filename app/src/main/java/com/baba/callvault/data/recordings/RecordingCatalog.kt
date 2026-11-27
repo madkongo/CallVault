@@ -33,8 +33,8 @@ import kotlinx.coroutines.withContext
  *                     Drive copy onto the same row by name (clearing the local copy for DRIVE-only mode).
  *  3. [removeName] / [removeCopyByUri] — when the user deletes a recording (all copies, or one copy).
  *
- * For pre-existing recordings made before the catalog existed, [importIfEmpty] seeds the table once from
- * a folder scan. All operations are best-effort and never throw; on a DB failure they log and move on.
+ * For recordings the catalog does not know yet (before it existed, after a reinstall or a recreate), [CatalogSeedWorker] seeds
+ * it from the folders in batches ([seedBatch]), off the list path (G16 §3.3). All operations are best-effort and never throw; on a DB failure they log and move on.
  */
 object RecordingCatalog {
 
@@ -406,22 +406,36 @@ object RecordingCatalog {
     }
 
     /**
-     * One-time seed: if the catalog is empty, populate it from [scan] (a folder enumeration). Used so
-     * recordings made before the catalog existed still appear. No-op once any row exists.
+     * One batch of the catalog seed ([CatalogSeedWorker], G16 §3.3): inserts [rows] with insert-ignore, so a name already catalogued
+     * (a call recorded after a recreate, a row from an earlier batch of a resumed seed) is kept as it is; annotates the Drive copy of a
+     * row that has none; then adopts the batch's user data from the sidecars ([reconcile]: stars, tags, merge manifests, N2-004), which
+     * acts only on names this database knows nothing about. Returns how many rows were inserted. Throws on a database failure (the
+     * worker's run then ends and is retried); a reconcile failure is logged and the next pass of the backfill carries it on.
      */
-    suspend fun importIfEmpty(context: Context, scan: suspend () -> List<RecordingEntry>) {
-        runCatching {
-            val dao = dao(context)
-            if (dao.count() > 0) return
-            val seeded = scan()
-            if (seeded.isNotEmpty()) {
-                dao.upsertAll(seeded)
-                AppLogger.i(TAG, "Seeded recordings catalog with ${seeded.size} pre-existing file(s).")
-                // A reinstall, a data clear or a new phone: the star, tags and merge manifest of each call are in the user block
-                // beside it (N2-004, BabApps #431). Adopted when this database knows nothing of the name.
-                runCatchingSuspend { UserDataReconciler.reconcile(context, seeded.map { it.displayName }) }
-                    .onFailure { AppLogger.w(TAG, "Could not read the user data beside the seeded calls: ${it.javaClass.simpleName}") }
+    internal suspend fun seedBatch(
+        context: Context,
+        rows: List<RecordingEntry>,
+        reconcile: (suspend (List<String>) -> Unit)? = null,
+    ): Int {
+        if (rows.isEmpty()) return 0
+        val db = RecordingDatabase.get(context)
+        val inserted = db.withTransaction {
+            val dao = db.recordingDao()
+            val ids = dao.insertSeed(rows)
+            for (r in rows) {
+                val drive = r.driveUri ?: continue
+                dao.annotateDriveIfAbsent(r.displayName, drive, r.driveSizeBytes)
             }
-        }.onFailure { AppLogger.w(TAG, "importIfEmpty failed: ${it.message}") }
+            ids.count { it != -1L }
+        }
+        val names = rows.map { it.displayName }
+        try {
+            if (reconcile != null) reconcile(names) else UserDataReconciler.reconcile(context, names)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            AppLogger.w(TAG, "Could not read the user data beside the seeded calls: ${e.javaClass.simpleName}")
+        }
+        return inserted
     }
 }

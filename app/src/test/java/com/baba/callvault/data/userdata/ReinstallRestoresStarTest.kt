@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
 /**
  * N2-004 (BabApps #431): a reinstall, a data clear or a new phone left an empty database and a folder of calls. Every star and
  * tag was gone, and the next clean-up could delete the calls. The first seeding now reads the user block beside each call
- * and restores them, and rebuilds a merge output's manifest. Through the real seeding entry point ([RecordingCatalog.importIfEmpty]).
+ * and restores them, and rebuilds a merge output's manifest. Through the real seeding step ([RecordingCatalog.seedBatch], one batch of CatalogSeedWorker's seed, G16-B).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -95,9 +95,10 @@ class ReinstallRestoresStarTest {
     }
 
     private fun seed() = runBlocking {
-        RecordingCatalog.importIfEmpty(context) {
-            listOf(entry(starred), entry(tagged), entry(replaced, FileFingerprint(100L, 5L, "newhash")), entry(merged), entry(plain))
-        }
+        RecordingCatalog.seedBatch(
+            context,
+            listOf(entry(starred), entry(tagged), entry(replaced, FileFingerprint(100L, 5L, "newhash")), entry(merged), entry(plain)),
+        )
     }
 
     @Test
@@ -141,12 +142,19 @@ class ReinstallRestoresStarTest {
         assertTrue(tdb.favouriteDao().isFavourite(merged))
     }
 
+    /**
+     * Changed by G16-B (BabApps #446, design §3.3 T9, r3 N7): rows written before the first list load (a call recorded after a reinstall
+     * or a recreate) no longer stop the seed, which used to run only on an empty catalog and so left every other star behind. The seed's
+     * insert-ignore keeps the row that was there as it is, and the rest get their user data back.
+     */
     @Test
-    fun `a catalog that already has rows is left alone`() = runBlocking {
+    fun `a row recorded before the seed is kept as it is, and the seed still restores the others`() = runBlocking {
         RecordingCatalog.recordLocal(context, plain, Uri.parse("$device/document/$plain"), 1L, 1L)
+        val before = RecordingDatabase.get(context).recordingDao().findByName(plain)
 
         seed()
 
-        assertFalse("seeding runs once, on an empty catalog", tdb.favouriteDao().isFavourite(starred))
+        assertEquals("insert-ignore: the recorded row is untouched", before, RecordingDatabase.get(context).recordingDao().findByName(plain))
+        assertTrue(tdb.favouriteDao().isFavourite(starred))
     }
 }
