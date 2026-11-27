@@ -322,6 +322,11 @@ class VoipCallDetector(private val context: Context) {
      * Ignored unless a call is actually up: the prompt is dismissable and the action could arrive
      * late, and starting a capture with no call would produce a file of silence.
      */
+    fun onRecordTap() {
+        sync()
+        startNow()
+    }
+
     fun startNow() {
         val decision = VoipManualStartPolicy.decide(
             callActive, isRecording, normalModeCall, carrierCallUp = !VoipTelephonyGate.mayStartNow(context),
@@ -967,6 +972,9 @@ class VoipCallDetector(private val context: Context) {
 
     /** Stops watching and ends any in-flight recording. Idempotent. */
     fun stop() {
+        if (heldTap) {
+            CallEndLog.record(context, "record tap: detection stopped while the tap was held; not started, the prompt stays")
+        }
         heldTap = false
         handler.removeCallbacks(heldTapDeadline)
         handler.removeCallbacks(debouncedEndRunnable)
