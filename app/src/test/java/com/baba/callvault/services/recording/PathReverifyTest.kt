@@ -29,7 +29,7 @@ class PathReverifyTest {
     fun `a live host is used, no extra bring-up`() {
         val h = host(true)
         var ups = 0
-        assertSame(h, PathReverify.hostForStart(true, { h }) { ups++; true })
+        assertSame(h, PathReverify.hostForStart(true, null, { h }) { ups++; true })
         assertEquals(0, ups)
     }
 
@@ -39,25 +39,36 @@ class PathReverifyTest {
         val fresh = host(true)
         var current = dead
         var ups = 0
-        assertSame(fresh, PathReverify.hostForStart(true, { current }) { ups++; current = fresh; true })
+        assertSame(fresh, PathReverify.hostForStart(true, null, { current }) { ups++; current = fresh; true })
         assertEquals(1, ups)
     }
 
     @Test
     fun `no host after the bring-up said up also gets one more bring-up`() {
         var ups = 0
-        assertNull(PathReverify.hostForStart(true, { null }) { ups++; false })
+        assertNull(PathReverify.hostForStart(true, null, { null }) { ups++; false })
         assertEquals(1, ups)
     }
 
     @Test
     fun `an unreadable liveness keeps today's start`() {
         val h = host(null)
-        assertSame(h, PathReverify.hostForStart(true, { h }) { error("no bring-up") })
+        assertSame(h, PathReverify.hostForStart(true, null, { h }) { error("no bring-up") })
     }
 
     @Test
     fun `a failed bring-up starts nothing`() {
-        assertNull(PathReverify.hostForStart(false, { host(true) }) { error("not asked") })
+        assertNull(PathReverify.hostForStart(false, null, { host(true) }) { error("not asked") })
+    }
+
+    @Test
+    fun `a live host that is not the one the bring-up verified gets one more bring-up (2_4 identity)`() {
+        val verified = host(true)
+        val replaced = host(true)
+        var current = replaced
+        var ups = 0
+        val got = PathReverify.hostForStart(true, verified.asBinder(), { current }) { ups++; current = verified; true }
+        assertSame(verified, got)
+        assertEquals(1, ups)
     }
 }

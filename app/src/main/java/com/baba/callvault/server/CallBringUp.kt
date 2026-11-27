@@ -33,12 +33,18 @@ object CallBringUp {
     /** Row 3 holds. */
     fun mayGoFast(f: Facts): Boolean = f.standalone && f.held != null && f.alive && f.cleared && !f.runInFlight
 
-    /** Whether this thread's last [ensure] went FAST, so the path schedules [com.baba.callvault.services.recording.PostStartWork] after its start. */
+    /**
+     * One call bring-up's verdict: the [outcome], the [host] binder it verified (for the path's re-verify right before its start,
+     * §2.4), and whether a dead held binder was dropped first.
+     */
+    data class Result(val outcome: Outcome, val host: IBinder?, val droppedDead: Boolean)
+
+    /** Whether this thread's last [ensure] went FAST, so the post-start work is due after its start (§2.9). */
     private val lastFast = ThreadLocal<Boolean>()
 
-    fun ensure(context: Context, stop: () -> Boolean = BringUpDeadline.current()): Outcome {
+    fun ensure(context: Context, stop: () -> Boolean = BringUpDeadline.current()): Result {
         lastFast.set(false)
-        if (stop()) return Outcome.CANCELLED
+        if (stop()) return Result(Outcome.CANCELLED, null, droppedDead = false)
         val held = RecorderConnection.service?.asBinder()
         val alive = held != null && runCatching { held.isBinderAlive }.getOrDefault(false)
         val facts = Facts(
@@ -50,21 +56,18 @@ object CallBringUp {
         )
         if (mayGoFast(facts)) {
             lastFast.set(true)
-            return Outcome.FAST
+            return Result(Outcome.FAST, held, droppedDead = false)
         }
         // Row 2: a present but dead binder is dropped, so the launcher's "a binder is held" cannot call it live.
-        if (held != null && !alive && runCatching { !held.isBinderAlive }.getOrDefault(false)) {
-            RecorderConnection.forceClear("call bring-up: the held recorder binder is dead")
-        }
-        return if (RecorderBackend.ensureRunning(context)) Outcome.BROUGHT_UP else Outcome.NOT_UP
+        val dropped = held != null && !alive && runCatching { !held.isBinderAlive }.getOrDefault(false)
+        if (dropped) RecorderConnection.forceClear("call bring-up: the held recorder binder is dead")
+        val up = RecorderBackend.ensureRunning(context)
+        return Result(if (up) Outcome.BROUGHT_UP else Outcome.NOT_UP, RecorderConnection.service?.asBinder(), dropped)
     }
 
     /** True when the recorder is up (FAST or brought up). */
     fun isUp(o: Outcome): Boolean = o == Outcome.FAST || o == Outcome.BROUGHT_UP
 
-    /** After a path's successful start: the deferred USB refresh and WD release of a FAST bring-up (§2.9). */
-    fun afterStart(context: Context) {
-        if (lastFast.get() == true) com.baba.callvault.services.recording.PostStartWork.schedule(context)
-        lastFast.set(false)
-    }
+    /** Reads and clears this thread's FAST mark: true when the deferred USB refresh and WD release are due after the start (§2.9). */
+    fun consumeFast(): Boolean = (lastFast.get() == true).also { lastFast.set(false) }
 }

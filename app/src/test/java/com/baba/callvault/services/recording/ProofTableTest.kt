@@ -52,7 +52,7 @@ class ProofTableTest {
         var current = host(false)
         val fresh = host(true)
         var ups = 0
-        assertSame(fresh, PathReverify.hostForStart(true, { current }) { ups++; current = fresh; true })
+        assertSame(fresh, PathReverify.hostForStart(true, null, { current }) { ups++; current = fresh; true })
         assertEquals(1, ups)
     }
 
@@ -60,15 +60,15 @@ class ProofTableTest {
     fun `row 5 - the host dies before the daemon path starts - one bring-up, then start (sooner than DeadObject then fallback)`() {
         var current: IRecorderService? = null
         val fresh = host(true)
-        assertSame(fresh, PathReverify.hostForStart(true, { current }) { current = fresh; true })
+        assertSame(fresh, PathReverify.hostForStart(true, null, { current }) { current = fresh; true })
     }
 
     @Test
     fun `row 6 - any failure of the first bring-up - the next path's bring-up always runs (NH1, no futile skip)`() {
         // PathReverify never remembers an earlier failure: each path asks again.
         var ups = 0
-        assertNull(PathReverify.hostForStart(true, { null }) { ups++; false })
-        assertNull(PathReverify.hostForStart(true, { null }) { ups++; false })
+        assertNull(PathReverify.hostForStart(true, null, { null }) { ups++; false })
+        assertNull(PathReverify.hostForStart(true, null, { null }) { ups++; false })
         assertEquals(2, ups)
     }
 

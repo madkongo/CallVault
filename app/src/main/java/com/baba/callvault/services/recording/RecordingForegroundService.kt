@@ -1000,7 +1000,23 @@ class RecordingForegroundService : Service() {
             val startedWallMs = captureStartedWallMs
             callEvidence.set(CallEvidence(serial = serial, uptimeAtStartMs = android.os.SystemClock.elapsedRealtime()))
             serviceScope.launch(Dispatchers.IO) { gatherCallEvidence(serial, startedWallMs) }
-            currentState = RecordingServiceState.Active(activeSession, false, metadata)
+            val becameActive = synchronized(startLock) {
+                serials.isCurrent(budget.serial).also { current ->
+                    if (current) currentState = RecordingServiceState.Active(activeSession, false, metadata)
+                }
+            }
+            if (!becameActive) {
+                // General L2: a newer start was accepted just before this one became Active. Its own capture goes; nothing shared.
+                CallEndLog.record(applicationContext, "call start #${budget.serial}: a newer start was accepted just before this one became active; discarding it (R3-M1)")
+                activeSession.cancel(this)
+                activeSession.abandonClaim()
+                return
+            }
+            // W3-G06 §2.9: a FAST bring-up's deferred work, on this service's scope, tied to this call's budget (Kotlin M1, M2).
+            if (activeSession.consumePostStartWorkDue() && PostStartWork.claim(applicationContext)) {
+                serviceScope.launch(Dispatchers.IO) { PostStartWork.run(applicationContext, budget::ended) }
+                    .invokeOnCompletion { PostStartWork.release() }
+            }
             AppLogger.i(TAG, "Recording pipeline started successfully")
             FreeSpaceMonitor.checkAsync(applicationContext, logLine = true)
             CallEndLog.record(

@@ -844,8 +844,8 @@ class AudioRecordingEngine {
         // heavy ADB lock and a join of a run in flight end within one slice of a STOP.
         com.baba.callvault.server.BringUpDeadline.withStop(isCancelled) {
             startPipelineUnderStop(context, metadata, isCancelled, route, startedAt, carrierWait)
-                // W3-G06 §2.9: a FAST bring-up skipped the USB refresh and the WD release; they run now, after the start.
-                .also { com.baba.callvault.server.CallBringUp.afterStart(context) }
+                // W3-G06 §2.9: a FAST bring-up skipped the USB refresh and the WD release; the service runs them after the start.
+                .also { postStartWorkDue = com.baba.callvault.server.CallBringUp.consumeFast() }
         }
 
     private fun startPipelineUnderStop(
@@ -1078,7 +1078,8 @@ class AudioRecordingEngine {
         bitRate: Int,
         isCancelled: () -> Boolean
     ): Boolean {
-        val connected = com.baba.callvault.server.CallBringUp.isUp(com.baba.callvault.server.CallBringUp.ensure(context))
+        val verdict = bringUpForCall(context, "app-call mix")
+        val connected = com.baba.callvault.server.CallBringUp.isUp(verdict.outcome)
         if (isCancelled()) {
             AppLogger.w(TAG, "Call ended before the daemon was ready; aborting app-call capture start")
             runCatching { outputPfd?.close() }
@@ -1087,7 +1088,7 @@ class AudioRecordingEngine {
             throw CancellationException("Recording aborted before start (call ended during daemon cold-start)")
         }
         // W3-G06 §2.4: verified right before the start; one more bring-up at once when the host is gone.
-        val service = PathReverify.hostForStart(connected, { RecorderConnection.service }) {
+        val service = PathReverify.hostForStart(connected, verdict.host, { RecorderConnection.service }) {
             RecorderBackend.ensureRunning(context).also { CallEndLog.record(context, "call bring-up: app-call mix re-verify failed; one more bring-up: up=$it") }
         }
         if (service == null) {
@@ -1130,6 +1131,28 @@ class AudioRecordingEngine {
         return true
     }
 
+    /** W3-G06 §2.9: this start's bring-up went FAST, so the service runs [PostStartWork] after it. Read once by the service. */
+    @Volatile var postStartWorkDue: Boolean = false
+        private set
+
+    /** Reads and clears [postStartWorkDue]. */
+    fun consumePostStartWorkDue(): Boolean = postStartWorkDue.also { postStartWorkDue = false }
+
+    /**
+     * W3-G06 §2.3 (general M4): one call-path bring-up and its always-on line, so every call says which row it took and how long it
+     * waited: `call bring-up: <path> <FAST|BROUGHT_UP|NOT_UP|CANCELLED> in <ms> ms`, plus a dropped dead binder.
+     */
+    private fun bringUpForCall(context: Context, which: String): com.baba.callvault.server.CallBringUp.Result {
+        val t0 = android.os.SystemClock.elapsedRealtime()
+        val r = com.baba.callvault.server.CallBringUp.ensure(context)
+        CallEndLog.record(
+            context,
+            "call bring-up: $which ${r.outcome} in ${android.os.SystemClock.elapsedRealtime() - t0} ms" +
+                if (r.droppedDead) "; the held recorder binder was dead and was dropped first" else "",
+        )
+        return r
+    }
+
     /** Why the carrier wait ended with nothing recorded, for the failure's technical line (Q25). */
     private var lastWaitEnd: String? = null
 
@@ -1166,14 +1189,14 @@ class AudioRecordingEngine {
             daemonMode = true
             isAppCallMix = true
             currentCodecEnum = codecEnum
-            noteLateStart(context, waitedMs)
+            noteLateStart(context, waitedMs, "on the app-call mix")
             return WifiCallRoute.Route.APP_CALL_MIX
         }
         if (route == WifiCallRoute.Route.APP_CALL_MIX) CallEndLog.record(context, "late carrier capture on a Wi-Fi call: may be silent")
         if (startDaemonPipeline(context, audioSourceEnum, codecEnum, bitRate, recordStereo, isCancelled)) {
             daemonMode = true
             currentCodecEnum = codecEnum
-            noteLateStart(context, waitedMs)
+            noteLateStart(context, waitedMs, "on the daemon path; resilient recording not re-tried")
             return WifiCallRoute.Route.CALL_SOURCE
         }
         lastWaitEnd = "the recorder came up after ${waitedMs / 1000} s but the late start was refused"
@@ -1185,9 +1208,9 @@ class AudioRecordingEngine {
     @Volatile var lateStartMs: Long = 0L
         private set
 
-    private fun noteLateStart(context: Context, waitedMs: Long) {
+    private fun noteLateStart(context: Context, waitedMs: Long, how: String) {
         lateStartMs = waitedMs
-        CallEndLog.record(context, "call start: the recorder came up ${waitedMs / 1000} s into the call; recording from now (late start)")
+        CallEndLog.record(context, "call start: the recorder came up ${waitedMs / 1000} s into the call; recording from now (late start $how)")
     }
 
     /**
@@ -1225,7 +1248,8 @@ class AudioRecordingEngine {
         isCancelled: () -> Boolean
     ): Boolean {
         AppLogger.i(TAG, "Ensuring recorder daemon is running")
-        val connected = com.baba.callvault.server.CallBringUp.isUp(com.baba.callvault.server.CallBringUp.ensure(context))
+        val verdict = bringUpForCall(context, "daemon")
+        val connected = com.baba.callvault.server.CallBringUp.isUp(verdict.outcome)
         abortIfDaemonSpared(context, connected)
         // ensureServerRunning can block for tens of seconds cold-starting the daemon; the call may have
         // ENDED in the meantime. Abort BEFORE startRecording so we never start capture after the call
@@ -1244,7 +1268,7 @@ class AudioRecordingEngine {
         }
         // W3-G06 §2.4 (NH1): the host is verified right before the start. A host that died (or was replaced) since the bring-up gets
         // one more bring-up at once, then the start runs on the new host. Today the start threw DeadObject and went to the fallback.
-        val service = PathReverify.hostForStart(connected, { RecorderConnection.service }) {
+        val service = PathReverify.hostForStart(connected, verdict.host, { RecorderConnection.service }) {
             RecorderBackend.ensureRunning(context).also { CallEndLog.record(context, "call bring-up: daemon path re-verify failed; one more bring-up: up=$it") }
         }
         if (service == null) {
@@ -1323,7 +1347,8 @@ class AudioRecordingEngine {
     ): Boolean {
         AppLogger.i(TAG, "Ensuring recorder daemon is running (handoff)")
         val t0 = System.currentTimeMillis()
-        val connected = com.baba.callvault.server.CallBringUp.isUp(com.baba.callvault.server.CallBringUp.ensure(context))
+        val verdict = bringUpForCall(context, "handoff")
+        val connected = com.baba.callvault.server.CallBringUp.isUp(verdict.outcome)
         AppLogger.i(TAG, "Handoff: ensureServerRunning=$connected in ${System.currentTimeMillis() - t0}ms")
         abortIfDaemonSpared(context, connected)
         // Same cold-start abort as the daemon path: if the call ended while the daemon was coming up,
@@ -1336,7 +1361,7 @@ class AudioRecordingEngine {
             throw CancellationException("Recording aborted before start (call ended during daemon cold-start)")
         }
         // W3-G06 §2.4: verified right before the start; one more bring-up at once when the host is gone.
-        val service = PathReverify.hostForStart(connected, { RecorderConnection.service }) {
+        val service = PathReverify.hostForStart(connected, verdict.host, { RecorderConnection.service }) {
             RecorderBackend.ensureRunning(context).also { CallEndLog.record(context, "call bring-up: handoff re-verify failed; one more bring-up: up=$it") }
         }
         if (service == null) {

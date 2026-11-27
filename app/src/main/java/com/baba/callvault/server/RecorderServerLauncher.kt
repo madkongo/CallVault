@@ -359,9 +359,16 @@ object RecorderServerLauncher {
         return ok
     }
 
-    /** W3-G06 §2.9: the launcher's skipped work after a FAST call start, under the caller's lock and lease. */
-    fun applyWdPolicyAfterStart(context: Context) =
-        applyWdPolicy(context, refreshUsbDefault = !AppPauseWatch.preferRecorderCapture(context))
+    /**
+     * W3-G06 §2.9: the launcher's skipped work after a FAST call start, under the caller's lock and lease. The WD release runs only
+     * while [stillLive] (the call has not ended, Kotlin M2). Returns whether the release ran.
+     */
+    fun applyWdPolicyAfterStart(context: Context, stillLive: () -> Boolean): Boolean {
+        if (!AppPauseWatch.preferRecorderCapture(context)) refreshUsbDefaultBounded(context)
+        if (!stillLive()) return false
+        AdbShell.releaseWirelessDebugging(context, "the post-start work")
+        return true
+    }
 
     /**
      * Now that the daemon's binder is connected, turn Wireless debugging OFF — the daemon is commanded

@@ -14,17 +14,16 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.integrations.adb.AdbShell
-import com.baba.callvault.services.recording.PostStartWork
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.runs
 import io.mockk.unmockkAll
-import io.mockk.verify
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -50,38 +49,52 @@ class CallBringUpFastPathTest {
         AppPreferences(app).setPrivilegedMode(PrivilegedMode.STANDALONE)
         mockkObject(RecorderBackend)
         every { RecorderBackend.ensureRunning(any(), any(), any()) } answers { ensures++; true }
-        mockkObject(RecorderServerLauncher)
-        every { RecorderServerLauncher.applyWdPolicyAfterStart(any()) } just runs
-        PostStartWork.runInline = true
     }
 
     @After
     fun tearDown() {
-        PostStartWork.runInline = false
         RecorderConnection.forceClear("test teardown")
         StaleClearMemo.clear()
         unmockkAll()
     }
 
     @Test
-    fun `row 3 - a live host a finished clear ran on, no run in flight - FAST, no bring-up, post-start work after the start`() {
+    fun `row 3 - a live host a finished clear ran on, no run in flight - FAST, no bring-up, post-start work due after the start`() {
         val b = binder(true)
         RecorderConnection.onBinderReceived(recorder(b))
         StaleClearMemo.noteCleared(b)
-        assertEquals(CallBringUp.Outcome.FAST, CallBringUp.ensure(app) { false })
+        val r = CallBringUp.ensure(app) { false }
+        assertEquals(CallBringUp.Outcome.FAST, r.outcome)
+        assertSame("the verified host travels to the path's re-verify", b, r.host)
         assertEquals(0, ensures)
-        CallBringUp.afterStart(app)
-        verify(exactly = 1) { RecorderServerLauncher.applyWdPolicyAfterStart(any()) }
+        assertTrue(CallBringUp.consumeFast())
+        assertFalse("read once", CallBringUp.consumeFast())
+    }
+
+    @Test
+    fun `L3 - a run that starts right after a FAST verdict reuses the live host and launches nothing`() {
+        val b = binder(true)
+        RecorderConnection.onBinderReceived(recorder(b))
+        StaleClearMemo.noteCleared(b)
+        assertEquals(CallBringUp.Outcome.FAST, CallBringUp.ensure(app) { false }.outcome)
+        mockkObject(AdbShell)
+        every { AdbShell.releaseWirelessDebugging(any(), any()) } just runs
+        val launch = LaunchContext("a run after the check")
+        val m = RecorderServerLauncher::class.java.getDeclaredMethod(
+            "ensureServerRunningLocked", android.content.Context::class.java, LaunchContext::class.java, Long::class.javaPrimitiveType,
+        ).apply { isAccessible = true }
+        assertTrue(m.invoke(RecorderServerLauncher, app, launch, 1_000L) as Boolean)
+        assertFalse("the held host is reused, never replaced", launch.launchedThisRun)
+        assertTrue(RecorderConnection.isConnected)
     }
 
     @Test
     fun `row 2 - a hand-over binder no clear ran on takes today's path (H6 e)`() {
         RecorderConnection.onBinderReceived(recorder(binder(true)))
         StaleClearMemo.noteCleared(binder(true)) // another binder
-        assertEquals(CallBringUp.Outcome.BROUGHT_UP, CallBringUp.ensure(app) { false })
+        assertEquals(CallBringUp.Outcome.BROUGHT_UP, CallBringUp.ensure(app) { false }.outcome)
         assertEquals(1, ensures)
-        CallBringUp.afterStart(app)
-        verify(exactly = 0) { RecorderServerLauncher.applyWdPolicyAfterStart(any()) }
+        assertFalse("no post-start work after a real bring-up", CallBringUp.consumeFast())
     }
 
     @Test
@@ -89,7 +102,9 @@ class CallBringUpFastPathTest {
         val b = binder(false)
         RecorderConnection.onBinderReceived(recorder(b))
         StaleClearMemo.noteCleared(b)
-        assertEquals(CallBringUp.Outcome.BROUGHT_UP, CallBringUp.ensure(app) { false })
+        val r = CallBringUp.ensure(app) { false }
+        assertEquals(CallBringUp.Outcome.BROUGHT_UP, r.outcome)
+        assertTrue(r.droppedDead)
         assertFalse(RecorderConnection.isConnected)
         assertEquals(1, ensures)
     }
@@ -100,12 +115,12 @@ class CallBringUpFastPathTest {
         val b = binder(true)
         RecorderConnection.onBinderReceived(recorder(b))
         StaleClearMemo.noteCleared(b)
-        assertEquals(CallBringUp.Outcome.BROUGHT_UP, CallBringUp.ensure(app) { false })
+        assertEquals(CallBringUp.Outcome.BROUGHT_UP, CallBringUp.ensure(app) { false }.outcome)
     }
 
     @Test
     fun `row 1 - a stopped call does nothing`() {
-        assertEquals(CallBringUp.Outcome.CANCELLED, CallBringUp.ensure(app) { true })
+        assertEquals(CallBringUp.Outcome.CANCELLED, CallBringUp.ensure(app) { true }.outcome)
         assertEquals(0, ensures)
     }
 
@@ -118,14 +133,5 @@ class CallBringUpFastPathTest {
         assertFalse(CallBringUp.mayGoFast(f.copy(alive = false)))
         assertFalse(CallBringUp.mayGoFast(f.copy(held = null)))
         assertFalse(CallBringUp.mayGoFast(f.copy(standalone = false)))
-    }
-
-    @Test
-    fun `post-start work is coalesced - a second request while one runs folds into it`() {
-        PostStartWork.runInline = true
-        var nested = 0
-        every { RecorderServerLauncher.applyWdPolicyAfterStart(any()) } answers { if (nested++ == 0) PostStartWork.schedule(app) }
-        PostStartWork.schedule(app)
-        verify(exactly = 1) { RecorderServerLauncher.applyWdPolicyAfterStart(any()) }
     }
 }
