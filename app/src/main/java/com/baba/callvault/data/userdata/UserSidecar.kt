@@ -172,7 +172,7 @@ class UserSidecar(
 
     /** Not caught: a failed read of the mark is UNKNOWN, so the write fails (tried later) instead of writing over a marked file. */
     private suspend fun supersededNames(session: Session): Set<String> =
-        session.superseded ?: RecordingDatabase.get(context).repairDao().supersededNames().toSet().also { session.superseded = it }
+        session.superseded ?: com.baba.callvault.data.recordings.SupersededOriginals.names(context).also { session.superseded = it }
 
     private fun filesOf(folder: Uri, session: Session): Session.Folder? = session.folders.getOrPut(folder) {
         val listing = io.list(folder) ?: return@getOrPut null

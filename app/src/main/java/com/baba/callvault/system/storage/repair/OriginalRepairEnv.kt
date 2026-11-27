@@ -81,6 +81,7 @@ internal open class OriginalRepairEnv(private val context: Context, private val 
 
     override suspend fun dataRows(name: String): Int? = RepairOriginals.dataRows(context, name)
     override suspend fun rename(from: String, to: String): Boolean = TranscriptRekey.rename(context, from, to)
+    override suspend fun resetFailedTranscript(name: String): Boolean = RepairOriginals.resetFailedTranscript(context, name)
     override suspend fun copySidecars(fromAudio: String, toAudio: String): Boolean = RecordingSidecars.copyFor(context, fromAudio, toAudio)
     override suspend fun markSuperseded(entry: RepairSupersededEntry): Boolean = runCatchingSuspend { dao.upsertSuperseded(entry) }.isSuccess
     override suspend fun writeSupersededBy(original: String, repaired: String): Boolean = RepairOriginals.markSidecar(context, original, repaired)

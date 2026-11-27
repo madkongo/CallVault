@@ -64,7 +64,12 @@ object TranscriptionQueue {
         context: Context,
         limit: Int = DEFAULT_LIMIT,
     ): List<String> {
-        val all = RecordingCatalog.all(context)
+        // A superseded 2.5.1 original (G02-E2) is never transcribed: it does not play, and a FAILED row under its name would block
+        // "Delete the unplayable original". Unknown means nothing is queued this run.
+        val all = com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(context, RecordingCatalog.all(context)) { it.displayName } ?: run {
+            AppLogger.w(TAG, "pending: the superseded originals could not be read; nothing queued this run")
+            return emptyList()
+        }
         val held = AfterCallDecisions.pendingNames(context)
         val transcribable = all.filter { it.localUri != null && it.displayName !in held }
         if (transcribable.isEmpty()) {

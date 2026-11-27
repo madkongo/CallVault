@@ -111,6 +111,8 @@ class OriginalRepairRunnerTest {
             if (crashAfterRename) { crashAfterRename = false; throw Error("the process died right after the move") }
             return true
         }
+        val resets = ArrayList<String>()
+        override suspend fun resetFailedTranscript(name: String): Boolean { resets += name; return true }
         override suspend fun copySidecars(fromAudio: String, toAudio: String): Boolean { sidecarCopies++; return sidecarsOk }
         override suspend fun markSuperseded(entry: RepairSupersededEntry): Boolean { superseded[entry.originalName] = entry; return true }
         override suspend fun writeSupersededBy(original: String, repaired: String): Boolean { marks++; return markOk }

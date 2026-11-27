@@ -53,7 +53,7 @@ class RepairScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
             return
         }
         val parts = runCatchingSuspend { db.mergePartDao().allMergedNames().toSet() + db.mergePartDao().allPartNames() }.getOrNull()
-        val superseded = runCatchingSuspend { dao.supersededNames().toSet() }.getOrNull()
+        val superseded = com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(context)
         val queued = runCatchingSuspend { dao.allPending().map { it.originalName }.toSet() }.getOrNull()
         if (parts == null || superseded == null || queued == null) {
             CallEndLog.record(context, "scan: the merge, superseded or queue state could not be read; nothing scanned, tried at the next start")

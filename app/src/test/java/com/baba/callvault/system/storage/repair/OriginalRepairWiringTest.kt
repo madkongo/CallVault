@@ -258,4 +258,37 @@ class OriginalRepairWiringTest {
         assertEquals(RepairOriginals.Kind.CONFIRMED, rows.single().kind)
         assertTrue(rows.single().hasCopies)
     }
+
+    // ---- round 2, E2-1: every consumer leaves the superseded original out; a failed attempt never blocks or sticks
+
+    @Test
+    fun `auto-transcription never queues a superseded original`() = runBlocking {
+        repairNow()
+        val pending = com.baba.callvault.transcription.TranscriptionQueue.pending(context, limit = 0)
+        assertFalse(original in pending)
+    }
+
+    @Test
+    fun `a failed transcript that moved with the data is queued again, so the repaired copy transcribes`() = runBlocking {
+        tdb.transcriptDao().upsertTranscript(TranscriptEntry(original, TranscriptState.FAILED, modelId = "m"))
+        repairNow()
+        assertEquals(TranscriptState.QUEUED, tdb.transcriptDao().findTranscript(repaired)?.state)
+        assertTrue(repaired in com.baba.callvault.transcription.TranscriptionQueue.pending(context, limit = 0))
+    }
+
+    @Test
+    fun `a failed attempt with no text under the original's name does not block Delete the unplayable original`() = runBlocking {
+        repairNow()
+        tdb.transcriptDao().upsertTranscript(TranscriptEntry(original, TranscriptState.FAILED, modelId = "m"))
+        assertTrue(RepairOriginals.deleteOriginal(context, original))
+        assertFalse("dev/$original" in TwoFoldersProvider.files)
+    }
+
+    @Test
+    fun `the shared predicate leaves the superseded original out, and a display shows everything only on a failed read`() = runBlocking {
+        repairNow()
+        val rows = rdb.recordingDao().getAll()
+        assertEquals(listOf(repaired), com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(context, rows) { it.displayName }!!.map { it.displayName })
+        assertEquals(listOf(repaired), com.baba.callvault.data.recordings.SupersededOriginals.withoutForDisplay(context, rows) { it.displayName }.map { it.displayName })
+    }
 }

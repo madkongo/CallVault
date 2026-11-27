@@ -108,7 +108,7 @@ object RepairOriginals {
             CallEndLog.record(context, "repair: $safe the repair is still finishing; the original was not deleted, try again shortly")
             return@locked false
         }
-        val rows = dataRows(context, name)
+        val rows = userDataRows(context, name)
         if (rows == null || rows > 0) {
             CallEndLog.record(context, "repair: $safe the original's name ${if (rows == null) "could not be checked for" else "still holds"} user data; not deleted, nothing changed")
             return@locked false
@@ -146,6 +146,39 @@ object RepairOriginals {
     /** The player's check (design §5c): this document is an MP4 cut off before its index. Bounded; unknown is false (no button). */
     fun cutOffCheck(context: Context, uri: String): Boolean = OriginalsIo.headerCheck(context, uri) == RepairScan.Check.CUT_OFF
 
+    /**
+     * The delete guard's count (review E2-1): every row G01's `userRowsFor` counts under [name], EXCEPT a `transcripts` row in state
+     * FAILED with no segments. That row is a failed attempt holding no text the user could lose; a FAILED row WITH segments, and every
+     * other row, is user data. 0 with no database; null when it cannot be read.
+     */
+    suspend fun userDataRows(context: Context, name: String): Int? {
+        if (!TranscriptDatabase.exists(context)) return 0
+        return runCatchingSuspend {
+            val db = TranscriptDatabase.get(context)
+            val all = db.rekeyDao().userRowsFor(name)
+            val t = db.transcriptDao().findTranscript(name)
+            val failedEmpty = t?.state == com.baba.callvault.data.transcripts.db.TranscriptState.FAILED && db.transcriptDao().segmentsFor(name).isEmpty()
+            if (failedEmpty) all - 1 else all
+        }.getOrNull()
+    }
+
+    /**
+     * After the data move (review E2-1): a FAILED transcript with no text that moved to the repaired copy is put back to queued, so the
+     * copy that now plays transcribes like any other. A FAILED row with text is left as it is. True when done or nothing to do; false
+     * when it cannot be read or written (the step is tried again).
+     */
+    suspend fun resetFailedTranscript(context: Context, name: String): Boolean {
+        if (!TranscriptDatabase.exists(context)) return true
+        return runCatchingSuspend {
+            val dao = TranscriptDatabase.get(context).transcriptDao()
+            val t = dao.findTranscript(name)
+            if (t?.state == com.baba.callvault.data.transcripts.db.TranscriptState.FAILED && dao.segmentsFor(name).isEmpty()) {
+                dao.requeue(name, System.currentTimeMillis())
+            }
+            true
+        }.getOrDefault(false)
+    }
+
     /** Rows of user data under [name]: 0 with no database, null when it cannot be read. */
     suspend fun dataRows(context: Context, name: String): Int? {
         if (!TranscriptDatabase.exists(context)) return 0
@@ -169,7 +202,7 @@ object RepairOriginals {
             return false
         }
         val merged = runCatchingSuspend { db.mergePartDao().allMergedNames().toSet() + setOfNotNull(db.mergePartDao().mergedNameContaining(name)?.let { name }) }.getOrNull() ?: return false
-        val superseded = runCatchingSuspend { db.repairDao().supersededNames().toSet() }.getOrNull() ?: return false
+        val superseded = com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(context) ?: return false
         if (RepairScan.excluded(name, merged, superseded, emptySet())) return false
         val existing = runCatchingSuspend { db.repairDao().findPending(name) }.getOrNull()
         val ok = when {

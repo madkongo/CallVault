@@ -117,7 +117,9 @@ object ForgottenRecordings {
         val records = all(context).sortedByDescending { it.forgottenAt }.take(limit)
         if (records.isEmpty()) return emptyList()
         val sizes = records.mapNotNull { FileFingerprint.parse(it.fingerprint)?.size ?: it.size }.toSet()
-        val candidates = catalog.filter {
+        // A superseded 2.5.1 original (G02-E2) is never offered another call's data; unknown means no offer this time.
+        val shown = SupersededOriginals.withoutOrNull(context, catalog) { it.displayName } ?: return emptyList()
+        val candidates = shown.filter {
             it.localUri != null && it.localSizeBytes in sizes && !RecordingCatalog.isSidecarFile(it.displayName) &&
                 !TranscriptRekey.hasData(context, it.displayName)
         }

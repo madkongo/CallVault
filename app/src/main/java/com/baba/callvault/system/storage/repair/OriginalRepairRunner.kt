@@ -65,6 +65,8 @@ class OriginalRepairRunner(private val env: Env) {
         suspend fun dataRows(name: String): Int?
         /** G01's [com.baba.callvault.data.transcripts.TranscriptRekey.rename]. */
         suspend fun rename(from: String, to: String): Boolean
+        /** A FAILED transcript with no text under [name] goes back to queued (review E2-1); false when it could not be settled. */
+        suspend fun resetFailedTranscript(name: String): Boolean
         /** [com.baba.callvault.data.recordings.RecordingSidecars.copyFor]: true when every folder was done. */
         suspend fun copySidecars(fromAudio: String, toAudio: String): Boolean
         suspend fun markSuperseded(entry: RepairSupersededEntry): Boolean
@@ -230,7 +232,8 @@ class OriginalRepairRunner(private val env: Env) {
         // 4. The user's data, moved by G01's rename. Idempotent by what is ACTUALLY there (correction 5: rename's true is no proof).
         if (!flag(STEP_REKEYED)) {
             when (moveData(entry.originalName, name)) {
-                Move.MOVED -> if (!commit(STEP_REKEYED)) return false
+                // A failed attempt that moved with the data must not stop the copy that now plays from transcribing (E2-1).
+                Move.MOVED -> if (!env.resetFailedTranscript(name) || !commit(STEP_REKEYED)) return false
                 Move.UNKNOWN -> {
                     env.record("repair: $safe id=$id the data move could not be read or did not settle; tried again later, nothing deleted")
                     return false

@@ -113,7 +113,9 @@ object AppCallJoinSuggestion {
             journal(context, "not offered: Drive-only storage, an un-merge could not download the parts")
             return 0
         }
-        val entries = RecordingCatalog.all(context).filter { !RecordingCatalog.isSidecarFile(it.displayName) }
+        // A superseded 2.5.1 original (G02-E2) is never offered for a join; unknown means no offer this run.
+        val entries = com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(context, RecordingCatalog.all(context).filter { !RecordingCatalog.isSidecarFile(it.displayName) }) { it.displayName }
+            ?: return 0
         var probes = 0
         val calls = entries.mapNotNull { entry ->
             callOf(context, entry, now) { probes++ < MAX_PROBES_PER_RUN }

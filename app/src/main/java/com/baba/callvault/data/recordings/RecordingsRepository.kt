@@ -173,10 +173,7 @@ object RecordingsRepository {
      * shows them (logged) rather than hiding real recordings.
      */
     internal suspend fun visibleRows(context: Context, rows: List<RecordingEntry>): List<RecordingEntry> {
-        val superseded = com.baba.callvault.utils.runCatchingSuspend { RecordingDatabase.get(context).repairDao().supersededNames().toSet() }
-            .onFailure { AppLogger.w(TAG, "Could not read the superseded originals; showing everything: ${it.javaClass.simpleName}") }
-            .getOrDefault(emptySet())
-        return if (superseded.isEmpty()) rows else rows.filterNot { it.displayName in superseded }
+        return SupersededOriginals.withoutForDisplay(context, rows) { it.displayName }
     }
 
     suspend fun listRecordings(context: Context): List<RecordingItem> = withContext(Dispatchers.IO) {

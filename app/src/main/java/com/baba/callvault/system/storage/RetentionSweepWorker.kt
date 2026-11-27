@@ -101,7 +101,9 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // Recordings whose last copy this run deletes: their sidecars (.md, .json) are removed once at the end, with
         // one folder listing, not one per copy (C41).
         val orphanedNames = ArrayList<String>()
-        val catalogue = RecordingCatalog.allOrNull(applicationContext) ?: run {
+        val catalogue = RecordingCatalog.allOrNull(applicationContext)
+            // A superseded 2.5.1 original (G02-E2) goes only on the user's "Delete the unplayable original", never by age.
+            ?.let { com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(applicationContext, it) { e -> e.displayName } } ?: run {
             // Not "no recordings": an unreadable catalog proves nothing, so this run deletes nothing and leaves the
             // "kept for Drive" notice as it was (review N3).
             AppLogger.w(TAG, "The catalog could not be read; skipping retention this run")
@@ -262,7 +264,8 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             AppLogger.w(TAG, "Could not read which recordings are merges; skipping the size cap this run")
             return null
         }
-        val entries = RecordingCatalog.allOrNull(applicationContext) ?: run {
+        val entries = RecordingCatalog.allOrNull(applicationContext)
+            ?.let { com.baba.callvault.data.recordings.SupersededOriginals.withoutOrNull(applicationContext, it) { e -> e.displayName } } ?: run {
             AppLogger.w(TAG, "The catalog could not be read; skipping the size cap this run")
             return null
         }
