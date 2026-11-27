@@ -63,7 +63,8 @@ class RecorderBinderProvider : ContentProvider() {
         if (extras == null) { AppLogger.w(TAG, "Provider.call ignored method='$method' (null extras)"); return Bundle() }
         when (method) {
             METHOD_SEND_BINDER -> return Bundle().apply { putBoolean(EXTRA_ACCEPTED, handleSendBinder(extras)) }
-            METHOD_SEND_HANDOFF -> handleSendHandoff(extras)
+            // Sweep M4: the reply says whether the app took the capture, so the recorder lets go of one nobody drains.
+            METHOD_SEND_HANDOFF -> return Bundle().apply { putBoolean(EXTRA_ACCEPTED, handleSendHandoff(extras)) }
             METHOD_WIFI_JOIN_EVENTS -> return handleWifiJoinEvents(extras)
             METHOD_WIFI_JOIN_APPROVAL_CONFIG -> return handleWifiJoinApprovalConfig()
             // Diagnostic only, and deliberately shell/self-only: it runs IN THE APP PROCESS, which is
@@ -87,14 +88,14 @@ class RecorderBinderProvider : ContentProvider() {
 
     /** Resilient recording (Option B): receive the daemon-extracted IAudioRecord IBinder (+ cblk fd) and
      * hand it to the app-side capture controller, which holds the binder (keep-alive) + reads the ring. */
-    private fun handleSendHandoff(extras: Bundle) {
+    private fun handleSendHandoff(extras: Bundle): Boolean {
         // Only the privileged shell-uid daemon (or system) may deliver a handoff: onReceived feeds the
         // cblk fd + geometry into native mmap/drain code, so an untrusted 3rd-party app must never reach
         // it. A rejected caller simply means no handoff arrives → the engine falls back to daemon mode.
         val callingUid = Binder.getCallingUid()
         if (!RecorderCallerPolicy.isTrusted(callingUid)) {
             AppLogger.w(TAG, "sendHandoff rejected: untrusted caller uid=$callingUid")
-            return
+            return false
         }
         extras.classLoader = BinderContainer::class.java.classLoader
         @Suppress("DEPRECATION")
@@ -104,8 +105,12 @@ class RecorderBinderProvider : ContentProvider() {
         val frameCount = extras.getInt(EXTRA_FRAME_COUNT, 0)
         val sampleRate = extras.getInt(EXTRA_SAMPLE_RATE, 16000)
         val channels = extras.getInt(EXTRA_CHANNELS, 1)
-        if (binder == null) { AppLogger.e(TAG, "sendHandoff: IAudioRecord binder null"); return }
-        HandoffReceiver.onReceived(binder, cblk, frameCount, sampleRate, channels)
+        if (binder == null) {
+            AppLogger.e(TAG, "sendHandoff: IAudioRecord binder null")
+            runCatching { cblk?.close() }
+            return false
+        }
+        return HandoffReceiver.onReceived(binder, cblk, frameCount, sampleRate, channels)
     }
 
     /**

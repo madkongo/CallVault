@@ -390,19 +390,20 @@ object HandoffReceiver {
      * Push entry point (called from `RecorderBinderProvider` on a binder thread when the daemon delivers).
      * Holds the binder + cblk and starts the drain + encode into the pending target's output fd.
      */
-    fun onReceived(binder: IBinder?, cblkFd: ParcelFileDescriptor?, frameCount: Int, sampleRate: Int, channels: Int) {
+    /** @return whether this delivery was TAKEN (sweep M4): false tells the recorder to let go of a capture nobody drains. */
+    fun onReceived(binder: IBinder?, cblkFd: ParcelFileDescriptor?, frameCount: Int, sampleRate: Int, channels: Int): Boolean {
         // A probe run borrows the delivery: it is measuring whether the app may START a handed-over
         // track, not recording anything, so the normal drain must not begin.
         if (TrackAProbe.isArmed && binder != null) {
             TrackAProbe.onHandoff(binder, cblkFd, frameCount, sampleRate, channels)
-            return
+            return true
         }
 
         val target = pending
         if (target == null) {
             AppLogger.w(T, "onReceived with no pending target — ignoring handoff")
             runCatching { cblkFd?.close() }
-            return
+            return false
         }
         // A re-arm in flight: this delivery is a REPLACEMENT capture for the recording already running,
         // not a new one. Hand it to the supervisor, which resumes the existing pipe and encoder so the
@@ -417,7 +418,7 @@ object HandoffReceiver {
             if (cblkFd == null || geo == null || bad != null) {
                 AppLogger.e(T, "re-armed handoff rejected ($bad) — the recording ends here")
                 runCatching { cblkFd?.close() }
-                return
+                return false
             }
             // Parked, not handed over. This runs on a binder thread serving the daemon, during the
             // very call the supervisor is still blocked in, so there is nobody to hand it to yet —
@@ -425,27 +426,28 @@ object HandoffReceiver {
             // capture. Parking returns immediately and the supervisor collects it when it unblocks.
             if (rearmed.put(Rearm(binder, cblkFd, geo))) {
                 AppLogger.i(T, "re-armed capture parked for the supervisor to collect")
+                return true
             } else {
                 // Only reachable if a previous attempt's capture is still parked, which `rebuild`
                 // clears before asking. Closing is ours to do: `put` leaves ownership with us.
                 AppLogger.e(T, "a re-armed capture is already waiting — closing this duplicate")
                 runCatching { cblkFd.close() }
             }
-            return
+            return false
         }
         // Idempotency: a spurious/duplicate delivery must NOT spin up a second drain+encode against the
         // same output fd (dual-writer corruption). Only the first delivery for this session captures.
         if (isLive) {
             AppLogger.w(T, "onReceived while already capturing — ignoring duplicate handoff")
             runCatching { cblkFd?.close() }
-            return
+            return false
         }
         // Lazily load libaudiohandoff.so on the app side the first time a handoff actually arrives (the
         // native drain + ashmem-size calls need it). Idempotent.
         if (!AudioHandoffNative.ensureLoaded()) {
             AppLogger.e(T, "libaudiohandoff.so not available — cannot capture handoff")
             runCatching { cblkFd?.close() }
-            return
+            return false
         }
         val cblkFdNum = cblkFd?.fd ?: -1
         val ping = runCatching { binder?.pingBinder() }.getOrNull()
@@ -454,7 +456,7 @@ object HandoffReceiver {
         // Validate the geometry BEFORE any native mmap/drain. The trusted daemon always sends valid
         // values; this rejects a malicious or corrupt payload that could drive an out-of-bounds native
         // read (frameCount/channels/cblk size are otherwise fed straight into pointer arithmetic).
-        if (cblkFdNum < 0) { AppLogger.w(T, "handoff missing cblk fd — cannot capture"); runCatching { cblkFd?.close() }; return }
+        if (cblkFdNum < 0) { AppLogger.w(T, "handoff missing cblk fd — cannot capture"); runCatching { cblkFd?.close() }; return false }
         val geometry = HandoffGeometry.of(
             frameCount = frameCount,
             sampleRate = sampleRate,
@@ -464,7 +466,7 @@ object HandoffReceiver {
         geometry.validationError()?.let { reason ->
             AppLogger.w(T, "handoff rejected: $reason")
             runCatching { cblkFd?.close() }
-            return
+            return false
         }
 
         // Validated — hold the refs (app keep-alive) and start the drain + encode into the target fd.
@@ -474,9 +476,10 @@ object HandoffReceiver {
             // The encoder would not open: nothing is live, so let go of what was delivered (stopping the track first, as
             // releaseRefs does) and leave isLive false; the engine falls back to the recorder's own capture (N2-006).
             synchronized(stateLock) { releaseRefs() }
-            return
+            return false
         }
         snapshot("capture open")
+        return true
     }
 
     /**
