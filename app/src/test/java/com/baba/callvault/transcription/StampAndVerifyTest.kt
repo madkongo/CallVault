@@ -34,8 +34,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * G10 §2.2 / §2.7 / §11 PreCheckTest, StampCheckTest and RunnerStoreVerifyTest, through the real runner and Room, with a
- * fake `DeleteStamps` reader standing in for G11-A2's table so its switch is proven now (brief correction 3).
+ * G10 §2.2 / §2.7 / §11 PreCheckTest, StampCheckTest and RunnerStoreVerifyTest, through the real runner and Room, now against
+ * G11-A2's real `text_delete_stamps` table and Room reader (only the "read throws" switch is a wrapper around it).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -45,8 +45,15 @@ class StampAndVerifyTest {
     private val db get() = TranscriptDatabase.get(context)
     private val dao get() = db.transcriptDao()
 
-    /** The fake `text_delete_stamps`: newest TRANSCRIPT stamp id per name; [failing] makes every read throw. */
-    private val stamps = mutableMapOf<String, Long>()
+    /**
+     * The REAL `text_delete_stamps` (G11-A2 switched this test from G10-A's fake table to it): `stamps[name] = id` writes a
+     * TRANSCRIPT stamp with that id. [failing] makes every read through the installed reader throw.
+     */
+    private val stamps = object {
+        operator fun set(name: String, id: Long) = db.openHelper.writableDatabase.execSQL(
+            "INSERT OR REPLACE INTO text_delete_stamps (id, displayName, kind, createdAt) VALUES (?, ?, 'transcript', 0)", arrayOf<Any>(id, name),
+        )
+    }
     private var failing = false
 
     @Before
@@ -55,20 +62,20 @@ class StampAndVerifyTest {
         RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
         dao.allTranscripts().forEach { dao.deleteFor(it.displayName) }
         db.verifyPendingDao().all().forEach { db.verifyPendingDao().clear(it.displayName, it.runId) }
-        DeleteStamps.tableOverrideForTest = true
+        com.baba.callvault.data.transcripts.TextDeleteTestKit.clearTables(context)
         DeleteStamps.reader = object : DeleteStamps.Reader {
             override suspend fun newestId(context: Context, name: String, kind: DeleteStamps.Kind): Long? {
                 check(!failing) { "unreadable" }
-                return if (kind == DeleteStamps.Kind.TRANSCRIPT) stamps[name] else null
+                return DeleteStamps.RoomReader.newestId(context, name, kind)
             }
-            override suspend fun maxId(context: Context): Long? { check(!failing) { "unreadable" }; return stamps.values.maxOrNull() }
+            override suspend fun maxId(context: Context): Long? { check(!failing) { "unreadable" }; return DeleteStamps.RoomReader.maxId(context) }
         }
     }
 
     @After
     fun tearDown() {
+        com.baba.callvault.data.transcripts.TextDeleteTestKit.reset(context)
         DeleteStamps.tableOverrideForTest = null
-        DeleteStamps.reader = null
         EngineRuns.clearForTest()
     }
 
@@ -88,7 +95,7 @@ class StampAndVerifyTest {
 
     @Test
     fun `below G11-A2's schema the stamps answer None and nothing is blocked`() = runBlocking {
-        DeleteStamps.tableOverrideForTest = null
+        DeleteStamps.tableOverrideForTest = false
         stamps["a.ogg"] = 99
 
         assertEquals(DeleteStamps.None, DeleteStamps.newestId(context, "a.ogg", DeleteStamps.Kind.TRANSCRIPT))

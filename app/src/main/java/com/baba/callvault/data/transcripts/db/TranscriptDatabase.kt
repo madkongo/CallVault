@@ -52,12 +52,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RecordingUserSyncEntry::class,
         ReconcileFolderCheck::class,
         FolderHealthEntry::class,
-        VerifyPendingEntry::class
+        VerifyPendingEntry::class,
+        TextDeleteStampEntry::class,
+        SidecarDirtyEntry::class,
+        UserDeletedTextEntry::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
-@TypeConverters(TranscriptStateConverter::class)
+@TypeConverters(TranscriptStateConverter::class, TextKindConverter::class)
 abstract class TranscriptDatabase : RoomDatabase() {
 
     abstract fun transcriptDao(): TranscriptDao
@@ -83,6 +86,8 @@ abstract class TranscriptDatabase : RoomDatabase() {
     abstract fun folderStateDao(): FolderStateDao
 
     abstract fun verifyPendingDao(): VerifyPendingDao
+
+    abstract fun textDeleteDao(): TextDeleteDao
 
     companion object {
 
@@ -366,7 +371,7 @@ abstract class TranscriptDatabase : RoomDatabase() {
          * The schema version in the `@Database` annotation above, as a constant other code can read once per process
          * (G10 §2.7: `DeleteStamps` answers None below G11-A2's v15). A test holds the two equal.
          */
-        const val SCHEMA_VERSION = 14
+        const val SCHEMA_VERSION = 15
 
         /**
          * v13 → v14 (G10-A, #190): `verify_pending`, a finished transcript whose recording could not be confirmed present
@@ -381,13 +386,31 @@ abstract class TranscriptDatabase : RoomDatabase() {
         }
 
         /**
+         * v14 -> v15 (G11-A2, BabApps #441, N2-108): `text_delete_stamps` (a per-(name, kind) delete stamp whose AUTOINCREMENT id a
+         * run compares with the sequence read when it was requested), `sidecar_dirty` (a `.md` that may still hold deleted text) and
+         * `user_deleted_text` (#475: the lasting mark that keeps automatic runs off a transcript the user deleted). All in ONE
+         * step. The SQL is copied from the exported schema 15, index name included, so Room's validation passes (L1); a test holds
+         * it equal. Three new tables; nothing existing changes. NO DOWNGRADE below v15 exists (RollbackFloorTest).
+         */
+        internal val MIGRATION_14_15_SQL = listOf(
+            "CREATE TABLE IF NOT EXISTS `text_delete_stamps` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `displayName` TEXT NOT NULL, `kind` TEXT NOT NULL, `createdAt` INTEGER NOT NULL)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_text_delete_stamps_displayName_kind` ON `text_delete_stamps` (`displayName`, `kind`)",
+            "CREATE TABLE IF NOT EXISTS `sidecar_dirty` (`displayName` TEXT NOT NULL, `since` INTEGER NOT NULL, `attempts` INTEGER NOT NULL, PRIMARY KEY(`displayName`))",
+            "CREATE TABLE IF NOT EXISTS `user_deleted_text` (`displayName` TEXT NOT NULL, `deletedAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`))"
+        )
+
+        private val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_14_15_SQL.forEach(db::execSQL)
+        }
+
+        /**
          * Every migration, in one place, used by both [get] and the migration test.
          *
          * One list rather than two so a migration that is written but never registered cannot
          * happen — that mistake would look exactly like a correct build until an upgrading user
          * opened the app, and this database has no destructive fallback to catch them.
          */
-        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
 
         @Volatile
         private var INSTANCE: TranscriptDatabase? = null

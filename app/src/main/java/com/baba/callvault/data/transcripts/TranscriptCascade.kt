@@ -145,6 +145,16 @@ object TranscriptCascade {
         }
 
         runCatchingSuspend {
+            // The lasting "the user deleted this transcript" mark (#475) is never pruned, so it goes with its recording; left behind
+            // it would keep every automatic run off a later recording that reuses the name (review r2 L2). Stamps and sidecar
+            // marks stay by design (§2.3: the stamp until its prune, the sidecar mark until the worker finds no file).
+            val dao = TranscriptDatabase.get(context).textDeleteDao()
+            displayNames.forEach { dao.clearUserDeleted(it) }
+        }.onFailure {
+            AppLogger.w(TAG, "Failed to clear the deleted-by-user marks for ${displayNames.size} recording(s): ${it.javaClass.simpleName}")
+        }
+
+        runCatchingSuspend {
             val dao = TranscriptDatabase.get(context).userSyncDao()
             displayNames.forEach { dao.deleteFor(it) }
         }.onFailure {

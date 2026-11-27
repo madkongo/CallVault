@@ -8,6 +8,8 @@
 
 package com.baba.callvault.data.transcripts
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
 import android.content.Context
 import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
@@ -111,8 +113,9 @@ object TranscriptRepository {
      * [language] is a per-recording pick (see
      * [com.baba.callvault.transcription.TranscriptionLanguageChoice]); null uses the setting.
      */
-    fun transcribeNow(context: Context, displayName: String, language: String? = null) {
-        TranscriptionScheduler.runNow(context, displayName, language = language, userRequested = true)
+    suspend fun transcribeNow(context: Context, displayName: String, language: String? = null) {
+        // The delete sequence is read now, at the request (G11-A2, #441): a text delete made after this tap still wins.
+        TranscriptionScheduler.requestNow(context, displayName, language = language, userRequested = true)
     }
 
     /**
@@ -131,7 +134,14 @@ object TranscriptRepository {
      *
      * [language] is the language picked for this recording alone, null meaning "use the setting".
      */
-    suspend fun retry(context: Context, displayName: String, language: String? = null) {
+    suspend fun retry(context: Context, displayName: String, language: String? = null) = withContext(NonCancellable) {
+        // NonCancellable (review r1 LOW): the row reset, the sequence read and the enqueue are one step; a caller cancelled
+        // between them would leave a QUEUED row with no work.
+        // A text delete tapped just before this one commits first, so this request reads a sequence at or above its stamp and is
+        // not blocked as "deleted after request" (review r1 LOW).
+        LibraryTextDeleter.awaitInFlight(context)
+        // The user's own Transcribe: automatic runs may take this recording again (#475).
+        UserDeletedText.clearOnUserRequest(context, displayName)
         resetForRun(context, displayName)
         transcribeNow(context, displayName, language)
     }
@@ -153,42 +163,8 @@ object TranscriptRepository {
         TranscriptSidecar.refresh(context, displayName)
     }
 
-    /** Removes a transcript, leaving the recording. Someone may want the audio but not the text. */
-    suspend fun delete(context: Context, displayName: String) {
-        deleteRows(context, displayName)
-        // The .md beside the audio mirrors what was just deleted; rewrite it from what remains (C112).
-        TranscriptSidecar.refresh(context, displayName)
-    }
-
-    /** The Room half of [delete]: the rows and the Transcribe-again backup, no file work (G11-A: the sidecar runs outside the FIFO). */
-    suspend fun deleteRows(context: Context, displayName: String) {
-        TranscribeAgainBackup.clear(context, displayName)
-        dao(context).deleteFor(displayName)
-    }
-
-    /**
-     * Removes a summary, leaving the transcript it was written from and the recording.
-     *
-     * The narrowest of the three deletes, and deliberately not [TranscriptCascade]: that one clears
-     * the transcript, the note, the tags and the stars as well, which is right when the recording
-     * itself goes and catastrophic when the user only meant to throw away a summary they disagreed
-     * with. The summary can be written again from the reading view afterwards.
-     *
-     * Guarded on the database existing, like every other read in this area: there is no summary to
-     * remove on a phone that has never transcribed, and materialising `transcripts.db` to find that
-     * out is the mistake [LibraryCounts] exists to prevent.
-     */
-    suspend fun deleteSummary(context: Context, displayName: String) {
-        if (!deleteSummaryRows(context, displayName)) return
-        TranscriptSidecar.refresh(context, displayName)
-    }
-
-    /** The Room half of [deleteSummary]. False when there is no database, so nothing to remove and no file to touch. */
-    suspend fun deleteSummaryRows(context: Context, displayName: String): Boolean {
-        if (!TranscriptDatabase.exists(context)) return false
-        TranscriptDatabase.get(context).summaryDao().deleteFor(displayName)
-        return true
-    }
+    // Text deletes (the transcript or the summary of a recording) go through LibraryTextDeleter (G11-A2, #441): one
+    // transaction with the delete stamps and the sidecar mark, never a bare row delete that a late run could write back.
 
     /**
      * Full-text search across every transcript, **summary and note**.

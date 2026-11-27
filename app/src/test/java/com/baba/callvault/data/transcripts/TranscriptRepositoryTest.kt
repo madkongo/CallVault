@@ -128,7 +128,9 @@ class TranscriptRepositoryTest {
         RecordingCatalog.recordLocal(context, "keep.ogg", "content://local/keep".toUri(), 10L, 1L)
         store("keep.ogg", TranscriptState.DONE)
 
-        TranscriptRepository.delete(context, "keep.ogg")
+        LibraryTextDeleter.enqueueWorker = { _, _ -> }
+        LibraryTextDeleter.deleteNow(context, listOf("keep.ogg"), LibraryRowActions.Page.Transcripts, seq = 1L)
+        TextDeleteTestKit.reset(context)
 
         assertNull(TranscriptDatabase.get(context).transcriptDao().findTranscript("keep.ogg"))
         assertTrue(RecordingCatalog.all(context).any { it.displayName == "keep.ogg" })

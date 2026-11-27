@@ -169,6 +169,8 @@ fun TranscriptsScreen(
     titleTrailing: (@Composable () -> Unit)? = null,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
+    /** "Files beside N recordings still hold deleted text…" (G11-A2 §2.3), or null while none is older than 10 minutes. */
+    sidecarNotice: String? = null,
 ) {
     // Resolved once for the whole page rather than per row: a row that looked itself up would put a
     // walk of the recordings list behind every visible line of the screen.
@@ -272,6 +274,17 @@ fun TranscriptsScreen(
                             query = query,
                             onQueryChange = onQueryChange,
                             placeholder = stringResource(R.string.transcripts_search_hint),
+                        )
+                    }
+                }
+
+                // Above the empty state too: the files that still hold deleted text are beside recordings, not in this list.
+                if (sidecarNotice != null) {
+                    item {
+                        Text(
+                            text = sidecarNotice,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

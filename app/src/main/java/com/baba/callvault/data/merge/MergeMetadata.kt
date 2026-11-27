@@ -59,11 +59,25 @@ object MergeMetadata {
                 )
             }
         }
+        // Which parts' transcripts the user deleted (#475). Read once, before the row is written. Unreadable is treated as
+        // "deleted" for every unfinished part: the safe direction (review r2 L3), which never re-transcribes deleted words.
+        val deletedParts: Set<String>? = com.baba.callvault.utils.runCatchingSuspend {
+            parts.mapNotNull { part -> part.partName.takeIf { db.textDeleteDao().userDeleted(it) != null } }.toSet()
+        }.getOrElse {
+            val failureClass = it.javaClass.simpleName
+            com.baba.callvault.system.diagnostics.CallEndLog.record(context, "merge: deleted-by-user marks unread ($failureClass); unfinished parts treated as deleted")
+            null
+        }
         if (segments.isNotEmpty()) {
             // A merged call is only fully transcribed if every part was. Anything less is marked
             // QUEUED so the missing stretches get filled in, rather than DONE over a hole.
+            // Except a hole the user made (review r2 M1): a part whose transcript the user deleted is not missing work. If every
+            // unfinished part is one, the row is DONE with the kept parts' words; QUEUED would be released as stale (no automatic
+            // run may fill it) and the kept words deleted with it.
             val states = parts.map { db.transcriptDao().findTranscript(it.partName)?.state }
-            val allDone = states.all { it == com.baba.callvault.data.transcripts.db.TranscriptState.DONE }
+            val allDone = parts.zip(states).all { (part, state) ->
+                state == com.baba.callvault.data.transcripts.db.TranscriptState.DONE || deletedParts == null || part.partName in deletedParts
+            }
             val template = parts.firstNotNullOfOrNull { db.transcriptDao().findTranscript(it.partName) }
             db.transcriptDao().upsertTranscript(
                 TranscriptEntry(
@@ -104,10 +118,21 @@ object MergeMetadata {
 
         carrySpeakerTurns(context, mergedName, parts)
 
+        // #475: a part whose transcript the user deleted keeps the merged call off the automatic runs (the max rule), so the
+        // deleted words are never transcribed again into the merged call.
+        // Not carried = the parts are not retired (the caller's rule), so the mark is never lost with them. Tried again once
+        // (review r2 L3); the merged row above is DONE in that case anyway, so no automatic run re-transcribes the deleted words.
+        suspend fun carryMark() = com.baba.callvault.utils.runCatchingSuspend { db.textDeleteDao().carryUserDeleted(parts.map { it.partName }, mergedName) }
+        val markCarried = carryMark().let { first -> if (first.isSuccess) first else carryMark() }
+            .onFailure {
+                val failureClass = it.javaClass.simpleName
+                com.baba.callvault.system.diagnostics.CallEndLog.record(context, "merge: deleted-by-user mark not carried ($failureClass)")
+            }
+
         // Deliberately NOT carried: the summary, which described half a conversation and would be
         // worse than none; and the waveform, which is a cache the playback screen redraws anyway.
         AppLogger.i(TAG, "Merged metadata onto $mergedName: ${segments.size} segments, ${marks.size} marks")
-        return ranCarry
+        return ranCarry && markCarried.isSuccess
     }
 
     /**

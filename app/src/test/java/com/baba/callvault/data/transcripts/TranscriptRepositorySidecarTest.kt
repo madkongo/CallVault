@@ -32,7 +32,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** C112: deleting a summary or a transcript must not leave the deleted text in the `.md` beside the audio. */
+/**
+ * C112: deleting a summary or a transcript must not leave the deleted text in the `.md` beside the audio. Since G11-A2 the
+ * delete is [LibraryTextDeleter]'s transaction and the file is brought in line by its worker pass ([TextSidecarRefresh]).
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class TranscriptRepositorySidecarTest {
@@ -58,6 +61,8 @@ class TranscriptRepositorySidecarTest {
         AppPreferences(context).setRecordingFolderUri(folderUri)
         AppPreferences(context).setWriteTranscriptSidecarEnabled(true)
         TranscriptSidecar.files = files
+        TextDeleteTestKit.reset(context)
+        LibraryTextDeleter.enqueueWorker = { _, _ -> }
         files.put(folderUri, md, "old text with Chasing invoice 4021")
         context.getSharedPreferences("sidecar_marks", Context.MODE_PRIVATE).edit().clear().commit()
         com.baba.callvault.system.interop.SidecarMarks.markMayExist(context, md)
@@ -66,15 +71,22 @@ class TranscriptRepositorySidecarTest {
 
     @After
     fun tearDown() = runBlocking<Unit> {
+        TextDeleteTestKit.reset(context)
         TranscriptSidecar.files = original
         AppPreferences(context).setWriteTranscriptSidecarEnabled(false)
         TranscriptDatabase.get(context).transcriptDao().deleteFor(CALL)
         TranscriptDatabase.get(context).summaryDao().deleteFor(CALL)
     }
 
+    /** The delete's transaction, then one worker pass (what the queued worker runs). */
+    private suspend fun deleteText(page: LibraryRowActions.Page) {
+        LibraryTextDeleter.deleteNow(context, listOf(CALL), page, seq = 1L)
+        com.baba.callvault.system.interop.TextSidecarRefresh.runOnce(context)
+    }
+
     @Test
     fun `deleting the summary rewrites the sidecar without it`() = runBlocking<Unit> {
-        TranscriptRepository.deleteSummary(context, CALL)
+        deleteText(LibraryRowActions.Page.Summaries)
 
         val text = files.textOf(folderUri, md).orEmpty()
         assertTrue("the transcript stays", text.contains("hello there"))
@@ -85,7 +97,7 @@ class TranscriptRepositorySidecarTest {
     fun `deleting the transcript removes the sidecar when nothing remains`() = runBlocking<Unit> {
         TranscriptDatabase.get(context).summaryDao().deleteFor(CALL)
 
-        TranscriptRepository.delete(context, CALL)
+        deleteText(LibraryRowActions.Page.Transcripts)
 
         assertNull(files.textOf(folderUri, md))
         assertEquals(0, files.creates)
@@ -95,7 +107,7 @@ class TranscriptRepositorySidecarTest {
     fun `with sidecars off an existing file still loses the deleted summary, and none is created (R2-M4)`() = runBlocking<Unit> {
         AppPreferences(context).setWriteTranscriptSidecarEnabled(false)
 
-        TranscriptRepository.deleteSummary(context, CALL)
+        deleteText(LibraryRowActions.Page.Summaries)
 
         assertEquals(0, files.creates)
         assertFalse(files.textOf(folderUri, md)!!.contains("Chasing invoice 4021"))
@@ -105,7 +117,7 @@ class TranscriptRepositorySidecarTest {
     fun `the sidecar is rewritten off the calling thread`() = runBlocking<Unit> {
         val caller = Thread.currentThread()
 
-        TranscriptRepository.deleteSummary(context, CALL)
+        deleteText(LibraryRowActions.Page.Summaries)
 
         assertTrue("folder work must not run on the caller (main) thread", files.listThread != null && files.listThread !== caller)
     }

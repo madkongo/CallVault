@@ -68,6 +68,16 @@ data class LibrarySelection(
     fun selectedAll(section: HomeSection, names: Set<String>): LibrarySelection =
         LibrarySelection(section, names, active = true)
 
+    /**
+     * After a text delete committed (G11-A2): the deleted rows leave the selection. When nothing picked is left, selection
+     * mode closes ([EMPTY]); a row that could not be deleted stays picked, so the user can try again.
+     */
+    fun withoutNames(deleted: Collection<String>): LibrarySelection {
+        if (deleted.isEmpty() || names.none { it in deleted }) return this
+        val left = names - deleted.toSet()
+        return if (left.isEmpty()) EMPTY else copy(names = left)
+    }
+
     companion object {
 
         /** Nothing selected anywhere, and selection mode closed. */

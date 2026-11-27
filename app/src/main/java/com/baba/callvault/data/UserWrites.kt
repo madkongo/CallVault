@@ -45,8 +45,11 @@ import kotlinx.coroutines.launch
  */
 object UserWrites {
 
-    /** What a write is about. [STOP] is reserved for G10-B's Stop sites (`launchDurable(STOP)`) and unused here. */
-    enum class Kind { NOTE, STAR, TAGS, TEXT_DELETE, STOP }
+    /**
+     * What a write is about. [STOP] is reserved for G10-B's Stop sites (`launchDurable(STOP)`); [TRANSCRIBE] is the user's
+     * Transcribe tap (G11-A2), whose row reset and enqueue must outlive the screen.
+     */
+    enum class Kind { NOTE, STAR, TAGS, TEXT_DELETE, STOP, TRANSCRIBE }
 
     /** Whether a recording is there for a note or tag write (M5, R2-M3). UNKNOWN is never "gone". */
     enum class Presence { GONE, PRESENT, UNKNOWN }

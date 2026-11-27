@@ -38,7 +38,11 @@ object TranscribeAgain {
         service: TranscriptionService?,
         deleteSummary: Boolean,
     ) {
+        // A text delete tapped just before this commits first (review r1 LOW): the request below reads a sequence above its stamp.
+        LibraryTextDeleter.awaitInFlight(context)
         val dao = TranscriptDatabase.get(context).transcriptDao()
+        // The user's own Transcribe again: automatic runs may take this recording again (#475).
+        UserDeletedText.clearOnUserRequest(context, displayName)
         val current = dao.findTranscript(displayName)
         val redoAlreadyOpen = current != null &&
             (current.state == TranscriptState.QUEUED || current.state == TranscriptState.RUNNING) &&
@@ -69,7 +73,8 @@ object TranscribeAgain {
         if (deleteSummary) TranscribeAgainBackup.deleteSummaryWhenDone(context, displayName)
         else TranscribeAgainBackup.forgetSummaryChoice(context, displayName)
         AppLogger.i(TAG, "Transcribing again (service ${service?.key ?: "setting"}, language ${language ?: "setting"})")
-        TranscriptionScheduler.runNow(context, displayName, language = language, userRequested = true, service = service)
+        // The delete sequence is read now, at the request (G11-A2): a text delete made after this tap still wins.
+        TranscriptionScheduler.requestNow(context, displayName, language = language, userRequested = true, service = service)
     }
 
     /** Whether any of [displayNames] has a summary, which the dialog then offers to delete. */
