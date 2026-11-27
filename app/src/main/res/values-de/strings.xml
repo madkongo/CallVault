@@ -1132,4 +1132,20 @@
     <string name="home_app_identity_unreadable">Auf diesem Telefon kann CallVault nicht erkennen, zu welcher App ein Anruf gehört. App-Anrufe werden daher auch für Apps aufgenommen, die du ausgeschaltet hast.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Dieser Anruf hat begonnen, bevor die Aufnahme bereit war, daher kann er nicht aufgenommen werden. Der nächste Anruf wird aufgenommen.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Ein Anruf, der beim Schließen von CallVault abgebrochen wurde, wurde gespeichert (repariert).</string>
+    <string name="recording_error_repair_failed">Ein beim Schließen von CallVault abgebrochener Anruf konnte nicht repariert werden. Die Rohdatei bleibt erhalten; siehe Start.</string>
+    <string name="recording_repaired_unverified">Ein abgebrochener Anruf wurde nur aus dem Audio repariert; bitte prüfen. Die Rohdatei bleibt erhalten.</string>
+    <string name="recording_repaired_partial">Ein abgebrochener Anruf wurde repariert, aber ein Teil war nicht lesbar. Die Rohdatei bleibt erhalten.</string>
+    <string name="unrepaired_card_title">Abgebrochene Anrufe prüfen</string>
+    <string name="unrepaired_row_failed">%1$s konnte nicht repariert werden. Die Rohdatei bleibt erhalten.</string>
+    <string name="unrepaired_row_unverified">%1$s wurde nur aus dem Audio repariert. Bitte anhören; die Rohdatei bleibt bis dahin erhalten.</string>
+    <string name="unrepaired_row_partial">%1$s wurde repariert, aber ein Teil war nicht lesbar. Die Rohdatei bleibt erhalten.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: Die Rohdatei wurde als „(nicht abspielbar)“ im Ordner gespeichert. Die private Kopie bleibt erhalten.</string>
+    <string name="unrepaired_action_save_raw">Rohdatei trotzdem speichern</string>
+    <string name="unrepaired_action_retry">Erneut versuchen</string>
+    <string name="unrepaired_action_sounds_right">Klingt richtig</string>
+    <string name="unrepaired_save_raw_body">Die meisten Player können sie nicht öffnen; Desktop-Tools wie untrunc vielleicht. CallVault behält eine eigene Kopie.</string>
+    <string name="unrepaired_sounds_right_body">Dadurch wird die private Rohdatei gelöscht. Die reparierte Aufnahme bleibt.</string>
+    <string name="unrepaired_kept_storage">Hier aufbewahrte unfertige Aufnahmen belegen jetzt %1$s. Bitte unten prüfen.</string>
 </resources>

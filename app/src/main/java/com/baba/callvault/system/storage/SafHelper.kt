@@ -70,13 +70,22 @@ object SafHelper {
         val fileName: String? = null,
         val mimeType: String? = null,
         val waiting: Boolean = false,
+        /**
+         * The AAC sample journal (G02-E §2b), append-only, preamble written; null for Opus, a merge, or when it could not be made (the
+         * recording goes on without it). Whoever starts the writer passes it on and closes this copy.
+         */
+        val journalFd: ParcelFileDescriptor? = null,
     )
 
     /** The note beside a staged file: where it is going and when it began, so a rescue (or a stuck-mic hand-over) can name and mark it. */
-    internal fun writeStagingNote(tempFile: File, folderUri: String, fileName: String, mimeType: String, nowMs: Long = System.currentTimeMillis()): Boolean =
+    internal fun writeStagingNote(
+        tempFile: File, folderUri: String, fileName: String, mimeType: String, nowMs: Long = System.currentTimeMillis(),
+        startedElapsedMs: Long? = null, bootCount: Int? = null,
+    ): Boolean =
         StagingNote.writeAtomically(
             StagingNote.fileFor(tempFile),
-            StagingNote(folderUri, fileName, mimeType, nowMs).encode(),
+            StagingNote(folderUri, fileName, mimeType, nowMs, startedElapsedMs = startedElapsedMs, bootCount = bootCount).encode(),
+            durable = false, // the call-start path: no fsync (G16 review H2)
         )
 
     /**
@@ -126,8 +135,12 @@ object SafHelper {
             .getOrElse { e -> AppLogger.e(TAG, "Failed to create staging temp file", e); return null }
         // Where this recording is going, beside it, so a call cut off by the app being killed can still be
         // saved under its own name (CutOffRescueWorker). Best effort: without it the rescue uses a generic name.
+        var journalElapsed = com.baba.callvault.system.storage.repair.CaptureClock.elapsedMs()
         if (recoverable) {
-            runCatching { check(writeStagingNote(tempFile, folderUri.toString(), fileName, mimeType)) { "write failed" } }
+            // The elapsed start and boot (G02-E §3c.3): taken here, before any audio, so it is the earliest possible start.
+            val elapsed = journalElapsed
+            val boot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
+            runCatching { check(writeStagingNote(tempFile, folderUri.toString(), fileName, mimeType, startedElapsedMs = elapsed, bootCount = boot)) { "write failed" } }
                 .onFailure { AppLogger.w(TAG, "Could not write the staging note for ${tempFile.name}: ${it.message}") }
         }
         val tempFd = runCatching {
@@ -138,6 +151,7 @@ object SafHelper {
             return null
         }
         AppLogger.i(TAG, "Staging recording to ${tempFile.name} → will publish into $folderUri at finalize")
+        val journalFd = if (recoverable) com.baba.callvault.media.journal.JournalFiles.open(context, tempFile, mimeType, elapsed = journalElapsed) else null
         return SafResult(
             uri = null,
             descriptor = tempFd,
@@ -146,6 +160,7 @@ object SafHelper {
             folderUri = folderUri,
             fileName = fileName,
             mimeType = mimeType,
+            journalFd = journalFd,
         )
     }
 

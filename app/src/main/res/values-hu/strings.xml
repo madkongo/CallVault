@@ -1132,4 +1132,20 @@
     <string name="home_app_identity_unreadable">Ezen a telefonon a CallVault nem tudja megállapítani, melyik alkalmazáshoz tartozik egy hívás, ezért a kikapcsolt alkalmazások hívásait is rögzíti.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Ez a hívás azelőtt kezdődött, hogy a rögzítés készen állt volna, ezért nem rögzíthető. A következő hívást rögzíteni fogja.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">A CallVault bezárásakor megszakadt hívás mentve (javítva).</string>
+    <string name="recording_error_repair_failed">A CallVault bezárásakor megszakadt hívást nem sikerült javítani. A nyers fájl megmaradt; lásd a Kezdőlapot.</string>
+    <string name="recording_repaired_unverified">Egy megszakadt hívás csak a hangból lett javítva; ellenőrizze. A nyers fájl megmaradt.</string>
+    <string name="recording_repaired_partial">Egy megszakadt hívás javítva lett, de egy része nem volt olvasható. A nyers fájl megmaradt.</string>
+    <string name="unrepaired_card_title">Ellenőrizendő megszakadt hívások</string>
+    <string name="unrepaired_row_failed">%1$s nem javítható. A nyers fájl megmaradt.</string>
+    <string name="unrepaired_row_unverified">%1$s csak a hangból lett javítva. Hallgassa meg; a nyers fájl addig megmarad.</string>
+    <string name="unrepaired_row_partial">%1$s javítva lett, de egy része nem volt olvasható. A nyers fájl megmaradt.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: a nyers fájl „(nem lejátszható)” néven a mappába került. A saját másolat megmaradt.</string>
+    <string name="unrepaired_action_save_raw">Nyers fájl mentése mégis</string>
+    <string name="unrepaired_action_retry">Újra</string>
+    <string name="unrepaired_action_sounds_right">Jól hangzik</string>
+    <string name="unrepaired_save_raw_body">A legtöbb lejátszó nem nyitja meg; asztali eszközök, például az untrunc, talán igen. A CallVault megtartja a saját másolatát.</string>
+    <string name="unrepaired_sounds_right_body">Ez törli a saját nyers fájlt. A javított felvétel megmarad.</string>
+    <string name="unrepaired_kept_storage">Az itt tárolt befejezetlen felvételek most %1$s helyet foglalnak. Nézze át őket alább.</string>
 </resources>

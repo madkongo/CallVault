@@ -1286,4 +1286,20 @@
     <string name="home_app_identity_unreadable">Σε αυτό το τηλέφωνο το CallVault δεν μπορεί να καταλάβει σε ποια εφαρμογή ανήκει μια κλήση, οπότε οι κλήσεις εφαρμογών ηχογραφούνται ακόμη και για εφαρμογές που απενεργοποίησες.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Αυτή η κλήση ξεκίνησε πριν είναι έτοιμη η ηχογράφηση, οπότε δεν μπορεί να ηχογραφηθεί. Η επόμενη κλήση θα ηχογραφηθεί.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Αποθηκεύτηκε μια κλήση που κόπηκε όταν έκλεισε το CallVault (επιδιορθωμένη).</string>
+    <string name="recording_error_repair_failed">Μια κλήση που κόπηκε όταν έκλεισε το CallVault δεν επιδιορθώθηκε. Το ακατέργαστο αρχείο κρατήθηκε· δείτε την Αρχική.</string>
+    <string name="recording_repaired_unverified">Μια κομμένη κλήση επιδιορθώθηκε μόνο από τον ήχο· ελέγξτε την. Το ακατέργαστο αρχείο κρατήθηκε.</string>
+    <string name="recording_repaired_partial">Μια κομμένη κλήση επιδιορθώθηκε, αλλά ένα μέρος δεν διαβάστηκε. Το ακατέργαστο αρχείο κρατήθηκε.</string>
+    <string name="unrepaired_card_title">Κομμένες κλήσεις για έλεγχο</string>
+    <string name="unrepaired_row_failed">Η %1$s δεν επιδιορθώθηκε. Το ακατέργαστο αρχείο κρατήθηκε.</string>
+    <string name="unrepaired_row_unverified">Η %1$s επιδιορθώθηκε μόνο από τον ήχο. Ακούστε την· το ακατέργαστο αρχείο κρατιέται ως τότε.</string>
+    <string name="unrepaired_row_partial">Η %1$s επιδιορθώθηκε, αλλά ένα μέρος δεν διαβάστηκε. Το ακατέργαστο αρχείο κρατήθηκε.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: το ακατέργαστο αρχείο αποθηκεύτηκε στον φάκελο ως «(μη αναπαραγώγιμο)». Το ιδιωτικό αντίγραφο κρατήθηκε.</string>
+    <string name="unrepaired_action_save_raw">Αποθήκευση του ακατέργαστου αρχείου ούτως ή άλλως</string>
+    <string name="unrepaired_action_retry">Δοκιμή ξανά</string>
+    <string name="unrepaired_action_sounds_right">Ακούγεται σωστά</string>
+    <string name="unrepaired_save_raw_body">Τα περισσότερα προγράμματα δεν μπορούν να το ανοίξουν· εργαλεία όπως το untrunc ίσως. Το CallVault κρατά δικό του αντίγραφο.</string>
+    <string name="unrepaired_sounds_right_body">Διαγράφεται το ιδιωτικό ακατέργαστο αρχείο. Η επιδιορθωμένη ηχογράφηση μένει.</string>
+    <string name="unrepaired_kept_storage">Οι ημιτελείς ηχογραφήσεις που κρατούνται εδώ πιάνουν %1$s. Ελέγξτε τες παρακάτω.</string>
 </resources>

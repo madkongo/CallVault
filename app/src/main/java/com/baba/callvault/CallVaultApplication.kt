@@ -303,6 +303,10 @@ class CallVaultApplication : Application() {
         // start raced an unbound recorder.
         if (AppPreferences(applicationContext).isPrivilegedTransportSetUp()) {
             Thread {
+                // The boot count, once per process, for the cut-off repair's elapsed reading (G02-E §3c.3), off the call path.
+                com.baba.callvault.system.storage.repair.CaptureClock.prime(applicationContext)
+                // Raws an earlier process kept unfinished, or left pending, are queued again (G02-E §4a: the queue is on disk).
+                com.baba.callvault.system.storage.repair.CutOffRepairWorker.kickIfPending(applicationContext)
                 // Warm the persistent daemon in the background so the app is recording-ready over binder.
                 // Readiness ("starting up… → ready to record") is surfaced by the SINGLE persistent
                 // DaemonKeepAliveService notification — no separate notifier here, which previously
@@ -347,6 +351,10 @@ internal fun onDaemonReady(applicationContext: android.content.Context) {
     // A fresh host collects nothing until it is told to. Do this first and cheaply, so a daemon
     // that relaunched mid-session is logging again before anything else happens to it.
     RecorderBackend.syncDiagnostics(applicationContext)
+    // G02-E §2c: the recorder's API level, read once per fresh binder here, so the call start rarely pays the probe. Bounded.
+    RecorderConnection.service?.let { svc ->
+        com.baba.callvault.server.RecorderApiLevel.prefetch(svc) { AppLogger.w("CV:CallVaultApplication", it) }
+    }
     // Shizuku mode's Wi-Fi join watch lives in the recorder and dies with it: arm it on every fresh binder
     // (review N15). Async, and a no-op unless Shizuku mode and the setting are on.
     com.baba.callvault.services.recording.WifiJoinWatch.sync(applicationContext)

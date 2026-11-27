@@ -62,9 +62,23 @@ object WaitingRecordings {
     fun files(context: Context): List<File> =
         dirOrNull(context)?.listFiles().orEmpty().filter { isWaitingRecording(it) }
 
-    fun count(context: Context): Int = runCatching { files(context).size }.getOrDefault(0)
+    /**
+     * A raw the cut-off repair keeps for the USER (unrepaired, unverified, partial, saved raw: awaiting a decision) is not a call
+     * waiting to be saved (coordinator decision 2026-11-27): it never counts toward [WaitingPolicy.CAP_BYTES], so it can never
+     * get a new call refused. It is accounted separately ([keptForUserBytes]) and the Home card says when it grows large.
+     */
+    fun isKeptForUser(file: File): Boolean =
+        com.baba.callvault.system.storage.repair.RepairState.isAwaitingUser(com.baba.callvault.system.storage.repair.RepairState.state(file))
 
-    fun totalBytes(context: Context): Long = runCatching { files(context).sumOf { it.length() } }.getOrDefault(0L)
+    /** The calls waiting to be saved: every waiting file except those kept for the user. */
+    fun waitingToSave(files: List<File>, keptForUser: (File) -> Boolean = ::isKeptForUser): List<File> = files.filterNot(keptForUser)
+
+    fun count(context: Context): Int = runCatching { waitingToSave(files(context)).size }.getOrDefault(0)
+
+    fun totalBytes(context: Context): Long = runCatching { waitingToSave(files(context)).sumOf { it.length() } }.getOrDefault(0L)
+
+    /** Bytes of the raws kept for the user; never part of the cap. */
+    fun keptForUserBytes(context: Context): Long = runCatching { files(context).filter(::isKeptForUser).sumOf { it.length() } }.getOrDefault(0L)
 
     private fun freeBytes(context: Context): Long = runCatching { context.filesDir.usableSpace }.getOrDefault(-1L)
 
@@ -95,7 +109,18 @@ object WaitingRecordings {
         val file = runCatching { File.createTempFile(PREFIX, SUFFIX, dir(context)) }
             .getOrElse { e -> CallEndLog.record(context, "$kind: could not create a waiting recording: ${CallEndLog.describe(e)}"); return null }
         runCatching {
-            WaitingNote.write(file, WaitingNote(StagingNote(folderUri?.toString() ?: "none", fileName, mimeType, System.currentTimeMillis()), null))
+            WaitingNote.write(
+                file,
+                WaitingNote(
+                    StagingNote(
+                        folderUri?.toString() ?: "none", fileName, mimeType, System.currentTimeMillis(),
+                        startedElapsedMs = com.baba.callvault.system.storage.repair.CaptureClock.elapsedMs(),
+                        bootCount = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount(),
+                    ),
+                    null,
+                ),
+                durable = false, // the call-start path: no fsync (G16 review H2)
+            )
         }.onFailure { AppLogger.w(TAG, "Could not write the note of ${file.name}: ${it.message}") }
         val fd = runCatching {
             ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE)
@@ -119,6 +144,7 @@ object WaitingRecordings {
             fileName = fileName,
             mimeType = mimeType,
             waiting = true,
+            journalFd = com.baba.callvault.media.journal.JournalFiles.open(context, file, mimeType),
         )
     }
 
@@ -157,7 +183,8 @@ object WaitingRecordings {
         val unique = WaitingPublisher.freeName(name) { it in otherWaitingNames(file) }
         val note = old?.note?.copy(fileName = unique, mimeType = mimeType ?: old.note.mimeType)
             ?: StagingNote("none", unique, mimeType ?: "audio/ogg", file.lastModified())
-        WaitingNote.write(file, WaitingNote(note, old?.finishedAt, old?.extras))
+        // The call-end rename (stop path): no fsync (G16 H2); the rename keeps it atomic.
+        WaitingNote.write(file, WaitingNote(note, old?.finishedAt, old?.extras), durable = false)
         true
     }.onFailure { AppLogger.w(TAG, "Could not rename the waiting recording ${file.name}: ${it.message}") }.getOrDefault(false)
 
@@ -177,7 +204,7 @@ object WaitingRecordings {
             LiveStagingFiles.release(file)
             val old = WaitingNote.read(file)
             val note = old?.note?.copy(mimeType = mimeType) ?: StagingNote("none", file.name, mimeType, file.lastModified())
-            runCatching { WaitingNote.write(file, WaitingNote(note, System.currentTimeMillis(), extras)) }
+            runCatching { WaitingNote.write(file, WaitingNote(note, System.currentTimeMillis(), extras), durable = false) } // the finish path
                 .onFailure { AppLogger.w(TAG, "Could not mark ${file.name} finished; it will be saved as a cut-off: ${it.message}") }
             CallEndLog.record(
                 context,
@@ -207,7 +234,13 @@ object WaitingRecordings {
      * already, and refusing would only leave it in staging. [finished]: no after-call steps follow (the cut-off rescue).
      * Returns the new file, or null when it could not be moved (the caller then keeps today's behaviour).
      */
-    fun adopt(context: Context, staged: File, name: String, mimeType: String, kind: String, finished: Boolean): File? {
+    fun adopt(
+        context: Context, staged: File, name: String, mimeType: String, kind: String, finished: Boolean,
+        /** Owned by a live call in this process (the call-end flow, which calls [ready] later). The rescue and the repair pass false. */
+        live: Boolean = !finished,
+        /** What happened, for the always-on line; null for today's "saving into the folder failed". */
+        why: String? = null,
+    ): File? {
         val stagingNoteFile = StagingNote.fileFor(staged)
         val stagingNote = stagingNoteFile.takeIf { it.exists() }?.let { runCatching { StagingNote.decode(it.readText()) }.getOrNull() }
         val target = runCatching {
@@ -218,22 +251,28 @@ object WaitingRecordings {
             CallEndLog.record(context, "$kind: could not move the unsaved recording into waiting storage; it stays in staging")
             return null
         }
+        // The AAC sample journal moves with its recording (G02-E §2b L4); a journal that cannot move is only a lost prevention.
+        val journal = com.baba.callvault.media.journal.AacJournal.fileFor(staged)
+        if (journal.exists() && !runCatching { journal.renameTo(com.baba.callvault.media.journal.AacJournal.fileFor(target)) }.getOrDefault(false)) {
+            CallEndLog.record(context, "$kind: the sample journal could not move with the recording; it is repaired without it")
+        }
         // The audio has moved: from here the new file is returned whatever else fails (second review 2026-11-20, S4).
         // The waiting note is written BEFORE the staging note is removed, so a kill in between leaves a named recording.
         val noteWritten = runCatching {
             val base = (stagingNote ?: StagingNote("none", name, mimeType, target.lastModified())).copy(fileName = name, mimeType = mimeType)
-            WaitingNote.write(target, WaitingNote(base, null))
+            // Durable only off the call path (the rescue, the repair); the call-end flow (live) never waits on an fsync.
+            WaitingNote.write(target, WaitingNote(base, null), durable = !live)
             rename(target, name, mimeType) // never the name of a call already waiting
         }.onFailure { AppLogger.w(TAG, "Could not write the note of the moved recording ${target.name}: ${it.message}") }.isSuccess
         // Removed only once the new note exists: otherwise the staging note is the one left that names the recording.
         if (noteWritten) runCatching { stagingNoteFile.delete() }
         CallEndLog.record(
             context,
-            "$kind: saving into the folder failed; moved into waiting storage to save later: ${CallEndLog.safeName(name)} " +
+            "$kind: ${why ?: "saving into the folder failed"}; moved into waiting storage to save later: ${CallEndLog.safeName(name)} " +
                 "size=${target.length()} bytes" + (if (noteWritten) "" else " (its note could not be written: the staging note is kept, and the publisher leaves an unnamed recording in place, never deleting it)"),
         )
         // A cut-off carries no call identity (S5): saved like the rescue saves one, without details file or question.
-        if (finished) ready(context, target, mimeType, kind, extras = null) else LiveStagingFiles.register(target)
+        if (finished) ready(context, target, mimeType, kind, extras = null) else if (live) LiveStagingFiles.register(target)
         return target
     }
 

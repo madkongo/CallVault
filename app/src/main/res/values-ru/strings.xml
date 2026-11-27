@@ -1162,4 +1162,20 @@
     <string name="home_app_identity_unreadable">На этом телефоне CallVault не может определить, к какому приложению относится звонок, поэтому звонки в приложениях записываются даже для приложений, которые вы выключили.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Этот звонок начался до того, как запись была готова, поэтому его нельзя записать. Следующий звонок будет записан.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Звонок, прерванный при закрытии CallVault, сохранён (восстановлен).</string>
+    <string name="recording_error_repair_failed">Не удалось восстановить звонок, прерванный при закрытии CallVault. Исходный файл сохранён; см. главный экран.</string>
+    <string name="recording_repaired_unverified">Прерванный звонок восстановлен только по аудио; проверьте его. Исходный файл сохранён.</string>
+    <string name="recording_repaired_partial">Прерванный звонок восстановлен, но часть не удалось прочитать. Исходный файл сохранён.</string>
+    <string name="unrepaired_card_title">Прерванные звонки для проверки</string>
+    <string name="unrepaired_row_failed">Не удалось восстановить %1$s. Исходный файл сохранён.</string>
+    <string name="unrepaired_row_unverified">%1$s восстановлен только по аудио. Прослушайте его; исходный файл хранится до этого.</string>
+    <string name="unrepaired_row_partial">%1$s восстановлен, но часть не удалось прочитать. Исходный файл сохранён.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: исходный файл сохранён в папку как «(не воспроизводится)». Личная копия сохранена.</string>
+    <string name="unrepaired_action_save_raw">Всё равно сохранить исходный файл</string>
+    <string name="unrepaired_action_retry">Повторить</string>
+    <string name="unrepaired_action_sounds_right">Звучит правильно</string>
+    <string name="unrepaired_save_raw_body">Большинство плееров не откроют его; инструменты вроде untrunc, возможно, смогут. CallVault хранит свою копию.</string>
+    <string name="unrepaired_sounds_right_body">Личный исходный файл будет удалён. Восстановленная запись останется.</string>
+    <string name="unrepaired_kept_storage">Незавершённые записи, хранящиеся здесь, занимают %1$s. Проверьте их ниже.</string>
 </resources>

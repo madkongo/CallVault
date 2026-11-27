@@ -1139,4 +1139,20 @@
     <string name="home_app_identity_unreadable">Neste telefone o CallVault não consegue saber a qual app uma chamada pertence, então as chamadas de apps são gravadas mesmo nos apps que você desativou.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Esta chamada começou antes de a gravação estar pronta, por isso não pode ser gravada. A próxima chamada será gravada.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Uma chamada cortada quando o CallVault foi fechado foi salva (reparada).</string>
+    <string name="recording_error_repair_failed">Não foi possível reparar uma chamada cortada quando o CallVault foi fechado. O arquivo bruto foi mantido; veja o Início.</string>
+    <string name="recording_repaired_unverified">Uma chamada cortada foi reparada só a partir do áudio; confira. O arquivo bruto foi mantido.</string>
+    <string name="recording_repaired_partial">Uma chamada cortada foi reparada, mas parte dela não pôde ser lida. O arquivo bruto foi mantido.</string>
+    <string name="unrepaired_card_title">Chamadas cortadas para conferir</string>
+    <string name="unrepaired_row_failed">Não foi possível reparar %1$s. O arquivo bruto foi mantido.</string>
+    <string name="unrepaired_row_unverified">%1$s foi reparada só a partir do áudio. Ouça-a; o arquivo bruto fica guardado até lá.</string>
+    <string name="unrepaired_row_partial">%1$s foi reparada, mas parte dela não pôde ser lida. O arquivo bruto foi mantido.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: o arquivo bruto foi salvo na pasta como “(não reproduzível)”. A cópia privada foi mantida.</string>
+    <string name="unrepaired_action_save_raw">Salvar o arquivo bruto mesmo assim</string>
+    <string name="unrepaired_action_retry">Tentar de novo</string>
+    <string name="unrepaired_action_sounds_right">Está certo</string>
+    <string name="unrepaired_save_raw_body">A maioria dos players não abre esse arquivo; ferramentas como o untrunc talvez abram. O CallVault mantém a própria cópia.</string>
+    <string name="unrepaired_sounds_right_body">Isso exclui o arquivo bruto privado. A gravação reparada continua.</string>
+    <string name="unrepaired_kept_storage">As gravações inacabadas guardadas aqui ocupam %1$s. Confira-as abaixo.</string>
 </resources>

@@ -85,8 +85,13 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 40, IRecorderService.Stub.TRANSACTION_liveAnyChannelZeroRunMs)
         // #432 round 2: both runs in one transaction.
         assertEquals(first + 41, IRecorderService.Stub.TRANSACTION_liveZeroRunsMs)
-        // G03-A (BabApps #433, #450): every identity source in one read, appended last.
+        // G03-A (BabApps #433, #450): every identity source in one read.
         assertEquals(first + 42, IRecorderService.Stub.TRANSACTION_voipCallCandidates)
+        // G02-E (BabApps #432): the two journal starts, then the probe that gates them, appended last of all. The probe must stay
+        // after both starts: a recorder that lacks it (older APK, or a G02-E test daemon whose codes were one lower) answers 0.
+        assertEquals(first + 43, IRecorderService.Stub.TRANSACTION_startRecording2)
+        assertEquals(first + 44, IRecorderService.Stub.TRANSACTION_startVoipRecording2)
+        assertEquals(first + 45, IRecorderService.Stub.TRANSACTION_recorderApiLevel)
     }
 
     @Test

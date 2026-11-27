@@ -45,6 +45,8 @@ class ScrcpyAudioMuxer(
     private val outputDisplayPath: String,
     /** The engine's running total of paused time, in ns; the only time taken out of the timeline (N2-057). */
     pausedNanos: () -> Long = { 0L },
+    /** The AAC sample journal (G02-E §2b): records only samples the muxer accepted, after the write. Closed with the muxer. */
+    private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
 ) : Closeable {
 
     /** Packet time → file time (BabApps #432, N2-057): the stream's own PTS minus the user's pauses, never an arrival gap. */
@@ -144,7 +146,10 @@ class ScrcpyAudioMuxer(
         lastWrittenPtsUs = normalizedPtsUs
 
         // ByteBuffer.wrap() creates a view over the existing array with no copy.
-        muxer?.writeSampleData(audioTrackIndex, ByteBuffer.wrap(packet.data), bufferInfo)
+        val m = muxer ?: return
+        journal.beforeSample()
+        m.writeSampleData(audioTrackIndex, ByteBuffer.wrap(packet.data), bufferInfo)
+        journal.afterSample(packet.data.size, normalizedPtsUs) // only after the muxer accepted it
     }
 
     /**
@@ -165,6 +170,7 @@ class ScrcpyAudioMuxer(
             stopOk = false // nothing was ever written: not a finished file
         }
         runCatching { muxer?.release() }
+        journal.close()
         muxer                  = null
         isMuxerStarted         = false
         audioTrackIndex        = -1
@@ -204,6 +210,10 @@ class ScrcpyAudioMuxer(
 
         muxer?.start()
         isMuxerStarted = audioTrackIndex >= 0
+        if (isMuxerStarted && codec.mimeType == MediaFormat.MIMETYPE_AUDIO_AAC) {
+            val rate = ScrcpyConfig.AUDIO_SAMPLE_RATE
+            journal.format(rate, ScrcpyConfig.AUDIO_CHANNELS, csdBytes, (1024L * 1_000_000L / rate).toInt())
+        }
         AppLogger.d(TAG, "Audio track added (index=$audioTrackIndex mime=${codec.mimeType}) – muxer started")
     }
 }

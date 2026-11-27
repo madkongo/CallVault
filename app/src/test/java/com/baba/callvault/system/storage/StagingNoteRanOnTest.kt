@@ -28,7 +28,7 @@ class StagingNoteRanOnTest {
         val dir = java.nio.file.Files.createTempDirectory("note").toFile()
         val staged = File(dir, "rec.tmp").apply { writeText("x") }
         StagingNote.fileFor(staged).writeText(base.encode())
-        assertTrue(StagingNote.markOrphanStop(staged, OrphanStop.CALL_ENDED, ranOnSeconds = 90, appCall = true))
+        assertTrue(StagingNote.markOrphanStop(staged, OrphanStop.CALL_ENDED, ranOnSeconds = 90, appCall = true, durable = false))
         val back = StagingNote.decode(StagingNote.fileFor(staged).readText())!!
         assertEquals(OrphanStop.CALL_ENDED, back.orphanStop)
         assertEquals(90, back.ranOnSeconds)

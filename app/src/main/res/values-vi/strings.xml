@@ -1128,4 +1128,20 @@
     <string name="home_app_identity_unreadable">Trên điện thoại này CallVault không thể biết cuộc gọi thuộc ứng dụng nào, nên cuộc gọi ứng dụng vẫn được ghi âm kể cả với ứng dụng bạn đã tắt.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">Cuộc gọi này bắt đầu trước khi ghi âm sẵn sàng nên không thể ghi âm. Cuộc gọi tiếp theo sẽ được ghi âm.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">Đã lưu một cuộc gọi bị cắt khi CallVault bị đóng (đã sửa).</string>
+    <string name="recording_error_repair_failed">Không thể sửa một cuộc gọi bị cắt khi CallVault bị đóng. Tệp gốc được giữ lại; xem Trang chủ.</string>
+    <string name="recording_repaired_unverified">Đã sửa một cuộc gọi bị cắt chỉ từ âm thanh; vui lòng kiểm tra. Tệp gốc được giữ lại.</string>
+    <string name="recording_repaired_partial">Đã sửa một cuộc gọi bị cắt, nhưng không đọc được một phần. Tệp gốc được giữ lại.</string>
+    <string name="unrepaired_card_title">Cuộc gọi bị cắt cần kiểm tra</string>
+    <string name="unrepaired_row_failed">Không thể sửa %1$s. Tệp gốc được giữ lại.</string>
+    <string name="unrepaired_row_unverified">%1$s đã được sửa chỉ từ âm thanh. Hãy nghe lại; tệp gốc được giữ đến lúc đó.</string>
+    <string name="unrepaired_row_partial">%1$s đã được sửa, nhưng không đọc được một phần. Tệp gốc được giữ lại.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: tệp gốc đã được lưu vào thư mục với tên “(không phát được)”. Bản riêng vẫn được giữ.</string>
+    <string name="unrepaired_action_save_raw">Vẫn lưu tệp gốc</string>
+    <string name="unrepaired_action_retry">Thử lại</string>
+    <string name="unrepaired_action_sounds_right">Nghe đúng rồi</string>
+    <string name="unrepaired_save_raw_body">Hầu hết trình phát không mở được; công cụ như untrunc có thể mở. CallVault giữ bản riêng của mình.</string>
+    <string name="unrepaired_sounds_right_body">Thao tác này xóa tệp gốc riêng. Bản ghi đã sửa vẫn còn.</string>
+    <string name="unrepaired_kept_storage">Các bản ghi chưa hoàn tất được giữ ở đây chiếm %1$s. Hãy xem lại bên dưới.</string>
 </resources>

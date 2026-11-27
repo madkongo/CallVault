@@ -52,6 +52,8 @@ object HandoffReceiver {
         val muxerFormat: Int,
         val bitRate: Int,
         val downmixToMono: Boolean,
+        /** The AAC sample journal (G02-E §2b), app-side: the handoff encoder writes it. None for Opus or no journal. */
+        val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
     )
 
     @Volatile private var pending: Target? = null
@@ -764,6 +766,7 @@ object HandoffReceiver {
             mime = target.mime,
             muxerFormat = target.muxerFormat,
             bitRate = target.bitRate,
+            journal = target.journal,
         )
         // The codec and the muxer are opened HERE, on this thread, before the capture is called live (N2-006, #266). A refusal
         // closes both pipe ends and returns false: the engine then records the call through the recorder, and the native drain

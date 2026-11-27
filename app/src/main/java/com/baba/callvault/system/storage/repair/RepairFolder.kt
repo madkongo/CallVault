@@ -1,0 +1,109 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.system.storage.repair
+
+import android.content.Context
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.core.net.toUri
+import androidx.documentfile.provider.DocumentFile
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedResult
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.storage.DocState
+import com.baba.callvault.system.storage.DocumentProbe
+import com.baba.callvault.system.storage.SafHelper
+import com.baba.callvault.system.storage.WaitingPublisher
+import java.io.File
+
+/**
+ * The folder side of a repair publish and of "Save raw file anyway" (G02-E §5d; decision 2026-11-27, review E1-1, E1-3):
+ * [RepairPublish] over SAF where EVERY folder call has its own bound inside the caller's budget. A timeout, a busy slot or a
+ * throw is UNKNOWN ([RepairPublish.Unknown]): the publish answers Retry, the raw is kept, and a half-created copy is deleted only by
+ * the URI saved in the raw's note. The copy loop checks [shouldStop] (a call starting) between 64 KiB chunks.
+ */
+object RepairFolder {
+    /** One folder metadata call (check, create, size, find, delete). */
+    const val META_CAP_MS = 20_000L
+    /** The copy of the file into the folder. */
+    const val WRITE_CAP_MS = 4 * 60_000L
+    private const val CHUNK = 64 * 1024
+
+    /**
+     * The document's size, null only when the provider says it is gone, and a throw when it cannot say ([RepairPublish.Saf.size]'s
+     * contract). DocumentFile.exists()/length() read any provider error as "gone" or 0, which would make a saved copy look deleted
+     * and publish a second one (G-6, BabApps #431): MISSING/UNKNOWN come from [DocumentProbe], the size from the provider's own column.
+     */
+    private fun documentSize(context: Context, uri: Uri): Long? = when (DocumentProbe.stateOf(context, uri)) {
+        DocState.MISSING -> null
+        DocState.UNKNOWN -> throw java.io.IOException("the provider cannot say whether the copy exists")
+        DocState.PRESENT -> context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null)
+            ?.use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+            ?: throw java.io.IOException("the provider gave no size for the copy")
+    }
+
+    fun publish(
+        context: Context, folder: Uri?, raw: File, src: File, name: String, mime: String, publishId: String, budgetMs: Long,
+        shouldStop: () -> Boolean, keyPrefix: String = "",
+    ): RepairPublish.Result {
+        val target = folder ?: return RepairPublish.Result.Retry("no_folder")
+        val deadline = CaptureClock.elapsedMs() + budgetMs
+        val log = { line: String -> CallEndLog.record(context, "repair: folder step $line") }
+        fun <T : Any> bounded(what: String, capMs: Long, work: () -> T?): T? {
+            val cap = minOf(capMs, deadline - CaptureClock.elapsedMs())
+            if (cap <= 0) throw RepairPublish.Unknown("$what: no time left in the attempt")
+            return when (val r = BoundedCall.run("cv-repair-$what", cap, log) { work() }) {
+                is BoundedResult.Done -> r.value
+                BoundedResult.NoValue -> null
+                else -> throw RepairPublish.Unknown("$what: ${r.javaClass.simpleName}")
+            }
+        }
+        val problem = runCatching { bounded("folder-check", META_CAP_MS) { SafHelper.folderProblem(context, target) ?: "" } }.getOrNull()
+        if (problem == null || problem.isNotEmpty()) return RepairPublish.Result.Retry("folder_not_usable_or_unknown")
+        val dir = DocumentFile.fromTreeUri(context, target) ?: return RepairPublish.Result.Retry("folder_not_usable")
+        val saf = object : RepairPublish.Saf {
+            override fun create(name: String, mime: String): Pair<String, String>? = bounded("create", META_CAP_MS) {
+                dir.createFile(mime, name)?.let { doc -> doc.uri.toString() to (runCatching { doc.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: name) }
+            }
+            override fun write(uri: String): Boolean = bounded("write", WRITE_CAP_MS) { copy(context, src, uri.toUri(), shouldStop) } == true
+            override fun size(uri: String): Long? = bounded("size", META_CAP_MS) { documentSize(context, uri.toUri()) }
+            override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) {
+                dir.findFile(name)?.let { RepairPublish.Found(it.uri.toString(), it.length(), it.lastModified()) }
+            }
+            override fun delete(uri: String): Boolean =
+                bounded("delete", META_CAP_MS) { DocumentsContract.deleteDocument(context.contentResolver, uri.toUri()) } == true
+        }
+        val notes = object : RepairPublish.Notes {
+            override fun get(key: String): String? = RepairState.fields(raw)?.get(key)
+            override fun commit(changes: Map<String, String?>): Boolean = RepairState.update(raw, changes)
+        }
+        return RepairPublish(saf, notes, keyPrefix).publish(publishId, name, mime, src.length(), System.currentTimeMillis(), WaitingPublisher::candidates)
+    }
+
+    /** Copies [src] into [dest] in chunks, stopping (false) when [shouldStop] says a call started. */
+    private fun copy(context: Context, src: File, dest: Uri, shouldStop: () -> Boolean): Boolean {
+        val out = context.contentResolver.openOutputStream(dest, "wt") ?: return false
+        out.use { o ->
+            src.inputStream().use { input ->
+                val buf = ByteArray(CHUNK)
+                val crashAt = if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(File(context.filesDir, ClockChangeLog.DIR), RepairDebugFaults.Fault.REPAIR_CRASH_MID_COPY)) src.length() / 2 else -1L
+                var copied = 0L
+                var n = input.read(buf)
+                while (n >= 0) { // ends at the source's end: bounded by its length
+                    if (shouldStop()) return false
+                    o.write(buf, 0, n)
+                    copied += n
+                    if (crashAt in 0..copied) { o.flush(); android.os.Process.killProcess(android.os.Process.myPid()) } // debug fault only
+                    n = input.read(buf)
+                }
+            }
+        }
+        return true
+    }
+}

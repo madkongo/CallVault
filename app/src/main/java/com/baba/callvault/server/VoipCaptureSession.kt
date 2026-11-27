@@ -59,6 +59,8 @@ internal class VoipCaptureSession(
     private val outFd: ParcelFileDescriptor,
     /** The user asked to keep each side on its own channel (#74); mono when the encoder cannot. */
     private val keepStereo: Boolean = false,
+    /** The AAC sample journal (G02-E §2b); None for Opus, an old app or no journal file. */
+    private val journal: com.baba.callvault.media.journal.JournalSink = com.baba.callvault.media.journal.JournalSink.None,
     /** Reads the audio service without a Context; the two seams below default to it. */
     audioReader: SystemAudioReader = SystemAudioReader(),
     /** Whether the system mic mute is on, null when unreadable. A seam for tests. */
@@ -283,7 +285,7 @@ internal class VoipCaptureSession(
                 "sdk=${android.os.Build.VERSION.SDK_INT} ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
         )
 
-        val pump = com.baba.callvault.server.encoder.EncoderPump(com.baba.callvault.server.encoder.MediaEncoderIo(enc, mux))
+        val pump = com.baba.callvault.server.encoder.EncoderPump(com.baba.callvault.server.encoder.MediaEncoderIo(enc, mux, journal))
         muxThread = Thread {
             runCatching { captureLoop(pump) }
                 .onFailure {

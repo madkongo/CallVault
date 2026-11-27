@@ -85,7 +85,7 @@ object OwnCaptureHandOver {
             why = if (other == true) "a later call is in the call log (the file may span two calls)" else "the call log could not be read"
         }
         val ranOn = OrphanSessionPolicy.ranOnSeconds(env.now(), env.callEndedAt(), note.startedAtMillis) ?: 0
-        val marked = StagingNote.markOrphanStop(file, if (callEnded) OrphanStop.CALL_ENDED else OrphanStop.STOPPED, ranOn, appCall = false)
+        val marked = StagingNote.markOrphanStop(file, if (callEnded) OrphanStop.CALL_ENDED else OrphanStop.STOPPED, ranOn, appCall = false, durable = false)
         if (!marked) {
             env.record("mic heal: own capture stopped; could not mark $name as stopped; it was left alone")
             return Result.MARK_FAILED

@@ -1225,4 +1225,20 @@
     <string name="home_app_identity_unreadable">در این گوشی CallVault نمی‌تواند تشخیص دهد تماس متعلق به کدام برنامه است، بنابراین تماس‌های برنامه‌ها حتی برای برنامه‌هایی که خاموش کرده‌اید ضبط می‌شوند.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">این تماس پیش از آماده شدن ضبط شروع شد، بنابراین ضبط نمی‌شود. تماس بعدی ضبط خواهد شد.</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">تماسی که هنگام بسته شدن CallVault قطع شده بود ذخیره شد (تعمیرشده).</string>
+    <string name="recording_error_repair_failed">تماسی که هنگام بسته شدن CallVault قطع شد تعمیر نشد. فایل خام نگه داشته شد؛ صفحهٔ اصلی را ببینید.</string>
+    <string name="recording_repaired_unverified">تماس قطع‌شده فقط از روی صدا تعمیر شد؛ لطفاً بررسی کنید. فایل خام نگه داشته شد.</string>
+    <string name="recording_repaired_partial">تماس قطع‌شده تعمیر شد، اما بخشی از آن خوانده نشد. فایل خام نگه داشته شد.</string>
+    <string name="unrepaired_card_title">تماس‌های قطع‌شده برای بررسی</string>
+    <string name="unrepaired_row_failed">%1$s تعمیر نشد. فایل خام نگه داشته شد.</string>
+    <string name="unrepaired_row_unverified">%1$s فقط از روی صدا تعمیر شد. لطفاً به آن گوش دهید؛ فایل خام تا آن زمان نگه داشته می‌شود.</string>
+    <string name="unrepaired_row_partial">%1$s تعمیر شد، اما بخشی از آن خوانده نشد. فایل خام نگه داشته شد.</string>
+    <string name="unrepaired_row_saved_raw">%1$s: فایل خام با نام «(غیرقابل پخش)» در پوشه ذخیره شد. نسخهٔ خصوصی نگه داشته شد.</string>
+    <string name="unrepaired_action_save_raw">فایل خام را به هر حال ذخیره کن</string>
+    <string name="unrepaired_action_retry">تلاش دوباره</string>
+    <string name="unrepaired_action_sounds_right">درست به نظر می‌رسد</string>
+    <string name="unrepaired_save_raw_body">بیشتر پخش‌کننده‌ها آن را باز نمی‌کنند؛ ابزارهایی مانند untrunc شاید بتوانند. CallVault نسخهٔ خودش را نگه می‌دارد.</string>
+    <string name="unrepaired_sounds_right_body">با این کار فایل خام خصوصی حذف می‌شود. ضبط تعمیرشده باقی می‌ماند.</string>
+    <string name="unrepaired_kept_storage">ضبط‌های ناتمام نگه‌داشته‌شده در اینجا %1$s فضا می‌گیرند. آن‌ها را در پایین بررسی کنید.</string>
 </resources>

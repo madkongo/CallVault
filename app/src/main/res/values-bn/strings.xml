@@ -1151,4 +1151,20 @@
     <string name="home_app_identity_unreadable">এই ফোনে CallVault বুঝতে পারে না কোন অ্যাপের কল, তাই যেসব অ্যাপ আপনি বন্ধ করেছেন সেগুলোর কলও রেকর্ড হয়।</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">রেকর্ডিং প্রস্তুত হওয়ার আগেই এই কলটি শুরু হয়েছে, তাই এটি রেকর্ড করা যাবে না। পরের কলটি রেকর্ড হবে।</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">CallVault বন্ধ হওয়ার সময় কেটে যাওয়া একটি কল সংরক্ষিত হয়েছে (মেরামত করা)।</string>
+    <string name="recording_error_repair_failed">CallVault বন্ধ হওয়ার সময় কেটে যাওয়া একটি কল মেরামত করা যায়নি। কাঁচা ফাইল রাখা হয়েছে; হোম দেখুন।</string>
+    <string name="recording_repaired_unverified">কেটে যাওয়া একটি কল শুধু অডিও থেকে মেরামত করা হয়েছে; অনুগ্রহ করে দেখুন। কাঁচা ফাইল রাখা হয়েছে।</string>
+    <string name="recording_repaired_partial">কেটে যাওয়া একটি কল মেরামত হয়েছে, কিন্তু একটি অংশ পড়া যায়নি। কাঁচা ফাইল রাখা হয়েছে।</string>
+    <string name="unrepaired_card_title">যাচাই করার মতো কেটে যাওয়া কল</string>
+    <string name="unrepaired_row_failed">%1$s মেরামত করা যায়নি। কাঁচা ফাইল রাখা হয়েছে।</string>
+    <string name="unrepaired_row_unverified">%1$s শুধু অডিও থেকে মেরামত করা হয়েছে। শুনে দেখুন; ততক্ষণ কাঁচা ফাইল রাখা থাকবে।</string>
+    <string name="unrepaired_row_partial">%1$s মেরামত হয়েছে, কিন্তু একটি অংশ পড়া যায়নি। কাঁচা ফাইল রাখা হয়েছে।</string>
+    <string name="unrepaired_row_saved_raw">%1$s: কাঁচা ফাইলটি ফোল্ডারে “(চালানো যায় না)” নামে সংরক্ষিত হয়েছে। ব্যক্তিগত কপি রাখা হয়েছে।</string>
+    <string name="unrepaired_action_save_raw">তবুও কাঁচা ফাইল সংরক্ষণ করুন</string>
+    <string name="unrepaired_action_retry">আবার চেষ্টা করুন</string>
+    <string name="unrepaired_action_sounds_right">ঠিক শোনাচ্ছে</string>
+    <string name="unrepaired_save_raw_body">বেশিরভাগ প্লেয়ার এটি খুলতে পারে না; untrunc-এর মতো ডেস্কটপ টুল হয়তো পারে। CallVault নিজের কপি রাখে।</string>
+    <string name="unrepaired_sounds_right_body">এতে ব্যক্তিগত কাঁচা ফাইল মুছে যাবে। মেরামত করা রেকর্ডিং থাকবে।</string>
+    <string name="unrepaired_kept_storage">এখানে রাখা অসম্পূর্ণ রেকর্ডিংগুলো এখন %1$s জায়গা নিচ্ছে। নিচে দেখে নিন।</string>
 </resources>

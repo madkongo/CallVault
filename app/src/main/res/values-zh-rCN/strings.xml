@@ -1127,4 +1127,20 @@
     <string name="home_app_identity_unreadable">在这部手机上，CallVault 无法判断通话属于哪个应用，因此即使是你已关闭的应用，其通话也会被录音。</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
     <string name="voip_missed_too_late">这通电话在录音准备好之前就开始了，因此无法录音。下一通电话会录音。</string>
+    <!-- 🧪 machine translation 2026-11-27 (g02e), needs a native-speaker check -->
+    <string name="recording_repaired">已保存一通在 CallVault 关闭时中断的通话（已修复）。</string>
+    <string name="recording_error_repair_failed">无法修复一通在 CallVault 关闭时中断的通话。原始文件已保留；请查看主页。</string>
+    <string name="recording_repaired_unverified">一通中断的通话仅根据音频修复；请检查。原始文件已保留。</string>
+    <string name="recording_repaired_partial">一通中断的通话已修复，但有一部分无法读取。原始文件已保留。</string>
+    <string name="unrepaired_card_title">待检查的中断通话</string>
+    <string name="unrepaired_row_failed">无法修复 %1$s。原始文件已保留。</string>
+    <string name="unrepaired_row_unverified">%1$s 仅根据音频修复。请试听；在此之前原始文件会保留。</string>
+    <string name="unrepaired_row_partial">%1$s 已修复，但有一部分无法读取。原始文件已保留。</string>
+    <string name="unrepaired_row_saved_raw">%1$s：原始文件已以“（无法播放）”保存到文件夹。私有副本已保留。</string>
+    <string name="unrepaired_action_save_raw">仍然保存原始文件</string>
+    <string name="unrepaired_action_retry">重试</string>
+    <string name="unrepaired_action_sounds_right">听起来没问题</string>
+    <string name="unrepaired_save_raw_body">大多数播放器无法打开；untrunc 等桌面工具也许可以。CallVault 会保留自己的副本。</string>
+    <string name="unrepaired_sounds_right_body">这会删除私有的原始文件。修复后的录音会保留。</string>
+    <string name="unrepaired_kept_storage">这里保留的未完成录音现在占用 %1$s。请在下方查看。</string>
 </resources>

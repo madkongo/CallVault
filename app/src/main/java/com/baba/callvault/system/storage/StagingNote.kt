@@ -39,6 +39,18 @@ data class StagingNote(
     val ranOnSeconds: Int = 0,
     /** The orphaned session was an app call (those never appear in the call log). */
     val appCall: Boolean = false,
+    /**
+     * `SystemClock.elapsedRealtime()` when the staged file was created, before any audio (G02-E §3c.3): the earliest start of the
+     * elapsed length bound. Null in notes written before 2.5.2.
+     */
+    val startedElapsedMs: Long? = null,
+    /** `Settings.Global.BOOT_COUNT` at that moment; -1 unreadable, null in older notes. Elapsed times compare only within one boot. */
+    val bootCount: Int? = null,
+    /**
+     * Every key this class does not know, in order (G02-E §5d, G16 §6.3): another component's fields (a waiting note's, the repair's
+     * crash-safety fields) survive every rewrite by a writer that only knows its own.
+     */
+    val extra: Map<String, String> = emptyMap(),
 ) {
     fun encode(): String = listOf(
         "v=1",
@@ -48,7 +60,10 @@ data class StagingNote(
         "started=$startedAtMillis",
     ).plus(if (orphanStop == OrphanStop.NONE) emptyList() else listOf("orphan=${orphanStop.name}"))
         .plus(if (ranOnSeconds > 0) listOf("ranon=$ranOnSeconds") else emptyList())
-        .plus(if (appCall) listOf("appcall=1") else emptyList()).joinToString("\n")
+        .plus(if (appCall) listOf("appcall=1") else emptyList())
+        .plus(startedElapsedMs?.let { listOf("startedElapsed=$it") } ?: emptyList())
+        .plus(bootCount?.let { listOf("boot=$it") } ?: emptyList())
+        .plus(extra.map { (k, v) -> "$k=$v" }).joinToString("\n")
 
     companion object {
         /** Appended to the staged file's name: `rec_stage_123.tmp` → `rec_stage_123.tmp.note`. */
@@ -61,13 +76,32 @@ data class StagingNote(
 
         fun isStrayNoteTemp(file: File): Boolean = file.name.endsWith(SUFFIX + TMP_SUFFIX)
 
+        /** The keys this class reads; everything else in a note goes to [extra]. */
+        private val KNOWN = setOf("v", "folder", "name", "mime", "started", "orphan", "ranon", "appcall", "startedElapsed", "boot")
+
+        /** Test hook: replaces the final rename, to inject a crash between the temp write and the rename. */
+        @Volatile internal var renameForTest: ((File, File) -> Boolean)? = null
+
+        /** Test hook: counts fsyncs, so a test can prove the call-start path does none. */
+        @Volatile internal var onSyncForTest: (() -> Unit)? = null
+
         /**
-         * Writes [note] to [noteFile] through a temp file and a rename, so a kill mid-write leaves the old note (or
-         * none), never an empty one that makes the rescue leave the recording alone. Returns false on failure; the temp is removed.
+         * Writes [note] to [noteFile] through a temp file and a rename, so a kill mid-write leaves the old note (or none), never an
+         * empty or half one. Returns false on failure; the temp is removed.
+         *
+         * [durable] adds an fsync before the rename (G02-E §5d, G16 §6.3), so a power loss cannot leave a renamed but empty note.
+         * REQUIRED, no default (G16-A brief check): true only off the call path (the repair, the publish); false at call start, stop,
+         * mic-heal and every in-call write, where nothing new may block (G16 review H2). Either way the rename keeps the write atomic.
          */
-        fun writeAtomically(noteFile: File, text: String): Boolean {
+        fun writeAtomically(noteFile: File, text: String, durable: Boolean): Boolean {
             val tmp = File(noteFile.parentFile, noteFile.name + TMP_SUFFIX)
-            val ok = runCatching { tmp.writeText(text); tmp.renameTo(noteFile) }
+            val ok = runCatching {
+                java.io.FileOutputStream(tmp).use { out ->
+                    out.write(text.toByteArray())
+                    if (durable) { onSyncForTest?.invoke(); out.fd.sync() }
+                }
+                (renameForTest ?: { a, b -> a.renameTo(b) })(tmp, noteFile)
+            }
                 .onFailure { com.baba.callvault.utils.AppLogger.w("CV:StagingNote", "Could not write ${noteFile.name}: ${it.message}") }
                 .getOrDefault(false)
             if (!ok) runCatching { tmp.delete() }
@@ -84,13 +118,23 @@ data class StagingNote(
             staged.delete()
             if (staged.exists()) return false
             fileFor(staged).delete()
+            // The AAC sample journal is a companion too (G02-E §2b L4): it goes with its recording, never on its own before it.
+            File(staged.parentFile, staged.name + com.baba.callvault.media.journal.AacJournal.SUFFIX).delete()
             return true
         }
 
+        /** A note's `key=value` lines, in order; a repeated key keeps its first value. */
+        fun fields(text: String): LinkedHashMap<String, String> {
+            val out = LinkedHashMap<String, String>()
+            text.lineSequence().forEach { line ->
+                val at = line.indexOf('=')
+                if (at > 0) out.putIfAbsent(line.substring(0, at), line.substring(at + 1))
+            }
+            return out
+        }
+
         fun decode(text: String): StagingNote? {
-            val fields = text.lineSequence()
-                .mapNotNull { line -> line.indexOf('=').takeIf { it > 0 }?.let { line.substring(0, it) to line.substring(it + 1) } }
-                .toMap()
+            val fields = fields(text)
             return StagingNote(
                 folderUri = fields["folder"]?.takeIf { it.isNotBlank() } ?: return null,
                 fileName = fields["name"]?.takeIf { it.isNotBlank() } ?: return null,
@@ -99,6 +143,9 @@ data class StagingNote(
                 orphanStop = fields["orphan"]?.let { v -> OrphanStop.entries.firstOrNull { it.name == v } } ?: OrphanStop.NONE,
                 ranOnSeconds = fields["ranon"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
                 appCall = fields["appcall"] == "1",
+                startedElapsedMs = fields["startedElapsed"]?.toLongOrNull(),
+                bootCount = fields["boot"]?.toIntOrNull(),
+                extra = fields.filterKeys { it !in KNOWN },
             )
         }
 
@@ -106,10 +153,10 @@ data class StagingNote(
          * Writes [stop] into the note beside [staged]. Returns false when there is no readable note (nothing is written).
          * The mark travels with the file, whichever worker publishes it, even after it moved into waiting storage.
          */
-        fun markOrphanStop(staged: File, stop: OrphanStop, ranOnSeconds: Int = 0, appCall: Boolean = false): Boolean {
+        fun markOrphanStop(staged: File, stop: OrphanStop, ranOnSeconds: Int = 0, appCall: Boolean = false, durable: Boolean): Boolean {
             val noteFile = fileFor(staged)
             val note = noteFile.takeIf { it.exists() }?.let { runCatching { decode(it.readText()) }.getOrNull() } ?: return false
-            return writeAtomically(noteFile, note.copy(orphanStop = stop, ranOnSeconds = ranOnSeconds, appCall = appCall).encode())
+            return writeAtomically(noteFile, note.copy(orphanStop = stop, ranOnSeconds = ranOnSeconds, appCall = appCall).encode(), durable)
         }
 
         /**
@@ -118,12 +165,12 @@ data class StagingNote(
          * publish the start-time name). Writes only when the staged file and a readable note both exist, so a
          * recording that finished meanwhile never gets a stray note back. Returns whether it wrote.
          */
-        fun updateFileName(staged: File, fileName: String): Boolean {
+        fun updateFileName(staged: File, fileName: String, durable: Boolean): Boolean {
             if (fileName.isBlank() || !staged.exists()) return false
             val noteFile = fileFor(staged)
             val note = noteFile.takeIf { it.exists() }?.let { runCatching { decode(it.readText()) }.getOrNull() } ?: return false
             if (note.fileName == fileName) return true
-            return writeAtomically(noteFile, note.copy(fileName = fileName).encode())
+            return writeAtomically(noteFile, note.copy(fileName = fileName).encode(), durable)
         }
     }
 }
