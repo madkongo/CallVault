@@ -28,11 +28,7 @@ internal class CallIdentityCache(private val now: () -> Long, private val maxAge
     /** Episode ids only grow: a late read of an older episode never replaces a newer episode's entry. */
     fun put(episode: Int, verdict: CallAppIdentity.Verdict) {
         val next = Entry(episode, now(), verdict)
-        while (true) {
-            val cur = entry.get()
-            if (cur != null && cur.episode > episode) return
-            if (entry.compareAndSet(cur, next)) return
-        }
+        entry.updateAndGet { cur -> if (cur != null && cur.episode > episode) cur else next }
     }
 
     /** The cached read of [episode] when it is CONFIRMED and young enough, else null. */

@@ -783,8 +783,8 @@ object VoipRecordingCoordinator {
             for (at in VoipLateCaller.RETRY_DELAYS_MS) {
                 delay(at - elapsed)
                 elapsed = at
-                var confirms = 0
-                while (true) {
+                // At most 1 + MAX_CONFIRM_READS reads per slot: the loop is bounded by its count, never open-ended (G-2).
+                for (round in 0..MAX_CONFIRM_READS) {
                     if (!recording || pending !== call) return@ioLaunch
                     val read = VoipIdentityReader.read(context, RecorderConnection.service, slot = VoipIdentityReader.JOB_SLOT, gate = gate)
                     if (read.identity.kind == CallAppIdentity.Kind.UNKNOWN) job.onReadMissed()
@@ -797,7 +797,7 @@ object VoipRecordingCoordinator {
                     when (action) {
                         VoipIdentityJob.Action.None -> break
                         VoipIdentityJob.Action.ConfirmRead -> {
-                            if (++confirms > MAX_CONFIRM_READS) { job.onReadMissed(); break }
+                            if (round == MAX_CONFIRM_READS) { job.onReadMissed(); break }
                             delay(VoipLateCaller.CONFIRM_DELAY_MS)
                             elapsed += VoipLateCaller.CONFIRM_DELAY_MS
                         }
