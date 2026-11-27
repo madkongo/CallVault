@@ -33,10 +33,9 @@ import java.util.concurrent.TimeUnit
  * [DurationBackfillWorker], in transactions of [BATCH_SIZE]. Each probe is a SAF descriptor open plus a MediaExtractor, so an unbounded
  * pass after a seed of thousands of rows held the whole list back.
  *
- * **One selection rule (the G11-B hook).** [needsProbe] / [rowsToFill] say which rows need a length, for the list pass AND the
- * backfill: no stored length, no call-log length, and a device copy (a Drive copy would be a network read). The precedence is
- * unchanged: the stored length first, then the call log's ([RecordingsRepository.preferredKnownSeconds]). G11-B's carrier-only rule
- * (an app call never takes a call-log length) is applied by editing THIS function only.
+ * **One selection rule.** Both paths take the call-log length from [CallLogLength.forRow] (G11-B's carrier-only rule goes THERE)
+ * and decide a probe with [needsProbe] on it: no stored length, no call-log length, and a device copy (a Drive copy would be a network
+ * read). The precedence is unchanged: the stored length first, then the call log's ([RecordingsRepository.preferredKnownSeconds]).
  */
 internal object DurationBackfill {
 
@@ -54,7 +53,7 @@ internal object DurationBackfill {
     fun needsProbe(stored: Long?, fromCallLog: Long?, hasLocalCopy: Boolean): Boolean =
         stored == null && fromCallLog == null && hasLocalCopy
 
-    /** The rows that need a length ([needsProbe]); [callLogSeconds] is the call log's length for a row (null for a merged one). */
+    /** The rows that need a length ([needsProbe]); [callLogSeconds] is [CallLogLength.forRow] for the row (the one call-log rule). */
     fun rowsToFill(rows: List<RecordingEntry>, callLogSeconds: (RecordingEntry) -> Long?): List<RecordingEntry> {
         return rows.filter { needsProbe(it.durationSeconds, callLogSeconds(it), it.localUri != null) }
     }
@@ -127,10 +126,8 @@ internal object DurationBackfill {
         val rows = RecordingCatalog.allOrNull(context) ?: return Outcome.UNKNOWN
         val merged = com.baba.callvault.utils.runCatchingSuspend { db.mergePartDao().allMergedNames().toSet() }.getOrNull() ?: return Outcome.UNKNOWN
         val startedAt = rows.associate { it.displayName to RecordingsRepository.parseName(it.displayName).startedAtMillis }
-        val callLog = CallDurationLookup.matchesFor(context, startedAt.values.filterNotNull())
-        val todo = rowsToFill(rows) { row ->
-            if (row.displayName in merged) null else startedAt[row.displayName]?.let { callLog[it]?.durationSeconds }
-        }
+        val callLog = CallLogLength.read(context, startedAt.values.filterNotNull())
+        val todo = rowsToFill(rows) { row -> CallLogLength.forRow(row.displayName, startedAt[row.displayName], callLog, merged) }
         if (todo.isEmpty()) return Outcome.DONE
         val outcome = fill(
             context, todo,

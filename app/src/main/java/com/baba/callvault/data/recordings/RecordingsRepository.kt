@@ -200,7 +200,7 @@ object RecordingsRepository {
             // How long each call lasted, from the system call log — one query for the whole list. It
             // cannot account for every recording: an **app call is never in the call log at all**, and
             // neither is one older than the log keeps.
-            val callLog = CallDurationLookup.matchesFor(context, items.mapNotNull { it.startedAtMillis })
+            val callLog = CallLogLength.read(context, items.mapNotNull { it.startedAtMillis })
             // A merged recording keeps the timestamp of the call it began with, so the system call
             // log answers for that ONE call — 5 minutes for a conversation that is now twenty-five.
             // The log cannot know about merging, so for these the stored length is the only truth.
@@ -216,7 +216,8 @@ object RecordingsRepository {
 
             items.map { item ->
                 val logged = item.startedAtMillis?.let { callLog[it] }
-                val fromCallLog = if (item.displayName in mergedNames) null else logged?.durationSeconds
+                // The one call-log rule, shared with the backfill (G11-B's carrier-only rule goes there).
+                val fromCallLog = CallLogLength.forRow(item.displayName, item.startedAtMillis, callLog, mergedNames)
                 // Fall back to the recording's own container duration. It is not a guess: it is the
                 // length of the audio actually captured, which is the more direct answer for a list of
                 // recordings. Without it every WhatsApp row showed a blank where its length should be,
@@ -366,6 +367,10 @@ object RecordingsRepository {
     /** Tests only: the length probe (ms). Null (the real [AudioDecoder.durationMs]) in the app. */
     @androidx.annotation.VisibleForTesting
     @Volatile internal var durationProbe: ((Context, Uri) -> Long)? = null
+
+    /** Tests only: the call log read (start time -> match). Null (the real [CallDurationLookup.matchesFor]) in the app. */
+    @androidx.annotation.VisibleForTesting
+    @Volatile internal var callLogOverride: ((Context, List<Long>) -> Map<Long, CallDurationLookup.CallMatch>)? = null
 
     /** Tests only: the elapsed-time clock of the probe budget. Null (SystemClock.elapsedRealtime) in the app. */
     @androidx.annotation.VisibleForTesting
