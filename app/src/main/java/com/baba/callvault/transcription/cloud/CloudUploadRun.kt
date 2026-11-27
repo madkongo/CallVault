@@ -44,6 +44,10 @@ internal class CloudUploadRun(
     private val alwaysOn: (String) -> Unit,
     /** 📐 A 5 min 30 s WAV pass is ≈ 10.5 MB; over this the probe is not sent. */
     private val wavProbeMaxBytes: Long = UploadFormat.SINGLE_UPLOAD_MAX_BYTES,
+    /** The run's finished passes (G10-C §4.4); null when none may be kept (a clip, or a key field unreadable). */
+    private val checkpoints: CloudPassStore? = null,
+    /** Told the pass about to be sent (1-based index, total), for the run token's `pass i/n` and the yield's pass boundary. */
+    private val onPass: (Int, Int) -> Unit = { _, _ -> },
 ) {
 
     /** True once this recording's one WAV probe was sent (r2 H8: never a second). */
@@ -58,6 +62,9 @@ internal class CloudUploadRun(
     fun run(): List<TranscriptSegment> {
         // A run interrupted while it waited sends nothing (and bills nothing).
         if (stop()) return emptyList()
+        // A valid checkpoint with finished passes resumes at the next one, in the mode it recorded: no whole upload, no first
+        // container pass and no WAV probe again (G10-C K4, G10-E L5). Otherwise the normal plan.
+        resumed()?.let { return it }
         val mark = refusals.check(endpoint)
         try {
             return upload(mark)
@@ -160,12 +167,16 @@ internal class CloudUploadRun(
         wholeNone?.let { containerLine("NONE→passes ok", it) }
     }
 
-    /** Passes of five minutes with a [CloudSeam.CLOUD_OVERLAP_MS] run-up, each remuxed (no decode). */
-    private fun seekableContainer(remuxAs: UploadFormat.Named, wholeNone: CloudError?): List<TranscriptSegment> {
+    /** Passes of five minutes with a [CloudSeam.CLOUD_OVERLAP_MS] run-up, each remuxed (no decode); a resume starts at [from]. */
+    private fun seekableContainer(
+        remuxAs: UploadFormat.Named,
+        wholeNone: CloudError?,
+        from: Int = 0,
+        passes: MutableList<CloudSeam.Pass> = mutableListOf(),
+    ): List<TranscriptSegment> {
         val plan = cloudPlan()
         AppLogger.i(TAG, "Sending ${audio.length.seekableMs / MS_PER_SECOND}s in ${plan.size} pass(es), ${remuxAs.contentType}")
-        val passes = mutableListOf<CloudSeam.Pass>()
-        for (index in plan.indices) {
+        for (index in from until plan.size) {
             if (stop()) break
             val sent = try {
                 sendRemuxed(plan, index, remuxAs)
@@ -175,6 +186,7 @@ internal class CloudUploadRun(
                     AfterRefusal.PROBE_WAV_PASS_ONE -> {
                         val first = probeSeekablePassOne(plan, e) ?: return join(passes)
                         passes += first
+                        keep(CloudPassStore.WAV, passes) { plan[it].decodeFromMs }
                         seekableWav(plan, from = 1, passes)
                     }
                 }
@@ -187,6 +199,7 @@ internal class CloudUploadRun(
             }
             if (index == 0) firstPassAccepted(wholeNone)
             passes += sent
+            keep(CloudPassStore.CONTAINER, passes) { plan[it].decodeFromMs }
             onProgress((index + 1) * PERCENT / plan.size)
         }
         return join(passes)
@@ -207,6 +220,7 @@ internal class CloudUploadRun(
 
     /** One seekable pass, packets copied, on the call's timeline. */
     private fun sendRemuxed(plan: List<ChunkPlan.Chunk>, index: Int, format: UploadFormat.Named): CloudSeam.Pass {
+        onPass(index + 1, plan.size)
         val chunk = plan[index]
         val cut = audio.remuxPass(plan, index, muxerFormat(format)) ?: error("No audio track")
         if (cut.bytes.isEmpty()) return CloudSeam.Pass(chunk.copy(decodeFromMs = cut.startMs), emptyList())
@@ -219,7 +233,11 @@ internal class CloudUploadRun(
      * A recording whose length is not declared, so it cannot be sought: cut into container pieces in one read
      * ([SequentialRemux]), all made before any is sent, then sent in order.
      */
-    private fun sequentialContainer(remuxAs: UploadFormat.Named, wholeNone: CloudError?): List<TranscriptSegment> {
+    private fun sequentialContainer(
+        remuxAs: UploadFormat.Named,
+        wholeNone: CloudError?,
+        resumedPasses: List<com.baba.callvault.transcription.PassCheckpoint.Pass> = emptyList(),
+    ): List<TranscriptSegment> {
         val pieces = when (val outcome = audio.remuxSequential(muxerFormat(remuxAs), stop)) {
             is SequentialRemux.Outcome.Pieces -> outcome.pieces
             SequentialRemux.Outcome.Stopped -> return emptyList()
@@ -234,6 +252,13 @@ internal class CloudUploadRun(
             val passes = mutableListOf<CloudSeam.Pass>()
             for (piece in pieces) {
                 if (stop()) break
+                // A piece a checkpoint already holds (validated against the same plan) is not sent again.
+                val done = resumedPasses.getOrNull(piece.index)
+                if (done != null) {
+                    passes += CloudSeam.Pass(piece.chunk, done.segments)
+                    continue
+                }
+                onPass(piece.index + 1, pieces.size)
                 val label = "Piece ${piece.index + 1}/${pieces.size}"
                 val segments = try {
                     AppLogger.i(TAG, "$label: uploading ${piece.file.length() / BYTES_PER_KB} KB from ${piece.actualFromMs} ms")
@@ -250,6 +275,7 @@ internal class CloudUploadRun(
                 }
                 if (piece.index == 0) firstPassAccepted(wholeNone)
                 passes += CloudSeam.Pass(piece.chunk, shift(segments, piece.actualFromMs))
+                keep(CloudPassStore.CONTAINER, passes) { pieces[it].plannedFromMs }
                 onProgress((piece.index + 1) * PERCENT / pieces.size)
             }
             return join(passes)
@@ -270,12 +296,14 @@ internal class CloudUploadRun(
         for (index in from until plan.size) {
             if (stop()) break
             passes += sendDecoded(plan, index)
+            keep(CloudPassStore.WAV, passes) { plan[it].decodeFromMs }
             onProgress((index + 1) * PERCENT / plan.size)
         }
         return join(passes)
     }
 
     private fun sendDecoded(plan: List<ChunkPlan.Chunk>, index: Int): CloudSeam.Pass {
+        onPass(index + 1, plan.size)
         val (startMs, samples) = audio.decodePass(plan, index, stop)
         val chunk = plan[index].copy(decodeFromMs = startMs)
         if (samples.isEmpty()) return CloudSeam.Pass(chunk, emptyList())
@@ -379,6 +407,43 @@ internal class CloudUploadRun(
             "cloud container: $outcome (status=${refusal.httpStatus ?: 0}, body=${refusal.bodyBytes} bytes, " +
                 "token=${refusal.refusal.token ?: "none"})",
         )
+    }
+
+    // ── Checkpoints (G10-C §4.4) ────────────────────────────────────────────────────────────
+
+    /**
+     * Writes the passes [passes] holds beyond what the [mode]'s checkpoint has (so a switch to WAV at pass k carries passes
+     * 0..k−1 into the WAV checkpoint too). Only while the token is clear (§4.4), and only after the upload returned.
+     */
+    private fun keep(mode: String, passes: List<CloudSeam.Pass>, plannedFromMs: (Int) -> Long) {
+        val session = checkpoints?.session(mode) ?: return
+        if (stop()) return
+        for (index in session.passes.size until passes.size) {
+            val pass = passes[index]
+            session.write(com.baba.callvault.transcription.PassCheckpoint.Pass(index, plannedFromMs(index), pass.chunk.decodeFromMs, pass.segments))
+        }
+    }
+
+    /** The resume (K4): the mode whose valid checkpoint holds the most finished passes, or null for the normal plan. */
+    private fun resumed(): List<TranscriptSegment>? {
+        val store = checkpoints ?: return null
+        val declared = audio.length.declared
+        val plan = if (declared) com.baba.callvault.transcription.PassCheckpoint.Plan.Seekable(cloudPlan())
+        else com.baba.callvault.transcription.PassCheckpoint.Plan.Sequential(ChunkPlan.TARGET_CHUNK_MS, CloudSeam.CLOUD_OVERLAP_MS)
+        // A sequential WAV walk is not checkpointed (its windows do not start where the sequential plan says, see the report).
+        val modes = if (declared) listOf(CloudPassStore.CONTAINER, CloudPassStore.WAV) else listOf(CloudPassStore.CONTAINER)
+        val (mode, done) = modes.mapNotNull { m -> store.session(m)?.load(plan, cloud = true)?.takeIf { it.isNotEmpty() }?.let { m to it } }
+            .maxByOrNull { it.second.size } ?: return null
+        val remuxAs = UploadFormat.forRemuxedCodec(audio.probe.trackMime)
+        if (mode == CloudPassStore.CONTAINER && remuxAs == null) return null
+        alwaysOn("cloud resume: ${done.size} finished pass(es) kept, mode=$mode")
+        AppLogger.i(TAG, "${endpoint.label}: resuming at pass ${done.size + 1} from a checkpoint ($mode)")
+        if (!declared) return sequentialContainer(requireNotNull(remuxAs), wholeNone = null, resumedPasses = done)
+        val chunks = cloudPlan()
+        val passes = done.mapTo(mutableListOf()) { CloudSeam.Pass(chunks[it.index].copy(decodeFromMs = it.actualFromMs), it.segments) }
+        if (passes.size >= chunks.size) return join(passes)
+        return if (mode == CloudPassStore.CONTAINER) seekableContainer(requireNotNull(remuxAs), wholeNone = null, from = passes.size, passes = passes)
+        else seekableWav(chunks, from = passes.size, passes)
     }
 
     private fun cloudPlan(): List<ChunkPlan.Chunk> = ChunkPlan.plan(audio.length.seekableMs, overlapMs = CloudSeam.CLOUD_OVERLAP_MS)

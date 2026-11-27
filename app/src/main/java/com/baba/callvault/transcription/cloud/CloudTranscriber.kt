@@ -15,6 +15,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.transcription.ChunkDecode
 import com.baba.callvault.transcription.ChunkPlan
+import com.baba.callvault.transcription.PassCheckpoint
 import com.baba.callvault.transcription.RunToken
 import com.baba.callvault.transcription.TranscriptSegment
 import com.baba.callvault.transcription.Transcriber
@@ -84,6 +85,11 @@ class CloudTranscriber(
                     stop = stop,
                     onProgress = { progressPercent = it },
                     alwaysOn = { line -> CallEndLog.record(context, line) },
+                    checkpoints = checkpointsFor(context, token, uri, language, length),
+                    onPass = { index, total ->
+                        token.passIndex = index
+                        token.passCount = total
+                    },
                 )
                 val segments = run.run()
                 labelling?.await()
@@ -93,6 +99,18 @@ class CloudTranscriber(
         } finally {
             progressPercent = 0
         }
+    }
+
+    /**
+     * The run's pass checkpoints (G10-C §4.4), one per upload mode; null for a clip (never resumed) or when the recording's
+     * size or mtime cannot be read (no checkpoint is read or written then, H4.5).
+     */
+    private fun checkpointsFor(context: Context, token: RunToken, uri: Uri, language: String?, length: AudioDecoder.Length): CloudPassStore? {
+        if (token.kind !in com.baba.callvault.transcription.RunKind.TRANSCRIPTION) return null
+        val plan = if (length.declared) "seekable:${length.seekableMs}:${CloudSeam.CLOUD_OVERLAP_MS}"
+        else "sequential:${ChunkPlan.TARGET_CHUNK_MS}:${CloudSeam.CLOUD_OVERLAP_MS}"
+        val base = PassCheckpoint.cloudBase(context, token.name, uri, endpoint.transcriptionsUrl, endpoint.model, language, plan) ?: return null
+        return CloudPassStore { mode -> PassCheckpoint.open(context, token.name, PassCheckpoint.cloudKey(base, mode), token.id) }
     }
 
     private fun refusalsOf(context: Context) =
