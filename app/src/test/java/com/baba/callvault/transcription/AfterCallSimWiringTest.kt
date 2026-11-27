@@ -116,7 +116,9 @@ class AfterCallSimWiringTest {
 
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)
         TranscriptionScheduler.transcribeAfterCallIfEnabled(context, name)
-        assertEquals(1, afterCallFlags().count { it })
+        val dao = WorkManagerImpl.getInstance(context).workDatabase.workSpecDao()
+        val dump = dao.getAllWorkSpecIds().mapNotNull { dao.getWorkSpec(it) }.joinToString("; ") { "${it.workerClassName.substringAfterLast('.')} ${it.state} after=${it.input.getBoolean(TranscriptionWorker.KEY_AFTER_CALL, false)}" }
+        assertEquals(dump, 1, afterCallFlags().count { it })
         assertTrue(WorkManager.getInstance(context).getWorkInfosForUniqueWork(TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + name).get().isNotEmpty())
     }
 }

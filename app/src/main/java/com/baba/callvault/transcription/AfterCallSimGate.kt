@@ -112,21 +112,24 @@ object AfterCallSimGate {
         if (!prefs.getTranscriptionMode().transcribesOnCallEnd) return Outcome(Verdict.ALL, Reason.NOT_AFTER_CALL_MODE)
         val raw = prefs.getTranscriptionAutoSim()
         if (raw == SimChoice.All) return Outcome(Verdict.ALL, Reason.ALL_SIMS)
-        workId?.let { cached(context, it) }?.let { return it }
+        // Keyed by the choice it was made under (r2 L3): a change of SIM choice between attempts asks again.
+        val choiceId = raw.toString().hashCode().toString()
+        workId?.let { cached(context, it, choiceId) }?.let { return it }
         val cards = sources.cards(context)
         val choice = SimMatch.stabilize(raw, cards).also { if (it != raw) prefs.setTranscriptionAutoSim(it) }
         val outcome = outcomeFor(context, displayName, choice, cards)
         log(context, outcome, choice, cards.size)
         if (workId != null && outcome.reason != Reason.NO_ROW) {
-            com.baba.callvault.utils.runCatchingSuspend { TranscriptionDeferrals.storeSimVerdict(context, workId, "${outcome.verdict.name}|${outcome.reason.name}") }
+            com.baba.callvault.utils.runCatchingSuspend { TranscriptionDeferrals.storeSimVerdict(context, workId, "${outcome.verdict.name}|${outcome.reason.name}|$choiceId") }
         }
         return outcome
     }
 
-    private fun cached(context: Context, workId: java.util.UUID): Outcome? {
-        val raw = TranscriptionDeferrals.simVerdict(context, workId) ?: return null
-        val verdict = Verdict.entries.firstOrNull { it.name == raw.substringBefore('|') } ?: return null
-        val reason = Reason.entries.firstOrNull { it.name == raw.substringAfter('|') } ?: return null
+    private fun cached(context: Context, workId: java.util.UUID, choiceId: String): Outcome? {
+        val parts = TranscriptionDeferrals.simVerdict(context, workId)?.split('|') ?: return null
+        if (parts.size != 3 || parts[2] != choiceId) return null
+        val verdict = Verdict.entries.firstOrNull { it.name == parts[0] } ?: return null
+        val reason = Reason.entries.firstOrNull { it.name == parts[1] } ?: return null
         return Outcome(verdict, reason).takeIf { reason != Reason.NO_ROW }
     }
 

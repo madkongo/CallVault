@@ -241,6 +241,19 @@ class AfterCallSimGateTest {
     }
 
     @Test
+    fun a_cached_verdict_is_not_reused_after_the_sim_choice_changes() = runTest {
+        val fake = oneSim(FakeSources(both, call = CallSim("4", 2, durationSeconds = 30)))
+        assertEquals(Reason.CHOSEN, AfterCallSimGate.evaluate(context, carrierName, workId).reason)
+        val reads = fake.callReads
+
+        // The user now wants the other SIM only: the same call is now on a SIM not chosen.
+        AppPreferences(context).setTranscriptionAutoSim(SimChoice.Only(SimId.Sub(2)))
+
+        assertEquals("a verdict made under the old choice was reused (r2 L3)", Reason.OTHER, AfterCallSimGate.evaluate(context, carrierName, workId).reason)
+        assertTrue(fake.callReads > reads)
+    }
+
+    @Test
     fun no_row_is_never_cached_and_is_asked_again_on_the_next_attempt() = runTest {
         val fake = oneSim(FakeSources(both, call = null))
         assertEquals(Reason.NO_ROW, AfterCallSimGate.evaluate(context, carrierName, workId).reason)
