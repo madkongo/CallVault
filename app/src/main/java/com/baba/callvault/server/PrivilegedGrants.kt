@@ -9,7 +9,6 @@
 package com.baba.callvault.server
 
 import com.baba.callvault.utils.AppLogger
-import java.util.concurrent.TimeUnit
 
 /**
  * Grants the app needs that only a shell-uid process can make: app ops, and roles.
@@ -45,7 +44,7 @@ object PrivilegedGrants {
     private const val CMD = "/system/bin/cmd"
 
     /** Long enough for a slow `cmd` round trip, short enough not to hang a binder call. */
-    private const val TIMEOUT_SEC = 10L
+    private const val TIMEOUT_MS = 10_000L
 
     /**
      * Allows [opName] for [packageName], and returns whether it is allowed **afterwards**.
@@ -90,7 +89,7 @@ object PrivilegedGrants {
         return "exit=${r.exitCode} ${r.output.trim().take(120)}"
     }
 
-    private data class Result(val exitCode: Int, val output: String)
+    internal data class Result(val exitCode: Int, val output: String)
 
     /**
      * Runs a command and collects stdout+stderr.
@@ -98,16 +97,18 @@ object PrivilegedGrants {
      * The exit code is captured for the log but never used as the answer — see the class note. A
      * command that hangs is killed rather than allowed to block the binder thread it was called on.
      */
-    private fun run(vararg command: String): Result = runCatching {
-        val process = ProcessBuilder(*command).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
-        val finished = process.waitFor(TIMEOUT_SEC, TimeUnit.SECONDS)
-        if (!finished) {
-            AppLogger.w(TAG, "'${command.joinToString(" ")}' did not finish in ${TIMEOUT_SEC}s; killing it")
-            process.destroyForcibly()
-            return@runCatching Result(exitCode = -1, output = output)
+    private fun run(vararg command: String): Result = runBounded(TIMEOUT_MS, *command)
+
+    internal fun runBounded(timeoutMs: Long, vararg command: String): Result = runCatching {
+        // Through BoundedProcess (G06-A, #214): the old read-to-EOF came before waitFor, so its bound could never fire.
+        val outcome = BoundedProcess.run(arrayOf(*command), timeoutMs) { it.bufferedReader().readText() }
+        if (outcome.timedOut) {
+            // A cut read-back is not an answer: half of `appops get` could look like a grant.
+            AppLogger.w(TAG, "'${command.joinToString(" ")}' did not finish in ${timeoutMs} ms; killed it, answer not used")
+            return@runCatching Result(exitCode = -1, output = "")
         }
-        val exit = process.exitValue()
+        val output = outcome.value.orEmpty()
+        val exit = outcome.exitCode ?: -1
         if (exit != 0) {
             AppLogger.w(TAG, "'${command.joinToString(" ")}' exited $exit: ${output.trim().take(200)}")
         }
