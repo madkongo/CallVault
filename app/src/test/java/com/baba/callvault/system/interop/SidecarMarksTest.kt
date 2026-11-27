@@ -68,6 +68,13 @@ class SidecarMarksTest {
 
     @After
     fun tearDown() = runBlocking {
+        // A test WorkManager with a network-constrained request left waiting outlives this class in the JVM fork and broke a
+        // later class's own WorkManager (DurationBudgetTest's enqueue, the 2026-11-27 gate): cancel it and close its database.
+        if (workStarted) {
+            androidx.work.WorkManager.getInstance(context).cancelAllWork().result.get()
+            androidx.work.testing.WorkManagerTestInitHelper.closeWorkDatabase()
+            workStarted = false
+        }
         RecordingExtrasRepository.saveNote(context, name, "")
         RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)
         TranscriptSidecar.files = original
@@ -303,9 +310,14 @@ class SidecarMarksTest {
         }
     }
 
-    private fun initWork() = androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
-        context, androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build(),
-    )
+    private var workStarted = false
+
+    private fun initWork() {
+        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
+            context, androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build(),
+        )
+        workStarted = true
+    }
 
     private fun checkWork() = androidx.work.WorkManager.getInstance(context)
         .getWorkInfosForUniqueWork(SidecarMarkCheckWorker.WORK_NAME).get()
