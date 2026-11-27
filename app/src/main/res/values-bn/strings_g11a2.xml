@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">%dটি লেখা মুছে ফেলা হয়েছে।</item>
+        <item quantity="other">%dটি লেখা মুছে ফেলা হয়েছে।</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">%dটি লেখা মোছা যায়নি এবং নির্বাচিত থাকছে।</item>
+        <item quantity="other">%dটি লেখা মোছা যায়নি এবং নির্বাচিত থাকছে।</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">রেকর্ডিংয়ের পাশের ফাইলগুলো আপডেট করা হচ্ছে…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">%dটি রেকর্ডিংয়ের পাশের ফাইলে এখনও মুছে ফেলা লেখা আছে। CallVault চেষ্টা চালিয়ে যাচ্ছে।</item>
+        <item quantity="other">%dটি রেকর্ডিংয়ের পাশের ফাইলে এখনও মুছে ফেলা লেখা আছে। CallVault চেষ্টা চালিয়ে যাচ্ছে।</item>
+    </plurals>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">%d metin silindi.</item>
+        <item quantity="other">%d metin silindi.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">%d metin silinemedi ve seçili kalıyor.</item>
+        <item quantity="other">%d metin silinemedi ve seçili kalıyor.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">Kayıtların yanındaki dosyalar güncelleniyor…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">%d kaydın yanındaki dosyalar hâlâ silinmiş metin içeriyor. CallVault denemeye devam ediyor.</item>
+        <item quantity="other">%d kaydın yanındaki dosyalar hâlâ silinmiş metin içeriyor. CallVault denemeye devam ediyor.</item>
+    </plurals>
+</resources>

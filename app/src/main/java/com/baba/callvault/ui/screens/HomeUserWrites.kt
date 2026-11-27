@@ -9,21 +9,14 @@
 package com.baba.callvault.ui.screens
 
 import android.content.Context
-import com.baba.callvault.R
 import com.baba.callvault.data.UserWrites
 import com.baba.callvault.data.recordings.RecordingDeleter
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
-import com.baba.callvault.data.transcripts.LibraryRowActions
-import com.baba.callvault.data.transcripts.TranscriptRepository
-import com.baba.callvault.summary.SummaryControl
-import com.baba.callvault.system.interop.TranscriptSidecar
-import com.baba.callvault.transcription.TranscriptionControl
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The Home screen's user-data writes, on [UserWrites] instead of the composition's scope (G11-A, CH12): recreation
  * cancels `rememberCoroutineScope()`, and with it a note, tag or text delete launched from the screen. HomeScreen only
- * calls out to these.
+ * calls out to these. Text deletes are [com.baba.callvault.data.transcripts.LibraryTextDeleter]'s (G11-A2).
  */
 internal object HomeUserWrites {
 
@@ -42,44 +35,5 @@ internal object HomeUserWrites {
     fun tagWrite(context: Context, displayName: String?, item: RecordingItem?, block: suspend (Context) -> Unit) {
         val app = context.applicationContext
         UserWrites.write(app, UserWrites.Kind.TAGS, displayName, copyKeysOf(item)) { block(app) }
-    }
-
-    /**
-     * The per-row text deletes until G11-A2 (one row, or a bulk selection): today's behaviour, moved onto [UserWrites].
-     * - Before anything is queued (L10), non-blocking requests stop the runs that would write the text back: a Transcripts
-     *   delete cancels that name's transcription and summary work (G10's `cancelFor`, scope TRANSCRIPT); a Summaries delete
-     *   cancels only its summary work, never a transcription (R2-H1).
-     * - Each row's Room delete is one FIFO item; the `.md` beside the audio and its Drive copy are then brought in line
-     *   outside the FIFO by [TranscriptSidecar.refresh], with the setting on or off (R2-M4).
-     * - A sidecar that could not be brought in line (FAILED_KEPT) is told to the user, once per batch, never only logged.
-     */
-    fun deleteTexts(context: Context, names: List<String>, page: LibraryRowActions.Page) {
-        if (names.isEmpty()) return
-        val app = context.applicationContext
-        when (page) {
-            LibraryRowActions.Page.Transcripts -> TranscriptionControl.cancelFor(app, names, TranscriptionControl.Scope.TRANSCRIPT)
-            LibraryRowActions.Page.Summaries -> SummaryControl.cancelFor(app, names)
-        }
-        val told = AtomicBoolean(false)
-        names.forEach { name ->
-            UserWrites.write(app, UserWrites.Kind.TEXT_DELETE, name) {
-                when (page) {
-                    LibraryRowActions.Page.Transcripts -> TranscriptRepository.deleteRows(app, name)
-                    LibraryRowActions.Page.Summaries -> TranscriptRepository.deleteSummaryRows(app, name)
-                }
-                UserWrites.launchDurable(UserWrites.Kind.TEXT_DELETE) {
-                    val result = sidecarAfterTextDelete(app, name)
-                    if (result == TranscriptSidecar.SidecarApply.FAILED_KEPT && told.compareAndSet(false, true)) {
-                        UserWrites.tell(app, R.string.library_text_file_kept)
-                    }
-                }
-            }
-        }
-    }
-
-    /** The sidecar step after a text delete. A seam for tests; always [TranscriptSidecar.refresh]. */
-    @androidx.annotation.VisibleForTesting
-    internal var sidecarAfterTextDelete: suspend (Context, String) -> TranscriptSidecar.SidecarApply = { context, name ->
-        TranscriptSidecar.refresh(context, name)
     }
 }

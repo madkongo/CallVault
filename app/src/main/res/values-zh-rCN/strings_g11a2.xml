@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">已删除 %d 条文本。</item>
+        <item quantity="other">已删除 %d 条文本。</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">%d 条文本无法删除，仍保持选中。</item>
+        <item quantity="other">%d 条文本无法删除，仍保持选中。</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">正在更新录音旁的文件…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">%d 个录音旁的文件仍含有已删除的文本。CallVault 会继续尝试。</item>
+        <item quantity="other">%d 个录音旁的文件仍含有已删除的文本。CallVault 会继续尝试。</item>
+    </plurals>
+</resources>

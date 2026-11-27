@@ -156,6 +156,8 @@ import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.transcripts.LibraryCounts
 import com.baba.callvault.data.transcripts.SummariesPage
 import com.baba.callvault.data.transcripts.LibraryRowActions
+import com.baba.callvault.data.transcripts.LibraryTextDeleter
+import com.baba.callvault.system.interop.TextSidecarRefresh
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.data.transcripts.LibraryLabels
 import com.baba.callvault.data.transcripts.TranscriptRepository
@@ -585,6 +587,17 @@ fun HomeScreen(
     // so the reading view's own handler (composed later) still outranks both.
     BackHandler(enabled = librarySelection.active) {
         librarySelection = LibrarySelection.EMPTY
+    }
+
+    // A text delete's result (G11-A2 §2.3, L4): shown once, on return too, and only then is the selection cleared, keeping
+    // any row that could not be deleted.
+    val textDeleteResult by LibraryTextDeleter.results.collectAsStateWithLifecycle()
+    LaunchedEffect(textDeleteResult) {
+        val result = textDeleteResult ?: return@LaunchedEffect
+        if (result.seen) return@LaunchedEffect
+        librarySelection = librarySelection.withoutNames(result.deleted)
+        Toast.makeText(context, textDeleteMessage(context, result), Toast.LENGTH_LONG).show()
+        LibraryTextDeleter.markSeen(result.seq)
     }
 
     /** Raised when transcription is asked for but the model it needs is not installed. */
@@ -1345,7 +1358,13 @@ fun HomeScreen(
             if (search.isActive) all.matching(search.excerpts.keys) else all
         }
 
+        // Files beside recordings that still hold deleted text after 10 minutes (G11-A2 §2.3): said, while CallVault keeps trying.
+        val staleSidecars by remember(section) { TextSidecarRefresh.staleCount(context) }
+            .collectAsStateWithLifecycle(initialValue = 0)
         TranscriptsScreen(
+            sidecarNotice = staleSidecars.takeIf { it > 0 }?.let {
+                context.resources.getQuantityString(R.plurals.library_text_sidecars_stale_notice, it, it)
+            },
             isRefreshing = isPullRefreshing,
             onRefresh = { viewModel.pullToRefresh() },
             modifier = modifier,
@@ -2420,7 +2439,7 @@ fun HomeScreen(
                 else -> stringResource(R.string.transcript_delete_confirm_message, label)
             },
             onConfirm = {
-                HomeUserWrites.deleteTexts(context, listOf(displayName), LibraryRowActions.Page.Transcripts)
+                LibraryTextDeleter.delete(context, listOf(displayName), LibraryRowActions.Page.Transcripts)
                 // Deleted, so there is nothing to go back to — and nothing left on the page that was
                 // showing it, which is still composed underneath this dialog. Leaving it there would
                 // hold a reader on a page whose text is being removed from under them, and leave the
@@ -2451,7 +2470,7 @@ fun HomeScreen(
             // confirmation that implied otherwise would teach the user to distrust the ones that are.
             message = stringResource(R.string.library_summary_delete_confirm_message, label),
             onConfirm = {
-                HomeUserWrites.deleteTexts(context, listOf(displayName), LibraryRowActions.Page.Summaries)
+                LibraryTextDeleter.delete(context, listOf(displayName), LibraryRowActions.Page.Summaries)
                 deleteSummaryFor = null
             },
             onDismiss = { deleteSummaryFor = null },
@@ -2477,11 +2496,11 @@ fun HomeScreen(
             },
             onConfirm = {
                 // One at a time, in the order they were listed; each row its own transaction, on the process-level writer so
-                // leaving the screen cannot stop the batch halfway (G11-A). The TEXT only, never RecordingCatalog.removeName,
-                // which would take the recording's note, tags and stars with it — from a page about words.
-                HomeUserWrites.deleteTexts(context, picked, page)
+                // leaving the screen cannot stop the batch halfway (G11-A2). The TEXT only, never RecordingCatalog.removeName,
+                // which would take the recording's note, tags and stars with it — from a page about words. The selection
+                // is cleared by the result, after the commit, and keeps any row that could not be deleted (§2.3).
+                LibraryTextDeleter.delete(context, picked, page)
                 showLibraryBulkDelete = false
-                librarySelection = LibrarySelection.EMPTY
             },
             // Cancel keeps the selection: somebody who thought better of a delete has not thought
             // better of the forty rows they spent a minute picking.
@@ -4738,4 +4757,18 @@ private data class CallShareRequest(val names: List<String>, val start: SharePar
 /** How many per-row dialogs are open (they live in row composables HomeScreen cannot see into). */
 internal object HomeDialogGate {
     var rowDialogsOpen by androidx.compose.runtime.mutableIntStateOf(0)
+}
+
+/**
+ * The words of a text delete's result (G11-A2 §2.3): "Deleted N", what could not be deleted (it stays selected), and, while
+ * files beside the recordings are still being brought in line, that they are. Only what is true at publish time.
+ */
+internal fun textDeleteMessage(context: android.content.Context, result: LibraryTextDeleter.BatchResult): String {
+    val res = context.resources
+    val parts = buildList {
+        if (result.deleted.isNotEmpty()) add(res.getQuantityString(R.plurals.library_text_deleted_result, result.deleted.size, result.deleted.size))
+        if (result.failed.isNotEmpty()) add(res.getQuantityString(R.plurals.library_text_not_deleted_result, result.failed.size, result.failed.size))
+        if (result.sidecarsPending > 0) add(res.getString(R.string.library_text_sidecars_updating))
+    }
+    return parts.joinToString(" ")
 }

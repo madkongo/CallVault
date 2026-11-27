@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="zero">تم حذف النصوص: %d.</item>
+        <item quantity="one">تم حذف النصوص: %d.</item>
+        <item quantity="two">تم حذف النصوص: %d.</item>
+        <item quantity="few">تم حذف النصوص: %d.</item>
+        <item quantity="many">تم حذف النصوص: %d.</item>
+        <item quantity="other">تم حذف النصوص: %d.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="zero">تعذّر حذف %d من النصوص، وما زالت محددة.</item>
+        <item quantity="one">تعذّر حذف %d من النصوص، وما زالت محددة.</item>
+        <item quantity="two">تعذّر حذف %d من النصوص، وما زالت محددة.</item>
+        <item quantity="few">تعذّر حذف %d من النصوص، وما زالت محددة.</item>
+        <item quantity="many">تعذّر حذف %d من النصوص، وما زالت محددة.</item>
+        <item quantity="other">تعذّر حذف %d من النصوص، وما زالت محددة.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">جارٍ تحديث الملفات بجانب التسجيلات…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="zero">ما زالت الملفات بجانب %d من التسجيلات تحتوي على نص محذوف. يواصل CallVault المحاولة.</item>
+        <item quantity="one">ما زالت الملفات بجانب %d من التسجيلات تحتوي على نص محذوف. يواصل CallVault المحاولة.</item>
+        <item quantity="two">ما زالت الملفات بجانب %d من التسجيلات تحتوي على نص محذوف. يواصل CallVault المحاولة.</item>
+        <item quantity="few">ما زالت الملفات بجانب %d من التسجيلات تحتوي على نص محذوف. يواصل CallVault المحاولة.</item>
+        <item quantity="many">ما زالت الملفات بجانب %d من التسجيلات تحتوي على نص محذوف. يواصل CallVault المحاولة.</item>
+        <item quantity="other">ما زالت الملفات بجانب %d من التسجيلات تحتوي على نص محذوف. يواصل CallVault المحاولة.</item>
+    </plurals>
+</resources>

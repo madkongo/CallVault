@@ -220,6 +220,11 @@ class CallVaultApplication : Application() {
         ProcessScope.scope.launch {
             com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.system.interop.SidecarMarks.scheduleIfOwed(applicationContext) }
         }
+        // Text deletes (G11-A2, #441): sidecar clean-ups owed from an earlier process are queued again, and old delete stamps
+        // pruned. Only when transcripts.db exists (never created to look, L1); one indexed count.
+        ProcessScope.scope.launch {
+            com.baba.callvault.utils.runCatchingSuspend { com.baba.callvault.data.transcripts.LibraryTextDeleter.atAppStart(applicationContext) }
+        }
         runCatching { SyncScheduler.apply(applicationContext) }
             .onFailure { AppLogger.w(TAG, "Sync scheduler apply failed: ${it.message}") }
 

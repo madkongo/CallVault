@@ -23,7 +23,7 @@ class UserDataScopeGuardTest {
         private val scopeVar = Regex("""\b(?:val|var)\s+(\w+)\s*=\s*rememberCoroutineScope\s*\(\s*\)""")
         private val userData = Regex(
             """\bsaveNote\s*\(|\bwriteNoteRow\s*\(|\bTagRepository\.(?:add|remove|rename|deleteEverywhere|dismissSuggestion)\s*\(|""" +
-                """\bFlagRepository\.(?:add|remove)\s*\(|\bTranscriptRepository\.(?:delete|deleteSummary|deleteRows|deleteSummaryRows)\s*\(""",
+                """\bFlagRepository\.(?:add|remove)\s*\(|\bLibraryTextDeleter\.deleteNow\s*\(""",
         )
 
         fun scan(path: String, src: String): List<Hit> {

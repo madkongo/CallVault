@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G11-A2 (rf/g11a2) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_deleted_result">
+        <item quantity="one">Удалён %d текст.</item>
+        <item quantity="few">Удалено %d текста.</item>
+        <item quantity="many">Удалено %d текстов.</item>
+        <item quantity="other">Удалено %d текста.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_not_deleted_result">
+        <item quantity="one">%d текст не удалось удалить, он остаётся выбранным.</item>
+        <item quantity="few">%d текста не удалось удалить, они остаются выбранными.</item>
+        <item quantity="many">%d текстов не удалось удалить, они остаются выбранными.</item>
+        <item quantity="other">%d текста не удалось удалить, они остаются выбранными.</item>
+    </plurals>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <string name="library_text_sidecars_updating">Обновляются файлы рядом с записями…</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g11a2), needs a native-speaker check -->
+    <plurals name="library_text_sidecars_stale_notice">
+        <item quantity="one">Файл рядом с %d записью всё ещё содержит удалённый текст. CallVault продолжает попытки.</item>
+        <item quantity="few">Файлы рядом с %d записями всё ещё содержат удалённый текст. CallVault продолжает попытки.</item>
+        <item quantity="many">Файлы рядом с %d записями всё ещё содержат удалённый текст. CallVault продолжает попытки.</item>
+        <item quantity="other">Файлы рядом с %d записями всё ещё содержат удалённый текст. CallVault продолжает попытки.</item>
+    </plurals>
+</resources>

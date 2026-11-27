@@ -93,6 +93,8 @@ object TranscriptSidecar {
      * backfill, which must not list Drive once per recording). Never throws except CancellationException.
      *
      * [index] is a listing of the recording folder made once for a pass over many recordings; it is kept up to date here.
+     * [driveIndex] is the same for the Drive folder (G11-A2's clean-up worker lists each side once per run); it is used only
+     * while it is a listing of the Drive folder set now.
      */
     suspend fun applyFor(
         context: Context,
@@ -100,24 +102,29 @@ object TranscriptSidecar {
         settingOn: Boolean = AppPreferences(context).isWriteTranscriptSidecarEnabled(),
         index: FolderIndex? = null,
         drive: Boolean = true,
+        driveIndex: FolderIndex? = null,
     ): SidecarApply = withContext(Dispatchers.IO) {
         // One run per name at a time (review M2): the last run to start reads Room after the last commit, so a refresh that
         // read the text before a text delete can never write it back after the delete's own run.
-        lockFor(displayName).withLock { applyLocked(context, displayName, settingOn, index, drive) }
+        lockFor(displayName).withLock { applyLocked(context, displayName, settingOn, index, drive, driveIndex) }
     }
 
     private val locks = java.util.concurrent.ConcurrentHashMap<String, Mutex>()
 
     private fun lockFor(displayName: String): Mutex = locks.getOrPut(displayName) { Mutex() }
 
-    private suspend fun applyLocked(context: Context, displayName: String, settingOn: Boolean, index: FolderIndex?, drive: Boolean): SidecarApply {
+    private suspend fun applyLocked(
+        context: Context, displayName: String, settingOn: Boolean, index: FolderIndex?, drive: Boolean, driveIndex: FolderIndex?,
+    ): SidecarApply {
         val folders = SidecarMarks.foldersNow(context)
-        val result = applyFolders(context, displayName, settingOn, index, drive)
+        val result = applyFolders(context, displayName, settingOn, index, drive, driveIndex)
         // The folders or the target changed while this ran: what it did proves nothing about the new ones (r4).
         return if (result != SidecarApply.STOOD_DOWN && SidecarMarks.foldersNow(context) != folders) SidecarApply.STOOD_DOWN else result
     }
 
-    private suspend fun applyFolders(context: Context, displayName: String, settingOn: Boolean, index: FolderIndex?, drive: Boolean): SidecarApply {
+    private suspend fun applyFolders(
+        context: Context, displayName: String, settingOn: Boolean, index: FolderIndex?, drive: Boolean, driveIndex: FolderIndex?,
+    ): SidecarApply {
         if (isSidecarName(displayName)) return SidecarApply.SKIPPED_BY_SETTING
         val prefs = AppPreferences(context)
         val folderUri = index?.folder ?: prefs.getRecordingFolderUri()
@@ -146,7 +153,7 @@ object TranscriptSidecar {
             return SidecarApply.FAILED_KEPT
         }?.takeIf { it.isNotBlank() }
         val local = applyLocal(context, displayName, folderUri, name, content, settingOn, index)
-        val remote = if (drive) applyDrive(context, displayName, name, content, settingOn, local) else DriveSide.NOT_CONFIGURED
+        val remote = if (drive) applyDrive(context, displayName, name, content, settingOn, local, driveIndex) else DriveSide.NOT_CONFIGURED
         if (local == SidecarApply.FAILED_KEPT || remote == DriveSide.FAILED) {
             CallEndLog.record(context, "text sidecar: not brought up to date (device=$local drive=$remote); kept")
             return SidecarApply.FAILED_KEPT
@@ -216,7 +223,9 @@ object TranscriptSidecar {
      * the way the transcript step always did (IMMEDIATE copies now; DAILY/WEEKLY's sweep copies the changed file). With the
      * setting off a Drive `.md` is only ever replaced or deleted, never created (R3-M3). A cleared text deletes the Drive file.
      */
-    private fun applyDrive(context: Context, displayName: String, name: String, content: String?, settingOn: Boolean, local: SidecarApply): DriveSide {
+    private fun applyDrive(
+        context: Context, displayName: String, name: String, content: String?, settingOn: Boolean, local: SidecarApply, driveIndex: FolderIndex?,
+    ): DriveSide {
         if (local == SidecarApply.FAILED_KEPT || local == SidecarApply.SKIPPED_BY_SETTING && settingOn) return DriveSide.NOT_CHECKED
         val prefs = AppPreferences(context)
         val driveFolder = prefs.getDriveFolderUri() ?: return DriveSide.NOT_CONFIGURED
@@ -228,10 +237,10 @@ object TranscriptSidecar {
             return runCatching { StorageRouter.routeSidecar(context, displayName, name, FORMAT.mimeType); DriveSide.ROUTED }
                 .getOrElse { AppLogger.w(TAG, "Could not route the transcript sidecar to Drive: ${it.javaClass.simpleName}"); DriveSide.FAILED }
         }
-        val listing = files.list(context, driveFolder) ?: return DriveSide.FAILED
+        val listing = driveIndex?.takeIf { it.folder == driveFolder }?.snapshot() ?: files.list(context, driveFolder) ?: return DriveSide.FAILED
         val existing = listing[name] ?: return DriveSide.ABSENT
         return if (content == null) {
-            if (files.delete(context, existing)) DriveSide.DELETED else DriveSide.FAILED
+            if (files.delete(context, existing)) DriveSide.DELETED.also { driveIndex?.remove(name) } else DriveSide.FAILED
         } else {
             if (files.write(context, existing, content.toByteArray())) DriveSide.REPLACED else DriveSide.FAILED
         }
