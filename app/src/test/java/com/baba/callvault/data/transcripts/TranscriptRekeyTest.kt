@@ -27,6 +27,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +42,25 @@ import org.robolectric.annotation.Config
 class TranscriptRekeyTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
+
+    /** Every name these tests write, in either database. */
+    private val names = listOf(
+        "rekey-old.ogg", "rekey-new.ogg", "rekey-search-old.ogg", "rekey-search-new.ogg", "rekey-a.ogg", "rekey-b.ogg",
+        "rekey-nothing.ogg", "rekey-nothing-2.ogg", "rekey-cat-old.ogg", "rekey-cat-new.ogg", "rekey-forget.ogg", "rekey-userdelete.ogg",
+        "part-old.ogg", "part-new.ogg", "m.ogg",
+    )
+
+    /**
+     * The databases are process-wide singletons shared by every test in the JVM: rows left here broke other tests in a full run (a
+     * leftover catalog row made RecordingNoteTest see a catalog it expects empty). Each test leaves both databases as it found them.
+     */
+    @After
+    fun cleanUp(): Unit = runBlocking {
+        val rdb = com.baba.callvault.data.recordings.db.RecordingDatabase.get(context)
+        names.forEach { rdb.recordingDao().deleteByName(it) }
+        rdb.mergePartDao().deleteParts("m.ogg")
+        TranscriptCascade.deleteFor(context, names, CascadeReason.USER_DELETE)
+    }
 
     private suspend fun seed(name: String) {
         val db = TranscriptDatabase.get(context)
