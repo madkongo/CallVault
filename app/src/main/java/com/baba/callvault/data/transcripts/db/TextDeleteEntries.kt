@@ -66,6 +66,18 @@ data class SidecarDirtyEntry(
     val attempts: Int,
 )
 
+/**
+ * "The user deleted this recording's transcript" (BabApps #475): a LASTING mark, never pruned (a stamp is pruned after 7 days).
+ * Every automatic transcription path (the nightly sweep and the queue drain's pick, an after-call run, any run not tapped by the
+ * user) skips a marked recording, so deleted words never come back on their own. Only the user's own Transcribe or Transcribe
+ * again clears it. A rename and a merge carry it (the later [deletedAt] wins).
+ */
+@Entity(tableName = "user_deleted_text")
+data class UserDeletedTextEntry(
+    @PrimaryKey val displayName: String,
+    val deletedAt: Long,
+)
+
 @Dao
 abstract class TextDeleteDao {
 
@@ -96,6 +108,33 @@ abstract class TextDeleteDao {
 
     @Query("UPDATE text_delete_stamps SET displayName = :to WHERE displayName = :from AND kind = :kind")
     protected abstract suspend fun moveStamp(from: String, to: String, kind: TextKind)
+
+    // --- the lasting "the user deleted this transcript" mark (#475) ---
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    protected abstract suspend fun putUserDeleted(entry: UserDeletedTextEntry)
+
+    /** Marks [displayName]'s transcript as deleted by the user. Call it inside the delete's transaction. */
+    open suspend fun markUserDeleted(displayName: String, now: Long) {
+        val old = userDeleted(displayName)
+        putUserDeleted(UserDeletedTextEntry(displayName, maxOf(now, old?.deletedAt ?: Long.MIN_VALUE)))
+    }
+
+    @Query("SELECT * FROM user_deleted_text WHERE displayName = :displayName")
+    abstract suspend fun userDeleted(displayName: String): UserDeletedTextEntry?
+
+    @Query("SELECT displayName FROM user_deleted_text")
+    abstract suspend fun allUserDeleted(): List<String>
+
+    /** The user asked for this recording to be transcribed (a tap): automatic paths may take it again. */
+    @Query("DELETE FROM user_deleted_text WHERE displayName = :displayName")
+    abstract suspend fun clearUserDeleted(displayName: String)
+
+    /** A merge: [to] is marked when any of [from] is, with the latest time (the max rule, as for stamps). */
+    open suspend fun carryUserDeleted(from: Collection<String>, to: String) {
+        val latest = from.mapNotNull { userDeleted(it)?.deletedAt }.maxOrNull() ?: return
+        markUserDeleted(to, latest)
+    }
 
     // --- dirty marks ---
 
@@ -135,7 +174,8 @@ abstract class TextDeleteDao {
     protected abstract suspend fun dropDirty(displayName: String)
 
     /**
-     * A rename moves both marks to [to] (G11 §2.3, R3-M2). Run it inside the rename's own transaction. Clashes never fail it:
+     * A rename moves every mark to [to] (G11 §2.3, R3-M2; #475). Run it inside the rename's own transaction. Clashes never fail it:
+     * - the lasting user-deleted mark: kept on [to] with the later time;
      * - dirty: if [to] is already marked, one row stays with the earlier `since` and the larger `attempts`;
      * - stamps, per kind: if [to] already has a stamp of that kind, the one with the HIGHER id is kept, the other deleted;
      *   otherwise the stamp moves with its kind and id.
@@ -150,6 +190,11 @@ abstract class TextDeleteDao {
                 if (there == null) moving.copy(displayName = to)
                 else SidecarDirtyEntry(to, since = minOf(there.since, moving.since), attempts = maxOf(there.attempts, moving.attempts)),
             )
+        }
+        val deleted = userDeleted(from)
+        if (deleted != null) {
+            clearUserDeleted(from)
+            markUserDeleted(to, deleted.deletedAt) // max with a mark [to] already has
         }
         for (kind in TextKind.entries) {
             val fromId = newestId(from, kind) ?: continue

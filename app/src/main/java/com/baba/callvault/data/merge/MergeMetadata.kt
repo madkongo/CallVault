@@ -104,10 +104,19 @@ object MergeMetadata {
 
         carrySpeakerTurns(context, mergedName, parts)
 
+        // #475: a part whose transcript the user deleted keeps the merged call off the automatic runs (the max rule), so the
+        // deleted words are never transcribed again into the merged call.
+        // Not carried = the parts are not retired (the caller's rule), so the mark is never lost with them.
+        val markCarried = com.baba.callvault.utils.runCatchingSuspend { db.textDeleteDao().carryUserDeleted(parts.map { it.partName }, mergedName) }
+            .onFailure {
+                val failureClass = it.javaClass.simpleName
+                com.baba.callvault.system.diagnostics.CallEndLog.record(context, "merge: deleted-by-user mark not carried ($failureClass)")
+            }
+
         // Deliberately NOT carried: the summary, which described half a conversation and would be
         // worse than none; and the waveform, which is a cache the playback screen redraws anyway.
         AppLogger.i(TAG, "Merged metadata onto $mergedName: ${segments.size} segments, ${marks.size} marks")
-        return ranCarry
+        return ranCarry && markCarried.isSuccess
     }
 
     /**

@@ -48,7 +48,7 @@ class TranscriptMigration14to15Test {
 
     @Test
     fun `the v14 to v15 migration is exactly the SQL schema 15 declares, index name included`() {
-        assertEquals(declared(15, "text_delete_stamps") + declared(15, "sidecar_dirty"), TranscriptDatabase.MIGRATION_14_15_SQL)
+        assertEquals(declared(15, "text_delete_stamps") + declared(15, "sidecar_dirty") + declared(15, "user_deleted_text"), TranscriptDatabase.MIGRATION_14_15_SQL)
         assertTrue(TranscriptDatabase.MIGRATION_14_15_SQL.any { "`index_text_delete_stamps_displayName_kind`" in it })
     }
 
@@ -87,6 +87,7 @@ class TranscriptMigration14to15Test {
             val marks = room.textDeleteDao()
             assertNull("the stamps start empty", marks.maxId())
             assertEquals("no mark starts dirty", 0, marks.dirtyCount())
+            assertTrue("no transcript starts marked as deleted by the user (#475)", marks.allUserDeleted().isEmpty())
             assertTrue(room.openHelper.readableDatabase.version == TranscriptDatabase.SCHEMA_VERSION)
             assertEquals(15, TranscriptDatabase.SCHEMA_VERSION)
         } finally {

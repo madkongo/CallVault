@@ -13,6 +13,7 @@ import com.baba.callvault.data.transcripts.TranscribeAgainBackup
 import com.baba.callvault.data.transcripts.db.TranscriptDao
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.data.transcripts.db.TranscriptState
 
 /**
@@ -21,6 +22,7 @@ import com.baba.callvault.data.transcripts.db.TranscriptState
  * | read | answer |
  * |---|---|
  * | the request carries the explicit UNREAD flag | [Blocked]: not run, the row settled, "tap again" |
+ * | an automatic run (not a tap) of a transcript the user deleted (#475, the lasting mark) | [Blocked]: not run, the row settled |
  * | newest `(name, TRANSCRIPT)` stamp `id > requestSeq` | [Blocked]: not run, the row settled |
  * | the read throws | [StoreUnread]: not run, row QUEUED with its reason, retried |
  * | no transcript database | [Proceed] with no current row (nothing can have been deleted) |
@@ -37,6 +39,7 @@ object RunPreCheck {
     const val LINE_UNCONFIRMED = "transcription not run: could not confirm the text was not deleted; tap again"
     const val LINE_DELETED = "transcription not run: text deleted after request"
     const val LINE_STORE_UNREAD = "transcription not run: store unreadable"
+    const val LINE_USER_DELETED = "transcription not run: the user deleted this transcript; only a tap transcribes it again"
     const val STORE_UNREAD_REASON = "could not read the transcript store"
 
     suspend fun check(context: Context, token: RunToken, dao: () -> TranscriptDao): Result {
@@ -51,6 +54,20 @@ object RunPreCheck {
             return StoreUnread(rowExists = false)
         }
         if (token.requestSeqUnread) return StoreUnread(rowExists = current != null)
+        // #475: an automatic run (sweep, queue drain, after-call) never brings back a transcript the user deleted; only a tap may.
+        if (token.kind != RunKind.TAP) {
+            val deleted = try {
+                TranscriptDatabase.get(context).textDeleteDao().userDeleted(token.name)
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return StoreUnread(rowExists = current != null)
+            }
+            if (deleted != null) {
+                CallEndLog.record(context, LINE_USER_DELETED)
+                return Blocked(LINE_USER_DELETED, tellUser = false)
+            }
+        }
         return when (val stamp = DeleteStamps.newestId(context, token.name, DeleteStamps.Kind.TRANSCRIPT)) {
             is DeleteStamps.Read -> if (stamp.id > token.requestSeq) Blocked(LINE_DELETED, tellUser = false) else Proceed(current)
             DeleteStamps.None -> Proceed(current)

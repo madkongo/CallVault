@@ -36,7 +36,7 @@ import kotlinx.coroutines.flow.update
  * | step | Transcripts page | Summaries page |
  * |---|---|---|
  * | 0. before the FIFO item (L10) | the recording's transcription cancel AND its summary cancel | its summary cancel ONLY (R2-H1) |
- * | 1. one transaction per name | transcript rows; stamps (name, TRANSCRIPT) and (name, SUMMARY); the dirty mark | summary row; stamp (name, SUMMARY); the dirty mark |
+ * | 1. one transaction per name | transcript rows; stamps (name, TRANSCRIPT) and (name, SUMMARY); the lasting user-deleted mark (#475); the dirty mark | summary row; stamp (name, SUMMARY); the dirty mark |
  * | 2. after the commit | the Transcribe-again backup cleared; the sidecar worker queued | the worker queued; the backup and the transcript never touched |
  *
  * - The stamps make a run REQUESTED before the delete store nothing however late it claims (G10 §2.7). The Transcripts page
@@ -178,6 +178,8 @@ object LibraryTextDeleter {
                 db.transcriptDao().deleteFor(name)
                 marks.stamp(name, TextKind.TRANSCRIPT, now)
                 marks.stamp(name, TextKind.SUMMARY, now)
+                // Lasting (#475): no automatic run (the nightly sweep, after-call) transcribes it again; only the user's tap does.
+                marks.markUserDeleted(name, now)
             }
             LibraryRowActions.Page.Summaries -> {
                 db.summaryDao().deleteFor(name)

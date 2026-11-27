@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.utils.AppLogger
 import android.content.Context
@@ -86,7 +87,20 @@ object TranscriptionQueue {
             emptyMap()
         }
 
+        // #475: a transcript the user deleted is never picked again by the queue (the sweep, the drain); only a tap brings it back.
+        // Unreadable: nothing is queued this run (never "none deleted").
+        val userDeleted: Set<String> = if (!TranscriptDatabase.exists(context)) emptySet() else {
+            runCatchingSuspend { TranscriptDatabase.get(context).textDeleteDao().allUserDeleted().toSet() }.getOrElse {
+                val failureClass = it.javaClass.simpleName
+                CallEndLog.record(context, "transcription queue: deleted-by-user marks unread ($failureClass); nothing queued this run")
+                return emptyList()
+            }
+        }
+        val skippedDeleted = transcribable.count { it.displayName in userDeleted }
+        if (skippedDeleted > 0) CallEndLog.record(context, "transcription queue: $skippedDeleted recording(s) skipped: the user deleted their transcript")
+
         val eligible = transcribable.filter { entry ->
+            if (entry.displayName in userDeleted) return@filter false
             when (states[entry.displayName]) {
                 null, TranscriptState.QUEUED -> true
                 TranscriptState.DONE, TranscriptState.RUNNING, TranscriptState.FAILED -> false

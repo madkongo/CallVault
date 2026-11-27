@@ -133,6 +133,8 @@ object TranscriptRepository {
      * [language] is the language picked for this recording alone, null meaning "use the setting".
      */
     suspend fun retry(context: Context, displayName: String, language: String? = null) {
+        // The user's own Transcribe: automatic runs may take this recording again (#475).
+        UserDeletedText.clearOnUserRequest(context, displayName)
         resetForRun(context, displayName)
         transcribeNow(context, displayName, language)
     }

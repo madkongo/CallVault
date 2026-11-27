@@ -39,6 +39,8 @@ object TranscribeAgain {
         deleteSummary: Boolean,
     ) {
         val dao = TranscriptDatabase.get(context).transcriptDao()
+        // The user's own Transcribe again: automatic runs may take this recording again (#475).
+        UserDeletedText.clearOnUserRequest(context, displayName)
         val current = dao.findTranscript(displayName)
         val redoAlreadyOpen = current != null &&
             (current.state == TranscriptState.QUEUED || current.state == TranscriptState.RUNNING) &&

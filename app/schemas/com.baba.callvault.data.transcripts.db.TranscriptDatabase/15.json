@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 15,
-    "identityHash": "a7c2d0f3819e05328c2a4c9451ac7673",
+    "identityHash": "75e66844eb3036ef18846723bfce5ad9",
     "entities": [
       {
         "tableName": "transcripts",
@@ -736,11 +736,35 @@
             "displayName"
           ]
         }
+      },
+      {
+        "tableName": "user_deleted_text",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`displayName` TEXT NOT NULL, `deletedAt` INTEGER NOT NULL, PRIMARY KEY(`displayName`))",
+        "fields": [
+          {
+            "fieldPath": "displayName",
+            "columnName": "displayName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deletedAt",
+            "columnName": "deletedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "displayName"
+          ]
+        }
       }
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'a7c2d0f3819e05328c2a4c9451ac7673')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '75e66844eb3036ef18846723bfce5ad9')"
     ]
   }
 }

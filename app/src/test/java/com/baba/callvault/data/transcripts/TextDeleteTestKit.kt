@@ -28,6 +28,7 @@ internal object TextDeleteTestKit {
         val sql = TranscriptDatabase.get(context).openHelper.writableDatabase
         sql.execSQL("DELETE FROM text_delete_stamps")
         sql.execSQL("DELETE FROM sidecar_dirty")
+        sql.execSQL("DELETE FROM user_deleted_text")
     }
 
     fun reset(context: Context) {
