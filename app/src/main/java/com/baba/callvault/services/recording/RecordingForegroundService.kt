@@ -175,6 +175,14 @@ class RecordingForegroundService : Service() {
         @Volatile
         var isAppMixSession: Boolean = false
             private set
+
+        /**
+         * Sweep M6: when (elapsedRealtime) this service last handled a call's START, MANUAL_START or STANDBY. The call-session
+         * manager compares it with when Android took its start command, to tell a handled start from one that never arrived.
+         */
+        @Volatile
+        var lastCallCommandHandledAtMs: Long = 0L
+            internal set
     }
 
     // ── Dependencies ──────────────────────────────────────────────────────────
@@ -518,6 +526,9 @@ class RecordingForegroundService : Service() {
      */
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
+        if (action == ACTION_START_RECORDING || action == ACTION_MANUAL_START || action == ACTION_STANDBY) {
+            lastCallCommandHandledAtMs = android.os.SystemClock.elapsedRealtime()   // M6: the start command arrived here
+        }
         val quietStandby = action == ACTION_STANDBY && intent?.getBooleanExtra(EXTRA_QUIET_STANDBY, false) == true
 
         var currentMeta = currentState.metadata

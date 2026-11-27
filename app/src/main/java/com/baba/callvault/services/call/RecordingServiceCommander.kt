@@ -23,19 +23,29 @@ import com.baba.callvault.system.permissions.PermissionChecks
  */
 class RecordingServiceCommander(private val appContext: Context) {
 
-    /** @param extras adds this command's own extras (the STOP's late-number snapshot, #265; the quiet standby, #375). */
-    fun send(action: String, metadata: RecordingMetadata? = null, extras: (Intent) -> Unit = {}) {
+    /**
+     * @param extras adds this command's own extras (the STOP's late-number snapshot, #265; the quiet standby, #375).
+     * @return false only when Android refused a start (sweep M6); a stop always answers true (its refusal has its own fallback).
+     */
+    fun send(action: String, metadata: RecordingMetadata? = null, extras: (Intent) -> Unit = {}): Boolean {
         val intent = Intent(appContext, RecordingForegroundService::class.java).apply {
             this.action = action
             if (metadata != null) putExtra(RecordingMetadata.EXTRA_METADATA, metadata)
             extras(this)
         }
-        if (action == RecordingForegroundService.ACTION_STOP_RECORDING) stop(action, intent) else start(action, intent)
+        if (action == RecordingForegroundService.ACTION_STOP_RECORDING) {
+            stop(action, intent)
+            return true
+        }
+        return start(action, intent)
     }
 
-    private fun start(action: String, intent: Intent) {
+    private fun start(action: String, intent: Intent): Boolean {
         when (val outcome = ForegroundStartGuard.attempt { appContext.startForegroundService(intent) }) {
-            ForegroundStartGuard.Outcome.Started -> ForegroundStartGuard.clearRefused(appContext)
+            ForegroundStartGuard.Outcome.Started -> {
+                ForegroundStartGuard.clearRefused(appContext)
+                return true
+            }
             is ForegroundStartGuard.Outcome.Refused -> {
                 CallEndLog.record(appContext, ForegroundStartGuard.describe(action, outcome.cause, batteryExempt()))
                 ForegroundStartGuard.markRefused(appContext)
@@ -43,6 +53,7 @@ class RecordingServiceCommander(private val appContext: Context) {
                     // One message per cause (G07 §2.1, M3): 4733 now says it and carries Restart now, so 4741 goes. One cancel, no I/O.
                     .onSuccess { KeepAliveDownNotice.clear(appContext) }
                     .onFailure { CallEndLog.record(appContext, "could not post the start-refused notice: ${it.javaClass.simpleName}") }
+                return false
             }
         }
     }

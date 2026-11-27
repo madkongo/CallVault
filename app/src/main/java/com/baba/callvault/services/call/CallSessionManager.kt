@@ -135,6 +135,18 @@ class CallSessionManager private constructor(context: Context) {
         /** The user's own settings kept this call from being recorded (review C113); it is noted as seen when it ends. */
         var wasDeliberatelySkipped: Boolean = false
 
+        /** Sweep M6: how many of this call's start commands Android refused. */
+        var startRefusals: Int = 0
+
+        /** Sweep M6: when (elapsedRealtime) Android took this call's start command; 0 = none taken. */
+        var startSentAtMs: Long = 0L
+
+        /** Sweep M6: the one re-send of an unconfirmed start was made. */
+        var startResent: Boolean = false
+
+        /** Sweep M6: sends this call's start command again, exactly as first sent; true when Android took it. */
+        var lastStart: (() -> Boolean)? = null
+
         /**
          * What the call's events said about the number (#265): known, withheld, or not read at all. Only ever upgraded
          * ([NumberEvidence.best]) and only before the start intent, like [currentMetadata].
@@ -165,6 +177,10 @@ class CallSessionManager private constructor(context: Context) {
             currentMetadata = null
             wasRecordingServiceStartIntentSend = false
             wasDeliberatelySkipped = false
+            startRefusals = 0
+            startSentAtMs = 0L
+            startResent = false
+            lastStart = null
             numberEvidence = null
             wasAutoRecorded = false
             lateNumber = null
@@ -376,6 +392,7 @@ class CallSessionManager private constructor(context: Context) {
 
         // After the start intent the call's details are locked (H4): a proven number is kept apart, for the rules.
         if (session.wasRecordingServiceStartIntentSend) {
+            withContext(Dispatchers.Main) { resendUnconfirmedStart() }
             if (numberProven && evidence is NumberEvidence.Known) noteLateNumber(evidence)
             return
         }
@@ -502,44 +519,100 @@ class CallSessionManager private constructor(context: Context) {
         // IGNORE is genuinely "do nothing" — note that the OFFER branch is not: it posts a standby
         // notification with a Record button, on every call. Someone who turned phone-call recording
         // off wants silence, not a prompt each time.
-        when (RecordingPolicy.forCarrierCall(
+        // Sweep M6: the command this call starts with, kept so it can be sent again exactly as it was; null = nothing to send.
+        val start: (() -> Boolean)? = when (RecordingPolicy.forCarrierCall(
             carrierEnabled = preferences.isCarrierRecordingEnabled(),
             autoRecord = autoRecord,
         )) {
-            RecordingPolicy.CarrierAction.IGNORE ->
+            RecordingPolicy.CarrierAction.IGNORE -> {
                 AppLogger.i(TAG, "Phone-call recording is off — ignoring this ${sessionMetadata.direction} call entirely.")
+                null
+            }
 
             RecordingPolicy.CarrierAction.RECORD -> {
                 session.wasAutoRecorded = true
-                reportGapIfPrerequisiteMissing(sessionMetadata)
+                if (session.startRefusals == 0) reportGapIfPrerequisiteMissing(sessionMetadata)
                 if (sessionMetadata.direction == RecordingDirection.OUTGOING && preferences.isRecordFromAnswerEnabled()) {
                     // Standby warms the daemon at the dial, exactly as it does for a call that is
                     // offered rather than recorded; the start follows when the far end picks up.
                     AppLogger.i(TAG, "Sending standby INTENT for ${sessionMetadata.direction} call; recording starts when it is answered.")
-                    sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata)
+                    answerJob?.cancel()
                     answerJob = managerScope.launch { startWhenAnswered(sessionMetadata) }
+                    ({ sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) })
                 } else {
                     AppLogger.i(TAG, "Sending start INTENT for ${sessionMetadata.direction} call to RecordingForegroundService.")
-                    sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, sessionMetadata)
+                    ({ sendServiceCommand(RecordingForegroundService.ACTION_START_RECORDING, sessionMetadata) })
                 }
             }
 
             RecordingPolicy.CarrierAction.OFFER -> {
                 session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER)
                 AppLogger.i(TAG, "Sending standby INTENT for ${sessionMetadata.direction} call to RecordingForegroundService.")
-                sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata)
+                ({ sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) })
             }
 
             // #375: the user's own rule skipped this call: the same standby with Record, without the heads-up.
             RecordingPolicy.CarrierAction.OFFER_QUIET -> {
                 session.wasDeliberatelySkipped = ExcludedCallPolicy.isDeliberateSkip(RecordingPolicy.CarrierAction.OFFER_QUIET)
                 CallEndLog.record(appContext, "rule skip ${autoRecord.ruleSkip}: quiet standby")
-                sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) {
-                    it.putExtra(RecordingForegroundService.EXTRA_QUIET_STANDBY, true)
-                }
+                ({
+                    sendServiceCommand(RecordingForegroundService.ACTION_STANDBY, sessionMetadata) {
+                        it.putExtra(RecordingForegroundService.EXTRA_QUIET_STANDBY, true)
+                    }
+                })
             }
         }
-        session.wasRecordingServiceStartIntentSend = true
+        if (start == null) {
+            session.wasRecordingServiceStartIntentSend = true
+            return
+        }
+        noteStartSent(start, start())
+    }
+
+    /**
+     * Sweep M6: what a start send leaves behind. Taken: the call is locked and the service is expected to confirm. A first
+     * refusal: the call stays open so the next phone-state change evaluates and sends once more. A refused re-send: locked, said.
+     */
+    private fun noteStartSent(start: () -> Boolean, sent: Boolean) {
+        session.lastStart = start
+        when (StartIntentConfirm.afterSend(sent, session.startRefusals)) {
+            StartIntentConfirm.AfterSend.LOCK -> {
+                session.startSentAtMs = android.os.SystemClock.elapsedRealtime()
+                session.wasRecordingServiceStartIntentSend = true
+            }
+            StartIntentConfirm.AfterSend.RETRY_ONCE -> {
+                session.startRefusals++
+                CallEndLog.record(appContext, "M6: the call's start was refused; it is sent once more at the next phone-state change")
+            }
+            StartIntentConfirm.AfterSend.GIVE_UP -> {
+                session.startRefusals++
+                session.wasRecordingServiceStartIntentSend = true
+                CallEndLog.record(appContext, "M6: the call's start was refused again; no more re-sends for this call")
+            }
+        }
+    }
+
+    /**
+     * Sweep M6: a start Android took but the phone-call service never handled (it died first, or the intent was lost) is sent
+     * once more at the next phone-state change of the call. Main thread.
+     */
+    private fun resendUnconfirmedStart() {
+        val start = session.lastStart ?: return
+        if (!StartIntentConfirm.resendUnconfirmed(
+                sentAtMs = session.startSentAtMs,
+                handledAtMs = RecordingForegroundService.lastCallCommandHandledAtMs,
+                alreadyResent = session.startResent,
+                nowMs = android.os.SystemClock.elapsedRealtime(),
+            )
+        ) return
+        session.startResent = true
+        val sent = start()
+        CallEndLog.record(
+            appContext,
+            "M6: the call's start was not handled by the recording service within ${StartIntentConfirm.CONFIRM_GRACE_MS} ms; " +
+                "sent once more (${if (sent) "taken" else "refused"})",
+        )
+        if (sent) session.startSentAtMs = android.os.SystemClock.elapsedRealtime()
     }
 
     /**
