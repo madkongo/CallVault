@@ -84,6 +84,9 @@ object RepairFolder {
     private fun midCopyCrash(context: Context): Boolean =
         com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(File(context.filesDir, ClockChangeLog.DIR), RepairDebugFaults.Fault.REPAIR_CRASH_MID_COPY)
 
+    /** Test seam (round 3, M2): the REAL RepairFolder, RepairPublish and StagedPublish over a fake provider. */
+    @Volatile internal var providerForTest: com.baba.callvault.system.storage.StagedPublish.Saf? = null
+
     fun publish(
         context: Context, folder: Uri?, raw: File, src: File, name: String, mime: String, publishId: String, budgetMs: Long,
         shouldStop: () -> Boolean, keyPrefix: String = "",
@@ -100,9 +103,12 @@ object RepairFolder {
                 else -> throw RepairPublish.Unknown("$what: ${r.javaClass.simpleName}")
             }
         }
-        val problem = runCatching { bounded("folder-check", META_CAP_MS) { SafHelper.folderProblem(context, target) ?: "" } }.getOrNull()
-        if (problem == null || problem.isNotEmpty()) return RepairPublish.Result.Retry("folder_not_usable_or_unknown")
-        val dir = DocumentFile.fromTreeUri(context, target) ?: return RepairPublish.Result.Retry("folder_not_usable")
+        val fake = providerForTest
+        if (fake == null) {
+            val problem = runCatching { bounded("folder-check", META_CAP_MS) { SafHelper.folderProblem(context, target) ?: "" } }.getOrNull()
+            if (problem == null || problem.isNotEmpty()) return RepairPublish.Result.Retry("folder_not_usable_or_unknown")
+        }
+        val dir = if (fake != null) null else DocumentFile.fromTreeUri(context, target) ?: return RepairPublish.Result.Retry("folder_not_usable")
         val saf = object : RepairPublish.Saf {
             // G16 round 2: ONE publish path. The create IS the shared hidden-staging publish (publish id = the repair id, the private
             // copy's content key), each provider call its own bound, the copy stopping for a call, inside this attempt's deadline.
@@ -112,19 +118,27 @@ object RepairFolder {
                     context, target, name, mime, src, com.baba.callvault.system.storage.StagingRegister.Caller.REPAIR, durable = true,
                     publishId = publishId, shouldStop = shouldStop, deadlineElapsedMs = deadline,
                     crashMidCopy = midCopyCrash(context),
+                    // Round 3 (M2): the renamed final URI is committed into the raw's note at once, so a kill between the rename and
+                    // RepairPublish's own commit leaves `publishingUri`, which its resume adopts or deletes by size + content key.
+                    onRenamed = { t -> t.finalUri?.let { RepairState.update(raw, mapOf(keyPrefix + RepairPublish.KEY_PUBLISHING_URI to it)) } },
                 )?.let { it.uri to it.name }
             override fun write(uri: String): Boolean = runCatching { size(uri) }.getOrNull() == src.length()
-            override fun size(uri: String): Long? = bounded("size", META_CAP_MS) { documentSize(context, uri.toUri()) }
+            override fun size(uri: String): Long? =
+                if (fake != null) fake.query(uri)?.size else bounded("size", META_CAP_MS) { documentSize(context, uri.toUri()) }
             private val lookup = FolderLookup(context, target)
-            override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) { lookup.find(name) }
+            override fun find(name: String): RepairPublish.Found? =
+                if (fake != null) fake.findByName(name)?.let { u -> fake.query(u)?.let { RepairPublish.Found(u, it.size, Long.MAX_VALUE) } }
+                else bounded("find", META_CAP_MS) { lookup.find(name) }
             override fun delete(uri: String): Boolean =
-                bounded("delete", META_CAP_MS) { DocumentsContract.deleteDocument(context.contentResolver, uri.toUri()) } == true
+                if (fake != null) fake.delete(uri)
+                else bounded("delete", META_CAP_MS) { DocumentsContract.deleteDocument(context.contentResolver, uri.toUri()) } == true
             // G16 §2.4 (reconciled): a resume candidate is ours only with the content key of the bytes still kept privately; once
             // that file is gone, the stored URI + size. Bounded like every other folder call; a timeout is UNKNOWN (Retry).
             override fun contentMatches(uri: String): RepairPublish.Match {
                 if (!src.isFile) return RepairPublish.Match.NO_PRIVATE_COPY
                 val ours = com.baba.callvault.system.storage.SafPublish.privateKey(src) ?: return RepairPublish.Match.UNKNOWN
-                val theirs = runCatching {
+                val theirs = if (fake != null) fake.query(uri)?.let { fake.contentKey(uri, it.size) } ?: return RepairPublish.Match.UNKNOWN
+                else runCatching {
                     bounded("key", META_CAP_MS) {
                         val size = documentSize(context, uri.toUri()) ?: return@bounded null
                         com.baba.callvault.data.recordings.FileFingerprint.of(context, uri.toUri(), size, 0L)?.contentKey()

@@ -79,8 +79,10 @@ class StagedPublish(
         fun create(name: String, mime: String): String?
         /** Writes the private file into [uri]; [Write.STOPPED] when the caller's stop (a call starting) ended it. */
         fun write(uri: String): Write
-        /** Whether a timed-out write of [publishId] still holds its slot (its late bytes may still be landing). */
+        /** Whether a timed-out write of attempt [publishId] still holds its slot (its late bytes may still be landing). */
         fun writeRunning(publishId: String): Boolean
+        /** Whether a timed-out create of attempt [publishId] still holds its slot (round 3, general L1: it may still land). */
+        fun createRunning(publishId: String): Boolean
         /** Renames [uri]; the new URI, or null when refused. A provider exception (not a timeout) may come after the rename happened. */
         fun rename(uri: String, name: String): String?
         /** The document at [uri], or null when it no longer resolves. Throws when the provider cannot say. */
@@ -99,6 +101,10 @@ class StagedPublish(
         fun put(row: StagingRegister.Row): Boolean
         fun stage(publishId: String, uri: String): Boolean
         fun remove(publishId: String): Boolean
+        /** Removes every row whose URI is [uri]. */
+        fun removeUri(uri: String): Boolean
+        /** Round 3 (L2): the direct path's document under the final name, tracked until its copy is complete. */
+        fun direct(publishId: String, uri: String): Boolean
         /** Every row, or null when the register cannot be read (UNKNOWN). */
         fun all(): List<StagingRegister.Row>?
     }
@@ -115,8 +121,10 @@ class StagedPublish(
         val token: PublishToken?,
         val nowMs: Long,
         val mergeInputs: List<String> = emptyList(),
-        /** The publish id to use (G02-E's repair passes its repair id); a token's or a new one otherwise. */
+        /** The LOGICAL publish (G02-E's repair passes its repair id; a token's id; else a new one): the token's and rows' owner key. */
         val publishId: String? = null,
+        /** This ATTEMPT's id (round 3, M1: fresh per attempt): the register row's key and the slot names. A new one when null. */
+        val attemptId: String? = null,
         /** How many times a resume already found the content key unreadable. */
         val keyFailures: Int = 0,
         val onKeyUnknown: () -> Unit = {},
@@ -134,11 +142,16 @@ class StagedPublish(
         data object Next : Step
     }
 
+    /** This attempt's id while [publish] runs (the slots of its provider calls are named for it). */
+    private var attempt: String = ""
+
     fun publish(r: Request): Result? {
-        val publishId = r.publishId ?: r.token?.publishId ?: UUID.randomUUID().toString()
+        val owner = r.publishId ?: r.token?.publishId ?: UUID.randomUUID().toString()
+        val publishId = r.attemptId ?: UUID.randomUUID().toString()
+        attempt = publishId
         LIVE.add(publishId)
         try {
-            return when (val s = steps(r, publishId)) {
+            return when (val s = steps(r, owner, publishId)) {
                 is Step.Done -> s.result
                 is Step.Keep -> { log("publish: ${s.why}; the private copy is kept for a later try"); null }
                 Step.Next -> null
@@ -148,11 +161,11 @@ class StagedPublish(
         }
     }
 
-    private fun steps(r: Request, publishId: String): Step {
+    private fun steps(r: Request, owner: String, publishId: String): Step {
         val key = lazy { runCatching { r.privateKey() }.getOrNull() }
         if (r.token != null) {
             if (r.keyFailures >= PublishToken.MAX_KEY_FAILURES) return Step.Keep("an earlier save cannot be read back to compare it")
-            when (val s = resume(r, r.token, publishId, key)) {
+            when (val s = resume(r, r.token, key)) {
                 Step.Next -> log("publish: resume found no matching earlier save")
                 else -> return s
             }
@@ -165,14 +178,14 @@ class StagedPublish(
                 else -> return s
             }
         }
-        return fresh(r, publishId)
+        return fresh(r, owner, publishId)
     }
 
-    private fun fresh(r: Request, publishId: String): Step {
+    private fun fresh(r: Request, owner: String, publishId: String): Step {
         val stagingName = RecordingNames.hiddenStagingName(r.fileName)
         val row = StagingRegister.Row(
             publishId, StagingRegister.State.CREATING, null, stagingName, r.folder, r.nowMs, r.caller, r.fileName, r.expectedSize,
-            r.privatePath, r.mergeInputs,
+            r.privatePath, r.mergeInputs, ownerKey = owner, contentKey = keyNow(r),
         )
         if (!runCatching { register.put(row) }.getOrDefault(false)) return Step.Keep("staging register write failed")
         val staged = try {
@@ -185,15 +198,15 @@ class StagedPublish(
         if (staged == null) {
             runCatching { register.remove(publishId) }
             log("publish: direct (provider refused a staging name)")
-            return direct(r)
+            return direct(r, owner)
         }
         if (!runCatching { register.stage(publishId, staged) }.getOrDefault(false)) log("publish: staging register update failed")
-        val token = PublishToken(publishId, staged, null, r.expectedSize)
+        val token = PublishToken(owner, staged, null, r.expectedSize)
         runCatching { r.onCreated(token) }.onFailure { log("publish: the token could not be written (${it.javaClass.simpleName})") }
         when (writeOf(staged)) {
             null -> return Step.Keep("the copy did not finish in time") // no delete: the late write may still be running
             Write.STOPPED -> return Step.Keep("the copy stopped for a call")
-            Write.FAILED -> { deleteOwn(publishId, staged); return Step.Keep("the copy failed") }
+            Write.FAILED -> { deleteOwn(staged, publishId); return Step.Keep("the copy failed") }
             Write.OK -> Unit
         }
         val renamed = try {
@@ -201,14 +214,14 @@ class StagedPublish(
         } catch (e: Unknown) {
             return Step.Keep("the rename did not answer in time") // the token and the row let a resume adopt a late rename
         } catch (e: Exception) {
-            return afterRenameThrew(r, token, lazy { runCatching { r.privateKey() }.getOrNull() })
+            return afterRenameThrew(r, token, lazy { runCatching { r.privateKey() }.getOrNull() }, publishId)
         }
         if (renamed == null) {
-            deleteOwn(publishId, staged)
+            deleteOwn(staged, publishId)
             log("publish: direct (provider refused the rename)")
-            return direct(r)
+            return direct(r, owner)
         }
-        return Step.Done(finish(r, token, renamed, adopted = false))
+        return Step.Done(finish(r, token, renamed, adopted = false, rowId = publishId))
     }
 
     private fun writeOf(uri: String): Write? = try {
@@ -220,9 +233,12 @@ class StagedPublish(
     }
 
     /** The resume rules of step 1. */
-    private fun resume(r: Request, t: PublishToken, publishId: String, key: Lazy<String?>): Step {
+    private fun resume(r: Request, t: PublishToken, key: Lazy<String?>): Step {
         try {
-            if (saf.writeRunning(publishId)) return Step.Keep("an earlier copy of this call is still being written")
+            // The attempt that made the token's staging document: never touched while its timed-out write may still be landing.
+            val rows = register.all() ?: return Step.Keep("the staging register cannot be read")
+            val tokenRow = t.stagingUri?.let { u -> rows.firstOrNull { it.uri == u } }
+            if (tokenRow != null && saf.writeRunning(tokenRow.publishId)) return Step.Keep("an earlier copy of this call is still being written")
             t.finalUri?.let { uri ->
                 val doc = saf.query(uri)
                 if (doc != null) when (matches(uri, doc, r, key)) {
@@ -235,7 +251,7 @@ class StagedPublish(
                 val doc = saf.query(uri)
                 when {
                     doc == null -> Unit // renamed on a path-id provider, or gone: look at the name family below
-                    RecordingNames.isHiddenStaging(doc.name) -> return finishOwnStaging(r, t, uri, doc, key)
+                    RecordingNames.isHiddenStaging(doc.name) -> return finishOwnStaging(r, t, uri, doc, key, tokenRow?.publishId)
                     else -> return when (matches(uri, doc, r, key)) {
                         true -> Step.Done(adopt(r, t, uri, doc))
                         null -> keyUnknown(r)
@@ -250,23 +266,28 @@ class StagedPublish(
     }
 
     /** Our own complete staging document is renamed (never uploaded again); an incomplete one is deleted by its exact URI. */
-    private fun finishOwnStaging(r: Request, t: PublishToken, uri: String, doc: Doc, key: Lazy<String?>): Step {
+    private fun finishOwnStaging(r: Request, t: PublishToken, uri: String, doc: Doc, key: Lazy<String?>, rowId: String?): Step {
         if (doc.size < r.expectedSize) {
-            deleteOwn(t.publishId, uri)
+            deleteOwn(uri, rowId)
             return Step.Next
         }
         return when (matches(uri, doc, r, key)) {
             null -> keyUnknown(r)
-            false -> Step.Next // ours by URI, other bytes: left for the sweep, a new copy is made under the next name
+            false -> {
+                // Round 3 (M2): G02-E regenerates the repaired file (MediaMuxer's mvhd time), so an earlier attempt's complete part
+                // of other bytes is obsolete while the new private copy is intact: the repair worker removes it by its URI.
+                if (r.caller == StagingRegister.Caller.REPAIR) deleteOwn(uri, rowId)
+                Step.Next // otherwise ours by URI with other bytes: its row stays tracked and the sweep resolves it
+            }
             true -> {
                 val renamed = try {
                     saf.rename(uri, r.fileName)
                 } catch (e: Unknown) {
                     return Step.Keep("the rename did not answer in time")
                 } catch (e: Exception) {
-                    return afterRenameThrew(r, t.copy(stagingUri = uri), key)
+                    return afterRenameThrew(r, t.copy(stagingUri = uri), key, rowId)
                 } ?: return Step.Keep("the provider refused to rename an earlier save")
-                Step.Done(finish(r, t.copy(stagingUri = uri), renamed, adopted = true))
+                Step.Done(finish(r, t.copy(stagingUri = uri), renamed, adopted = true, rowId = rowId))
             }
         }
     }
@@ -276,22 +297,62 @@ class StagedPublish(
         if (row.publishId != publishId && row.publishId in LIVE) return Step.Keep("another save of this call is running")
         if (saf.writeRunning(row.publishId)) return Step.Keep("an earlier copy of this call is still being written")
         return try {
-            val uri = row.uri ?: if (saf.pathIds) saf.findByName(row.hiddenName) else return Step.Next // the sweep looks for it
+            val uri = row.uri ?: run {
+                // Round 3 (general L1, Kotlin L5): a create of that attempt still hung in this process may yet land: keep.
+                if (saf.createRunning(row.publishId)) return Step.Keep("an earlier create of this call has not answered yet")
+                if (saf.pathIds) saf.findByName(row.hiddenName) else return Step.Next // the sweep looks for it
+            }
             if (uri == null) {
                 runCatching { register.remove(row.publishId) } // a create that never happened (a direct, definite answer)
                 return Step.Next
             }
             val doc = saf.query(uri)
             if (doc == null) {
+                // Renamed on a path-id provider (its staging URI is gone) before the attempt could record it: this attempt's own
+                // document is recognised in the name family by the key the private copy had THEN (round 3, a regenerated repair).
+                val earlier = row.contentKey?.let { k -> familyByKey(r, row, k) }
+                if (earlier != null) return Step.Done(adopt(r, PublishToken(row.ownerKey, null, null, row.expectedSize), earlier.first, earlier.second, row.publishId))
                 runCatching { register.remove(row.publishId) }
                 return Step.Next
             }
+            val owned = PublishToken(row.ownerKey, uri, null, row.expectedSize)
+            if (row.state == StagingRegister.State.DIRECT) return directRow(r, row, owned, uri, doc, key)
             if (!RecordingNames.isHiddenStaging(doc.name)) return Step.Next
-            finishOwnStaging(r, PublishToken(row.publishId, uri, null, row.expectedSize), uri, doc, key)
+            finishOwnStaging(r, owned, uri, doc, key, row.publishId)
         } catch (e: Exception) {
             Step.Keep("an earlier copy of this call could not be read")
         }
     }
+
+    /**
+     * Round 3 (L2): the direct path's document under the final name. Incomplete → deleted by its URI (the private copy is the
+     * audio); complete with our content key → it is the save, adopted; anything else stays tracked for the sweep.
+     */
+    private fun directRow(r: Request, row: StagingRegister.Row, t: PublishToken, uri: String, doc: Doc, key: Lazy<String?>): Step {
+        if (doc.size < row.expectedSize) {
+            deleteOwn(uri, row.publishId)
+            return Step.Next
+        }
+        return when (matches(uri, doc, r, key)) {
+            true -> Step.Done(adopt(r, t, uri, doc, row.publishId))
+            null -> keyUnknown(r)
+            false -> Step.Next
+        }
+    }
+
+    /** A name-family document of [row]'s size whose content key is [key] (the key the private copy had when [row] began). */
+    private fun familyByKey(r: Request, row: StagingRegister.Row, key: String): Pair<String, Doc>? {
+        if (row.state != StagingRegister.State.STAGED) return null
+        for (candidate in WaitingPublisher.candidates(row.finalName)) {
+            val uri = saf.findByName(candidate) ?: return null
+            val doc = saf.query(uri) ?: continue
+            if (doc.size == row.expectedSize && saf.contentKey(uri, doc.size) == key) return uri to doc
+        }
+        return null
+    }
+
+    /** The private copy's content key now, for the attempt's register row; null when it cannot be read (private file I/O). */
+    private fun keyNow(r: Request): String? = runCatching { r.privateKey() }.getOrNull()
 
     /** The target name and its numbered variants: a document of the expected size whose content key is the private copy's. */
     private fun familyMatch(r: Request, t: PublishToken, key: Lazy<String?>): Step {
@@ -320,15 +381,15 @@ class StagedPublish(
         return Step.Keep("an earlier save's content key could not be read")
     }
 
-    private fun adopt(r: Request, t: PublishToken, uri: String, doc: Doc): Result {
+    private fun adopt(r: Request, t: PublishToken, uri: String, doc: Doc, rowId: String? = null): Result {
         log("publish: adopted an earlier save")
         runCatching { r.onRenamed(t.copy(finalUri = uri)) }
-        runCatching { register.remove(t.publishId) }
+        forget(rowId, t.stagingUri)
         return Result(uri, doc.name, knownMime(doc, r), adopted = true)
     }
 
     /** T12 "rename happened but threw" and "rename refused", told apart by reading the staging URI again. */
-    private fun afterRenameThrew(r: Request, token: PublishToken, key: Lazy<String?>): Step {
+    private fun afterRenameThrew(r: Request, token: PublishToken, key: Lazy<String?>, rowId: String?): Step {
         val staged = token.stagingUri ?: return Step.Keep("the rename threw")
         val doc = try {
             saf.query(staged)
@@ -337,27 +398,27 @@ class StagedPublish(
         }
         return when {
             // A path-id provider renamed it (the old URI no longer resolves): this attempt's own name family, size + key.
-            doc == null -> try { familyMatch(r, token, key) } catch (e: Exception) { Step.Keep("the renamed save could not be found") }
+            doc == null -> try { familyMatch(r, token, key).also { if (it is Step.Done) forget(rowId, null) } } catch (e: Exception) { Step.Keep("the renamed save could not be found") }
                 .let { if (it == Step.Next) Step.Keep("the renamed save could not be found") else it }
             RecordingNames.isHiddenStaging(doc.name) -> {
-                deleteOwn(token.publishId, staged)
+                deleteOwn(staged, rowId)
                 log("publish: direct (provider refused the rename)")
-                direct(r)
+                direct(r, token.publishId)
             }
             else -> when (matches(staged, doc, r, key)) {
-                true -> Step.Done(finish(r, token, staged, adopted = false))
+                true -> Step.Done(finish(r, token, staged, adopted = false, rowId = rowId))
                 null -> keyUnknown(r)
                 false -> Step.Keep("the renamed save does not match")
             }
         }
     }
 
-    private fun finish(r: Request, token: PublishToken, renamed: String, adopted: Boolean): Result {
+    private fun finish(r: Request, token: PublishToken, renamed: String, adopted: Boolean, rowId: String?): Result {
         check(!crashAfterRename()) { "debug fault g16_crash_after_rename" }
         val doc = try { saf.query(renamed) } catch (e: Exception) { null }
         val mime = doc?.let { knownMime(it, r) } ?: r.mime
         runCatching { r.onRenamed(token.copy(finalUri = renamed)) }
-        runCatching { register.remove(token.publishId) }
+        forget(rowId, token.stagingUri)
         return Result(renamed, doc?.name?.takeIf { it.isNotBlank() } ?: r.fileName, mime, adopted)
     }
 
@@ -369,30 +430,53 @@ class StagedPublish(
         return r.mime
     }
 
-    /** Today's path, only for a provider that refused the staging name or the rename: create the final name and write it. */
-    private fun direct(r: Request): Step {
-        val uri = try {
-            saf.create(r.fileName, r.mime)
-        } catch (e: Unknown) {
-            return Step.Keep("the direct create did not answer in time")
-        } catch (e: Exception) {
-            null
-        } ?: return Step.Keep("the provider refused the file")
-        when (writeOf(uri)) {
-            null -> return Step.Keep("the direct copy did not finish in time")
-            Write.OK -> Unit
-            Write.STOPPED, Write.FAILED -> {
-                runCatching { saf.delete(uri) } // our own just-created document, its write over: never a partial under the final name
-                return Step.Keep("the direct copy did not finish")
+    /**
+     * Today's path, only for a provider that refused the staging name or the rename: create the final name and write it. Round 3
+     * (L2): its document is tracked (DIRECT) from the create until its copy is complete, so a timed-out copy never leaves an untracked
+     * partial under the final name; a failed or stopped copy is removed by its URI.
+     */
+    private fun direct(r: Request, owner: String): Step {
+        val rowId = attempt // its create and write run on this attempt's slots, so writeRunning(rowId) sees them
+        run {
+            val row = StagingRegister.Row(
+                rowId, StagingRegister.State.CREATING, null, r.fileName, r.folder, r.nowMs, r.caller, r.fileName, r.expectedSize,
+                r.privatePath, r.mergeInputs, ownerKey = owner,
+            )
+            if (!runCatching { register.put(row) }.getOrDefault(false)) return Step.Keep("staging register write failed")
+            val uri = try {
+                saf.create(r.fileName, r.mime)
+            } catch (e: Unknown) {
+                return Step.Keep("the direct create did not answer in time")
+            } catch (e: Exception) {
+                null
+            } ?: run {
+                runCatching { register.remove(rowId) }
+                return Step.Keep("the provider refused the file")
             }
+            if (!runCatching { register.direct(rowId, uri) }.getOrDefault(false)) log("publish: staging register update failed")
+            when (writeOf(uri)) {
+                null -> return Step.Keep("the direct copy did not finish in time") // tracked: judged by size and key later
+                Write.OK -> Unit
+                Write.STOPPED, Write.FAILED -> {
+                    deleteOwn(uri, rowId) // our own just-created document, its write over: never a partial under the final name
+                    return Step.Keep("the direct copy did not finish")
+                }
+            }
+            runCatching { register.remove(rowId) }
+            val doc = try { saf.query(uri) } catch (e: Exception) { null }
+            return Step.Done(Result(uri, doc?.name?.takeIf { it.isNotBlank() } ?: r.fileName, doc?.let { knownMime(it, r) } ?: r.mime, adopted = false))
         }
-        val doc = try { saf.query(uri) } catch (e: Exception) { null }
-        return Step.Done(Result(uri, doc?.name?.takeIf { it.isNotBlank() } ?: r.fileName, doc?.let { knownMime(it, r) } ?: r.mime, adopted = false))
+    }
+
+    /** Forgets the register rows of this attempt ([rowId]) and of [uri]. */
+    private fun forget(rowId: String?, uri: String?) {
+        rowId?.let { runCatching { register.remove(it) } }
+        uri?.let { runCatching { register.removeUri(it) } }
     }
 
     /** Deletes our own staging document by its exact URI; its row goes only once it is gone. */
-    private fun deleteOwn(publishId: String, uri: String) {
-        if (try { saf.delete(uri) } catch (e: Exception) { false }) runCatching { register.remove(publishId) }
+    private fun deleteOwn(uri: String, rowId: String?) {
+        if (try { saf.delete(uri) } catch (e: Exception) { false }) forget(rowId, uri)
     }
 
     companion object {

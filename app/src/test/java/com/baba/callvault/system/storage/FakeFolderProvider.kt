@@ -18,7 +18,7 @@ package com.baba.callvault.system.storage
  * - `timeoutOn` makes one operation answer [StagedPublish.Unknown], as a bound that ran out does.
  */
 class FakeFolderProvider(
-    private val content: ByteArray,
+    var content: ByteArray,
     val hidesDotFiles: Boolean = true,
     override val pathIds: Boolean = true,
 ) : StagedPublish.Saf {
@@ -72,6 +72,7 @@ class FakeFolderProvider(
 
     override fun write(uri: String): StagedPublish.Write {
         bound("write")
+        if (killMidWrite) { killMidWrite = false; docs[uri]?.bytes = content.copyOf(content.size / 2); throw KillSignal() }
         if (stopWrite) { docs[uri]?.bytes = content.copyOf(content.size / 3); return StagedPublish.Write.STOPPED }
         if (failWrite) { docs[uri]?.bytes = content.copyOf(content.size / 2); return StagedPublish.Write.FAILED }
         docs[uri]?.bytes = content.copyOf()
@@ -79,6 +80,12 @@ class FakeFolderProvider(
     }
 
     override fun writeRunning(publishId: String): Boolean = publishId in runningWrites
+
+    val runningCreates = HashSet<String>()
+    override fun createRunning(publishId: String): Boolean = publishId in runningCreates
+
+    /** A kill inside the next write: half the bytes land, then the process "dies" (an Error nothing in the publish catches). */
+    var killMidWrite = false
 
     override fun rename(uri: String, name: String): String? {
         bound("rename")
@@ -114,8 +121,15 @@ class FakeFolderProvider(
         return docs.remove(uri) != null
     }
 
+    /** Stands in for a process kill in the fake. */
+    class KillSignal : Error("killed")
+
     companion object {
-        fun keyOf(bytes: ByteArray): String = bytes.size.toString() + ":" + bytes.contentHashCode()
+        /** The same content key the real code reads (G01 FileFingerprint), so a private file and a document compare as in production. */
+        fun keyOf(bytes: ByteArray): String =
+            com.baba.callvault.data.recordings.FileFingerprint.compute(bytes.size.toLong(), 0L) { offset, length ->
+                bytes.copyOfRange(offset.toInt(), offset.toInt() + length)
+            }.contentKey()
     }
 }
 
@@ -132,5 +146,10 @@ class FakeRegister : StagedPublish.Reg {
         return true
     }
     override fun remove(publishId: String): Boolean { events += "remove"; rows.remove(publishId); return true }
+    override fun removeUri(uri: String): Boolean { rows.values.removeAll { it.uri == uri }; return true }
+    override fun direct(publishId: String, uri: String): Boolean {
+        rows[publishId] = rows[publishId]?.copy(state = StagingRegister.State.DIRECT, uri = uri) ?: return false
+        return true
+    }
     override fun all(): List<StagingRegister.Row>? = if (unreadable) null else rows.values.toList()
 }

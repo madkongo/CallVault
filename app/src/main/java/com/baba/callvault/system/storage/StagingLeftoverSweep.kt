@@ -35,6 +35,10 @@ class StagingLeftoverSweep(private val env: Env) {
         fun rename(row: StagingRegister.Row, uri: String, name: String): String?
         /** Whether a timed-out write of this row's publish still holds its slot. */
         fun writeRunning(row: StagingRegister.Row): Boolean
+        /** Whether a timed-out create of this row's publish still holds its slot (round 3, general L1). */
+        fun createRunning(row: StagingRegister.Row): Boolean
+        /** Round 3 (M2): wakes G02-E's repair worker, which owns a repaired copy (rekey, `repair_superseded`); never finished here. */
+        fun handBackRepair(row: StagingRegister.Row)
         /** The private file's size, or null when it is gone. */
         fun privateSize(path: String): Long?
         /** Whether the catalog has a row for [name]; null when it cannot be read. */
@@ -55,7 +59,7 @@ class StagingLeftoverSweep(private val env: Env) {
             "temp sweep: staging register rows=$rows deleted=$deleted finished=$finished kept=$kept dropped=$dropped left=$left"
     }
 
-    private enum class Action { DROP, KEEP, DELETED, FINISHED, STOP }
+    private enum class Action { DROP, KEEP, DELETED, FINISHED, STOP, HANDED_BACK }
 
     suspend fun run(rows: List<StagingRegister.Row>, nowMs: Long, minAgeMs: Long = MIN_AGE_MS, live: Set<String> = emptySet()): Report {
         var deleted = 0; var finished = 0; var kept = 0; var dropped = 0
@@ -67,13 +71,26 @@ class StagingLeftoverSweep(private val env: Env) {
             judged++
             when (judgeOrKeep(row)) {
                 Action.DROP -> dropped++
-                Action.KEEP -> { kept++; env.keepRow(row, nowMs + StagingRegister.backoffMs(row.kept + 1)) }
+                Action.KEEP, Action.HANDED_BACK -> { kept++; keep(row, nowMs) }
                 Action.DELETED -> deleted++
                 Action.FINISHED -> finished++
                 Action.STOP -> break
             }
         }
         return Report(rows.size, deleted, finished, kept, dropped, left = rows.size - deleted - finished - dropped - kept)
+    }
+
+    /**
+     * The backoff (1 h, 6 h, 24 h, daily). Round 3 (general L4): a row unchanged for [STALE_MS] is no longer re-judged (it stays
+     * in the register, its document kept), with one always-on line, so a row no reading can settle never wakes the rescue daily.
+     */
+    private fun keep(row: StagingRegister.Row, nowMs: Long) {
+        if (nowMs - row.createdAt > STALE_MS) {
+            env.keepRow(row, Long.MAX_VALUE)
+            env.record("temp sweep: a staging document unchanged for 30 days is no longer re-checked; kept (caller=${row.caller})")
+        } else {
+            env.keepRow(row, nowMs + StagingRegister.backoffMs(row.kept + 1))
+        }
     }
 
     private suspend fun judgeOrKeep(row: StagingRegister.Row): Action = try {
@@ -87,14 +104,17 @@ class StagingLeftoverSweep(private val env: Env) {
     private suspend fun judge(row: StagingRegister.Row): Action {
         if (env.writeRunning(row)) return Action.KEEP // its late write may still be landing: never touched under it
         val uri = row.uri ?: run {
+            if (env.createRunning(row)) return Action.KEEP // the create may still land: never drop its row under it
             // A create whose answer never came: the budgeted by-name lookup is only ever made here, never on a call path.
             val found = env.findByName(row, row.hiddenName) ?: run { env.removeRow(row); return Action.DROP }
             env.stageRow(row, found)
             found
         }
         val doc = env.query(row, uri) ?: run { env.removeRow(row); return Action.DROP }
-        // The URI must still name one of our hidden staging documents; anything else is not ours to touch now.
-        if (!RecordingNames.isHiddenStaging(doc.name)) return Action.KEEP
+        if (row.state == StagingRegister.State.DIRECT) return judgeDirect(row, uri, doc)
+        // Round 3 (general L4): the URI no longer names a hidden staging document (renamed, on a stable-id provider, after a failed
+        // row removal): nothing is left to clean, so the row goes and the document is not touched.
+        if (!RecordingNames.isHiddenStaging(doc.name)) { env.removeRow(row); return Action.DROP }
         val key = env.contentKey(row, uri, doc.size) ?: return Action.KEEP
         if (finalConfirmed(row, key)) return deleteByUri(row, uri)
         val privateSize = env.privateSize(row.privatePath)
@@ -110,8 +130,22 @@ class StagingLeftoverSweep(private val env: Env) {
         } else {
             privateSize == null
         }
-        if (complete && otherCopyGone) return finishLeftover(row, uri, doc.size)
+        if (complete && otherCopyGone) {
+            // Round 3 (M2): a repaired copy is G02-E's to publish (rekey, sidecars, `repair_superseded`): never finished here.
+            if (row.caller == StagingRegister.Caller.REPAIR) { env.handBackRepair(row); return Action.HANDED_BACK }
+            return finishLeftover(row, uri, doc.size)
+        }
         env.record("temp sweep: a staging document is kept, not proven (caller=${row.caller})")
+        return Action.KEEP
+    }
+
+    /**
+     * Round 3 (L2): the direct path's document under the FINAL name. Incomplete while its private copy is intact → deleted by its
+     * URI; complete → it is a published file (the rescan or its owner catalogues it), so the row goes; anything else is kept.
+     */
+    private fun judgeDirect(row: StagingRegister.Row, uri: String, doc: StagedPublish.Doc): Action {
+        if (doc.size == row.expectedSize) { env.removeRow(row); return Action.DROP }
+        if (doc.size < row.expectedSize && env.privateSize(row.privatePath) == row.expectedSize) return deleteByUri(row, uri)
         return Action.KEEP
     }
 
@@ -155,5 +189,8 @@ class StagingLeftoverSweep(private val env: Env) {
 
         /** Round 2: at most this many rows judged per run. */
         const val MAX_ROWS = 50
+
+        /** Round 3 (general L4): a row older than this is no longer re-judged. */
+        const val STALE_MS = 30L * 24 * 60 * 60_000L
     }
 }

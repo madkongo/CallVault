@@ -48,8 +48,16 @@ object SafPublish {
     /** The copy's bound: 60 s + 1 s per 512 KB, at most 15 min (round 2). */
     fun writeCapMs(bytes: Long): Long = (WRITE_BASE_MS + (bytes.coerceAtLeast(0L) / WRITE_BLOCK_BYTES) * WRITE_PER_BLOCK_MS).coerceAtMost(WRITE_MAX_MS)
 
-    /** The slot of [op] for [publishId] of [caller]. */
-    fun slot(caller: StagingRegister.Caller, publishId: String, op: String) = "publish:${caller.name}:$publishId:$op"
+    private const val SLOT_PREFIX = "publish:"
+
+    /** Round 3 (general L3): at most this many publish provider calls running at once, process-wide (stuck ones included). */
+    const val MAX_RUNNING_CALLS = 8
+
+    /** Test seam (round 3, M2): a fake provider for the real publish path. */
+    @Volatile internal var safForTest: StagedPublish.Saf? = null
+
+    /** The slot of [op] for attempt [publishId] of [caller]. */
+    fun slot(caller: StagingRegister.Caller, publishId: String, op: String) = "$SLOT_PREFIX${caller.name}:$publishId:$op"
 
     /** The folder adapter for one tree and one publish, writing [src]. */
     class TreeSaf(
@@ -74,6 +82,12 @@ object SafPublish {
             val left = deadlineElapsedMs?.let { it - android.os.SystemClock.elapsedRealtime() } ?: Long.MAX_VALUE
             val cap = minOf(capMs, left)
             if (cap <= 0L) throw StagedPublish.Unknown("$op: no time left")
+            // Round 3 (general L3): slots unique per publish defeat "one stuck thread per name", so cap the provider calls still
+            // running process-wide; over the cap a new call is UNKNOWN at once, with no new thread.
+            if (BoundedCall.runningCount(SLOT_PREFIX) >= MAX_RUNNING_CALLS) {
+                log("publish: $MAX_RUNNING_CALLS folder calls are still running; this one was not started")
+                throw StagedPublish.Unknown("$op: too many folder calls still running")
+            }
             return when (val r = BoundedCall.run(slot(caller, publishId, op), cap, { log("publish: folder step $op did not answer") }) { work() }) {
                 is BoundedResult.Done -> r.value
                 BoundedResult.NoValue -> null
@@ -91,6 +105,9 @@ object SafPublish {
 
         override fun writeRunning(publishId: String): Boolean =
             StagingRegister.Caller.entries.any { BoundedCall.isRunning(slot(it, publishId, "write")) }
+
+        override fun createRunning(publishId: String): Boolean =
+            StagingRegister.Caller.entries.any { BoundedCall.isRunning(slot(it, publishId, "create")) }
 
         override fun rename(uri: String, name: String): String? = bounded("rename", META_CAP_MS) {
             DocumentsContract.renameDocument(context.contentResolver, Uri.parse(uri), name)?.toString()
@@ -201,6 +218,9 @@ object SafPublish {
             override fun stage(publishId: String, uri: String) =
                 register.update(publishId, durable) { it.copy(state = StagingRegister.State.STAGED, uri = uri) }
             override fun remove(publishId: String) = register.remove(publishId, durable)
+            override fun removeUri(uri: String) = register.removeUri(uri, durable)
+            override fun direct(publishId: String, uri: String) =
+                register.update(publishId, durable) { it.copy(state = StagingRegister.State.DIRECT, uri = uri) }
             override fun all() = register.rowsOrNull()
         }
     }
@@ -218,15 +238,17 @@ object SafPublish {
         shouldStop: () -> Boolean = { false }, publishId: String? = null, privateKey: (() -> String?)? = null,
         deadlineElapsedMs: Long? = null, keyFailures: Int = 0, onKeyUnknown: () -> Unit = {}, crashMidCopy: Boolean = false,
     ): StagedPublish.Result? = runCatching {
-        val id = publishId ?: resume?.publishId ?: java.util.UUID.randomUUID().toString()
+        val owner = publishId ?: resume?.publishId ?: java.util.UUID.randomUUID().toString()
+        // Round 3 (M1): a FRESH id per attempt keys the register row and the slots; the owner stays the token's and repair's key.
+        val id = java.util.UUID.randomUUID().toString()
         val line = { s: String -> CallEndLog.record(context, s) }
         val faults = DebugFaults.current()
-        val saf = TreeSaf(context, folderUri, src, caller, id, shouldStop, deadlineElapsedMs, crashMidCopy, line)
+        val saf = safForTest ?: TreeSaf(context, folderUri, src, caller, id, shouldStop, deadlineElapsedMs, crashMidCopy, line)
         StagedPublish(saf, reg(context, durable), line) { faults.has(DebugFaults.Fault.G16_CRASH_AFTER_RENAME) }.publish(
             StagedPublish.Request(
                 folder = folderUri.toString(), fileName = fileName, mime = mimeType, expectedSize = src.length(), privatePath = src.path,
                 privateKey = privateKey ?: { privateKey(src) }, caller = caller, token = resume, nowMs = System.currentTimeMillis(),
-                mergeInputs = mergeInputs, publishId = id, keyFailures = keyFailures, onKeyUnknown = onKeyUnknown,
+                mergeInputs = mergeInputs, publishId = owner, attemptId = id, keyFailures = keyFailures, onKeyUnknown = onKeyUnknown,
                 onCreated = onCreated, onRenamed = onRenamed,
             ),
         )

@@ -28,6 +28,7 @@ class HiddenLeftoverByRegisterTest {
     private val now = 100L * 60 * 60_000L
 
     private var call = false
+    private val handedBack = ArrayList<String>()
     private var clock = 0L
     private val keptAt = HashMap<String, Long>()
 
@@ -38,6 +39,8 @@ class HiddenLeftoverByRegisterTest {
         override fun delete(row: StagingRegister.Row, uri: String) = saf.delete(uri)
         override fun rename(row: StagingRegister.Row, uri: String, name: String) = saf.rename(uri, name)
         override fun writeRunning(row: StagingRegister.Row) = row.publishId in saf.runningWrites
+        override fun createRunning(row: StagingRegister.Row) = row.publishId in saf.runningCreates
+        override fun handBackRepair(row: StagingRegister.Row) { handedBack += row.publishId }
         override fun privateSize(path: String) = privateFiles[path]
         override suspend fun catalogued(name: String) = catalog[name] ?: false
         override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) { finished += name }
@@ -226,6 +229,58 @@ class HiddenLeftoverByRegisterTest {
         val slow = object : StagingLeftoverSweep.Env by env { override fun elapsedMs() = clock.also { clock += 31_000L } }
         val r2 = runBlocking { StagingLeftoverSweep(slow).run(rows.values.toList(), now) }
         assertEquals("the budget was already spent: nothing more is judged", 0, r2.deleted + r2.kept + r2.dropped + r2.finished)
+    }
+
+    @Test
+    fun `M2 - a complete REPAIR leftover with no other copy is handed back to the repair worker, never finished here`() {
+        val row = leftover(full.copyOf(), StagingRegister.Caller.REPAIR)
+        val r = sweep()
+        assertEquals(0, r.finished)
+        assertEquals(listOf(row.publishId), handedBack)
+        assertTrue(finished.isEmpty())
+        assertTrue(saf.docs.containsKey(row.uri!!))
+    }
+
+    @Test
+    fun `general L1 - a CREATING row whose create is still hung is kept`() {
+        val row = leftover(null)
+        saf.runningCreates += row.publishId
+        assertEquals(1, sweep().kept)
+        assertTrue(rows.containsKey(row.publishId))
+    }
+
+    @Test
+    fun `general L4 - a row unchanged for 30 days is parked with one line, never re-judged`() {
+        val row = leftover(full.copyOf(), ageH = 31 * 24)
+        privateFiles[row.privatePath] = full.size.toLong()
+        sweep()
+        assertEquals(Long.MAX_VALUE, keptAt[row.publishId])
+        assertTrue(lines.any { it.contains("unchanged for 30 days") })
+    }
+
+    @Test
+    fun `general L4 - a STAGED row whose document is no longer hidden is dropped, the document untouched`() {
+        val row = leftover(full.copyOf())
+        saf.docs[row.uri!!]!!.name = "call.ogg"
+        assertEquals(1, sweep().dropped)
+        assertTrue(saf.docs.containsKey(row.uri!!))
+        assertTrue(saf.deleted.isEmpty())
+    }
+
+    @Test
+    fun `general L2 - a DIRECT partial under the final name is deleted while its private copy is intact, a complete one is left`() {
+        val partial = saf.put("call.ogg", full.copyOf(10))
+        rows["d1"] = StagingRegister.Row("d1", StagingRegister.State.DIRECT, partial, "call.ogg", "content://tree", now - 25 * 3_600_000L,
+            StagingRegister.Caller.CALL, "call.ogg", full.size.toLong(), "/priv/a")
+        privateFiles["/priv/a"] = full.size.toLong()
+        val complete = saf.put("other.ogg", full.copyOf())
+        rows["d2"] = StagingRegister.Row("d2", StagingRegister.State.DIRECT, complete, "other.ogg", "content://tree", now - 25 * 3_600_000L,
+            StagingRegister.Caller.CALL, "other.ogg", full.size.toLong(), "/priv/b")
+        val r = sweep()
+        assertTrue(saf.deleted.contains(partial))
+        assertTrue(saf.docs.containsKey(complete))
+        assertEquals(1, r.deleted)
+        assertEquals(1, r.dropped)
     }
 
     @Test

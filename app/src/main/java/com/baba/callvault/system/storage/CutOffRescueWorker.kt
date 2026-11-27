@@ -404,6 +404,11 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             override fun delete(row: StagingRegister.Row, uri: String) = tree(row).delete(uri)
             override fun rename(row: StagingRegister.Row, uri: String, name: String) = tree(row).rename(uri, name)
             override fun writeRunning(row: StagingRegister.Row) = tree(row).writeRunning(row.publishId)
+            override fun createRunning(row: StagingRegister.Row) = tree(row).createRunning(row.publishId)
+            override fun handBackRepair(row: StagingRegister.Row) {
+                record("temp sweep: a repaired copy left by a killed publish is handed back to the repair worker")
+                com.baba.callvault.system.storage.repair.CutOffRepairWorker.kick(context)
+            }
             override fun privateSize(path: String): Long? = try {
                 java.nio.file.Files.size(File(path).toPath())
             } catch (e: java.nio.file.NoSuchFileException) {
@@ -456,6 +461,8 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
          * never re-queues for the same rows (R17). An unreadable register is not a reason to queue (the next call end runs it).
          */
         internal fun registerNeedsWorkAtStart(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+            // Round 3 (Kotlin L3): the register is main-process-only; `:drive` runs the same Application.onCreate and never opens it.
+            if (!isMainProcess(context)) return false
             if (!registerAsked.compareAndSet(false, true)) return false
             val rows = StagingRegister.of(context).rowsOrNull() ?: return false
             val minAge = stagingMinAgeMs()
@@ -463,6 +470,9 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         }
 
         internal fun resetStartCheckForTest() = registerAsked.set(false)
+
+        private fun isMainProcess(context: Context): Boolean =
+            runCatching { android.app.Application.getProcessName() == context.packageName }.getOrDefault(false)
 
         internal fun standbyBucketName(bucket: Int): String = when (bucket) {
             5 -> "EXEMPTED"
