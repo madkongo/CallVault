@@ -46,7 +46,9 @@ must outlive the process:
 3. Single-purpose serial workers and watchdogs with a name (`cv-transcribe`, `cv-binder-sender`,
    `cv-adb-open-watchdog`, `recorder-worker`, `cv-callapp-live`, `cv-note-sync`): one executor, one job kind. `cv-note-sync`
    (G16 §2.2, `NoteSync`) is the deferred fsync of notes written non-durably on a call path: one daemon thread, at most 64 waiting,
-   never waited on by a call path.
+   never waited on by a call path. `cv-bringup-after` (G06-B §2.9, `PostStartWork`) runs the USB-default refresh and the WD
+   release a FAST call bring-up skipped, after the start: one daemon thread, requests coalesced, at most 10 s waiting for the
+   heavy ADB lock, never waited on by a call path; it exits after 30 s idle.
 
 Everything else that is currently `Thread { ... }.start()` is a short fire-and-forget job that should move to the
 process or service scope (see the burn-down list).

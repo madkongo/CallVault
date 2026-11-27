@@ -844,6 +844,8 @@ class AudioRecordingEngine {
         // heavy ADB lock and a join of a run in flight end within one slice of a STOP.
         com.baba.callvault.server.BringUpDeadline.withStop(isCancelled) {
             startPipelineUnderStop(context, metadata, isCancelled, route, startedAt, carrierWait)
+                // W3-G06 §2.9: a FAST bring-up skipped the USB refresh and the WD release; they run now, after the start.
+                .also { com.baba.callvault.server.CallBringUp.afterStart(context) }
         }
 
     private fun startPipelineUnderStop(
@@ -1076,7 +1078,7 @@ class AudioRecordingEngine {
         bitRate: Int,
         isCancelled: () -> Boolean
     ): Boolean {
-        val connected = RecorderBackend.ensureRunning(context)
+        val connected = com.baba.callvault.server.CallBringUp.isUp(com.baba.callvault.server.CallBringUp.ensure(context))
         if (isCancelled()) {
             AppLogger.w(TAG, "Call ended before the daemon was ready; aborting app-call capture start")
             runCatching { outputPfd?.close() }
@@ -1223,7 +1225,7 @@ class AudioRecordingEngine {
         isCancelled: () -> Boolean
     ): Boolean {
         AppLogger.i(TAG, "Ensuring recorder daemon is running")
-        val connected = RecorderBackend.ensureRunning(context)
+        val connected = com.baba.callvault.server.CallBringUp.isUp(com.baba.callvault.server.CallBringUp.ensure(context))
         abortIfDaemonSpared(context, connected)
         // ensureServerRunning can block for tens of seconds cold-starting the daemon; the call may have
         // ENDED in the meantime. Abort BEFORE startRecording so we never start capture after the call
@@ -1321,7 +1323,7 @@ class AudioRecordingEngine {
     ): Boolean {
         AppLogger.i(TAG, "Ensuring recorder daemon is running (handoff)")
         val t0 = System.currentTimeMillis()
-        val connected = RecorderBackend.ensureRunning(context)
+        val connected = com.baba.callvault.server.CallBringUp.isUp(com.baba.callvault.server.CallBringUp.ensure(context))
         AppLogger.i(TAG, "Handoff: ensureServerRunning=$connected in ${System.currentTimeMillis() - t0}ms")
         abortIfDaemonSpared(context, connected)
         // Same cold-start abort as the daemon path: if the call ended while the daemon was coming up,

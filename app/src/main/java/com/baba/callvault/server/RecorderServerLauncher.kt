@@ -360,6 +360,10 @@ object RecorderServerLauncher {
         AdbShell.releaseWirelessDebugging(context, "the daemon launch")
     }
 
+    /** W3-G06 §2.9: the launcher's skipped work after a FAST call start, under the caller's lock and lease. */
+    fun applyWdPolicyAfterStart(context: Context) =
+        applyWdPolicy(context, refreshUsbDefault = !AppPauseWatch.preferRecorderCapture(context))
+
     /**
      * Runs the opportunistic USB-default refresh with a hard time bound so it can never stall a recording.
      *

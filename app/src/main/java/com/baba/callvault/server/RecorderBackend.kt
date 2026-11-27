@@ -104,6 +104,13 @@ object RecorderBackend {
     /** The one standalone bring-up in progress, shared by every caller. See [SingleFlight]. */
     private val adbBringUp = SingleFlight<LaunchResult>()
 
+    /** W3-G06 §2.3 row 3: a standalone bring-up is in flight (a volatile read; it can be stale, never a promise). */
+    val standaloneRunInFlight: Boolean get() = adbBringUp.isRunning
+
+    /** Standalone (our own ADB daemon) is the saved mode; unreadable counts as not standalone (no fast path, today's path). */
+    fun isStandaloneMode(context: Context): Boolean =
+        runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
+
     /** This app-side class's one door to the always-on transport timeline (it runs in the app process, never in the daemon). */
     private fun timeline(context: Context, line: String) = TransportTimeline.event(context, line)
 
@@ -146,7 +153,10 @@ object RecorderBackend {
             service.diagnosticDump(StaleRecorderScan.DUMP_KEY, null).orEmpty()
         }
         return StaleClearLine.unanswered(r)?.let { "clearing other recorder processes did not answer ($it); unknown whether any were cleared" }
-            ?: StaleClearLine.describe((r as BoundedResult.Done).value)
+            ?: StaleClearLine.describe((r as BoundedResult.Done).value).also {
+                // W3-G06 §2.3 (e): only a FINISHED clear marks this host for the call-start fast path.
+                StaleClearMemo.noteCleared(runCatching { service.asBinder() }.getOrNull())
+            }
     }
 
     /**
