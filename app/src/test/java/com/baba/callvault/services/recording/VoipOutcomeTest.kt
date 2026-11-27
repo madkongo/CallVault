@@ -72,4 +72,23 @@ class VoipOutcomeTest {
         assertEquals("SAVED outcome lines", 1, saved.size)
         assertTrue(saved.single() > source.indexOf("MinDurationPolicy.shouldDiscard"))
     }
+
+    @Test
+    fun `the app reasons name the package, the others do not (BabApps #433 comment 1, #450)`() {
+        val named = listOf(
+            VoipOutcome.Reason.APP_SWITCHED_OFF, VoipOutcome.Reason.APP_SWITCHED_OFF_LATE, VoipOutcome.Reason.CALLER_IGNORED,
+            VoipOutcome.Reason.IGNORED_AT_START, VoipOutcome.Reason.SAVED,
+        )
+        for (r in named) {
+            val line = VoipOutcome.line(r, null, null, app = "com.microsoft.teams")
+            assertTrue(line, line.endsWith(" app=com.microsoft.teams"))
+            assertTrue(VoipOutcome.line(r, null, null, app = null).endsWith(" app=?"))
+        }
+        assertFalse(VoipOutcome.line(VoipOutcome.Reason.NO_AUDIO, null, null, app = "com.x").contains("app="))
+    }
+
+    @Test
+    fun `a start the call outran says so`() {
+        assertTrue(VoipOutcome.line(VoipOutcome.Reason.ENDED_BEFORE_START, null, null).startsWith("app call outcome: NOT STARTED"))
+    }
 }

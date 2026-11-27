@@ -50,6 +50,10 @@ internal object VoipAudioPolicy {
     @Volatile private var policy: Any? = null
     @Volatile private var mix: Any? = null
 
+    /** G03 §5.1: the call-voice players live when the policy registered (read just before it); null = unknown. */
+    private val armState = LateStartCheck.ArmState()
+    val armSnapshot: Set<Int>? get() = armState.snapshot
+
     /** True while a policy is registered and a sink can be created. */
     val isArmed: Boolean get() = policy != null
 
@@ -116,11 +120,13 @@ internal object VoipAudioPolicy {
             // The static registration needs no AudioManager instance, and therefore no Context.
             val register = Class.forName("android.media.AudioManager")
                 .getDeclaredMethod("registerAudioPolicyStatic", policyCls).apply { isAccessible = true }
-            val rc = register.invoke(null, builtPolicy) as Int
-            if (rc != 0) {
-                AppLogger.w(TAG, "registerAudioPolicy rejected (rc=$rc) — CAPTURE_VOICE_COMMUNICATION_OUTPUT missing?")
-                return@runCatching false
-            }
+            // M8: the snapshot is read BEFORE the registration, so a track created while it registers is never in it.
+            val registered = armState.arm(readPlayers = { VcPlayerIds.read(activeOnly = VcPlayerIds.ARM_SNAPSHOT_ACTIVE_ONLY) }, register = {
+                val rc = register.invoke(null, builtPolicy) as Int
+                if (rc != 0) AppLogger.w(TAG, "registerAudioPolicy rejected (rc=$rc) — CAPTURE_VOICE_COMMUNICATION_OUTPUT missing?")
+                rc == 0
+            })
+            if (!registered) return@runCatching false
             policy = builtPolicy
             mix = builtMix
             AppLogger.i(TAG, "VoIP capture policy armed (loopback-render, ${SAMPLE_RATE}Hz)")
@@ -134,6 +140,7 @@ internal object VoipAudioPolicy {
         val p = policy ?: return
         policy = null
         mix = null
+        armState.disarmed()
         runCatching {
             Class.forName("android.media.AudioManager")
                 .getDeclaredMethod("unregisterAudioPolicyAsyncStatic", Class.forName("android.media.audiopolicy.AudioPolicy"))

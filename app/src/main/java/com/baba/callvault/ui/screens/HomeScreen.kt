@@ -1308,6 +1308,8 @@ fun HomeScreen(
                     TransferCard()
                     // A configured folder that cannot be read holds clean-up back for starred calls (BabApps #431 round 4).
                     FolderPausedCard()
+                    // App calls not recorded on purpose: a switched-off app, or a phone that cannot tell the app (G03-A, #433).
+                    SkippedAppCallsCard()
                     uiState.availableUpdateTag?.let { tag ->
                         UpdateBannerCard(
                             tag = tag,

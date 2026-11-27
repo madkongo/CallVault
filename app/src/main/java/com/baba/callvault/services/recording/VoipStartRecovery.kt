@@ -1,0 +1,58 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.recording
+
+import java.util.concurrent.atomic.AtomicReference
+
+/**
+ * An app call whose start found the recorder not connected, waiting for the recorder to come back (G03-A §2.5, M6, H7).
+ *
+ * Before, such a call was never started again. Now the episode is remembered, and the recorder's next connection
+ * ([com.baba.callvault.server.RecorderConnection.onDaemonReady]) starts it ONCE, as an ordinary start: through the orphan
+ * settle (a recorder still recording this call for a killed CallVault is adopted, never started twice) and the not-ready
+ * record (one message per call). Keyed by the detector's episode id; the episode's end clears it, so a connection after
+ * the call never starts anything.
+ */
+internal object VoipStartRecovery {
+
+    data class Waiting(val episode: Int, val manual: Boolean)
+
+    private val waiting = AtomicReference<Waiting?>(null)
+
+    /** Set by the detector while it runs: start [Waiting.episode] again if it is still live. Called on a binder thread. */
+    @Volatile var onRecorderReady: ((Waiting) -> Unit)? = null
+
+    fun waitFor(episode: Int, manual: Boolean = false) {
+        waiting.set(Waiting(episode, manual))
+    }
+
+    /**
+     * Registers [episode] as waiting, then, if the recorder is already back ([recorderUp]), hands it over now: a recorder
+     * that connected after the start found none and before this registration would otherwise never start it (M2).
+     */
+    fun register(episode: Int, manual: Boolean, recorderUp: () -> Boolean) {
+        waitFor(episode, manual)
+        // One check, not a loop: the hand-over is getAndSet, so this and a real onDaemonReady can never both start it.
+        if (recorderUp()) recorderConnected()
+    }
+
+    /** The episode ended: nothing waits for it any more. */
+    fun clear(episode: Int) {
+        val w = waiting.get() ?: return
+        if (w.episode == episode) waiting.compareAndSet(w, null)
+    }
+
+    /** A recorder binder arrived: the waiting episode, if any, is handed over exactly once. */
+    fun recorderConnected() {
+        val w = waiting.getAndSet(null) ?: return
+        onRecorderReady?.invoke(w)
+    }
+
+    internal fun peekForTest(): Waiting? = waiting.get()
+}

@@ -1,0 +1,109 @@
+CallsManager: 
+  mCalls: 
+    [Call id=TC@1, state=DIALING, tpac=ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, cmgr=ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, handle=null, vidst=A, childs(0), has_parent(false), cap=[], prop=[ self_mng]], voip=true
+  mCallAudioManager:
+    All calls:
+      TC@1
+    Active dialing, or connecting calls:
+      TC@1
+    Ringing calls:
+    Holding calls:
+    Foreground call:
+    [Call id=TC@1, state=DIALING, tpac=ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, cmgr=ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, handle=null, vidst=A, childs(0), has_parent(false), cap=[], prop=[ self_mng]], voip=true
+    CallAudioModeStateMachine:
+      History:
+      2026-11-27T01:41:04.326475 - Enter UNFOCUSED
+      2026-11-27T01:41:22.587544 - Enter VOIP_CALL
+      2026-11-27T01:41:22.588279 - Mode MODE_IN_COMMUNICATION
+      Pending Msg:
+      Looper (CallAudioModeStateMachine, tid 194) {23b058f}
+        (Total messages: 0, polling=true, quitting=false)
+    CallAudioRouteStateMachine:
+      Current state: ActiveSpeakerRoute
+      Pending messages:
+        Looper (com.android.server.telecom.CallAudioRouteStateMachine, tid 193) {a6d201c}
+          (Total messages: 0, polling=true, quitting=false)
+    BluetoothDeviceManager:
+  mTtyManager:
+    mCurrentTtyMode: 0
+  mInCallController:
+    mInCallServices (InCalls registered):
+      [ComponentInfo{android/com.android.server.companion.datatransfer.contextsync.CallMetadataSyncInCallService} supportsExternal? false supportsSelfMg?true]
+    ServiceConnections (InCalls bound):
+      Car Swapping ICS [not connected]
+        Dialer: Emergency ICS Connection [not proxying, connected]
+          Emergency: BindingConnection [not connected, not bound, [ComponentInfo{com.google.android.dialer/com.android.incallui.InCallServiceImpl} supportsExternal? true supportsSelfMg?false]
+          
+      CarModeTracker:
+        Current car mode apps:
+        Car mode history:
+    mCallDiagnosticServiceController:
+      activeCallDiagnosticService: 
+      isConnected: false
+    mCallAnomalyWatchdog:
+      Anomaly log:
+      Pending timeouts: TC@1
+      Pending destruction: 
+    mEmergencyCallDiagnosticLogger:
+        PERSISTED DIAGNOSTIC DATA FROM DROP BOX
+        END OF PERSISTED DIAGNOSTIC DATA FROM DROP BOX
+    mDefaultDialerCache:
+      User 0: com.google.android.dialer
+    mConnectionServiceRepository:
+      mServiceCache:
+        ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}
+        ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}
+    mRoleManager:
+      DefaultCallRedirectionApp: 
+      DefaultCallScreeningApp: 
+      DefaultCallCompanionApps: (override ) 
+    mConnectionSvrFocusMgr:
+      Call Focus History:
+      2026-11-27T01:41:22.727320 - TC@1
+  PhoneAccountRegistrar: 
+    xmlVersion: 9
+    defaultOutgoing: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+    outgoingPhoneAccountForTelScheme: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0}
+    simCallManager: null
+    phoneAccounts:
+      [[X] PhoneAccount: ComponentInfo{com.android.phone/com.android.services.telephony.TelephonyConnectionService}, 1, UserHandle{0} Capabilities: CallProvider MultiUser PlaceEmerg SimSub  Audio Routes: BESW Schemes: tel voicemail  Extras: Bundle[{android.telecom.extra.SUPPORTS_VIDEO_CALLING_FALLBACK=true}] GroupId: ***]
+      [[X] PhoneAccount: ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0} Capabilities: SelfManaged  Audio Routes: BESW Schemes: sip  Extras: null GroupId: ***]
+      test emergency PhoneAccount filter: null
+  Analytics:
+    Call TC@1: {
+        startTime: 1795736484377
+        endTime: 0
+        direction: OUTGOING
+        isAdditionalCall: false
+        isInterrupted: false
+        isEmergency: false
+        callTechnologies: []
+        callTerminationReason: NOT SET
+        missedReason: []
+        connectionService: com.baba.callvault.testapp.callsim/.CallSimConnectionService
+        isVideoCall: false
+        inCallServices: [
+    ]
+        callProperties: [ self_mng]
+        callSource: UNSPECIFIED
+    }
+    
+    Hardware Version: 
+    Past analytics dumps: 
+  Historical Events:
+    SelfMgd CallTC@1 [Nov 27, 2026 1:41:22 AM](MO - outgoing)(User=UserHandle{0})
+    	>>>Target PhoneAccount: ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0} (CallSim (CallVault test))
+    	>>>Conn mgr: ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}
+    	To address: null Presentation: <undefined>
+      01:41:22.071 - CREATED (com.baba.callvault.testapp.callsim;requestedAcct:ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}, selfMgd:true):TSI.pC(cbctc)@ALs
+      01:41:22.072 - PROPERTY_CHANGE (Current: [[ self_mng]], Removed [[]], Added [[ self_mng]]):TSI.pC(cbctc)@ALs
+      01:41:22.072 - SET_VOIP_MODE (Y):TSI.pC(cbctc)@ALs
+      01:41:22.467 - SET_CONNECTING (ComponentInfo{com.baba.callvault.testapp.callsim/com.baba.callvault.testapp.callsim.CallSimConnectionService}, ***, UserHandle{0}):TSI.pC->CM.fOCP->CM.sOCPA->CM.dSMCP->CM.dSPA->CM.pASP(cbctc)@ALs
+      01:41:22.673 - AUDIO_ROUTE (Leaving state QuiescentSpeakerRoute):TSI.pC->CM.fOCP->CM.sOCPA->CM.dSMCP->CM.dSPA->CM.pASP->CAMSM.pM_2001->CARSM.pM_SWITCH_FOCUS(cbctc)@ALs
+      01:41:22.673 - AUDIO_ROUTE (Entering state ActiveSpeakerRoute):TSI.pC->CM.fOCP->CM.sOCPA->CM.dSMCP->CM.dSPA->CM.pASP->CAMSM.pM_2001->CARSM.pM_SWITCH_FOCUS(cbctc)@ALs
+      01:41:22.673 - AUDIO_ROUTE_SPEAKER:TSI.pC->CM.fOCP->CM.sOCPA->CM.dSMCP->CM.dSPA->CM.pASP->CAMSM.pM_2001->CARSM.pM_SWITCH_FOCUS(cbctc)@ALs
+      01:41:24.023 - START_CONNECTION (sip:************ via:com.baba.callvault.testapp.callsim):SBC.oSC(cbctc)@AMo
+      01:41:24.377 - SET_ACTIVE (successful outgoing call):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC(cbctc/cast)@E-E-AMo
+      01:41:25.247 - SET_DIALING (dialing set explicitly):(...->CS.crCo->H.CS.crCo->H.CS.crCo.pICR)->CSW.hCCC(cbctc/cast)@E-E-AMo
+      Timings (average for this call, milliseconds):
+        outgoing_time_to_dialing: 1224.00

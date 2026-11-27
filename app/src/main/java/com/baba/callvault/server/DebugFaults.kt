@@ -23,22 +23,32 @@ import com.baba.callvault.BuildConfig
  * - enc_feed_stall=<ms>: the encoder input stalls this long once.
  * - drain_abandon: the handoff stop abandons the native final flush at once.
  * - attr_a12_fallback: reserved for G02-D (§5).
+ * - voip_mode_owner=<uid>, voip_capture_none, voip_capture_unread, voip_capture_extra=<uid>:<src> (G03-A §0): what the
+ *   recorder's call-identity read reports for the mode owner and the live captures (VoipCallCandidates).
  */
 object DebugFaults {
-    enum class Fault(val key: String) {
+    /** [textValued]: the value is text (`key=<text>`), not a number of ms. */
+    enum class Fault(val key: String, val textValued: Boolean = false) {
         ENC_OPEN_THROW("enc_open_throw"),
         ENC_SLOW_EOS("enc_slow_eos"),
         ENC_FEED_STALL("enc_feed_stall"),
         DRAIN_ABANDON("drain_abandon"),
         ATTR_A12_FALLBACK("attr_a12_fallback"),
         ENC_OPEN_STALL("enc_open_stall"),
+        VOIP_MODE_OWNER("voip_mode_owner"),
+        VOIP_CAPTURE_NONE("voip_capture_none"),
+        VOIP_CAPTURE_UNREAD("voip_capture_unread"),
+        VOIP_CAPTURE_EXTRA("voip_capture_extra", textValued = true),
     }
 
-    data class Set(val faults: Map<Fault, Long?>) {
+    data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {
         fun has(f: Fault): Boolean = faults.containsKey(f)
 
         /** The fault's value in ms, 0 when absent or given without one. */
         fun ms(f: Fault): Long = faults[f] ?: 0L
+
+        /** A fault given a text value (`key=<text>`), or null. */
+        fun text(f: Fault): String? = texts[f]
     }
 
     val NONE = Set(emptyMap())
@@ -59,17 +69,38 @@ object DebugFaults {
     fun parse(prop: String?, debug: Boolean): Set {
         if (!debug || prop.isNullOrBlank()) return NONE
         val found = HashMap<Fault, Long?>()
+        val texts = HashMap<Fault, String>()
         for (part in prop.split(',')) {
             val kv = part.trim().split('=', limit = 2)
             val fault = Fault.entries.firstOrNull { it.key == kv[0].trim() } ?: continue
-            if (kv.size == 2) {
+            if (kv.size == 2 && fault.textValued) {
+                val v = kv[1].trim().takeIf { it.isNotEmpty() } ?: continue
+                texts[fault] = v
+                found[fault] = null
+            } else if (kv.size == 2) {
                 val v = kv[1].trim().toLongOrNull() ?: continue
                 found[fault] = v.coerceAtLeast(0L)
             } else {
                 found[fault] = null
             }
         }
-        return Set(found)
+        return Set(found, texts)
+    }
+
+    /** The identity hooks, for the recorder's candidates read. */
+    internal fun candidateFaults(set: Set): VoipCallCandidates.Faults {
+        if (set.faults.isEmpty()) return VoipCallCandidates.NO_FAULTS
+        val extra = set.text(Fault.VOIP_CAPTURE_EXTRA)?.split(':')?.takeIf { it.size == 2 }?.let { (uid, src) ->
+            val u = uid.trim().toIntOrNull()
+            val s = VoipCallCandidates.sourceFromName(src.trim())
+            if (u == null || s < 0) null else VoipCallCandidates.RawCap(u, s, null)
+        }
+        return VoipCallCandidates.Faults(
+            modeOwner = if (set.has(Fault.VOIP_MODE_OWNER)) set.ms(Fault.VOIP_MODE_OWNER).toInt() else null,
+            captureNone = set.has(Fault.VOIP_CAPTURE_NONE),
+            captureUnread = set.has(Fault.VOIP_CAPTURE_UNREAD),
+            captureExtra = extra,
+        )
     }
 
     private fun readProperty(): String? = runCatching {

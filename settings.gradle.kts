@@ -34,3 +34,6 @@ dependencyResolutionManagement {
 
 rootProject.name = "CallVault"
 include(":app")
+// G03-A (BabApps #433): the debug-only test app for the emulator identity runs. Only with -PwithCallSim=true, so the gate
+// and every release build never see it: ./gradlew -PwithCallSim=true :testapp-callsim:assembleFullDebug :testapp-callsim:assembleModeonlyDebug
+if (providers.gradleProperty("withCallSim").orNull == "true") include(":testapp-callsim")

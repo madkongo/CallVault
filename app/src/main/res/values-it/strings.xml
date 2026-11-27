@@ -1127,4 +1127,14 @@
     <string name="unstar_from_both">da questo telefono e da Google Drive</string>
     <string name="unstar_keep">Mantieni la stella</string>
     <string name="unstar_confirm">Togli la stella</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">Non registrata: la registrazione è disattivata per %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Attiva</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Lascia disattivata</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">Su questo telefono CallVault non riesce a capire a quale app appartiene una chiamata, quindi le chiamate delle app vengono registrate anche per le app che hai disattivato.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Questa chiamata è iniziata prima che la registrazione fosse pronta, quindi non può essere registrata. La prossima chiamata lo sarà.</string>
 </resources>

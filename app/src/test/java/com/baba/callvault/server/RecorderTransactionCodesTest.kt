@@ -85,6 +85,8 @@ class RecorderTransactionCodesTest {
         assertEquals(first + 40, IRecorderService.Stub.TRANSACTION_liveAnyChannelZeroRunMs)
         // #432 round 2: both runs in one transaction.
         assertEquals(first + 41, IRecorderService.Stub.TRANSACTION_liveZeroRunsMs)
+        // G03-A (BabApps #433, #450): every identity source in one read, appended last.
+        assertEquals(first + 42, IRecorderService.Stub.TRANSACTION_voipCallCandidates)
     }
 
     @Test

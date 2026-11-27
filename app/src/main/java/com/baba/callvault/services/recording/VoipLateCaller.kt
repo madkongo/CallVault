@@ -8,8 +8,6 @@
 
 package com.baba.callvault.services.recording
 
-import com.baba.callvault.data.voip.VoipAppPolicy
-
 /**
  * A caller learned after the recording started, and how it reaches the file name.
  *
@@ -28,33 +26,10 @@ object VoipLateCaller {
     val RETRY_DELAYS_MS: List<Long> = listOf(3_000L, 8_000L, 20_000L)
 
     /**
-     * How long to wait before asking a second time about an app the user switched off. Throwing a
-     * recording away mid-call costs the whole call, so one lookup is not enough to do it.
+     * How long apart the identity job's two reads are when a read can only act as one of a pair (a late discard of a
+     * switched-off app, a relabel). Throwing a recording away mid-call costs the whole call, so one read is not enough.
      */
     const val CONFIRM_DELAY_MS: Long = 1_000L
-
-    /** What to do with an app found after the recording started. */
-    enum class LateAppVerdict {
-        /** Recording is allowed for it: name the file after it. */
-        RECORD,
-
-        /** Switched off, and a second lookup named the same app: stop and discard. */
-        DISCARD,
-
-        /** Switched off, but a second lookup disagreed: keep recording, unnamed, and ask again later. */
-        UNSURE,
-    }
-
-    /**
-     * Decides on a late-found app. [first] is the app the lookup found; [second] is a second lookup
-     * made [CONFIRM_DELAY_MS] later, needed only when [first] is switched off. A wrong lookup must not
-     * discard a call the user wanted, so a switched-off app needs both lookups to agree.
-     */
-    fun verdict(first: String, second: String?, excluded: Set<String>): LateAppVerdict = when {
-        VoipAppPolicy.shouldRecord(first, excluded) -> LateAppVerdict.RECORD
-        second == first -> LateAppVerdict.DISCARD
-        else -> LateAppVerdict.UNSURE
-    }
 
     /** The marker every VoIP file name carries, with or without an app after it. */
     private val VOIP_MARKER = Regex("""_voip(-[^_.]+)?(_[^.]+)?(\.[A-Za-z0-9]+)$""")
@@ -104,9 +79,22 @@ object VoipLateCaller {
         return fileName.substring(0, match.range.first) + "_voip$app" + "_$who" + extension
     }
 
-    /** The name a call is published under: [startName] with what was learned late filled in. Null/blank leaves it as is. */
-    fun finalName(startName: String, lateApp: String?, caller: String?, directionToken: String?): String {
-        val withApp = lateApp?.let { withApp(startName, it) } ?: startName
+    /** [fileName] with [app] on its marker, replacing an app already there (G03-A, M5). A blank [app] changes nothing. */
+    fun withAppReplaced(fileName: String, app: String): String {
+        val label = app.trim()
+        if (label.isEmpty()) return fileName
+        val match = VOIP_MARKER.find(fileName) ?: return fileName
+        val (_, caller, extension) = match.destructured
+        return fileName.substring(0, match.range.first) + "_voip-$label" + caller + extension
+    }
+
+    /**
+     * The name a call is published under: [startName] with what was learned late filled in. [label] is the identity job's
+     * app label (G03-A, M5): it replaces the start's app, since a later CONFIRMED read outranks the start's capture owner.
+     * Null/blank leaves it as is.
+     */
+    fun finalName(startName: String, label: String?, caller: String?, directionToken: String?): String {
+        val withApp = label?.let { withAppReplaced(startName, it) } ?: startName
         val withCaller = caller?.let { withCaller(withApp, it) } ?: withApp
         return withDirection(withCaller, directionToken)
     }

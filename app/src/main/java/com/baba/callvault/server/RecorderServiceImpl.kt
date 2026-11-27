@@ -86,6 +86,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     /** What [captureDiagnostics] answers: the last capture's health, or why the last app-call start failed. */
     private val captureHealth = CaptureDiagnosticsSlot()
 
+    /** Why the last app-call start attempt was refused (G03 §5.1), apart from the diagnostics slot (Kotlin M1). */
+    private val startRefusals = StartRefusals()
+
     /**
      * The VoIP session: paused through it, and kept afterwards so the app can ask whether the far party was audible.
      * A pause that arrives while the session is still being built is queued, not dropped (review C49).
@@ -320,6 +323,9 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
             .onFailure { AppLogger.d(TAG, "voipCallAppUidSkipping failed: ${it.message}") }
             .getOrDefault(VoipAppIdentity.UID_UNKNOWN)
 
+    override fun voipCallCandidates(excludedUids: IntArray?, readTelecom: Boolean): String =
+        VoipCallCandidatesReads.answer(excludedUids?.toSet().orEmpty(), readTelecom, android.os.Process.myUid())
+
     override fun voipCallerName(packageName: String?): String? =
         runCatching { packageName?.let { VoipCallerName.resolve(it) } }
             .onFailure { AppLogger.d(TAG, "voipCallerName failed: ${it.message}") }
@@ -371,6 +377,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
 
     override fun startVoipRecording(codec: String?, bitRate: Int, outFd: ParcelFileDescriptor?): Boolean {
         val stereo = consumeEncodeStereo() // first, for the same reason as startRecording
+        // A new attempt: an earlier refusal's reason is gone before anything can refuse this one (Kotlin M1, A2-2).
+        val attempt = startRefusals.begin()
         if (outFd == null || codec == null) {
             AppLogger.e(TAG, "startVoipRecording: null arg (codec=$codec fd=${outFd != null})")
             return false
@@ -378,6 +386,18 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         if (!VoipAudioPolicy.isArmed) {
             // Arming now would not help this call: routing was fixed when its track was created.
             AppLogger.e(TAG, "startVoipRecording refused: policy was not armed before the call")
+            runCatching { outFd.close() }
+            return false
+        }
+        // G03 §5.1 (#249, M8): a start whose every live call-voice track predates the arm would capture the near side only.
+        // Refused, with the reason in the diagnostics slot. The live read is bounded: TIMEOUT MEANING unread, which starts.
+        val livePlayers = (com.baba.callvault.integrations.adb.BoundedCall.run("cv-late-start-players", LATE_START_READ_MS) {
+            VcPlayerIds.read(activeOnly = true)
+        } as? com.baba.callvault.integrations.adb.BoundedResult.Done)?.value
+        if (LateStartCheck.verdict(VoipAudioPolicy.armSnapshot, livePlayers) == LateStartCheck.Verdict.TOO_LATE) {
+            AppLogger.w(TAG, "startVoipRecording refused: every call-voice track predates the capture policy (LateStartCheck)")
+            // Its own field, never the diagnostics slot: a live or finishing capture's line is never touched.
+            startRefusals.refuse(attempt, StartRefusals.TOO_LATE)
             runCatching { outFd.close() }
             return false
         }
@@ -565,6 +585,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
     override fun diagnosticDump(key: String?, arg: String?): String? {
         if (key == null) return null
         if (key == RecorderBusy.DUMP_KEY) return busyReason().orEmpty()
+        if (key == StartRefusals.ATTEMPT_KEY) return startRefusals.current().toString()
+        if (key == StartRefusals.REFUSAL_KEY) return startRefusals.answer()
         if (key == HeldCapturesFact.DUMP_KEY) {
             return HeldCapturesFact(StrayCaptureRegistry.shared.liveSessionIds().size, HandoffSource.isHolding(), CaptureAudit.liveCount()).encode()
         }
@@ -763,6 +785,8 @@ open class RecorderServiceImpl(private val apkPath: String) : IRecorderService.S
         AppLogger.i(TAG, "Recording via scrcpy — source=${source.cliKey} codec=${codec.cliKey}")
         return scrcpy
     }
+
+    private val LATE_START_READ_MS = 300L
 
     companion object {
         private const val TAG = "CV:RecorderServer"

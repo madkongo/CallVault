@@ -12,10 +12,12 @@ import android.content.Context
 import android.net.Uri
 import android.provider.ContactsContract
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.AppPreferences.IgnoreContactsMode
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.services.call.ContactIgnoreRule
+import com.baba.callvault.services.call.RuleInputs
 import com.baba.callvault.utils.HomeRegion
-import com.baba.callvault.utils.NumberDataGuard
-import com.baba.callvault.utils.NumberDataWarmup
 import com.baba.callvault.utils.NumberMatch
 import com.baba.callvault.utils.PhoneNumberManager
 import com.baba.callvault.system.permissions.PermissionChecks
@@ -26,70 +28,55 @@ import com.baba.callvault.utils.AppLogger
  *
  * Without contacts permission only numbers can match — a name cannot be tied to a listed number — which
  * fails toward recording, never toward skipping.
+ *
+ * G03-A (BabApps #255, N2-032): the check runs only off the main thread, after the capture opened (or, for "Ask me",
+ * before the prompt is posted), so it may build the number library and read the contacts. The contacts reads share one
+ * [CONTACTS_BUDGET_MS] budget, each bounded for real: a name is looked up with the contacts name filter, never by scanning
+ * every contact. TIMEOUT MEANING: that contact fact is unknown, which answers "not ignored" (record) and says so. The main-
+ * thread check and its cold re-check (G03-B r2) are gone with their last caller.
  */
 object VoipIgnoredCallers {
 
     private const val TAG = "CV:VoipIgnore"
 
-    /**
-     * The start check's answer. [cold]: a listed number could not be compared because the number data was not loaded
-     * yet, so the answer is "not ignored" (UNSURE records) and the caller may run [isIgnoredLoading] off the main thread.
-     */
-    data class StartCheck(val ignored: Boolean, val cold: Boolean)
+    /** The whole contacts part of one check. */
+    const val CONTACTS_BUDGET_MS = 800L
 
-    /** For the main thread (G03-B r2, Kotlin M1): never builds the number library, loads its data or reads a binder. */
-    fun check(context: Context, caller: String?): StartCheck {
-        // r3 M2: every check asks; a flag check unless the data is cold or the cached country is stale (then IO refresh).
-        NumberDataWarmup.request(context)
-        return evaluate(context, caller, mayLoad = false)
-    }
+    /** The check's answer and the always-on lines it owes the call (no names, no numbers). */
+    data class OffMainCheck(val ignored: Boolean, val lines: List<String>)
 
-    /** [check] for the existing main-thread callers: a cold library is "not ignored". */
-    fun isIgnored(context: Context, caller: String?): Boolean = check(context, caller).ignored
-
-    /** Off the main thread only: may build the library, load its data and read the country. */
-    fun isIgnoredLoading(context: Context, caller: String?): Boolean = evaluate(context, caller, mayLoad = true).ignored
-
-    private fun evaluate(context: Context, caller: String?, mayLoad: Boolean): StartCheck {
+    /** Off the main thread only: may build the library, load its data, read the country and the contacts (bounded). */
+    fun checkOffMain(context: Context, caller: String?): OffMainCheck {
         val prefs = AppPreferences(context)
-        if (!prefs.isVoipApplyIgnoredContactsEnabled() || caller.isNullOrBlank()) return StartCheck(ignored = false, cold = false)
+        if (!prefs.isVoipApplyIgnoredContactsEnabled() || caller.isNullOrBlank()) return OffMainCheck(false, emptyList())
         val modeIn = prefs.getIgnoreContactsModeIncoming()
         val modeOut = prefs.getIgnoreContactsModeOutgoing()
+        val modes = setOf(modeIn, modeOut)
         val numbers = VoipIgnoreRule.selectedNumbers(
             modeIn, prefs.getIgnoredContactsIncoming(), modeOut, prefs.getIgnoredContactsOutgoing(),
         )
         val canReadContacts = PermissionChecks.hasContactsPermission(context)
-        var cold = false
+        val lines = ArrayList<String>()
+        // N2-051, the app-call half, through G03-B's RuleInputs: a rule that cannot work records and is named, once per call.
+        RuleInputs.missing(RuleInputs.Needs(contacts = IgnoreContactsMode.ALL in modes, numbers = false), canReadContacts, hasCallLog = true)
+            .forEach { lines += "app call: ${it.line}" }
+        val contacts = BoundedContacts(context, enabled = canReadContacts)
         val ignored = VoipIgnoreRule.shouldIgnore(
             caller = caller,
             enabled = true,
-            modes = setOf(modeIn, modeOut),
+            modes = modes,
             selectedNumbers = numbers,
-            selectedNames = if (canReadContacts) numbers.mapNotNull { nameFor(context, it) }.toSet() else emptySet(),
-            isKnownNumber = { canReadContacts && nameFor(context, it) != null },
-            isKnownName = { folded -> canReadContacts && allContactNames(context).any { VoipIgnoreRule.foldName(it) == folded } },
-            matcher = if (mayLoad) loadingMatcher(context) else noLoadMatcher { cold = true },
+            selectedNames = numbers.mapNotNull { contacts.nameForNumber(it) }.toSet(),
+            isKnownNumber = { contacts.nameForNumber(it) != null },
+            isKnownName = { folded -> contacts.namesMatching(caller).any { VoipIgnoreRule.foldName(it) == folded } },
+            matcher = loadingMatcher(context),
         )
-        if (ignored) AppLogger.i(TAG, "The app call's caller is on the ignore list")
-        return StartCheck(ignored, cold)
-    }
-
-    /**
-     * The main-thread matcher: only an instance that already exists ([PhoneNumberManager.peek]), only data already
-     * loaded ([NumberDataGuard.withoutLoading]), and the country the warm-up read on IO ([NumberDataWarmup.cachedRegion]).
-     * Anything cold is UNSURE (not ignored) and calls [onCold].
-     */
-    private fun noLoadMatcher(onCold: () -> Unit): ContactIgnoreRule.Matcher {
-        val util = PhoneNumberManager.peek()?.phoneUtil
-        val region = NumberDataWarmup.cachedRegion()
-        return ContactIgnoreRule.Matcher { listed, caller ->
-            if (util == null) {
-                onCold()
-                NumberMatch.Answer(NumberMatch.Result.UNSURE, "number match: number data not loaded yet; unsure", cold = true)
-            } else {
-                NumberDataGuard.withoutLoading { NumberMatch.match(util, listed, caller, region) }.also { if (it.cold) onCold() }
-            }
+        if (contacts.timedOut) {
+            lines += "app call ignore check: the contacts read did not finish in $CONTACTS_BUDGET_MS ms; " +
+                if (ignored) "the caller was matched by number" else "not ignored, recording"
         }
+        if (ignored) AppLogger.i(TAG, "The app call's caller is on the ignore list")
+        return OffMainCheck(ignored, lines)
     }
 
     /** #192, off the main thread: the asset-loaded library and the home region read now; a failure is UNSURE. */
@@ -100,15 +87,40 @@ object VoipIgnoredCallers {
         return ContactIgnoreRule.Matcher { listed, caller -> NumberMatch.match(util, listed, caller, region) }
     }
 
-    private fun nameFor(context: Context, number: String): String? = runCatching {
-        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
-        context.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)
-            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
-    }.onFailure { AppLogger.d(TAG, "Contact lookup failed: ${it.message}") }.getOrNull()
+    /**
+     * Contacts reads for one check, all within [CONTACTS_BUDGET_MS]. A read that does not finish in what is left of the budget,
+     * or any read after it ran out, answers "nothing" and marks [timedOut]. Nothing is read without the permission.
+     */
+    private class BoundedContacts(private val context: Context, private val enabled: Boolean) {
+        private val deadline = android.os.SystemClock.elapsedRealtime() + CONTACTS_BUDGET_MS
+        var timedOut = false
+            private set
 
-    private fun allContactNames(context: Context): List<String> = runCatching {
-        context.contentResolver.query(
-            ContactsContract.Contacts.CONTENT_URI, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null,
-        )?.use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let(::add) } }.orEmpty()
-    }.onFailure { AppLogger.d(TAG, "Contact list read failed: ${it.message}") }.getOrDefault(emptyList())
+        fun nameForNumber(number: String): String? = read("voip-ignore-contacts") {
+            val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+            context.contentResolver.query(uri, arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        }
+
+        /** The saved names the contacts provider's own name filter returns for [name]: a few rows, never the whole list. */
+        fun namesMatching(name: String): List<String> = read<List<String>>("voip-ignore-contacts") {
+            val uri = Uri.withAppendedPath(ContactsContract.Contacts.CONTENT_FILTER_URI, Uri.encode(name))
+            context.contentResolver.query(uri, arrayOf(ContactsContract.Contacts.DISPLAY_NAME), null, null, null)
+                ?.use { c -> buildList { while (c.moveToNext()) c.getString(0)?.let(::add) } }
+        }.orEmpty()
+
+        private fun <T : Any> read(name: String, work: () -> T?): T? {
+            if (!enabled) return null
+            val left = deadline - android.os.SystemClock.elapsedRealtime()
+            if (left <= 0) { timedOut = true; return null }
+            return when (val r = BoundedCall.run(name, left, log = { AppLogger.d(TAG, it) }, queueMs = minOf(left, QUEUE_MS), work = work)) {
+                is BoundedResult.Done -> r.value
+                is BoundedResult.TimedOut, is BoundedResult.Busy -> { timedOut = true; null }
+                else -> null
+            }
+        }
+    }
+
+    /** How long a contacts read waits for an earlier one of this check to free the slot. */
+    private const val QUEUE_MS = 200L
 }

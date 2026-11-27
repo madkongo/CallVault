@@ -1,0 +1,92 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.server
+
+import com.baba.callvault.integrations.adb.BoundedCall
+import com.baba.callvault.integrations.adb.BoundedResult
+import com.baba.callvault.utils.AppLogger
+
+/**
+ * [VoipCallCandidates.Reads] on the phone, in the recorder (uid 2000): hidden audio-service getters by reflection and two
+ * fixed dumps, each bounded for real ([BoundedCall], one call per name in flight, so a hung read is never piled up).
+ *
+ * The recorder sees uids in the configurations only when it holds MODIFY_AUDIO_ROUTING (AOSP:
+ * AudioService.getActiveRecordingConfigurations passes `isPrivileged` to RecordingActivityMonitor, which anonymises
+ * otherwise). E0 (2026-11-26) measured it absent for shell on SDK 30 and 31: the uids then read -1, which
+ * [VoipCallCandidates] turns into UNREAD. Decided from the live read, never from SDK_INT.
+ */
+internal object VoipCallCandidatesReads : VoipCallCandidates.Reads {
+
+    private const val TAG = "CV:VoipCandidates"
+    private const val SHELL = "/system/bin/sh"
+    private const val USAGE_VOICE_COMMUNICATION = 2
+
+    fun answer(excludedUids: Set<Int>, readTelecom: Boolean, hostUid: Int): String =
+        runCatching {
+            VoipCallCandidates.collect(excludedUids, readTelecom, hostUid, this, DebugFaults.candidateFaults(DebugFaults.current()))
+        }.onFailure { AppLogger.w(TAG, "candidates read failed: ${it.javaClass.simpleName}") }
+            // Never empty, so the app cannot mistake a failure here for an old recorder's stub: every source unread.
+            .getOrDefault("v1;cap=unread;play=unread;mode=unread;tel=unread;filtered=0;ms=0")
+
+    override fun nowMs(): Long = android.os.SystemClock.elapsedRealtime()
+
+    override fun reflect(capMs: Long): VoipCallCandidates.Reflected? =
+        (BoundedCall.run("cv-cand-reflect", capMs, log = { AppLogger.d(TAG, it) }) { reflectNow() } as? BoundedResult.Done)?.value
+
+    override fun audioDump(capMs: Long): String? =
+        (BoundedCall.run("cv-cand-audio", capMs, log = { AppLogger.d(TAG, it) }) {
+            BoundedProcess.runText(arrayOf(SHELL, "-c", "dumpsys audio"), capMs, TAG)
+        } as? BoundedResult.Done)?.value
+
+    override fun telecomDump(capMs: Long): String? =
+        (BoundedCall.run("cv-cand-telecom", capMs, log = { AppLogger.d(TAG, it) }) {
+            BoundedProcess.runText(arrayOf(SHELL, "-c", "dumpsys telecom"), capMs, TAG)
+        } as? BoundedResult.Done)?.value
+
+    private fun reflectNow(): VoipCallCandidates.Reflected {
+        val service = audioService()
+        val captures = runCatching { service?.let(::captures) }.getOrNull()
+        val players = runCatching { service?.let(::players) }.getOrNull()
+        // AOSP's IAudioService has no getModeOwnerUid (main, checked 2026-11-27); an OEM build might. Looked for ONCE per process,
+        // "absent" cached (A1-2); absent = not read, and the dump answers when a skip is possible.
+        val mode = runCatching { modeOwnerMethod.get()?.invoke(service) as? Int }.getOrNull()
+        return VoipCallCandidates.Reflected(captures, players, mode)
+    }
+
+    private val modeOwnerMethod = ResolveOnce { Class.forName("android.media.IAudioService").getMethod("getModeOwnerUid") }
+
+    private fun audioService(): Any? {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "audio")
+            ?: return null
+        return Class.forName("android.media.IAudioService\$Stub")
+            .getMethod("asInterface", Class.forName("android.os.IBinder")).invoke(null, binder)
+    }
+
+    private fun captures(service: Any): List<VoipCallCandidates.RawCap>? {
+        val list = service.javaClass.getMethod("getActiveRecordingConfigurations").invoke(service) as? List<*> ?: return null
+        return list.filterNotNull().map { c ->
+            val uid = c.javaClass.getMethod("getClientUid").invoke(c) as? Int ?: -1
+            val source = c.javaClass.getMethod("getClientAudioSource").invoke(c) as? Int ?: -1
+            val silenced = runCatching { c.javaClass.getMethod("isClientSilenced").invoke(c) as? Boolean }.getOrNull()
+            VoipCallCandidates.RawCap(uid, source, silenced)
+        }
+    }
+
+    private fun players(service: Any): List<Int>? {
+        val list = service.javaClass.getMethod("getActivePlaybackConfigurations").invoke(service) as? List<*> ?: return null
+        return list.filterNotNull().mapNotNull { c ->
+            val attrs = runCatching { c.javaClass.getMethod("getAudioAttributes").invoke(c) }.getOrNull()
+            val usage = runCatching { attrs?.javaClass?.getMethod("getUsage")?.invoke(attrs) as? Int }.getOrNull()
+            if (usage != USAGE_VOICE_COMMUNICATION) return@mapNotNull null
+            val active = runCatching { c.javaClass.getMethod("isActive").invoke(c) as? Boolean }.getOrNull() ?: true
+            if (!active) return@mapNotNull null
+            c.javaClass.getMethod("getClientUid").invoke(c) as? Int ?: -1
+        }
+    }
+}

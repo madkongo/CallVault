@@ -442,4 +442,14 @@ interface IRecorderService {
      * makes one binder call per tick instead of two. A daemon from an older APK lacks it; the app then asks the two single getters.
      */
     long[] liveZeroRunsMs();
+
+    /**
+     * Who is on the app call, from every source the audio system and Telecom give (G03-A, BabApps #433 and #450): the live
+     * recording configurations (uid, source, silenced), the call-voice players, the audio-mode owner, and, only when one of
+     * [excludedUids] captures or plays call voice or [readTelecom] is set, the mode owner from the dump and the Telecom calls.
+     * Answers one `v1;`-prefixed line (see VoipCallCandidates); never empty. Bounded inside the recorder to 750 ms. Telecom's
+     * text never crosses: only package names. Appended last: transaction codes are positional. A daemon from an older APK
+     * lacks it; the proxy then reads an empty reply, which the app treats as every source unread (record, never skip).
+     */
+    String voipCallCandidates(in int[] excludedUids, boolean readTelecom);
 }

@@ -1126,4 +1126,14 @@
     <string name="unstar_from_both">de este teléfono y de Google Drive</string>
     <string name="unstar_keep">Mantener la estrella</string>
     <string name="unstar_confirm">Quitar estrella</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call">No grabada: la grabación de %1$s está desactivada</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_turn_on">Activar</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_skipped_app_call_keep_off">Mantener desactivada</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="home_app_identity_unreadable">En este teléfono CallVault no puede saber a qué app pertenece una llamada, así que las llamadas de apps se graban incluso en las apps que desactivaste.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g03a), needs a native-speaker check -->
+    <string name="voip_missed_too_late">Esta llamada empezó antes de que la grabación estuviera lista, así que no se puede grabar. La próxima llamada sí se grabará.</string>
 </resources>

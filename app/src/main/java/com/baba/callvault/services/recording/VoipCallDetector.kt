@@ -118,6 +118,28 @@ class VoipCallDetector(private val context: Context) {
     /** Looks again when a carrier-episode tail ends, in case an app call carried on through it. */
     private val tailRecheck = Runnable { evaluate(audioManager?.mode ?: AudioManager.MODE_NORMAL) }
 
+    // ---- G03-A (BabApps #255, #433, #450): the start is decided off the main thread, per call episode ----
+    /** The start's own thread: identity reads, the skip confirmation, "Ask me", the start itself (VoipStartWorker). */
+    private val startWorker = VoipStartWorker()
+
+    /** The live episode's identity reads, for a Record tap (M6). */
+    private val identityCache = CallIdentityCache({ android.os.SystemClock.elapsedRealtime() })
+
+    /** Counts call episodes (main thread). Per-call state is keyed by it, never by a timestamp. */
+    private var episodeCounter = 0
+
+    /** The live episode's id, 0 when none: written on main, read by the worker before it acts. */
+    @Volatile private var liveEpisode = 0
+
+    /** The live episode's start run (main thread only). */
+    private var startRun: VoipStartRun? = null
+
+    /** The live episode was "Ask me" (its extra start after TOO_LATE is then the Record tap's). */
+    private var liveEpisodeAsk = false
+
+    /** §5.1: one more start per episode after a TOO_LATE refusal, on a new call-voice player (main thread only). */
+    private val extraStart = ExtraStartGate()
+
 
     /** Set while a recording is running, so the host can reflect it in its notification. */
     @Volatile
@@ -184,6 +206,8 @@ class VoipCallDetector(private val context: Context) {
      */
     private val playbackTrigger = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>) {
+            startRun?.onAudioChange()
+            maybeExtraStart()
             evaluate(audioManager?.mode ?: AudioManager.MODE_NORMAL)
             probe("playback")
             watchNormalMode()
@@ -193,6 +217,7 @@ class VoipCallDetector(private val context: Context) {
     /** The recording side of the same watch: a call-voice recording opening or closing (item 108). */
     private val recordingTrigger = object : AudioManager.AudioRecordingCallback() {
         override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
+            startRun?.onAudioChange()
             watchNormalMode()
         }
     }
@@ -206,6 +231,7 @@ class VoipCallDetector(private val context: Context) {
     /** A call's mode can wobble briefly on route changes, so ending is debounced. */
     private val endCallRunnable = Runnable {
         if (callActive) {
+            endEpisode()
             callActive = false
             suspendedForCarrier = false
             handler.removeCallbacks(suspendTimeout)
@@ -304,15 +330,79 @@ class VoipCallDetector(private val context: Context) {
         }
         AppLogger.i(TAG, "Recording this app call on the user's request (normal-mode=${decision.viaNormalMode})")
         VoipRecordPrompt.cancel(context)
-        // The call's own kind (review C26): a LINE call recognised in MODE_NORMAL (item 108) starts as one.
-        runCatching {
-            VoipRecordingCoordinator.onCallStarted(
-                context, manual = true, viaNormalMode = decision.viaNormalMode, callDetectedAt = callDetectedAt,
-            )
+        // The call's own kind (review C26): a LINE call recognised in MODE_NORMAL (item 108) starts as one. Off the main
+        // thread (#255): the label comes from the episode's cached CONFIRMED read, else one fresh read; a Record tap records
+        // either way, whatever the per-app list says (N2-008).
+        recordTap(decision.viaNormalMode)
+    }
+
+    private fun recordTap(viaNormalMode: Boolean) {
+        val ep = liveEpisode
+        val posted = VoipStartHost.recordTap(
+            context, startWorker, identityCache, host(),
+            episode = ep, viaNormalMode = viaNormalMode, callDetectedAt = callDetectedAt,
+        )
+        if (!posted) CallEndLog.record(context, "app call #$ep: Record tapped but the start worker is not running; not started")
+    }
+
+    /** The edges the start run needs, bound to this detector. */
+    private fun host(): VoipStartHost = VoipStartHost(
+        context, { liveEpisode }, handler,
+        refresh = {
+            isRecording = VoipRecordingCoordinator.isRecording
+            onRecordingStateChanged?.invoke()
+        },
+        tooLate = { ep -> if (ep == liveEpisode) extraStart.onTooLate(ep, vcPlayersNow()) },
+    )
+
+    private fun vcPlayersNow(): Int = audioManager?.let { am -> runCatching { VoipEndProbe.capture(am) }.getOrNull()?.voiceCallPlayers } ?: 0
+
+    /** §5.1: a new call-voice player after a TOO_LATE refusal gets ONE more start (ExtraStartGate caps it per episode). */
+    private fun maybeExtraStart() {
+        if (!callActive || liveEpisode == 0 || VoipRecordingCoordinator.isRecording) return
+        if (!extraStart.onPlayback(liveEpisode, vcPlayersNow())) return
+        CallEndLog.record(context, "app call #$liveEpisode: a new call-voice player after the too-late refusal; one more start (§5.1)")
+        if (liveEpisodeAsk) recordTap(normalModeCall)
+        else beginEpisode(ask = false, viaNormalMode = normalModeCall, trigger = VoipStartEffects.TRIGGER_NEW_PLAYER)
+    }
+
+    /**
+     * A call episode begins (or, for [trigger] "recorder reconnect", is started again): its start is read and decided on the
+     * worker. Nothing here reads the recorder, the caller or the contacts (#255).
+     */
+    private fun beginEpisode(ask: Boolean, viaNormalMode: Boolean, trigger: String) {
+        startRun?.end()
+        val ep = if (trigger == VoipStartEffects.TRIGGER_START) ++episodeCounter else liveEpisode
+        liveEpisode = ep
+        if (trigger == VoipStartEffects.TRIGGER_START) liveEpisodeAsk = ask
+        val fx = VoipStartEffects(
+            context,
+            VoipStartEffects.CallInfo(ask, viaNormalMode, callDetectedAt, VoipRecordingCoordinator.callEndCount, trigger),
+            identityCache, host(),
+        )
+        val run = VoipStartRun(ep, startWorker.fenced(), fx) { android.os.SystemClock.elapsedRealtime() }
+        startRun = run
+        if (!run.begin()) CallEndLog.record(context, "app call #$ep: the start worker is not running; not started")
+    }
+
+    /** The live episode is over: its start run stops, its cache and any wait for the recorder go. Main thread. */
+    private fun endEpisode() {
+        startRun?.end()
+        startRun = null
+        extraStart.clear()
+        val ep = liveEpisode
+        liveEpisode = 0
+        if (ep != 0) {
+            identityCache.drop(ep)
+            VoipStartRecovery.clear(ep)
         }
-            .onFailure { AppLogger.w(TAG, "Manual VoIP start failed: ${it.message}") }
-        isRecording = VoipRecordingCoordinator.isRecording
-        onRecordingStateChanged?.invoke()
+    }
+
+    /** The recorder connected while a call it missed is still up (§2.5, M6): start it once, as an ordinary start. */
+    private fun onRecorderBack(w: VoipStartRecovery.Waiting) {
+        if (!callActive || liveEpisode != w.episode || VoipRecordingCoordinator.isRecording) return
+        CallEndLog.record(context, "app call #${w.episode}: the recorder connected during the call; starting it now")
+        if (w.manual) recordTap(normalModeCall) else beginEpisode(ask = false, viaNormalMode = normalModeCall, trigger = VoipStartEffects.TRIGGER_RECONNECT)
     }
 
     /**
@@ -337,6 +427,7 @@ class VoipCallDetector(private val context: Context) {
         normalModeCall = false
         startedNormal = false
         handler.removeCallbacks(normalEndRunnable)
+        endEpisode()
         callActive = false
         suspendedForCarrier = false
         VoipRecordPrompt.cancel(context)
@@ -494,22 +585,13 @@ class VoipCallDetector(private val context: Context) {
                 voipEnabled = prefs.isVoipRecordingEnabled(),
                 autoStart = prefs.isVoipAutoStartEnabled(),
             )
-            if (action == RecordingPolicy.VoipAction.OFFER) {
-                // An ignored caller gets no prompt either (#51): asking "record this?" about someone the
-                // user listed to skip would make the list mean nothing.
-                if (VoipRecordingCoordinator.isCurrentCallerIgnored(context)) {
-                    AppLogger.i(TAG, "App call with an ignored contact — not offering to record")
-                    return
-                }
-                AppLogger.i(TAG, "App-call auto-start is off — offering to record instead")
-                VoipRecordPrompt.show(context, VoipRecordingCoordinator.currentCallAppLabel(context))
-                onRecordingStateChanged?.invoke()
-                return
-            }
-            runCatching { VoipRecordingCoordinator.onCallStarted(context, viaNormalMode = viaNormalMode, callDetectedAt = callDetectedAt) }
-                .onFailure { AppLogger.w(TAG, "VoIP start failed: ${it.message}") }
-            isRecording = VoipRecordingCoordinator.isRecording
-            onRecordingStateChanged?.invoke()
+            if (action == RecordingPolicy.VoipAction.IGNORE) return
+            // "Ask me" (N2-008) and the automatic start are both decided on the start worker: the identity read, the skip
+            // confirmation (two agreeing reads, nothing captured in between), the ignored caller (#51), then the prompt or
+            // the start. An ignored caller gets no prompt either: asking "record this?" about someone the user listed to
+            // skip would make the list mean nothing.
+            if (action == RecordingPolicy.VoipAction.OFFER) AppLogger.i(TAG, "App-call auto-start is off — offering to record instead")
+            beginEpisode(ask = action == RecordingPolicy.VoipAction.OFFER, viaNormalMode = viaNormalMode, trigger = VoipStartEffects.TRIGGER_START)
         }
     }
 
@@ -760,6 +842,8 @@ class VoipCallDetector(private val context: Context) {
     fun start() {
         if (registered || audioManager == null) return
         if (!AppPreferences(context).isVoipRecordingEnabled()) return
+        startWorker.start()
+        VoipStartRecovery.onRecorderReady = { w -> handler.post { onRecorderBack(w) } }
         runCatching {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && modeSubscription == null) {
                 modeSubscription = ModeChangeSubscription(audioManager, executor, ::onModeChanged)
@@ -787,6 +871,9 @@ class VoipCallDetector(private val context: Context) {
         handler.removeCallbacks(normalEndRunnable)
         carrierEpisode = VoipStrayStartPolicy.Latch()
         if (callActive) endCallRunnable.run()
+        endEpisode()
+        VoipStartRecovery.onRecorderReady = null
+        startWorker.stop()
         handler.removeCallbacks(probeHeartbeat)
         heartbeatScheduled = false
         if (!registered || audioManager == null) return
@@ -800,6 +887,12 @@ class VoipCallDetector(private val context: Context) {
         modeSubscription = null
         registered = false
         AppLogger.i(TAG, "VoIP call detection stopped")
+    }
+
+    /** The owner (the keep-alive service) is gone: stop, and never start the worker again (checklist 9). */
+    fun destroy() {
+        stop()
+        startWorker.destroy()
     }
 
     /** Re-reads the preference: starts watching when switched on, stops when switched off. */
