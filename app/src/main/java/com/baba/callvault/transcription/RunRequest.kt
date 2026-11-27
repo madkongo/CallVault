@@ -25,7 +25,13 @@ data class RunRequest(
     val requestSeq: Long? = null,
     val requestSeqUnread: Boolean = false,
 ) {
-    @Suppress("RedundantSuspendModifier") // reads the delete stamps once #190's reader lands in this batch
-    suspend fun tokenFor(context: Context, name: String, engine: RunEngine): RunToken =
-        RunToken(kind, name, engine, workId, requestSeq = requestSeq ?: 0L, requestSeqUnread = requestSeqUnread)
+    suspend fun tokenFor(context: Context, name: String, engine: RunEngine): RunToken {
+        val (seq, unread) = if (requestSeq != null || requestSeqUnread) (requestSeq ?: 0L) to requestSeqUnread
+        else when (val read = DeleteStamps.maxId(context)) {
+            is DeleteStamps.Read -> read.id to false
+            DeleteStamps.None -> 0L to false
+            DeleteStamps.Unread -> 0L to true
+        }
+        return RunToken(kind, name, engine, workId, requestSeq = seq, requestSeqUnread = unread)
+    }
 }

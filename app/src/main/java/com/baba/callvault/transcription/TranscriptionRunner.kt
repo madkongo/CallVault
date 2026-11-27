@@ -32,6 +32,7 @@ import com.baba.callvault.transcription.model.TranscriptionModel
 import com.baba.callvault.transcription.model.TranscriptionModelOffer
 import com.baba.callvault.server.speakers.OfflineSpeakerLabeller
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -217,9 +218,32 @@ class TranscriptionRunner(
         shouldStop: () -> Boolean,
         canRetryLater: Boolean,
     ): Boolean {
+        // The pre-check (G10 §2.2 step 1b, r2 M5): one read, before any mark(RUNNING), model load or decode.
+        val current = when (val pre = RunPreCheck.check(context, token) { dao }) {
+            is RunPreCheck.Proceed -> pre.current
+            is RunPreCheck.Blocked -> {
+                withContext(NonCancellable) {
+                    RunPreCheck.settle(context, dao, token) { otherRequestExists(displayName, token.workId) }
+                }
+                CallEndLog.record(context, "${pre.line} (${CallEndLog.safeName(displayName)})")
+                if (pre.tellUser) announce(displayName, TranscriptNotice.Outcome.Failed)
+                return false
+            }
+            is RunPreCheck.StoreUnread -> {
+                // An existing row waits QUEUED with its reason. No row is ever created here: the name may have been
+                // deleted, and an unknown never re-creates anything (§0b Q5).
+                if (pre.rowExists) withContext(NonCancellable) {
+                    runCatchingSuspend { mark(displayName, TranscriptState.QUEUED, modelId, language, RunPreCheck.STORE_UNREAD_REASON) }
+                        .onFailure { AppLogger.w(TAG, "Could not leave the row queued: ${it.javaClass.simpleName}") }
+                }
+                CallEndLog.record(context, "${RunPreCheck.LINE_STORE_UNREAD} (${CallEndLog.safeName(displayName)})")
+                systemStopped = true
+                return false
+            }
+        }
         // The checkpoint. A resumed run re-offers everything it was given, so finished work must be
         // recognised and skipped rather than paid for twice.
-        if (dao.findTranscript(displayName)?.state == TranscriptState.DONE) {
+        if (current?.state == TranscriptState.DONE) {
             AppLogger.i(TAG, "$displayName is already transcribed; skipping")
             return false
         }
@@ -370,8 +394,40 @@ class TranscriptionRunner(
                         SpeakerTurnsRepository.storeFromRecording(context, displayName, turns)
                     }.onFailure { AppLogger.w(TAG, "Speaker labels skipped: ${it.message}") }
                 }
-                dao.replaceSegments(displayName, segments.labelled(displayName))
-                mark(displayName, TranscriptState.DONE, modelId, language)
+                // The store (§2.2 step 3.1): stamp check, words, DONE row and verify mark in ONE transaction. A throw stores
+                // nothing and leaves the run resumable (the §2.5 system-stop row), never FAILED on a guess.
+                val labelled = segments.labelled(displayName)
+                val stored = try {
+                    withContext(NonCancellable) {
+                        RunStore.store(context, token, labelled) { at ->
+                            TranscriptEntry(displayName, TranscriptState.DONE, modelId, language, at, null)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLogger.w(TAG, "Could not store '$displayName': ${e.javaClass.simpleName}")
+                    endInterrupted(token, Interrupt.SystemStop("store unreadable"), modelId, language)
+                    return false
+                }
+                when (stored) {
+                    RunStore.Interrupted -> {
+                        endInterrupted(token, token.interrupt ?: Interrupt.UserStop, modelId, language)
+                        return false
+                    }
+                    RunStore.StampBlocked -> {
+                        withContext(NonCancellable) {
+                            RunPreCheck.settle(context, dao, token) { otherRequestExists(displayName, token.workId) }
+                        }
+                        CallEndLog.record(context, "transcription not stored: text deleted after request (${CallEndLog.safeName(displayName)})")
+                        return false
+                    }
+                    is RunStore.Stored -> {
+                        // Verify (step 3.2): a delete that landed during the store, or a recording gone without a cascade,
+                        // undoes this run's rows; an unreadable catalog keeps them with the durable mark.
+                        if (!withContext(NonCancellable) { RunStore.verify(context, token, stored) }) return false
+                    }
+                }
                 // The summary of the transcript this one replaces goes only now that the new one is stored, and
                 // before the sidecar below, which mirrors it (C73). A run that failed, was stopped or was
                 // junk never gets here, so the old summary stays next to the old words it was written from.
@@ -596,6 +652,23 @@ class TranscriptionRunner(
         return TranscriptionPrompt.build(contact, language)
     }
 
+    /**
+     * Whether another unfinished request for [displayName] exists, other than [ownWork] (§2.2 step 1b, r3 L2). Any
+     * unfinished tapped-chain work counts as "maybe": rows carry no request identity, so the answer errs to keeping the
+     * row. Null when WorkManager does not answer in time: the row is then left for releaseStaleWork.
+     */
+    private suspend fun otherRequestExists(displayName: String, ownWork: java.util.UUID?): Boolean? =
+        withContext(Dispatchers.IO) {
+            runCatchingSuspend {
+                val manager = androidx.work.WorkManager.getInstance(context)
+                val named = manager.getWorkInfosForUniqueWork(TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + displayName)
+                    .get(WORK_QUERY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                val tapped = manager.getWorkInfosForUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME)
+                    .get(WORK_QUERY_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                (named + tapped).any { it.id != ownWork && !it.state.isFinished }
+            }.getOrNull()
+        }
+
     private suspend fun localUriFor(displayName: String): Uri? =
         RecordingCatalog.all(context)
             .firstOrNull { it.displayName == displayName }
@@ -662,6 +735,9 @@ class TranscriptionRunner(
 
     private companion object {
         const val TAG = "CV:TranscriptionRunner"
+
+        /** How long a WorkManager answer is waited for: past it the answer is UNREAD, which keeps rows. */
+        const val WORK_QUERY_SECONDS = 5L
 
         /** How much of the recording's start is read to find its loudest sample: bounded, so a long call costs the same. */
         const val PEAK_PROBE_MS = 60_000L

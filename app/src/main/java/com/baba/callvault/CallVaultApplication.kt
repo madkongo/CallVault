@@ -220,6 +220,9 @@ class CallVaultApplication : Application() {
             runCatching { runBlocking { TranscriptionQueue.releaseStaleWork(applicationContext) } }
                 .onSuccess { if (it > 0) AppLogger.i(TAG, "Released $it stale transcription row(s)") }
                 .onFailure { AppLogger.w(TAG, "Releasing stale transcription rows failed: ${it.message}") }
+            // Finished transcripts whose recording could not be confirmed when they were stored (G10 §2.2 step 4).
+            runCatching { runBlocking { com.baba.callvault.transcription.RunStore.settlePending(applicationContext) } }
+                .onFailure { AppLogger.w(TAG, "Settling pending transcript checks failed: ${it.javaClass.simpleName}") }
         }.start()
 
         // The phone profile (maker, ROM, settings that decide whether calls are recorded) goes to the always-on log

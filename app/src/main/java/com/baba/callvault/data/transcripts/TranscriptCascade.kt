@@ -12,6 +12,7 @@ import android.content.Context
 import com.baba.callvault.data.merge.HiddenMergeParts
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
+import com.baba.callvault.transcription.RunStore
 import com.baba.callvault.transcription.TranscriptionControl
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
@@ -73,6 +74,15 @@ object TranscriptCascade {
             displayNames.forEach { dao.deleteFor(it) }
         }.onFailure {
             AppLogger.w(TAG, "Failed to delete transcripts for ${displayNames.size} recording(s): ${it.message}")
+        }
+
+        // The deleted names' verify marks go with their rows; every other pending verify is re-checked now (G10 §2.2 step 4).
+        runCatchingSuspend {
+            val marks = TranscriptDatabase.get(context).verifyPendingDao()
+            displayNames.forEach { marks.deleteFor(it) }
+            RunStore.settlePending(context)
+        }.onFailure {
+            AppLogger.w(TAG, "Failed to settle pending transcript checks: ${it.javaClass.simpleName}")
         }
 
         runCatching {
