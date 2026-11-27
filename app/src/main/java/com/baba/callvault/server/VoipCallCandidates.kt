@@ -31,8 +31,15 @@ internal object VoipCallCandidates {
 
     const val TOTAL_BUDGET_MS = 750L
     const val REFLECT_CAP_MS = 100L
-    const val DUMP_CAP_MS = 300L
-    const val TELECOM_CAP_MS = 300L
+    /**
+     * Each dump's cap. Measured on the OP9 (idle, 10 runs, 2026-11-27): `dumpsys audio` 62–116 ms (max 116), `dumpsys
+     * telecom` 66–90 ms. The OP9 is fast and an in-call dump is larger, so the cap is about the OP9 maximum × 3, rounded up
+     * (coordinator decision). TIMEOUT MEANING: that source is unread, which never allows a skip (the safe direction). The
+     * total stays [TOTAL_BUDGET_MS], so when the audio dump runs long, Telecom gets only what is left (an unread Telecom
+     * only removes a veto).
+     */
+    const val DUMP_CAP_MS = 400L
+    const val TELECOM_CAP_MS = 400L
 
     /** The first uid Android gives an installed app; anything below is the platform. */
     private const val APP_UID_START = 10_000

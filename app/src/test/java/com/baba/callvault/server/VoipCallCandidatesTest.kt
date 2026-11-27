@@ -174,4 +174,11 @@ class VoipCallCandidatesTest {
         VoipCallCandidates.collect(setOf(10395), false, host, r, VoipCallCandidates.Faults(modeOwner = 10395))
         assertEquals(listOf("reflect"), r.asked)
     }
+
+    @Test fun `the dump caps are the measured 400 ms, inside the 750 ms total and the app's 1000 ms cap`() {
+        assertEquals(400L, VoipCallCandidates.DUMP_CAP_MS)
+        assertEquals(400L, VoipCallCandidates.TELECOM_CAP_MS)
+        assertTrue(VoipCallCandidates.REFLECT_CAP_MS + VoipCallCandidates.DUMP_CAP_MS <= VoipCallCandidates.TOTAL_BUDGET_MS)
+        assertTrue(VoipCallCandidates.TOTAL_BUDGET_MS < com.baba.callvault.services.recording.VoipIdentityReader.READ_CAP_MS)
+    }
 }
