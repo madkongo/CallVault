@@ -582,7 +582,7 @@ private fun ColumnScope.TranscriptBody(
                                     tags = tags,
                                     language = transcript?.transcript?.language,
                                     model = transcript?.transcript?.modelId
-                                )
+                                ))
                             )
                         }
                     )
@@ -594,7 +594,7 @@ private fun ColumnScope.TranscriptBody(
         // every time it grew. Its label says whether there is already a note, which is the only
         // sign there is — for a transcript with no recording there is no playback screen to show one.
         if (onNoteChange != null) {
-            var noteOpen by remember { mutableStateOf(false) }
+            var noteOpen by rememberSaveable { mutableStateOf(false) }
             TextButton(onClick = { noteOpen = true }) {
                 Text(
                     stringResource(
