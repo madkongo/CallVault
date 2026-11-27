@@ -51,9 +51,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RecordingLabelEntry::class,
         RecordingUserSyncEntry::class,
         ReconcileFolderCheck::class,
-        FolderHealthEntry::class
+        FolderHealthEntry::class,
+        VerifyPendingEntry::class
     ],
-    version = 13,
+    version = 14,
     exportSchema = true
 )
 @TypeConverters(TranscriptStateConverter::class)
@@ -80,6 +81,8 @@ abstract class TranscriptDatabase : RoomDatabase() {
     abstract fun userSyncDao(): RecordingUserSyncDao
 
     abstract fun folderStateDao(): FolderStateDao
+
+    abstract fun verifyPendingDao(): VerifyPendingDao
 
     companion object {
 
@@ -360,13 +363,31 @@ abstract class TranscriptDatabase : RoomDatabase() {
         }
 
         /**
+         * The schema version in the `@Database` annotation above, as a constant other code can read once per process
+         * (G10 §2.7: `DeleteStamps` answers None below G11-A2's v15). A test holds the two equal.
+         */
+        const val SCHEMA_VERSION = 14
+
+        /**
+         * v13 → v14 (G10-A, #190): `verify_pending`, a finished transcript whose recording could not be confirmed present
+         * when it was stored. One new table; nothing existing changes. v15 is reserved for G11-A2's tables.
+         */
+        internal val MIGRATION_13_14_SQL = listOf(
+            "CREATE TABLE IF NOT EXISTS `verify_pending` (`displayName` TEXT NOT NULL, `runId` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, `requestSeq` INTEGER NOT NULL, PRIMARY KEY(`displayName`, `runId`))"
+        )
+
+        private val MIGRATION_13_14 = object : Migration(13, 14) {
+            override fun migrate(db: SupportSQLiteDatabase) = MIGRATION_13_14_SQL.forEach(db::execSQL)
+        }
+
+        /**
          * Every migration, in one place, used by both [get] and the migration test.
          *
          * One list rather than two so a migration that is written but never registered cannot
          * happen — that mistake would look exactly like a correct build until an upgrading user
          * opened the app, and this database has no destructive fallback to catch them.
          */
-        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+        internal val MIGRATIONS: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
 
         @Volatile
         private var INSTANCE: TranscriptDatabase? = null
