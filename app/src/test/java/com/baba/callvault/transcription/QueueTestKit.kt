@@ -100,7 +100,7 @@ internal object QueueTestKit {
     fun reset(context: Context, rows: Collection<String> = emptyList(), catalogued: Collection<String> = emptyList()) {
         // A mode-change cancel that apply() started must not outlive the test and act on the next class's work.
         runBlocking { TranscriptionScheduler.afterCallCancel?.join() }
-        // The WorkManager itself is cancelled, closed and dropped by each test's IsolatedWorkManagerRule.
+        // The WorkManager itself is cancelled and dropped by each test's IsolatedWorkManagerRule.
         TranscriptionWorkList.unreadForTest = false
         TranscriptionKick.uninstallForTest()
         EngineRuns.clearForTest()

@@ -78,8 +78,8 @@ class SidecarMarksTest {
     @After
     fun tearDown() = runBlocking {
         // A test WorkManager with a network-constrained request left waiting outlived this class in the JVM fork and broke a
-        // later class's own WorkManager (DurationBudgetTest's enqueue, the 2026-11-27 gate): [workManagerRule] now cancels it, closes
-        // its database and drops it after every test.
+        // later class's own WorkManager (DurationBudgetTest's enqueue, the 2026-11-27 gate): [workManagerRule] now cancels it and drops
+        // it after every test.
         RecordingExtrasRepository.saveNote(context, name, "")
         RecordingCatalog.removeName(context, name, CascadeReason.USER_DELETE)
         TranscriptSidecar.files = original

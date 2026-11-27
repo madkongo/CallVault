@@ -17,7 +17,7 @@ import org.junit.Test
  *
  * This guard scans the TEST sources. Hits (ratchet per file, guards/TestIsolation.txt, paths relative to the test package):
  * 1. A direct `initializeTestWorkManager(` or `closeWorkDatabase(` anywhere but the rule itself: start one with
- *    `IsolatedWorkManagerRule.start(...)`, which also cancels, closes and drops it after the test.
+ *    `IsolatedWorkManagerRule.start(...)`, which also cancels and drops it after the test.
  * 2. An `IsolatedWorkManagerRule(` that is not a `@get:Rule` field: only a rule field is reset by JUnit around every test.
  * 3. A Robolectric test class (only those have a Context to open a database with) that opens `RecordingDatabase.get(` /
  *    `TranscriptDatabase.get(`, or calls a test helper or a production class that does (QueueTestKit, RecordingCatalog,
