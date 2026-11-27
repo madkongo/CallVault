@@ -51,7 +51,9 @@ class AfterCallSimWiringTest {
             context,
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build()
         )
-        TranscriptionWorker.afterCallSimSkip = { _, _ -> asked++; true }
+        TranscriptionWorker.afterCallSimSkip = { _, _, _ -> asked++; true }
+        // An after-call run checks its mode first (G10 §3.5): these runs are in "after each call" mode, as queued.
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)
     }
 
     @After
@@ -107,6 +109,8 @@ class AfterCallSimWiringTest {
         TranscriptionScheduler.enqueueSweepRetry(context)
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
         TranscriptionScheduler.apply(context)
+        // The mode-change cancel runs off the caller's thread (G10 §3.5); it ends before the mode is switched back.
+        kotlinx.coroutines.runBlocking { TranscriptionScheduler.afterCallCancel?.join() }
         assertTrue(afterCallFlags().isNotEmpty())
         assertFalse(afterCallFlags().any { it })
 

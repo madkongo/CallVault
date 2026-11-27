@@ -63,7 +63,13 @@ class TranscriptionWorker(
         // its call-log row and the call-end code that queued the run must not wait; and before the run gate, so that
         // wait never holds the gate, blocks a tap, or leaves a skipped call looking like a running transcription.
         val afterCallName = inputData.getString(KEY_DISPLAY_NAME)?.takeIf { inputData.getBoolean(KEY_AFTER_CALL, false) }
-        if (afterCallName != null && withContext(Dispatchers.IO) { afterCallSimSkip(applicationContext, afterCallName) }) {
+        // The mode decides at run time too (G10 §3.5, N2-116): switched away from "after each call" since it was queued.
+        val mode = AppPreferences(applicationContext).getTranscriptionMode()
+        if (afterCallName != null && !mode.transcribesOnCallEnd) {
+            com.baba.callvault.system.diagnostics.CallEndLog.record(applicationContext, "after-call run dropped: mode is now ${mode.key}")
+            return Result.success()
+        }
+        if (afterCallName != null && withContext(Dispatchers.IO) { afterCallSimSkip(applicationContext, afterCallName, id) }) {
             journal("transcription run SKIPPED: the call was on a SIM not chosen for after-call transcription")
             return Result.success()
         }
@@ -386,7 +392,7 @@ class TranscriptionWorker(
 
         /** The one-SIM rule for after-call runs (issue #81); a seam for tests. */
         @androidx.annotation.VisibleForTesting
-        internal var afterCallSimSkip: suspend (Context, String) -> Boolean = AfterCallSimGate::skipTranscription
+        internal var afterCallSimSkip: suspend (Context, String, java.util.UUID) -> Boolean = AfterCallSimGate::skipTranscription
 
         /** Whether a summary is running; a seam so a test can say yes (the engine's flag is private-set). */
         internal var isSummaryRunning: () -> Boolean = { com.baba.callvault.summary.SummaryEngine.isRunning }
