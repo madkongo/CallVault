@@ -26,6 +26,8 @@ import com.baba.callvault.BuildConfig
  * - voip_mode_owner=<uid>, voip_capture_none, voip_capture_unread, voip_capture_extra=<uid>:<src> (G03-A §0): what the
  *   recorder's call-identity read reports for the mode owner and the live captures (VoipCallCandidates).
  * - g16_crash_after_rename, g16_staging_age_ms=<ms>, g16_note_kill_after_truncate: G16-A's publish, leftover and note hooks.
+ * - switch_slow_teardown=<ms>, shizuku_bind_never_answers, shizuku_bind_late=<ms> (G05-A §0, app side): hold the mode switch
+ *   after its teardown, drop a Shizuku delivery, or handle it late, for the switch device runs 3-5.
  * - backup_scale=<n> (G07-A §11 E3, app side): the keep-alive backup alarm's steps and re-arm interval divided by n
  *   (1..3600, at least 1 s), so the 20 min → 1 h → 3 h → 6 h back-off can be watched on an emulator.
  */
@@ -57,6 +59,15 @@ object DebugFaults {
 
         /** G06-A (E1): the launcher's daemon scan read parks until its bound gives up on it. App side. */
         BRINGUP_PARK_SCAN("bringup_park_scan"),
+
+        /** G05-A §0: the switch holds this many ms between its teardown and its bring-up (rotation and call-start runs). App side. */
+        SWITCH_SLOW_TEARDOWN("switch_slow_teardown"),
+
+        /** G05-A §0: a Shizuku bind is asked for, but its delivery is dropped, as if the host never answered. App side. */
+        SHIZUKU_BIND_NEVER_ANSWERS("shizuku_bind_never_answers"),
+
+        /** G05-A §0: a Shizuku delivery is handled this many ms late (the late-delivery run). App side. */
+        SHIZUKU_BIND_LATE("shizuku_bind_late"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

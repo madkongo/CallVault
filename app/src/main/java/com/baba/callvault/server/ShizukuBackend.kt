@@ -8,6 +8,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.integrations.adb.SwitchLog
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
@@ -82,6 +83,17 @@ object ShizukuBackend {
     private val SERVICE_VERSION = com.baba.callvault.BuildConfig.VERSION_CODE
 
     @Volatile private var connection: ServiceConnection? = null
+
+    /** The app context, for the delivery rule's saved-mode read and its always-on line. Set by [attach] before any bind. */
+    @Volatile private var appContext: Context? = null
+
+    /** Called by [RecorderBackend.ensureRunning], which every bind follows (W3-G05 §15.1). */
+    fun attach(context: Context) {
+        appContext = context.applicationContext ?: context
+    }
+
+    /** The saved mode as the delivery rule needs it: null when it cannot be read (no context yet, or the read threw). */
+    private fun savedModeIsShizuku(): Boolean? = appContext?.let { savedMode(it) }?.needsShizuku
 
     /** The recorder binder the current [connection] delivered, if it has; see [ShizukuBinding]. */
     @Volatile private var delivered: IBinder? = null
@@ -208,36 +220,22 @@ object ShizukuBackend {
 
         val conn = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
-                // Shizuku answers a bind on the main thread, later, and a stop() can land in between.
-                // Measured on the OP9 on 2026-09-20, after an install-over: app start bound the
-                // surviving pre-update service, the post-update recovery removed it 13 ms later, and
-                // 4 ms after that THIS callback delivered the removed service's binder. ensureRunning
-                // then found "a recorder", asked it to clear the others, and the stale process killed
-                // all five fresh ones Shizuku started. The next call recorded nothing.
-                //
-                // Under bindLock, so a stop() cannot land between the check and the store: it either
-                // finishes first and this is ignored, or runs afterwards and sees what was stored — which
-                // is what lets RecorderBackend.retireShizukuService find the binder and drop it.
-                val accepted = synchronized(bindLock) {
-                    if (connection !== this) {
-                        AppLogger.i(TAG, "Ignoring a recorder binder for a binding that was already stopped")
-                        return@synchronized false
-                    }
-                    if (binder == null || !binder.pingBinder()) {
-                        AppLogger.e(TAG, "Shizuku returned a dead binder for the recorder service")
-                        return@synchronized false
-                    }
-                    AppLogger.i(TAG, "Shizuku started the recorder service")
-                    delivered = binder
-                    RecorderConnection.onBinderReceived(IRecorderService.Stub.asInterface(binder))
-                    true
+                val faults = DebugFaults.current()
+                if (faults.has(DebugFaults.Fault.SHIZUKU_BIND_NEVER_ANSWERS)) {
+                    AppLogger.w(TAG, "debug fault: dropping the Shizuku delivery")
+                    return
                 }
-                if (!accepted || binder == null) return
-                // Same death handling the daemon path gets: the holder must clear itself, or callers
-                // meet a DeadObjectException instead of an honest "not connected".
-                runCatching { binder.linkToDeath(RecorderConnection.deathRecipient, 0) }
-                    .onFailure { AppLogger.w(TAG, "linkToDeath failed: ${it.message}") }
+                val lateMs = faults.ms(DebugFaults.Fault.SHIZUKU_BIND_LATE)
+                if (lateMs > 0 && !lateApplied) {
+                    lateApplied = true
+                    mainHandler.postDelayed({ onServiceConnected(name, binder) }, lateMs)
+                    return
+                }
+                onDelivery(this, binder)
             }
+
+            /** Set once, so the debug fault delays a delivery only one time. */
+            private var lateApplied = false
 
             override fun onServiceDisconnected(name: ComponentName?) {
                 // The same rule as above: a stopped binding's service going away says nothing about
@@ -267,6 +265,62 @@ object ShizukuBackend {
         }
         if (bound == false) connection = null
         return bound != false
+    }
+
+    /**
+     * One delivery on [conn], on the main thread.
+     *
+     * Shizuku answers a bind on the main thread, later, and a stop() can land in between.
+     * Measured on the OP9 on 2026-09-20, after an install-over: app start bound the
+     * surviving pre-update service, the post-update recovery removed it 13 ms later, and
+     * 4 ms after that THIS callback delivered the removed service's binder. ensureRunning
+     * then found "a recorder", asked it to clear the others, and the stale process killed
+     * all five fresh ones Shizuku started. The next call recorded nothing.
+     *
+     * Under bindLock, so a stop() cannot land between the check and the store: it either
+     * finishes first and this is ignored, or runs afterwards and sees what was stored — which
+     * is what lets RecorderBackend.retireShizukuService find the binder and drop it.
+     *
+     * W3-G05 §15.1 / §16.3 / MED-4: whether the delivery may serve is worked out at arrival, from the saved mode and the running
+     * switch ([ModeSwitchRunner.shizukuDeliveryVerdict]), never from a stored flag. A refusal nulls the binding under bindLock, then
+     * unbinds; with `remove` only when the mode the transaction ends in is positively not Shizuku, so Shizuku ends that host (a
+     * root host on the OP9, which a shell-uid daemon could not kill). We are on the main thread here, so the removal is the unbind
+     * itself; [RecorderBackend.retireShizukuService] (a lock wait and a binder call) cannot run on main.
+     */
+    private fun onDelivery(conn: ServiceConnection, binder: IBinder?) {
+        var refusedWith: DeliveryVerdict? = null
+        val accepted = synchronized(bindLock) {
+            if (connection !== conn) {
+                AppLogger.i(TAG, "Ignoring a recorder binder for a binding that was already stopped")
+                return@synchronized false
+            }
+            val verdict = ModeSwitchRunner.shizukuDeliveryVerdict(savedModeIsShizuku())
+            if (verdict != DeliveryVerdict.ACCEPT) {
+                connection = null
+                delivered = null
+                refusedWith = verdict
+                return@synchronized false
+            }
+            if (binder == null || !binder.pingBinder()) {
+                AppLogger.e(TAG, "Shizuku returned a dead binder for the recorder service")
+                return@synchronized false
+            }
+            AppLogger.i(TAG, "Shizuku started the recorder service")
+            delivered = binder
+            RecorderConnection.onBinderReceived(IRecorderService.Stub.asInterface(binder))
+            true
+        }
+        refusedWith?.let { verdict ->
+            val remove = verdict == DeliveryVerdict.REFUSE_REMOVE
+            runCatching { Shizuku.unbindUserService(userServiceArgs, conn, remove) }
+                .onFailure { AppLogger.w(TAG, "unbindUserService (refused delivery) failed: ${it.message}") }
+            appContext?.let { SwitchLog.line(it, "shizuku delivery refused (${verdict.name}): ${ModeSwitchRunner.describeForDelivery()}") }
+        }
+        if (!accepted || binder == null) return
+        // Same death handling the daemon path gets: the holder must clear itself, or callers
+        // meet a DeadObjectException instead of an honest "not connected".
+        runCatching { binder.linkToDeath(RecorderConnection.deathRecipient, 0) }
+            .onFailure { AppLogger.w(TAG, "linkToDeath failed: ${it.message}") }
     }
 
     /**

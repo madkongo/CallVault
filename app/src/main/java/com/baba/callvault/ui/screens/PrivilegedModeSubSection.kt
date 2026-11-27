@@ -16,14 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import com.baba.callvault.ui.common.ModeSwitchDialog
-import com.baba.callvault.server.ModeSwitchResult
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.baba.callvault.server.ModeSwitchRunner
+import com.baba.callvault.server.SwitchState
+import com.baba.callvault.ui.common.ModeSwitchHost
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.baba.callvault.R
@@ -51,11 +48,10 @@ fun PrivilegedModeSubSection(onModeChanged: () -> Unit = {}) {
     // Bumped to re-read after anything that could change the answer.
     var refresh by remember { mutableIntStateOf(0) }
 
-    // The switch the modal is performing, and its outcome once known. A non-null target means the
-    // dialog is up; a null result inside that means the work is still in flight.
-    var switching by remember { mutableStateOf<PrivilegedMode?>(null) }
-    var switchResult by remember { mutableStateOf<ModeSwitchResult?>(null) }
-    val scope = rememberCoroutineScope()
+    // The switch belongs to the process, not to this screen (W3-G05 §2.1, N2-039): a rotation keeps the dialog, and the toggle
+    // stays disabled while one runs, so a second switch cannot overlap it.
+    val switchState by ModeSwitchRunner.state.collectAsStateWithLifecycle()
+    val switchRunning = switchState is SwitchState.Running
 
     // Also on coming back: Shizuku is started (or stopped) in its own app, so leaving to do it is the usual case.
     val resumes = rememberResumeCount()
@@ -81,40 +77,23 @@ fun PrivilegedModeSubSection(onModeChanged: () -> Unit = {}) {
         // unhappy, so it gets the full width instead of the narrow column beside the switch.
         descriptionBelow = true,
         checked = mode == PrivilegedMode.SHIZUKU,
-        enabled = status != ShizukuStatus.NOT_INSTALLED || mode == PrivilegedMode.SHIZUKU,
+        enabled = !switchRunning && (status != ShizukuStatus.NOT_INSTALLED || mode == PrivilegedMode.SHIZUKU),
         onCheckedChange = { wantShizuku ->
-            val target = if (wantShizuku) PrivilegedMode.SHIZUKU else PrivilegedMode.STANDALONE
-            switching = target
-            switchResult = null
-            scope.launch {
-                // Off the main thread: switchTo stops a backend and ensureRunning waits for a binder,
-                // both of which block. The dialog stays up, uninterruptible, until this answers.
-                // One call, because "the switch is finished" is one decision and it belongs in one
-                // place — see RecorderBackend.completeSwitch. Assembling it here is how the dialog came
-                // to report "Ready" while VoIP arming was still running on another thread.
-                val outcome = withContext(Dispatchers.IO) { RecorderBackend.completeSwitch(context, target) }
-                switchResult = outcome
-                refresh++
-                // The rest of the screen greys and un-greys by mode; tell it the mode changed.
-                onModeChanged()
-            }
+            // Off the main thread and off this screen: the runner owns the transaction (gate, teardown, bring-up, restore),
+            // and "the switch is finished" stays one decision, RecorderBackend.completeSwitch.
+            ModeSwitchRunner.request(context, if (wantShizuku) PrivilegedMode.SHIZUKU else PrivilegedMode.STANDALONE)
         }
     )
 
-    switching?.let { target ->
-        ModeSwitchDialog(
-            target = target,
-            result = switchResult,
-            onDismiss = {
-                switching = null
-                switchResult = null
-                refresh++
-            },
-        )
-    }
+    ModeSwitchHost(onSettled = {
+        refresh++
+        // The rest of the screen greys and un-greys by mode; tell it the mode changed.
+        onModeChanged()
+    })
 
-    // Only when it is the one thing standing in the way, and only in the mode that needs it.
-    if (mode == PrivilegedMode.SHIZUKU && status == ShizukuStatus.NO_PERMISSION) {
+    // Only when it is the one thing standing in the way. In either mode (W3-G05 §2.3): a switch to Shizuku without its
+    // permission now asks and changes nothing, so the grant has to be reachable from built-in mode too.
+    if (status == ShizukuStatus.NO_PERMISSION) {
         NavigationRow(
             icon = Icons.Filled.Key,
             label = stringResource(R.string.settings_shizuku_grant),

@@ -435,6 +435,12 @@ object RecorderServerLauncher {
     }
 
     /**
+     * For the mode switch (W3-G05 r2, general M1): a built-in daemon whose `destroy()` did not answer is ended by pid, through the same
+     * re-verified clear a launch uses (a daemon recording a session is spared). False = spared, nothing killed.
+     */
+    internal fun clearStaleDaemonsForSwitch(context: Context): Boolean = clearStaleDaemons(context)
+
+    /**
      * Clears stale daemons before a launch, except one that is recording a session (see [StaleDaemonPolicy]). False
      * means a recording daemon was left alone and the caller must launch nothing.
      *

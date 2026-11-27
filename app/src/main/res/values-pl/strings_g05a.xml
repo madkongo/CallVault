@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A (rf/g05a) strings: the mode switch as one transaction (W3-G05 §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_call">Trwa połączenie. Nic nie zostało zmienione. Przełącz ponownie po zakończeniu połączenia.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_unknown">CallVault nie mógł sprawdzić, czy połączenie jest nagrywane, a telefon nie potwierdził, że nie trwa żadne połączenie. Nic nie zostało zmienione.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_refused_busy">Rejestrator CallVault wciąż się uruchamiał, więc nic nie zostało zmienione.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_title">Tryb wbudowany nie jest jeszcze skonfigurowany</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_text">Własny rejestrator CallVault nie został jeszcze sparowany na tym telefonie. Jeśli przełączysz teraz, rejestrator Shizuku się zatrzyma, a połączenia nie będą nagrywane, dopóki nie dokończysz parowania w Konfiguracji.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_go">Przełącz mimo to</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_not_paired_stay">Zostań przy Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_listener_left_open">Port debugowania CallVault do nagrywania bez Wi-Fi pozostaje otwarty do ponownego uruchomienia telefonu. W tej sieci może się z nim połączyć tylko komputer, któremu zezwolono na debugowanie USB.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_shizuku_failed">Shizuku nie uruchomił rejestratora CallVault (%1$s). CallVault znowu używa własnego rejestratora, więc połączenia są nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_builtin_failed">Własny rejestrator CallVault nie uruchomił się (%1$s). CallVault znowu używa Shizuku, więc połączenia są nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_both_down">Nowy tryb się nie uruchomił (%1$s), a poprzedni jeszcze nie wrócił. Połączenia nie są teraz nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_restored_voip">Nowy rejestrator nie odpowiedział na konfigurację połączeń w aplikacjach, więc CallVault wrócił do poprzedniego trybu. Połączenia są nagrywane.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_builtin">Zachowaj wbudowany</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_keep_shizuku">Zachowaj Shizuku</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_try_again">Spróbuj ponownie</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_shizuku_anyway">Użyj Shizuku mimo to</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_use_builtin_anyway">Użyj wbudowanego mimo to</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_shizuku">Wybrano tryb Shizuku. Połączenia nie są nagrywane, dopóki to nie zostanie naprawione: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_down_by_choice_builtin">Wybrano tryb wbudowany. Połączenia nie są nagrywane, dopóki to nie zostanie naprawione: %1$s</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_recording">Rejestrator nowego trybu uruchomił się z opóźnieniem i nagrywa połączenie, więc CallVault go zachował.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_target_late_unknown">Rejestrator nowego trybu uruchomił się z opóźnieniem i nie odpowiedział, więc CallVault go zachował.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_did_not_stop">Obecny rejestrator nie odpowiedział, więc nic nie zostało przełączone. CallVault uruchamia go ponownie.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_timed_out">Przełączanie trwa dłużej, niż powinno. Stan na ekranie głównym pokazuje, który rejestrator działa.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_no_answer">nie odpowiedział na czas</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_start_refused">Shizuku nie przyjął żądania uruchomienia</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_not_ready">Shizuku się zatrzymał lub nie zezwala już CallVault</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_call_started">połączenie zaczęło się, zanim był gotowy</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a), needs a native-speaker check -->
+    <string name="mode_switch_cause_voip_no_answer">nowy rejestrator nie odpowiedział na konfigurację połączeń w aplikacjach</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g05a r2), needs a native-speaker check -->
+    <string name="mode_switch_old_recorder_may_be_recording">Obecny rejestrator nie odpowiedział i może nadal nagrywać, więc nic nie zostało przełączone.</string>
+</resources>

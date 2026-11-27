@@ -8,6 +8,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.integrations.adb.SwitchLog
 import android.content.Context
 import android.os.SystemClock
 import java.util.concurrent.TimeUnit
@@ -75,9 +76,22 @@ object RecorderBackend {
      */
     private val shizukuLock = ReentrantLock()
 
+    /** [SHIZUKU_LOCK_WAIT_MS]; a seam so a test can wait out the lock without 40 s of real time. */
+    @Volatile internal var shizukuLockWaitMs = SHIZUKU_LOCK_WAIT_MS
+
+    /** The bound on a host's `destroy()` inside the switch and the restore (W3-G05 §15.2). A timeout aborts the switch. */
+    private const val DESTROY_CAP_MS = 3_000L
+    private const val DESTROY_QUEUE_MS = 500L
+
+    /** How the last Shizuku bring-up ended (W3-G05 §3.4), for the switch's cause and for G07-B. */
+    @Volatile
+    var lastShizukuBind: ShizukuBind? = null
+        private set
+
     private inline fun <T> underShizukuLock(what: String, otherwise: T, block: () -> T): T {
-        if (!shizukuLock.tryLock(SHIZUKU_LOCK_WAIT_MS, TimeUnit.MILLISECONDS)) {
-            AppLogger.w(TAG, "Gave up on $what: another recorder start was still running after ${SHIZUKU_LOCK_WAIT_MS}ms")
+        val waitMs = shizukuLockWaitMs
+        if (!shizukuLock.tryLock(waitMs, TimeUnit.MILLISECONDS)) {
+            AppLogger.w(TAG, "Gave up on $what: another recorder start was still running after ${waitMs}ms")
             return otherwise
         }
         try {
@@ -148,8 +162,14 @@ object RecorderBackend {
         lastCompletedRun?.context?.sparedDaemon == true &&
             runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
 
-    fun ensureRunning(context: Context, timeoutMs: Long = 24_000): Boolean {
+    /**
+     * @param shizukuBindWaitMs how long a Shizuku bring-up polls for the binder. The switch passes the binding's own answer window
+     *   ([ShizukuBinding.ANSWER_TIMEOUT_MS], W3-G05 §14.2), so a host that answers at 12 s counts as up; every other caller keeps 10 s.
+     */
+    fun ensureRunning(context: Context, timeoutMs: Long = 24_000, shizukuBindWaitMs: Long = SHIZUKU_BIND_TIMEOUT_MS): Boolean {
         val prefs = AppPreferences(context)
+        // The delivery rule reads the saved mode at each arrival (W3-G05 §15.1); every bind comes after this call.
+        ShizukuBackend.attach(context)
         // STOPPED is the user's master switch off: no proactive path — app start, boot, the startup
         // warmup — may bring the recorder up. Observed on the OP9 (2026-10-11): after a Stop, the next
         // app launch cold-started the daemon here and even armed VoIP, undoing the teardown. A
@@ -180,7 +200,7 @@ object RecorderBackend {
             }
             BackendChoice.SHIZUKU -> {
                 lastCompletedRun = null
-                ensureShizukuRunning(context)
+                ensureShizukuRunning(context, shizukuBindWaitMs) == ShizukuBind.ReadyBound
             }
         }
     }
@@ -227,27 +247,26 @@ object RecorderBackend {
      * whichever recorder comes up next clears the survivor, because `killStaleRecorders` runs on every
      * start — but only if the app is no longer attached to the survivor when it asks.
      *
-     * @param evenIfRecording a mode switch is the user's own explicit act and always goes through; the
-     *   post-update recovery is nobody's act and must never end a call in progress.
      * @param host the recorder to retire. Named by the caller, not re-read here: nothing serialises a
      *   caller against a bind callback, and a fresh binder that lands between a caller's diagnosis and
      *   this call must not be the one destroyed while the diagnosed one lives on.
+     * The mode switch does not come here: it tears down through [tearDownForSwitch], whose recording check is the switch gate read
+     * after the lock wait (W3-G05 §14.1, H3), so no caller retires a recording host any more.
+     *
      * @return false when the service was left alone because it is recording.
      */
     fun retireShizukuService(
         reason: String,
         timeoutMs: Long = TEARDOWN_TIMEOUT_MS,
-        evenIfRecording: Boolean = false,
         host: IRecorderService? = RecorderConnection.service,
     ): Boolean =
         underShizukuLock("retiring the Shizuku recorder", otherwise = false) {
-            retireShizukuServiceLocked(reason, timeoutMs, evenIfRecording, host)
+            retireShizukuServiceLocked(reason, timeoutMs, host)
         }
 
     private fun retireShizukuServiceLocked(
         reason: String,
         timeoutMs: Long,
-        evenIfRecording: Boolean,
         host: IRecorderService?,
     ): Boolean {
         // Waited for the lock, and someone else already replaced this host: it is gone, and the binder
@@ -264,7 +283,7 @@ object RecorderBackend {
         // problem for the NEXT call; ending this one to fix it trades a possible loss for a certain one.
         // An unanswered isRecording() counts as idle: a host that cannot answer is not one to protect.
         val isRecording = runCatching { host?.isRecording == true }.getOrDefault(false)
-        if (isRecording && !evenIfRecording) {
+        if (isRecording) {
             AppLogger.w(TAG, "Not retiring the Shizuku service: it is recording a call right now")
             return false
         }
@@ -381,58 +400,87 @@ object RecorderBackend {
      * and no retry.
      *
      * In order, and synchronously:
-     *  1. [switchTo] — tear the old backend down, reconcile the settings, set the mode.
-     *  2. [ensureRunning] — bring the new backend up and wait for its binder.
-     *  3. **Restart the keep-alive** in standalone. It is stopped on the way into Shizuku mode, and
-     *     nothing restarted it on the way back until the next cold start of the app — and it *hosts VoIP
-     *     detection*, so leaving it down silently costs detection as well as the daemon watchdog.
-     *  4. **Wait for VoIP arming**, when the user has VoIP recording on.
+     *  1. [switchTo] — tear the old backend down (or abort, W3-G05 §14.1), reconcile the settings, set the mode.
+     *  2. [ensureRunning] — bring the new backend up and wait for its binder, within the target's own answer window (§14.2).
+     *  3. **Restart the keep-alive**, as the switch's own start (§14.5). It is stopped before the teardown, and
+     *     it *hosts VoIP detection*, so leaving it down silently costs detection as well as the daemon watchdog.
+     *  4. **Wait for VoIP arming**, when the user has VoIP recording on, bounded at 5 s (§15.2).
      *
-     * @return what the dialog should say, judged on the state that is true once all of that is done.
+     * Only [ModeSwitchRunner]'s transaction calls this, holding the switch lock; the restore after a failure is the runner's.
      */
-    fun completeSwitch(context: Context, to: PrivilegedMode): ModeSwitchResult {
-        switchTo(context, to)
-        val connected = ensureRunning(context)
-
-        run {
-            // Safe to call unconditionally: start() applies KeepAlivePolicy (it runs in every mode; in Shizuku
-            // mode it is the process anchor and never touches our ADB), and starting one that is already running is a no-op.
-            runCatching { DaemonKeepAliveService.start(context) }
-                .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after the switch: ${it.message}") }
+    internal fun completeSwitch(context: Context, to: PrivilegedMode, id: Long, trigger: String): SwitchRun {
+        check(ModeSwitchRunner.holdsLock()) { "completeSwitch runs only inside ModeSwitchRunner's transaction" }
+        val teardown = switchTo(context, to, id, trigger)
+        if (teardown is Teardown.Aborted) {
+            // Nothing was written: deliveries go back to the old mode at once (r2, L4), and the old mode's keep-alive comes back as
+            // the switch's own start (§14.1).
+            ModeSwitchRunner.stopJudgingDeliveries()
+            runCatching { DaemonKeepAliveService.start(context, fromSwitch = true) }
+                .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after an aborted switch: ${it.message}") }
+            return SwitchRun(teardown)
         }
+        ModeSwitchRunner.enterPhase(context, id, SwitchPhase.BRING_UP, to, SwitchBringUp.boundFor(to))
+        com.baba.callvault.server.DebugFaults.current().ms(com.baba.callvault.server.DebugFaults.Fault.SWITCH_SLOW_TEARDOWN)
+            .takeIf { it > 0 }?.let { Thread.sleep(it) }
+        val up = SwitchBringUp.bringUp(context, to, endEarlyOnCall = true)
+
+        runCatching { DaemonKeepAliveService.start(context, fromSwitch = true) }
+            .onFailure { AppLogger.w(TAG, "Could not restart the keep-alive after the switch: ${it.message}") }
 
         // Shizuku mode's Wi-Fi join watch belongs to that mode only (review N15).
         runCatching { com.baba.callvault.services.recording.WifiJoinWatch.sync(context) }
             .onFailure { AppLogger.w(TAG, "Could not sync the Wi-Fi join watch after the switch: ${it.message}") }
 
-        val voipArmed = when {
-            !connected -> false
-            !AppPreferences(context).isVoipRecordingEnabled() -> true
-            else -> runCatching { VoipCaptureController.sync(context) }
-                .onFailure { AppLogger.w(TAG, "VoIP arming after the switch failed: ${it.message}") }
-                .getOrDefault(false)
-        }
-        AppLogger.i(TAG, "Switch to $to complete: connected=$connected voipArmed=$voipArmed")
+        ModeSwitchRunner.enterPhase(context, id, SwitchPhase.VOIP, to, ModeSwitchRunner.VOIP_BOUND_MS)
+        val voip = SwitchBringUp.armVoip(context, up.connected)
+        AppLogger.i(TAG, "Switch to $to complete: connected=${up.connected} voipArmed=${voip.armed} voipTimedOut=${voip.timedOut}")
         // A recorder is up in the new mode, so a "cannot record" warning from the old one is now false — and
         // nothing else would clear it. Seen on the OP9: Shizuku died in Shizuku mode (warning correct), the
         // switch to standalone succeeded, and the Shizuku warning stayed up over a working recorder.
-        if (connected) {
+        if (up.connected && !voip.timedOut) {
             runCatching { com.baba.callvault.system.health.SilentFailureNotifier.clearRecorderUnavailable(context) }
         }
-
-        return ModeSwitchResult.of(to, connected, voipArmed, shizukuStatus(context))
+        val cause = when {
+            voip.timedOut -> SwitchCause(VOIP_NO_ANSWER, com.baba.callvault.R.string.mode_switch_cause_voip_no_answer)
+            else -> up.cause
+        }
+        return SwitchRun(teardown, up.connected, voip.armed, voip.timedOut, cause)
     }
 
+    /** The cause code of a VoIP arm that did not answer within its bound (§15.2); the dialog words that restore apart (R3-L1). */
+    const val VOIP_NO_ANSWER = "VOIP_NO_ANSWER"
+
     /**
-     * Moves to [to], stopping whatever the old mode had running first.
+     * Moves to [to], stopping whatever the old mode had running first, or aborts without writing anything (W3-G05 §14.1).
      *
      * The order is the point. Two shell-uid recorders would compete for the same audio input and the
      * loser is not predictable, so the old one is stopped and only then is the new one started.
+     *
+     * Holding the switch lock only ([ModeSwitchRunner]); tests take it through [ModeSwitchRunner.underSwitchLock].
      */
-    fun switchTo(context: Context, to: PrivilegedMode) {
-        val prefs = AppPreferences(context)
-        val from = prefs.getPrivilegedMode()
+    internal fun switchTo(
+        context: Context,
+        to: PrivilegedMode,
+        id: Long = 0L,
+        trigger: String = com.baba.callvault.utils.SetupSnapshot.triggerOf(Throwable().stackTrace),
+    ): Teardown {
+        check(ModeSwitchRunner.holdsLock()) { "switchTo runs only inside ModeSwitchRunner's transaction" }
+        val from = AppPreferences(context).getPrivilegedMode()
+        if (BackendChoice.toTearDown(from, to) == null) {
+            AppLogger.d(TAG, "Mode unchanged ($to); leaving the running recorder alone")
+            return Teardown.Done()
+        }
+        ModeSwitchRunner.enterPhase(context, id, SwitchPhase.TEARDOWN, to, ModeSwitchRunner.TEARDOWN_BOUND_MS)
+        val teardown = tearDownForSwitch(context, from, to, id)
+        if (teardown is Teardown.Aborted) return teardown
+        return Teardown.Done(writeModeAfterTeardown(context, from, to, trigger))
+    }
 
+    /**
+     * The teardown of the mode being left. Its recording check is the switch gate read at the act, after every lock wait (§14.1, H3):
+     * any refusal, a lock that times out, or a `destroy()` that does not answer within [DESTROY_CAP_MS] aborts, and nothing is written.
+     */
+    private fun tearDownForSwitch(context: Context, from: PrivilegedMode, to: PrivilegedMode, id: Long): Teardown {
         // Stop the keep-alive BEFORE tearing anything down, not after.
         //
         // It watches for binder death and relaunches our daemon *immediately* on that signal — which is
@@ -443,41 +491,79 @@ object RecorderBackend {
         // with our own ADB daemon serving it — the mirror image of the bug fixed yesterday, and just as
         // silent, because a recorder *was* running and everything reported success.
         //
-        // Stopping it here (rather than after `setPrivilegedMode`, where it used to live) closes the
-        // window entirely: there is nothing left to resurrect the daemon we are about to destroy.
-        // In both directions now: in Shizuku mode the keep-alive hosts app-call detection, and the death
+        // In both directions: in Shizuku mode the keep-alive hosts app-call detection, and the death
         // of the Shizuku service being retired would otherwise send it straight back to Shizuku.
-        if (BackendChoice.toTearDown(from, to) != null) {
-            runCatching { DaemonKeepAliveService.stop(context) }
-                .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive before teardown: ${it.message}") }
-        }
-
-        when (BackendChoice.toTearDown(from, to)) {
+        runCatching { DaemonKeepAliveService.stop(context) }
+            .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive before teardown: ${it.message}") }
+        val reason = "it belongs to $from, and we are switching to $to"
+        return when (BackendChoice.toTearDown(from, to)) {
             BackendChoice.ADB -> {
                 AppLogger.i(TAG, "Leaving standalone mode; stopping our daemon")
-                runCatching { RecorderConnection.service?.destroy() }
-                    .onFailure { AppLogger.w(TAG, "Could not stop the daemon: ${it.message}") }
-                awaitTeardown("it belongs to $from, and we are switching to $to")
+                val host = RecorderConnection.service
+                gateRefusal(context, host)?.let { return it }
+                ModeSwitchRunner.enterPhase(context, id, SwitchPhase.RETIRING, to, ModeSwitchRunner.TEARDOWN_BOUND_MS)
+                if (!destroyBounded(host)) return endWedgedDaemon(context)
+                awaitTeardown(reason)
+                Teardown.Done()
             }
             BackendChoice.SHIZUKU -> {
                 AppLogger.i(TAG, "Leaving Shizuku mode; releasing the user service")
-                retireShizukuService("it belongs to $from, and we are switching to $to", evenIfRecording = true)
+                underShizukuLock("retiring the Shizuku recorder for a switch",
+                    otherwise = Teardown.Aborted(ModeSwitchResult.RefusedBusy, "Shizuku lock timed out")) {
+                    // Read at the act, after the lock wait: the host held NOW, whoever delivered it.
+                    val host = RecorderConnection.service
+                    gateRefusal(context, host)?.let { return@underShizukuLock it }
+                    ModeSwitchRunner.enterPhase(context, id, SwitchPhase.RETIRING, to, ModeSwitchRunner.TEARDOWN_BOUND_MS)
+                    if (!destroyBounded(host)) {
+                        // Its own mode's host, and the mode is unchanged: Shizuku ends the wedged process; the next bind replaces it.
+                        runCatching { ShizukuBackend.stop(remove = true) }
+                        return@underShizukuLock Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, "destroy did not answer")
+                    }
+                    runCatching { ShizukuBackend.stop(remove = true) }
+                        .onFailure { AppLogger.w(TAG, "Could not stop the Shizuku service: ${it.message}") }
+                    awaitTeardown(reason)
+                    Teardown.Done()
+                }
             }
-            null -> {
-                AppLogger.d(TAG, "Mode unchanged ($to); leaving the running recorder alone")
-                return
-            }
+            null -> Teardown.Done()
         }
+    }
 
-        prefs.setPrivilegedMode(to)
-        // Who changed the mode and when, in the always-on setup journal (BabApps item 92: the reporter's log
-        // showed Shizuku mode on 10-22 and standalone by 11-15, with nothing saying how it got there).
-        AppLogger.i(
-            com.baba.callvault.utils.SetupSnapshot.MODE_TAG,
-            com.baba.callvault.utils.SetupSnapshot.modeChange(
-                from.name, to.name, com.baba.callvault.utils.SetupSnapshot.triggerOf(Throwable().stackTrace)
-            )
-        )
+    /**
+     * r2 (general M1): a built-in daemon that did not answer `destroy()` while the gate saw no call. Ended by pid through the
+     * launcher's re-verified clear (a daemon whose session file is still growing is spared), then dropped, so the switch's own
+     * keep-alive start launches a fresh daemon and "CallVault is starting it again" is true. Without this the wedged binder stayed
+     * held: the launcher answered "already connected" for ever, and every later switch hung on the same busy slots.
+     */
+    private fun endWedgedDaemon(context: Context): Teardown.Aborted {
+        val ended = runCatching { RecorderServerLauncher.clearStaleDaemonsForSwitch(context) }
+            .onFailure { AppLogger.w(TAG, "Could not clear the wedged daemon: ${it.javaClass.simpleName}") }
+            .getOrDefault(false)
+        if (!ended) {
+            return Teardown.Aborted(ModeSwitchResult.OldRecorderMayBeRecording, "destroy did not answer; its session is still growing or the clear failed, so it was left")
+        }
+        RecorderConnection.forceClear("the built-in daemon did not answer destroy() and was ended by pid")
+        return Teardown.Aborted(ModeSwitchResult.OldRecorderDidNotStop, "destroy did not answer; ended by pid and dropped")
+    }
+
+    private fun gateRefusal(context: Context, host: IRecorderService?): Teardown.Aborted? {
+        val gate = ModeSwitchGate.check(context, host)
+        if (gate.passes) return null
+        val result = if (gate == GateResult.REFUSED_CALL) ModeSwitchResult.RefusedCall else ModeSwitchResult.RefusedUnknown
+        return Teardown.Aborted(result, gate.name)
+    }
+
+    /** `destroy()` = stop + exit, bounded (§15.2). False only when it did not answer in time; a throw means the host is gone. */
+    private fun destroyBounded(host: IRecorderService?): Boolean {
+        if (host == null) return true
+        // A slot still held by an earlier hung destroy is waited for briefly; still held = no answer, like a timeout.
+        val r = BoundedCall.run("cv-switch-destroy", DESTROY_CAP_MS, log = { AppLogger.w(TAG, it) }, queueMs = DESTROY_QUEUE_MS) { host.destroy() }
+        return r !is BoundedResult.TimedOut && r !is BoundedResult.Busy
+    }
+
+    /** Everything after a completed teardown: the mode write and what follows it. Returns N2-071's "our listener is open". */
+    private fun writeModeAfterTeardown(context: Context, from: PrivilegedMode, to: PrivilegedMode, trigger: String): Boolean {
+        writeMode(context, from, to, trigger)
         // A Wireless debugging switch CallVault itself turned on for the built-in mode is released now (BabApps #424), by the normal rules.
         if (from == PrivilegedMode.STANDALONE && to.needsShizuku) {
             runCatching { com.baba.callvault.integrations.adb.ModeChangeWdRelease.onEnteredShizukuMode(context) }
@@ -507,15 +593,36 @@ object RecorderBackend {
             runCatching { DaemonKeepAliveService.stop(context) }
                 .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive: ${it.message}") }
         }
+        reconcile(context, to)
+        return if (to.needsShizuku) listenerLeftOpen(context) else false
+    }
 
-        // Turn off what the new mode cannot honour, rather than leaving switches on that promise
-        // something they cannot deliver. Two of them (resilient recording, VoIP) previously produced
-        // silent EMPTY recordings when the mode could not deliver, which is the worst possible shape
-        // for a call recorder to fail in.
-        // Put back what a previous switch took away, now that this mode can honour it again. Only ever
-        // switches WE turned off, so the round trip is lossless without ever enabling something the user
-        // turned off themselves. Before this, trying Shizuku once and coming straight back left resilient
-        // recording, VoIP and offline recording off for good, and nothing said so.
+    /** The mode write, its setup-journal line, and the Shizuku counters' reset (§3.4), shared by the switch and the restore. */
+    /** @param trigger who asked, taken where the switch was requested: the transaction's own thread knows nothing of the screen. */
+    private fun writeMode(context: Context, from: PrivilegedMode, to: PrivilegedMode, trigger: String) {
+        AppPreferences(context).setPrivilegedMode(to)
+        // Who changed the mode and when, in the always-on setup journal (BabApps item 92: the reporter's log
+        // showed Shizuku mode on 10-22 and standalone by 11-15, with nothing saying how it got there).
+        AppLogger.i(
+            com.baba.callvault.utils.SetupSnapshot.MODE_TAG,
+            com.baba.callvault.utils.SetupSnapshot.modeChange(from.name, to.name, trigger)
+        )
+        ShizukuCounters.resetForModeChange()
+        lastShizukuBind = null
+    }
+
+    /**
+     * Turn off what the new mode cannot honour, rather than leaving switches on that promise
+     * something they cannot deliver. Two of them (resilient recording, VoIP) previously produced
+     * silent EMPTY recordings when the mode could not deliver, which is the worst possible shape
+     * for a call recorder to fail in.
+     * Put back what a previous switch took away, now that this mode can honour it again. Only ever
+     * switches WE turned off, so the round trip is lossless without ever enabling something the user
+     * turned off themselves. Before this, trying Shizuku once and coming straight back left resilient
+     * recording, VoIP and offline recording off for good, and nothing said so.
+     */
+    private fun reconcile(context: Context, to: PrivilegedMode) {
+        val prefs = AppPreferences(context)
         val restored = prefs.restoreWhatModeCanDoAgain(to)
         if (restored.isNotEmpty()) {
             AppLogger.i(TAG, "Turned back on (supported again in $to): ${restored.joinToString()}")
@@ -531,6 +638,72 @@ object RecorderBackend {
     }
 
     /**
+     * N2-071 (§3.5): entering Shizuku with OUR off-Wi-Fi listener open. Nothing is closed (closing restarts adbd, which stops a
+     * non-root Shizuku, device-quirks C56); the dialog and the timeline say so. An unreadable state claims nothing.
+     */
+    private fun listenerLeftOpen(context: Context): Boolean {
+        val open = runCatching { com.baba.callvault.integrations.adb.AdbShell.isOwnLoopbackListenerOpen(context) }
+        open.exceptionOrNull()?.let {
+            SwitchLog.line(context, "entering Shizuku mode: listener state unreadable (${it.javaClass.simpleName})")
+            return false
+        }
+        if (open.getOrDefault(false)) {
+            SwitchLog.line(context, "entering Shizuku mode: our off-Wi-Fi listener is open (it closes when the phone restarts)")
+            return true
+        }
+        return false
+    }
+
+    /**
+     * The restore's teardown of a target that did not come up (§14.2 step 2-3, §15.4 R2-M4). No call gate: a call is the reason to
+     * restore. A late target recorder that is recording, or does not answer, is kept (returned); otherwise it is stopped, under the
+     * Shizuku lock for a Shizuku target, and null is returned.
+     */
+    internal fun tearDownTargetForRestore(context: Context, target: PrivilegedMode): ModeSwitchResult? {
+        check(ModeSwitchRunner.holdsLock()) { "the restore runs only inside ModeSwitchRunner's transaction" }
+        runCatching { DaemonKeepAliveService.stop(context) }
+            .onFailure { AppLogger.w(TAG, "Could not stop the keep-alive before the restore: ${it.message}") }
+        val reason = "the switch to $target did not come up; restoring the previous mode"
+        if (!target.needsShizuku) return stopLateTarget(RecorderConnection.service, reason)
+        var locked = false
+        val kept = underShizukuLock("stopping the Shizuku target for a restore", otherwise = null) {
+            locked = true
+            val kept = stopLateTarget(RecorderConnection.service, reason)
+            // The pending bind (or a delivered host) goes through Shizuku, inside the lock (R2-M4).
+            if (kept == null) runCatching { ShizukuBackend.stop(remove = true) }
+            kept
+        }
+        // Not stopped: the transaction now ends in the source mode, so any late Shizuku delivery is refused and removed (MED-4).
+        if (!locked) SwitchLog.line(context, "mode switch restore: the Shizuku lock timed out; a late Shizuku recorder is refused on arrival")
+        return kept
+    }
+
+    private fun stopLateTarget(late: IRecorderService?, reason: String): ModeSwitchResult? {
+        if (late != null) {
+            when (ModeSwitchGate.hostRecording(late)) {
+                true -> return ModeSwitchResult.TargetLateRecording
+                null -> return ModeSwitchResult.TargetLateUnknown
+                // Idle: stopped. A destroy that does not answer is left to Shizuku's removal (Shizuku target) or the next host's
+                // stale clear (built-in target); the restore goes on either way, because calls need the source back.
+                false -> destroyBounded(late)
+            }
+        }
+        awaitTeardown(reason)
+        return null
+    }
+
+    /** The restore's mode write, reconcile and counter reset (§14.2 step 3), and #424's release when it lands back in Shizuku. */
+    internal fun writeModeForRestore(context: Context, target: PrivilegedMode, source: PrivilegedMode, id: Long) {
+        check(ModeSwitchRunner.holdsLock()) { "the restore runs only inside ModeSwitchRunner's transaction" }
+        writeMode(context, target, source, "ModeSwitchRunner.restore(id=$id)")
+        if (target == PrivilegedMode.STANDALONE && source.needsShizuku) {
+            runCatching { com.baba.callvault.integrations.adb.ModeChangeWdRelease.onEnteredShizukuMode(context) }
+                .onFailure { AppLogger.w(TAG, "Could not release Wireless debugging after the restore: ${it.message}") }
+        }
+        reconcile(context, source)
+    }
+
+    /**
      * Whether the chosen mode can actually serve a recorder right now, without starting anything.
      *
      * What the status row on Settings reports. Standalone's readiness is a whole wizard's worth of
@@ -542,36 +715,43 @@ object RecorderBackend {
         isInstalled = ShizukuBackend.isInstalled(context),
     )
 
-    private fun ensureShizukuRunning(context: Context): Boolean =
-        underShizukuLock("starting the Shizuku recorder", otherwise = false) { ensureShizukuRunningLocked(context) }
+    private fun ensureShizukuRunning(context: Context, bindWaitMs: Long): ShizukuBind =
+        underShizukuLock("starting the Shizuku recorder", otherwise = ShizukuBind.LockTimedOut) {
+            ensureShizukuRunningLocked(context, bindWaitMs)
+        }.also { lastShizukuBind = it }
 
-    private fun ensureShizukuRunningLocked(context: Context): Boolean {
+    /** The mode, re-read at the act (W3-G05 §14.4): a bring-up that waited on the lock while a switch left Shizuku binds nothing. */
+    private fun stillShizuku(context: Context): Boolean = savedMode(context)?.needsShizuku == true
+
+    private fun ensureShizukuRunningLocked(context: Context, bindWaitMs: Long): ShizukuBind {
+        if (!stillShizuku(context)) return ShizukuBind.ModeChanged
         val installedApk = context.applicationInfo.sourceDir
         // retireIfStale also drops a holder whose binder is already dead, and answers "not stale" for it; so the
         // connection is asked again after it, or a call starting at that instant was told a recorder was up (C66).
         if (RecorderConnection.isConnected && !retireIfStale(installedApk) && RecorderConnection.isConnected) {
             AppLogger.d(TAG, "Recorder already connected; reusing existing binder")
-            return true
+            return if (stillShizuku(context)) ShizukuBind.ReadyBound else ShizukuBind.ModeChanged
         }
 
         val status = shizukuStatus(context)
         if (status != ShizukuStatus.READY) {
             AppLogger.i(TAG, "Shizuku cannot serve a recorder right now: $status")
-            return false
+            return ShizukuBind.NotReady(status)
         }
 
-        if (!ShizukuBackend.start()) return false
+        if (!ShizukuBackend.start()) return ShizukuBind.StartFailed
 
         // The bind is asynchronous: Shizuku starts the process, then calls back. Poll the holder the
         // callback fills, exactly as the ADB path polls for its pushed binder.
-        val deadline = SystemClock.elapsedRealtime() + SHIZUKU_BIND_TIMEOUT_MS
+        val deadline = SystemClock.elapsedRealtime() + bindWaitMs
         var retirements = 0
         while (SystemClock.elapsedRealtime() < deadline) {
             // Asked BEFORE killStaleRecorders, which is the whole point: a stale host told to clear the
             // others kills the fresh one. Bounded, so a phone that keeps handing back a stale host ends
             // in an honest "no recorder" rather than in a loop.
             if (RecorderConnection.isConnected && retireIfStale(installedApk)) {
-                if (++retirements > MAX_STALE_RETIREMENTS || !ShizukuBackend.start()) return false
+                if (++retirements > MAX_STALE_RETIREMENTS) return ShizukuBind.StaleRetiredOut
+                if (!ShizukuBackend.start()) return ShizukuBind.StartFailed
                 continue
             }
             if (RecorderConnection.isConnected) {
@@ -581,11 +761,11 @@ object RecorderBackend {
                 // Always on (G06-A r2): the Shizuku host's clear result, like the standalone bring-up's.
                 RecorderConnection.service?.let { clearLeftovers(it) }
                     ?.let { runCatching { TransportTimeline.event(context, "Shizuku recorder start: $it") } }
-                return true
+                return if (stillShizuku(context)) ShizukuBind.ReadyBound else ShizukuBind.ModeChanged
             }
             Thread.sleep(POLL_MS)
         }
-        AppLogger.w(TAG, "Shizuku did not hand back a recorder binder within ${SHIZUKU_BIND_TIMEOUT_MS}ms")
-        return false
+        AppLogger.w(TAG, "Shizuku did not hand back a recorder binder within ${bindWaitMs}ms")
+        return ShizukuBind.BindTimedOut
     }
 }

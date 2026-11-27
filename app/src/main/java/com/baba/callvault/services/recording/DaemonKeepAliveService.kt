@@ -1987,14 +1987,18 @@ class DaemonKeepAliveService : Service() {
         internal const val EXTRA_AFTER_BOOT = "keep_alive_after_boot"
 
         /** Start (or no-op if already running) the persistent keep-alive anchor. Safe to call repeatedly. */
-        fun start(context: Context) {
+        /** @param fromSwitch the mode switch's own start (W3-G05 §14.5): the only start allowed while a switch holds its lease. */
+        fun start(context: Context, fromSwitch: Boolean = false) {
             // A refused start used to leave the keep-alive down with nothing to try again (review R3).
-            if (!startOnce(context, retryAttempt = 0)) KeepAliveRetry.schedule(context, 1, "start refused")
+            // A start skipped by a running switch is not a refusal: the switch starts the keep-alive at its end (r2, Kotlin L5).
+            if (!startOnce(context, retryAttempt = 0, fromSwitch = fromSwitch) && !skippedForSwitch(fromSwitch)) {
+                KeepAliveRetry.schedule(context, 1, "start refused")
+            }
         }
 
         /** [start] for the boot receiver: the first tick relaunches a down recorder at once (review C48). */
         fun startAfterBoot(context: Context) {
-            if (!startOnce(context, retryAttempt = 0, afterBoot = true)) {
+            if (!startOnce(context, retryAttempt = 0, afterBoot = true) && !skippedForSwitch(fromSwitch = false)) {
                 AppLogger.w(TAG, "boot start of the keep-alive refused; the retry does not carry the after-boot flag, so its first tick is debounced as usual")
                 KeepAliveRetry.schedule(context, 1, "start refused")
             }
@@ -2012,7 +2016,7 @@ class DaemonKeepAliveService : Service() {
             val accepted = startOnce(context, retryAttempt = 0)
             // #362: armed at every main-process start, the refusal included (keeps a pending back-off; nothing when STOPPED).
             KeepAliveBackupAlarm.armAsync(context, "app start")
-            if (!accepted) {
+            if (!accepted && !skippedForSwitch(fromSwitch = false)) {
                 // Told within seconds, from outside the keep-alive (G07 §2.1): after the 15 s settle, if it is still down.
                 KeepAliveDownNotice.scheduleSettleCheck(context)
                 // Not re-queued when a retry was already refused this boot with no exemption at all (N2-124); decided off main.
@@ -2022,8 +2026,28 @@ class DaemonKeepAliveService : Service() {
             }
         }
 
-        /** One start attempt. False only when Android refused the foreground start; a switched-off recorder counts as done. */
-        internal fun startOnce(context: Context, retryAttempt: Int, afterBoot: Boolean = false): Boolean {
+        /** Whether a false from [startOnce] was the mode switch's skip, not Android's refusal. */
+        internal fun skippedForSwitch(fromSwitch: Boolean): Boolean =
+            !fromSwitch && com.baba.callvault.server.ModeSwitchRunner.isSwitchRunning()
+
+        /**
+         * One start attempt. False when Android refused the foreground start, or while a mode switch holds its lease (W3-G05 §14.5;
+         * tell them apart with [skippedForSwitch]); a switched-off recorder counts as done.
+         */
+        internal fun startOnce(context: Context, retryAttempt: Int, afterBoot: Boolean = false, fromSwitch: Boolean = false): Boolean {
+            // No start while a mode switch holds its lease, except the switch's own (W3-G05 §14.5, §16.2): a keep-alive started
+            // mid-switch relaunches the host the switch is tearing down (c9f71cb49). The lease is renewed per phase, so a hung
+            // step lets starts through again within its own bound; the switch starts the keep-alive itself at its end.
+            if (skippedForSwitch(fromSwitch)) {
+                val starter = when {
+                    afterBoot -> "boot"
+                    retryAttempt > 0 -> "retry $retryAttempt"
+                    else -> "start"
+                }
+                // Off the main thread (r2, Kotlin L5): a caller here can be main.
+                com.baba.callvault.integrations.adb.SwitchLog.line(context, "keep-alive start skipped: a mode switch is running ($starter)")
+                return false
+            }
             // The user turned recording off — honour it here so EVERY caller (boot, app launch,
             // post-update, Settings) respects it without each having to check. STOPPED survives a reboot:
             // the recorder stays down until the user turns it back on.
