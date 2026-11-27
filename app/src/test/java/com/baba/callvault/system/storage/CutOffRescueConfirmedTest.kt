@@ -55,7 +55,7 @@ class CutOffRescueConfirmedTest {
     fun setUp() {
         dir = File(context.filesDir, "staging").apply { mkdirs(); listFiles()?.forEach { it.delete() } }
         published.clear()
-        CutOffRescueWorker.handOffs = { _, _, _, _ -> }
+        CutOffRescueWorker.stepsFor = { ctx -> RescueTestSteps(health = SavedCallSteps.PhoneSteps(ctx)) }
         // These staged files are stand-in bytes: treated as playable unless a test says otherwise (round 3 playability check).
         com.baba.callvault.services.recording.PlayableFile.checkForTest = { true }
         CutOffRescueWorker.publishStaged = { _, _, name, _, _ ->
@@ -69,7 +69,7 @@ class CutOffRescueConfirmedTest {
 
     @After
     fun tearDown() {
-        CutOffRescueWorker.handOffs = CutOffRescueWorker.defaultHandOffs
+        CutOffRescueWorker.stepsFor = CutOffRescueWorker.defaultStepsFor
         CutOffRescueWorker.publishStaged = CutOffRescueWorker.defaultPublishStaged
         com.baba.callvault.services.recording.PlayableFile.checkForTest = null
         LiveStagingFiles.clearForTest()
@@ -118,7 +118,7 @@ class CutOffRescueConfirmedTest {
     @Test
     fun `no marked file is published, handed off or announced while a call is up`() {
         val handOffs = mutableListOf<String>()
-        CutOffRescueWorker.handOffs = { _, name, _, _ -> handOffs += name }
+        CutOffRescueWorker.stepsFor = { ctx -> RescueTestSteps(onRoute = { name, _, _ -> handOffs += name }, health = SavedCallSteps.PhoneSteps(ctx)) }
         val full = stage("full2", ageMs = 2 * guardMs, stop = OrphanStop.CALL_ENDED)
         (context.getSystemService(AudioManager::class.java)).mode = AudioManager.MODE_IN_CALL
 
@@ -210,7 +210,7 @@ class CutOffRescueConfirmedTest {
     @Test
     fun `a file stopped at the next call's start is not published, nor handed to Whisper, while that call is up`() {
         val handOffs = mutableListOf<String>()
-        CutOffRescueWorker.handOffs = { _, name, _, _ -> handOffs += name }
+        CutOffRescueWorker.stepsFor = { ctx -> RescueTestSteps(onRoute = { name, _, _ -> handOffs += name }, health = SavedCallSteps.PhoneSteps(ctx)) }
         val f = stage("n4", ageMs = 2 * guardMs, stop = OrphanStop.STOPPED)
         (context.getSystemService(AudioManager::class.java)).mode = AudioManager.MODE_IN_CALL
 

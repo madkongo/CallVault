@@ -24,7 +24,6 @@ import androidx.work.WorkerParameters
 import com.baba.callvault.data.health.CallLogReader
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.data.recordings.RecordingCatalog
-import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.health.AppStopHistory
 import com.baba.callvault.system.health.SilentFailureNotifier
@@ -288,31 +287,35 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         /** Which staged files this process has already described in the always-on log. */
         private val stagedLines = CutOffRescuePolicy.StagedLineGate()
 
-        /** The Drive copy, details-file copy and transcription a normal call gets after it is saved. A seam for tests. */
-        internal val defaultHandOffs: (Context, String, Uri, String) -> Unit = AfterCallDecision::runHeldHandOffs
-        internal var handOffs: (Context, String, Uri, String) -> Unit = defaultHandOffs
+        /** The phone steps of the one after-save step (G16 §2.1). A seam for tests. */
+        internal val defaultStepsFor: (Context) -> SavedCallSteps.Steps = { SavedCallSteps.PhoneSteps(it) }
+        internal var stepsFor: (Context) -> SavedCallSteps.Steps = defaultStepsFor
 
         /**
          * Everything that follows a successful publish. Into the library (Home's list follows the catalog live), into
          * the health card (the call this belongs to is no longer "not recorded", it was cut off), and then the hand-offs
          * every other saved call gets: without them a rescued recording in Drive mode was never copied and was later
-         * aged out as the only copy, and never transcribed (review C46). Each hand-off is on its own inside
-         * [AfterCallDecision.runHeldHandOffs]; a failure here is logged and never undoes the save.
+         * aged out as the only copy, and never transcribed (review C46). All of it is [SavedCallSteps.afterSaved] (G16 §2.1, N2-028),
+         * each step on its own, the Drive route last, one always-on line with the safe name; a failure never undoes the save.
+         *
+         * [catalogued]: the caller wrote the library entry itself (G02-E's repair publish, with its own origin), so there is no
+         * second upsert here (L1).
          */
         internal suspend fun afterPublished(
             context: Context, fileName: String, uri: Uri, mimeType: String, bytes: Long, startedAt: Long?, cutAt: Long,
             completeCall: Boolean = false, ranOnSeconds: Int = 0, appCall: Boolean = false,
             crashed: Boolean = false, savedMillis: Long = 0L,
+            catalogued: Boolean = false,
+            kind: SavedCallSteps.Kind = SavedCallSteps.Kind.CUT_OFF,
         ) {
-            RecordingCatalog.recordLocal(context, fileName, uri, bytes, startedAt ?: cutAt)
-            RescuedDuration.store(context, fileName, uri)
-            recordSaved(context, fileName, startedAt, cutAt, completeCall, ranOnSeconds, appCall, crashed, savedMillis)
-            runCatching { handOffs(context, fileName, uri, mimeType) }
-                .onSuccess { CallEndLog.record(context, "cut-off rescue: '$fileName' handed to Drive copy and transcription") }
-                .onFailure {
-                    CallEndLog.record(context, "cut-off rescue: hand-off of '$fileName' FAILED ${CallEndLog.describe(it)}; it stays in the library")
-                    AppLogger.w(TAG, "Hand-off of the rescued recording failed: ${it.message}")
-                }
+            // G16-C: origin from register.caller, provenUri = register.uri (the RESCUED / REPAIRED origin lands with G16-C).
+            if (!catalogued) RecordingCatalog.recordLocal(context, fileName, uri, bytes, startedAt ?: cutAt)
+            val saved = SavedCallSteps.Saved(
+                fileName, uri, mimeType, bytes, startedAt, kind, held = false,
+                cut = SavedCallSteps.CutFacts(cutAt, completeCall, ranOnSeconds, appCall, crashed, savedMillis),
+            )
+            com.baba.callvault.utils.runCatchingSuspend { SavedCallSteps.afterSaved(saved, stepsFor(context)) }
+                .onFailure { AppLogger.w(TAG, "After-save steps of the rescued recording failed: ${it.javaClass.simpleName}") }
         }
 
         /**

@@ -21,12 +21,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
-import com.baba.callvault.data.waveform.WaveformDrawWorker
 import com.baba.callvault.services.recording.WaitingCallSteps
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
-import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.utils.AppLogger
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -126,29 +123,16 @@ class WaitingRecordingsWorker(ctx: Context, params: WorkerParameters) : Coroutin
         override suspend fun catalog(name: String, uri: Uri, bytes: Long, startedAt: Long): Throwable? =
             RecordingCatalog.recordLocalReporting(context, name, uri, bytes, startedAt)
 
-        /** The same steps, in the same order, as after a call saved straight into the folder. */
-        override fun afterPublish(name: String, uri: Uri, mimeType: String, held: Boolean) {
-            try {
-                if (!held) {
-                    StorageRouter.routeSidecar(context, name, MetadataSidecar.sidecarNameFor(name), "application/json")
-                    TranscriptionScheduler.transcribeAfterCallIfEnabled(context, name)
-                }
-                WaveformDrawWorker.enqueue(context, name, uri)
-                if (!held) StorageRouter.route(context, uri, name, mimeType)
-            } finally {
-                // Asked last, once the library entry exists, and in a finally, as on the normal path.
-                if (held) AfterCallDecision.ask(context, name)
-            }
+        /** The one after-save step (G16 §2.1), the same for a finished and a cut-off waiting call. */
+        override suspend fun afterSaved(saved: SavedCallSteps.Saved) {
+            SavedCallSteps.afterSaved(context, saved)
         }
 
         override fun enqueueRepair(file: File): String? = com.baba.callvault.system.storage.repair.CutOffRepairWorker.enqueue(context, file)
 
-        override suspend fun storeCutOffLength(name: String, uri: Uri) = RescuedDuration.store(context, name, uri)
 
         override fun record(line: String) = CallEndLog.record(context, line)
 
-        override fun cutOffSaved(name: String, startedAt: Long, cutAt: Long, savedInFull: Boolean, ranOnSeconds: Int, appCall: Boolean) =
-            CutOffRescueWorker.recordSaved(context, name, startedAt, cutAt, savedInFull, ranOnSeconds, appCall)
     }
 
     companion object {

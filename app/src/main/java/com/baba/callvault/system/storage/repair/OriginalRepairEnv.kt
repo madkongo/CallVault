@@ -21,7 +21,6 @@ import com.baba.callvault.data.recordings.db.RepairPendingEntry
 import com.baba.callvault.data.recordings.db.RepairSupersededEntry
 import com.baba.callvault.data.transcripts.TranscriptRekey
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.system.storage.CutOffRescueWorker
 import com.baba.callvault.system.storage.RescuedDuration
 import com.baba.callvault.utils.runCatchingSuspend
 import java.io.File
@@ -88,6 +87,13 @@ internal open class OriginalRepairEnv(private val context: Context, private val 
 
     open override suspend fun handOffs(name: String, uri: String, mime: String) {
         RescuedDuration.store(context, name, Uri.parse(uri))
-        CutOffRescueWorker.handOffs(context, name, Uri.parse(uri), mime)
+        // G16 §2.1: the one after-save step. A repaired copy of a 2.5.1 original is a whole call the user asked to repair, not a
+        // cut-off: FINISHED, not held (details file, transcription, waveform, then the Drive route last), with no cut-off notice.
+        com.baba.callvault.system.storage.SavedCallSteps.afterSaved(
+            context,
+            com.baba.callvault.system.storage.SavedCallSteps.Saved(
+                name, Uri.parse(uri), mime, 0L, null, com.baba.callvault.system.storage.SavedCallSteps.Kind.FINISHED, held = false, cut = null,
+            ),
+        )
     }
 }

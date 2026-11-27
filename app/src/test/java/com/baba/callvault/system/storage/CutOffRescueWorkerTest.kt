@@ -37,7 +37,7 @@ class CutOffRescueWorkerTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext<Application>()
 
     @After fun restoreSeam() {
-        CutOffRescueWorker.handOffs = CutOffRescueWorker.defaultHandOffs
+        CutOffRescueWorker.stepsFor = CutOffRescueWorker.defaultStepsFor
     }
 
     // ---- C46 ----
@@ -45,7 +45,7 @@ class CutOffRescueWorkerTest {
     @Test
     fun a_rescued_recording_gets_the_drive_copy_and_transcription_hand_offs() {
         val calls = mutableListOf<List<Any>>()
-        CutOffRescueWorker.handOffs = { _, name, uri, mime -> calls += listOf(name, uri, mime) }
+        CutOffRescueWorker.stepsFor = { RescueTestSteps(onRoute = { name, uri, mime -> calls += listOf(name, uri, mime) }) }
         val uri = Uri.parse("content://x/tree/doc/20260928_cut.ogg")
 
         runBlocking {
@@ -57,7 +57,7 @@ class CutOffRescueWorkerTest {
 
     @Test
     fun a_failing_hand_off_does_not_undo_the_save() {
-        CutOffRescueWorker.handOffs = { _, _, _, _ -> error("drive folder gone") }
+        CutOffRescueWorker.stepsFor = { RescueTestSteps(onRoute = { _, _, _ -> error("drive folder gone") }) }
         val uri = Uri.parse("content://x/tree/doc/a.ogg")
 
         // Must not throw: the recording is already in the library; the hand-off is retried by the sweeps.
@@ -66,7 +66,7 @@ class CutOffRescueWorkerTest {
 
     @Test
     fun a_call_saved_in_full_is_not_reported_as_cut_off_on_the_status_card() {
-        CutOffRescueWorker.handOffs = { _, _, _, _ -> }
+        CutOffRescueWorker.stepsFor = { ctx -> RescueTestSteps(health = SavedCallSteps.PhoneSteps(ctx)) }
         val uri = Uri.parse("content://x/tree/doc/full.ogg")
 
         runBlocking { CutOffRescueWorker.afterPublished(context, "full.ogg", uri, "audio/ogg", 10L, 1_000L, 5_000L, completeCall = true) }
@@ -140,12 +140,12 @@ class CutOffRescueCrashNoticeTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext<Application>()
 
     @After fun restoreSeam() {
-        CutOffRescueWorker.handOffs = CutOffRescueWorker.defaultHandOffs
+        CutOffRescueWorker.stepsFor = CutOffRescueWorker.defaultStepsFor
     }
 
     @Test
     fun a_crash_cut_off_reaches_the_status_card_as_a_crash_with_its_saved_length() {
-        CutOffRescueWorker.handOffs = { _, _, _, _ -> }
+        CutOffRescueWorker.stepsFor = { ctx -> RescueTestSteps(health = SavedCallSteps.PhoneSteps(ctx)) }
         val uri = Uri.parse("content://x/tree/doc/crash.ogg")
 
         runBlocking {
@@ -159,7 +159,7 @@ class CutOffRescueCrashNoticeTest {
 
     @Test
     fun a_cut_off_with_no_crash_evidence_keeps_the_phone_closed_wording() {
-        CutOffRescueWorker.handOffs = { _, _, _, _ -> }
+        CutOffRescueWorker.stepsFor = { ctx -> RescueTestSteps(health = SavedCallSteps.PhoneSteps(ctx)) }
         val uri = Uri.parse("content://x/tree/doc/closed.ogg")
 
         runBlocking { CutOffRescueWorker.afterPublished(context, "closed.ogg", uri, "audio/ogg", 10L, 1_000L, 5_000L) }

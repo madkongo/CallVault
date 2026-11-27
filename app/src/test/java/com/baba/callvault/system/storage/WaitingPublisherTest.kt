@@ -101,11 +101,15 @@ class WaitingPublisherTest {
         override suspend fun catalog(name: String, uri: Uri, bytes: Long, startedAt: Long): Throwable? {
             catalogued += Triple(name, bytes, startedAt); return null
         }
-        override fun afterPublish(name: String, uri: Uri, mimeType: String, held: Boolean) { after += name; this.held += held }
         override fun record(line: String) { lines += line }
         val cutOffs = mutableListOf<String>()
         val savedInFullFlags = mutableListOf<Boolean>()
-        override fun cutOffSaved(name: String, startedAt: Long, cutAt: Long, savedInFull: Boolean, ranOnSeconds: Int, appCall: Boolean) { cutOffs += name; savedInFullFlags += savedInFull }
+        val savedCalls = mutableListOf<SavedCallSteps.Saved>()
+        override suspend fun afterSaved(saved: SavedCallSteps.Saved) {
+            savedCalls += saved
+            if (saved.kind == SavedCallSteps.Kind.FINISHED) { after += saved.name; held += saved.held }
+            else { cutOffs += saved.name; savedInFullFlags += saved.cut!!.savedInFull }
+        }
     }
 
     @Test
@@ -237,16 +241,19 @@ class WaitingPublisherTest {
 
     @Test
     fun `a cut-off with no call identity is saved exactly like the rescue saves one`() = runBlocking {
-        // Third review F3: library entry, the cut-off health record and notice; no details file, no question, and no
-        // automatic Drive copy or transcription (it never got the keep-or-delete question).
+        // Third review F3: library entry, the cut-off health record and notice; no details file written here and no question.
+        // G16 §2.1 (N2-028, #193) turned the rest round: it now gets the rescue's after-save step as a CUT_OFF, Drive copy and
+        // transcription included (WaitingCutOffReachesDriveTest runs those steps).
         val f = waiting("c.ogg", 500, finished = true)
         WaitingNote.write(f, WaitingNote(StagingNote("none", "c.ogg", "audio/ogg", now), now, extras = null), durable = false)
         val env = FakeEnv(listOf(f), now = now).apply { hold = true }
         assertEquals(1, WaitingPublisher.run(env).saved)
         assertEquals(0, env.beforeCatalogCalls)
         assertEquals(1, env.catalogued.size)
-        assertTrue("no transcription, Drive or waveform", env.after.isEmpty())
+        assertTrue("not handed on as a finished call", env.after.isEmpty())
         assertEquals(listOf("c.ogg"), env.cutOffs)
+        assertEquals(SavedCallSteps.Kind.CUT_OFF, env.savedCalls.single().kind)
+        assertFalse("never asked about", env.savedCalls.single().held)
     }
 
     @Test

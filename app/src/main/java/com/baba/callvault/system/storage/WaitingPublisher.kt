@@ -42,10 +42,11 @@ object WaitingPublisher {
         /** The library entry; the failure, or null when it was written. */
         suspend fun catalog(name: String, uri: Uri, bytes: Long, startedAt: Long): Throwable?
         /**
-         * What every finished call gets after its library entry: transcription, waveform, the Drive copy; while [held],
-         * only the waveform and the question (Keep runs the rest, Delete removes it).
+         * The one after-save step (G16 §2.1, [SavedCallSteps]): a finished call gets transcription, waveform and the Drive copy
+         * (while held only the waveform and the question); a cut-off gets all of it plus its length and health record, never a
+         * question.
          */
-        fun afterPublish(name: String, uri: Uri, mimeType: String, held: Boolean)
+        suspend fun afterSaved(saved: SavedCallSteps.Saved)
         /**
          * G02-E §5b.2: an unfinished waiting file that does not play goes to the serial repair worker. This only writes the on-disk
          * pending state and kicks the worker (it never repairs, never in place); returns the raw's repair state after the call
@@ -53,12 +54,8 @@ object WaitingPublisher {
          */
         fun enqueueRepair(file: File): String? = null
 
-        /** A cut-off's own length, read off the saved file for the list (review N9). Default: nothing to store. */
-        suspend fun storeCutOffLength(name: String, uri: Uri) {}
         /** One always-on line. */
         fun record(line: String)
-        /** A cut-off was saved: what today's cut-off rescue does after its library entry (health record and notice). */
-        fun cutOffSaved(name: String, startedAt: Long, cutAt: Long, savedInFull: Boolean, ranOnSeconds: Int, appCall: Boolean)
     }
 
     /** What a document already in the folder under a candidate name is, to a waiting call about to be saved. */
@@ -220,6 +217,12 @@ object WaitingPublisher {
         }
     }
 
+    /** The recording's start, or null when the only start known is the file's mtime (a recovered note: H-9). */
+    private fun recordingStart(note: StagingNote): Long? =
+        note.startedAtMillis.takeUnless { note.extra[WAITING_STARTED_FROM] == "mtime" }
+
+    private const val WAITING_STARTED_FROM = "started_from"
+
     private suspend fun save(env: Env, file: File, waiting: WaitingNote, bytes: Long): Outcome = withContext(NonCancellable) {
         val note = waiting.note
         val published = runCatching { env.publish(file, note.fileName, note.mimeType) }.getOrNull()
@@ -242,18 +245,23 @@ object WaitingPublisher {
                 (failure?.let { "; library entry FAILED: ${CallEndLog.describe(it)}" } ?: "") +
                 (if (removed) "" else "; its private copy could not be removed"),
         )
-        if (waiting.extras == null) {
-            // A cut-off is saved exactly as today's cut-off rescue saves one (third review 2026-11-20, F3): library entry,
-            // health record and notice; no automatic Drive copy or transcription, since it never got the keep-or-delete
-            // question.
-            runCatching { env.storeCutOffLength(name, uri) }
-                .onFailure { env.record("length of ${CallEndLog.safeName(name)} could not be stored: ${CallEndLog.describe(it)}") }
-            runCatching { env.cutOffSaved(name, note.startedAtMillis, cutAt, note.orphanStop == OrphanStop.CALL_ENDED, note.ranOnSeconds, note.appCall) }
-                .onFailure { env.record("cut-off steps for ${CallEndLog.safeName(name)} failed: ${CallEndLog.describe(it)}") }
-            return@withContext Outcome.SAVED
+        // N2-028 / #193 (G16 §2.1): a cut-off (no call identity) gets the same after-save step as the rescue gives one: details
+        // file, transcription, waveform, length, health record and notice, and the Drive copy last; never the question.
+        val saved = if (waiting.extras == null) {
+            SavedCallSteps.Saved(
+                name, uri, note.mimeType, bytes, startedAt = recordingStart(note), kind = SavedCallSteps.Kind.CUT_OFF, held = false,
+                cut = SavedCallSteps.CutFacts(cutAt, note.orphanStop == OrphanStop.CALL_ENDED, note.ranOnSeconds, note.appCall),
+            )
+        } else {
+            SavedCallSteps.Saved(name, uri, note.mimeType, bytes, recordingStart(note), SavedCallSteps.Kind.FINISHED, held, cut = null)
         }
-        runCatching { env.afterPublish(name, uri, note.mimeType, held) }
-            .onFailure { env.record("after-save steps for ${CallEndLog.safeName(name)} failed: ${CallEndLog.describe(it)}") }
+        try {
+            env.afterSaved(saved)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            env.record("after-save steps for ${CallEndLog.safeName(name)} failed: ${e.javaClass.simpleName}")
+        }
         Outcome.SAVED
     }
 }
