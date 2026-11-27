@@ -668,7 +668,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val wifiChanges = WifiChanges.of(appContext.getSystemService(android.net.ConnectivityManager::class.java))
         // A 4716 alert left by an earlier process sets the down state again (G07-B r2 L2); off main, the flow recomputes.
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { com.baba.callvault.services.recording.RecorderDownState.seedFromActiveNotifications(appContext) }
+            com.baba.callvault.services.recording.RecorderDownState.seedFromActiveNotifications(appContext) // never throws: the read is guarded inside
         }
         viewModelScope.launch {
             ReadinessRecompute.triggers(
