@@ -26,9 +26,13 @@ import java.util.concurrent.TimeUnit
 object DriveCopyRequeue {
     private const val READ_TIMEOUT_SECONDS = 10L
 
-    /** The ids to cancel: the ENQUEUED (and BLOCKED) ones only; a RUNNING copy is left to finish. */
+    /**
+     * The ids to cancel: the ENQUEUED (and BLOCKED) audio copies only. A RUNNING copy is left to finish; a sidecar copy is left queued
+     * (round 2, M1): the catch-up rebuilds audio and the sidecars of the audio it re-queues, never the sidecar of a recording already in
+     * Drive, so a cancelled one would never reach Drive. A sidecar is a few kilobytes; it keeps the rule it was queued under.
+     */
     internal fun idsToCancel(infos: List<WorkInfo>): List<UUID> =
-        infos.filter { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }.map { it.id }
+        infos.filter { (it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED) && StorageRouter.SIDECAR_TAG !in it.tags }.map { it.id }
 
     /** Never on the main thread (a bounded WorkManager read). Never throws. */
     fun applyNetwork(context: Context) {
@@ -41,7 +45,7 @@ object DriveCopyRequeue {
         UsbDebuggingEvents.record(
             context,
             "drive: network rule changed (${DriveNetworkRule.signature(context)}); queued copies cancelled=${cancel.size}" +
-                (if (infos == null) " (the queue could not be read; the catch-up rebuilds what is missing)" else "") + "; catch-up asked",
+                (if (infos == null) " (the queue could not be read; the catch-up rebuilds the missing audio)" else "") + "; sidecar copies left queued; catch-up asked",
         )
     }
 }

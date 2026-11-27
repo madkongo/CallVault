@@ -60,6 +60,9 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
         private const val TAG = "CV:DriveCatchUp"
         const val WORK_NAME = "cv_drive_catchup"
         const val NOW_WORK_NAME = "cv_drive_catchup_now"
+
+        /** The unique name of a [runNow] request with these flags. */
+        internal fun nowWorkName(minAgeMs: Long, ignoreBackoff: Boolean) = "$NOW_WORK_NAME:$minAgeMs:$ignoreBackoff"
         const val KEY_MIN_AGE_MS = "minAgeMs"
         const val KEY_IGNORE_BACKOFF = "ignoreBackoff"
         private const val PERIOD_HOURS = 24L
@@ -91,13 +94,17 @@ class DriveCatchUpWorker(context: Context, params: WorkerParameters) : Coroutine
             state.edit().putString(KEY_SIGNATURE, signature).apply()
         }
 
-        /** One catch-up now ([minAgeMs] 0: even a call that just ended; [ignoreBackoff]: names in back-off too). */
+        /**
+         * One catch-up now ([minAgeMs] 0: even a call that just ended; [ignoreBackoff]: names in back-off too). Each set of flags has its
+         * own unique name (round 2, M3), so a later request with weaker flags ("Upload again" after the Wi-Fi requeue) never replaces a
+         * pending one with stronger flags; REPLACE only swaps a request for an identical one with the current network rule.
+         */
         fun runNow(context: Context, minAgeMs: Long = 0L, ignoreBackoff: Boolean = false) {
             val request = OneTimeWorkRequestBuilder<DriveCatchUpWorker>()
                 .setInputData(Data.Builder().putLong(KEY_MIN_AGE_MS, minAgeMs).putBoolean(KEY_IGNORE_BACKOFF, ignoreBackoff).build())
                 .setConstraints(constraints(context))
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(NOW_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(nowWorkName(minAgeMs, ignoreBackoff), ExistingWorkPolicy.REPLACE, request)
         }
 
         private const val STATE_FILE = "cv_drive_catchup"
@@ -138,6 +145,8 @@ object DriveCatchUp {
         for (r in rows) {
             if (r.localUri == null || r.driveUri != null) continue
             if (RecordingCatalog.isSidecarFile(r.displayName)) continue
+            // A header-only stub holds no audio (N10, the sweep's rule): never uploaded, never moved (round 2, L1).
+            if (CloudCopyPolicy.noAudioStubReason(r.displayName, r.localSizeBytes ?: 0L) != null) continue
             if (r.lastModified > 0L && now - r.lastModified < minAgeMs) continue
             val owner = ownership.classOf(r.displayName)
             if (owner == Ownership.FOREIGN) continue
@@ -183,6 +192,7 @@ object DriveCatchUp {
         val sidecars = sidecarUris(context, prefs)
         var requeued = 0
         for (r in pick.queue) {
+            if (isStopped()) break // the worker was stopped: the rest is queued by the next run (Kotlin L4)
             val uri = r.localUri?.toUri() ?: continue
             if (!StorageRouter.routeCopy(context, uri, r.displayName, mimeOf(r.displayName), fromCatchUp = true)) continue
             routeSidecars(context, r.displayName, sidecars)
@@ -242,10 +252,8 @@ object DriveCatchUp {
                 network = networkForTest ?: { com.baba.callvault.data.recordings.DrivePresencePass.Network.read(context) }, device = device,
             ).run(proofCandidates, onFirstProof)
             // GONE: the listing lied; the catch-up queues the upload (no Drive copy is recorded any more after a later presence pass).
-            for (g in proof.gone) {
-                com.baba.callvault.data.recordings.DriveCatalogRepair.forgetGoneCopy(context, g.driveUri.toString())
-                StorageRouter.routeCopy(context, g.deviceUri, g.name, mimeOf(g.name), fromCatchUp = true)
-            }
+            // GONE: the shared upload, through this copier, with no lookup and never a delete (round 2, C1).
+            for (g in proof.gone) GoneUpload.upload(context, copier, g, folder) { DriveCopyJournal.record(context, it) }
         } finally {
             copier.close()
         }

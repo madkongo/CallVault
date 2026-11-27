@@ -35,6 +35,13 @@ import com.baba.callvault.utils.AppLogger
 class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
+        val result = copy()
+        // The Wi-Fi notice is judged again after every copy run (round 2, M2): a copy that went through withdraws a true notice.
+        com.baba.callvault.utils.runCatchingSuspend { DriveWifiWait.check(applicationContext) }
+        return result
+    }
+
+    private suspend fun copy(): Result {
         val src = inputData.getString(KEY_SRC)?.toUri() ?: return Result.failure()
         val destFolder = inputData.getString(KEY_DEST_FOLDER)?.toUri() ?: return Result.failure()
         val name = inputData.getString(KEY_NAME) ?: return Result.failure()
@@ -102,7 +109,11 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                     return Result.success()
                 }
                 AppLogger.i(TAG, "'$name' is already in Drive; not uploading it again")
-                finish(name, result.uri, deleteLocal, src, isSidecar, driveSize)
+                // A catch-up copy (round 2, C1): the name was re-queued because its Drive copy was gone (a presence GONE dropped the
+                // reference) or never recorded, so a copy found by name may be the same stale entry. It is stamped, never trusted to take
+                // the phone copy away: T4's two sightings and proof decide that later.
+                if (fromCatchUp && deleteLocal) DriveCopyJournal.record(applicationContext, "'$name' (catch-up): found already in Drive by name; the device copy is kept for the move proof")
+                finish(name, result.uri, deleteLocal && !fromCatchUp, src, isSidecar, driveSize)
             }
 
             is SafHelper.CopyResult.Copied -> {

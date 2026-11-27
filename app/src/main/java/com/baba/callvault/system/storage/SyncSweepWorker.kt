@@ -71,6 +71,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         return try {
             val result = run(target, sourceFolderUri, driveFolderUri, sweepStart)
             journal("sweep end: ${describe(result)} after ${SystemClock.elapsedRealtime() - sweepStart}ms")
+            com.baba.callvault.utils.runCatchingSuspend { DriveWifiWait.check(applicationContext) } // round 2, M2
             result
         } catch (e: CancellationException) {
             // WorkManager stopped the run (a changed schedule, lost constraint, the system's job limit).
@@ -480,7 +481,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                 network = proofNetworkForTest ?: { com.baba.callvault.data.recordings.DrivePresencePass.Network.read(applicationContext) },
                 device = proofDeviceForTest ?: MoveProof.RealDevice(applicationContext),
             ).run(moveCandidates) { showChecking() }
-            for (gone in proofs.gone) uploadGone(copier, gone, driveFolderUri)
+            for (gone in proofs.gone) GoneUpload.upload(applicationContext, copier, gone, driveFolderUri, ::journal)
         }
         if (stoppedByUser) {
             AppLogger.i(TAG, "Sweep stopped by the user after $done of $total; the rest goes on the next scheduled run (copied=$copied).")
@@ -524,26 +525,6 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     private suspend fun showChecking() {
         com.baba.callvault.utils.runCatchingSuspend { setForeground(HeavyWorkNotification.forDriveCheck(applicationContext)) }
             .onFailure { journal("checking notification could not be shown: ${it.javaClass.simpleName}") }
-    }
-
-    /**
-     * T4 GONE (the listing showed the name, the open said FileNotFound with a validated network): the listing lied, so the file is
-     * uploaded in this run with no "existing" copy (G16 §4.3). The device copy stays; a later T4 judges the new upload.
-     */
-    private suspend fun uploadGone(copier: DriveCopier, c: MoveProof.Candidate, driveFolderUri: android.net.Uri) {
-        val mime = DocumentFile.fromSingleUri(applicationContext, c.deviceUri)?.type ?: DEFAULT_MIME
-        val request = DriveCopyProtocol.Request(c.deviceUri, driveFolderUri, c.name, mime, c.deviceSize, null, -1L, null)
-        val outcome = copier.call(DriveCopyProtocol.MSG_COPY, DriveCopyProtocol.copyRequest(request), CloudCopyPolicy.fileTimeoutMs(c.deviceSize))
-        val reply = (outcome as? DriveCopyClient.Outcome.Reply)?.let { DriveCopyProtocol.readCopyReply(it.data, c.name) }
-        val uri = when (val r = reply?.result) {
-            is SafHelper.CopyResult.Copied -> r.uri
-            is SafHelper.CopyResult.AlreadyPresent -> r.uri
-            else -> null
-        }
-        journal("copy ${CallEndLog.safeName(c.name)} after a GONE proof -> ${if (uri != null) "uploaded again" else "FAILED; the next run retries"}")
-        if (uri != null) {
-            RecordingCatalog.markDrive(applicationContext, c.name, uri, CloudCopyPolicy.driveSizeToRecord(reply!!.driveSize), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
-        }
     }
 
     private fun describe(result: SafHelper.CopyResult): String = when (result) {

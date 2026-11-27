@@ -38,7 +38,7 @@ object DriveUploadAgain {
         // Immediate: the catch-up re-queues them now. Daily/Weekly: the next scheduled sweep uploads them (its marks are gone). A second,
         // one-off sweep is NOT started beside the periodic one: two sweeps at once would share DriveCopyStop and could upload one file
         // twice (a deviation from the design's "enqueues a sweep", stated in the report).
-        if (AppPreferences(context).getSyncScheduleMode() == SyncScheduleMode.IMMEDIATE) DriveCatchUpWorker.runNow(context, minAgeMs = 0L)
+        if (AppPreferences(context).getSyncScheduleMode() == SyncScheduleMode.IMMEDIATE) DriveCatchUpWorker.runNow(context, minAgeMs = 0L, ignoreBackoff = true)
         return cleared
     }
 }

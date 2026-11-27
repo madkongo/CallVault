@@ -82,15 +82,23 @@ object StorageRouter {
     internal fun copyWorkName(displayName: String): String =
         "copy:" + java.security.MessageDigest.getInstance("SHA-1").digest(displayName.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
-    /** Queues one copy under its unique name with KEEP, tagged [COPY_TAG], waiting for the network T6 asks (G16 §4.1). */
-    private fun enqueueCopy(context: Context, displayName: String, data: Data) {
-        val request = OneTimeWorkRequestBuilder<RecordingCopyWorker>()
+    /** A sidecar copy's extra tag: the Wi-Fi requeue leaves these queued (round 2, M1), because the catch-up rebuilds audio only. */
+    const val SIDECAR_TAG = "cv_drive_copy_sidecar"
+
+    /**
+     * Queues one copy under its unique name, tagged [COPY_TAG], waiting for the network T6 asks (G16 §4.1). Audio uses KEEP (one queued
+     * copy per name); a sidecar uses APPEND_OR_REPLACE, so a sidecar rewritten while its copy runs (a re-transcription) is copied again
+     * after it instead of being dropped (round 2, L6).
+     */
+    private fun enqueueCopy(context: Context, displayName: String, data: Data, sidecar: Boolean = false) {
+        val builder = OneTimeWorkRequestBuilder<RecordingCopyWorker>()
             .setInputData(data)
             .setConstraints(DriveNetworkRule.copyConstraints(context))
             .setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.SECONDS)
             .addTag(COPY_TAG)
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(copyWorkName(displayName), ExistingWorkPolicy.KEEP, request)
+        if (sidecar) builder.addTag(SIDECAR_TAG)
+        val policy = if (sidecar) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP
+        WorkManager.getInstance(context).enqueueUniqueWork(copyWorkName(displayName), policy, builder.build())
     }
 
     /** Whether the setting that writes [sidecarName] (`.md` transcript or `.json` details) is on. */
@@ -161,7 +169,7 @@ object StorageRouter {
             .putBoolean(RecordingCopyWorker.KEY_IS_SIDECAR, true)
             .putBoolean(RecordingCopyWorker.KEY_FROM_CATCH_UP, fromCatchUp)
             .build()
-        enqueueCopy(context, sidecarName, data)
+        enqueueCopy(context, sidecarName, data, sidecar = true)
         AppLogger.i(TAG, "Enqueued sidecar copy-to-Drive for '$sidecarName' (target=$target)")
     }
 }

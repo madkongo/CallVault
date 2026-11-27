@@ -123,8 +123,9 @@ class WifiOnlyConstraintTest {
             RecordingEntry("c.ogg", localUri = "u3", driveUri = "d", lastModified = 50L, origin = RecordingOrigin.RECORDED),
         )
         val t5 = FileOwnership.of(rows.associate { it.displayName to it.origin }, emptySet(), "{date}")
-        assertEquals(2, DriveWifiWait.waitingCount(true, StorageTarget.BOTH, unmeteredSeenAt = 99L, rows = rows, ownership = t5))
-        assertEquals(0, DriveWifiWait.waitingCount(true, StorageTarget.BOTH, unmeteredSeenAt = 150L, rows = rows, ownership = t5))
-        assertEquals(0, DriveWifiWait.waitingCount(false, StorageTarget.BOTH, unmeteredSeenAt = 0L, rows = rows, ownership = t5))
+        val i = SyncScheduleMode.IMMEDIATE
+        assertEquals(2, DriveWifiWait.waitingCount(true, StorageTarget.BOTH, i, null, unmeteredSeenAt = 99L, rows = rows, ownership = t5, held = emptySet()))
+        assertEquals(0, DriveWifiWait.waitingCount(true, StorageTarget.BOTH, i, null, unmeteredSeenAt = 150L, rows = rows, ownership = t5, held = emptySet()))
+        assertEquals(0, DriveWifiWait.waitingCount(false, StorageTarget.BOTH, i, null, unmeteredSeenAt = 0L, rows = rows, ownership = t5, held = emptySet()))
     }
 }

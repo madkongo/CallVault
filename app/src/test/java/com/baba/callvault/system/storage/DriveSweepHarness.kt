@@ -90,6 +90,9 @@ object DriveSweepHarness {
         var verify: (String) -> DriveCopyProtocol.Verify = { DriveCopyProtocol.Verify.VERIFIED },
     ) : DriveCopier {
         val copies = ArrayList<String>()
+        val copyRequests = ArrayList<DriveCopyProtocol.Request>()
+        /** A Drive listing that lies (round 2, C1): a copy that looks the name up, or names an existing copy, is told "already there". */
+        var lyingEntry = false
         val verifies = ArrayList<String>()
         var lists = 0
         override val where = "test copier"
@@ -102,7 +105,10 @@ object DriveSweepHarness {
             DriveCopyProtocol.MSG_COPY -> {
                 val r = DriveCopyProtocol.readCopyRequest(data)!!
                 copies += r.name
-                if (copyFails) {
+                copyRequests += r
+                if (lyingEntry && (r.lookup || r.existing != null)) {
+                    DriveCopyClient.Outcome.Reply(DriveCopyProtocol.copyReply(SafHelper.CopyResult.AlreadyPresent(driveUri(r.name)), CopyTimings(), r.sourceSize, r.name))
+                } else if (copyFails) {
                     DriveCopyClient.Outcome.Reply(DriveCopyProtocol.copyReply(SafHelper.CopyResult.Failed("test"), CopyTimings(), -1L, r.name))
                 } else {
                     drive[r.name] = r.sourceSize
