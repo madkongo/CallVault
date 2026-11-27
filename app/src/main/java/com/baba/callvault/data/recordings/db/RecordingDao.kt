@@ -111,6 +111,40 @@ interface RecordingDao {
     @Query("DELETE FROM recordings WHERE displayName = :displayName")
     suspend fun deleteByName(displayName: String)
 
+    /**
+     * The seed's insert (G16 §3.3): a row already catalogued under the name is KEPT as it is (insert-ignore), so a resumed or
+     * repeated seed batch, or a seed after rows were written by a call, never overwrites anything. Returns the row ids, -1 for a
+     * name that was already there.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertSeed(entries: List<RecordingEntry>): List<Long>
+
+    /**
+     * The seed's Drive annotation of a row that has no Drive copy recorded (Both mode, or a row the seed did not insert): only where
+     * `driveUri` is null, so a recorded Drive copy is never replaced. Returns how many rows changed.
+     */
+    @Query("UPDATE recordings SET driveUri = :driveUri, driveSizeBytes = :driveSizeBytes WHERE displayName = :displayName AND driveUri IS NULL")
+    suspend fun annotateDriveIfAbsent(displayName: String, driveUri: String, driveSizeBytes: Long?): Int
+
+    /** The first listed GONE (G16 §3.1): stamped only while [driveUri] is still the row's Drive copy and nothing is stamped yet. */
+    @Query("UPDATE recordings SET driveGoneFirstAt = :at WHERE displayName = :displayName AND driveUri = :driveUri AND driveGoneFirstAt IS NULL")
+    suspend fun setDriveGoneFirstAt(displayName: String, driveUri: String, at: Long): Int
+
+    /** A listing shows the name again (or the copy answered PRESENT): the first GONE is forgotten. */
+    @Query("UPDATE recordings SET driveGoneFirstAt = NULL WHERE displayName = :displayName AND driveGoneFirstAt IS NOT NULL")
+    suspend fun clearDriveGoneFirstAt(displayName: String): Int
+
+    /**
+     * The second listed GONE, at least a day after the first (G16 §3.1, §4.4): the Drive reference [driveUri] is dropped and the row
+     * is marked [at] in ONE statement, pinned to that reference and to a row that still has its device copy. Returns 0 when the
+     * row changed since it was read (another copy, or no device copy any more), and then nothing is written.
+     */
+    @Query(
+        "UPDATE recordings SET driveUri = NULL, driveSizeBytes = NULL, driveGoneAt = :at WHERE displayName = :displayName " +
+            "AND driveUri = :driveUri AND localUri IS NOT NULL"
+    )
+    suspend fun dropDriveAsGone(displayName: String, driveUri: String, at: Long): Int
+
     /** Drop rows whose every copy is gone (housekeeping after partial deletes). */
     @Query("DELETE FROM recordings WHERE localUri IS NULL AND driveUri IS NULL")
     suspend fun deleteEmpty()

@@ -57,4 +57,15 @@ data class RecordingEntry(
      * uploads the new name and removes the stale copy once the upload is proven.
      */
     @ColumnInfo(defaultValue = "0") val driveNameStale: Boolean = false,
+    /**
+     * When a presence pass with a complete Drive listing first found this row's Drive copy gone while its device copy is still here
+     * (G16 §3.1). The Drive reference is KEPT: one reading proves nothing. Cleared when a listing shows the name again. Written only
+     * by the presence pass.
+     */
+    val driveGoneFirstAt: Long? = null,
+    /**
+     * When a second listed GONE, at least 24 h after [driveGoneFirstAt], dropped the Drive reference: the user deleted the Drive
+     * copy (G16 §4.4). Written only by the presence pass; read by G16-C (the catch-up and sweep skip, Settings "Upload again").
+     */
+    val driveGoneAt: Long? = null,
 )
