@@ -71,10 +71,9 @@ object UserWrites {
      * ([RecordingDeleter.keyOf]) of the copies the page showed when the edit was made; a transcript-only note has none.
      */
     fun note(context: Context, displayName: String, text: String, copyKeys: Set<String> = emptySet()) {
-        // On disk BEFORE it is only in memory (r2 #5): a kill between here and the Room write never loses the typed text;
-        // the next start retries it. A small prefs commit on the calling thread (the main thread on a rotation) is the
-        // price of that; the consumer drops the entry once the same text is in Room.
-        PendingNoteWrites.put(context.applicationContext, PendingNoteWrites.Entry(displayName, text, attempt = 1))
+        // Journaled before the Room write (r2 #5, r3): handed to the journal lane, which commits it ahead of the consumer's own
+        // journal updates; the main thread never waits on disk. The next start retries anything still journaled.
+        PendingNoteWrites.journalAsync(context.applicationContext, PendingNoteWrites.Entry(displayName, text, attempt = 1))
         queued.merge(displayName, 1, Int::plus)
         send(context, Item.Note(displayName, text, copyKeys, attempt = 1))
     }
@@ -147,7 +146,7 @@ object UserWrites {
 
     private suspend fun writeNote(context: Context, item: Item.Note) {
         if (presenceOf(context, item.name, item.copyKeys) == Presence.GONE) {
-            PendingNoteWrites.dropIfSame(context, item.name, item.text)
+            PendingNoteWrites.onJournal { PendingNoteWrites.dropIfSame(context, item.name, item.text) }
             _failedNotes.update { it - item.name }
             CallEndLog.record(context, "note write dropped: recording deleted")
             return
@@ -156,7 +155,7 @@ object UserWrites {
         if (written.isFailure) {
             val failure = written.exceptionOrNull()!!
             // Kept for a retry, unless a newer edit has already replaced it in the journal.
-            PendingNoteWrites.replaceIfSame(context, PendingNoteWrites.Entry(item.name, item.text, item.attempt))
+            PendingNoteWrites.onJournal { PendingNoteWrites.replaceIfSame(context, PendingNoteWrites.Entry(item.name, item.text, item.attempt)) }
             _failedNotes.update { it + item.name }
             val failureClass = failure.javaClass.simpleName
             CallEndLog.record(context, "note write failed; kept to retry ($failureClass)")
@@ -164,7 +163,7 @@ object UserWrites {
             return
         }
         // A success clears the journal entry, but only for this text: a newer edit queued behind it stays on record.
-        PendingNoteWrites.dropIfSame(context, item.name, item.text)
+        PendingNoteWrites.onJournal { PendingNoteWrites.dropIfSame(context, item.name, item.text) }
         _failedNotes.update { it - item.name }
         launchDurable(Kind.NOTE) { sidecarRefresher(context, item.name) }
         retryPendingNow(context)

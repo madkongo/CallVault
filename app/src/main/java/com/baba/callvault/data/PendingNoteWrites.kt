@@ -10,6 +10,8 @@ package com.baba.callvault.data
 
 import android.annotation.SuppressLint
 import android.content.Context
+import com.baba.callvault.utils.DurablePrefs
+import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
 
@@ -20,10 +22,29 @@ import java.util.concurrent.ConcurrentHashMap
  * Per-device state: G09 keeps it out of settings export.
  *
  * Every write is a `commit()`; when even that fails (a full disk) the text is held in memory for the life of the process
- * and retried the same way. NOT `@DurablePrefs(offMain)`: [UserWrites.note] journals on its caller's thread, the main
- * thread on a rotation, so that no kill can land between "typed" and "on disk"; the consumer's updates run on IO.
+ * and retried the same way. Every write runs on ONE journal dispatcher ([journal], a single-lane IO dispatcher), in the order
+ * it was asked for; the main thread only hands work to it and never waits (r3). The window between "typed" and "on disk" is
+ * then the time that one lane takes to run a commit: milliseconds, like the Room upsert it guards; the UI keeps the text meanwhile.
  */
+@DurablePrefs(offMain = "every write runs on PendingNoteWrites.journal, a single-lane Dispatchers.IO dispatcher; UserWrites.note only launches onto it")
 internal object PendingNoteWrites {
+
+    /** The journal lane: one write at a time, in order. Not a new thread: a parallelism-1 view of Dispatchers.IO. */
+    private val journal = kotlinx.coroutines.Dispatchers.IO.limitedParallelism(1)
+
+    /** Journals [entry] on the lane without waiting (the main thread's call). */
+    fun journalAsync(context: Context, entry: Entry) {
+        com.baba.callvault.ProcessScope.scope.launch(journal) {
+            // put() never throws (its commit is wrapped); a JSON failure is logged, never a crash.
+            com.baba.callvault.utils.runCatchingSuspend { put(context, entry) }.onFailure {
+                val failureClass = it.javaClass.simpleName
+                com.baba.callvault.system.diagnostics.CallEndLog.record(context, "note journal write failed ($failureClass)")
+            }
+        }
+    }
+
+    /** Runs [block] on the journal lane, after every journal write asked for before it. */
+    suspend fun <T> onJournal(block: () -> T): T = kotlinx.coroutines.withContext(journal) { block() }
 
     const val PREFS_NAME = "pending_note_writes"
     private const val FIELD_TEXT = "text"

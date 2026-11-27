@@ -181,7 +181,8 @@ class UserWritesTest {
         val gate = CompletableDeferred<Unit>()
         UserWrites.write(context, UserWrites.Kind.TAGS, null) { gate.await() } // the FIFO is busy: the note waits in memory
         UserWrites.note(context, "kill.ogg", "typed just before a kill")
-        // A kill now: the journal already holds it, so the next start writes it.
+        // The journal lane has committed it while the FIFO is still busy: a kill now loses nothing.
+        runBlocking { PendingNoteWrites.onJournal { } }
         val journaled = PendingNoteWrites.all(context).filter { it.name == "kill.ogg" }.map { it.text }
         gate.complete(Unit) // always freed, so a failing assertion cannot stall the shared FIFO for the next tests
         assertEquals(listOf("typed just before a kill"), journaled)
