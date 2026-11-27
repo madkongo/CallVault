@@ -178,4 +178,72 @@ class LauncherScanBoundTest {
             pool.shutdownNow()
         }
     }
+
+    // ---- round 2: a parked scan through the REAL launcher; StaleDaemonClearing's rule is unchanged ----
+
+    /** Sets up a launch past the boot grace with a growing staging session, the scan read parked, and records the shells opened. */
+    private fun parkedScanLaunch(inCall: Boolean): Pair<MutableList<String>, ParkedInput> {
+        org.robolectric.shadows.ShadowSystemClock.advanceBy(Duration.ofMinutes(10))
+        SpareMemory.shared.reset()
+        val staging = java.io.File.createTempFile("staging", ".m4a").apply { writeBytes(ByteArray(64)); deleteOnExit() }
+        mockkObject(com.baba.callvault.services.recording.OrphanRecorderSession)
+        every { com.baba.callvault.services.recording.OrphanRecorderSession.sessionStagingPath(any()) } returns staging.path
+        every { com.baba.callvault.services.recording.OrphanRecorderSession.sessionCallEnded(any()) } returns false
+        (app.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager).mode =
+            if (inCall) android.media.AudioManager.MODE_IN_CALL else android.media.AudioManager.MODE_NORMAL
+        mockkObject(AdbShell)
+        every { AdbShell.releaseWirelessDebugging(any(), any()) } just runs
+        every { AdbShell.ensureConnected(any()) } returns true
+        every { AdbShell.waitForShellReady(any(), any()) } returns true
+        val opened = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val scanStream = ParkedInput()
+        every { AdbShell.openShell(any(), any()) } answers {
+            val command = secondArg<String>()
+            when {
+                command.contains("for p in") -> { opened += "scan"; mockk<AdbStream>(relaxed = true) { every { openInputStream() } returns adbInput(scanStream); every { close() } answers { scanStream.close() } } }
+                command.contains("kill") -> { opened += "kill"; mockk<AdbStream>(relaxed = true) { every { openInputStream() } returns adbInput(java.io.ByteArrayInputStream(ByteArray(0))) } }
+                else -> {
+                    opened += "launch"
+                    val binder: IBinder = mockk(relaxed = true) { every { isBinderAlive } returns true }
+                    RecorderConnection.onBinderReceived(mockk(relaxed = true) { every { asBinder() } returns binder })
+                    mockk<AdbStream>(relaxed = true) { every { openInputStream() } returns adbInput(ParkedInput()) }
+                }
+            }
+        }
+        return opened to scanStream
+    }
+
+    private fun runLaunch(launch: LaunchContext): Pair<Boolean, Long> {
+        val method = RecorderServerLauncher::class.java.declaredMethods.first { it.name == "launchWithAttempts" }.apply { isAccessible = true }
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            val began = System.nanoTime()
+            val ok = pool.submit<Boolean> { method.invoke(RecorderServerLauncher, app, launch, "/data/app/base.apk", 1_000L) as Boolean }.get(12, TimeUnit.SECONDS)
+            return ok to (System.nanoTime() - began) / 1_000_000
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `a parked scan with a growing session during a call spares the daemon and launches nothing`() {
+        val (opened, scan) = parkedScanLaunch(inCall = true)
+        val launch = LaunchContext("test")
+        val (ok, tookMs) = runLaunch(launch)
+        assertTrue("no binder came back from the spared daemon", !ok)
+        assertTrue("the run says it spared a daemon", launch.sparedDaemon)
+        assertEquals("only the scan was opened: no kill, no second launch", listOf("scan"), opened.toList())
+        assertEquals("the parked scan stream was closed", 0L, scan.closed.count)
+        assertTrue("scan cap + the spared wait, took $tookMs ms", tookMs < 9_000)
+    }
+
+    @Test
+    fun `a parked scan with a growing session but no call kills, then launches`() {
+        val (opened, _) = parkedScanLaunch(inCall = false)
+        val launch = LaunchContext("test")
+        val (ok, _) = runLaunch(launch)
+        assertTrue(ok)
+        assertTrue(!launch.sparedDaemon)
+        assertEquals(listOf("scan", "kill", "launch"), opened.toList())
+    }
 }
