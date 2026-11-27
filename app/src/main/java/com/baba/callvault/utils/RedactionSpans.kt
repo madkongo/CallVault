@@ -167,8 +167,7 @@ internal class RedactionSpans {
             if (usersEnd == at || usersEnd - at > MAX_USER_DIGITS || charAt(text, usersEnd) != '/') return null
             at = usersEnd + 1
         }
-        val app = BuildConfig.APPLICATION_ID + "/"
-        return if (hasAt(text, at, app)) at + app.length else null
+        return if (hasAt(text, at, APP_DIR)) at + APP_DIR.length else null
     }
 
     /** A 40-hex build id right after `BuildId:`, `BuildId: `, `build_id=` or `fingerprint=`: the value is the span. */
@@ -191,8 +190,11 @@ internal class RedactionSpans {
         private const val BUILD_ID_HEX = 40
         private const val DATA_DATA = "/data/data/"
 
-        /** The brief's closed list (correction 1), matched case-insensitively. */
-        val STAMP_EXTENSIONS = listOf("ogg", "m4a", "opus", "mp3", "wav", "aac", "amr")
+        /**
+         * The brief's closed list (correction 1), matched case-insensitively; round 2 (security R3) adds the staging and
+         * partial suffixes (`.tmp`, `.part`) and the imported formats (`.oga`, `.mp4`), with the same strict digits.
+         */
+        val STAMP_EXTENSIONS = listOf("ogg", "m4a", "opus", "mp3", "wav", "aac", "amr", "oga", "mp4", "tmp", "part")
 
         private val STAMP_DELIMITERS = setOf(',', ';', ')', ']', '>', '"', '\'')
         private val APP_ROOTS = listOf(DATA_DATA, "/data/user/", "/data/user_de/")
@@ -201,7 +203,21 @@ internal class RedactionSpans {
         )
         private val BUILD_ID_KEYS = listOf("BuildId:", "build_id=", "fingerprint=")
 
-        /** The end of a line-start header: a logcat header or our own stamp; 0 when the line has neither. */
-        fun headerEnd(text: String): Int = maxOf(LogcatHeader.end(text), RecordingStamp.ourStampEnd(text))
+        /** Built once: [afterAppRoot] runs at every `/data/` (Kotlin review L4). */
+        private val APP_DIR = BuildConfig.APPLICATION_ID + "/"
+
+        private const val MAX_INDENT = 8
+
+        /**
+         * The end of a line-start header: a logcat header or our own stamp, after at most [MAX_INDENT] spaces or tabs (the
+         * report indents the logcat lines it quotes; found by the round-2 replay); 0 when the line has neither.
+         */
+        fun headerEnd(text: String): Int {
+            var indent = 0
+            while (indent < text.length && indent < MAX_INDENT && (text[indent] == ' ' || text[indent] == '\t')) indent++
+            val rest = if (indent == 0) text else text.substring(indent)
+            val end = maxOf(LogcatHeader.end(rest), RecordingStamp.ourStampEnd(rest))
+            return if (end == 0) 0 else indent + end
+        }
     }
 }

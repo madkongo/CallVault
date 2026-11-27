@@ -128,4 +128,28 @@ class RedactionSpansTest {
             "20260825_130207.420+0300_out_[C:ab12].ogg",
         ).forEach { assertIdempotent(it) }
     }
+
+    // ---- round 2 ----
+
+    @Test
+    fun aStampOfATempPartOrImportedNameSurvives() {
+        listOf("tmp", "part", "oga", "mp4", "TMP").forEach { assertSurvives("stamp=20261110101010000.$it") }
+        // Same strict digits: an invalid date is still not protected.
+        RedactionAsserts.both("stamp=20261310101010000.tmp").forEach { assertFalse(it, it.contains("1310101")) }
+    }
+
+    @Test
+    fun aKeyEndingInStampIsNotAStamp() {
+        // Security R7: the value of `timestamp=` is not a stamp to hide (before r2 it became `timestamp=[id]`).
+        assertSurvives("timestamp=12 ok")
+        assertSurvives("start_stamp=34")
+        assertSurvives("timestamp=x5")
+    }
+
+    @Test
+    fun anIndentedLogcatHeaderSurvives() {
+        // Found by the round-2 replay: the report quotes the phone's log indented, and the phone rule ate the time and pid.
+        assertSurvives("    11-04 10:21:48.123  4242  4300 W UsbDeviceManager: x")
+        assertSurvives("\t2026-11-27 14:05:33.123 folder: ok")
+    }
 }
