@@ -99,7 +99,7 @@ class MergeServiceSafetyTest {
 
     @Test
     fun `a failed publish keeps both originals and leaves no staged copy behind`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any()) } returns null
+        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns null
 
         val outcome = MergeService.merge(context, partA, listOf(partB))
 
@@ -112,7 +112,7 @@ class MergeServiceSafetyTest {
 
     @Test
     fun `a published file of the wrong size keeps both originals`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any()) } returns publishedUri
+        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns publishedUri
         every { SafHelper.fileSize(any(), publishedUri) } returns 7L
 
         val outcome = MergeService.merge(context, partA, listOf(partB))
@@ -127,7 +127,7 @@ class MergeServiceSafetyTest {
 
     @Test
     fun `originals are removed only after the merged file is published and read back`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any()) } returns publishedUri
+        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns publishedUri
         every { SafHelper.fileSize(any(), publishedUri) } returns stagedBytes.toLong()
 
         val outcome = MergeService.merge(context, partA, listOf(partB))
@@ -138,7 +138,7 @@ class MergeServiceSafetyTest {
         assertNull(dao.findByName(partA))
         assertNull(dao.findByName(partB))
         verifyOrder {
-            SafHelper.publishStagedRecording(any(), any(), any(), any(), any())
+            SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any())
             SafHelper.fileSize(any(), publishedUri)
             SafHelper.deleteDocument(any(), partA)
             SafHelper.deleteDocument(any(), partB)
@@ -147,7 +147,7 @@ class MergeServiceSafetyTest {
 
     @Test
     fun `a merge cancelled once the originals start to go still finishes, so the merged call is not left unrouted (C92)`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any()) } returns publishedUri
+        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns publishedUri
         every { SafHelper.fileSize(any(), publishedUri) } returns stagedBytes.toLong()
         lateinit var job: kotlinx.coroutines.Job
         // The screen is rebuilt (its scope cancelled) at the moment the first original is deleted.

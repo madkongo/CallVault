@@ -66,30 +66,6 @@ object WaitingPublisher {
 
     private fun notelessWaiting(env: Env): List<File> = env.files.filter { WaitingNote.read(it) == null }
 
-    /** What a document already in the folder under a candidate name is, to a waiting call about to be saved. */
-    enum class Existing {
-        /** Nothing there: save under this name. */
-        NONE,
-
-        /** Our own earlier save (killed before the private copy was removed): same name, same non-zero size. */
-        ALREADY_SAVED,
-
-        /** Something else, or something we cannot measure: never replaced, never trusted; try the next name. */
-        OTHER_NAME,
-    }
-
-    /**
-     * Second review 2026-11-20 (B1, B2): an existing document is ours only when its size is known, non-zero and equal to
-     * ours. A 0-byte or unmeasurable one (a failed earlier write that could not be removed, a provider that will not
-     * say) taken as "saved" would delete the only real audio; one of another size may be another call or the user's
-     * own file, and is never deleted.
-     */
-    fun existing(existingSize: Long?, ourSize: Long): Existing = when {
-        existingSize == null -> Existing.NONE
-        existingSize > 0L && existingSize == ourSize -> Existing.ALREADY_SAVED
-        else -> Existing.OTHER_NAME
-    }
-
     /** [name], then "name (1).ext", "name (2).ext", …, as a provider numbers a clash. */
     fun candidates(name: String): Sequence<String> {
         val dot = name.lastIndexOf('.').takeIf { it > 0 }
@@ -102,31 +78,6 @@ object WaitingPublisher {
 
     /** The first of [candidates] not [taken]. */
     fun freeName(name: String, taken: (String) -> Boolean): String = candidates(name).firstOrNull { !taken(it) } ?: name
-
-    /**
-     * The name to save under: the first candidate that is free, or the one that already holds our earlier save
-     * ([alreadySaved]). Null when every candidate is taken by something else.
-     */
-    fun choose(name: String, ourSize: Long, sizeOf: (String) -> Long?): Pair<String, Boolean>? {
-        candidates(name).forEach { candidate ->
-            when (existing(sizeOf(candidate), ourSize)) {
-                Existing.NONE -> return candidate to false
-                Existing.ALREADY_SAVED -> return candidate to true
-                Existing.OTHER_NAME -> Unit
-            }
-        }
-        return null
-    }
-
-    /**
-     * [choose], with a folder lookup that throws read as "unknown" (third review 2026-11-20, F1): logged, and null, so
-     * the call is kept privately and tried again later. Never read as a free name, which could rename the partial onto
-     * a file that exists.
-     */
-    fun chooseOrNull(name: String, ourSize: Long, sizeOf: (String) -> Long?, log: (String) -> Unit): Pair<String, Boolean>? =
-        runCatching { choose(name, ourSize, sizeOf) }
-            .onFailure { log("looking up '$name' in the folder failed (${CallEndLog.describe(it)}); keeping the call for later") }
-            .getOrNull()
 
     /** The name the provider reports for a saved document, or the one asked for when it reports none. */
     fun nameFromProvider(reported: String?, asked: String): String = reported?.takeIf { it.isNotBlank() } ?: asked

@@ -207,17 +207,8 @@ class WaitingPublisherTest {
     }
 
     // ---- second review 2026-11-20: never delete or trust an existing document -----------------------------------
-
-    @Test
-    fun `an existing file counts as our earlier save only when it has the same non-zero size`() {
-        assertEquals(WaitingPublisher.Existing.NONE, WaitingPublisher.existing(existingSize = null, ourSize = 500L))
-        assertEquals(WaitingPublisher.Existing.ALREADY_SAVED, WaitingPublisher.existing(existingSize = 500L, ourSize = 500L))
-        // A 0-byte or unmeasurable document (a failed earlier write, a provider that will not say) is not our audio.
-        assertEquals(WaitingPublisher.Existing.OTHER_NAME, WaitingPublisher.existing(existingSize = 0L, ourSize = 500L))
-        assertEquals(WaitingPublisher.Existing.OTHER_NAME, WaitingPublisher.existing(existingSize = -1L, ourSize = 500L))
-        // Someone else's file of that name is never replaced.
-        assertEquals(WaitingPublisher.Existing.OTHER_NAME, WaitingPublisher.existing(existingSize = 900L, ourSize = 500L))
-    }
+    // The size-only "already saved" adoption is gone (G16 r3 N2): PublishViaHiddenStagingTest proves a first attempt never adopts
+    // and a resume adopts only on its token, size and content key.
 
     @Test
     fun `a name already taken gets the next free numbered name, like the provider would`() {
@@ -233,14 +224,6 @@ class WaitingPublisherTest {
         val env = FakeEnv(listOf(f), now = now).apply { hold = true }
         WaitingPublisher.run(env)
         assertEquals(listOf(true), env.held)
-    }
-
-    @Test
-    fun `a retry finds its own earlier numbered save instead of making another copy`() {
-        // "a.ogg" is someone else's (900 bytes); our earlier save went to "a (1).ogg" and was killed before cleanup.
-        val sizes = mapOf("a.ogg" to 900L, "a (1).ogg" to 500L)
-        assertEquals("a (1).ogg" to true, WaitingPublisher.choose("a.ogg", 500L) { sizes[it] })
-        assertEquals("a (2).ogg" to false, WaitingPublisher.choose("a.ogg", 700L) { sizes[it] })
     }
 
     @Test
@@ -278,15 +261,6 @@ class WaitingPublisherTest {
         assertEquals(2, WaitingPublisher.run(env).saved)
 
         assertEquals(mapOf("full.ogg" to true, "part.ogg" to false), env.cutOffs.zip(env.savedInFullFlags).toMap())
-    }
-
-    @Test
-    fun `a folder lookup that throws is unknown, never a free name`() {
-        // Third review F1: a provider exception read as "name free" could rename the partial onto an existing file.
-        val logged = mutableListOf<String>()
-        val chosen = WaitingPublisher.chooseOrNull("a.ogg", 500L, sizeOf = { throw IllegalStateException("provider died") }) { logged += it }
-        assertNull(chosen)
-        assertTrue(logged.single().contains("provider died"))
     }
 
     @Test

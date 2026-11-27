@@ -196,7 +196,9 @@ object MergeService {
         //    are untouched, so a failed or short publish costs nothing but this merge (review C4).
         val mergedName = freeName(context, primaryName)
         val stagedSize = stagingFile.length()
-        val published = SafHelper.publishStagedRecording(context, folderUri, mergedName, mime, stagingFile)
+        val published = SafHelper.publishStagedRecording(
+            context, folderUri, mergedName, mime, stagingFile, com.baba.callvault.system.storage.StagingRegister.Caller.MERGE, durable = false, mergeInputs = names,
+        ) // G16 r4: in the staging register with its inputs; a merge never adopts and has no resume
         if (published == null) {
             AppLogger.e(TAG, "Publishing $mergedName failed; the originals are kept and the staged merge discarded")
             stagingFile.delete()
@@ -500,7 +502,7 @@ object MergeService {
      */
     private fun publishVerified(context: Context, folderUri: Uri, name: String, mime: String, staged: File): Uri? {
         val stagedSize = staged.length()
-        val uri = SafHelper.publishStagedRecording(context, folderUri, name, mime, staged) ?: run {
+        val uri = SafHelper.publishStagedRecording(context, folderUri, name, mime, staged, com.baba.callvault.system.storage.StagingRegister.Caller.MERGE, durable = false) ?: run {
             AppLogger.e(TAG, "Publishing $name failed")
             return null
         }

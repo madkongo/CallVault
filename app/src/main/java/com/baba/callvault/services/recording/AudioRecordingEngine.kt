@@ -1703,7 +1703,11 @@ class AudioRecordingEngine {
         }
 
         val bytes = temp.length()
-        val published = SafHelper.publishStagedRecording(ctx, folder, name, mime, temp)
+        // The stop path: the register and the resume token are written non-durably (G16 N8); the call end never adopts.
+        val tokenToNote = com.baba.callvault.system.storage.SafPublish.noteCallbacks(temp, durable = false)
+        val published = SafHelper.publishStagedRecording(
+            ctx, folder, name, mime, temp, com.baba.callvault.system.storage.StagingRegister.Caller.CALL, durable = false, onCreated = tokenToNote, onRenamed = tokenToNote,
+        )
         if (published != null) {
             currentRecordingUri = published
             // Trust this measured count downstream — the destination (e.g. Google Drive) may report

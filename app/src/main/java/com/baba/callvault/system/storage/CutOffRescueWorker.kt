@@ -466,7 +466,14 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         private val runLock = Mutex()
 
         /** Writes a staged file into its folder; a seam for tests. */
-        internal val defaultPublishStaged: (Context, Uri, String, String, File) -> Uri? = SafHelper::publishStagedRecording
+        internal val defaultPublishStaged: (Context, Uri, String, String, File) -> Uri? = { ctx, folder, name, mime, file ->
+            // A worker: durable. Resumes the call end's own publish when its note holds a token (a kill after the rename).
+            val tokenToNote = SafPublish.noteCallbacks(file, durable = true)
+            SafHelper.publishStagedRecording(
+                ctx, folder, name, mime, file, StagingRegister.Caller.RESCUE, durable = true,
+                resume = SafPublish.tokenOf(file), onCreated = tokenToNote, onRenamed = tokenToNote,
+            )
+        }
         internal var publishStaged: (Context, Uri, String, String, File) -> Uri? = defaultPublishStaged
 
         /** How far back the call log is read to find the cut-off call: longer than any plausible call. */

@@ -109,9 +109,9 @@ class MergeKeepsPartDataTest {
         every { SafHelper.deleteDocument(any(), any()) } returns true
         justRun { StorageRouter.route(any(), any(), any(), any()) }
         // The merged file is published from staging; the parts come back from the un-merge cuts.
-        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any()) } answers {
+        every { SafHelper.publishStagedRecording(any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any()) } answers {
             val published = File(context.filesDir, "pub-" + thirdArg<String>())
-            lastArg<File>().copyTo(published, overwrite = true)
+            arg<File>(4).copyTo(published, overwrite = true)
             Uri.fromFile(published)
         }
         every { SafHelper.fileSize(any(), any()) } answers { File(secondArg<Uri>().path!!).length() }

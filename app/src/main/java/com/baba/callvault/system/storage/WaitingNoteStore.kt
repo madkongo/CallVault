@@ -45,6 +45,8 @@ object WaitingNoteStore {
         val written = synchronized(lockFor(noteFile)) {
             val current = runCatching { noteFile.readText() }.getOrNull() // a missing note throws: none
             val next = change(current) ?: return false
+            // Debug hook: a kill inside the write window. The atomic write means the old note stays (device check of N2-046).
+            if (com.baba.callvault.server.DebugFaults.current().has(com.baba.callvault.server.DebugFaults.Fault.G16_NOTE_KILL_AFTER_TRUNCATE)) return false
             StagingNote.writeAtomically(noteFile, next, durable)
         }
         if (written && !durable) NoteSync.later(noteFile, syncDelayMs)

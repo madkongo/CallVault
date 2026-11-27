@@ -196,6 +196,11 @@ object SafHelper {
      * Deliberately the *last* step. Until this runs, the user's folder contains nothing at all for this
      * call — which is what makes a half-uploaded or empty recording impossible rather than unlikely.
      *
+     * Since G16 §2.4 (#346) the bytes go into a hidden `.<base>.cvpart.<ext>` with the real mime first and are renamed once
+     * complete ([SafPublish], [StagedPublish]); every caller says who it is ([caller], for the staging register) and whether its
+     * path may fsync inline ([durable]: workers only). A first attempt never adopts an existing document; only a [resume] token
+     * may, on size and content key.
+     *
      * @return the new document's URI, or null if the file could not be created or written. On failure
      *   the caller keeps the staged file rather than deleting it: an unpublished recording on internal
      *   storage is recoverable, and a deleted one is not.
@@ -206,23 +211,15 @@ object SafHelper {
         fileName: String,
         mimeType: String,
         srcFile: File,
-    ): Uri? {
-        val directory = DocumentFile.fromTreeUri(context, folderUri) ?: run {
-            AppLogger.e(TAG, "Cannot resolve $folderUri to publish '$fileName'")
-            return null
-        }
-        val newFile = directory.createFile(mimeType, fileName) ?: run {
-            AppLogger.e(TAG, "Could not create '$fileName' in $folderUri")
-            return null
-        }
-        if (!writeStagedFileToUri(context, srcFile, newFile.uri)) {
-            // Remove the empty document we just made, or the folder is left holding exactly the 0-byte
-            // file this change exists to prevent.
-            runCatching { newFile.delete() }
-            return null
-        }
-        return newFile.uri
-    }
+        caller: StagingRegister.Caller,
+        durable: Boolean,
+        resume: PublishToken? = null,
+        mergeInputs: List<String> = emptyList(),
+        onCreated: (PublishToken) -> Unit = {},
+        onRenamed: (PublishToken) -> Unit = {},
+    ): Uri? = SafPublish.publish(context, folderUri, fileName, mimeType, srcFile, caller, durable, resume, mergeInputs, onCreated, onRenamed)
+        ?.let { Uri.parse(it.uri) }
+        .also { if (it == null) AppLogger.e(TAG, "Could not publish a staged recording into the folder; the private copy is kept") }
 
     /**
      * Streams a finished staged recording ([srcFile]) into the already-created SAF file at [destUri]

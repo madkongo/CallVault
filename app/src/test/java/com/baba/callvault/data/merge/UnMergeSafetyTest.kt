@@ -95,8 +95,8 @@ class UnMergeSafetyTest {
 
     @Test
     fun `a part that cannot be published keeps the merged call and its manifest`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any()) } returns uriA
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any()) } returns null
+        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriA
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns null
 
         val outcome = MergeService.unMerge(context, merged)
 
@@ -111,8 +111,8 @@ class UnMergeSafetyTest {
 
     @Test
     fun `a part that reads back short keeps the merged call`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any()) } returns uriA
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any()) } returns uriB
+        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriA
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriB
         every { SafHelper.fileSize(any(), uriB) } returns 3L
 
         val outcome = MergeService.unMerge(context, merged)
@@ -126,8 +126,8 @@ class UnMergeSafetyTest {
     @Test
     fun `the merged call goes only after every part is published, staged outside the cache`() = runBlocking {
         val staged = mutableListOf<File>()
-        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), capture(staged)) } returns uriA
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), capture(staged)) } returns uriB
+        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), capture(staged), any(), any(), any(), any(), any(), any()) } returns uriA
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), capture(staged), any(), any(), any(), any(), any(), any()) } returns uriB
 
         val outcome = MergeService.unMerge(context, merged)
 
@@ -137,8 +137,8 @@ class UnMergeSafetyTest {
         assertEquals(uriB.toString(), dao.findByName(partB)?.localUri)
         assertTrue(parts.partsOf(merged).isEmpty())
         verifyOrder {
-            SafHelper.publishStagedRecording(any(), any(), partA, any(), any())
-            SafHelper.publishStagedRecording(any(), any(), partB, any(), any())
+            SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any())
+            SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any())
             SafHelper.deleteDocument(any(), merged)
         }
         // Android may clear cacheDir under storage pressure, which would take the only copy of a part with it.
@@ -150,8 +150,8 @@ class UnMergeSafetyTest {
         // partA is a hidden part: no row, its transcript kept for un-merge.
         TranscriptDatabase.get(context).transcriptDao()
             .upsertTranscript(TranscriptEntry(partA, TranscriptState.DONE, "model", "en", 1L, null))
-        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any()) } returns uriA
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any()) } returns uriB
+        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriA
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriB
         mockkObject(RecordingCatalog)
         coEvery { RecordingCatalog.recordLocalReporting(any(), partB, any(), any(), any()) } returns IllegalStateException("disk full")
 
@@ -170,8 +170,8 @@ class UnMergeSafetyTest {
 
     @Test
     fun `when undoing a failed un-merge also fails, the message does not claim nothing changed`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any()) } returns uriA
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any()) } returns null
+        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriA
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns null
         // The provider refuses to take back the part that did publish.
         every { SafHelper.deleteDocument(any(), partA) } returns false
 
@@ -185,8 +185,8 @@ class UnMergeSafetyTest {
 
     @Test
     fun `when the undo succeeds, the message still says nothing changed`() = runBlocking {
-        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any()) } returns uriA
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any()) } returns null
+        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriA
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns null
 
         val outcome = MergeService.unMerge(context, merged) as MergeService.Outcome.Failed
 
@@ -197,12 +197,12 @@ class UnMergeSafetyTest {
     fun `a part whose original is still there is kept, not published again`() = runBlocking {
         val original = File(context.filesDir, "original-a.m4a").apply { writeBytes(ByteArray(40)) }
         RecordingCatalog.recordLocal(context, partA, Uri.fromFile(original), 40L, 5L)
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any()) } returns uriB
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriB
 
         val outcome = MergeService.unMerge(context, merged)
 
         assertEquals(MergeService.Outcome.UnMerged(2), outcome)
-        verify(exactly = 0) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any()) }
+        verify(exactly = 0) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) }
         verify(exactly = 0) { SafHelper.deleteDocument(any(), partA) }
         assertEquals("the original keeps its row", Uri.fromFile(original).toString(), dao.findByName(partA)?.localUri)
         assertEquals(uriB.toString(), dao.findByName(partB)?.localUri)
@@ -216,13 +216,13 @@ class UnMergeSafetyTest {
         RecordingCatalog.recordLocal(context, partA, Uri.fromFile(original), 40L, 5L)
         // The first read is the check of the original: it holds 7 frames where the merge took 10.
         every { MergeFormat.frameCount(any()) } returnsMany listOf(7, 10, 10)
-        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any()) } returns uriA
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any()) } returns uriB
+        every { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriA
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns uriB
 
         val outcome = MergeService.unMerge(context, merged)
 
         assertEquals(MergeService.Outcome.UnMerged(2), outcome)
-        verify(exactly = 1) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any()) }
+        verify(exactly = 1) { SafHelper.publishStagedRecording(any(), any(), partA, any(), any(), any(), any(), any(), any(), any(), any()) }
         assertEquals(uriA.toString(), dao.findByName(partA)?.localUri)
         original.delete(); Unit
     }
@@ -231,7 +231,7 @@ class UnMergeSafetyTest {
     fun `a failed un-merge never removes an original that was kept`() = runBlocking {
         val original = File(context.filesDir, "original-a.m4a").apply { writeBytes(ByteArray(40)) }
         RecordingCatalog.recordLocal(context, partA, Uri.fromFile(original), 40L, 5L)
-        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any()) } returns null
+        every { SafHelper.publishStagedRecording(any(), any(), partB, any(), any(), any(), any(), any(), any(), any(), any()) } returns null
 
         val outcome = MergeService.unMerge(context, merged)
 

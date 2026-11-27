@@ -25,6 +25,7 @@ import com.baba.callvault.BuildConfig
  * - attr_a12_fallback: reserved for G02-D (§5).
  * - voip_mode_owner=<uid>, voip_capture_none, voip_capture_unread, voip_capture_extra=<uid>:<src> (G03-A §0): what the
  *   recorder's call-identity read reports for the mode owner and the live captures (VoipCallCandidates).
+ * - g16_crash_after_rename, g16_staging_age_ms=<ms>, g16_note_kill_after_truncate: G16-A's publish, leftover and note hooks.
  */
 object DebugFaults {
     /** [textValued]: the value is text (`key=<text>`), not a number of ms. */
@@ -39,6 +40,15 @@ object DebugFaults {
         VOIP_CAPTURE_NONE("voip_capture_none"),
         VOIP_CAPTURE_UNREAD("voip_capture_unread"),
         VOIP_CAPTURE_EXTRA("voip_capture_extra", textValued = true),
+
+        /** G16 §0: a crash right after the publish's rename, before the caller has the URI (device run 4). */
+        G16_CRASH_AFTER_RENAME("g16_crash_after_rename"),
+
+        /** G16 §0: the leftover sweep's 24 h, in ms, for device run 4. */
+        G16_STAGING_AGE_MS("g16_staging_age_ms"),
+
+        /** G16 §0: a note update is abandoned after its read, as a kill inside the write would (the old note must stay). */
+        G16_NOTE_KILL_AFTER_TRUNCATE("g16_note_kill_after_truncate"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {
