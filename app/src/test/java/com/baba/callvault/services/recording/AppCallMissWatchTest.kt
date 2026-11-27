@@ -241,4 +241,40 @@ class AppCallMissWatchTest {
         AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
         assertEquals("stopped at the call's end", 1, cancelled)
     }
+
+    // Review R2-L1: a marker is decided only by its own call's IDLE.
+
+    @Test
+    fun `R2-L1 - a marker made when no call was known is never decided by a later call's IDLE`() {
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)   // no phone state seen in this process
+        AppCallMissWatch.sample(token)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        AppCallMissWatch.onPhoneNonIdle(context)   // a different call rings ...
+        AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)   // ... and ends
+        assertEquals(0, told)
+        assertTrue(log().contains("#469 a hand-off marker of an earlier call was never decided by that call's end; dropped undecided (R2-L1)"))
+    }
+
+    @Test
+    fun `R2-L1 - a hand-off that began after its call's IDLE is decided at once, never by a later call`() {
+        AppCallMissWatch.onPhoneNonIdle(context)
+        AppCallMissWatch.onPhoneIdle(context, 5_000L, idleArm)   // the call ended before its START was handled
+        val token = AppCallMissWatch.onHandOffStarted(context, 6_000L)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        assertTrue(log().contains("#469 call end: the call had already ended when the hand-off began"))
+        AppCallMissWatch.onPhoneNonIdle(context)
+        AppCallMissWatch.onPhoneIdle(context, 90_000L, idleArm)
+        assertEquals(0, told)
+    }
+
+    @Test
+    fun `R2-L1 - the hand-off's own call's IDLE still decides it`() {
+        AppCallMissWatch.onPhoneNonIdle(context)
+        AppCallMissWatch.onPhoneNonIdle(context)   // a repeated OFFHOOK of the same call
+        val token = AppCallMissWatch.onHandOffStarted(context, 1_000L)
+        AppCallMissWatch.sample(token)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        AppCallMissWatch.onPhoneIdle(context, 60_000L, idleArm)
+        assertEquals(1, told)
+    }
 }

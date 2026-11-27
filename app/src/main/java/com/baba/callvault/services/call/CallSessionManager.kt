@@ -342,6 +342,9 @@ class CallSessionManager private constructor(context: Context) {
             return
         }
 
+        // #469 (R2-L1): a RINGING or OFFHOOK after an IDLE opens a new call; a hand-off marker is decided only by its own call's IDLE.
+        com.baba.callvault.services.recording.AppCallMissWatch.onPhoneNonIdle(appContext)
+
         // 2. A carrier call outranks the app-call path.
         // On a ROM where an IMS call reads as MODE_IN_COMMUNICATION, an app-call capture started just
         // before would otherwise keep running right through this phone call — the mode never changes,

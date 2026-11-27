@@ -46,6 +46,8 @@ object AppCallMissWatch {
         val reason: String?,
         val idleAtMs: Long?,
         val evidence: Samples = Samples(),
+        val callSeq: Long = 0L,
+        val callEndedBefore: Boolean = false,
     )
 
     /**
@@ -98,6 +100,9 @@ object AppCallMissWatch {
         /** No call-only capture was ever seen during the call: an unanswered ring-out, not a missed call (issue #29). No notice. */
         NO_CALL_EVIDENCE,
 
+        /** The call's IDLE came before the hand-off began (its START was handled after the call ended). No notice. */
+        ENDED_BEFORE_HAND_OFF,
+
         /** Nothing took the call and nobody told the user: the notice. */
         TELL,
     }
@@ -131,6 +136,13 @@ object AppCallMissWatch {
     private val lock = Any()
     private var pending: Pending? = null
     private var lastToken = 0L
+
+    /**
+     * Review R2-L1: the phone call the marker belongs to. [callSeq] counts calls as the phone state opens them (the first RINGING or
+     * OFFHOOK after an IDLE); a marker is decided only by its own call's IDLE, never by a later call's.
+     */
+    private var callSeq = 0L
+    private var callOpen = false
 
     private val postNotice: (Context) -> Unit = { context ->
         RecordingNotificationHelper(context).showErrorNotification(
@@ -186,7 +198,11 @@ object AppCallMissWatch {
             val old = pending
             stopSamplingLocked()
             token = ++lastToken
-            pending = Pending(token, context.applicationContext, atMs, reason = null, idleAtMs = null)
+            // No call seen yet (callSeq 0): this process never got the call's phone state, so its next IDLE is taken as this call's.
+            pending = Pending(
+                token, context.applicationContext, atMs, reason = null, idleAtMs = null,
+                callSeq = callSeq, callEndedBefore = callSeq != 0L && !callOpen,
+            )
             old
         }
         if (dropped != null) {
@@ -200,6 +216,7 @@ object AppCallMissWatch {
      * the call's end. A marker of another hand-off (or one already decided) is left alone.
      */
     fun onHandOffEnded(token: Long, outcome: AppCallHandOff.Outcome) {
+        var endedBefore: Pending? = null
         var noRepeat: Context? = null
         synchronized(lock) {
             val p = pending?.takeIf { it.token == token } ?: return
@@ -208,6 +225,12 @@ object AppCallMissWatch {
                 return
             }
             val now = if (outcome is AppCallHandOff.Outcome.NotProven) p.copy(reason = outcome.reason) else p
+            if (now.callEndedBefore) {
+                // R2-L1: its call ended before the hand-off began; no later call's IDLE may decide it.
+                pending = null
+                endedBefore = now
+                return@synchronized
+            }
             pending = now
             // R2-M1: keep reading the call evidence, once a second, until the call ends (IDLE stops it).
             stopSamplingLocked()
@@ -216,6 +239,27 @@ object AppCallMissWatch {
         }
         noRepeat?.let {
             CallEndLog.record(it, "#469 hand-off: no call-session owner to read the call evidence after the wait; only the wait's reads count")
+        }
+        endedBefore?.let { CallEndLog.record(it.context, line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason)) }
+    }
+
+    /**
+     * The phone state left IDLE (RINGING or OFFHOOK). The first such state after an IDLE opens a new call; a marker of an earlier
+     * call that its own IDLE never decided is dropped with a line (R2-L1). Main thread (the phone-state broadcast).
+     */
+    fun onPhoneNonIdle(context: Context) {
+        val dropped = synchronized(lock) {
+            if (callOpen) return
+            callOpen = true
+            callSeq++
+            // A marker of an earlier call, or one made when no call was known yet (callSeq 0), is never this new call's.
+            pending?.takeIf { it.idleAtMs == null && it.callSeq != callSeq }?.also {
+                pending = null
+                stopSamplingLocked()
+            }
+        }
+        if (dropped != null) {
+            CallEndLog.record(context, "#469 a hand-off marker of an earlier call was never decided by that call's end; dropped undecided (R2-L1)")
         }
     }
 
@@ -229,9 +273,18 @@ object AppCallMissWatch {
         arm: VoipArmState.Snapshot = VoipArmState.snapshot(),
     ) {
         var waits = false
+        var foreign = false
         val due = synchronized(lock) {
             stopSamplingLocked()   // the call is over: its evidence is what was seen during it
+            val endingCall = callSeq
+            callOpen = false
             val p = pending ?: return
+            if (p.idleAtMs == null && p.callSeq != 0L && p.callSeq != endingCall) {
+                // R2-L1: another call's IDLE never decides this marker.
+                pending = null
+                foreign = true
+                return@synchronized null
+            }
             if (arm.phase == VoipArmState.Phase.ARMED) {
                 pending = p.copy(idleAtMs = nowMs)
                 waits = true
@@ -240,6 +293,10 @@ object AppCallMissWatch {
                 pending = null
                 p
             }
+        }
+        if (foreign) {
+            CallEndLog.record(context, "#469 a hand-off marker of an earlier call was never decided by that call's end; dropped undecided (R2-L1)")
+            return
         }
         if (waits) {
             CallEndLog.record(context, "#469 call end: the app-call detector still holds the call; decided when it lets go")
@@ -284,6 +341,7 @@ object AppCallMissWatch {
         Verdict.SETTINGS_DO_NOT_RECORD -> "#469 call end: the user's settings do not record this app call; no notice"
         Verdict.RECEIVER_TOLD -> "#469 call end: the app-call path reported this call itself (after ${d.afterMs} ms); no second notice"
         Verdict.TOO_SHORT -> "#469 call end: the call ended ${d.afterMs} ms after the hand-off began, under ${TOO_SHORT_MS} ms; no notice"
+        Verdict.ENDED_BEFORE_HAND_OFF -> "#469 call end: the call had already ended when the hand-off began (${reason ?: "no reason yet"}); no notice"
         Verdict.NO_CALL_EVIDENCE -> "#469 no notice: unanswered (no call capture seen)"
         Verdict.TELL -> "#469 call end: no app-call recorder took this call (${reason ?: "the hand-off had not finished"}); the user is told (" +
             (if (d.evidence == Evidence.SEEN) "call capture seen" else "evidence unreadable") + ")"
@@ -294,6 +352,8 @@ object AppCallMissWatch {
         synchronized(lock) {
             pending = null
             stopSamplingLocked()
+            callSeq = 0L
+            callOpen = false
         }
         tell = postNotice
         readEvidence = CallEvidence::activeCaptureSources
