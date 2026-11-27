@@ -1645,7 +1645,12 @@ object VoipRecordingCoordinator {
                 return@let null
             }
             val bytes = staging.length()
-            val uri = SafHelper.publishStagedRecording(context, folder, outName, mime, staging)
+            // The stop path: the register and the resume token are written non-durably (G16 N8); the call end never adopts.
+            val tokenToNote = com.baba.callvault.system.storage.SafPublish.noteCallbacks(staging, durable = false)
+            val uri = SafHelper.publishStagedRecording(
+                context, folder, outName, mime, staging, com.baba.callvault.system.storage.StagingRegister.Caller.VOIP, durable = false,
+                onCreated = tokenToNote, onRenamed = tokenToNote,
+            )
             if (uri != null) {
                 // Its outcome line follows the minimum-duration check below: one final line per call (N8 rework).
                 AppLogger.i(TAG, "Published VoIP recording ($bytes bytes) -> $uri")
@@ -1655,7 +1660,7 @@ object VoipRecordingCoordinator {
                 // deleted one is not.
                 // The folder was lost during the call (review 2026-11-20): moved into waiting storage, to be saved into
                 // whichever folder is usable later. If the move fails it stays in staging for the rescue, as before.
-                val adopted = WaitingRecordings.adopt(context, staging, outName, mime, kind = "app call", finished = false)
+                val adopted = WaitingRecordings.adopt(context, staging, outName, mime, kind = "app call", finished = false, durable = false)
                 if (adopted != null) {
                     AppLogger.e(TAG, "Could not publish the VoIP recording; moved into waiting storage to save later")
                     keepWaiting(context, adopted, outName, mime, recordedMs, farHeard, callDirection, daemonDied, appEvidence)

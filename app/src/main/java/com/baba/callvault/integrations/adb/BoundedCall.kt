@@ -48,6 +48,12 @@ internal object BoundedCall {
 
     fun forgetForTest() { inFlight.clear(); busyLoggedAt.clear() }
 
+    /** Whether a call of [name] is still running (a timed-out one keeps its slot until it returns): G16 round 2, the write slot. */
+    fun isRunning(name: String): Boolean = inFlight.containsKey(name)
+
+    /** How many calls whose name starts with [prefix] are still running (round 3: G16's cap on abandoned provider calls). */
+    fun runningCount(prefix: String): Int = inFlight.keys.count { it.startsWith(prefix) }
+
     private fun takeSlot(name: String, queueMs: Long): Boolean {
         val deadline = System.nanoTime() + queueMs * 1_000_000L
         while (inFlight.putIfAbsent(name, true) != null) {
@@ -84,6 +90,7 @@ internal object BoundedCall {
                 runCatching { log("$name threw ${t.javaClass.name}: ${t.message}") }
             } finally {
                 inFlight.remove(name)
+                busyLoggedAt.remove(name) // round 3 (Kotlin L4): per-publish names would otherwise grow the map for ever
             }
         }.apply { isDaemon = true; this.name = name }
         try {

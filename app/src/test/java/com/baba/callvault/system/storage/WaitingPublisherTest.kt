@@ -101,11 +101,15 @@ class WaitingPublisherTest {
         override suspend fun catalog(name: String, uri: Uri, bytes: Long, startedAt: Long): Throwable? {
             catalogued += Triple(name, bytes, startedAt); return null
         }
-        override fun afterPublish(name: String, uri: Uri, mimeType: String, held: Boolean) { after += name; this.held += held }
         override fun record(line: String) { lines += line }
         val cutOffs = mutableListOf<String>()
         val savedInFullFlags = mutableListOf<Boolean>()
-        override fun cutOffSaved(name: String, startedAt: Long, cutAt: Long, savedInFull: Boolean, ranOnSeconds: Int, appCall: Boolean) { cutOffs += name; savedInFullFlags += savedInFull }
+        val savedCalls = mutableListOf<SavedCallSteps.Saved>()
+        override suspend fun afterSaved(saved: SavedCallSteps.Saved) {
+            savedCalls += saved
+            if (saved.kind == SavedCallSteps.Kind.FINISHED) { after += saved.name; held += saved.held }
+            else { cutOffs += saved.name; savedInFullFlags += saved.cut!!.savedInFull }
+        }
     }
 
     @Test
@@ -181,6 +185,17 @@ class WaitingPublisherTest {
     }
 
     @Test
+    fun `a recording with no note is recovered and then published, never left for ever (G16 T1 row 9)`() = runBlocking {
+        val f = waiting("n.ogg", 500, finished = false, ageMs = CutOffRescuePolicy.QUIET_MS, withNote = false)
+        f.writeBytes("OggS".toByteArray() + ByteArray(496)); f.setLastModified(now - CutOffRescuePolicy.QUIET_MS)
+        val env = FakeEnv(listOf(f), now = now)
+        WaitingPublisher.run(env)
+        WaitingPublisher.run(env)
+        assertEquals(1, env.published.size)
+        assertTrue(env.published.single().startsWith("CallVault_recovered_"))
+    }
+
+    @Test
     fun `nothing asks the folder's provider while a call is up`() = runBlocking {
         // Review 2026-11-20: no provider query at call time; a process started for a call must not run one.
         val f = waiting("a.ogg", 500, finished = true)
@@ -192,17 +207,8 @@ class WaitingPublisherTest {
     }
 
     // ---- second review 2026-11-20: never delete or trust an existing document -----------------------------------
-
-    @Test
-    fun `an existing file counts as our earlier save only when it has the same non-zero size`() {
-        assertEquals(WaitingPublisher.Existing.NONE, WaitingPublisher.existing(existingSize = null, ourSize = 500L))
-        assertEquals(WaitingPublisher.Existing.ALREADY_SAVED, WaitingPublisher.existing(existingSize = 500L, ourSize = 500L))
-        // A 0-byte or unmeasurable document (a failed earlier write, a provider that will not say) is not our audio.
-        assertEquals(WaitingPublisher.Existing.OTHER_NAME, WaitingPublisher.existing(existingSize = 0L, ourSize = 500L))
-        assertEquals(WaitingPublisher.Existing.OTHER_NAME, WaitingPublisher.existing(existingSize = -1L, ourSize = 500L))
-        // Someone else's file of that name is never replaced.
-        assertEquals(WaitingPublisher.Existing.OTHER_NAME, WaitingPublisher.existing(existingSize = 900L, ourSize = 500L))
-    }
+    // The size-only "already saved" adoption is gone (G16 r3 N2): PublishViaHiddenStagingTest proves a first attempt never adopts
+    // and a resume adopts only on its token, size and content key.
 
     @Test
     fun `a name already taken gets the next free numbered name, like the provider would`() {
@@ -221,14 +227,6 @@ class WaitingPublisherTest {
     }
 
     @Test
-    fun `a retry finds its own earlier numbered save instead of making another copy`() {
-        // "a.ogg" is someone else's (900 bytes); our earlier save went to "a (1).ogg" and was killed before cleanup.
-        val sizes = mapOf("a.ogg" to 900L, "a (1).ogg" to 500L)
-        assertEquals("a (1).ogg" to true, WaitingPublisher.choose("a.ogg", 500L) { sizes[it] })
-        assertEquals("a (2).ogg" to false, WaitingPublisher.choose("a.ogg", 700L) { sizes[it] })
-    }
-
-    @Test
     fun `after enough retries a call state that never ends no longer blocks a finished save`() = runBlocking {
         val f = waiting("a.ogg", 500, finished = true)
         val env = FakeEnv(listOf(f), call = true, now = now)
@@ -237,16 +235,19 @@ class WaitingPublisherTest {
 
     @Test
     fun `a cut-off with no call identity is saved exactly like the rescue saves one`() = runBlocking {
-        // Third review F3: library entry, the cut-off health record and notice; no details file, no question, and no
-        // automatic Drive copy or transcription (it never got the keep-or-delete question).
+        // Third review F3: library entry, the cut-off health record and notice; no details file written here and no question.
+        // G16 §2.1 (N2-028, #193) turned the rest round: it now gets the rescue's after-save step as a CUT_OFF, Drive copy and
+        // transcription included (WaitingCutOffReachesDriveTest runs those steps).
         val f = waiting("c.ogg", 500, finished = true)
         WaitingNote.write(f, WaitingNote(StagingNote("none", "c.ogg", "audio/ogg", now), now, extras = null), durable = false)
         val env = FakeEnv(listOf(f), now = now).apply { hold = true }
         assertEquals(1, WaitingPublisher.run(env).saved)
         assertEquals(0, env.beforeCatalogCalls)
         assertEquals(1, env.catalogued.size)
-        assertTrue("no transcription, Drive or waveform", env.after.isEmpty())
+        assertTrue("not handed on as a finished call", env.after.isEmpty())
         assertEquals(listOf("c.ogg"), env.cutOffs)
+        assertEquals(SavedCallSteps.Kind.CUT_OFF, env.savedCalls.single().kind)
+        assertFalse("never asked about", env.savedCalls.single().held)
     }
 
     @Test
@@ -260,15 +261,6 @@ class WaitingPublisherTest {
         assertEquals(2, WaitingPublisher.run(env).saved)
 
         assertEquals(mapOf("full.ogg" to true, "part.ogg" to false), env.cutOffs.zip(env.savedInFullFlags).toMap())
-    }
-
-    @Test
-    fun `a folder lookup that throws is unknown, never a free name`() {
-        // Third review F1: a provider exception read as "name free" could rename the partial onto an existing file.
-        val logged = mutableListOf<String>()
-        val chosen = WaitingPublisher.chooseOrNull("a.ogg", 500L, sizeOf = { throw IllegalStateException("provider died") }) { logged += it }
-        assertNull(chosen)
-        assertTrue(logged.single().contains("provider died"))
     }
 
     @Test

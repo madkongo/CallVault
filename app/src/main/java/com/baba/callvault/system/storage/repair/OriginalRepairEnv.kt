@@ -21,8 +21,6 @@ import com.baba.callvault.data.recordings.db.RepairPendingEntry
 import com.baba.callvault.data.recordings.db.RepairSupersededEntry
 import com.baba.callvault.data.transcripts.TranscriptRekey
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.system.storage.CutOffRescueWorker
-import com.baba.callvault.system.storage.RescuedDuration
 import com.baba.callvault.utils.runCatchingSuspend
 import java.io.File
 import java.util.UUID
@@ -87,7 +85,17 @@ internal open class OriginalRepairEnv(private val context: Context, private val 
     override suspend fun writeSupersededBy(original: String, repaired: String): Boolean = RepairOriginals.markSidecar(context, original, repaired)
 
     open override suspend fun handOffs(name: String, uri: String, mime: String) {
-        RescuedDuration.store(context, name, Uri.parse(uri))
-        CutOffRescueWorker.handOffs(context, name, Uri.parse(uri), mime)
+        // G16 §2.1: the one after-save step. A repaired copy of a 2.5.1 original is a whole call the user asked to repair, not a
+        // cut-off: FINISHED, not held, with no cut-off notice. Its length is stored by the step (the library shows its duration),
+        // and its details file is NOT routed again: copySidecars already put it into every folder (no "name (1).json" in Drive).
+        com.baba.callvault.system.storage.SavedCallSteps.afterSaved(context, repairedCopySaved(name, Uri.parse(uri), mime))
+    }
+
+    companion object {
+        /** What the after-save step gets for a repaired 2.5.1 copy (Notes A and B of the G02-E2 rebase review). */
+        internal fun repairedCopySaved(name: String, uri: Uri, mime: String) = com.baba.callvault.system.storage.SavedCallSteps.Saved(
+            name, uri, mime, 0L, null, com.baba.callvault.system.storage.SavedCallSteps.Kind.FINISHED, held = false, cut = null,
+            storeLength = true, sidecarAlreadyCopied = true,
+        )
     }
 }

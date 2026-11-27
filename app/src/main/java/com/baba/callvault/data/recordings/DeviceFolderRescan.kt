@@ -308,7 +308,7 @@ object DeviceFolderRescan {
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(folder, DocumentsContract.getTreeDocumentId(folder))
         context.contentResolver.query(
             children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null,
-        )?.use { c -> buildSet { while (c.moveToNext()) c.getString(0)?.let { add(it) } } }
+        )?.use { c -> buildSet { while (c.moveToNext()) c.getString(0)?.takeUnless { com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it) }?.let { add(it) } } }
     }.getOrNull()
 
     /** Only a "file not found" from the document itself counts; any other failure keeps the copy. */

@@ -42,10 +42,11 @@ object WaitingPublisher {
         /** The library entry; the failure, or null when it was written. */
         suspend fun catalog(name: String, uri: Uri, bytes: Long, startedAt: Long): Throwable?
         /**
-         * What every finished call gets after its library entry: transcription, waveform, the Drive copy; while [held],
-         * only the waveform and the question (Keep runs the rest, Delete removes it).
+         * The one after-save step (G16 §2.1, [SavedCallSteps]): a finished call gets transcription, waveform and the Drive copy
+         * (while held only the waveform and the question); a cut-off gets all of it plus its length and health record, never a
+         * question.
          */
-        fun afterPublish(name: String, uri: Uri, mimeType: String, held: Boolean)
+        suspend fun afterSaved(saved: SavedCallSteps.Saved)
         /**
          * G02-E §5b.2: an unfinished waiting file that does not play goes to the serial repair worker. This only writes the on-disk
          * pending state and kicks the worker (it never repairs, never in place); returns the raw's repair state after the call
@@ -53,37 +54,17 @@ object WaitingPublisher {
          */
         fun enqueueRepair(file: File): String? = null
 
-        /** A cut-off's own length, read off the saved file for the list (review N9). Default: nothing to store. */
-        suspend fun storeCutOffLength(name: String, uri: Uri) {}
         /** One always-on line. */
         fun record(line: String)
-        /** A cut-off was saved: what today's cut-off rescue does after its library entry (health record and notice). */
-        fun cutOffSaved(name: String, startedAt: Long, cutAt: Long, savedInFull: Boolean, ranOnSeconds: Int, appCall: Boolean)
+
+        /** The staging directory, for T1 row 8's orphaned staging note; null when there is none (tests). */
+        val stagingDir: File? get() = null
+
+        /** The phone's zone, for a recovered note's name. */
+        val zone: java.time.ZoneId get() = java.time.ZoneId.systemDefault()
     }
 
-    /** What a document already in the folder under a candidate name is, to a waiting call about to be saved. */
-    enum class Existing {
-        /** Nothing there: save under this name. */
-        NONE,
-
-        /** Our own earlier save (killed before the private copy was removed): same name, same non-zero size. */
-        ALREADY_SAVED,
-
-        /** Something else, or something we cannot measure: never replaced, never trusted; try the next name. */
-        OTHER_NAME,
-    }
-
-    /**
-     * Second review 2026-11-20 (B1, B2): an existing document is ours only when its size is known, non-zero and equal to
-     * ours. A 0-byte or unmeasurable one (a failed earlier write that could not be removed, a provider that will not
-     * say) taken as "saved" would delete the only real audio; one of another size may be another call or the user's
-     * own file, and is never deleted.
-     */
-    fun existing(existingSize: Long?, ourSize: Long): Existing = when {
-        existingSize == null -> Existing.NONE
-        existingSize > 0L && existingSize == ourSize -> Existing.ALREADY_SAVED
-        else -> Existing.OTHER_NAME
-    }
+    private fun notelessWaiting(env: Env): List<File> = env.files.filter { WaitingNote.read(it) == null }
 
     /** [name], then "name (1).ext", "name (2).ext", …, as a provider numbers a clash. */
     fun candidates(name: String): Sequence<String> {
@@ -97,31 +78,6 @@ object WaitingPublisher {
 
     /** The first of [candidates] not [taken]. */
     fun freeName(name: String, taken: (String) -> Boolean): String = candidates(name).firstOrNull { !taken(it) } ?: name
-
-    /**
-     * The name to save under: the first candidate that is free, or the one that already holds our earlier save
-     * ([alreadySaved]). Null when every candidate is taken by something else.
-     */
-    fun choose(name: String, ourSize: Long, sizeOf: (String) -> Long?): Pair<String, Boolean>? {
-        candidates(name).forEach { candidate ->
-            when (existing(sizeOf(candidate), ourSize)) {
-                Existing.NONE -> return candidate to false
-                Existing.ALREADY_SAVED -> return candidate to true
-                Existing.OTHER_NAME -> Unit
-            }
-        }
-        return null
-    }
-
-    /**
-     * [choose], with a folder lookup that throws read as "unknown" (third review 2026-11-20, F1): logged, and null, so
-     * the call is kept privately and tried again later. Never read as a free name, which could rename the partial onto
-     * a file that exists.
-     */
-    fun chooseOrNull(name: String, ourSize: Long, sizeOf: (String) -> Long?, log: (String) -> Unit): Pair<String, Boolean>? =
-        runCatching { choose(name, ourSize, sizeOf) }
-            .onFailure { log("looking up '$name' in the folder failed (${CallEndLog.describe(it)}); keeping the call for later") }
-            .getOrNull()
 
     /** The name the provider reports for a saved document, or the one asked for when it reports none. */
     fun nameFromProvider(reported: String?, asked: String): String = reported?.takeIf { it.isNotBlank() } ?: asked
@@ -178,27 +134,49 @@ object WaitingPublisher {
     /** Files already said to be unplayable in this process, so the line is written once per file, not every run. */
     private val unplayableLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
+    /** Files whose recovered note could not be written, so the line is written once per file per process (T1 row 10). */
+    private val recoverFailLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private suspend fun one(env: Env, file: File, callActive: Boolean): Outcome {
         val waitingNote = WaitingNote.read(file)
-        val bytes = file.length()
+        // A size that cannot be read is unknown (row 11): never "empty", never "audio"; look again later.
+        val bytes: Long? = runCatching { java.nio.file.Files.size(file.toPath()) }
+            .onFailure { env.record("waiting recording ${CallEndLog.safeName(file.name)}: its size could not be read (${it.javaClass.simpleName}); looked at again later") }
+            .getOrNull()
+        val noNote = waitingNote == null
         val decision = WaitingPolicy.publishDecision(
-            hasNote = waitingNote != null,
+            hasNote = !noNote,
             sizeBytes = bytes,
             finished = waitingNote?.finishedAt != null,
             ageMs = env.now - file.lastModified(),
             callActive = callActive,
             live = LiveStagingFiles.isLive(file),
+            tmpNote = noNote && WaitingRecovery.tmpNote(file) != null,
+            stagingNote = noNote && WaitingRecovery.orphanStagingNote(file, env.stagingDir, notelessWaiting(env)) != null,
         )
         return when (decision) {
             WaitingPolicy.Publish.WAIT -> Outcome.RETRY
-            WaitingPolicy.Publish.LEAVE -> {
-                env.record("waiting recording ${file.name} has no note, so no name or type; left in place, not deleted")
-                Outcome.DONE
-            }
+            WaitingPolicy.Publish.LEAVE -> Outcome.DONE
             WaitingPolicy.Publish.DISCARD_EMPTY -> {
                 StagingNote.deleteWithNote(file)
-                env.record("waiting recording ${file.name} holds no audio; removed")
+                env.record(
+                    "waiting recording ${CallEndLog.safeName(file.name)} holds no audio; removed" + if (noNote) " (it had no readable note)" else "",
+                )
                 Outcome.DONE
+            }
+            WaitingPolicy.Publish.RECOVER_FROM_TMP, WaitingPolicy.Publish.RECOVER_FROM_STAGING_NOTE, WaitingPolicy.Publish.RECOVER_FROM_FILE -> {
+                val others = env.files.filter { it.absolutePath != file.absolutePath }.mapNotNull { WaitingNote.read(it)?.note?.fileName }.toSet()
+                val recovered = WaitingRecovery.recover(file, decision, others, env.stagingDir, notelessWaiting(env), env.zone)
+                if (recovered == null) {
+                    if (recoverFailLogged.add(file.absolutePath)) {
+                        env.record("waiting recording ${CallEndLog.safeName(file.name)} has no note and could not write a recovered note; left in place, not deleted, tried again next run")
+                    }
+                    return Outcome.RETRY
+                }
+                env.record(
+                    "waiting: recovered a recording with no note: ${CallEndLog.safeName(recovered.name)} fmt=${recovered.format} from=${recovered.source.tag}",
+                )
+                Outcome.RETRY // the next pass decides it by rows 4-5, like any waiting call
             }
             WaitingPolicy.Publish.NOW -> {
                 // Round 4 (B3-1, M3): an unfinished file (a cut-off, a crash partial, an app call whose finish was never confirmed) is
@@ -215,10 +193,16 @@ object WaitingPublisher {
                     }
                     return Outcome.DONE
                 }
-                save(env, file, waitingNote!!, bytes)
+                save(env, file, waitingNote!!, bytes!!)
             }
         }
     }
+
+    /** The recording's start, or null when the only start known is the file's mtime (a recovered note: H-9). */
+    private fun recordingStart(note: StagingNote): Long? =
+        note.startedAtMillis.takeUnless { note.extra[WAITING_STARTED_FROM] == "mtime" }
+
+    private const val WAITING_STARTED_FROM = "started_from"
 
     private suspend fun save(env: Env, file: File, waiting: WaitingNote, bytes: Long): Outcome = withContext(NonCancellable) {
         val note = waiting.note
@@ -242,18 +226,23 @@ object WaitingPublisher {
                 (failure?.let { "; library entry FAILED: ${CallEndLog.describe(it)}" } ?: "") +
                 (if (removed) "" else "; its private copy could not be removed"),
         )
-        if (waiting.extras == null) {
-            // A cut-off is saved exactly as today's cut-off rescue saves one (third review 2026-11-20, F3): library entry,
-            // health record and notice; no automatic Drive copy or transcription, since it never got the keep-or-delete
-            // question.
-            runCatching { env.storeCutOffLength(name, uri) }
-                .onFailure { env.record("length of ${CallEndLog.safeName(name)} could not be stored: ${CallEndLog.describe(it)}") }
-            runCatching { env.cutOffSaved(name, note.startedAtMillis, cutAt, note.orphanStop == OrphanStop.CALL_ENDED, note.ranOnSeconds, note.appCall) }
-                .onFailure { env.record("cut-off steps for ${CallEndLog.safeName(name)} failed: ${CallEndLog.describe(it)}") }
-            return@withContext Outcome.SAVED
+        // N2-028 / #193 (G16 §2.1): a cut-off (no call identity) gets the same after-save step as the rescue gives one: details
+        // file, transcription, waveform, length, health record and notice, and the Drive copy last; never the question.
+        val saved = if (waiting.extras == null) {
+            SavedCallSteps.Saved(
+                name, uri, note.mimeType, bytes, startedAt = recordingStart(note), kind = SavedCallSteps.Kind.CUT_OFF, held = false,
+                cut = SavedCallSteps.CutFacts(cutAt, note.orphanStop == OrphanStop.CALL_ENDED, note.ranOnSeconds, note.appCall),
+            )
+        } else {
+            SavedCallSteps.Saved(name, uri, note.mimeType, bytes, recordingStart(note), SavedCallSteps.Kind.FINISHED, held, cut = null)
         }
-        runCatching { env.afterPublish(name, uri, note.mimeType, held) }
-            .onFailure { env.record("after-save steps for ${CallEndLog.safeName(name)} failed: ${CallEndLog.describe(it)}") }
+        try {
+            env.afterSaved(saved)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            env.record("after-save steps for ${CallEndLog.safeName(name)} failed: ${e.javaClass.simpleName}")
+        }
         Outcome.SAVED
     }
 }

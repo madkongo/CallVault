@@ -24,7 +24,6 @@ import androidx.work.WorkerParameters
 import com.baba.callvault.data.health.CallLogReader
 import com.baba.callvault.data.health.SetupHealthStore
 import com.baba.callvault.data.recordings.RecordingCatalog
-import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.health.AppStopHistory
 import com.baba.callvault.system.health.SilentFailureNotifier
@@ -51,6 +50,13 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
 
     override suspend fun doWork(): Result {
         inputData.getString(KEY_OBSERVE_NAME)?.let { return retryObserve(it) }
+        val result = rescueRun()
+        // Round 2 (M1): the staging leftovers AFTER the rescue loop, with their own budget: a hung provider never delays a cut-off.
+        sweepStagingLeftovers(applicationContext)
+        return result
+    }
+
+    private suspend fun rescueRun(): Result {
         val requestedPath = inputData.getString(KEY_CONFIRMED_FILE)
         // Only a request made by scheduleConfirmed carries KEY_ATTEMPT. The ordinary quiet-wait request does not, and must
         // never restart the 15 s chain (that made an endless cycle through a long next call).
@@ -67,7 +73,9 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         val dir = SafHelper.stagingDirOrNull(applicationContext) ?: return Result.success()
         val files = dir.listFiles().orEmpty()
         // A note whose recording is gone was left by a normal finish (callers delete only the staged file).
+        // Except one that names a waiting file with no readable note (G16 T1 row 8): the waiting publisher recovers its name from it.
         files.filter { it.name.endsWith(StagingNote.SUFFIX) && !File(dir, it.name.removeSuffix(StagingNote.SUFFIX)).exists() }
+            .filterNot { namesNotelessWaiting(applicationContext, it) }
             .forEach { runCatching { it.delete() } }
         // A note write cut short by a kill leaves its temp; a live write lasts milliseconds, so a minute-old one is stray.
         files.filter { StagingNote.isStrayNoteTemp(it) && System.currentTimeMillis() - it.lastModified() > STRAY_NOTE_TEMP_MS }
@@ -141,6 +149,12 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         }
         return Result.success()
     }
+
+    private fun namesNotelessWaiting(context: Context, note: File): Boolean = runCatching {
+        val target = StagingNote.fields(note.readText())[WaitingRecovery.KEY_MOVED_TO] ?: return@runCatching false
+        val waiting = WaitingRecordings.dirOrNull(context)?.let { File(it, target) } ?: return@runCatching false
+        waiting.isFile && WaitingNote.read(waiting) == null
+    }.getOrDefault(true) // unreadable: keep it, a note costs nothing
 
     private fun sameFile(file: File, path: String): Boolean =
         runCatching { file.canonicalPath == File(path).canonicalPath }.getOrDefault(file.absolutePath == path)
@@ -237,7 +251,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         if (!com.baba.callvault.services.recording.PlayableFile.check(file)) {
             val kept = WaitingRecordings.adopt(
                 applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = false, live = false,
-                why = "it does not play (not finished)",
+                why = "it does not play (not finished)", durable = true,
             )
             CallEndLog.record(applicationContext, "cut-off rescue: ${CallEndLog.safeName(file.name)} does not play (not finished); ${if (kept != null) "moved into waiting storage for repair" else "kept in staging"}, not published")
             if (kept != null) com.baba.callvault.system.storage.repair.CutOffRepairWorker.enqueue(applicationContext, kept)
@@ -249,7 +263,7 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             // of reach. Moved into waiting storage instead, it is saved into whichever folder is usable later, counted on
             // Home and in the alert. If the move fails it stays here for the next try, as before. The note, with its
             // saved-in-full mark, moves along (WaitingRecordings.adopt copies it).
-            if (WaitingRecordings.adopt(applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = true) != null) {
+            if (WaitingRecordings.adopt(applicationContext, file, fileName, note.mimeType, "cut-off recording", finished = true, durable = true) != null) {
                 AppLogger.w(TAG, "Could not save the cut-off recording ${file.name} as '$fileName'; moved into waiting storage")
                 return null
             }
@@ -288,31 +302,35 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         /** Which staged files this process has already described in the always-on log. */
         private val stagedLines = CutOffRescuePolicy.StagedLineGate()
 
-        /** The Drive copy, details-file copy and transcription a normal call gets after it is saved. A seam for tests. */
-        internal val defaultHandOffs: (Context, String, Uri, String) -> Unit = AfterCallDecision::runHeldHandOffs
-        internal var handOffs: (Context, String, Uri, String) -> Unit = defaultHandOffs
+        /** The phone steps of the one after-save step (G16 §2.1). A seam for tests. */
+        internal val defaultStepsFor: (Context) -> SavedCallSteps.Steps = { SavedCallSteps.PhoneSteps(it) }
+        internal var stepsFor: (Context) -> SavedCallSteps.Steps = defaultStepsFor
 
         /**
          * Everything that follows a successful publish. Into the library (Home's list follows the catalog live), into
          * the health card (the call this belongs to is no longer "not recorded", it was cut off), and then the hand-offs
          * every other saved call gets: without them a rescued recording in Drive mode was never copied and was later
-         * aged out as the only copy, and never transcribed (review C46). Each hand-off is on its own inside
-         * [AfterCallDecision.runHeldHandOffs]; a failure here is logged and never undoes the save.
+         * aged out as the only copy, and never transcribed (review C46). All of it is [SavedCallSteps.afterSaved] (G16 §2.1, N2-028),
+         * each step on its own, the Drive route last, one always-on line with the safe name; a failure never undoes the save.
+         *
+         * [catalogued]: the caller wrote the library entry itself (G02-E's repair publish, with its own origin), so there is no
+         * second upsert here (L1).
          */
         internal suspend fun afterPublished(
             context: Context, fileName: String, uri: Uri, mimeType: String, bytes: Long, startedAt: Long?, cutAt: Long,
             completeCall: Boolean = false, ranOnSeconds: Int = 0, appCall: Boolean = false,
             crashed: Boolean = false, savedMillis: Long = 0L,
+            catalogued: Boolean = false,
+            kind: SavedCallSteps.Kind = SavedCallSteps.Kind.CUT_OFF,
         ) {
-            RecordingCatalog.recordLocal(context, fileName, uri, bytes, startedAt ?: cutAt)
-            RescuedDuration.store(context, fileName, uri)
-            recordSaved(context, fileName, startedAt, cutAt, completeCall, ranOnSeconds, appCall, crashed, savedMillis)
-            runCatching { handOffs(context, fileName, uri, mimeType) }
-                .onSuccess { CallEndLog.record(context, "cut-off rescue: '$fileName' handed to Drive copy and transcription") }
-                .onFailure {
-                    CallEndLog.record(context, "cut-off rescue: hand-off of '$fileName' FAILED ${CallEndLog.describe(it)}; it stays in the library")
-                    AppLogger.w(TAG, "Hand-off of the rescued recording failed: ${it.message}")
-                }
+            // G16-C: origin from register.caller, provenUri = register.uri (the RESCUED / REPAIRED origin lands with G16-C).
+            if (!catalogued) RecordingCatalog.recordLocal(context, fileName, uri, bytes, startedAt ?: cutAt)
+            val saved = SavedCallSteps.Saved(
+                fileName, uri, mimeType, bytes, startedAt, kind, held = false,
+                cut = SavedCallSteps.CutFacts(cutAt, completeCall, ranOnSeconds, appCall, crashed, savedMillis),
+            )
+            com.baba.callvault.utils.runCatchingSuspend { SavedCallSteps.afterSaved(saved, stepsFor(context)) }
+                .onFailure { AppLogger.w(TAG, "After-save steps of the rescued recording failed: ${it.javaClass.simpleName}") }
         }
 
         /**
@@ -341,6 +359,84 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
             }
         }
 
+        /**
+         * G16 §2.4 T13: the staging documents a killed publish left in the user's folder, from the staging register (never a
+         * listing), within [StagingLeftoverSweep.BUDGET_MS] and [StagingLeftoverSweep.MAX_ROWS]. Not while a call is up, and it
+         * stops before a delete or rename once one starts. Never throws; one line when it judged rows.
+         */
+        internal suspend fun sweepStagingLeftovers(context: Context) {
+            com.baba.callvault.utils.runCatchingSuspend {
+                val register = StagingRegister.of(context)
+                val rows = register.rowsOrNull() ?: run {
+                    CallEndLog.record(context, "temp sweep: the staging register cannot be read; kept for the next run")
+                    return@runCatchingSuspend
+                }
+                if (rows.isEmpty()) return@runCatchingSuspend
+                if (com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(context)) return@runCatchingSuspend
+                val report = StagingLeftoverSweep(LeftoverEnv(context, register))
+                    .run(rows, System.currentTimeMillis(), stagingMinAgeMs(), StagedPublish.LIVE.toSet())
+                if (report.deleted + report.finished + report.kept + report.dropped > 0) CallEndLog.record(context, report.line)
+            }.onFailure {
+                CallEndLog.record(context, "temp sweep: staging register pass FAILED (${it.javaClass.simpleName})")
+            }
+        }
+
+        /** 24 h, or the debug hook `g16_staging_age_ms` (device run 4). */
+        private fun stagingMinAgeMs(): Long {
+            val faults = com.baba.callvault.server.DebugFaults.current()
+            return if (faults.has(com.baba.callvault.server.DebugFaults.Fault.G16_STAGING_AGE_MS)) {
+                faults.ms(com.baba.callvault.server.DebugFaults.Fault.G16_STAGING_AGE_MS)
+            } else {
+                StagingLeftoverSweep.MIN_AGE_MS
+            }
+        }
+
+        /** The phone side of [StagingLeftoverSweep]: a bounded tree adapter per row (its own slots), the catalog, the after-save step. */
+        private class LeftoverEnv(private val context: Context, private val register: StagingRegister) : StagingLeftoverSweep.Env {
+            private val start = android.os.SystemClock.elapsedRealtime()
+            private val trees = HashMap<String, SafPublish.TreeSaf>()
+            private fun tree(row: StagingRegister.Row) = trees.getOrPut(row.publishId) {
+                SafPublish.sweepSaf(context, row.folder, "sweep-" + row.publishId, row.caller, start + StagingLeftoverSweep.BUDGET_MS)
+            }
+            override fun query(row: StagingRegister.Row, uri: String) = tree(row).query(uri)
+            override fun contentKey(row: StagingRegister.Row, uri: String, size: Long) = tree(row).contentKey(uri, size)
+            override fun findByName(row: StagingRegister.Row, name: String) = tree(row).findByName(name)
+            override fun delete(row: StagingRegister.Row, uri: String) = tree(row).delete(uri)
+            override fun rename(row: StagingRegister.Row, uri: String, name: String) = tree(row).rename(uri, name)
+            override fun writeRunning(row: StagingRegister.Row) = tree(row).writeRunning(row.publishId)
+            override fun createRunning(row: StagingRegister.Row) = tree(row).createRunning(row.publishId)
+            override fun handBackRepair(row: StagingRegister.Row) {
+                record("temp sweep: a repaired copy left by a killed publish is handed back to the repair worker")
+                com.baba.callvault.system.storage.repair.CutOffRepairWorker.kick(context)
+            }
+            override fun privateSize(path: String): Long? = try {
+                java.nio.file.Files.size(File(path).toPath())
+            } catch (e: java.nio.file.NoSuchFileException) {
+                null // gone: no other copy; any other error throws, and the row is kept
+            }
+            override suspend fun catalogued(name: String): Boolean? = RecordingCatalog.contains(context, name)
+            override suspend fun finish(row: StagingRegister.Row, uri: String, name: String, size: Long) {
+                // G16-C: origin from register.caller, provenUri = register.uri (a URI in our own register proves we wrote it).
+                RecordingCatalog.recordLocal(context, name, Uri.parse(uri), size, row.createdAt)
+                if (row.caller == StagingRegister.Caller.MERGE) return // catalogued as merged, without its merge manifest
+                val mime = runCatching { tree(row).query(uri)?.mime }.getOrNull()?.takeIf { it.startsWith("audio/") }
+                    ?: if (name.endsWith(".m4a", ignoreCase = true)) "audio/mp4" else "audio/ogg"
+                SavedCallSteps.afterSaved(
+                    context, SavedCallSteps.Saved(name, Uri.parse(uri), mime, size, null, SavedCallSteps.Kind.FINISHED, held = false, cut = null),
+                )
+            }
+            override fun removeRow(row: StagingRegister.Row) { register.remove(row.publishId, durable = true) }
+            override fun stageRow(row: StagingRegister.Row, uri: String) {
+                register.update(row.publishId, durable = true) { it.copy(state = StagingRegister.State.STAGED, uri = uri) }
+            }
+            override fun keepRow(row: StagingRegister.Row, nextJudgeAt: Long) {
+                register.update(row.publishId, durable = true) { it.copy(nextJudgeAt = nextJudgeAt, kept = it.kept + 1) }
+            }
+            override fun callUp(): Boolean = com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(context)
+            override fun elapsedMs(): Long = android.os.SystemClock.elapsedRealtime()
+            override fun record(line: String) = CallEndLog.record(context, line)
+        }
+
         private fun mergeTempDir(context: Context): File? = File(context.cacheDir, "merge-temp").takeIf { it.isDirectory }
 
         /**
@@ -350,9 +446,33 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
          * as before.
          */
         fun scheduleAtStartIfNeeded(context: Context) {
-            val needed = runCatching { hasStagedWork(SafHelper.stagingDirOrNull(context), mergeTempDir(context)) }.getOrDefault(true)
+            val needed = runCatching {
+                hasStagedWork(SafHelper.stagingDirOrNull(context), mergeTempDir(context)) || registerNeedsWorkAtStart(context)
+            }.getOrDefault(true)
             if (needed) schedule(context) else AppLogger.d(TAG, "Nothing staged at start; rescue check not queued")
         }
+
+        /** The register's part of the start check (round 2, M3): asked at most once per process. */
+        private val registerAsked = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        /**
+         * Whether a staging-register row needs the rescue (round 2, M3): CREATING or STAGED, old enough, past its backoff, and not a
+         * publish live in this process. At most once per process start, so a phone that restarts CallVault every few minutes
+         * never re-queues for the same rows (R17). An unreadable register is not a reason to queue (the next call end runs it).
+         */
+        internal fun registerNeedsWorkAtStart(context: Context, nowMs: Long = System.currentTimeMillis()): Boolean {
+            // Round 3 (Kotlin L3): the register is main-process-only; `:drive` runs the same Application.onCreate and never opens it.
+            if (!isMainProcess(context)) return false
+            if (!registerAsked.compareAndSet(false, true)) return false
+            val rows = StagingRegister.of(context).rowsOrNull() ?: return false
+            val minAge = stagingMinAgeMs()
+            return rows.any { StagingRegister.needsWork(it, nowMs, minAge, StagedPublish.LIVE) }
+        }
+
+        internal fun resetStartCheckForTest() = registerAsked.set(false)
+
+        private fun isMainProcess(context: Context): Boolean =
+            runCatching { android.app.Application.getProcessName() == context.packageName }.getOrDefault(false)
 
         internal fun standbyBucketName(bucket: Int): String = when (bucket) {
             5 -> "EXEMPTED"
@@ -455,7 +575,16 @@ class CutOffRescueWorker(ctx: Context, params: WorkerParameters) : CoroutineWork
         private val runLock = Mutex()
 
         /** Writes a staged file into its folder; a seam for tests. */
-        internal val defaultPublishStaged: (Context, Uri, String, String, File) -> Uri? = SafHelper::publishStagedRecording
+        internal val defaultPublishStaged: (Context, Uri, String, String, File) -> Uri? = { ctx, folder, name, mime, file ->
+            // A worker: durable. Resumes the call end's own publish when its note holds a token (a kill after the rename).
+            val tokenToNote = SafPublish.noteCallbacks(file, durable = true)
+            SafHelper.publishStagedRecording(
+                ctx, folder, name, mime, file, StagingRegister.Caller.RESCUE, durable = true,
+                resume = SafPublish.tokenOf(file), onCreated = tokenToNote, onRenamed = tokenToNote,
+                shouldStop = { com.baba.callvault.system.storage.repair.CutOffRepairWorker.callUp(ctx) },
+                keyFailures = SafPublish.keyFailuresOf(file), onKeyUnknown = SafPublish.countKeyFailure(file, durable = true),
+            )
+        }
         internal var publishStaged: (Context, Uri, String, String, File) -> Uri? = defaultPublishStaged
 
         /** How far back the call log is read to find the cut-off call: longer than any plausible call. */

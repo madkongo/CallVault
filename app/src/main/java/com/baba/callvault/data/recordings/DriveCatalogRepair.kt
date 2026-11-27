@@ -295,7 +295,7 @@ object DriveCatalogRepair {
             children, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null,
         )?.use { c ->
             if (SafHelper.isLoading(c)) Listed.Loading
-            else Listed.Names(buildSet { while (c.moveToNext()) c.getString(0)?.let { add(it) } })
+            else Listed.Names(buildSet { while (c.moveToNext()) c.getString(0)?.takeUnless { com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it) }?.let { add(it) } })
         } ?: Listed.Unavailable
     }.getOrDefault(Listed.Unavailable)
 

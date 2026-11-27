@@ -44,7 +44,9 @@ must outlive the process:
 2. Blocking-process and shell readers (`AdbShell`, `BoundedProcess`, `BoundedCall`, `ScrcpyLauncher`): a blocking read cannot be
    cancelled by a coroutine, so a thread with a timeout and a join owns it.
 3. Single-purpose serial workers and watchdogs with a name (`cv-transcribe`, `cv-binder-sender`,
-   `cv-adb-open-watchdog`, `recorder-worker`, `cv-callapp-live`): one executor, one job kind.
+   `cv-adb-open-watchdog`, `recorder-worker`, `cv-callapp-live`, `cv-note-sync`): one executor, one job kind. `cv-note-sync`
+   (G16 §2.2, `NoteSync`) is the deferred fsync of notes written non-durably on a call path: one daemon thread, at most 64 waiting,
+   never waited on by a call path.
 
 Everything else that is currently `Thread { ... }.start()` is a short fire-and-forget job that should move to the
 process or service scope (see the burn-down list).

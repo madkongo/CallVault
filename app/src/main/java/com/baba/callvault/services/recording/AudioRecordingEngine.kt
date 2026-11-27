@@ -1703,7 +1703,11 @@ class AudioRecordingEngine {
         }
 
         val bytes = temp.length()
-        val published = SafHelper.publishStagedRecording(ctx, folder, name, mime, temp)
+        // The stop path: the register and the resume token are written non-durably (G16 N8); the call end never adopts.
+        val tokenToNote = com.baba.callvault.system.storage.SafPublish.noteCallbacks(temp, durable = false)
+        val published = SafHelper.publishStagedRecording(
+            ctx, folder, name, mime, temp, com.baba.callvault.system.storage.StagingRegister.Caller.CALL, durable = false, onCreated = tokenToNote, onRenamed = tokenToNote,
+        )
         if (published != null) {
             currentRecordingUri = published
             // Trust this measured count downstream — the destination (e.g. Google Drive) may report
@@ -1718,7 +1722,7 @@ class AudioRecordingEngine {
             // The folder was lost during the call (review 2026-11-20): move it into waiting storage, to be saved into
             // whichever folder is usable later, instead of the rescue retrying the lost folder for ever. If the move
             // fails it stays in staging, as before.
-            WaitingRecordings.adopt(ctx, temp, name, mime, kind = "phone call", finished = false)?.let { adopted ->
+            WaitingRecordings.adopt(ctx, temp, name, mime, kind = "phone call", finished = false, durable = false)?.let { adopted ->
                 waitingRecording = adopted
                 lastCapturedByteCount = bytes
             }

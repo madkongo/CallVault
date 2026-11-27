@@ -31,9 +31,6 @@ import java.io.File
 object RepairFolder {
     /** One folder metadata call (check, create, size, find, delete). */
     const val META_CAP_MS = 20_000L
-    /** The copy of the file into the folder. */
-    const val WRITE_CAP_MS = 4 * 60_000L
-    private const val CHUNK = 64 * 1024
 
     /**
      * The document's size, null only when the provider says it is gone, and a throw when it cannot say ([RepairPublish.Saf.size]'s
@@ -83,6 +80,13 @@ object RepairFolder {
             findDocument(context, folder, name) { cached.get() ?: listFolder(context, folder).also { cached.set(it) } }
     }
 
+    /** G02-E's debug fault, armed by a file (device runs); release builds fold this to false. */
+    private fun midCopyCrash(context: Context): Boolean =
+        com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(File(context.filesDir, ClockChangeLog.DIR), RepairDebugFaults.Fault.REPAIR_CRASH_MID_COPY)
+
+    /** Test seam (round 3, M2): the REAL RepairFolder, RepairPublish and StagedPublish over a fake provider. */
+    @Volatile internal var providerForTest: com.baba.callvault.system.storage.StagedPublish.Saf? = null
+
     fun publish(
         context: Context, folder: Uri?, raw: File, src: File, name: String, mime: String, publishId: String, budgetMs: Long,
         shouldStop: () -> Boolean, keyPrefix: String = "",
@@ -99,45 +103,54 @@ object RepairFolder {
                 else -> throw RepairPublish.Unknown("$what: ${r.javaClass.simpleName}")
             }
         }
-        val problem = runCatching { bounded("folder-check", META_CAP_MS) { SafHelper.folderProblem(context, target) ?: "" } }.getOrNull()
-        if (problem == null || problem.isNotEmpty()) return RepairPublish.Result.Retry("folder_not_usable_or_unknown")
-        val dir = DocumentFile.fromTreeUri(context, target) ?: return RepairPublish.Result.Retry("folder_not_usable")
+        val fake = providerForTest
+        if (fake == null) {
+            val problem = runCatching { bounded("folder-check", META_CAP_MS) { SafHelper.folderProblem(context, target) ?: "" } }.getOrNull()
+            if (problem == null || problem.isNotEmpty()) return RepairPublish.Result.Retry("folder_not_usable_or_unknown")
+        }
+        val dir = if (fake != null) null else DocumentFile.fromTreeUri(context, target) ?: return RepairPublish.Result.Retry("folder_not_usable")
         val saf = object : RepairPublish.Saf {
-            override fun create(name: String, mime: String): Pair<String, String>? = bounded("create", META_CAP_MS) {
-                dir.createFile(mime, name)?.let { doc -> doc.uri.toString() to (runCatching { doc.name }.getOrNull()?.takeIf { it.isNotBlank() } ?: name) }
-            }
-            override fun write(uri: String): Boolean = bounded("write", WRITE_CAP_MS) { copy(context, src, uri.toUri(), shouldStop) } == true
-            override fun size(uri: String): Long? = bounded("size", META_CAP_MS) { documentSize(context, uri.toUri()) }
+            // G16 round 2: ONE publish path. The create IS the shared hidden-staging publish (publish id = the repair id, the private
+            // copy's content key), each provider call its own bound, the copy stopping for a call, inside this attempt's deadline.
+            // It returns the complete, renamed document, so write() only confirms its size.
+            override fun create(name: String, mime: String): Pair<String, String>? =
+                com.baba.callvault.system.storage.SafPublish.publish(
+                    context, target, name, mime, src, com.baba.callvault.system.storage.StagingRegister.Caller.REPAIR, durable = true,
+                    publishId = publishId, shouldStop = shouldStop, deadlineElapsedMs = deadline,
+                    crashMidCopy = midCopyCrash(context),
+                    // Round 3 (M2): the renamed final URI is committed into the raw's note at once, so a kill between the rename and
+                    // RepairPublish's own commit leaves `publishingUri`, which its resume adopts or deletes by size + content key.
+                    onRenamed = { t -> t.finalUri?.let { RepairState.update(raw, mapOf(keyPrefix + RepairPublish.KEY_PUBLISHING_URI to it)) } },
+                )?.let { it.uri to it.name }
+            override fun write(uri: String): Boolean = runCatching { size(uri) }.getOrNull() == src.length()
+            override fun size(uri: String): Long? =
+                if (fake != null) fake.query(uri)?.size else bounded("size", META_CAP_MS) { documentSize(context, uri.toUri()) }
             private val lookup = FolderLookup(context, target)
-            override fun find(name: String): RepairPublish.Found? = bounded("find", META_CAP_MS) { lookup.find(name) }
+            override fun find(name: String): RepairPublish.Found? =
+                if (fake != null) fake.findByName(name)?.let { u -> fake.query(u)?.let { RepairPublish.Found(u, it.size, Long.MAX_VALUE) } }
+                else bounded("find", META_CAP_MS) { lookup.find(name) }
             override fun delete(uri: String): Boolean =
-                bounded("delete", META_CAP_MS) { DocumentsContract.deleteDocument(context.contentResolver, uri.toUri()) } == true
+                if (fake != null) fake.delete(uri)
+                else bounded("delete", META_CAP_MS) { DocumentsContract.deleteDocument(context.contentResolver, uri.toUri()) } == true
+            // G16 §2.4 (reconciled): a resume candidate is ours only with the content key of the bytes still kept privately; once
+            // that file is gone, the stored URI + size. Bounded like every other folder call; a timeout is UNKNOWN (Retry).
+            override fun contentMatches(uri: String): RepairPublish.Match {
+                if (!src.isFile) return RepairPublish.Match.NO_PRIVATE_COPY
+                val ours = com.baba.callvault.system.storage.SafPublish.privateKey(src) ?: return RepairPublish.Match.UNKNOWN
+                val theirs = if (fake != null) fake.query(uri)?.let { fake.contentKey(uri, it.size) } ?: return RepairPublish.Match.UNKNOWN
+                else runCatching {
+                    bounded("key", META_CAP_MS) {
+                        val size = documentSize(context, uri.toUri()) ?: return@bounded null
+                        com.baba.callvault.data.recordings.FileFingerprint.of(context, uri.toUri(), size, 0L)?.contentKey()
+                    }
+                }.getOrNull() ?: return RepairPublish.Match.UNKNOWN
+                return if (theirs == ours) RepairPublish.Match.SAME else RepairPublish.Match.DIFFERENT
+            }
         }
         val notes = object : RepairPublish.Notes {
             override fun get(key: String): String? = RepairState.fields(raw)?.get(key)
             override fun commit(changes: Map<String, String?>): Boolean = RepairState.update(raw, changes)
         }
         return RepairPublish(saf, notes, keyPrefix).publish(publishId, name, mime, src.length(), System.currentTimeMillis(), WaitingPublisher::candidates)
-    }
-
-    /** Copies [src] into [dest] in chunks, stopping (false) when [shouldStop] says a call started. */
-    private fun copy(context: Context, src: File, dest: Uri, shouldStop: () -> Boolean): Boolean {
-        val out = context.contentResolver.openOutputStream(dest, "wt") ?: return false
-        out.use { o ->
-            src.inputStream().use { input ->
-                val buf = ByteArray(CHUNK)
-                val crashAt = if (com.baba.callvault.BuildConfig.DEBUG && RepairDebugFaults.take(File(context.filesDir, ClockChangeLog.DIR), RepairDebugFaults.Fault.REPAIR_CRASH_MID_COPY)) src.length() / 2 else -1L
-                var copied = 0L
-                var n = input.read(buf)
-                while (n >= 0) { // ends at the source's end: bounded by its length
-                    if (shouldStop()) return false
-                    o.write(buf, 0, n)
-                    copied += n
-                    if (crashAt in 0..copied) { o.flush(); android.os.Process.killProcess(android.os.Process.myPid()) } // debug fault only
-                    n = input.read(buf)
-                }
-            }
-        }
-        return true
     }
 }

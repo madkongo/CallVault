@@ -47,6 +47,7 @@ system/storage/DriveCopyService.kt 1 # 1 raw Thread/HandlerThread/Executor start
 system/storage/FolderProtection.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/storage/FreeSpaceMonitor.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/storage/HideRecordings.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
+system/storage/NoteSync.kt 1 # cv-note-sync: G16 single-purpose serial worker for deferred note fsyncs (threading-policy.md, plain threads 3)
 system/storage/RecordingFolderCheck.kt 2 # 2 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/storage/SyncScheduler.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet
 system/updates/UpdatePackageReplacedReceiver.kt 1 # 1 raw Thread/HandlerThread/Executor start carried over from the 2026-11-23 allowance in ThreadingPolicyGuardTest; no owner is named for it in threading-policy.md yet

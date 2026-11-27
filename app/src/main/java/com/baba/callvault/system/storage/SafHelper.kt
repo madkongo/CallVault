@@ -142,6 +142,8 @@ object SafHelper {
             val boot = com.baba.callvault.system.storage.repair.CaptureClock.cachedBootCount()
             runCatching { check(writeStagingNote(tempFile, folderUri.toString(), fileName, mimeType, startedElapsedMs = elapsed, bootCount = boot)) { "write failed" } }
                 .onFailure { AppLogger.w(TAG, "Could not write the staging note for ${tempFile.name}: ${it.message}") }
+            // Its fsync after capture start, on NoteSync's thread: nothing here waits on a disk flush (G16 H2).
+            NoteSync.later(StagingNote.fileFor(tempFile), NoteSync.START_DELAY_MS)
         }
         val tempFd = runCatching {
             ParcelFileDescriptor.open(tempFile, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_TRUNCATE)
@@ -194,6 +196,13 @@ object SafHelper {
      * Deliberately the *last* step. Until this runs, the user's folder contains nothing at all for this
      * call — which is what makes a half-uploaded or empty recording impossible rather than unlikely.
      *
+     * Since G16 §2.4 (#346) the bytes go into a hidden `.<base>.cvpart.<ext>` with the real mime first and are renamed once
+     * complete ([SafPublish], [StagedPublish]); every caller says who it is ([caller], for the staging register) and whether its
+     * path may fsync inline ([durable]: workers only). A first attempt never adopts an existing document; only a [resume] token
+     * may, on size and content key. Returns only the URI: the callers keep the name and mime they asked for, as before (a provider
+     * that numbers a clash renames the document, and the engine/VRC catalogue under their asked name exactly as they did with the
+     * direct create; the waiting publisher, which needs the provider's name, calls [SafPublish.publish] for its [StagedPublish.Result]).
+     *
      * @return the new document's URI, or null if the file could not be created or written. On failure
      *   the caller keeps the staged file rather than deleting it: an unpublished recording on internal
      *   storage is recoverable, and a deleted one is not.
@@ -204,23 +213,22 @@ object SafHelper {
         fileName: String,
         mimeType: String,
         srcFile: File,
-    ): Uri? {
-        val directory = DocumentFile.fromTreeUri(context, folderUri) ?: run {
-            AppLogger.e(TAG, "Cannot resolve $folderUri to publish '$fileName'")
-            return null
-        }
-        val newFile = directory.createFile(mimeType, fileName) ?: run {
-            AppLogger.e(TAG, "Could not create '$fileName' in $folderUri")
-            return null
-        }
-        if (!writeStagedFileToUri(context, srcFile, newFile.uri)) {
-            // Remove the empty document we just made, or the folder is left holding exactly the 0-byte
-            // file this change exists to prevent.
-            runCatching { newFile.delete() }
-            return null
-        }
-        return newFile.uri
-    }
+        caller: StagingRegister.Caller,
+        durable: Boolean,
+        resume: PublishToken? = null,
+        mergeInputs: List<String> = emptyList(),
+        onCreated: (PublishToken) -> Unit = {},
+        onRenamed: (PublishToken) -> Unit = {},
+        /** The rescue and the waiting publisher stop for a call; a call-end publish never does (round 2). */
+        shouldStop: () -> Boolean = { false },
+        keyFailures: Int = 0,
+        onKeyUnknown: () -> Unit = {},
+    ): Uri? = SafPublish.publish(
+        context, folderUri, fileName, mimeType, srcFile, caller, durable, resume, mergeInputs, onCreated, onRenamed, shouldStop,
+        keyFailures = keyFailures, onKeyUnknown = onKeyUnknown,
+    )
+        ?.let { Uri.parse(it.uri) }
+        .also { if (it == null) AppLogger.e(TAG, "Could not publish a staged recording into the folder; the private copy is kept") }
 
     /**
      * Streams a finished staged recording ([srcFile]) into the already-created SAF file at [destUri]
@@ -562,6 +570,9 @@ object SafHelper {
     ): Pair<DriveCopyProtocol.Listing?, String?> = runCatching {
         val treeId = DocumentsContract.getTreeDocumentId(folderUri)
         val docId = runCatching { DocumentsContract.getDocumentId(folderUri) }.getOrDefault(treeId)
+        // walk-filter: the Drive copier finds its own `x.cvpart.<ext>` leftovers in this listing (DriveCopyHandler:186), so it is NOT
+        // filtered here. Its other readers (RecordingSidecars, RecordingDeleter) look up exact sidecar names, which a hidden or staging
+        // name never is, so none of them can take one for a recording.
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(folderUri, docId)
         listUntilLoaded(loadingWaitMs, SystemClock::elapsedRealtime) { readChildren(context, folderUri, children) }
     }.getOrElse { e ->
