@@ -85,10 +85,12 @@ import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 import java.util.Date
 
@@ -341,16 +343,109 @@ class RecordingForegroundService : Service() {
      * itself uses (carrier calls are `MODE_IN_CALL`), and it covers the race where the telephony state
      * arrives before the VoIP recording has started — measured at ~230 ms on One UI.
      */
-    private fun isVoipCallInProgress(): Boolean = RecordingPolicy.standsDownForAppCall(
+    private fun isVoipCallInProgress(): Boolean = RecordingPolicy.appCallLooksActive(
         voipEnabled = AppPreferences(this).isVoipRecordingEnabled(),
         voipRecording = VoipRecordingCoordinator.isRecording,
         // Asked of Telecom rather than of the audio mode: an IMS or Wi-Fi call can sit in
         // MODE_IN_COMMUNICATION too, and standing down for one loses the recording entirely.
         carrierCallUp = VoipTelephonyGate.managedCallInProgress(this),
-        modeIsInCommunication = runCatching {
-            getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_IN_COMMUNICATION
-        }.getOrDefault(false)
+        modeIsInCommunication = modeIsInCommunication(),
     )
+
+    private fun modeIsInCommunication(): Boolean = runCatching {
+        getSystemService(AudioManager::class.java)?.mode == AudioManager.MODE_IN_COMMUNICATION
+    }.getOrDefault(false)
+
+    /**
+     * BabApps #469: the START's answer to "does the app-call path own this call?". The wide read ([isVoipCallInProgress]) only
+     * says it LOOKS like an app call; standing down also needs the receiver proven ([VoipArmState], Q34), else the call is handed
+     * over. Logged on every branch except the plain phone call.
+     */
+    private fun appCallAtStart(): RecordingPolicy.AppCallAtStart {
+        val voipEnabled = AppPreferences(this).isVoipRecordingEnabled()
+        val recording = VoipRecordingCoordinator.isRecording
+        val arm = VoipArmState.snapshot()
+        val verdict = RecordingPolicy.appCallAtStart(
+            voipEnabled = voipEnabled,
+            voipRecording = recording,
+            carrierCallUp = VoipTelephonyGate.managedCallInProgress(this),
+            modeIsInCommunication = modeIsInCommunication(),
+            armPhase = arm.phase,
+        )
+        if (verdict != RecordingPolicy.AppCallAtStart.CARRIER) {
+            val decided = if (verdict == RecordingPolicy.AppCallAtStart.STAND_DOWN) "stand down" else "hand off"
+            val holds = when (arm.phase) {
+                VoipArmState.Phase.ARMED -> "an armed call"
+                VoipArmState.Phase.EXCLUDED_BY_RULE -> "a call the user's rule excludes"
+                VoipArmState.Phase.IDLE -> "no call"
+            }
+            CallEndLog.record(
+                applicationContext,
+                "#469 start: looks like an app call; $decided (app-call recording=$recording, " +
+                    "detector registered=${arm.registered}, holds $holds)",
+            )
+        }
+        return verdict
+    }
+
+    /** #469: a hand-off is running for this service's START; a second START meanwhile is the same call. */
+    @Volatile private var handOffInFlight = false
+
+    /**
+     * BabApps #469: the call looks like an app call and no app-call recorder has it. Start the keep-alive plainly (its `sync()`
+     * starts the detector, which applies the user's per-app rules) and wait, bounded and stop-aware, for the proof. Proven: stand
+     * down, logged. Not proven: NO phone-call capture (recording is both sides or nothing), one always-on line with the reason, and
+     * the notice when the user's settings say this call should have been recorded. Never a quiet return.
+     */
+    private fun handOffAppCall() {
+        handOffInFlight = true
+        // This START is the live command now: a STOP left over from the previous call must not read as this call's end.
+        stopRequested = false
+        serviceScope.launch(Dispatchers.IO) {
+            try {
+                val outcome = AppCallHandOff(
+                    startKeepAlive = ::startKeepAliveForHandOff,
+                    voipRecording = { VoipRecordingCoordinator.isRecording },
+                    arm = VoipArmState::snapshot,
+                    stopped = { stopRequested },
+                    clock = android.os.SystemClock::elapsedRealtime,
+                    sleep = { Thread.sleep(it) },
+                ).run()
+                reportHandOff(outcome)
+            } finally {
+                handOffInFlight = false
+                withContext(Dispatchers.Main + NonCancellable) { stopRecordingSessionAndService() }
+            }
+        }
+    }
+
+    private fun startKeepAliveForHandOff(): AppCallHandOff.KeepAliveStart = when {
+        DaemonKeepAliveService.startOnce(applicationContext, retryAttempt = 0) -> AppCallHandOff.KeepAliveStart.ACCEPTED
+        DaemonKeepAliveService.skippedForSwitch(fromSwitch = false) -> AppCallHandOff.KeepAliveStart.SWITCH_RUNNING
+        else -> AppCallHandOff.KeepAliveStart.REFUSED
+    }
+
+    private fun reportHandOff(outcome: AppCallHandOff.Outcome) {
+        val line = when (outcome) {
+            is AppCallHandOff.Outcome.Proven -> "#469 handed to VoIP recorder (${outcome.how} after ${outcome.afterMs} ms); phone-call service stands down"
+            is AppCallHandOff.Outcome.Stopped -> "#469 hand-off: the call ended after ${outcome.afterMs} ms, before the app-call recorder took it"
+            is AppCallHandOff.Outcome.NotProven -> "#469 hand-off not proven: ${outcome.reason}; no phone-call capture of an app call (both sides or nothing)"
+        }
+        CallEndLog.record(applicationContext, line)
+        if (outcome !is AppCallHandOff.Outcome.NotProven) return
+        val prefs = AppPreferences(applicationContext)
+        val tell = AppCallHandOff.shouldHaveBeenRecorded(
+            recordingAllowed = prefs.getRecordingState().isRecordingAllowed,
+            voipEnabled = prefs.isVoipRecordingEnabled(),
+            autoStart = prefs.isVoipAutoStartEnabled(),
+        )
+        if (!tell) {
+            CallEndLog.record(applicationContext, "#469 not told: the user's settings do not record this app call")
+            return
+        }
+        runCatching { notificationHelper.showErrorNotification(getString(R.string.voip_missed_handoff_not_taken)) }
+            .onFailure { CallEndLog.record(applicationContext, "#469 could not post the missed-app-call notice: ${CallEndLog.describe(it)}") }
+    }
 
     /**
      * Review N29: with app-call recording off, a self-managed call (Meet and the like) raises OFFHOOK and a phone-call
@@ -452,7 +547,7 @@ class RecordingForegroundService : Service() {
         // shade, and every action on that leftover started a service with no call that never went away.
         val hasCall = hasSession || isCurrentlyRecording || currentMeta != null
         // Asked once, with the opening post, so the notice and the decision below cannot disagree.
-        var voipCall = false
+        var appCall = RecordingPolicy.AppCallAtStart.CARRIER
         when (RecordingCommandPolicy.handling(action, hasCall)) {
             RecordingCommandPolicy.Handling.END_ORPHAN -> {
                 AppLogger.i(TAG, "'$action' arrived with no call in progress; ending this service instead of re-posting")
@@ -469,7 +564,7 @@ class RecordingForegroundService : Service() {
             }
             RecordingCommandPolicy.Handling.POST_THEN_HANDLE -> {
                 isShuttingDown = false
-                voipCall = postOpeningNotice(action, currentMeta, quietStandby)
+                appCall = postOpeningNotice(action, currentMeta, quietStandby)
             }
         }
 
@@ -493,7 +588,16 @@ class RecordingForegroundService : Service() {
                 // file became an error notification — while the VoIP recording itself was perfectly fine.
                 // Checked here rather than at OFFHOOK because the telephony state arrives ~230 ms BEFORE
                 // the VoIP call is detected, so there is nothing to see yet at that point.
-                if (voipCall) {
+                if (handOffInFlight) {
+                    AppLogger.i(TAG, "Start request ignored: the app-call hand-off for this call is still running (#469)")
+                    return START_NOT_STICKY
+                }
+                if (appCall == RecordingPolicy.AppCallAtStart.HAND_OFF) {
+                    // #469: it looks like an app call, but no app-call recorder has it. Hand it over; never record it here.
+                    handOffAppCall()
+                    return START_NOT_STICKY
+                }
+                if (appCall == RecordingPolicy.AppCallAtStart.STAND_DOWN) {
                     // Stand down AND stop: the VoIP recorder owns this call, so this carrier service
                     // has nothing to record. Leaving it running kept its benign opening notice up as a
                     // foreground service for the whole call — and before the stand-aside notice, that
@@ -636,9 +740,15 @@ class RecordingForegroundService : Service() {
     private fun standbyFor(action: String?, meta: RecordingMetadata?, quiet: Boolean): RecordingServiceState? =
         if (quiet && action == ACTION_STANDBY) RecordingServiceState.Standby(meta, quiet = true) else null
 
-    private fun postOpeningNotice(action: String?, currentMeta: RecordingMetadata?, quietStandby: Boolean = false): Boolean {
+    private fun postOpeningNotice(
+        action: String?,
+        currentMeta: RecordingMetadata?,
+        quietStandby: Boolean = false,
+    ): RecordingPolicy.AppCallAtStart {
         val isStartRequest = action == ACTION_START_RECORDING || action == ACTION_MANUAL_START
-        val voipCall = isStartRequest && isVoipCallInProgress()
+        val appCall = if (isStartRequest) appCallAtStart() else RecordingPolicy.AppCallAtStart.CARRIER
+        // A hand-off posts the same benign placeholder as a stand-down: this service records nothing for an app call either way.
+        val voipCall = appCall != RecordingPolicy.AppCallAtStart.CARRIER
         if (isStartRequest) sharesStatusNotice = !voipCall
         val opening = RecordingNoticePolicy.opening(
             isStartRequest = isStartRequest,
@@ -661,7 +771,7 @@ class RecordingForegroundService : Service() {
             notificationHelper.getNotification(openingState)
         }
         startForegroundWithType(notification)
-        return voipCall
+        return appCall
     }
 
     override fun onDestroy() {

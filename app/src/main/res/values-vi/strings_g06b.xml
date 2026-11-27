@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G06-B (rf/g06b) strings: BabApps #469, an app call handed to the app-call recorder that did not take it. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g06b), needs a native-speaker check -->
+    <string name="voip_missed_handoff_not_taken">Một cuộc gọi trong ứng dụng không được ghi — trình ghi cuộc gọi ứng dụng không khởi động kịp. Nếu lặp lại, hãy chia sẻ báo cáo gỡ lỗi từ Cài đặt.</string>
+</resources>

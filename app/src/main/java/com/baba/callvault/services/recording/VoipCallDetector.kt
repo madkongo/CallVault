@@ -233,6 +233,7 @@ class VoipCallDetector(private val context: Context) {
         if (callActive) {
             endEpisode()
             callActive = false
+            VoipArmState.onCallOver()
             suspendedForCarrier = false
             handler.removeCallbacks(suspendTimeout)
             AppLogger.i(TAG, "VoIP call ended")
@@ -429,6 +430,7 @@ class VoipCallDetector(private val context: Context) {
         handler.removeCallbacks(normalEndRunnable)
         endEpisode()
         callActive = false
+        VoipArmState.onCallOver()
         suspendedForCarrier = false
         VoipRecordPrompt.cancel(context)
         // Off the main thread (the stop can take seconds); the phone call's start waits for it, bounded (C1).
@@ -575,6 +577,7 @@ class VoipCallDetector(private val context: Context) {
             // the honest behaviour is to not raise a prompt that could not record anything.)
             if (!AppPreferences(context).getRecordingState().isRecordingAllowed) {
                 AppLogger.i(TAG, "Master recording switch is off — not recording or offering this app call")
+                VoipArmState.onExcludedByRule(callDetectedAt)   // #469: the receiver decided, by the user's own switch
                 return
             }
 
@@ -585,12 +588,18 @@ class VoipCallDetector(private val context: Context) {
                 voipEnabled = prefs.isVoipRecordingEnabled(),
                 autoStart = prefs.isVoipAutoStartEnabled(),
             )
-            if (action == RecordingPolicy.VoipAction.IGNORE) return
+            if (action == RecordingPolicy.VoipAction.IGNORE) {
+                VoipArmState.onExcludedByRule(callDetectedAt)   // #469: the receiver decided, by the user's own setting
+                return
+            }
             // "Ask me" (N2-008) and the automatic start are both decided on the start worker: the identity read, the skip
             // confirmation (two agreeing reads, nothing captured in between), the ignored caller (#51), then the prompt or
             // the start. An ignored caller gets no prompt either: asking "record this?" about someone the user listed to
             // skip would make the list mean nothing.
             if (action == RecordingPolicy.VoipAction.OFFER) AppLogger.i(TAG, "App-call auto-start is off — offering to record instead")
+            // #469 (Q34): the proof the phone-call service waits for before it stands down. Set before the episode begins, on
+            // this (main) thread, so a reader never sees a call this detector holds as "not taken".
+            VoipArmState.onArmed(callDetectedAt)
             beginEpisode(ask = action == RecordingPolicy.VoipAction.OFFER, viaNormalMode = viaNormalMode, trigger = VoipStartEffects.TRIGGER_START)
         }
     }
@@ -853,6 +862,7 @@ class VoipCallDetector(private val context: Context) {
             audioManager.registerAudioPlaybackCallback(playbackTrigger, handler)
             audioManager.registerAudioRecordingCallback(recordingTrigger, handler)
             registered = true
+            VoipArmState.onRegistered()
             AppLogger.i(TAG, "VoIP call detection active")
             // G03-B r2 (M1): the ignore check at a call's start may not load the number data on main; warm it on IO now.
             com.baba.callvault.utils.NumberDataWarmup.request(context)
@@ -886,6 +896,7 @@ class VoipCallDetector(private val context: Context) {
         }
         modeSubscription = null
         registered = false
+        VoipArmState.onUnregistered()
         AppLogger.i(TAG, "VoIP call detection stopped")
     }
 

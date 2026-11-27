@@ -97,7 +97,10 @@ internal object RecordingPolicy {
         carrierEnabled && autoRecordForDirection
 
     /**
-     * Whether the carrier path should stand aside because an app call owns this one.
+     * Whether the audio and Telecom say an app call is up: the WIDE read (it was `standsDownForAppCall` before BabApps #469).
+     *
+     * It is no longer the stand-down rule at a start (that is [appCallAtStart], which also needs a proven receiver). It stays the
+     * gate that keeps a LATE carrier capture off an app call (G06-B §2.8): there, "looks like an app call" is enough to wait.
      *
      * The carrier pipeline is started by the phone-state broadcast, which fires for app calls too —
      * so on One UI a WhatsApp call had it create a second recording, named from the call log (an
@@ -117,7 +120,7 @@ internal object RecordingPolicy {
      * @param modeIsInCommunication the audio mode says an app call, covering the ~230 ms in which
      *                              telephony fires before the app call has been detected.
      */
-    fun standsDownForAppCall(
+    fun appCallLooksActive(
         voipEnabled: Boolean,
         voipRecording: Boolean,
         carrierCallUp: Boolean,
@@ -131,6 +134,49 @@ internal object RecordingPolicy {
         carrierCallUp -> false
         voipRecording -> true
         else -> modeIsInCommunication
+    }
+
+    /** What the phone-call service does at a START when app-call recording may own the call (BabApps #469). */
+    enum class AppCallAtStart {
+        /** Not an app call by the wide read: record it as a phone call, as before. */
+        CARRIER,
+
+        /** An app call, and the app-call path has PROVABLY taken it (recording, armed, or excluded by the user's rule). */
+        STAND_DOWN,
+
+        /** It looks like an app call, but no app-call recorder has it: hand it over and wait for the proof. Never a carrier capture. */
+        HAND_OFF,
+    }
+
+    /**
+     * The NARROW start-time rule (BabApps #469, DESIGN-CHECKLIST Q34): the phone-call service stands down only when the receiver is
+     * proven. The audio mode alone proved nothing; with no detector running, a WhatsApp call was recorded by nobody.
+     *
+     * @param armPhase what the in-process detector holds for the call up now ([VoipArmState]).
+     */
+    fun standsDownAtStart(
+        voipEnabled: Boolean,
+        voipRecording: Boolean,
+        carrierCallUp: Boolean,
+        armPhase: VoipArmState.Phase,
+    ): Boolean = when {
+        !voipEnabled -> false
+        carrierCallUp -> false
+        voipRecording -> true
+        else -> armPhase != VoipArmState.Phase.IDLE
+    }
+
+    /** Both reads together, for the START: [CARRIER] unless the wide read says an app call; then proven or handed off. */
+    fun appCallAtStart(
+        voipEnabled: Boolean,
+        voipRecording: Boolean,
+        carrierCallUp: Boolean,
+        modeIsInCommunication: Boolean,
+        armPhase: VoipArmState.Phase,
+    ): AppCallAtStart = when {
+        !appCallLooksActive(voipEnabled, voipRecording, carrierCallUp, modeIsInCommunication) -> AppCallAtStart.CARRIER
+        standsDownAtStart(voipEnabled, voipRecording, carrierCallUp, armPhase) -> AppCallAtStart.STAND_DOWN
+        else -> AppCallAtStart.HAND_OFF
     }
 
     /**
