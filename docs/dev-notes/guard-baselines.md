@@ -24,3 +24,19 @@ RegexLookBehindIcuGuardTest has a baseline file with no entries (RegexLookBehind
   files under `server/`. A daemon-side class that reaches a sink through a helper, or from another package, is not seen.
 - CancellationSwallowGuardTest recognises a cancellation rethrow only in the forms the code really uses: a `catch (e: CancellationException)`
   before it in the same try, `.onFailure { ... CancellationException ... }`, `.getOrThrow()`, or a catch body that names CancellationException.
+- TestIsolationGuardTest sees a shared database only when a test class names `RecordingDatabase.get(` / `TranscriptDatabase.get(`
+  or calls a top-level test helper that does. Production code a test calls can still open them unseen; IsolatedDbRule's
+  before-step empties whatever is open, so a class with the rule is safe from such a leaker.
+
+## Guards over the test sources (BabApps #470)
+Two guards scan `app/src/test/java/com/baba/callvault/` instead of the main tree. Their baseline paths are relative to that test
+package (GuardKit.TEST_SOURCE_BASELINES):
+- **TestIsolation.txt** (TestIsolationGuardTest). A test WorkManager is started only through `IsolatedWorkManagerRule.start(...)`
+  (a `@get:Rule` field), and a test class that opens the shared Room databases has an `IsolatedDbRule` field (its own or a base
+  class's). Both rules live in `com.baba.callvault.testing`. 🧪 VERIFYING: the target is 0 and it is 0.
+- **SourceTextWindow.txt** (SourceTextWindowGuardTest). A test that reads production source as text may not add a fixed
+  window (`.take(N)`, `substring(a, a + N)`, `minOf(…, a + N)` with N >= 100). Take the block by brace matching instead.
+  The windows that existed on 2026-11-27 are listed with their counts.
+
+The test task also starts a fresh JVM after every 150 test classes (`forkEvery`, `-PcvTestForkEvery=N`, 0 = off), so an unknown
+leak reaches only the later classes of the same batch.
