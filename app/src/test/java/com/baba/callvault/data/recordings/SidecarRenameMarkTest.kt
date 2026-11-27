@@ -59,4 +59,47 @@ class SidecarRenameMarkTest {
         assertTrue("the sidecar moved", TwoFoldersProvider.files.contains("dev/new_20261127.md"))
         assertEquals(SidecarMarks.Mark.MAY_EXIST, SidecarMarks.markOf(context, "new_20261127.md"))
     }
+
+    @Test
+    fun `the repair copy marks the new md before it puts it`() = runBlocking {
+        assertTrue(SidecarMarks.settle(context))
+        val dev = "content://$authority/tree/dev".toUri()
+        val put = ArrayList<String>()
+        val io = object : com.baba.callvault.data.userdata.SidecarFolderIo {
+            override fun list(folder: android.net.Uri) = com.baba.callvault.system.storage.DriveCopyProtocol.Listing(
+                listOf("orig_20261127.md"), listOf("content://$authority/tree/dev/document/dev%2Forig_20261127.md".toUri()), listOf(10L),
+            )
+            override fun read(uri: android.net.Uri): String = "text"
+            override fun delete(uri: android.net.Uri): Boolean = false
+            override fun rename(uri: android.net.Uri, newName: String): Boolean = false
+            override fun put(folder: android.net.Uri, name: String, existing: android.net.Uri?, text: String): android.net.Uri {
+                // The mark must already be there when the file is created.
+                assertEquals(SidecarMarks.Mark.MAY_EXIST, SidecarMarks.markOf(context, name))
+                put += name
+                return "$folder/$name".toUri()
+            }
+        }
+        assertTrue(RecordingSidecars.copyFor(context, "orig_20261127.ogg", "fixed_20261127.ogg", io))
+        assertEquals(listOf("fixed_20261127.md"), put)
+        assertEquals(dev, AppPreferences(context).getRecordingFolderUri())
+    }
+
+    @Test
+    fun `the rescan marks every md in its listing`() = runBlocking {
+        TwoFoldersProvider.files += listOf("dev/20240101_101010.000+0200_in_0501111111.ogg", "dev/copied-by-hand.md")
+        assertTrue(SidecarMarks.settle(context))
+        TwoFoldersProvider.files += "dev/restored-later.md" // arrives after the check settled the folder
+        assertEquals(SidecarMarks.Mark.NONE, SidecarMarks.markOf(context, "restored-later.md"))
+
+        // The test provider grants no write permission, which the rescan's folder check needs.
+        io.mockk.mockkObject(com.baba.callvault.system.storage.SafHelper)
+        try {
+            io.mockk.every { com.baba.callvault.system.storage.SafHelper.isFolderValid(any(), any()) } returns true
+            DeviceFolderRescan.run(context)
+        } finally {
+            io.mockk.unmockkObject(com.baba.callvault.system.storage.SafHelper)
+        }
+
+        assertEquals(SidecarMarks.Mark.MAY_EXIST, SidecarMarks.markOf(context, "restored-later.md"))
+    }
 }
