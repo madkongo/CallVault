@@ -73,6 +73,13 @@ internal fun UnrepairedCallsCard(refreshKey: Any) {
     CvCard(color = tinted, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         Column {
             Text(stringResource(R.string.unrepaired_card_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+            val keptBytes = entries.sumOf { it.bytes }
+            if (keptBytes > UnrepairedRecordings.KEPT_NOTICE_BYTES) {
+                Text(
+                    stringResource(R.string.unrepaired_kept_storage, android.text.format.Formatter.formatShortFileSize(context, keptBytes)),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             entries.forEach { e ->
                 Spacer(Modifier.height(8.dp))
                 val text = when {

@@ -1143,4 +1143,5 @@
     <string name="unrepaired_action_sounds_right">Nghe đúng rồi</string>
     <string name="unrepaired_save_raw_body">Hầu hết trình phát không mở được; công cụ như untrunc có thể mở. CallVault giữ bản riêng của mình.</string>
     <string name="unrepaired_sounds_right_body">Thao tác này xóa tệp gốc riêng. Bản ghi đã sửa vẫn còn.</string>
+    <string name="unrepaired_kept_storage">Các bản ghi chưa hoàn tất được giữ ở đây chiếm %1$s. Hãy xem lại bên dưới.</string>
 </resources>

@@ -1151,4 +1151,5 @@
     <string name="unrepaired_action_sounds_right">Suena bien</string>
     <string name="unrepaired_save_raw_body">La mayoría de los reproductores no pueden abrirlo; herramientas como untrunc quizá sí. CallVault conserva su propia copia.</string>
     <string name="unrepaired_sounds_right_body">Esto elimina el archivo sin procesar privado. La grabación reparada se mantiene.</string>
+    <string name="unrepaired_kept_storage">Las grabaciones sin terminar guardadas aquí ocupan %1$s. Revísalas abajo.</string>
 </resources>

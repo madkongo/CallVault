@@ -1301,4 +1301,5 @@
     <string name="unrepaired_action_sounds_right">Ακούγεται σωστά</string>
     <string name="unrepaired_save_raw_body">Τα περισσότερα προγράμματα δεν μπορούν να το ανοίξουν· εργαλεία όπως το untrunc ίσως. Το CallVault κρατά δικό του αντίγραφο.</string>
     <string name="unrepaired_sounds_right_body">Διαγράφεται το ιδιωτικό ακατέργαστο αρχείο. Η επιδιορθωμένη ηχογράφηση μένει.</string>
+    <string name="unrepaired_kept_storage">Οι ημιτελείς ηχογραφήσεις που κρατούνται εδώ πιάνουν %1$s. Ελέγξτε τες παρακάτω.</string>
 </resources>

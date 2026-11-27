@@ -62,9 +62,23 @@ object WaitingRecordings {
     fun files(context: Context): List<File> =
         dirOrNull(context)?.listFiles().orEmpty().filter { isWaitingRecording(it) }
 
-    fun count(context: Context): Int = runCatching { files(context).size }.getOrDefault(0)
+    /**
+     * A raw the cut-off repair keeps for the USER (unrepaired, unverified, partial, saved raw: awaiting a decision) is not a call
+     * waiting to be saved (coordinator decision 2026-11-27): it never counts toward [WaitingPolicy.CAP_BYTES], so it can never
+     * get a new call refused. It is accounted separately ([keptForUserBytes]) and the Home card says when it grows large.
+     */
+    fun isKeptForUser(file: File): Boolean =
+        com.baba.callvault.system.storage.repair.RepairState.isAwaitingUser(com.baba.callvault.system.storage.repair.RepairState.state(file))
 
-    fun totalBytes(context: Context): Long = runCatching { files(context).sumOf { it.length() } }.getOrDefault(0L)
+    /** The calls waiting to be saved: every waiting file except those kept for the user. */
+    fun waitingToSave(files: List<File>, keptForUser: (File) -> Boolean = ::isKeptForUser): List<File> = files.filterNot(keptForUser)
+
+    fun count(context: Context): Int = runCatching { waitingToSave(files(context)).size }.getOrDefault(0)
+
+    fun totalBytes(context: Context): Long = runCatching { waitingToSave(files(context)).sumOf { it.length() } }.getOrDefault(0L)
+
+    /** Bytes of the raws kept for the user; never part of the cap. */
+    fun keptForUserBytes(context: Context): Long = runCatching { files(context).filter(::isKeptForUser).sumOf { it.length() } }.getOrDefault(0L)
 
     private fun freeBytes(context: Context): Long = runCatching { context.filesDir.usableSpace }.getOrDefault(-1L)
 

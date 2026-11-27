@@ -1147,4 +1147,5 @@
     <string name="unrepaired_action_sounds_right">Klingt richtig</string>
     <string name="unrepaired_save_raw_body">Die meisten Player können sie nicht öffnen; Desktop-Tools wie untrunc vielleicht. CallVault behält eine eigene Kopie.</string>
     <string name="unrepaired_sounds_right_body">Dadurch wird die private Rohdatei gelöscht. Die reparierte Aufnahme bleibt.</string>
+    <string name="unrepaired_kept_storage">Hier aufbewahrte unfertige Aufnahmen belegen jetzt %1$s. Bitte unten prüfen.</string>
 </resources>

@@ -1154,4 +1154,5 @@
     <string name="unrepaired_action_sounds_right">Está certo</string>
     <string name="unrepaired_save_raw_body">A maioria dos players não abre esse arquivo; ferramentas como o untrunc talvez abram. O CallVault mantém a própria cópia.</string>
     <string name="unrepaired_sounds_right_body">Isso exclui o arquivo bruto privado. A gravação reparada continua.</string>
+    <string name="unrepaired_kept_storage">As gravações inacabadas guardadas aqui ocupam %1$s. Confira-as abaixo.</string>
 </resources>

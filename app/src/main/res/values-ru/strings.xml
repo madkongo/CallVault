@@ -1177,4 +1177,5 @@
     <string name="unrepaired_action_sounds_right">Звучит правильно</string>
     <string name="unrepaired_save_raw_body">Большинство плееров не откроют его; инструменты вроде untrunc, возможно, смогут. CallVault хранит свою копию.</string>
     <string name="unrepaired_sounds_right_body">Личный исходный файл будет удалён. Восстановленная запись останется.</string>
+    <string name="unrepaired_kept_storage">Незавершённые записи, хранящиеся здесь, занимают %1$s. Проверьте их ниже.</string>
 </resources>

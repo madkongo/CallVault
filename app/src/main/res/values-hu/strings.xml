@@ -1147,4 +1147,5 @@
     <string name="unrepaired_action_sounds_right">Jól hangzik</string>
     <string name="unrepaired_save_raw_body">A legtöbb lejátszó nem nyitja meg; asztali eszközök, például az untrunc, talán igen. A CallVault megtartja a saját másolatát.</string>
     <string name="unrepaired_sounds_right_body">Ez törli a saját nyers fájlt. A javított felvétel megmarad.</string>
+    <string name="unrepaired_kept_storage">Az itt tárolt befejezetlen felvételek most %1$s helyet foglalnak. Nézze át őket alább.</string>
 </resources>

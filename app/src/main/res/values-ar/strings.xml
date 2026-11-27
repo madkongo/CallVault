@@ -1201,4 +1201,5 @@
     <string name="unrepaired_action_sounds_right">يبدو صحيحًا</string>
     <string name="unrepaired_save_raw_body">لا تستطيع معظم المشغلات فتحه؛ قد تفتحه أدوات مثل untrunc. يحتفظ CallVault بنسخته الخاصة.</string>
     <string name="unrepaired_sounds_right_body">سيؤدي هذا إلى حذف الملف الخام الخاص. يبقى التسجيل المُصلَح.</string>
+    <string name="unrepaired_kept_storage">تشغل التسجيلات غير المكتملة المحفوظة هنا %1$s. راجعها أدناه.</string>
 </resources>

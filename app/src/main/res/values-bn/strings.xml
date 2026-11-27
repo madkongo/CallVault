@@ -1166,4 +1166,5 @@
     <string name="unrepaired_action_sounds_right">ঠিক শোনাচ্ছে</string>
     <string name="unrepaired_save_raw_body">বেশিরভাগ প্লেয়ার এটি খুলতে পারে না; untrunc-এর মতো ডেস্কটপ টুল হয়তো পারে। CallVault নিজের কপি রাখে।</string>
     <string name="unrepaired_sounds_right_body">এতে ব্যক্তিগত কাঁচা ফাইল মুছে যাবে। মেরামত করা রেকর্ডিং থাকবে।</string>
+    <string name="unrepaired_kept_storage">এখানে রাখা অসম্পূর্ণ রেকর্ডিংগুলো এখন %1$s জায়গা নিচ্ছে। নিচে দেখে নিন।</string>
 </resources>

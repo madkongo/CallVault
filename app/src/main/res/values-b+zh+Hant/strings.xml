@@ -1094,4 +1094,5 @@
     <string name="unrepaired_action_sounds_right">聽起來沒問題</string>
     <string name="unrepaired_save_raw_body">大多數播放器無法開啟；untrunc 等桌面工具也許可以。CallVault 會保留自己的副本。</string>
     <string name="unrepaired_sounds_right_body">這會刪除私人的原始檔案。修復後的錄音會保留。</string>
+    <string name="unrepaired_kept_storage">這裡保留的未完成錄音現在佔用 %1$s。請在下方查看。</string>
 </resources>

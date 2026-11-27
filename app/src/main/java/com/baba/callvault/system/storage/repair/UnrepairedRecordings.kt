@@ -11,9 +11,7 @@ package com.baba.callvault.system.storage.repair
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
-import com.baba.callvault.media.journal.AacJournal
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.WaitingRecordings
 import java.io.File
 
@@ -23,7 +21,7 @@ import java.io.File
  */
 object UnrepairedRecordings {
 
-    data class Entry(val raw: File, val name: String, val state: String)
+    data class Entry(val raw: File, val name: String, val state: String, val bytes: Long = raw.length())
 
     /** The waiting raws awaiting the user. Blocking (reads notes): call off the main thread. */
     fun state(context: Context): List<Entry> = WaitingRecordings.files(context).mapNotNull { raw ->
@@ -31,6 +29,9 @@ object UnrepairedRecordings {
         val state = f[RepairState.KEY]?.takeIf { RepairState.isAwaitingUser(it) } ?: return@mapNotNull null
         Entry(raw, f["name"] ?: raw.name, state)
     }.sortedBy { it.raw.lastModified() }
+
+    /** Over this, the card says how much the kept raws take (decision 2026-11-27): an honest storage line, never a refusal. */
+    const val KEPT_NOTICE_BYTES = 1L * 1024 * 1024 * 1024
 
     /** "Try again": the attempts start over and the raw is pending again. */
     fun retry(context: Context, raw: File): Boolean = locked(context, raw, "try again") {
@@ -56,26 +57,38 @@ object UnrepairedRecordings {
     }
 
     /**
-     * "Save raw file anyway" (D6, D18, D19): copies exactly one raw into the folder as `<base> (not playable).<ext>`, with its journal
-     * beside it, and catalogues it. It never deletes: the private raw stays (state `saved_raw`), so "Try again" still works.
+     * "Save raw file anyway" (D6, D18, D19): copies exactly one raw into the folder as `<base> (not playable).<ext>` and catalogues it.
+     * Idempotent across a double tap or a crash (E1-3): the copy goes through [RepairPublish] under its own note keys
+     * (`saveRaw.*`, keyed by a stored id), so a second run adopts or cleans up the first copy, never makes another. It never deletes
+     * the private raw (state `saved_raw`, "Try again" still works) and never copies the journal into the user's folder (E1-4).
      */
-    suspend fun saveRaw(context: Context, raw: File): Boolean = locked(context, raw, "save raw") {
+    suspend fun saveRaw(context: Context, raw: File, folder: android.net.Uri? = AppPreferences(context).getRecordingFolderUri()): Boolean = locked(context, raw, "save raw") {
         val f = RepairState.fields(raw) ?: return@locked false
+        if (f[RepairState.KEY] == RepairState.SAVED_RAW) return@locked true
         val name = f["name"] ?: return@locked false
         val mime = f["mime"] ?: return@locked false
-        val folder = AppPreferences(context).getRecordingFolderUri() ?: return@locked false
-        val target = notPlayableName(name)
-        val uri = SafHelper.publishStagedRecording(context, folder, target, mime, raw) ?: run {
-            CallEndLog.record(context, "repair: saving the raw file ${CallEndLog.safeName(raw.name)} into the folder failed; it stays here")
+        val id = f[KEY_SAVE_ID] ?: java.util.UUID.randomUUID().toString().also {
+            if (!RepairState.update(raw, mapOf(KEY_SAVE_ID to it))) return@locked false
+        }
+        val result = (saveRawPublishForTest ?: { r, n, m, i -> RepairFolder.publish(context, folder, r, r, n, m, i, SAVE_RAW_BUDGET_MS, { false }, SAVE_PREFIX) })(
+            raw, notPlayableName(name), mime, id,
+        )
+        if (result !is RepairPublish.Result.Published) {
+            CallEndLog.record(context, "repair: saving the raw file ${CallEndLog.safeName(raw.name)} into the folder did not settle; it stays here, tap again later")
             return@locked false
         }
-        val journal = AacJournal.fileFor(raw)
-        if (journal.isFile) SafHelper.publishStagedRecording(context, folder, target + AacJournal.SUFFIX, "application/octet-stream", journal)
-        RecordingCatalog.recordLocal(context, target, uri, raw.length(), f["started"]?.toLongOrNull() ?: raw.lastModified())
+        if (saveRawPublishForTest == null) RecordingCatalog.recordLocal(context, result.name, android.net.Uri.parse(result.uri), raw.length(), f["started"]?.toLongOrNull() ?: raw.lastModified())
         RepairState.update(raw, mapOf(RepairState.KEY to RepairState.SAVED_RAW))
         CallEndLog.record(context, "repair: ${CallEndLog.safeName(raw.name)} saved into the folder as not playable, at the user's tap; the private raw file is kept")
         true
     }
+
+    const val SAVE_PREFIX = "saveRaw."
+    const val KEY_SAVE_ID = "saveRawId"
+    private const val SAVE_RAW_BUDGET_MS = 5 * 60_000L
+
+    /** Test seam: the folder publish of "Save raw" (name, mime, id) without SAF. */
+    @Volatile internal var saveRawPublishForTest: ((File, String, String, String) -> RepairPublish.Result)? = null
 
     /** `call.m4a` → `call (not playable).m4a`. */
     fun notPlayableName(name: String): String {

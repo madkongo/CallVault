@@ -1315,4 +1315,5 @@
     <string name="unrepaired_action_sounds_right">Sounds right</string>
     <string name="unrepaired_save_raw_body">Most players cannot open it; desktop tools such as untrunc may. CallVault keeps its own copy.</string>
     <string name="unrepaired_sounds_right_body">This deletes the private raw file. The repaired recording stays.</string>
+    <string name="unrepaired_kept_storage">Unfinished recordings kept here now take %1$s. Review them below.</string>
 </resources>

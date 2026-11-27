@@ -1179,4 +1179,5 @@
     <string name="unrepaired_action_sounds_right">Brzmi dobrze</string>
     <string name="unrepaired_save_raw_body">Większość odtwarzaczy go nie otworzy; narzędzia takie jak untrunc mogą. CallVault zachowuje własną kopię.</string>
     <string name="unrepaired_sounds_right_body">To usuwa prywatny surowy plik. Naprawione nagranie zostaje.</string>
+    <string name="unrepaired_kept_storage">Przechowywane tu niedokończone nagrania zajmują %1$s. Sprawdź je poniżej.</string>
 </resources>

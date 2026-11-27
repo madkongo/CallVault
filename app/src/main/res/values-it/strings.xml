@@ -1152,4 +1152,5 @@
     <string name="unrepaired_action_sounds_right">Suona bene</string>
     <string name="unrepaired_save_raw_body">La maggior parte dei lettori non può aprirlo; strumenti come untrunc forse sì. CallVault conserva una propria copia.</string>
     <string name="unrepaired_sounds_right_body">Elimina il file grezzo privato. La registrazione riparata resta.</string>
+    <string name="unrepaired_kept_storage">Le registrazioni incomplete conservate qui occupano %1$s. Controllale qui sotto.</string>
 </resources>

@@ -1167,4 +1167,5 @@
     <string name="unrepaired_action_sounds_right">Звучить правильно</string>
     <string name="unrepaired_save_raw_body">Більшість програвачів його не відкриють; інструменти на кшталт untrunc, можливо, зможуть. CallVault зберігає власну копію.</string>
     <string name="unrepaired_sounds_right_body">Приватний вихідний файл буде видалено. Відновлений запис залишиться.</string>
+    <string name="unrepaired_kept_storage">Незавершені записи, що зберігаються тут, займають %1$s. Перевірте їх нижче.</string>
 </resources>
