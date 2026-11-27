@@ -566,7 +566,7 @@ class RecordingForegroundService : Service() {
 
     private fun startKeepAliveForHandOff(): AppCallHandOff.KeepAliveStart = when {
         DaemonKeepAliveService.startOnce(applicationContext, retryAttempt = 0) -> AppCallHandOff.KeepAliveStart.ACCEPTED
-        DaemonKeepAliveService.skippedForSwitch(fromSwitch = false) -> AppCallHandOff.KeepAliveStart.SWITCH_RUNNING
+        DaemonKeepAliveService.leftToSwitch(fromSwitch = false) -> AppCallHandOff.KeepAliveStart.SWITCH_RUNNING
         else -> AppCallHandOff.KeepAliveStart.REFUSED
     }
 

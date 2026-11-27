@@ -175,4 +175,51 @@ class SwitchEndKeepAliveMakeUpTest {
         verify(exactly = 1) { DaemonKeepAliveService.start(any(), true) }
         assertFalse(ModeSwitchRunner.isSwitchRunning())
     }
+
+    // ---- round 2 (rv-g05b-r1 general M-1, Kotlin LOW 1) ----
+
+    @Test
+    fun `a start that read no switch and then meets one starting either starts or owes, never neither`() {
+        val base = 7_000_000L
+        ModeSwitchRunner.clock = { base }
+        ModeSwitchRunner.enterPhase(app, 9, SwitchPhase.TEARDOWN, PrivilegedMode.STANDALONE, 10_000L)
+        // The first lease read sees no switch (expired), every later one sees the switch that just began.
+        val reads = java.util.concurrent.atomic.AtomicInteger(0)
+        ModeSwitchRunner.clock = { if (reads.getAndIncrement() == 0) base + 20_000L else base }
+
+        val started = DaemonKeepAliveService.startOnce(app, retryAttempt = 0)
+
+        assertTrue("skipped with no debt: the keep-alive would stay down", started || ModeSwitchRunner.takeOwedKeepAliveStart())
+    }
+
+    @Test
+    fun `a switch job that cannot be started still makes up a start skipped in its window`() {
+        serving(PrivilegedMode.SHIZUKU)
+        mockkObject(com.baba.callvault.integrations.adb.SwitchLog)
+        ModeSwitchRunner.execute = {
+            skipNow.set(true)
+            skipDuringTheSwitch()
+            throw java.util.concurrent.RejectedExecutionException("test: no executor")
+        }
+
+        assertFalse(ModeSwitchRunner.request(app, PrivilegedMode.STANDALONE))
+
+        assertTrue(skipped.get())
+        verify(exactly = 1) { DaemonKeepAliveService.start(any(), true) }
+        // request() runs on the main looper here, where SwitchLog hands the file append to IO: check the line was asked for.
+        verify { com.baba.callvault.integrations.adb.SwitchLog.line(any(), match { it.contains("keep-alive start skipped during the switch; starting it now") }) }
+        assertFalse(ModeSwitchRunner.isSwitchRunning())
+    }
+
+    @Test
+    fun `a make-up whose log line throws still publishes the switch's end`() {
+        serving(PrivilegedMode.SHIZUKU, recording = { true })
+        mockkObject(com.baba.callvault.integrations.adb.SwitchLog)
+        every { com.baba.callvault.integrations.adb.SwitchLog.line(any(), match { it.contains("starting it now") }) } throws IllegalStateException("test")
+        skipNow.set(true)
+
+        ModeSwitchRunner.request(app, PrivilegedMode.STANDALONE)
+
+        assertTrue("the toggle must not stay disabled", ModeSwitchRunner.state.value is SwitchState.Finished)
+    }
 }

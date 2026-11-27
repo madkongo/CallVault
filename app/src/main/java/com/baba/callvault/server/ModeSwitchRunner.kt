@@ -117,6 +117,21 @@ object ModeSwitchRunner {
     internal fun keepAliveStartPaid() = keepAliveStartOwed.set(false)
     internal fun takeOwedKeepAliveStart(): Boolean = keepAliveStartOwed.getAndSet(false)
 
+    /**
+     * Sweep M1: the one place a skipped keep-alive start is made up, shared by both ends of a switch: the transaction's end (every exit
+     * of [SwitchTransaction.runLocked]) and a job that could not be started ([start]'s catch). Never throws (Kotlin r1 LOW 1): what
+     * follows, `publish` or the lease reset, must always run. A refusal by Android queues the usual retry inside `start`.
+     */
+    internal fun payOwedKeepAliveStart(context: Context, id: Long) {
+        if (!takeOwedKeepAliveStart()) return
+        runCatching {
+            SwitchLog.line(context, "mode switch id=$id: a keep-alive start skipped during the switch; starting it now")
+            com.baba.callvault.services.recording.DaemonKeepAliveService.start(context, fromSwitch = true)
+        }.onFailure { t ->
+            runCatching { SwitchLog.line(context, "mode switch id=$id: the owed keep-alive start threw (${t.javaClass.simpleName})") }
+        }
+    }
+
     /** When the current lease ends, for the dialog's display-only "taking too long" (§15.2, §16.2). 0 = none. */
     val leaseEndsAt: Long get() = lease.until
 
@@ -209,6 +224,8 @@ object ModeSwitchRunner {
             execute(Runnable { SwitchTransaction(app, id, target, rollbackAllowed, pairingAnswered, trigger).runLocked() })
         } catch (t: Throwable) {
             // r2 (Kotlin L6): a job that never started must not leave the toggle disabled and the keep-alive held back.
+            // Round 2 (rv-g05b-r1 G-M1): a start skipped in this window is made up first, while the lease still holds others back.
+            payOwedKeepAliveStart(app, id)
             synchronized(this) {
                 if ((_state.value as? SwitchState.Running)?.id == id) _state.value = null
                 lease = NO_LEASE
