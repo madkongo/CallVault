@@ -12,7 +12,11 @@ import android.content.Context
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
+import androidx.work.ListenableWorker
 import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerFactory
+import androidx.work.WorkerParameters
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.recordings.db.RecordingDatabase
@@ -43,32 +47,42 @@ class DurationBudgetTest {
     private var probes = 0
     private var clockMs = 0L
 
+    /**
+     * This pass's own probe and clock, handed to the one call under test (BabApps #470). Never the static
+     * [RecordingsRepository.durationProbe]: the [DurationBackfillWorker] a pass enqueues read that one too, on its own thread, and its
+     * probes of the rows left over landed in this counter (20 + 10 = 30, or 15 + 15 = 30), whenever it ran before the assertion.
+     */
+    private fun seams(costMs: Long) = RecordingsRepository.ListPassSeams(probe = { _, _ -> probes++; clockMs += costMs; 10_000L }, clock = { clockMs })
+
+    /** The backfill a pass enqueues is recorded but does nothing here: these tests are about the list pass, and it must not race them. */
+    private val idleBackfill = object : WorkerFactory() {
+        override fun createWorker(appContext: Context, workerClassName: String, workerParameters: WorkerParameters): ListenableWorker? =
+            if (workerClassName != DurationBackfillWorker::class.java.name) null
+            else object : Worker(appContext, workerParameters) { override fun doWork(): Result = Result.success() }
+    }
+
     private fun row(i: Int, tag: String) = RecordingEntry(
         "20260101_10%04d.000+0200_voip-WhatsApp_$tag.ogg".format(i), localUri = "content://dev/$tag/$i", localSizeBytes = 100L + i, lastModified = 5L,
     )
 
     @Before
     fun setUp(): Unit = runBlocking {
-        // Its own preconditions, whatever an earlier class in the fork left (twice broken by another class's leftovers): a leftover
-        // WorkManager's waiting work is cancelled and its database closed before a fresh one starts; the catalog is emptied; the
-        // probe seams and the failed-probe marks of its rows are reset.
+        // Its own preconditions, whatever an earlier class in the fork left: a leftover WorkManager's waiting work is cancelled and its
+        // database closed before a fresh one starts; the catalog is emptied; the failed-probe marks of its rows are reset. The probe
+        // and clock are per call ([seams]), so no other class's code, and no backfill worker, can reach this class's counter.
         runCatching { WorkManager.getInstance(context).cancelAllWork().result.get() }
         runCatching { WorkManagerTestInitHelper.closeWorkDatabase() }
         WorkManagerTestInitHelper.initializeTestWorkManager(
             // Both executors synchronous: the list pass's enqueue is done when it returns, under any load or leftover threads.
             context, Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor())
-                .setTaskExecutor(SynchronousExecutor()).build(),
+                .setTaskExecutor(SynchronousExecutor()).setWorkerFactory(idleBackfill).build(),
         )
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         clearFailedProbeMarks()
-        RecordingsRepository.durationProbe = { _, _ -> probes++; clockMs += 10; 10_000L }
-        RecordingsRepository.probeClock = { clockMs }
     }
 
     @After
     fun tearDown(): Unit = runBlocking {
-        RecordingsRepository.durationProbe = null
-        RecordingsRepository.probeClock = null
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         clearFailedProbeMarks()
         runCatching { WorkManager.getInstance(context).cancelAllWork().result.get() }
@@ -84,7 +98,7 @@ class DurationBudgetTest {
     fun `a list pass probes at most 20 files and leaves the rest to the backfill worker`() = runBlocking {
         (1..30).forEach { dao.upsert(row(it, "count")) }
 
-        val listed = RecordingsRepository.listRecordings(context)
+        val listed = RecordingsRepository.listRecordings(context, seams(costMs = 10))
 
         assertEquals(30, listed.size)
         assertEquals(DurationBackfill.MAX_PROBES_PER_PASS, probes)
@@ -94,9 +108,8 @@ class DurationBudgetTest {
     @Test
     fun `a list pass stops probing after 1500 ms of probes`() = runBlocking {
         (1..30).forEach { dao.upsert(row(it, "time")) }
-        RecordingsRepository.durationProbe = { _, _ -> probes++; clockMs += 100; 10_000L }
 
-        RecordingsRepository.listRecordings(context)
+        RecordingsRepository.listRecordings(context, seams(costMs = 100))
 
         assertEquals("1500 ms at 100 ms a probe", 15, probes)
     }

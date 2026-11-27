@@ -223,7 +223,7 @@ object RecordingsRepository {
 
             var probes = 0
             // At most 20 probes or 1500 ms per pass (G16 §3.3); the rest goes to DurationBackfillWorker.
-            val budget = DurationBackfill.Budget(seams.clock ?: probeClock ?: android.os.SystemClock::elapsedRealtime)
+            val budget = DurationBackfill.Budget(seams.clock ?: android.os.SystemClock::elapsedRealtime)
             var leftForBackfill = 0
             val startedAtNs = System.nanoTime()
 
@@ -384,10 +384,6 @@ object RecordingsRepository {
     /** Tests only: the call log read (start time -> match). Null (the real [CallDurationLookup.matchesFor]) in the app. */
     @androidx.annotation.VisibleForTesting
     @Volatile internal var callLogOverride: ((Context, List<Long>) -> Map<Long, CallDurationLookup.CallMatch>)? = null
-
-    /** Tests only: the elapsed-time clock of the probe budget. Null (SystemClock.elapsedRealtime) in the app. */
-    @androidx.annotation.VisibleForTesting
-    @Volatile internal var probeClock: (() -> Long)? = null
 
     /**
      * What the seed walks ([CatalogSeedWorker], G16 §3.3), per [target] (the rules of the old one-time scan, unchanged): the device
