@@ -188,6 +188,9 @@ object AppCallMissWatch {
     /** Longer than this without a read (2.5 x the 1 s pace) and the history has a hole: INCOMPLETE, told (R3-M1). */
     const val MAX_EVIDENCE_GAP_MS = 2_500L
 
+    /** Hard cap of the repeating read (R3-L1): a call whose IDLE never arrives does not read forever. */
+    const val MAX_SAMPLING_MS = 4L * 60L * 60L * 1_000L
+
     /** The read clock (elapsedRealtime, the same as the hand-off's start and the call's end). Replaced in tests only. */
     @Volatile
     internal var clock: () -> Long = { android.os.SystemClock.elapsedRealtime() }
@@ -214,7 +217,20 @@ object AppCallMissWatch {
      * while that hand-off's call is not over; the binder read runs outside the lock.
      */
     fun sample(token: Long) {
-        val context = synchronized(lock) { pending?.takeIf { it.token == token && it.idleAtMs == null }?.context } ?: return
+        var capped: Context? = null
+        val context = synchronized(lock) {
+            val p = pending?.takeIf { it.token == token && it.idleAtMs == null } ?: return
+            if (clock() - p.sinceMs > MAX_SAMPLING_MS) {
+                // R3-L1: the cap. The reads stop; the hole that follows makes the history INCOMPLETE (told), never "clean".
+                if (stopSampling != null) capped = p.context
+                stopSamplingLocked()
+                null
+            } else {
+                p.context
+            }
+        }
+        capped?.let { CallEndLog.record(it, "#469 the call-evidence reads stopped at their ${MAX_SAMPLING_MS / 3_600_000L} h cap (R3-L1)") }
+        context ?: return
         val sources = readEvidence(context)
         val at = clock()
         synchronized(lock) {
@@ -264,6 +280,11 @@ object AppCallMissWatch {
                 return@synchronized
             }
             stopSamplingLocked()
+            if (now.idleAtMs != null) {
+                // R3-L1: the call already ended (its decision waits for the detector): never start reading after the end.
+                pending = now
+                return
+            }
             // R2-M1: keep reading the call evidence, once a second, until the call ends (IDLE stops it).
             stopSampling = sampleEvery?.invoke(EVIDENCE_EVERY_MS, Runnable { sample(token) })
             if (stopSampling == null) {
@@ -344,6 +365,7 @@ object AppCallMissWatch {
     /** The detector let go of its call (from [VoipArmState]). A decision that waited for it runs now; otherwise nothing. */
     internal fun onReceiverLetGo() {
         val due = synchronized(lock) {
+            stopSamplingLocked()   // R3-L1: the detector let go; no read outlives that
             val p = pending ?: return
             if (p.idleAtMs == null) return
             pending = null

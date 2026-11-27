@@ -311,4 +311,26 @@ class AppCallMissWatchTest {
         assertEquals(1, told)
         assertTrue(log().contains("#469 notice: evidence incomplete (no reader)"))
     }
+
+    // Review R3-L1: the repeating read has its own bounds.
+
+    @Test
+    fun `R3-L1 - the repeating read stops at its cap, with a line, and the hole is told`() {
+        val token = AppCallMissWatch.onHandOffStarted(context, now)
+        AppCallMissWatch.sample(token)
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        now += AppCallMissWatch.MAX_SAMPLING_MS + 1
+        repeating.forEach(Runnable::run)
+        assertEquals("cancelled at the cap", 1, cancelled)
+        assertTrue(log().contains("#469 the call-evidence reads stopped at their 4 h cap (R3-L1)"))
+    }
+
+    @Test
+    fun `R3-L1 - the repeating read never starts once the call has ended`() {
+        val token = AppCallMissWatch.onHandOffStarted(context, now)
+        VoipArmState.onArmed(now)   // the detector holds the call at IDLE: the decision waits for it
+        AppCallMissWatch.onPhoneIdle(context, now + 5_000L, VoipArmState.snapshot())
+        AppCallMissWatch.onHandOffEnded(token, AppCallHandOff.Outcome.NotProven("x"))
+        assertEquals("no read after the call's end", 0, repeating.size)
+    }
 }
