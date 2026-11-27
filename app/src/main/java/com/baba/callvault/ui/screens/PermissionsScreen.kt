@@ -54,7 +54,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,7 +77,6 @@ import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.integrations.adb.AdbShell
 import com.baba.callvault.integrations.adb.DeveloperOptions
 import com.baba.callvault.onboarding.OnboardingStatus
-import com.baba.callvault.server.ModeSwitchResult
 import com.baba.callvault.server.RecorderBackend
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.server.ShizukuStatus
@@ -92,14 +90,12 @@ import com.baba.callvault.ui.common.CvPrimaryButton
 import com.baba.callvault.ui.common.CvSectionHeader
 import com.baba.callvault.ui.common.CvStatusPill
 import com.baba.callvault.ui.common.CvTone
-import com.baba.callvault.ui.common.ModeSwitchDialog
+import com.baba.callvault.ui.common.ModeSwitchHost
 import com.baba.callvault.ui.common.OemGateNotice
 import com.baba.callvault.ui.theme.CallVaultTheme
 import com.baba.callvault.ui.theme.LocalCvBrand
 import com.baba.callvault.ui.viewmodels.PermissionsViewModel
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalResources
 
 /**
@@ -258,17 +254,9 @@ fun PermissionsContent(
     // thread. Same shape as Settings' PrivilegedModeSubSection now: off the main thread, behind the
     // uninterruptible dialog, through completeSwitch, which is the one place that decides a switch is
     // actually finished (a live binder is not the finish line; VoIP arming lands after it).
-    var switching by remember { mutableStateOf<PrivilegedMode?>(null) }
-    var switchResult by remember { mutableStateOf<ModeSwitchResult?>(null) }
-    val scope = rememberCoroutineScope()
-
+    // Owned by the process (W3-G05 §2.1, N2-039), so a rotation keeps the dialog and cannot start an overlapping switch.
     fun startSwitch(target: PrivilegedMode) {
-        switching = target
-        switchResult = null
-        scope.launch {
-            switchResult = withContext(Dispatchers.IO) { RecorderBackend.completeSwitch(context, target) }
-            backendRefresh++
-        }
+        com.baba.callvault.server.ModeSwitchRunner.request(context, target)
     }
 
     OnShizukuPermissionAnswer { backendRefresh++ }
@@ -517,21 +505,13 @@ fun PermissionsContent(
                 }
 
                 // Owns its own window, so it sits at the end of the layout without taking part in it.
-                switching?.let { target ->
-                    ModeSwitchDialog(
-                        target = target,
-                        result = switchResult,
-                        onDismiss = {
-                            switching = null
-                            switchResult = null
-                            backendRefresh++
-                            // [status] is the router's snapshot and is only re-read on a grant or a resume.
-                            // A switch to Shizuku settles the ADB step, so without this the bottom button
-                            // kept saying "Pair" (and opening Developer options) until the user left.
-                            onStatusChanged()
-                        },
-                    )
-                }
+                ModeSwitchHost(onSettled = {
+                    backendRefresh++
+                    // [status] is the router's snapshot and is only re-read on a grant or a resume.
+                    // A switch to Shizuku settles the ADB step, so without this the bottom button
+                    // kept saying "Pair" (and opening Developer options) until the user left.
+                    onStatusChanged()
+                })
             }
         }
     }

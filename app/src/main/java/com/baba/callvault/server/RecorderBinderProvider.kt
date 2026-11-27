@@ -209,6 +209,9 @@ class RecorderBinderProvider : ContentProvider() {
     }
 
     private fun isForCurrentMode(): Boolean {
+        // While a switch runs, judged against the mode the transaction ends in (W3-G05 MED-4): a built-in daemon is taken only in
+        // the bring-up phases of a transaction that ends in built-in; otherwise it is refused and told to exit, as below.
+        com.baba.callvault.server.ModeSwitchRunner.standaloneDeliveryAllowed()?.let { return it }
         val ctx = context ?: return true
         return runCatching {
             BackendChoice.of(com.baba.callvault.data.AppPreferences(ctx).getPrivilegedMode()) == BackendChoice.ADB

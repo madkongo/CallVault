@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G05-A: the mode switch as one transaction (W3-G05-shizuku.md §7, §14.7, §15.2, §15.4). -->
+<resources>
+    <string name="mode_switch_refused_call">A call is in progress. Nothing was changed. Switch again after the call ends.</string>
+    <string name="mode_switch_refused_unknown">CallVault could not check whether a call is being recorded, and the phone did not confirm that no call is up. Nothing was changed.</string>
+    <string name="mode_switch_refused_busy">CallVault\'s recorder was still busy starting, so nothing was changed.</string>
+    <string name="mode_switch_not_paired_title">Built-in mode is not set up yet</string>
+    <string name="mode_switch_not_paired_text">CallVault\'s own recorder has not been paired on this phone. If you switch now, Shizuku\'s recorder stops and calls are not recorded until you finish pairing in Setup.</string>
+    <string name="mode_switch_not_paired_go">Switch anyway</string>
+    <string name="mode_switch_not_paired_stay">Stay on Shizuku</string>
+    <string name="mode_switch_listener_left_open">CallVault\'s off-Wi-Fi debugging port stays open until the phone restarts. On this network, only a computer you have allowed for USB debugging can connect to it.</string>
+    <string name="mode_switch_restored_shizuku_failed">Shizuku did not start CallVault\'s recorder (%1$s). CallVault is using its own recorder again, so calls are recorded.</string>
+    <string name="mode_switch_restored_builtin_failed">CallVault\'s own recorder did not start (%1$s). CallVault is using Shizuku again, so calls are recorded.</string>
+    <string name="mode_switch_restored_both_down">The new mode did not start (%1$s), and the previous one has not come back yet. Calls are not recorded right now.</string>
+    <string name="mode_switch_restored_voip">The new recorder did not answer the app-call setup, so CallVault went back to the mode it used before. Calls are recorded.</string>
+    <string name="mode_switch_keep_builtin">Keep built-in</string>
+    <string name="mode_switch_keep_shizuku">Keep Shizuku</string>
+    <string name="mode_switch_try_again">Try again</string>
+    <string name="mode_switch_use_shizuku_anyway">Use Shizuku anyway</string>
+    <string name="mode_switch_use_builtin_anyway">Use built-in anyway</string>
+    <string name="mode_switch_down_by_choice_shizuku">You chose Shizuku mode. Calls are not recorded until this is fixed: %1$s</string>
+    <string name="mode_switch_down_by_choice_builtin">You chose built-in mode. Calls are not recorded until this is fixed: %1$s</string>
+    <string name="mode_switch_target_late_recording">The new mode\'s recorder started late and is recording a call, so CallVault kept it.</string>
+    <string name="mode_switch_target_late_unknown">The new mode\'s recorder started late and did not answer, so CallVault kept it.</string>
+    <string name="mode_switch_old_recorder_did_not_stop">The current recorder did not answer, so nothing was switched. CallVault is starting it again.</string>
+    <string name="mode_switch_timed_out">The switch is taking longer than it should. The status on the home screen shows which recorder is running.</string>
+    <string name="mode_switch_cause_no_answer">it did not answer in time</string>
+    <string name="mode_switch_cause_start_refused">Shizuku did not accept the start request</string>
+    <string name="mode_switch_cause_not_ready">Shizuku stopped or no longer allows CallVault</string>
+    <string name="mode_switch_cause_call_started">a call started before it was ready</string>
+    <string name="mode_switch_cause_voip_no_answer">the new recorder did not answer the app-call setup</string>
+</resources>

@@ -59,7 +59,10 @@ class ModeChangeWdReleaseTest {
 
     private fun wd() = Settings.Global.getInt(cr, "adb_wifi_enabled", -1)
     private fun timeline() = UsbDebuggingEvents.readForReport(context).orEmpty()
-    private fun switchToShizuku() = RecorderBackend.switchTo(context, PrivilegedMode.SHIZUKU)
+    // switchTo runs only inside the switch transaction's lock (W3-G05 §2.1); taken here as the runner does.
+    private fun switchToShizuku() = com.baba.callvault.server.ModeSwitchRunner.underSwitchLock {
+        RecorderBackend.switchTo(context, PrivilegedMode.SHIZUKU)
+    }
 
     private fun root() { ModeChangeWdRelease.shizukuProbe = { ShizukuProbe(true, "uid=0 version=13") } }
 

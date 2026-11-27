@@ -52,6 +52,10 @@ class ShizukuBackendStaleCallbackTest {
         every { Shizuku.checkSelfPermission() } returns PackageManager.PERMISSION_GRANTED
         every { Shizuku.unbindUserService(any(), any(), any()) } returns Unit
         RecorderConnection.forceClear("test setup")
+        // The delivery rule reads the saved mode at each arrival (W3-G05 §15.1); every bind follows ensureRunning, which attaches.
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        com.baba.callvault.data.AppPreferences(app).setPrivilegedMode(com.baba.callvault.data.PrivilegedMode.SHIZUKU)
+        ShizukuBackend.attach(app)
     }
 
     @After

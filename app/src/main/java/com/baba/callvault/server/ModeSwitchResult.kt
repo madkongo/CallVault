@@ -52,6 +52,30 @@ enum class ModeSwitchResult(@param:StringRes val messageRes: Int, val isReady: B
      */
     VoipNotArmed(R.string.mode_switch_voip_not_armed),
 
+    /** The gate found a call or a recording (W3-G05 §14.1): nothing was changed. */
+    RefusedCall(R.string.mode_switch_refused_call),
+
+    /** The recorder did not answer and the phone did not positively say "no call" (§14.1): nothing was changed. */
+    RefusedUnknown(R.string.mode_switch_refused_unknown),
+
+    /** Another recorder start held the Shizuku lock past its wait, so the teardown never ran (§14.1): nothing was changed. */
+    RefusedBusy(R.string.mode_switch_refused_busy),
+
+    /** The old recorder's destroy() did not answer within its bound (§15.2): the switch aborted and the keep-alive restarted. */
+    OldRecorderDidNotStop(R.string.mode_switch_old_recorder_did_not_stop),
+
+    /** The restore found the target's late recorder recording (§14.2 step 2): it was kept. */
+    TargetLateRecording(R.string.mode_switch_target_late_recording),
+
+    /** The restore found the target's late recorder not answering (§15.4, R2-L1): it was kept. */
+    TargetLateUnknown(R.string.mode_switch_target_late_unknown),
+
+    /**
+     * The target did not come up and there was nothing to restore, or the user chose "use anyway" or "switch anyway" (§2.4, §14.2).
+     * The text depends on the mode and carries the cause; see [SwitchOutcome].
+     */
+    TargetDown(R.string.mode_switch_down_by_choice_builtin),
+
     ;
 
     companion object {
@@ -85,3 +109,13 @@ enum class ModeSwitchResult(@param:StringRes val messageRes: Int, val isReady: B
         }
     }
 }
+
+/** Why a target did not come up, for the dialog: [textRes] is a readiness sentence or one of the `mode_switch_cause_*` phrases. */
+data class SwitchCause(val code: String, @param:StringRes val textRes: Int)
+
+/** How one switch transaction ended (W3-G05 §2.4): the result, its cause when the target is down, and N2-071's flag (§3.5). */
+data class SwitchOutcome(
+    val result: ModeSwitchResult,
+    val cause: SwitchCause? = null,
+    val listenerLeftOpen: Boolean = false,
+)
