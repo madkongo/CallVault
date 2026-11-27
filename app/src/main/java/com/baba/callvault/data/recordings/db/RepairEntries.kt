@@ -74,10 +74,18 @@ data class RepairSupersededEntry(
  * [completedAt]: set once a whole pass ran with nothing UNKNOWN; then the scan never runs again. [cursor]: the last catalog name a
  * run checked, in name order, so a library with more than one run's worth of eligible rows still completes over several runs
  * (Kotlin review LOW 2). [passHadUnknown]: this pass skipped a row it could not read, so reaching the end starts a new pass instead of
- * completing.
+ * completing. [restarts]: how many passes were started over because of such rows; at most three in total (review E2r2-1), after which
+ * the scan completes and [skipped] keeps the rows it never could read, one `reason<TAB>name` per line (private; never logged by name).
  */
 @Entity(tableName = "repair_scan_state")
-data class RepairScanStateEntry(@PrimaryKey val id: Int = 1, val completedAt: Long? = null, val cursor: String? = null, val passHadUnknown: Boolean = false)
+data class RepairScanStateEntry(
+    @PrimaryKey val id: Int = 1,
+    val completedAt: Long? = null,
+    val cursor: String? = null,
+    val passHadUnknown: Boolean = false,
+    val restarts: Int = 0,
+    val skipped: String = "",
+)
 
 @Dao
 interface RepairDao {

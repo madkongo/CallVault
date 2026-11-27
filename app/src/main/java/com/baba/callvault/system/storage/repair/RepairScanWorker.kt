@@ -64,19 +64,21 @@ class RepairScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker
         }
         val now = System.currentTimeMillis()
         var queuedNow = 0
-        var unqueued = 0
+        val unqueuedRows = ArrayList<Pair<String, String>>()
         for (row in report.broken) {
             // A row with no known size cannot be told from another file later: never read as "the one that was found".
-            val size = row.localSizeBytes ?: run { unqueued++; null } ?: continue
+            val size = row.localSizeBytes ?: run { unqueuedRows += RepairScan.REASON_NOT_QUEUED to row.displayName; null } ?: continue
             val ok = runCatchingSuspend { dao.insertPendingIfAbsent(RepairPendingEntry(row.displayName, row.localUri!!, size, now)) }.isSuccess
-            if (ok) queuedNow++ else unqueued++
+            if (ok) queuedNow++ else unqueuedRows += RepairScan.REASON_NOT_QUEUED to row.displayName
         }
-        val next = RepairScan.nextState(state, report, unqueued, now)
+        val unqueued = unqueuedRows.size
+        val next = RepairScan.nextState(state, report, unqueuedRows, now)
         CallEndLog.record(
             context,
             report.line() + " queued=$queuedNow not_queued=$unqueued resumed=${state?.cursor != null} " +
                 if (next.completedAt != null) "done" else if (next.cursor != null) "continues_next_start" else "new_pass_next_start",
         )
+        RepairScan.skippedLine(next)?.let { CallEndLog.record(context, it) }
         runCatchingSuspend { dao.setScanState(next) }
             .onFailure { AppLogger.w(TAG, "Could not store the scan's state: ${it.javaClass.simpleName}") }
     }

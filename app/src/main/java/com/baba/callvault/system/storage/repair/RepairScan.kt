@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage.repair
 
+import com.baba.callvault.data.recordings.db.RepairScanStateEntry
+
 import com.baba.callvault.data.recordings.db.RecordingEntry
 
 /**
@@ -36,6 +38,8 @@ object RepairScan {
         val stoppedBy: String?,
         /** The last catalog name this run handled (checked, skipped or excluded), in name order: where the next run starts. */
         val cursor: String? = null,
+        /** The rows this run could not read: (reason, name), reason `timeout` or `unreadable`. */
+        val unknownRows: List<Pair<String, String>> = emptyList(),
     ) {
         /** This run reached the end of the catalog (in name order). */
         val reachedEnd: Boolean get() = stoppedBy == null
@@ -82,6 +86,7 @@ object RepairScan {
         var stopped: String? = null
         val broken = ArrayList<RecordingEntry>()
         var cursor = startAfter
+        val unknownRows = ArrayList<Pair<String, String>>()
         for (row in rows.filter { startAfter == null || it.displayName > startAfter }.sortedBy { it.displayName }) {
             if (!candidate(row) || excluded(row.displayName, merged, superseded, queued)) { cursor = row.displayName; continue }
             if (!isLocal(row.localUri)) { cloud++; cursor = row.displayName; continue }
@@ -93,24 +98,44 @@ object RepairScan {
             when (check(row)) {
                 Check.CUT_OFF -> broken += row
                 Check.FINE -> Unit
-                Check.UNKNOWN -> unknown++
-                Check.TIMED_OUT -> { unknown++; timeouts++ }
+                Check.UNKNOWN -> { unknown++; unknownRows += REASON_UNREADABLE to row.displayName }
+                Check.TIMED_OUT -> { unknown++; timeouts++; unknownRows += REASON_TIMEOUT to row.displayName }
             }
         }
-        return Report(checked, broken, cloud, unknown, stopped, cursor)
+        return Report(checked, broken, cloud, unknown, stopped, cursor, unknownRows)
     }
 
+    const val REASON_TIMEOUT = "timeout"
+    const val REASON_UNREADABLE = "unreadable"
+    const val REASON_NOT_QUEUED = "not_queued"
+
+    /** A pass that met an unreadable row starts over at most this many times in total; then the scan completes (review E2r2-1). */
+    const val MAX_RESTARTS = 3
+
     /**
-     * The scan state after a run (Kotlin review LOW 2). Short of the end: remember the cursor and whether this pass met an UNKNOWN. At
-     * the end: complete only when the whole pass was clean; otherwise start a new pass at the next start. [unqueued] counts found rows
-     * that could not be queued (they are UNKNOWN too). Pure.
+     * The scan state after a run (Kotlin review LOW 2; review E2r2-1). Short of the end: keep the cursor and add this run's unreadable
+     * rows ([unqueued] too: found rows that could not be queued). At the end of a clean pass: done. At the end of a pass with unreadable
+     * rows: start over at the next start, at most [MAX_RESTARTS] times in total; after that the scan is done and the rows it never could
+     * read stay recorded in [RepairScanStateEntry.skipped], so it never re-runs at every app start. Pure.
      */
-    fun nextState(prev: com.baba.callvault.data.recordings.db.RepairScanStateEntry?, report: Report, unqueued: Int, nowMs: Long): com.baba.callvault.data.recordings.db.RepairScanStateEntry {
-        val passUnknown = (prev?.passHadUnknown ?: false) || report.skippedUnknown > 0 || unqueued > 0
+    fun nextState(prev: RepairScanStateEntry?, report: Report, unqueued: List<Pair<String, String>>, nowMs: Long): RepairScanStateEntry {
+        val restarts = prev?.restarts ?: 0
+        val skipped = (prev?.skipped.orEmpty().split('\n').filter { it.isNotEmpty() } +
+            (report.unknownRows + unqueued).map { (reason, name) -> "$reason\t$name" }).distinct()
+        val unknown = skipped.isNotEmpty()
         return when {
-            !report.reachedEnd -> com.baba.callvault.data.recordings.db.RepairScanStateEntry(completedAt = null, cursor = report.cursor, passHadUnknown = passUnknown)
-            passUnknown -> com.baba.callvault.data.recordings.db.RepairScanStateEntry(completedAt = null, cursor = null, passHadUnknown = false)
-            else -> com.baba.callvault.data.recordings.db.RepairScanStateEntry(completedAt = nowMs, cursor = null, passHadUnknown = false)
+            !report.reachedEnd -> RepairScanStateEntry(cursor = report.cursor, passHadUnknown = unknown, restarts = restarts, skipped = skipped.joinToString("\n"))
+            !unknown -> RepairScanStateEntry(completedAt = nowMs, restarts = restarts)
+            restarts < MAX_RESTARTS -> RepairScanStateEntry(restarts = restarts + 1)
+            else -> RepairScanStateEntry(completedAt = nowMs, passHadUnknown = true, restarts = restarts, skipped = skipped.joinToString("\n"))
         }
+    }
+
+    /** The always-on line for a scan that completed with rows it never could read: counts per reason, never a name. Null otherwise. */
+    fun skippedLine(state: RepairScanStateEntry): String? {
+        if (state.completedAt == null || state.skipped.isEmpty()) return null
+        val reasons = state.skipped.split('\n').filter { it.isNotEmpty() }.groupingBy { it.substringBefore('\t') }.eachCount()
+        return "scan: done after ${state.restarts} restarts; ${reasons.values.sum()} file(s) skipped as never readable " +
+            reasons.entries.sortedBy { it.key }.joinToString(" ") { "${it.key}=${it.value}" } + "; they stay as they are and are not scanned again"
     }
 }

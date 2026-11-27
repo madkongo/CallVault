@@ -117,7 +117,7 @@ class RepairScanTest {
         val opened = ArrayList<String>()
         repeat(3) {
             val r = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }, startAfter = state?.cursor) { opened += it.displayName; Check.FINE }
-            state = RepairScan.nextState(state, r, unqueued = 0, nowMs = 9L)
+            state = RepairScan.nextState(state, r, unqueued = emptyList(), nowMs = 9L)
         }
         assertEquals("every row once", 1200, opened.toSet().size)
         assertEquals(1200, opened.size)
@@ -129,13 +129,62 @@ class RepairScanTest {
         val rows = (1..600).map { row("t%04d.m4a".format(it)) }
         var state: com.baba.callvault.data.recordings.db.RepairScanStateEntry? = null
         val r1 = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }) { if (it.displayName == "t0007.m4a") Check.UNKNOWN else Check.FINE }
-        state = RepairScan.nextState(state, r1, 0, 9L)
+        state = RepairScan.nextState(state, r1, emptyList(), 9L)
         assertEquals("t0500.m4a", state.cursor)
         assertTrue(state.passHadUnknown)
         val r2 = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }, startAfter = state.cursor) { Check.FINE }
-        state = RepairScan.nextState(state, r2, 0, 9L)
+        state = RepairScan.nextState(state, r2, emptyList(), 9L)
         assertEquals(null, state.completedAt)
         assertEquals("the next start begins a new pass", null, state.cursor)
         assertFalse(state.passHadUnknown)
+    }
+
+    // ---- round 2 follow-up, E2r2-1: a pass with an unreadable file starts over at most 3 times, then completes
+
+    @Test
+    fun `a file that is never readable restarts the pass three times at most, then the scan completes with it recorded as skipped`() {
+        val stuck = "t0002.m4a"
+        val rows = (1..5).map { row("t%04d.m4a".format(it)) } + row("q.m4a", uri = null) // a row with no local copy, never opened
+        var state: com.baba.callvault.data.recordings.db.RepairScanStateEntry? = null
+        var passes = 0
+        while (state?.completedAt == null) {
+            check(++passes <= 10) { "the scan never completes" }
+            val r = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }, startAfter = state?.cursor) {
+                if (it.displayName == stuck) Check.TIMED_OUT else Check.FINE
+            }
+            state = RepairScan.nextState(state, r, emptyList(), 9L)
+        }
+        assertEquals("one first pass and three restarts", 4, passes)
+        assertEquals(RepairScan.MAX_RESTARTS, state!!.restarts)
+        assertEquals("timeout\t$stuck", state!!.skipped)
+        val line = RepairScan.skippedLine(state!!)!!
+        assertTrue(line, line.contains("timeout=1"))
+        assertFalse("the always-on line never names the file: $line", line.contains("t0002"))
+    }
+
+    @Test
+    fun `a clean pass after a restart completes with nothing skipped and no skipped line`() {
+        val rows = listOf(row("a.m4a"), row("b.m4a"))
+        var reads = 0
+        val r1 = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }) { if (it.displayName == "a.m4a" && reads++ == 0) Check.UNKNOWN else Check.FINE }
+        val s1 = RepairScan.nextState(null, r1, emptyList(), 9L)
+        assertEquals(1, s1.restarts)
+        val r2 = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }, startAfter = s1.cursor) { Check.FINE }
+        val s2 = RepairScan.nextState(s1, r2, emptyList(), 9L)
+        assertEquals(9L, s2.completedAt)
+        assertEquals("", s2.skipped)
+        assertEquals(null, RepairScan.skippedLine(s2))
+    }
+
+    @Test
+    fun `a found file that could not be queued counts as unreadable for the cap`() {
+        val rows = listOf(row("a.m4a"))
+        var state: com.baba.callvault.data.recordings.db.RepairScanStateEntry? = null
+        repeat(4) {
+            val r = RepairScan.run(rows, emptySet(), emptySet(), emptySet(), { 0L }, startAfter = state?.cursor) { Check.CUT_OFF }
+            state = RepairScan.nextState(state, r, listOf(RepairScan.REASON_NOT_QUEUED to "a.m4a"), 9L)
+        }
+        assertEquals(9L, state!!.completedAt)
+        assertTrue(RepairScan.skippedLine(state!!)!!.contains("not_queued=1"))
     }
 }
