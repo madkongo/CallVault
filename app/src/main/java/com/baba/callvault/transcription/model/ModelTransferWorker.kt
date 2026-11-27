@@ -87,7 +87,13 @@ class ModelTransferWorker(
         runCatching { setForeground(getForegroundInfo()) }
             .onFailure { AppLogger.w(TAG, "Could not run the ${model.id} transfer in the foreground: ${it.message}") }
         when (inputData.getString(KEY_OP)) {
-            OP_IMPORT -> importModel(model, uri)
+            OP_IMPORT -> importModel(model, uri).also {
+                // A restored model resolves MODEL_MISSING exactly like a finished download (G10-B r2b): the run that
+                // waited for it starts now, not after its back-off.
+                if (ModelRepository.isInstalled(applicationContext, model)) {
+                    com.baba.callvault.transcription.TranscriptionKick.request(applicationContext, com.baba.callvault.transcription.TranscriptionKick.Reason.MODEL_READY)
+                }
+            }
             OP_BACKUP -> backupModel(model, uri)
             else -> {
                 AppLogger.e(TAG, "Transfer of ${model.id} started with no known op")
