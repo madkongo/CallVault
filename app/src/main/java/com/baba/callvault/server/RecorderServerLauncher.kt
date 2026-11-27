@@ -38,24 +38,6 @@ object RecorderServerLauncher {
 
     private const val TAG = RecorderLogMarkers.LAUNCHER_TAG
 
-    /** Who asked for the launch in progress ([RecorderCaller]); set by [RecorderBackend], read for the always-on log (BabApps #95). */
-    @Volatile
-    internal var launchCaller: String = "unknown"
-
-    /**
-     * True when the last launch found a daemon recording the call in progress and left it alone (see
-     * [clearStaleDaemons]). The caller must then record NOTHING more for that call: no local capture beside it.
-     */
-    @Volatile
-    var lastLaunchSparedDaemon: Boolean = false
-        private set
-
-    fun clearSparedDaemon() { lastLaunchSparedDaemon = false }
-
-    /** Set when a run really tried to launch the daemon (not when it found it up); read by [RecorderBackend]. */
-    @Volatile
-    internal var launchedThisRun: Boolean = false
-
     /** Fully-qualified class name app_process invokes (its `static void main(String[])`). */
     private const val DAEMON_FQCN = "com.baba.callvault.server.RecorderServer"
 
@@ -112,9 +94,6 @@ object RecorderServerLauncher {
         "for p in \$(pgrep -f 'com.baba.callvault.server.Recorder[S]erver' 2>/dev/null); do " +
             "echo \"\$p \$(tr '\\0' ' ' < /proc/\$p/cmdline 2>/dev/null)\"; done; echo ${StaleDaemonPolicy.END_MARKER}"
 
-    /** Drain cap for [killStaleDaemons]; the command isn't backgrounded, so it usually EOFs sooner. */
-    private const val KILL_DRAIN_MS = 1500L
-
     /**
      * Below this device uptime, a reboot has just cleared every process, so no stale/orphaned daemon
      * can exist — [killStaleDaemons] would only burn a shell round-trip on the latency-critical
@@ -162,10 +141,11 @@ object RecorderServerLauncher {
      * we [AdbShell.forceReconnect] before retrying.
      *
      * @param context   App context; its `applicationInfo.sourceDir` (the installed APK) is the CLASSPATH.
+     * @param launch    this run's own [LaunchContext] (G06-A): who asked, whether it launched, whether it spared a daemon.
      * @param timeoutMs Total budget to wait for the daemon's binder across all attempts.
      * @return true if the daemon's binder is available in [RecorderConnection] (already or after launch).
      *
-     * **@Synchronized**: serialise launch attempts. STANDBY and START_RECORDING (and boot) can call this
+     * **Serialised** on [AdbShell.heavyAdbLock] (once `@Synchronized`): serialise launch attempts. STANDBY and START_RECORDING (and boot) can call this
      * near-simultaneously; without serialisation the concurrent runs call disconnect()/reconnect on each
      * other mid-connect and spawn duplicate daemons — observed to thrash the embedded ADB connection into
      * a "Stream closed" state. One launch at a time; the second caller sees the connected binder and returns.
@@ -173,18 +153,26 @@ object RecorderServerLauncher {
     // 24s total / 3 attempts = 8s per attempt. The old 12s (=4s/attempt) was shorter than the daemon's
     // cold-start, so attempt 1 ALWAYS timed out and we burned ~8s before even retrying — the biggest
     // avoidable chunk of the post-reap "starting up" window a call races. 8s comfortably covers a cold boot.
-    fun ensureServerRunning(context: Context, timeoutMs: Long = 24_000): Boolean =
+    fun ensureServerRunning(context: Context, launch: LaunchContext, timeoutMs: Long = 24_000): Boolean =
         // Serialize with the update installer (and other daemon launches) on the shared ADB lock, so
         // a launch's reconnect/WD-toggle never tears down an in-flight update install stream.
-        synchronized(AdbShell.heavyOperationLock) {
+        // The only waiting entry (G06-A). `stop` is { false } until G06-B passes the call's own stop, so it waits for the
+        // holder exactly as the old monitor did; onBusy is reached only once a stop is passed.
+        AdbShell.heavyAdbLock.withLockWaiting(
+            "the daemon launch",
+            stop = { false },
+            onBusy = { holder ->
+                AppLogger.w(TAG, "Not launching: the heavy ADB lock is held by ${holder ?: "someone"} and this caller stopped waiting")
+                false
+            },
+        ) {
             // Holds the Wireless-debugging lease across the whole launch. Without it, a settings screen
             // finishing its USB probe could switch WD off midway through — and switching it off drops
             // the embedded ADB connection this launch is running on.
-            AdbShell.asAdbUser(context, "the daemon launch") { ensureServerRunningLocked(context, timeoutMs) }
+            AdbShell.asAdbUser(context, "the daemon launch") { ensureServerRunningLocked(context, launch, timeoutMs) }
         }
 
-    private fun ensureServerRunningLocked(context: Context, timeoutMs: Long): Boolean {
-        lastLaunchSparedDaemon = false
+    private fun ensureServerRunningLocked(context: Context, launch: LaunchContext, timeoutMs: Long): Boolean {
         if (RecorderConnection.isConnected) {
             AppLogger.d(TAG, "Recorder daemon already connected; reusing existing binder")
             // On a phone seen pausing the app, skip the advisory USB-default refresh: this is the start of a
@@ -206,11 +194,11 @@ object RecorderServerLauncher {
 
         // Always on (BabApps #95): who asked for this launch, and how long it took. A launch is rare (a cold start or a
         // recovery), so this is one line at the start and one at the end, in the file every debug report carries.
-        launchedThisRun = true
+        launch.launchedThisRun = true
         val askedAt = SystemClock.elapsedRealtime()
-        val caller = launchCaller
+        val caller = launch.caller
         TransportTimeline.event(context, "daemon launch requested by $caller")
-        val ok = launchWithAttempts(context, apk, perAttemptMs)
+        val ok = launchWithAttempts(context, launch, apk, perAttemptMs)
         TransportTimeline.event(
             context,
             "daemon launch for $caller finished: connected=$ok after ${SystemClock.elapsedRealtime() - askedAt}ms",
@@ -233,7 +221,7 @@ object RecorderServerLauncher {
         return ok
     }
 
-    private fun launchWithAttempts(context: Context, apk: String, perAttemptMs: Long): Boolean {
+    private fun launchWithAttempts(context: Context, launch: LaunchContext, apk: String, perAttemptMs: Long): Boolean {
 
         repeat(MAX_LAUNCH_ATTEMPTS) { attempt ->
             val n = attempt + 1
@@ -250,7 +238,7 @@ object RecorderServerLauncher {
             else AdbShell.forceReconnect(context)
             // Offline mode: if we couldn't connect, the loopback listener is DOWN (e.g. tcpip cleared on
             // reboot). Re-ARM it (a deliberate, transient WD bootstrap) rather than run on persistent
-            // Wireless Debugging — WD's adbd churn is what kills the daemon. Held under heavyOperationLock
+            // Wireless Debugging — WD's adbd churn is what kills the daemon. Held under heavyAdbLock
             // (this method), so armLoopbackIfNeeded's lock is re-entrant. No-op/fast when already armed.
             if (!connected && AppPreferences(context).isOfflineRecordingEnabled()) {
                 // adbd stopped: re-arming goes through mDNS, which cannot answer, so it would only burn its
@@ -296,9 +284,9 @@ object RecorderServerLauncher {
                 // A daemon is recording the call in progress and was left alone (see clearStaleDaemons). Launching another
                 // would put two recorders on the audio input, so stop here; its hand-over may still be on its way, and
                 // the daemon sends it again when it sees this app's process die while recording.
-                lastLaunchSparedDaemon = true
+                launch.sparedDaemon = true
                 val ok = pollConnected(SPARED_WAIT_MS)
-                if (ok) lastLaunchSparedDaemon = false
+                if (ok) launch.sparedDaemon = false
                 AppLogger.w(TAG, "Attempt $n: left a recording daemon alone, no second one launched; its binder ${if (ok) "arrived" else "has NOT arrived yet"}")
                 if (ok) applyWdPolicy(context)
                 return ok
@@ -443,7 +431,7 @@ object RecorderServerLauncher {
      * self-exclusion detail. The command is not backgrounded, so the shell EOFs when the scan finishes.
      */
     private fun killStaleDaemons(context: Context) {
-        runShell(context, KILL_STALE_CMD)
+        runShell(context, "cv-launcher-kill", KILL_STALE_CMD)
     }
 
     /**
@@ -480,7 +468,11 @@ object RecorderServerLauncher {
             AfterCallPolicy.isCallAudioMode(mode)
         }.onFailure { AppLogger.w(TAG, "Could not read the audio mode: ${it.message}") }.getOrNull()
 
-        override fun probeOutput(): String? = runShell(context, LIST_DAEMONS_CMD)
+        override fun probeOutput(): String? = runShell(
+            context, "cv-launcher-scan", LIST_DAEMONS_CMD,
+            stopWhen = { text -> text.lines().any { it.trim() == StaleDaemonPolicy.END_MARKER } },
+            park = DebugFaults.current().has(DebugFaults.Fault.BRINGUP_PARK_SCAN),
+        )
         override fun kill() = killStaleDaemons(context)
         override fun log(line: String) = AppLogger.i(TAG, line)
         override fun warn(line: String) = AppLogger.w(TAG, line)
@@ -489,25 +481,20 @@ object RecorderServerLauncher {
         override fun noteSpared() = SpareMemory.shared.noteSpared(SystemClock.elapsedRealtime())
     })
 
-    /** Runs [command] over the embedded shell and returns what it printed, or null when the shell failed outright. */
-    private fun runShell(context: Context, command: String): String? {
-        val out = StringBuilder()
-        val failure = runCatching {
-            AdbShell.openShell(context, command).use { shell ->
-                val deadline = System.currentTimeMillis() + KILL_DRAIN_MS
-                shell.openInputStream().use { input ->
-                    val buf = ByteArray(256)
-                    while (System.currentTimeMillis() < deadline) {
-                        val n = input.read(buf)
-                        if (n < 0) break
-                        out.append(String(buf, 0, n))
-                    }
-                }
-            }
-        }.exceptionOrNull()
-        if (failure != null) AppLogger.w(TAG, "Shell scan ended early: ${failure.message} (read ${out.length} chars)")
-        return if (failure != null && out.isEmpty()) null else out.toString()
-    }
+    /**
+     * Runs [command] over the embedded shell and returns what it printed, or null when nothing could be read. Bounded by
+     * [LauncherShellRead] (N2-040): a read that parks is given up after [LauncherShellRead.CAP_MS] and its stream closed,
+     * so it can no longer hold the heavy ADB lock. A cut-short scan lacks its end marker and so reads as unknown.
+     */
+    private fun runShell(context: Context, name: String, command: String, stopWhen: (String) -> Boolean = { false }, park: Boolean = false): String? =
+        LauncherShellRead.read(
+            name,
+            open = { AdbShell.openShell(context, command) },
+            input = { it.openInputStream() },
+            stopWhen = stopWhen,
+            park = park,
+            log = { AppLogger.w(TAG, it) },
+        )
 
     /** Polls [RecorderConnection.isConnected] up to [waitMs]. Returns true as soon as connected. */
     private fun pollConnected(waitMs: Long): Boolean {

@@ -26,7 +26,15 @@ import java.util.concurrent.TimeoutException
  */
 class SingleFlight<T> {
 
+    /** The run in flight, or null. Written only under this object's monitor; cleared only by the run that set it. */
+    @Volatile
     private var current: CompletableFuture<T>? = null
+
+    /**
+     * True while a run is in progress (G06-A, #280). A plain volatile read, no lock. It can be stale by the time it is
+     * used, so it is never a promise that a later [run] will or will not join.
+     */
+    val isRunning: Boolean get() = current != null
 
     /**
      * @param onJoin called on a caller that joined a run already in progress, before it waits.
@@ -57,15 +65,23 @@ class SingleFlight<T> {
             }
         }
         val future = mine!!
-        try {
-            val result = block()
-            future.complete(result)
-            return result
+        // The slot is freed BEFORE the result is published. Freed after (as it was), a joiner woken by the result that
+        // asked again at once could still find this finished run in the slot and take its stale result instead of
+        // starting a run of its own (measured: SingleFlightTest).
+        val result = try {
+            block()
         } catch (t: Throwable) {
+            release(future)
             future.completeExceptionally(t)
             throw t
-        } finally {
-            synchronized(this) { current = null }
         }
+        release(future)
+        future.complete(result)
+        return result
+    }
+
+    /** Frees the slot only if it still holds [mine] (#280): a run can never clear a newer run's slot. */
+    private fun release(mine: CompletableFuture<T>) {
+        synchronized(this) { if (current === mine) current = null }
     }
 }

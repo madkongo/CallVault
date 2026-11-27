@@ -54,6 +54,9 @@ object DebugFaults {
 
         /** G07-A §11 E3: the backup alarm's delays divided by n (app side, debug builds only). */
         BACKUP_SCALE("backup_scale"),
+
+        /** G06-A (E1): the launcher's daemon scan read parks until its bound gives up on it. App side. */
+        BRINGUP_PARK_SCAN("bringup_park_scan"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

@@ -79,10 +79,10 @@ object UpdateInstaller {
         // Hold the shared ADB lock for the whole connect+stream so a concurrent daemon launch can't
         // reconnect the transport out from under the in-flight install stream (the "Stream closed
         // mid-send" collision). A daemon launch requested meanwhile simply waits for this to finish.
-        return synchronized(AdbShell.heavyOperationLock) {
+        return AdbShell.heavyAdbLock.withLockBlocking("the update install") {
             // Asked again once the lock is ours: a call's daemon bring-up holds this lock, so the check above can be
             // seconds old by now, with the call that took the lock already being recorded (review C3).
-            if (!CallInProgressGate.mayInstall(context)) return@synchronized ShellResult.DEFERRED_CALL_IN_PROGRESS
+            if (!CallInProgressGate.mayInstall(context)) return@withLockBlocking ShellResult.DEFERRED_CALL_IN_PROGRESS
             installLocked(context, apkFile, size)
         }
     }

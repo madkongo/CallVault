@@ -40,7 +40,7 @@ object AdbdChurnNotice {
      * answering a moment ago is one CallVault stopped and owes a restart.
      *
      * The heal itself does not run here. [ShizukuRestarter.healAfterAdbdRestart] hands it to a thread
-     * that queues behind [AdbShell.heavyOperationLock], so it can never get in front of the ADB work
+     * that queues behind [AdbShell.heavyAdbLock], so it can never get in front of the ADB work
      * this wraps, and [block]'s result reaches the caller with no added delay.
      *
      * @param what a short description of the operation, for the log.

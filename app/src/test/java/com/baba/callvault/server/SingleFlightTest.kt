@@ -5,6 +5,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -92,6 +93,59 @@ class SingleFlightTest {
         } finally {
             release.countDown()
             pool.shutdownNow()
+        }
+    }
+
+    // ---- G06-A (BabApps #436, #280 A part): the slot is cleared by identity, and isRunning is a plain volatile read ----
+
+    @Test
+    fun `isRunning is true only while a run is in progress, including one that fails`() {
+        val flight = SingleFlight<Int>()
+        assertFalse(flight.isRunning)
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val pool = Executors.newSingleThreadExecutor()
+        try {
+            val leader = pool.submit<Result<Int>> { runCatching { flight.run { started.countDown(); release.await(5, TimeUnit.SECONDS); error("failed") } } }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            assertTrue("a run is in flight", flight.isRunning)
+            release.countDown()
+            assertTrue(leader.get(5, TimeUnit.SECONDS).isFailure)
+            assertFalse("the failed run cleared its own slot", flight.isRunning)
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+        }
+    }
+
+    @Test
+    fun `a joiner woken by the finished run that asks again at once starts a new run, never rejoins the finished one`() {
+        // The slot is cleared (by identity) BEFORE the run's result is published, so a caller woken by that result cannot
+        // find the finished run still in the slot and take its stale result.
+        val flight = SingleFlight<Int>()
+        val runs = AtomicInteger()
+        repeat(200) {
+            val started = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val pool = Executors.newFixedThreadPool(2)
+            try {
+                val leader = pool.submit<Int> { flight.run { started.countDown(); release.await(5, TimeUnit.SECONDS); runs.incrementAndGet() } }
+                assertTrue(started.await(5, TimeUnit.SECONDS))
+                val joinedLatch = CountDownLatch(1)
+                val again = pool.submit<Pair<Int, Int>> {
+                    val first = flight.run(onJoin = { joinedLatch.countDown() }) { -1 }
+                    first to flight.run { runs.incrementAndGet() }
+                }
+                assertTrue(joinedLatch.await(5, TimeUnit.SECONDS))
+                release.countDown()
+                val led = leader.get(5, TimeUnit.SECONDS)
+                val (joinedResult, second) = again.get(5, TimeUnit.SECONDS)
+                assertEquals(led, joinedResult)
+                assertTrue("the second ask ran its own work, got $second after $led", second > led)
+            } finally {
+                release.countDown()
+                pool.shutdownNow()
+            }
         }
     }
 }
