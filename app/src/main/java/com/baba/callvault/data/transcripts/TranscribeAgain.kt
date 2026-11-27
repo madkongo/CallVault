@@ -69,7 +69,8 @@ object TranscribeAgain {
         if (deleteSummary) TranscribeAgainBackup.deleteSummaryWhenDone(context, displayName)
         else TranscribeAgainBackup.forgetSummaryChoice(context, displayName)
         AppLogger.i(TAG, "Transcribing again (service ${service?.key ?: "setting"}, language ${language ?: "setting"})")
-        TranscriptionScheduler.runNow(context, displayName, language = language, userRequested = true, service = service)
+        // The delete sequence is read now, at the request (G11-A2): a text delete made after this tap still wins.
+        TranscriptionScheduler.requestNow(context, displayName, language = language, userRequested = true, service = service)
     }
 
     /** Whether any of [displayNames] has a summary, which the dialog then offers to delete. */

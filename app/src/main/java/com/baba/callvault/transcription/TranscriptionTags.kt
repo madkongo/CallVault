@@ -26,6 +26,9 @@ internal object TranscriptionTags {
     const val USER = "cv_tx_user:1"
     const val REQSEQ_PREFIX = "cv_tx_reqseq:"
 
+    /** The explicit UNREAD flag (G10 §2.7, r2 M5): the request site could not read the sequence. Distinct from a real 0. */
+    const val REQSEQ_UNREAD = REQSEQ_PREFIX + "unread"
+
     /** On the sweep's one-time retry only: like the nightly sweep it holds stale rows back only while it RUNS (§3.4). */
     const val SWEEP_RETRY = "cv_transcription_sweep_retry"
 
@@ -43,6 +46,7 @@ internal object TranscriptionTags {
         val service: String? = null,
         val userRequested: Boolean = false,
         val requestSeq: Long? = null,
+        val requestSeqUnread: Boolean = false,
     ) {
         /** 2.5.1 work, or anything else without a kind: it cannot be told apart or rebuilt (§3.10). */
         val isTagged: Boolean get() = kind != null
@@ -54,7 +58,7 @@ internal object TranscriptionTags {
         request.language?.let { add(LANG_PREFIX + it) }
         request.service?.let { add(SERVICE_PREFIX + it) }
         if (request.userRequested) add(USER)
-        request.requestSeq?.let { add(REQSEQ_PREFIX + it) }
+        if (request.requestSeqUnread) add(REQSEQ_UNREAD) else request.requestSeq?.let { add(REQSEQ_PREFIX + it) }
     }
 
     fun parse(tags: Set<String>): Request {
@@ -65,7 +69,8 @@ internal object TranscriptionTags {
             language = valueOf(LANG_PREFIX),
             service = valueOf(SERVICE_PREFIX),
             userRequested = USER in tags,
-            requestSeq = valueOf(REQSEQ_PREFIX)?.toLongOrNull(),
+            requestSeq = tags.firstNotNullOfOrNull { if (it.startsWith(REQSEQ_PREFIX)) it.removePrefix(REQSEQ_PREFIX).toLongOrNull() else null },
+            requestSeqUnread = REQSEQ_UNREAD in tags,
         )
     }
 }

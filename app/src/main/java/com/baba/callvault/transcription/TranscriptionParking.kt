@@ -36,6 +36,9 @@ internal object TranscriptionParking {
         val userRequested: Boolean,
         val service: String?,
         val afterCall: Boolean,
+        /** The delete-stamp sequence the request carried (G10 §2.7): kept through the parking, never re-read. Null = absent. */
+        val requestSeq: Long? = null,
+        val requestSeqUnread: Boolean = false,
     ) {
         /** One run per recording, whatever its language or engine: asking again for the same call replaces it. */
         val key: String get() = displayName?.let { "n:$it" } ?: QUEUE_KEY
@@ -51,6 +54,8 @@ internal object TranscriptionParking {
             .put("user", parked.userRequested)
             .put("service", parked.service ?: JSONObject.NULL)
             .put("afterCall", parked.afterCall)
+            .put("requestSeq", parked.requestSeq ?: JSONObject.NULL)
+            .put("requestSeqUnread", parked.requestSeqUnread)
         // Committed: a parked run that a process kill forgets is a run nobody ever starts. Callers are on a worker or IO thread.
         prefs(context).edit().putString(parked.key, json.toString()).commit()
     }
@@ -64,6 +69,9 @@ internal object TranscriptionParking {
                 userRequested = json.optBoolean("user", false),
                 service = json.optString("service").takeIf { !json.isNull("service") && it.isNotEmpty() },
                 afterCall = json.optBoolean("afterCall", false),
+                // A record parked by an older build has none: absent, which is 0 (r3 R3-2).
+                requestSeq = if (json.has("requestSeq") && !json.isNull("requestSeq")) json.getLong("requestSeq") else null,
+                requestSeqUnread = json.optBoolean("requestSeqUnread", false),
             )
         }.onFailure { AppLogger.w(TAG, "Dropped an unreadable parked run ($key): ${it.message}") }.getOrNull()
     }

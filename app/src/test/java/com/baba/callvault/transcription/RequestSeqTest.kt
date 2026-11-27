@@ -1,0 +1,155 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.transcription
+
+import android.content.Context
+import androidx.core.net.toUri
+import androidx.test.core.app.ApplicationProvider
+import androidx.work.Data
+import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.data.transcripts.LibraryRowActions
+import com.baba.callvault.data.transcripts.LibraryTextDeleter
+import com.baba.callvault.data.transcripts.TextDeleteTestKit
+import com.baba.callvault.data.transcripts.TranscribeAgain
+import com.baba.callvault.data.transcripts.TranscriptRepository
+import com.baba.callvault.data.transcripts.db.TextKind
+import com.baba.callvault.data.transcripts.db.TranscriptDatabase
+import com.baba.callvault.data.transcripts.db.TranscriptEntry
+import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
+import com.baba.callvault.data.transcripts.db.TranscriptState
+import com.baba.callvault.transcription.QueueTestKit.Outcome
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * G11-A2 §8 `RequestSeqTest` (R3-M1): "a run requested before a delete and claimed after it stores nothing." Through the real
+ * request sites (a tap's retry, Transcribe again, the queue drain), the real WorkManager request (its inputs as the worker reads
+ * them), the real Room stamps written by [LibraryTextDeleter], and the real runner's pre-check.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class RequestSeqTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val script = QueueTestKit.Script()
+    private val db get() = TranscriptDatabase.get(context)
+    private val names = listOf("a.ogg", "b.ogg", "other.ogg")
+
+    @Before
+    fun setUp() {
+        FakeNativeAbort.install()
+        QueueTestKit.reset(context, rows = names, catalogued = names)
+        QueueTestKit.startWorkManager(context, script)
+        TextDeleteTestKit.reset(context)
+        DeleteStamps.reader = DeleteStamps.RoomReader
+        LibraryTextDeleter.enqueueWorker = { _, _ -> }
+        LibraryTextDeleter.cancels = LibraryTextDeleter.Cancels({ _, _ -> }, { _, _ -> })
+        script.next = { Outcome.SUCCESS }
+    }
+
+    @After
+    fun tearDown() {
+        QueueTestKit.reset(context, rows = names, catalogued = names)
+        TextDeleteTestKit.reset(context)
+        context.getSharedPreferences("cv_transcribe_again", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    private suspend fun catalogued(name: String) = RecordingCatalog.recordLocal(context, name, "content://local/$name".toUri(), 10L, 100L)
+
+    /** The request the worker would build from the enqueued run's inputs (TranscriptionWorker's own reading). */
+    private fun requestOf(input: Data) = RunRequest(
+        RunKind.TAP,
+        requestSeq = input.getLong(TranscriptionWorker.KEY_REQUEST_SEQ, 0L),
+        requestSeqUnread = input.getBoolean(TranscriptionWorker.KEY_REQUEST_SEQ_UNREAD, false),
+    )
+
+    private suspend fun run(name: String, request: RunRequest) =
+        TranscriptionRunner(context, audioDurationMs = { 60_000L }, onFinished = { _, _ -> }) { _, _, _, _, _, _, _ ->
+            listOf(TranscriptSegment(0, 1000, "שלום עולם"))
+        }.runBatch("small-q5_1", "/models/small.bin", "he", listOf(name), request = request)
+
+    @Test
+    fun `a tap reads the sequence when requested - a delete before it does not block, a delete after it stores nothing`() = runBlocking {
+        catalogued("a.ogg"); catalogued("b.ogg")
+        // "a" was transcribed and its text deleted yesterday; the user now taps Transcribe on it again.
+        LibraryTextDeleter.deleteNow(context, listOf("a.ogg"), LibraryRowActions.Page.Transcripts, seq = 1L)
+        val stampBefore = db.textDeleteDao().maxId()!!
+
+        TranscriptRepository.retry(context, "a.ogg")
+        val tapA = requestOf(script.runs.last().second)
+        assertEquals("the sequence read at the request", stampBefore, tapA.requestSeq)
+        run("a.ogg", tapA)
+        assertEquals("a delete made BEFORE the request blocked it", TranscriptState.DONE, db.transcriptDao().findTranscript("a.ogg")?.state)
+
+        // Requested now, claimed after a delete (the run waits on the permit while the user deletes the text).
+        TranscriptRepository.retry(context, "b.ogg")
+        val tapB = requestOf(script.runs.last().second)
+        LibraryTextDeleter.deleteNow(context, listOf("b.ogg"), LibraryRowActions.Page.Transcripts, seq = 2L)
+        run("b.ogg", tapB)
+        assertNull("deleted text came back", db.transcriptDao().observe("b.ogg").first())
+    }
+
+    @Test
+    fun `Transcribe again reads the sequence when requested`() = runBlocking {
+        catalogued("a.ogg")
+        db.transcriptDao().upsertTranscript(TranscriptEntry("a.ogg", TranscriptState.DONE, "m", "he", 5L, null))
+        db.transcriptDao().replaceSegments("a.ogg", listOf(TranscriptSegmentEntry(displayName = "a.ogg", startMs = 0, endMs = 1, text = "old")))
+        val stamp = db.textDeleteDao().stamp("other.ogg", TextKind.TRANSCRIPT, 1L)
+
+        TranscribeAgain.start(context, "a.ogg", language = null, service = null, deleteSummary = false)
+
+        val tags = TranscriptionTags.parse(QueueTestKit.tapInfos(context, "a.ogg").single().tags)
+        assertEquals(stamp, tags.requestSeq)
+        assertEquals(stamp, script.runs.last().second.getLong(TranscriptionWorker.KEY_REQUEST_SEQ, -1L))
+    }
+
+    @Test
+    fun `an unreadable read is the explicit UNREAD flag on a tap (input and tag), never 0`() = runBlocking {
+        catalogued("a.ogg")
+        DeleteStamps.reader = object : DeleteStamps.Reader {
+            override suspend fun newestId(context: Context, name: String, kind: DeleteStamps.Kind): Long? = error("unreadable")
+            override suspend fun maxId(context: Context): Long? = error("unreadable")
+        }
+
+        TranscriptRepository.retry(context, "a.ogg")
+
+        val input = script.runs.last().second
+        assertTrue(input.getBoolean(TranscriptionWorker.KEY_REQUEST_SEQ_UNREAD, false))
+        val tags = TranscriptionTags.parse(QueueTestKit.tapInfos(context, "a.ogg").single().tags)
+        assertTrue(tags.requestSeqUnread)
+        assertNull("an UNREAD request carries no number", tags.requestSeq)
+    }
+
+    @Test
+    fun `the queue drain carries the sequence it was requested with, and an unreadable read leaves it to read per recording`() = runBlocking {
+        val stamp = db.textDeleteDao().stamp("other.ogg", TextKind.TRANSCRIPT, 1L)
+
+        TranscriptionScheduler.requestNow(context)
+        assertEquals(stamp, script.runs.last().second.keyValueMap[TranscriptionWorker.KEY_REQUEST_SEQ])
+
+        DeleteStamps.reader = object : DeleteStamps.Reader {
+            override suspend fun newestId(context: Context, name: String, kind: DeleteStamps.Kind): Long? = error("unreadable")
+            override suspend fun maxId(context: Context): Long? = error("unreadable")
+        }
+        TranscriptionScheduler.requestNow(context)
+        val drain = script.runs.last().second
+        assertFalse(drain.keyValueMap.containsKey(TranscriptionWorker.KEY_REQUEST_SEQ))
+        assertFalse(drain.getBoolean(TranscriptionWorker.KEY_REQUEST_SEQ_UNREAD, false))
+    }
+}

@@ -278,7 +278,8 @@ class TranscriptionWorker(
                 },
                 workId = id,
                 // A named request carries its own sequence; absent is 0 (r3 R3-2). The sweep reads it per recording.
-                requestSeq = if (single != null) inputData.getLong(KEY_REQUEST_SEQ, 0L) else null,
+                // The queue drain carries the sequence it was requested with when it has one (G11-A2); else it reads per recording.
+                requestSeq = if (single != null) inputData.getLong(KEY_REQUEST_SEQ, 0L) else inputData.keyValueMap[KEY_REQUEST_SEQ] as? Long,
                 requestSeqUnread = single != null && inputData.getBoolean(KEY_REQUEST_SEQ_UNREAD, false),
             ),
             onProgress = { completed, total, current ->
@@ -320,6 +321,8 @@ class TranscriptionWorker(
         userRequested = inputData.getBoolean(KEY_USER_REQUESTED, false),
         service = inputData.getString(KEY_SERVICE),
         afterCall = inputData.getBoolean(KEY_AFTER_CALL, false),
+        requestSeq = inputData.keyValueMap[KEY_REQUEST_SEQ] as? Long,
+        requestSeqUnread = inputData.getBoolean(KEY_REQUEST_SEQ_UNREAD, false),
     )
 
     private val isPeriodic: Boolean get() = tags.contains(TranscriptionScheduler.TAG_PERIODIC)

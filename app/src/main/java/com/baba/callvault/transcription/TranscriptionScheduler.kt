@@ -22,6 +22,7 @@ import androidx.work.workDataOf
 import com.baba.callvault.ProcessScope
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.utils.AppLogger
@@ -179,8 +180,13 @@ object TranscriptionScheduler {
         userRequested: Boolean = false,
         /** A per-run engine (#72 "transcribe again"); null uses the setting. Only reaches a named recording. */
         service: TranscriptionService? = null,
-        /** The delete-stamp sequence the request site read (G10 §2.7, written by G11-A2's sites); null = absent = 0. */
+        /**
+         * The delete-stamp sequence the request site read (G10 §2.7); null = absent = 0 for a named run, and "read it per
+         * recording" for the queue drain. App code asks through [requestNow], which reads it; only tests pass none.
+         */
         requestSeq: Long? = null,
+        /** The site's read failed (r2 M5): the explicit UNREAD flag, never 0. */
+        requestSeqUnread: Boolean = false,
     ) {
         supersedeParked(context, displayName)
         supersedeOldNames(context, displayName)
@@ -188,6 +194,7 @@ object TranscriptionScheduler {
             context, displayName, requiresCharging, language, userRequested, service,
             kind = if (displayName == null) TranscriptionTags.Kind.SWEEP else TranscriptionTags.Kind.TAP,
             requestSeq = requestSeq,
+            requestSeqUnread = requestSeqUnread,
         )
 
         // Each recording its own chain (G10 §3.1, #271): one tap's retry or failure never holds another recording's tap
@@ -199,6 +206,34 @@ object TranscriptionScheduler {
             request
         )
         AppLogger.i(TAG, "Transcription requested (${displayName ?: "whole queue"}).")
+    }
+
+    /**
+     * [runNow] as the app asks for it (G11-A2, #441; G10 §2.7, G11 R3-M1): the delete-stamp sequence is read NOW, when the run
+     * is requested, off the main thread and immediately before the enqueue, and travels with the request. So a run requested
+     * before a text delete stores nothing, however late it claims, and one requested after it is not affected.
+     * - A named run (a tap, a retry, Transcribe again) carries the sequence, or the UNREAD flag when the read failed (the
+     *   pre-check then does not run it and says "tap again").
+     * - The queue drain ([displayName] null) carries the sequence it read; an unreadable read leaves it to read per recording
+     *   when it reaches each one (the sweep rule), never a flag that would hold the whole drain.
+     * Never called on the call-end path ([transcribeAfterCallIfEnabled] carries 0 and reads nothing).
+     */
+    suspend fun requestNow(
+        context: Context,
+        displayName: String? = null,
+        requiresCharging: Boolean = false,
+        language: String? = null,
+        userRequested: Boolean = false,
+        service: TranscriptionService? = null,
+    ) {
+        val read = DeleteStamps.requestSeqNow(context)
+        if (read.unread) CallEndLog.record(context, "transcription request: delete sequence unread" + if (displayName == null) "; read per recording" else "; flagged")
+        val unreadNamed = read.unread && displayName != null
+        runNow(
+            context, displayName, requiresCharging, language, userRequested, service,
+            requestSeq = if (read.unread) null else read.seq,
+            requestSeqUnread = unreadNamed,
+        )
     }
 
     /**
@@ -217,6 +252,7 @@ object TranscriptionScheduler {
             afterCall = afterCall,
             kind = tags.kind,
             requestSeq = tags.requestSeq,
+            requestSeqUnread = tags.requestSeqUnread,
         )
         WorkManager.getInstance(context).enqueueUniqueWork(uniqueName, ExistingWorkPolicy.REPLACE, request)
     }
@@ -231,9 +267,12 @@ object TranscriptionScheduler {
         afterCall: Boolean = false,
         kind: TranscriptionTags.Kind? = if (afterCall) TranscriptionTags.Kind.AFTER_CALL else TranscriptionTags.Kind.TAP,
         requestSeq: Long? = null,
+        requestSeqUnread: Boolean = false,
     ): androidx.work.OneTimeWorkRequest =
         OneTimeWorkRequestBuilder<TranscriptionWorker>()
             .apply {
+                // The queue drain names no recording, but carries the sequence it was requested with (G11-A2).
+                if (displayName == null && requestSeq != null) setInputData(workDataOf(TranscriptionWorker.KEY_REQUEST_SEQ to requestSeq))
                 if (displayName != null) {
                     setInputData(
                         workDataOf(
@@ -246,6 +285,7 @@ object TranscriptionScheduler {
                             // Only an after-call run is subject to the one-SIM rule (issue #81), checked by the worker.
                             TranscriptionWorker.KEY_AFTER_CALL to afterCall,
                             TranscriptionWorker.KEY_REQUEST_SEQ to requestSeq,
+                            TranscriptionWorker.KEY_REQUEST_SEQ_UNREAD to requestSeqUnread,
                         )
                     )
                 }
@@ -269,7 +309,8 @@ object TranscriptionScheduler {
                         language = language.takeIf { displayName != null },
                         service = service?.key.takeIf { displayName != null },
                         userRequested = userRequested && displayName != null,
-                        requestSeq = requestSeq.takeIf { displayName != null },
+                        requestSeq = requestSeq,
+                        requestSeqUnread = requestSeqUnread && displayName != null,
                     )
                 ).forEach(::addTag)
                 // A tap's back-off is only the fallback when a kick is missed (§3.1, §3.9).
@@ -435,6 +476,9 @@ object TranscriptionScheduler {
             userRequested = parked.userRequested,
             service = parked.service?.let { TranscriptionService.fromKey(it) },
             afterCall = parked.afterCall,
+            // Carried, never re-read (G10 §2.7): a parked request keeps the sequence it was requested with.
+            requestSeq = parked.requestSeq,
+            requestSeqUnread = parked.requestSeqUnread,
             kind = when {
                 parked.displayName == null -> TranscriptionTags.Kind.SWEEP
                 parked.afterCall -> TranscriptionTags.Kind.AFTER_CALL

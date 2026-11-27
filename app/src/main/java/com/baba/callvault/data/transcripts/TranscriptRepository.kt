@@ -111,8 +111,9 @@ object TranscriptRepository {
      * [language] is a per-recording pick (see
      * [com.baba.callvault.transcription.TranscriptionLanguageChoice]); null uses the setting.
      */
-    fun transcribeNow(context: Context, displayName: String, language: String? = null) {
-        TranscriptionScheduler.runNow(context, displayName, language = language, userRequested = true)
+    suspend fun transcribeNow(context: Context, displayName: String, language: String? = null) {
+        // The delete sequence is read now, at the request (G11-A2, #441): a text delete made after this tap still wins.
+        TranscriptionScheduler.requestNow(context, displayName, language = language, userRequested = true)
     }
 
     /**

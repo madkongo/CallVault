@@ -76,6 +76,9 @@ class CallVaultApplication : Application() {
             return
         }
         AppLogger.init(applicationContext)
+        // G11-A2 (#441): the transcription pre-check and store read the real text-delete stamps from here on. An assignment
+        // only: the database is opened (never created) at the first read.
+        com.baba.callvault.transcription.DeleteStamps.reader = com.baba.callvault.transcription.DeleteStamps.RoomReader
         // The Wireless debugging ledger (who changed the switch, what the user wants) exists before anything marks a write of ours (BabApps #434).
         com.baba.callvault.integrations.adb.WdLedger.attach(applicationContext)
         // Android's refusal of Wireless debugging on this network is remembered across a process death (BabApps #434, N2-129).
