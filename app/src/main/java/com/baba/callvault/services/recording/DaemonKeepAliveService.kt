@@ -208,7 +208,11 @@ class DaemonKeepAliveService : Service() {
                     // Off main (the cause read, a binder post and its line). The worker is gone only while this service tears down:
                     // then the next keep-alive's R1 alert tells the user, and nothing is posted from main (G07-B r2, Kotlin L1).
                     val held = Runnable { SilentFailureNotifier.warnRecorderDownNow(applicationContext, DownSource.BOOT_HELD) }
-                    if (!downDiagnosisThread.post(held)) AppLogger.w(TAG, "keep-alive: stopping; the held-back boot alert is left to the next keep-alive's alert")
+                    if (!downDiagnosisThread.post(held)) {
+                        // Stopping: nothing posted from main, and the alert is put back (owed at the next tick), never consumed.
+                        com.baba.callvault.services.boot.DeferredBootAlert.shared.putBack(SystemClock.elapsedRealtime())
+                        AppLogger.w(TAG, "keep-alive: stopping; the held-back boot alert is put back for the next tick")
+                    }
                 }
             }.onFailure { AppLogger.w(TAG, "Held-back boot alert check failed: ${it.message}") }
             runCatching { downAlert.onTick(alive) }
