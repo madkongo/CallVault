@@ -16,14 +16,15 @@
     <string name="settings_other_audio_needs_confirm">Bu telefondan kaldırmak için onaylayın</string>
     <string name="drive_marked_deleted_title">Drive\'dan silinen aramalar</string>
     <plurals name="drive_marked_deleted_notice">
-        <item quantity="one">%d arama Drive\'dan silindi, bu yüzden CallVault onu yeniden yüklemeyecek. Hâlâ bu telefonda. Ayarlar → Drive → Yeniden yükle.</item>
-        <item quantity="other">%d arama Drive\'dan silindi, bu yüzden CallVault onları yeniden yüklemeyecek. Hâlâ bu telefondalar. Ayarlar → Drive → Yeniden yükle.</item>
+        <item quantity="one">%d arama Drive\'dan silindi, bu yüzden CallVault onu yeniden yüklemeyecek. Hâlâ bu telefonda. Ayarlar → Kaydet ve eşitle → Yeniden yükle.</item>
+        <item quantity="other">%d arama Drive\'dan silindi, bu yüzden CallVault onları yeniden yüklemeyecek. Hâlâ bu telefondalar. Ayarlar → Kaydet ve eşitle → Yeniden yükle.</item>
     </plurals>
     <plurals name="settings_drive_upload_again_desc">
         <item quantity="one">Drive\'dan silinen %d arama yeniden yüklenmez.</item>
         <item quantity="other">Drive\'dan silinen %d arama yeniden yüklenmez.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Yeniden yükle</string>
+    <string name="settings_drive_upload_again_scheduled">Bir sonraki planlı yedeklemede yüklenecek.</string>
     <string name="settings_drive_wifi_only_label">Drive\'a yalnızca sınırsız Wi-Fi\'da yedekle</string>
     <string name="settings_drive_wifi_only_desc">Aramalar, sınırsız bir Wi-Fi\'a bağlanana kadar telefonda bekler. Zaten çalışan bir kopyalama tamamlanır. Bir telefon erişim noktası mobil veri sayılabilir.</string>
     <string name="drive_waiting_wifi_title">Wi-Fi bekleniyor</string>

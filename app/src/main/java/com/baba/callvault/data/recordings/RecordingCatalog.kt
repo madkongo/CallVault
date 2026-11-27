@@ -88,9 +88,14 @@ object RecordingCatalog {
                 outcome == RecordingOrigin.MergeOutcome.CONFLICT
             }
             if (conflict) UsbDebuggingEvents.record(context, "catalog: origin conflict ${CallEndLog.safeName(displayName)}")
-            // An app call: the two halves of one cut by a phone call are joined later, off this path (audit #7).
-            com.baba.callvault.data.merge.AppCallJoinSuggestion.scheduleIfAppCall(context, displayName)
-            FingerprintBackfill.schedule(context)
+        }.also { written ->
+            // After a committed write only (round 2, L9): a failure to schedule these is not a failed write, so it never reaches the
+            // ledger or the call-end log's "not catalogued".
+            if (written.isSuccess) {
+                // An app call: the two halves of one cut by a phone call are joined later, off this path (audit #7).
+                runCatchingSuspend { com.baba.callvault.data.merge.AppCallJoinSuggestion.scheduleIfAppCall(context, displayName) }
+                runCatchingSuspend { FingerprintBackfill.schedule(context) }
+            }
         }.onFailure {
             AppLogger.w(TAG, "recordLocal('$displayName') failed: ${it.message}")
             if (origin.isOwnWriter && !fromDrain) rememberOwnPublish(context, displayName, localUri, origin)
@@ -243,7 +248,7 @@ object RecordingCatalog {
                     AppLogger.w(TAG, "A Drive upload under the new name is not proven yet; the old-name copy is kept and tracked")
                     return@runCatching
                 }
-                dao.upsert(existing.copy(driveUri = driveUri.toString(), driveSizeBytes = size, driveNameStale = false, driveGoneAt = null, driveGoneFirstAt = null))
+                dao.upsert(existing.copy(driveUri = driveUri.toString(), driveSizeBytes = size, driveNameStale = false, driveGoneAt = null, driveGoneFirstAt = null, driveSeenEqualAt = null))
                 existing.driveUri?.let { old ->
                     val gone = com.baba.callvault.system.storage.SafHelper.deleteDocument(
                         androidx.documentfile.provider.DocumentFile.fromSingleUri(context, Uri.parse(old)), "the old-name Drive copy",

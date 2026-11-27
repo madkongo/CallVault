@@ -16,14 +16,15 @@
     <string name="settings_other_audio_needs_confirm">Επιβεβαιώστε για να αφαιρεθούν από αυτό το τηλέφωνο</string>
     <string name="drive_marked_deleted_title">Κλήσεις που διαγράφηκαν από το Drive</string>
     <plurals name="drive_marked_deleted_notice">
-        <item quantity="one">%d κλήση διαγράφηκε από το Drive, οπότε το CallVault δεν θα τη μεταφορτώσει ξανά. Είναι ακόμα σε αυτό το τηλέφωνο. Ρυθμίσεις → Drive → Νέα μεταφόρτωση.</item>
-        <item quantity="other">%d κλήσεις διαγράφηκαν από το Drive, οπότε το CallVault δεν θα τις μεταφορτώσει ξανά. Είναι ακόμα σε αυτό το τηλέφωνο. Ρυθμίσεις → Drive → Νέα μεταφόρτωση.</item>
+        <item quantity="one">%d κλήση διαγράφηκε από το Drive, οπότε το CallVault δεν θα τη μεταφορτώσει ξανά. Είναι ακόμα σε αυτό το τηλέφωνο. Ρυθμίσεις → Αποθήκευση και συγχρονισμός → Νέα μεταφόρτωση.</item>
+        <item quantity="other">%d κλήσεις διαγράφηκαν από το Drive, οπότε το CallVault δεν θα τις μεταφορτώσει ξανά. Είναι ακόμα σε αυτό το τηλέφωνο. Ρυθμίσεις → Αποθήκευση και συγχρονισμός → Νέα μεταφόρτωση.</item>
     </plurals>
     <plurals name="settings_drive_upload_again_desc">
         <item quantity="one">%d κλήση που διαγράφηκε από το Drive δεν μεταφορτώνεται ξανά.</item>
         <item quantity="other">%d κλήσεις που διαγράφηκαν από το Drive δεν μεταφορτώνονται ξανά.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Νέα μεταφόρτωση</string>
+    <string name="settings_drive_upload_again_scheduled">Θα μεταφορτωθεί στο επόμενο προγραμματισμένο αντίγραφο ασφαλείας.</string>
     <string name="settings_drive_wifi_only_label">Αντίγραφο στο Drive μόνο σε Wi-Fi χωρίς όριο χρήσης</string>
     <string name="settings_drive_wifi_only_desc">Οι κλήσεις περιμένουν στο τηλέφωνο μέχρι να συνδεθείτε σε Wi-Fi χωρίς όριο χρήσης. Μια αντιγραφή που ήδη εκτελείται ολοκληρώνεται. Ένα hotspot τηλεφώνου μπορεί να μετρά ως δεδομένα κινητής.</string>
     <string name="drive_waiting_wifi_title">Αναμονή για Wi-Fi</string>

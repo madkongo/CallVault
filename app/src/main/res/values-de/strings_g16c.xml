@@ -16,14 +16,15 @@
     <string name="settings_other_audio_needs_confirm">Bestätigen, um sie von diesem Telefon zu entfernen</string>
     <string name="drive_marked_deleted_title">In Drive gelöschte Anrufe</string>
     <plurals name="drive_marked_deleted_notice">
-        <item quantity="one">%d Anruf wurde in Drive gelöscht, daher lädt CallVault ihn nicht erneut hoch. Er ist noch auf diesem Telefon. Einstellungen → Drive → Erneut hochladen.</item>
-        <item quantity="other">%d Anrufe wurden in Drive gelöscht, daher lädt CallVault sie nicht erneut hoch. Sie sind noch auf diesem Telefon. Einstellungen → Drive → Erneut hochladen.</item>
+        <item quantity="one">%d Anruf wurde in Drive gelöscht, daher lädt CallVault ihn nicht erneut hoch. Er ist noch auf diesem Telefon. Einstellungen → Speichern und synchronisieren → Erneut hochladen.</item>
+        <item quantity="other">%d Anrufe wurden in Drive gelöscht, daher lädt CallVault sie nicht erneut hoch. Sie sind noch auf diesem Telefon. Einstellungen → Speichern und synchronisieren → Erneut hochladen.</item>
     </plurals>
     <plurals name="settings_drive_upload_again_desc">
         <item quantity="one">%d in Drive gelöschter Anruf wird nicht erneut hochgeladen.</item>
         <item quantity="other">%d in Drive gelöschte Anrufe werden nicht erneut hochgeladen.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Erneut hochladen</string>
+    <string name="settings_drive_upload_again_scheduled">Wird bei der nächsten geplanten Sicherung hochgeladen.</string>
     <string name="settings_drive_wifi_only_label">Nur über nicht getaktetes WLAN in Drive sichern</string>
     <string name="settings_drive_wifi_only_desc">Anrufe warten auf dem Telefon, bis Sie in einem nicht getakteten WLAN sind. Eine bereits laufende Kopie wird abgeschlossen. Ein Handy-Hotspot kann als mobile Daten zählen.</string>
     <string name="drive_waiting_wifi_title">Warten auf WLAN</string>

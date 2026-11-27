@@ -45,6 +45,9 @@ internal object DriveRowsRules {
 
     /** Turning the switch ON in Drive-only mode opens the confirmation instead of switching at once; everything else is one tap. */
     fun turnOnNeedsConfirmation(target: StorageTarget, want: Boolean): Boolean = want && target == StorageTarget.DRIVE
+
+    /** "Upload again" in Daily/Weekly waits for the next scheduled sweep (round 2, L2): the row says so with a toast. */
+    fun uploadAgainWaitsForSchedule(mode: com.baba.callvault.data.SyncScheduleMode): Boolean = mode != com.baba.callvault.data.SyncScheduleMode.IMMEDIATE
 }
 
 /** "Also back up other audio in this folder" (G16 §4.2, M9a/M9b), with its Drive-only confirmation. */
@@ -104,7 +107,13 @@ internal fun UploadAgainRow(updateTrigger: Int, actions: SettingsActions) {
         icon = androidx.compose.material.icons.Icons.Filled.Cloud,
         label = stringResource(R.string.settings_drive_upload_again_action),
         value = pluralStringResource(R.plurals.settings_drive_upload_again_desc, shown.count, shown.count),
-        onClick = { actions.uploadAgain(shown) },
+        onClick = {
+            actions.uploadAgain(shown)
+            // Daily/Weekly: the next scheduled sweep uploads them (no second sweep runs beside it), so say when (round 2, L2).
+            if (DriveRowsRules.uploadAgainWaitsForSchedule(com.baba.callvault.data.AppPreferences(context).getSyncScheduleMode())) {
+                android.widget.Toast.makeText(context, R.string.settings_drive_upload_again_scheduled, android.widget.Toast.LENGTH_LONG).show()
+            }
+        },
         showChevron = false,
     )
 }

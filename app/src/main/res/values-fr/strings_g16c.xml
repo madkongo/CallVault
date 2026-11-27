@@ -16,14 +16,15 @@
     <string name="settings_other_audio_needs_confirm">Confirmez pour les retirer de ce téléphone</string>
     <string name="drive_marked_deleted_title">Appels supprimés de Drive</string>
     <plurals name="drive_marked_deleted_notice">
-        <item quantity="one">%d appel a été supprimé de Drive, CallVault ne l’enverra donc plus. Il est toujours sur ce téléphone. Paramètres → Drive → Envoyer à nouveau.</item>
-        <item quantity="other">%d appels ont été supprimés de Drive, CallVault ne les enverra donc plus. Ils sont toujours sur ce téléphone. Paramètres → Drive → Envoyer à nouveau.</item>
+        <item quantity="one">%d appel a été supprimé de Drive, CallVault ne l’enverra donc plus. Il est toujours sur ce téléphone. Paramètres → Sauvegarde et synchronisation → Envoyer à nouveau.</item>
+        <item quantity="other">%d appels ont été supprimés de Drive, CallVault ne les enverra donc plus. Ils sont toujours sur ce téléphone. Paramètres → Sauvegarde et synchronisation → Envoyer à nouveau.</item>
     </plurals>
     <plurals name="settings_drive_upload_again_desc">
         <item quantity="one">%d appel supprimé de Drive n’est plus envoyé.</item>
         <item quantity="other">%d appels supprimés de Drive ne sont plus envoyés.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Envoyer à nouveau</string>
+    <string name="settings_drive_upload_again_scheduled">Sera envoyé lors de la prochaine sauvegarde planifiée.</string>
     <string name="settings_drive_wifi_only_label">Sauvegarder sur Drive uniquement en Wi-Fi non limité</string>
     <string name="settings_drive_wifi_only_desc">Les appels attendent sur le téléphone jusqu’à ce que vous soyez sur un Wi-Fi non limité. Une copie déjà en cours se termine. Un partage de connexion d’un téléphone peut compter comme données mobiles.</string>
     <string name="drive_waiting_wifi_title">En attente du Wi-Fi</string>

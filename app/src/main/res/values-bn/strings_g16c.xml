@@ -16,14 +16,15 @@
     <string name="settings_other_audio_needs_confirm">এই ফোন থেকে সরাতে নিশ্চিত করুন</string>
     <string name="drive_marked_deleted_title">Drive থেকে মুছে ফেলা কল</string>
     <plurals name="drive_marked_deleted_notice">
-        <item quantity="one">%d টি কল Drive থেকে মুছে ফেলা হয়েছে, তাই CallVault এটি আর আপলোড করবে না। এটি এখনও এই ফোনে আছে। সেটিংস → Drive → আবার আপলোড করুন।</item>
-        <item quantity="other">%d টি কল Drive থেকে মুছে ফেলা হয়েছে, তাই CallVault সেগুলো আর আপলোড করবে না। সেগুলো এখনও এই ফোনে আছে। সেটিংস → Drive → আবার আপলোড করুন।</item>
+        <item quantity="one">%d টি কল Drive থেকে মুছে ফেলা হয়েছে, তাই CallVault এটি আর আপলোড করবে না। এটি এখনও এই ফোনে আছে। সেটিংস → সেভ ও সিঙ্ক → আবার আপলোড করুন।</item>
+        <item quantity="other">%d টি কল Drive থেকে মুছে ফেলা হয়েছে, তাই CallVault সেগুলো আর আপলোড করবে না। সেগুলো এখনও এই ফোনে আছে। সেটিংস → সেভ ও সিঙ্ক → আবার আপলোড করুন।</item>
     </plurals>
     <plurals name="settings_drive_upload_again_desc">
         <item quantity="one">Drive থেকে মুছে ফেলা %d টি কল আর আপলোড হয় না।</item>
         <item quantity="other">Drive থেকে মুছে ফেলা %d টি কল আর আপলোড হয় না।</item>
     </plurals>
     <string name="settings_drive_upload_again_action">আবার আপলোড করুন</string>
+    <string name="settings_drive_upload_again_scheduled">পরের নির্ধারিত ব্যাকআপে আপলোড হবে।</string>
     <string name="settings_drive_wifi_only_label">শুধু আনমিটারড Wi-Fi-তে Drive-এ ব্যাকআপ নিন</string>
     <string name="settings_drive_wifi_only_desc">আনমিটারড Wi-Fi-তে না আসা পর্যন্ত কলগুলো ফোনে অপেক্ষা করে। যে কপি চলছে সেটি শেষ হবে। ফোনের হটস্পট মোবাইল ডেটা হিসেবে গণ্য হতে পারে।</string>
     <string name="drive_waiting_wifi_title">Wi-Fi-এর অপেক্ষায়</string>

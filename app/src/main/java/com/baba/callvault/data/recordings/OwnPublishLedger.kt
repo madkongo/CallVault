@@ -52,7 +52,11 @@ object OwnPublishLedger {
      */
     fun append(context: Context, displayName: String, origin: RecordingOrigin, uri: String): Boolean = synchronized(lock) {
         try {
-            FileOutputStream(file(context), true).use { out ->
+            val f = file(context)
+            // A torn last line (a crash mid-append) would glue onto this entry and lose both (Kotlin L1): end it first.
+            val endsTorn = f.length() > 0L && java.io.RandomAccessFile(f, "r").use { raf -> raf.seek(f.length() - 1); raf.read() != '\n'.code }
+            FileOutputStream(f, true).use { out ->
+                if (endsTorn) out.write("\n".toByteArray(Charsets.UTF_8))
                 out.write((Entry(hashOf(displayName), origin, uri).line() + "\n").toByteArray(Charsets.UTF_8))
                 out.fd.sync()
             }

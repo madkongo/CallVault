@@ -25,11 +25,11 @@
     <string name="drive_marked_deleted_title">مكالمات محذوفة من Drive</string>
     <plurals name="drive_marked_deleted_notice">
         <item quantity="zero">لم تُحذف مكالمات من Drive (%d).</item>
-        <item quantity="one">حُذفت مكالمة واحدة (%d) من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
-        <item quantity="two">حُذفت مكالمتان (%d) من Drive، لذا لن يرفعهما CallVault مجددًا. ما زالتا على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
-        <item quantity="few">حُذفت %d مكالمات من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
-        <item quantity="many">حُذفت %d مكالمة من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
-        <item quantity="other">حُذفت %d مكالمة من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← Drive ← رفع مجددًا.</item>
+        <item quantity="one">حُذفت مكالمة واحدة (%d) من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
+        <item quantity="two">حُذفت مكالمتان (%d) من Drive، لذا لن يرفعهما CallVault مجددًا. ما زالتا على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
+        <item quantity="few">حُذفت %d مكالمات من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
+        <item quantity="many">حُذفت %d مكالمة من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
+        <item quantity="other">حُذفت %d مكالمة من Drive، لذا لن يرفعها CallVault مجددًا. ما زالت على هذا الهاتف. الإعدادات ← الحفظ والمزامنة ← رفع مجددًا.</item>
     </plurals>
     <plurals name="settings_drive_upload_again_desc">
         <item quantity="zero">لا توجد مكالمات محذوفة من Drive (%d).</item>
@@ -40,6 +40,7 @@
         <item quantity="other">%d مكالمة محذوفة من Drive لا تُرفع مجددًا.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">رفع مجددًا</string>
+    <string name="settings_drive_upload_again_scheduled">سيُرفع عند النسخ الاحتياطي المجدول التالي.</string>
     <string name="settings_drive_wifi_only_label">النسخ الاحتياطي إلى Drive عبر شبكة Wi-Fi غير محدودة فقط</string>
     <string name="settings_drive_wifi_only_desc">تنتظر المكالمات على الهاتف حتى تتصل بشبكة Wi-Fi غير محدودة. أي نسخ جارٍ يكتمل. قد تُحتسب نقطة اتصال الهاتف كبيانات جوال.</string>
     <string name="drive_waiting_wifi_title">في انتظار Wi-Fi</string>

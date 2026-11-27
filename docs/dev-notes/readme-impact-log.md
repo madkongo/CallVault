@@ -751,3 +751,9 @@ README.md was not edited.
 - The README does not mention call direction (grepped incoming/outgoing/direction), so no claim is affected. If it ever says app calls show no direction, or lists the badges, say: an outgoing arrow appears on an app call only when the app's notification proved it (WhatsApp measured); an incoming arrow is not seen on any app yet.
 - Not a README claim yet: 🧪, one call per case on the OP9.
 - Update same day: incoming too, for WhatsApp and Telegram, through a notification listener the app approves itself (`cmd notification allow_listener` via the recorder host). A README privacy or permissions list must then say: CallVault holds notification access, reads only the call structure of notifications (no title, text, name or number), and keeps nothing.
+
+## 2026-11-28 — What goes to Drive (G16-C, BabApps #446) 🧪 VERIFYING
+- A file another app drops into the recording folder is no longer uploaded until "Also back up other audio in this folder" is on; in Drive-only mode it leaves the phone only after a confirmation. Files 2.5.1 already catalogued keep 2.5.1's behaviour (they read as CallVault's own), so a foreign file that 2.5.1 catalogued and that is already in Drive can now be MOVED off the phone in Drive-only mode once the copier proves Drive holds an identical copy (round 2, L7). Release notes and the README backup section must say both.
+- A Drive copy the user deletes in Drive is not uploaded again once two checks a day apart find it gone; a notice says so and "Upload again" sits under Save and sync.
+- "Back up to Drive only on unmetered Wi-Fi" (default off).
+- Drive-only: a device copy already in Drive is removed only after two equal sightings a day apart and a whole-file proof.

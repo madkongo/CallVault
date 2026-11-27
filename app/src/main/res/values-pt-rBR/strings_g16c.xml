@@ -16,14 +16,15 @@
     <string name="settings_other_audio_needs_confirm">Confirme para removê-los deste celular</string>
     <string name="drive_marked_deleted_title">Chamadas apagadas do Drive</string>
     <plurals name="drive_marked_deleted_notice">
-        <item quantity="one">%d chamada foi apagada do Drive, então o CallVault não vai enviá-la de novo. Ela ainda está neste celular. Configurações → Drive → Enviar de novo.</item>
-        <item quantity="other">%d chamadas foram apagadas do Drive, então o CallVault não vai enviá-las de novo. Elas ainda estão neste celular. Configurações → Drive → Enviar de novo.</item>
+        <item quantity="one">%d chamada foi apagada do Drive, então o CallVault não vai enviá-la de novo. Ela ainda está neste celular. Configurações → Salvar e sincronizar → Enviar de novo.</item>
+        <item quantity="other">%d chamadas foram apagadas do Drive, então o CallVault não vai enviá-las de novo. Elas ainda estão neste celular. Configurações → Salvar e sincronizar → Enviar de novo.</item>
     </plurals>
     <plurals name="settings_drive_upload_again_desc">
         <item quantity="one">%d chamada apagada do Drive não é enviada de novo.</item>
         <item quantity="other">%d chamadas apagadas do Drive não são enviadas de novo.</item>
     </plurals>
     <string name="settings_drive_upload_again_action">Enviar de novo</string>
+    <string name="settings_drive_upload_again_scheduled">Será enviado no próximo backup agendado.</string>
     <string name="settings_drive_wifi_only_label">Backup no Drive só em Wi-Fi não limitado</string>
     <string name="settings_drive_wifi_only_desc">As chamadas esperam no celular até você estar em um Wi-Fi não limitado. Uma cópia já em andamento termina. Um ponto de acesso de celular pode contar como dados móveis.</string>
     <string name="drive_waiting_wifi_title">Aguardando Wi-Fi</string>

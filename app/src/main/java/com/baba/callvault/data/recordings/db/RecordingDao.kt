@@ -77,9 +77,11 @@ interface RecordingDao {
      * compares NULLs as values. Returns how many rows changed.
      */
     @Query(
-        "UPDATE recordings SET driveUri = :driveUri, driveSizeBytes = :driveSizeBytes WHERE displayName = :displayName " +
+        "UPDATE recordings SET driveSeenEqualAt = CASE WHEN driveUri IS NOT :driveUri THEN NULL ELSE driveSeenEqualAt END, " +
+            "driveUri = :driveUri, driveSizeBytes = :driveSizeBytes WHERE displayName = :displayName " +
             "AND (driveUri IS NOT :driveUri OR driveSizeBytes IS NOT :driveSizeBytes)"
     )
+    // G16-C round 2 (L4): a NEW Drive copy (another URI) forgets the first sighting, which was about the old copy.
     suspend fun setDrive(displayName: String, driveUri: String, driveSizeBytes: Long?): Int
 
     /** Clear the local copy after a DRIVE-only sync deletes it on device. Writes only if a local copy is recorded (R50). */

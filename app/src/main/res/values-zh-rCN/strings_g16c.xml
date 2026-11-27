@@ -16,14 +16,15 @@
     <string name="settings_other_audio_needs_confirm">请确认以从这部手机中移除</string>
     <string name="drive_marked_deleted_title">已从 Drive 删除的通话</string>
     <plurals name="drive_marked_deleted_notice">
-        <item quantity="one">有 %d 个通话已从 Drive 删除，因此 CallVault 不会再上传。它们仍在这部手机上。设置 → Drive → 重新上传。</item>
-        <item quantity="other">有 %d 个通话已从 Drive 删除，因此 CallVault 不会再上传。它们仍在这部手机上。设置 → Drive → 重新上传。</item>
+        <item quantity="one">有 %d 个通话已从 Drive 删除，因此 CallVault 不会再上传。它们仍在这部手机上。设置 → 保存和同步 → 重新上传。</item>
+        <item quantity="other">有 %d 个通话已从 Drive 删除，因此 CallVault 不会再上传。它们仍在这部手机上。设置 → 保存和同步 → 重新上传。</item>
     </plurals>
     <plurals name="settings_drive_upload_again_desc">
         <item quantity="one">%d 个已从 Drive 删除的通话不会再上传。</item>
         <item quantity="other">%d 个已从 Drive 删除的通话不会再上传。</item>
     </plurals>
     <string name="settings_drive_upload_again_action">重新上传</string>
+    <string name="settings_drive_upload_again_scheduled">会在下一次计划备份时上传。</string>
     <string name="settings_drive_wifi_only_label">仅在不按流量计费的 Wi-Fi 下备份到 Drive</string>
     <string name="settings_drive_wifi_only_desc">通话会留在手机上，直到您连上不按流量计费的 Wi-Fi。正在进行的复制会完成。手机热点可能会被算作移动数据。</string>
     <string name="drive_waiting_wifi_title">正在等待 Wi-Fi</string>

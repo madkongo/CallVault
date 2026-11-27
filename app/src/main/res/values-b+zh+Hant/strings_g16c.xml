@@ -16,14 +16,15 @@
     <string name="settings_other_audio_needs_confirm">請確認以從這支手機移除</string>
     <string name="drive_marked_deleted_title">已從 Drive 刪除的通話</string>
     <plurals name="drive_marked_deleted_notice">
-        <item quantity="one">有 %d 通通話已從 Drive 刪除，因此 CallVault 不會再上傳。它們仍在這支手機上。設定 → Drive → 重新上傳。</item>
-        <item quantity="other">有 %d 通通話已從 Drive 刪除，因此 CallVault 不會再上傳。它們仍在這支手機上。設定 → Drive → 重新上傳。</item>
+        <item quantity="one">有 %d 通通話已從 Drive 刪除，因此 CallVault 不會再上傳。它們仍在這支手機上。設定 → 儲存和同步 → 重新上傳。</item>
+        <item quantity="other">有 %d 通通話已從 Drive 刪除，因此 CallVault 不會再上傳。它們仍在這支手機上。設定 → 儲存和同步 → 重新上傳。</item>
     </plurals>
     <plurals name="settings_drive_upload_again_desc">
         <item quantity="one">%d 通已從 Drive 刪除的通話不會再上傳。</item>
         <item quantity="other">%d 通已從 Drive 刪除的通話不會再上傳。</item>
     </plurals>
     <string name="settings_drive_upload_again_action">重新上傳</string>
+    <string name="settings_drive_upload_again_scheduled">會在下一次排定的備份時上傳。</string>
     <string name="settings_drive_wifi_only_label">僅在不計量的 Wi-Fi 上備份到 Drive</string>
     <string name="settings_drive_wifi_only_desc">通話會留在手機上，直到您連上不計量的 Wi-Fi。正在進行的複製會完成。手機熱點可能會被算作行動數據。</string>
     <string name="drive_waiting_wifi_title">正在等待 Wi-Fi</string>

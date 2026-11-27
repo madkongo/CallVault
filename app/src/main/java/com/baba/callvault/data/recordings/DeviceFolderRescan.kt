@@ -271,7 +271,10 @@ object DeviceFolderRescan {
         com.baba.callvault.transcription.PassCheckpoint.deleteFor(context, listOf(from))
         // The Drive copy could not be renamed with the call: the row tracks it under the old name, and one upload of the new name is queued
         // (the router follows the chosen target and schedule), which settles it (N2-003, BabApps #431).
-        if (RecordingCatalog.all(context).firstOrNull { it.displayName == to }?.driveNameStale == true) {
+        // Never for a file CallVault did not write (round 2, L8, T5): Immediate mode never uploads one; the stale reference just stays.
+        if (RecordingCatalog.all(context).firstOrNull { it.displayName == to }?.driveNameStale == true &&
+            com.baba.callvault.system.storage.FileOwnership.classOfOne(context, to) != com.baba.callvault.system.storage.Ownership.FOREIGN
+        ) {
             val mime = if (to.endsWith(".ogg", ignoreCase = true)) "audio/ogg" else "audio/mp4"
             runCatchingSuspend { com.baba.callvault.system.storage.StorageRouter.route(context, rename.to.uri.toUri(), to, mime) }
                 .onFailure { AppLogger.w(TAG, "Could not queue the upload of a renamed call: ${it.javaClass.simpleName}") }

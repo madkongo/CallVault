@@ -400,10 +400,6 @@ object SilentFailureNotifier {
     /** Drive was reached again. */
     fun clearDriveBackupBroken(context: Context) = clear(context, ID_DRIVE_BACKUP_BROKEN)
 
-    /**
-     * G16 §4.4: a presence pass marked [count] calls deleted in Drive (two listed GONEs a day apart), so they are not uploaded again;
-     * they are still on this phone. An information notice; the caller posts it once per marking pass. Returns whether it was shown.
-     */
     /** G16 §4.1: [count] calls wait on the phone for unmetered Wi-Fi; one fixed id, updated in place, quiet when repeated. */
     fun warnDriveWaitingForWifi(context: Context, count: Int): Boolean {
         val localized = LocalizedContext.of(context)
@@ -419,6 +415,10 @@ object SilentFailureNotifier {
 
     fun clearDriveWaitingForWifi(context: Context) = clear(context, ID_DRIVE_WAITING_WIFI)
 
+    /**
+     * G16 §4.4: a presence pass marked [count] calls deleted in Drive (two listed GONEs a day apart), so they are not uploaded again;
+     * they are still on this phone. An information notice; the caller posts it once per marking pass. Returns whether it was shown.
+     */
     fun warnDriveCallsMarkedDeleted(context: Context, count: Int): Boolean {
         val localized = LocalizedContext.of(context)
         return post(

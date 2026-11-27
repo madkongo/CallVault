@@ -20,7 +20,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
-import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
 /**
@@ -91,11 +90,7 @@ object OwnPublishDrain {
                 Doc.Gone -> { done += e; gone++ }
                 Doc.Unknown -> kept++
                 is Doc.Found -> {
-                    val failure = try {
-                        RecordingCatalog.recordLocalReporting(context, doc.name, e.uri.toUri(), doc.size, doc.lastModified, e.origin, fromDrain = true)
-                    } catch (c: CancellationException) {
-                        throw c
-                    }
+                    val failure = RecordingCatalog.recordLocalReporting(context, doc.name, e.uri.toUri(), doc.size, doc.lastModified, e.origin, fromDrain = true)
                     if (failure == null) { done += e; recorded++ } else kept++
                 }
             }
