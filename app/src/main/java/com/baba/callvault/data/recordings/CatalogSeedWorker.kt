@@ -11,14 +11,17 @@ package com.baba.callvault.data.recordings
 import android.content.Context
 import android.net.Uri
 import androidx.work.BackoffPolicy
+import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.userdata.SidecarFolderIo
 import com.baba.callvault.data.userdata.UserDataReconciler
 import com.baba.callvault.data.userdata.UserSidecar
@@ -36,7 +39,12 @@ import java.util.concurrent.TimeUnit
  * What a seed walks into the catalog: [rows] from the folder parts that could be read, and [unknownParts] (`device`, `drive`) for the
  * ones that could not. An unknown part is never "empty": the seed stays STARTED and tries again (§3.3).
  */
-data class SeedPlan(val rows: List<RecordingEntry>, val unknownParts: List<String>)
+data class SeedPlan(val rows: List<RecordingEntry>, val unknownParts: List<String>) {
+    companion object {
+        /** The Drive part was not tried: no validated network. Not a failure of the folder, so not a counted try (round 3, R2-M1). */
+        const val DRIVE_OFFLINE = "drive-offline"
+    }
+}
 
 /**
  * Seeds the catalog from the folders as unique work `cv_catalog_seed`, off Home's list path (G16 §3.3, #386, H3, BabApps #446).
@@ -76,10 +84,22 @@ class CatalogSeedWorker(context: Context, params: WorkerParameters) : CoroutineW
         @androidx.annotation.VisibleForTesting
         @Volatile internal var copierFactory: ((Context) -> DriveCopier)? = null
 
+        /**
+         * The seed's constraints: a connection whenever the setting has a Drive folder (Both or Drive-only), so WorkManager waits for
+         * the network instead of running a seed that cannot read its Drive part (round 3, R2-M1). Connected is not validated: a run on
+         * a network that is not validated waits again without a counted try ([SeedPlan.DRIVE_OFFLINE]).
+         */
+        fun constraintsFor(context: Context): Constraints {
+            val prefs = AppPreferences(context)
+            val needsDrive = prefs.getStorageTarget() != StorageTarget.LOCAL && prefs.getDriveFolderUri() != null
+            return if (needsDrive) Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build() else Constraints.NONE
+        }
+
         /** KEEP for a list load; [replace] (REPLACE) for the user's own pull-to-refresh. */
         fun enqueue(context: Context, replace: Boolean = false) {
             runCatching {
                 val request = OneTimeWorkRequestBuilder<CatalogSeedWorker>()
+                    .setConstraints(constraintsFor(context))
                     .setBackoffCriteria(BackoffPolicy.LINEAR, RETRY_MINUTES, TimeUnit.MINUTES)
                     .build()
                 val policy = if (replace) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
@@ -171,14 +191,24 @@ internal class CatalogSeedRun(
         }
     }
 
+    /**
+     * A part could not be read. Only a real failure is a counted try (the count is the seed's own, in catalog_meta, not WorkManager's
+     * attempt count): a Drive part that was not tried for lack of a validated network just waits (round 3, R2-M1). The fifth counted
+     * try records a give-up, which holds for 24 h, until the folder setting changes, or until a pull.
+     */
     private suspend fun retryOrGiveUp(db: RecordingDatabase, folderKey: String, attempt: Int, parts: List<String>, inserted: Int = 0): Outcome {
-        val last = attempt + 1 >= CatalogSeedWorker.MAX_TRIES
+        if (parts.all { it == SeedPlan.DRIVE_OFFLINE }) {
+            UsbDebuggingEvents.record(context, "catalog: seed waits for a validated network for its Drive part inserted=$inserted; not counted as a try")
+            return Outcome.RETRY
+        }
+        val tries = CatalogSeed.countTry(db)
+        val last = tries >= CatalogSeedWorker.MAX_TRIES
         if (last) CatalogSeed.markGaveUp(db, folderKey)
         UsbDebuggingEvents.record(
             context,
             "catalog: seed part unknown (${parts.joinToString(",")}) inserted=$inserted; state stays STARTED; " +
-                if (last) "try ${attempt + 1} of ${CatalogSeedWorker.MAX_TRIES} was the last; waits for a folder change or a pull to refresh"
-                else "try ${attempt + 2} of ${CatalogSeedWorker.MAX_TRIES} in about ${CatalogSeedWorker.RETRY_MINUTES * (attempt + 1)} min",
+                if (last) "try $tries of ${CatalogSeedWorker.MAX_TRIES} was the last; waits up to 24 h, or for a folder change or a pull to refresh"
+                else "try $tries of ${CatalogSeedWorker.MAX_TRIES} counted, run ${attempt + 1}; retried in about ${CatalogSeedWorker.RETRY_MINUTES * (attempt + 1)} min",
         )
         return if (last) Outcome.GAVE_UP else Outcome.RETRY
     }

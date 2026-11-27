@@ -91,7 +91,7 @@ class SeedCostTest {
         AppPreferences(context).setRecordingFolderUri(device)
         AppPreferences(context).setDriveFolderUri(null)
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
-        listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP).forEach { db.catalogMetaDao().delete(it) }
+        listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP, CatalogSeed.KEY_TRIES).forEach { db.catalogMetaDao().delete(it) }
         db.catalogMetaDao().put(CatalogMetaEntry(CatalogSeed.KEY, "STARTED", 1L))
         val tdb = TranscriptDatabase.get(context)
         tdb.userSyncDao().reconcilePending(10_000).chunked(500).forEach { tdb.userSyncDao().clearReconcile(it) }
@@ -137,7 +137,7 @@ class SeedCostTest {
     @Test
     fun `a seed that gave up waits for a folder change or a pull, and is not shown as seeding`() = runBlocking {
         var enqueued = 0
-        CatalogSeed.markGaveUp(db, folderKey = "k")
+        CatalogSeed.markGaveUp(db, folderKey = "k", now = 98 * hour)
         assertFalse(CatalogSeed.seeding.value)
 
         CatalogSeed.decide(db, folderKey = "k", now = 99 * hour) { enqueued++ }
@@ -147,11 +147,50 @@ class SeedCostTest {
         CatalogSeed.decide(db, folderKey = "another folder", now = 99 * hour) { enqueued++ }
         assertEquals("a folder change starts again", 1, enqueued)
 
-        CatalogSeed.markGaveUp(db, folderKey = "k")
+        CatalogSeed.markGaveUp(db, folderKey = "k", now = 98 * hour)
         CatalogSeed.onPull(db) { enqueued++ }
         assertEquals("a pull starts again", 2, enqueued)
         CatalogSeed.decide(db, folderKey = "k", now = 99 * hour) { enqueued++ }
         assertEquals("and the give-up is forgotten", 3, enqueued)
+    }
+
+    // ---- Round 3, R2-M1: offline is not a failure, and a give-up is never permanent ----------------------------------------
+
+    @Test
+    fun `ten runs with no validated network count no tries, and the seed finishes when the network returns`() = runBlocking {
+        val offline = SeedPlan(listOf(RecordingEntry(name(1), localUri = "$device/document/${name(1)}", lastModified = 1L)), listOf(SeedPlan.DRIVE_OFFLINE))
+        repeat(10) { i ->
+            val out = CatalogSeedRun(context, plan = { offline }, inCall = { false }, openCopier = copier, check = {}).run(attempt = i)
+            assertEquals("run $i waits for the network", CatalogSeedRun.Outcome.RETRY, out)
+        }
+        assertEquals(0, CatalogSeed.triesOf(db))
+        assertEquals(CatalogSeed.State.STARTED, CatalogSeed.stateOf(db))
+
+        val online = CatalogSeedRun(context, plan = { SeedPlan(offline.rows, emptyList()) }, inCall = { false }, openCopier = copier, check = {}).run(attempt = 10)
+
+        assertEquals(CatalogSeedRun.Outcome.DONE, online)
+    }
+
+    @Test
+    fun `the seed worker waits for a connection whenever a Drive folder is in the setting`() {
+        assertEquals(androidx.work.NetworkType.NOT_REQUIRED, CatalogSeedWorker.constraintsFor(context).requiredNetworkType)
+        AppPreferences(context).setStorageTarget(StorageTarget.BOTH)
+        AppPreferences(context).setDriveFolderUri("content://drive.test/tree/root".toUri())
+
+        assertEquals(androidx.work.NetworkType.CONNECTED, CatalogSeedWorker.constraintsFor(context).requiredNetworkType)
+    }
+
+    @Test
+    fun `a give-up older than 24 h lets a list load restart the seed`() = runBlocking {
+        var enqueued = 0
+        CatalogSeed.markGaveUp(db, folderKey = "k", now = 1 * hour)
+        CatalogSeed.decide(db, folderKey = "k", now = 24 * hour) { enqueued++ }
+        assertEquals("under a day: still waiting", 0, enqueued)
+
+        CatalogSeed.decide(db, folderKey = "k", now = 25 * hour + 1) { enqueued++ }
+
+        assertEquals(1, enqueued)
+        assertEquals("a new episode gets its five tries again", 0, CatalogSeed.triesOf(db))
     }
 
     @Test

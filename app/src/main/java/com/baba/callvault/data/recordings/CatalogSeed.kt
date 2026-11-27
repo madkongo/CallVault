@@ -43,9 +43,13 @@ object CatalogSeed {
     const val KEY = "seed_state"
     const val KEY_ATTEMPTED = "seed_attempted_at"
     const val KEY_GAVE_UP = "seed_gave_up_for"
+    const val KEY_TRIES = "seed_tries"
 
     /** A list load restarts a STARTED seed at most this often. */
     const val RESTART_FLOOR_MS = 60 * 60_000L
+
+    /** A give-up holds for this long; then the next list load starts a new episode with its tries (round 3, R2-M1: never for good). */
+    const val GIVE_UP_EXPIRES_MS = 24 * 60 * 60_000L
 
     enum class State { NONE, STARTED, DONE }
 
@@ -110,22 +114,40 @@ object CatalogSeed {
                 Decision.SEED
             }
             State.STARTED -> {
-                val attempted = meta.value(KEY_ATTEMPTED)?.toLongOrNull()
-                when {
-                    meta.value(KEY_GAVE_UP) == folderKey -> Decision.GAVE_UP
-                    attempted != null && attempted <= now && now - attempted < RESTART_FLOOR_MS -> Decision.WAITING
-                    else -> Decision.RESUME
+                val gaveUp = meta.entry(KEY_GAVE_UP)
+                if (gaveUp != null) {
+                    // Holds only for the same folder setting and for under a day (a give-up stamped in the future has an unknown
+                    // age and holds nothing); otherwise a new episode starts, with its own tries.
+                    val holds = gaveUp.value == folderKey && gaveUp.updatedAt <= now && now - gaveUp.updatedAt < GIVE_UP_EXPIRES_MS
+                    if (holds) return Decision.GAVE_UP
+                    meta.delete(KEY_GAVE_UP)
+                    meta.delete(KEY_TRIES)
+                    return Decision.RESUME
                 }
+                val attempted = meta.value(KEY_ATTEMPTED)?.toLongOrNull()
+                if (attempted != null && attempted <= now && now - attempted < RESTART_FLOOR_MS) Decision.WAITING else Decision.RESUME
             }
             State.DONE -> Decision.NOTHING
         }
     }
 
     /** Sets [seeding] from catalog_meta without enqueuing anything (a cold start, or the worker's own start). */
-    internal suspend fun restore(db: RecordingDatabase, folderKey: String) {
-        val meta = db.catalogMetaDao()
-        _seeding.value = stateOf(db) == State.STARTED && meta.value(KEY_GAVE_UP) != folderKey
+    internal suspend fun restore(db: RecordingDatabase, folderKey: String, now: Long = System.currentTimeMillis()) {
+        val gaveUp = db.catalogMetaDao().entry(KEY_GAVE_UP)
+        val holds = gaveUp != null && gaveUp.value == folderKey && gaveUp.updatedAt <= now && now - gaveUp.updatedAt < GIVE_UP_EXPIRES_MS
+        _seeding.value = stateOf(db) == State.STARTED && !holds
     }
+
+    /** Counts one failed try of this episode and answers the new count. */
+    internal suspend fun countTry(db: RecordingDatabase, now: Long = System.currentTimeMillis()): Int =
+        db.withTransaction {
+            val n = triesOf(db) + 1
+            db.catalogMetaDao().put(CatalogMetaEntry(KEY_TRIES, n.toString(), now))
+            n
+        }
+
+    /** The counted tries of this seed episode (a run that failed only for lack of a validated network is not one). */
+    internal suspend fun triesOf(db: RecordingDatabase): Int = db.catalogMetaDao().value(KEY_TRIES)?.toIntOrNull() ?: 0
 
     /** A run starts: the restart floor counts from now. */
     internal suspend fun markAttempt(db: RecordingDatabase, now: Long = System.currentTimeMillis()) {
@@ -144,6 +166,7 @@ object CatalogSeed {
             if (stateOf(db) == State.STARTED) db.catalogMetaDao().put(CatalogMetaEntry(KEY, State.DONE.name, now))
             db.catalogMetaDao().delete(KEY_ATTEMPTED)
             db.catalogMetaDao().delete(KEY_GAVE_UP)
+            db.catalogMetaDao().delete(KEY_TRIES)
         }
         _seeding.value = false
     }
@@ -157,6 +180,7 @@ object CatalogSeed {
             if (stateOf(db) != State.STARTED) return@withTransaction false
             db.catalogMetaDao().delete(KEY_GAVE_UP)
             db.catalogMetaDao().delete(KEY_ATTEMPTED)
+            db.catalogMetaDao().delete(KEY_TRIES)
             true
         }
         if (!started) return

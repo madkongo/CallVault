@@ -78,7 +78,7 @@ class CatalogSeedWorkerTest {
         )
         dao.getAll().forEach { dao.deleteByName(it.displayName) }
         // The seed's keys: the state, and round 2's restart floor and give-up (a run in another test leaves its start stamp).
-        listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP).forEach { db.catalogMetaDao().delete(it) }
+        listOf(CatalogSeed.KEY, CatalogSeed.KEY_ATTEMPTED, CatalogSeed.KEY_GAVE_UP, CatalogSeed.KEY_TRIES).forEach { db.catalogMetaDao().delete(it) }
     }
 
     @After
@@ -162,6 +162,7 @@ class CatalogSeedWorkerTest {
         assertEquals(CatalogSeedRun.Outcome.RETRY, run(plan).run(attempt = 0))
         assertEquals(3, dao.count())
         assertEquals(CatalogSeed.State.STARTED, CatalogSeed.stateOf(db))
+        db.catalogMetaDao().put(CatalogMetaEntry(CatalogSeed.KEY_TRIES, "4", 1L)) // four counted tries before this one (round 3)
         assertEquals(CatalogSeedRun.Outcome.GAVE_UP, run(plan).run(attempt = 4))
         assertEquals(CatalogSeed.State.STARTED, CatalogSeed.stateOf(db))
     }
@@ -173,6 +174,7 @@ class CatalogSeedWorkerTest {
         CatalogSeedWorker.copierFactory = { FakePresenceCopier().apply { listDies = true }.factory()() }
 
         val first = TestListenableWorkerBuilder<CatalogSeedWorker>(context).setRunAttemptCount(0).build().doWork()
+        db.catalogMetaDao().put(CatalogMetaEntry(CatalogSeed.KEY_TRIES, "4", 1L)) // the count is the seed's own, not runAttemptCount (round 3)
         val fifth = TestListenableWorkerBuilder<CatalogSeedWorker>(context).setRunAttemptCount(4).build().doWork()
 
         assertEquals(ListenableWorker.Result.retry(), first)
@@ -209,7 +211,7 @@ class CatalogSeedWorkerTest {
         assertTrue(both.unknownParts.isEmpty())
 
         val offline = RecordingsRepository.seedPlan(StorageTarget.BOTH, device, drive, driveAllowed = false, list = list)
-        assertEquals(listOf("drive"), offline.unknownParts)
+        assertEquals("no validated network is its own, uncounted reason (round 3)", listOf(SeedPlan.DRIVE_OFFLINE), offline.unknownParts)
         assertNull(offline.rows.single { it.displayName == name(1) }.driveUri)
 
         val driveOnly = RecordingsRepository.seedPlan(StorageTarget.DRIVE, device, drive, driveAllowed = true, list = list)

@@ -38,6 +38,10 @@ interface CatalogMetaDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun put(entry: CatalogMetaEntry)
 
+    /** The whole row for [key] (its value and when it was written), or null. */
+    @Query("SELECT * FROM catalog_meta WHERE `key` = :key LIMIT 1")
+    suspend fun entry(key: String): CatalogMetaEntry?
+
     /** Removes [key]: it then reads as never written (for the seed state, NONE). */
     @Query("DELETE FROM catalog_meta WHERE `key` = :key")
     suspend fun delete(key: String)

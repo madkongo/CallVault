@@ -405,7 +405,8 @@ object RecordingsRepository {
         }
         if (target != StorageTarget.LOCAL && driveFolder != null) {
             val items = if (driveAllowed) list(driveFolder) else null
-            if (items == null) unknown += PART_DRIVE
+            // No validated network is not a failure of the folder: its own reason, never counted against the tries (round 3).
+            if (items == null) unknown += if (driveAllowed) PART_DRIVE else SeedPlan.DRIVE_OFFLINE
             for (item in items.orEmpty()) {
                 val size = item.sizeBytes.takeIf { it > 0L }
                 if (target == StorageTarget.DRIVE) {
