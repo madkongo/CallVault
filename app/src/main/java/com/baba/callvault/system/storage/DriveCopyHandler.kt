@@ -73,11 +73,27 @@ object DriveCopyHandler {
         if (folder == null) return fail("the request carried no folder")
         if (TEST_FORCE_LIST_FAILURE) return fail("TEST HOOK: forced list failure in the copier process")
         SafHelper.folderProblem(context, folder)?.let { return fail("folder not usable: $it") }
-        val (listing, why) = SafHelper.listChildrenWithReason(context, folder)
+        return listFolderReply(context, folder) { log("$where: $it after ${SystemClock.elapsedRealtime() - start}ms") }
+    }
+
+    /**
+     * MSG_LIST after its folder check: one listing of [folder], as the reply. A provider still loading the folder after [loadingWaitMs]
+     * is a failed listing flagged K_LOADING (G16 T3: no listing at all, never an empty one); any other failure is a plain failure.
+     * [log] gets each outcome (the caller adds the timing).
+     */
+    internal fun listFolderReply(
+        context: Context,
+        folder: android.net.Uri,
+        loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS,
+        now: () -> Long = SystemClock::elapsedRealtime,
+        log: (String) -> Unit,
+    ): Bundle {
+        val (listing, why) = SafHelper.listChildrenWithReason(context, folder, loadingWaitMs, now)
         if (listing == null) {
             val reason = "listing failed: ${why ?: "no reason given"}"
-            log("$where: LIST failed after ${SystemClock.elapsedRealtime() - start}ms: $reason")
-            return DriveCopyProtocol.listFailureReply(reason, loading = why?.startsWith(SafHelper.STILL_LOADING) == true)
+            log("LIST failed: $reason")
+            val loading = why?.startsWith(SafHelper.STILL_LOADING) == true
+            return DriveCopyProtocol.listFailureReply(reason, loading = loading)
         }
         var answer: DriveCopyProtocol.Listing = listing
         if (TEST_PAD_LIST_TO > listing.names.size) {
@@ -89,9 +105,9 @@ object DriveCopyHandler {
                 listing.uris + List(extra) { padUri },
                 listing.sizes + List(extra) { 1L },
             )
-            log("$where: TEST HOOK padded the listing from ${listing.names.size} to ${answer.names.size} entries")
+            log("TEST HOOK padded the listing from ${listing.names.size} to ${answer.names.size} entries")
         }
-        log("$where: LIST ok, ${answer.names.size} entries in ${SystemClock.elapsedRealtime() - start}ms")
+        log("LIST ok, ${answer.names.size} entries")
         // The reply crosses the binder, which cannot carry a big listing: it goes through a file (see
         // [DriveCopyProtocol.listReplyViaFile]). Inline only under the drive3 test hook.
         if (TEST_SEND_LIST_INLINE) return DriveCopyProtocol.listReply(answer)
@@ -99,10 +115,12 @@ object DriveCopyHandler {
             val dir = File(context.cacheDir, "drive-list")
             DriveCopyProtocol.sweepStaleListFiles(dir)
             val reply = DriveCopyProtocol.listReplyViaFile(answer, dir)
-            log("$where: list written to a file: ${answer.names.size} entries, ${reply.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes, in ${SystemClock.elapsedRealtime() - start}ms")
+            log("list written to a file: ${answer.names.size} entries, ${reply.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes")
             reply
         } catch (t: Throwable) {
-            fail("the list file could not be written: ${t.javaClass.simpleName}: ${t.message}")
+            val reason = "the list file could not be written: ${t.javaClass.simpleName}: ${t.message}"
+            log("LIST failed: $reason")
+            DriveCopyProtocol.failureReply(reason)
         }
     }
 

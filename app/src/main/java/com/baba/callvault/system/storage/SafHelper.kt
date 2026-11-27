@@ -567,6 +567,8 @@ object SafHelper {
         context: Context,
         folderUri: Uri,
         loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS,
+        /** The elapsed clock of the loading wait; a test passes a running one (Robolectric pauses SystemClock). */
+        now: () -> Long = SystemClock::elapsedRealtime,
     ): Pair<DriveCopyProtocol.Listing?, String?> = runCatching {
         val treeId = DocumentsContract.getTreeDocumentId(folderUri)
         val docId = runCatching { DocumentsContract.getDocumentId(folderUri) }.getOrDefault(treeId)
@@ -574,7 +576,7 @@ object SafHelper {
         // filtered here. Its other readers (RecordingSidecars, RecordingDeleter) look up exact sidecar names, which a hidden or staging
         // name never is, so none of them can take one for a recording.
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(folderUri, docId)
-        listUntilLoaded(loadingWaitMs, SystemClock::elapsedRealtime) { readChildren(context, folderUri, children) }
+        listUntilLoaded(loadingWaitMs, now) { readChildren(context, folderUri, children) }
     }.getOrElse { e ->
         AppLogger.w(TAG, "Could not list $folderUri: ${e.message}")
         null to "${e.javaClass.simpleName}: ${e.message}"
