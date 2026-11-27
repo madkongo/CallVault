@@ -7,4 +7,14 @@
     <string name="notif_readiness_shizuku_no_bind_text">Shizuku está en marcha, pero en este teléfono no inicia la grabadora de CallVault. Cambia al modo integrado en los ajustes de CallVault o reinicia Shizuku.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
     <string name="notif_readiness_shizuku_killed_text">Shizuku está en marcha, pero este teléfono detiene una y otra vez la grabadora de CallVault. Permite que Shizuku funcione en segundo plano (ajustes de batería e inicio automático) o cambia al modo integrado en los ajustes de CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">Toca Permitir</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">Depuración desactivada</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">La grabadora no arranca</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">La grabadora se detiene</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">Sin grabar</string>
 </resources>

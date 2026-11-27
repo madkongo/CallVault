@@ -7,4 +7,14 @@
     <string name="notif_readiness_shizuku_no_bind_text">Shizuku 正在运行，但它在这部手机上无法启动 CallVault 的录音器。请在 CallVault 的设置中切换到内置模式，或重启 Shizuku。</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
     <string name="notif_readiness_shizuku_killed_text">Shizuku 正在运行，但这部手机一直停止 CallVault 的录音器。请允许 Shizuku 在后台运行（电池和自启动设置），或在 CallVault 的设置中切换到内置模式。</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">请点“允许”</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">调试已关闭</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">录音器无法启动</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">录音器一直被停止</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">未在录音</string>
 </resources>

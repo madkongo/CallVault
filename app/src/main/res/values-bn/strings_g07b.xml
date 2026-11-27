@@ -7,4 +7,14 @@
     <string name="notif_readiness_shizuku_no_bind_text">Shizuku চলছে, কিন্তু এই ফোনে এটি CallVault-এর রেকর্ডার চালু করে না। CallVault-এর সেটিংসে বিল্ট-ইন মোডে যান, অথবা Shizuku রিস্টার্ট করুন।</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
     <string name="notif_readiness_shizuku_killed_text">Shizuku চলছে, কিন্তু এই ফোন বারবার CallVault-এর রেকর্ডার বন্ধ করে দিচ্ছে। Shizuku-কে ব্যাকগ্রাউন্ডে চলতে দিন (ব্যাটারি ও অটোস্টার্ট সেটিংস), অথবা CallVault-এর সেটিংসে বিল্ট-ইন মোডে যান।</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">অনুমতি দিন চাপুন</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">ডিবাগিং বন্ধ</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">রেকর্ডার চালু হচ্ছে না</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">রেকর্ডার বারবার বন্ধ হচ্ছে</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">রেকর্ড হচ্ছে না</string>
 </resources>

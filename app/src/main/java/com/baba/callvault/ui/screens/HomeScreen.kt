@@ -2973,8 +2973,11 @@ private fun HeroStatusCard(
         HomeViewModel.HomeStatus.MIC_OFF -> stringResource(R.string.home_hero_pill_mic_off)
         HomeViewModel.HomeStatus.BATTERY_EXEMPTION_ADVISED -> stringResource(R.string.home_hero_pill_battery_setting)
         HomeViewModel.HomeStatus.SHIZUKU_NOT_READY -> stringResource(R.string.home_hero_pill_shizuku)
-        HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT, HomeViewModel.HomeStatus.NO_DEBUGGING, HomeViewModel.HomeStatus.SHIZUKU_NO_BIND,
-        HomeViewModel.HomeStatus.SHIZUKU_KILLED, HomeViewModel.HomeStatus.RECORDER_DOWN -> stringResource(R.string.home_hero_pill_recovery_stuck)
+        HomeViewModel.HomeStatus.WIFI_ALLOW_PROMPT -> stringResource(R.string.home_hero_pill_wifi_allow)
+        HomeViewModel.HomeStatus.NO_DEBUGGING -> stringResource(R.string.home_hero_pill_no_debugging)
+        HomeViewModel.HomeStatus.SHIZUKU_NO_BIND -> stringResource(R.string.home_hero_pill_shizuku_no_bind)
+        HomeViewModel.HomeStatus.SHIZUKU_KILLED -> stringResource(R.string.home_hero_pill_shizuku_killed)
+        HomeViewModel.HomeStatus.RECORDER_DOWN -> stringResource(R.string.home_hero_pill_recorder_down)
         HomeViewModel.HomeStatus.STOPPED -> stringResource(R.string.home_hero_pill_stopped)
         HomeViewModel.HomeStatus.STARTING -> stringResource(R.string.home_hero_pill_starting)
         HomeViewModel.HomeStatus.RECORDING -> stringResource(R.string.recording_notification_title)

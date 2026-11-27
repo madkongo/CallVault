@@ -7,4 +7,14 @@
     <string name="notif_readiness_shizuku_no_bind_text">A Shizuku fut, de ezen a telefonon nem indítja el a CallVault rögzítőjét. Válts beépített módra a CallVault beállításaiban, vagy indítsd újra a Shizukut.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
     <string name="notif_readiness_shizuku_killed_text">A Shizuku fut, de ez a telefon újra és újra leállítja a CallVault rögzítőjét. Engedd, hogy a Shizuku a háttérben fusson (akkumulátor- és automatikus indítási beállítások), vagy válts beépített módra a CallVault beállításaiban.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">Koppints az Engedélyezésre</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">Hibakeresés kikapcsolva</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">A rögzítő nem indul</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">A rögzítő folyton leáll</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">Nincs rögzítés</string>
 </resources>

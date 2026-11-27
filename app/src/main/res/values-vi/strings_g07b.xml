@@ -7,4 +7,14 @@
     <string name="notif_readiness_shizuku_no_bind_text">Shizuku đang chạy nhưng không khởi động trình ghi của CallVault trên điện thoại này. Hãy chuyển sang chế độ tích hợp trong cài đặt của CallVault hoặc khởi động lại Shizuku.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
     <string name="notif_readiness_shizuku_killed_text">Shizuku đang chạy nhưng điện thoại này cứ dừng trình ghi của CallVault. Hãy cho phép Shizuku chạy trong nền (cài đặt pin và tự khởi động) hoặc chuyển sang chế độ tích hợp trong cài đặt của CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">Nhấn Cho phép</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">Đã tắt gỡ lỗi</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">Trình ghi không khởi động</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">Trình ghi liên tục bị dừng</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">Không ghi</string>
 </resources>

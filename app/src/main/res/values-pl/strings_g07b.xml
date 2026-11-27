@@ -7,4 +7,14 @@
     <string name="notif_readiness_shizuku_no_bind_text">Shizuku działa, ale na tym telefonie nie uruchamia rejestratora CallVault. Przełącz się na tryb wbudowany w ustawieniach CallVault albo uruchom ponownie Shizuku.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
     <string name="notif_readiness_shizuku_killed_text">Shizuku działa, ale ten telefon ciągle zatrzymuje rejestrator CallVault. Pozwól Shizuku działać w tle (ustawienia baterii i autostartu) albo przełącz się na tryb wbudowany w ustawieniach CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">Dotknij Zezwól</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">Debugowanie wyłączone</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">Rejestrator się nie uruchamia</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">Rejestrator ciągle się zatrzymuje</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">Brak nagrywania</string>
 </resources>

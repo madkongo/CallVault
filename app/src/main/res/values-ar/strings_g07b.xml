@@ -7,4 +7,14 @@
     <string name="notif_readiness_shizuku_no_bind_text">يعمل Shizuku، لكنه لا يشغّل مسجّل CallVault على هذا الهاتف. انتقل إلى الوضع المدمج في إعدادات CallVault، أو أعد تشغيل Shizuku.</string>
     <!-- 🧪 machine translation 2026-11-27 (rf/g07b), needs a native-speaker check -->
     <string name="notif_readiness_shizuku_killed_text">يعمل Shizuku، لكن هذا الهاتف يواصل إيقاف مسجّل CallVault. اسمح لـ Shizuku بالعمل في الخلفية (إعدادات البطارية والتشغيل التلقائي)، أو انتقل إلى الوضع المدمج في إعدادات CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_wifi_allow">اضغط سماح</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_no_debugging">تصحيح الأخطاء متوقف</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_no_bind">المسجّل لا يبدأ</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_shizuku_killed">المسجّل يتوقف باستمرار</string>
+    <!-- 🧪 machine translation 2026-11-27 (rf/g07b r2), needs a native-speaker check -->
+    <string name="home_hero_pill_recorder_down">لا يتم التسجيل</string>
 </resources>
