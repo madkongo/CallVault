@@ -54,6 +54,10 @@ static void ensure_backends(const char *lib_dir) {
 // so returning true here ends the run in a fraction of a second.
 static std::atomic<bool> g_abort{false};
 
+// transcribe's own return codes, outside whisper_full's range (it returns small negatives).
+static constexpr jint WHISPERCV_ABORTED_AT_ENTRY = -100;
+static constexpr jint WHISPERCV_NO_AUDIO = -101;
+
 /**
  * How far through the current recording whisper is, 0-100.
  *
@@ -173,6 +177,9 @@ JNIEXPORT jint JNICALL
 Java_com_baba_callvault_transcription_WhisperNative_transcribe(
         JNIEnv *env, jobject, jlong ptr, jfloatArray audio, jint threads, jstring language,
         jstring prompt, jstring vad_model_path, jint beam_size, jint max_text_ctx) {
+    // A run already told to stop decodes nothing, before any JNI string or array is acquired (r2, N2-118). Non-zero and
+    // with the flag set, so Kotlin reads it as interrupted, never as a failed pass.
+    if (g_abort.load(std::memory_order_relaxed)) return WHISPERCV_ABORTED_AT_ENTRY;
     // Greedy below beam-2, beam search at or above it. Both strategies are reachable because the
     // right answer is not the same everywhere: the Whisper paper (arXiv:2212.04356, Appendix D)
     // measures beam-5 improving twelve of fourteen sets on `large-v2` -- CallHome 17.6 -> 16.4 WER,
@@ -329,6 +336,13 @@ Java_com_baba_callvault_transcription_WhisperNative_transcribe(
     // Set before the run so the segment callback can turn an end timestamp into a share of the whole.
     g_total_ms.store((static_cast<int64_t>(n) * 1000) / WHISPER_SAMPLE_RATE, std::memory_order_relaxed);
     jfloat *samples = env->GetFloatArrayElements(audio, nullptr);
+    if (samples == nullptr) {
+        // Out of memory pinning the audio (an OutOfMemoryError is pending): nothing to decode, so a failed pass.
+        if (lang != nullptr) env->ReleaseStringUTFChars(language, lang);
+        if (hint != nullptr) env->ReleaseStringUTFChars(prompt, hint);
+        if (vad_path != nullptr) env->ReleaseStringUTFChars(vad_model_path, vad_path);
+        return WHISPERCV_NO_AUDIO;
+    }
     const int rc = whisper_full(ctx_of(ptr), params, samples, n);
 
     // Finished is a fact, not a prediction, and it is the one number the running figure can never

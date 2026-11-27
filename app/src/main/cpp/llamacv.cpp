@@ -178,6 +178,8 @@ Java_com_baba_callvault_summary_LlamaNative_generate(
         jstring grammar) {
 
     if (ptr == 0) return env->NewStringUTF("");
+    // A run already told to stop generates nothing, before any JNI string is acquired (r2, N2-118).
+    if (g_abort.load(std::memory_order_relaxed)) return env->NewStringUTF("");
 
     // NOT cleared here (N2-118): the run that owns the model resets it once, at its handover, so a Stop
     // that landed between two chunks still ends the next one.
