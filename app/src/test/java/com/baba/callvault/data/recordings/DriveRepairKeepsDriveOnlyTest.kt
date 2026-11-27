@@ -15,6 +15,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingsRepository.RecordingItem
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
+import com.baba.callvault.testing.IsolatedDbRule
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
@@ -23,6 +24,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,6 +38,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DriveRepairKeepsDriveOnlyTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val dao get() = RecordingDatabase.get(context).recordingDao()

@@ -16,11 +16,14 @@ import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.TranscriptionMode
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -34,13 +37,19 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class AfterCallModeAtRunTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private var simAsked = 0
 
     @Before
     fun setUp() {
         QueueTestKit.reset(context)
-        QueueTestKit.startWorkManager(context)
+        QueueTestKit.startWorkManager(workManagerRule)
         TranscriptionWorker.afterCallSimSkip = { _, _, _ -> simAsked++; false }
     }
 

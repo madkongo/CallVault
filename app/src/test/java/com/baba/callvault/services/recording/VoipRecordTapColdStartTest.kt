@@ -18,11 +18,11 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import io.mockk.mockk
 import io.mockk.unmockkAll
 import io.mockk.verifyOrder
@@ -32,6 +32,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -48,14 +49,16 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class VoipRecordTapColdStartTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val nm get() = context.getSystemService(NotificationManager::class.java)
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
@@ -68,7 +71,6 @@ class VoipRecordTapColdStartTest {
     @After
     fun tearDown() {
         DaemonKeepAliveService.voipDetectorFactoryForTest = null
-        runCatching { WorkManager.getInstance(context).cancelAllWork() }
         KeepAliveStartLog.drainForTest()
         unmockkAll()
     }

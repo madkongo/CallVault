@@ -19,11 +19,12 @@ import androidx.work.ListenableWorker
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -39,6 +40,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class KeepAliveRetryOutcomeLogTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     /** A context whose foreground start is refused the way Android refuses a background start. */
@@ -50,8 +54,7 @@ class KeepAliveRetryOutcomeLogTest {
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
     }

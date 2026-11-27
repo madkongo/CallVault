@@ -13,12 +13,15 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.TranscriptionMode
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -35,12 +38,18 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class TwoStopsTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Before
     fun setUp() {
         QueueTestKit.reset(context)
-        QueueTestKit.startWorkManager(context)
+        QueueTestKit.startWorkManager(workManagerRule)
         FakeNativeAbort.install()
         val prefs = AppPreferences(context)
         prefs.setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)

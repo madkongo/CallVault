@@ -18,11 +18,12 @@ import androidx.work.Configuration
 import androidx.work.NetworkType
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptState
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.transcription.cloud.CloudError
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import kotlinx.coroutines.flow.first
@@ -31,6 +32,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -41,6 +43,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class CloudRunTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     @Before
@@ -48,8 +56,7 @@ class CloudRunTest {
         RecordingCatalog.all(context).forEach { RecordingCatalog.removeName(context, it.displayName, CascadeReason.USER_DELETE) }
         AppPreferences(context).setTranscriptionService(TranscriptionService.ON_DEVICE)
         AppPreferences(context).setTranscriptionCloudMobileData(false)
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
     }

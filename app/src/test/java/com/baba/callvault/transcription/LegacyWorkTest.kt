@@ -19,6 +19,8 @@ import androidx.work.workDataOf
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -26,6 +28,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -40,6 +43,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class LegacyWorkTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val rows = listOf("a.ogg", "b.ogg")
     private val charging = Constraints.Builder().setRequiresCharging(true).build()
@@ -47,7 +56,7 @@ class LegacyWorkTest {
     @Before
     fun setUp() {
         QueueTestKit.reset(context, rows = rows)
-        QueueTestKit.startWorkManager(context)
+        QueueTestKit.startWorkManager(workManagerRule)
         runBlocking {
             rows.forEach {
                 TranscriptDatabase.get(context).transcriptDao().upsertTranscript(TranscriptEntry(displayName = it, state = TranscriptState.QUEUED))

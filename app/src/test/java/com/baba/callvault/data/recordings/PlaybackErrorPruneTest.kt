@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.system.storage.SafHelper
+import com.baba.callvault.testing.IsolatedDbRule
 import io.mockk.every
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
@@ -22,6 +23,7 @@ import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,6 +38,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class PlaybackErrorPruneTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "20261106_101010.123+0200_in_0501234567.ogg"

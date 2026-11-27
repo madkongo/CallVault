@@ -35,6 +35,7 @@ import com.baba.callvault.data.userdata.UserRead
 import com.baba.callvault.data.userdata.UserSidecar
 import com.baba.callvault.system.storage.RetentionPolicy
 import com.baba.callvault.system.storage.repair.RepairOutcome.Result
+import com.baba.callvault.testing.IsolatedDbRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -43,6 +44,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -58,6 +60,10 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class OriginalRepairWiringTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val authority = "repair.wiring"
     private val dev = "content://$authority/tree/dev"

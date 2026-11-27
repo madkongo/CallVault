@@ -22,11 +22,11 @@ import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.AppPreferences.AfterCallAskStyle
 import com.baba.callvault.data.AppPreferences.AfterCallMode
 import com.baba.callvault.data.recordings.RecordingCatalog
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -35,6 +35,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -46,6 +47,9 @@ import org.robolectric.shadows.ShadowSettings
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AfterCallDecisionTest {
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "20261106_101500_in_0501234567.ogg"
@@ -59,8 +63,7 @@ class AfterCallDecisionTest {
         // The delete asks the provider directly; one that answers "no such document" means gone (an unknown authority is UNKNOWN, kept).
         com.baba.callvault.data.recordings.TwoFoldersProvider.reset()
         org.robolectric.Robolectric.setupContentProvider(com.baba.callvault.data.recordings.TwoFoldersProvider::class.java, "test")
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         shadowOf(context as Application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)

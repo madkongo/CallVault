@@ -17,6 +17,7 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StorageRouter
+import com.baba.callvault.testing.IsolatedDbRule
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockkObject
@@ -32,6 +33,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -47,6 +49,9 @@ import java.io.FileOutputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class MergeServiceSafetyTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private lateinit var context: Context
     private lateinit var staging: File

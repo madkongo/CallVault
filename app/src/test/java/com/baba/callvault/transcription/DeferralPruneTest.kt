@@ -11,6 +11,8 @@ package com.baba.callvault.transcription
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.WorkInfo
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.transcription.QueueTestKit.Outcome
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
@@ -19,6 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -33,6 +36,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class DeferralPruneTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val script = QueueTestKit.Script()
     private val prefs get() = context.getSharedPreferences("cv_transcription_deferrals", Context.MODE_PRIVATE)
@@ -40,7 +49,7 @@ class DeferralPruneTest {
     @Before
     fun setUp() {
         QueueTestKit.reset(context)
-        QueueTestKit.startWorkManager(context, script)
+        QueueTestKit.startWorkManager(workManagerRule, script)
     }
 
     @After

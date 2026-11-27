@@ -14,10 +14,12 @@ import com.baba.callvault.integrations.adb.RecorderWriteAnswer
 import com.baba.callvault.system.battery.BatteryAllowList.Action
 import com.baba.callvault.system.battery.BatteryAllowList.ApplyResult
 import com.baba.callvault.system.battery.BatteryAllowList.State
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -31,6 +33,9 @@ import java.io.File
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class BatteryAllowListTest {
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
@@ -259,8 +264,7 @@ class BatteryAllowListTest {
 
     @Test
     fun `a fresh recorder binder queues one pass, through the real onDaemonReady hook`() {
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build(),
         )
         val queued = { androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size }
@@ -296,18 +300,14 @@ class BatteryAllowListTest {
     @Test
     fun `the real onDaemonReady hook asks unthrottled`() {
         BatteryAllowList.requestPass(context, now = System.currentTimeMillis()) // a resume just took the window
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
-            context, androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build(),
-        )
+        workManagerRule.start(androidx.work.Configuration.Builder().setExecutor(androidx.work.testing.SynchronousExecutor()).build())
         com.baba.callvault.onDaemonReady(context)
         assertEquals(1, androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size)
     }
 
     @Test
     fun `race - the connect pass is queued behind a resume pass that has not finished, not dropped`() {
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(
-            context, androidx.work.Configuration.Builder().setExecutor { /* nothing runs: the resume pass is still queued */ }.build(),
-        )
+        workManagerRule.start(androidx.work.Configuration.Builder().setExecutor { /* nothing runs: the resume pass is still queued */ }.build())
         BatteryAllowList.requestPass(context, now = 100_000L) // resume pass, queued
         BatteryAllowList.requestPass(context, now = 100_500L, throttled = false) // the recorder connects meanwhile
         val n = androidx.work.WorkManager.getInstance(context).getWorkInfosForUniqueWork("battery-allow-list").get().size

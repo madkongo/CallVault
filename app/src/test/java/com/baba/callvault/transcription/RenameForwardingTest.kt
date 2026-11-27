@@ -15,12 +15,15 @@ import com.baba.callvault.data.recordings.DeviceFolderRescan
 import com.baba.callvault.data.recordings.DeviceFolderRescan.Listed
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.data.recordings.RenameMatcher
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.transcription.RenameForwarding.Resolved
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -30,6 +33,12 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class RenameForwardingTest {
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val catalog = mutableMapOf<String, Boolean?>()
@@ -128,7 +137,7 @@ class RenameForwardingTest {
 
     @Test
     fun `a recording's Stop reaches the tap queued under its old name`() = runBlocking {
-        QueueTestKit.startWorkManager(context)
+        QueueTestKit.startWorkManager(workManagerRule)
         TranscriptionScheduler.runNow(context, "old.ogg", requiresCharging = true, userRequested = true)
         RenameForwarding.commit(context, "old.ogg", "new.ogg")
         val running = RunToken(RunKind.TAP, "new.ogg", RunEngine.CLOUD).also(EngineRuns::register)
@@ -141,7 +150,7 @@ class RenameForwardingTest {
 
     @Test
     fun `a reused old name is no longer forwarded, so a Stop never reaches the other recording`() = runBlocking {
-        QueueTestKit.startWorkManager(context)
+        QueueTestKit.startWorkManager(workManagerRule)
         RenameForwarding.commit(context, "A.ogg", "B.ogg")
         // Another file is renamed to A afterwards: A is a recording of its own again, with its own tap.
         RenameForwarding.commit(context, "X.ogg", "A.ogg")
@@ -156,7 +165,7 @@ class RenameForwardingTest {
 
     @Test
     fun `a tap on the new name replaces a tap still queued under the old name`() {
-        QueueTestKit.startWorkManager(context)
+        QueueTestKit.startWorkManager(workManagerRule)
         TranscriptionScheduler.runNow(context, "old.ogg", requiresCharging = true, userRequested = true)
         RenameForwarding.commit(context, "old.ogg", "new.ogg")
 

@@ -21,18 +21,19 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.SynchronousExecutor
 import androidx.work.testing.TestListenableWorkerBuilder
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.services.recording.KeepAliveGiveUp.Decision
 import com.baba.callvault.services.recording.KeepAliveGiveUp.Memory
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -49,6 +50,9 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class KeepAliveGiveUpTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
 
     private class Refusing(base: Context) : ContextWrapper(base) {
@@ -58,8 +62,7 @@ class KeepAliveGiveUpTest {
 
     @Before
     fun setUp() {
-        WorkManagerTestInitHelper.initializeTestWorkManager(
-            context,
+        workManagerRule.start(
             Configuration.Builder().setMinimumLoggingLevel(Log.DEBUG).setExecutor(SynchronousExecutor()).build(),
         )
         KeepAliveStartLog.forgetForTest()

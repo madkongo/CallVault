@@ -13,6 +13,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.workDataOf
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.transcription.QueueTestKit.Outcome
 import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.transcription.model.ModelTransferWorker
@@ -25,6 +27,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,6 +41,12 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class ModelReadyKickTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val script = QueueTestKit.Script()
     private val asked = mutableListOf<Pair<TranscriptionKick.Reason, UUID?>>()
@@ -47,7 +56,7 @@ class ModelReadyKickTest {
     @Before
     fun setUp() {
         QueueTestKit.reset(context)
-        QueueTestKit.startWorkManager(context, script)
+        QueueTestKit.startWorkManager(workManagerRule, script)
         TranscriptionKick.requester = { _, reason, self -> asked += reason to self }
     }
 

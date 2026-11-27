@@ -16,6 +16,8 @@ import androidx.work.WorkManager
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
+import com.baba.callvault.testing.IsolatedDbRule
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -24,6 +26,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,13 +41,19 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class ReleaseStaleWorkTest {
 
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
+
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val rows = listOf("n.ogg", "m.ogg", "new.ogg")
 
     @Before
     fun setUp() {
         QueueTestKit.reset(context, rows = rows)
-        QueueTestKit.startWorkManager(context)
+        QueueTestKit.startWorkManager(workManagerRule)
         rows.forEach { stale(it) }
     }
 

@@ -16,6 +16,7 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.TestListenableWorkerBuilder
 import com.baba.callvault.system.health.SilentFailureNotifier
+import com.baba.callvault.testing.IsolatedWorkManagerRule
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -27,6 +28,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -43,6 +45,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class CutOffRescueConfirmedTest {
+
+    @get:Rule
+    val workManagerRule = IsolatedWorkManagerRule()
 
     private val context: Context get() = ApplicationProvider.getApplicationContext<Application>()
     private val published = CopyOnWriteArrayList<String>()
@@ -137,7 +142,7 @@ class CutOffRescueConfirmedTest {
 
     @Test
     fun `an ordinary quiet-wait run never restarts the 15 s chain for a marked file that still waits`() {
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.start()
         markedWaitingFile()
 
         run() // no attempt in its input: the ordinary request
@@ -148,7 +153,7 @@ class CutOffRescueConfirmedTest {
 
     @Test
     fun `after the cap hands over, the following ordinary run still makes no confirmed request`() {
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.start()
         markedWaitingFile()
         runBlocking {
             TestListenableWorkerBuilder<CutOffRescueWorker>(context)
@@ -165,7 +170,7 @@ class CutOffRescueConfirmedTest {
 
     @Test
     fun `files waiting for a call for over an hour back the ordinary request off, and a call end resets it`() {
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.start()
         markedWaitingFile()
         context.getSharedPreferences("cut_off_rescue_state", Context.MODE_PRIVATE).edit()
             .putLong("busy_since", System.currentTimeMillis() - 2 * 60 * 60_000L).commit()
@@ -179,7 +184,7 @@ class CutOffRescueConfirmedTest {
 
     @Test
     fun `the call-up deferral reason is logged once when it first applies after attempt 0`() {
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.start()
         markedWaitingFile()
         val attempt1 = androidx.work.Data.Builder().putInt("attempt", 1).build()
 
@@ -190,7 +195,7 @@ class CutOffRescueConfirmedTest {
 
     @Test
     fun `a confirmed run re-queues itself, and after the cap hands over to the ordinary request once`() {
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.start()
         markedWaitingFile()
         val attempt = { n: Int -> androidx.work.Data.Builder().putInt("attempt", n).build() }
 
@@ -198,7 +203,7 @@ class CutOffRescueConfirmedTest {
         assertEquals(1, workStates("cut_off_rescue_confirmed").size)
         assertTrue(workStates("cut_off_rescue").isEmpty())
 
-        androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        workManagerRule.start()
         runBlocking {
             TestListenableWorkerBuilder<CutOffRescueWorker>(context)
                 .setInputData(attempt(CutOffRescuePolicy.CONFIRMED_MAX_RECHECKS - 1)).build().doWork()

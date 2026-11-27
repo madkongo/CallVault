@@ -23,6 +23,7 @@ import com.baba.callvault.data.transcripts.TranscriptCascade
 import com.baba.callvault.data.userdata.FakeSidecarFolderIo
 import com.baba.callvault.data.userdata.UserBlock
 import com.baba.callvault.data.userdata.UserBlockFormat
+import com.baba.callvault.testing.IsolatedDbRule
 import io.mockk.coEvery
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
@@ -32,6 +33,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -45,6 +47,9 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class UnstarRiskMatchesSweepTest {
+
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val prefs = AppPreferences(context)

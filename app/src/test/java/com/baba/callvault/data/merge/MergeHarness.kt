@@ -24,6 +24,7 @@ import com.baba.callvault.data.transcripts.db.TranscriptSegmentEntry
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.system.storage.SafHelper
 import com.baba.callvault.system.storage.StorageRouter
+import com.baba.callvault.testing.IsolatedDbRule
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockkObject
@@ -32,6 +33,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -47,6 +49,10 @@ import java.io.FileOutputStream
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 abstract class MergeHarness {
+
+    /** Inherited by every subclass: the catalog and transcripts databases are emptied before and closed after each test (#470). */
+    @get:Rule
+    val isolatedDb = IsolatedDbRule()
 
     protected lateinit var context: Context
     protected val partA = "20260901_143200.000+0300_out_5551234.m4a"
