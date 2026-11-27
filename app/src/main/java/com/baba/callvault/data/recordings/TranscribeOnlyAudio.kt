@@ -157,7 +157,7 @@ object TranscribeOnlyAudio {
             runCatching {
                 val tree = DocumentFile.fromTreeUri(context, folderUri) ?: return@runCatching
                 for (doc in tree.listFiles()) {
-                    if (doc.isFile && doc.name == displayName) {
+                    if (doc.isFile && doc.name == displayName && !com.baba.callvault.system.storage.RecordingNames.isNeverARecording(displayName)) {
                         if (SafHelper.deleteDocument(doc, "the transcribed import '$displayName'")) {
                             deletedAny = true
                         }

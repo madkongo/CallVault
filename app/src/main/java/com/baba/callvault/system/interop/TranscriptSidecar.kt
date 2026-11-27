@@ -130,7 +130,7 @@ object TranscriptSidecar {
             // folder cannot be listed: each write then falls back to its own lookup.
             val index = AppPreferences(context).getRecordingFolderUri()?.let { uri ->
                 runCatching {
-                    DocumentFile.fromTreeUri(context, uri)?.let { FolderIndex(it, it.listFiles().toList()) }
+                    DocumentFile.fromTreeUri(context, uri)?.let { FolderIndex(it, it.listFiles().filterNot { d -> com.baba.callvault.system.storage.RecordingNames.isNeverARecording(d.name ?: "") }) }
                 }.getOrNull()
             }
             // A superseded 2.5.1 original (G02-E2) keeps its old sidecar as it is.

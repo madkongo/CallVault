@@ -564,6 +564,9 @@ object SafHelper {
     ): Pair<DriveCopyProtocol.Listing?, String?> = runCatching {
         val treeId = DocumentsContract.getTreeDocumentId(folderUri)
         val docId = runCatching { DocumentsContract.getDocumentId(folderUri) }.getOrDefault(treeId)
+        // walk-filter: the Drive copier finds its own `x.cvpart.<ext>` leftovers in this listing (DriveCopyHandler:186), so it is NOT
+        // filtered here. Its other readers (RecordingSidecars, RecordingDeleter) look up exact sidecar names, which a hidden or staging
+        // name never is, so none of them can take one for a recording.
         val children = DocumentsContract.buildChildDocumentsUriUsingTree(folderUri, docId)
         listUntilLoaded(loadingWaitMs, SystemClock::elapsedRealtime) { readChildren(context, folderUri, children) }
     }.getOrElse { e ->

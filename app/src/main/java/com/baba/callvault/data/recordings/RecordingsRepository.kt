@@ -574,6 +574,7 @@ object RecordingsRepository {
      */
     internal fun enumerateFolderOrNull(context: Context, folderUri: Uri): List<RecordingItem>? {
         val listable = runCatching {
+            // walk-filter: a listability probe only; it reads no names (the listing below filters).
             val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(
                 folderUri, android.provider.DocumentsContract.getTreeDocumentId(folderUri),
             )
@@ -590,7 +591,7 @@ object RecordingsRepository {
         }
         return runCatching {
             val tree = DocumentFile.fromTreeUri(context, folderUri) ?: error("no document for the tree")
-            tree.listFiles().filter { it.isFile && isAudio(it) && isUsable(it) }.map { toItem(it) }
+            tree.listFiles().filter { it.isFile && !com.baba.callvault.system.storage.RecordingNames.isNeverARecording(it.name ?: "") && isAudio(it) && isUsable(it) }.map { toItem(it) }
         }.getOrElse { e ->
             AppLogger.w(TAG, "Failed to enumerate folder $folderUri: ${e.message}")
             null
@@ -603,7 +604,8 @@ object RecordingsRepository {
             val tree = DocumentFile.fromTreeUri(context, folderUri)
             val files = tree?.listFiles() ?: emptyArray()
             for (doc in files) {
-                if (doc.isFile && isAudio(doc) && isUsable(doc)) {
+                // A hidden or staging document (the publish's .<base>.cvpart.<ext>) is never a recording (G16 §2.4).
+                if (doc.isFile && !com.baba.callvault.system.storage.RecordingNames.isNeverARecording(doc.name ?: "") && isAudio(doc) && isUsable(doc)) {
                     result.add(toItem(doc))
                 }
             }

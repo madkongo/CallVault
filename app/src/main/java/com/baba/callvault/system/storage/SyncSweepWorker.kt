@@ -258,10 +258,9 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             // A dot-file is never a recording. The one CallVault itself puts here is Hide Recordings'
             // .nomedia, which the media index fills with the folder path — so it is not empty, and in
             // Drive-only mode this sweep would upload it and delete it from the phone, un-hiding the
-            // recordings it was put there to hide.
-            if (name.startsWith(".")) continue
-            // A staging document from an interrupted copy is not a recording.
-            if (CloudCopyPolicy.isStagingName(name)) continue
+            // recordings it was put there to hide. Nor is a staging document (an interrupted copy, or the
+            // publish's hidden .<base>.cvpart.<ext>): one shared test (G16 §2.4).
+            if (RecordingNames.isNeverARecording(name)) continue
             // Nor is a file the user imported: their own audio, which in DRIVE-only mode this sweep
             // would upload and then delete from the phone. See [CloudCopyPolicy.mayGoToCloud].
             if (!CloudCopyPolicy.mayGoToCloud(name)) continue

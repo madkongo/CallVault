@@ -127,6 +127,7 @@ object RecordingSidecars {
                 }
                 for (doc in tree.listFiles()) {
                     val name = doc.name ?: continue
+                    if (com.baba.callvault.system.storage.RecordingNames.isNeverARecording(name)) continue // hidden or staging: never a sidecar of ours
                     if (!doc.isFile || name !in wanted) continue
                     val gone = runCatching { doc.delete() }.getOrElse { e ->
                         AppLogger.w(TAG, "Deleting sidecar '$name' threw: ${e.message}")
