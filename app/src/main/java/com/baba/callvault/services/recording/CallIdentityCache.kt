@@ -25,8 +25,14 @@ internal class CallIdentityCache(private val now: () -> Long, private val maxAge
     /** One entry: only the call in progress is ever cached, so another episode's read cannot linger here. */
     private val entry = java.util.concurrent.atomic.AtomicReference<Entry?>(null)
 
+    /** Episode ids only grow: a late read of an older episode never replaces a newer episode's entry. */
     fun put(episode: Int, verdict: CallAppIdentity.Verdict) {
-        entry.set(Entry(episode, now(), verdict))
+        val next = Entry(episode, now(), verdict)
+        while (true) {
+            val cur = entry.get()
+            if (cur != null && cur.episode > episode) return
+            if (entry.compareAndSet(cur, next)) return
+        }
     }
 
     /** The cached read of [episode] when it is CONFIRMED and young enough, else null. */

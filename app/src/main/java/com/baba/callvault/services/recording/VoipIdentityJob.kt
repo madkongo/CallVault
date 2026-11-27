@@ -24,6 +24,11 @@ import com.baba.callvault.services.recording.CallAppIdentity.Kind
  */
 internal class VoipIdentityJob(start: CallAppIdentity.Verdict, private val manual: Boolean) {
 
+    companion object {
+        /** The file label for a call whose app the recorder never answered about: generic, never a guessed app. */
+        const val GENERIC_LABEL = "App call"
+    }
+
     sealed interface Action {
         object None : Action
 
@@ -42,6 +47,9 @@ internal class VoipIdentityJob(start: CallAppIdentity.Verdict, private val manua
     }
         private set
 
+    /** The recorder answered something about this call's identity in some read (the start's included). */
+    @Volatile private var answered = start.identity.kind != Kind.UNKNOWN
+
     /** The label came from a CONFIRMED read: replacing it needs two CONFIRMED reads in a row. */
     private var labelConfirmed = start.identity.kind == Kind.CONFIRMED
 
@@ -53,6 +61,7 @@ internal class VoipIdentityJob(start: CallAppIdentity.Verdict, private val manua
     private var previousSkip: String? = null
 
     fun onRead(read: CallAppIdentity.Verdict): Action {
+        if (read.identity.kind != Kind.UNKNOWN) answered = true
         nonExcludedSeen = nonExcludedSeen || read.nonExcludedSeen
         val confirmed = read.identity.label?.pkg.takeIf { read.identity.kind == Kind.CONFIRMED }
         val skip = read.skipCandidate
@@ -72,6 +81,9 @@ internal class VoipIdentityJob(start: CallAppIdentity.Verdict, private val manua
         }
         return Action.ConfirmRead
     }
+
+    /** [GENERIC_LABEL] while the recorder has answered nothing about this call's identity (old recorder, every read failed). */
+    val fallbackLabel: String? get() = if (answered || labelPkg != null) null else GENERIC_LABEL
 
     /** A read failed or was not taken: the pair is broken. */
     fun onReadMissed() {

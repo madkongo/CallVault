@@ -32,6 +32,16 @@ internal object VoipStartRecovery {
         waiting.set(Waiting(episode, manual))
     }
 
+    /**
+     * Registers [episode] as waiting, then, if the recorder is already back ([recorderUp]), hands it over now: a recorder
+     * that connected after the start found none and before this registration would otherwise never start it (M2).
+     */
+    fun register(episode: Int, manual: Boolean, recorderUp: () -> Boolean) {
+        waitFor(episode, manual)
+        // One check, not a loop: the hand-over is getAndSet, so this and a real onDaemonReady can never both start it.
+        if (recorderUp()) recorderConnected()
+    }
+
     /** The episode ended: nothing waits for it any more. */
     fun clear(episode: Int) {
         val w = waiting.get() ?: return

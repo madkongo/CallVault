@@ -57,6 +57,20 @@ class VoipStartWorkerTest {
         assertFalse(w.post {})
     }
 
+    @Test fun `a run bound to an older generation posts nothing onto the restarted thread`() {
+        val w = VoipStartWorker("test-voip-start-4")
+        w.start()
+        val old = w.fenced()
+        w.stop(); w.start()
+        var ran = false
+        assertFalse(old.post { ran = true })
+        assertFalse(old.postDelayed({ ran = true }, 1))
+        idleWorker(w)
+        assertFalse(ran)
+        assertTrue(w.fenced().post {})
+        w.destroy()
+    }
+
     private fun idleWorker(w: VoipStartWorker) {
         val looper = w.looperForTest() ?: return
         org.robolectric.Shadows.shadowOf(looper).idle()

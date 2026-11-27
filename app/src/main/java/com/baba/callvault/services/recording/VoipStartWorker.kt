@@ -38,6 +38,8 @@ internal class VoipStartWorker(private val threadName: String = "cv-voip-start")
     /** Quits the thread; queued work is dropped. A later [start] makes a fresh one unless [destroy] was called. */
     @Synchronized
     fun stop() {
+        generation.incrementAndGet()
+        wrappers.clear()
         handler?.removeCallbacksAndMessages(null)
         handler = null
         thread?.quitSafely()
@@ -61,6 +63,25 @@ internal class VoipStartWorker(private val threadName: String = "cv-voip-start")
     val isRunning: Boolean get() = handler != null
 
     fun isWorkerThread(): Boolean = thread?.let { it == Thread.currentThread() } ?: false
+
+    /** Bumped at every stop: a run created before it posts nothing onto the next thread (non-blocking fence, L2). */
+    private val generation = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** A scheduler for one run, bound to the current generation: after a stop/start it posts nothing. */
+    fun fenced(): VoipStartRun.Scheduler {
+        val bound = generation.get()
+        return object : VoipStartRun.Scheduler {
+            override fun post(work: Runnable): Boolean = generation.get() == bound && this@VoipStartWorker.post(Runnable { if (generation.get() == bound) work.run() }.also { wrap(work, it) })
+            override fun postDelayed(work: Runnable, delayMs: Long): Boolean =
+                generation.get() == bound && this@VoipStartWorker.postDelayed(Runnable { if (generation.get() == bound) work.run() }.also { wrap(work, it) }, delayMs)
+            override fun remove(work: Runnable) { unwrap(work)?.let { this@VoipStartWorker.remove(it) } }
+        }
+    }
+
+    /** The wrappers posted for a run's runnables, so its remove() takes the right one. */
+    private val wrappers = java.util.Collections.synchronizedMap(java.util.IdentityHashMap<Runnable, Runnable>())
+    private fun wrap(work: Runnable, wrapper: Runnable) { wrappers[work] = wrapper }
+    private fun unwrap(work: Runnable): Runnable? = wrappers.remove(work)
 
     internal fun looperForTest(): android.os.Looper? = thread?.looper
 }

@@ -71,4 +71,11 @@ class CallIdentityCacheTest {
         assertSame(fresh, cache.forRecordTap(4, unknown) { fresh })
         assertEquals(fresh, cache.confirmed(4))
     }
+
+    @Test fun `an older episode's late read never replaces a newer episode's entry`() {
+        val newer = verdict(Kind.CONFIRMED)
+        cache.put(5, newer)
+        cache.put(4, verdict(Kind.CONFIRMED, "com.other"))
+        assertSame(newer, cache.confirmed(5))
+    }
 }

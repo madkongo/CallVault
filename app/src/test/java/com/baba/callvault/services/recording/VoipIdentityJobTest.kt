@@ -86,4 +86,14 @@ class VoipIdentityJobTest {
         assertEquals("com.x", VoipIdentityJob(v(Kind.CAPTURE_ONLY, "com.x"), false).labelPkg)
         assertEquals("com.x", VoipIdentityJob(v(Kind.DISAGREE, "com.x", nonExcluded = true), false).labelPkg)
     }
+
+    @Test fun `a call the recorder answered nothing about gets the generic label, never an app's`() {
+        val unknown = CallAppIdentity.UNKNOWN_VERDICT
+        val job = VoipIdentityJob(unknown, manual = false)
+        job.onRead(unknown)
+        assertEquals(VoipIdentityJob.GENERIC_LABEL, job.fallbackLabel)
+        job.onRead(v(Kind.PENDING, null))
+        assertNull("the recorder answered: no generic label", job.fallbackLabel)
+        assertNull(VoipIdentityJob(v(Kind.PENDING, null), false).fallbackLabel)
+    }
 }
