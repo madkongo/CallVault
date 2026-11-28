@@ -227,7 +227,9 @@ object TranscriptionScheduler {
         service: TranscriptionService? = null,
     ) {
         val read = DeleteStamps.requestSeqNow(context)
-        if (read.unread) CallEndLog.record(context, "transcription request: delete sequence unread" + if (displayName == null) "; read per recording" else "; flagged")
+        // A Boolean, so no recording name flows into the always-on line (AlwaysOnLogScanGuardTest derives forwarders from that).
+        val isQueueDrain = displayName == null
+        if (read.unread) CallEndLog.record(context, "transcription request: delete sequence unread" + if (isQueueDrain) "; read per recording" else "; flagged")
         val unreadNamed = read.unread && displayName != null
         runNow(
             context, displayName, requiresCharging, language, userRequested, service,
