@@ -153,8 +153,8 @@ class AdbdEarlyCheckTest {
         assertTrue(facts.contains("RecorderReach.ping"))
         assertFalse("the unbounded ping is gone from the early check", fn.contains("isDaemonAlive()") || facts.contains("isDaemonAlive()"))
         assertTrue(fn.contains("AdbdEarlyCheckPolicy.bypassesGate(trigger)"))
-        assertTrue(facts.contains("AdbdEarlyCheckPolicy.relaunchesAtOnce(trigger)"))
-        assertTrue("one relaunch path (one recorder host)", fn.contains("maybeRewarm(force = true)"))
+        assertTrue(facts.contains("AdbdEarlyCheckPolicy.relaunchFor(trigger, ping, confirming, recordingOff)"))
+        assertTrue("one relaunch path (one recorder host)", fn.contains("maybeRewarm(force = force)"))
         assertFalse("no second launcher path", fn.contains("RecorderServerLauncher") || fn.contains("CallBringUp"))
         assertTrue(svc.contains("RecorderRingPing.handler = ringHandler"))
         assertTrue(svc.contains("if (RecorderRingPing.handler === ringHandler) RecorderRingPing.handler = null"))
@@ -167,5 +167,38 @@ class AdbdEarlyCheckTest {
             "app/src/main/java/com/baba/callvault/services/call/CallSessionManager.kt",
         ).map(::File).first { it.exists() }.readText()
         assertTrue(csm.contains("receivedCallState == TelephonyManager.CALL_STATE_RINGING && !com.baba.callvault.integrations.adb.RecorderRingPing.onRinging()"))
+    }
+
+    // --- Round 2, M3 ---
+
+    @Test fun `only a ping that proves the recorder gone relaunches, a ring forces it, a screen-on keeps the throttle and back-off`() {
+        val ring = AdbdEarlyCheckTrigger.RINGING
+        val screen = AdbdEarlyCheckTrigger.SCREEN_ON
+        fun r(t: AdbdEarlyCheckTrigger, p: RecorderReach.Ping, confirming: Boolean = false, off: Boolean = false) = AdbdEarlyCheckPolicy.relaunchFor(t, p, confirming, off)
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.FORCED, r(ring, RecorderReach.Ping.NO_BINDER))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.FORCED, r(ring, RecorderReach.Ping.DEAD))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NORMAL, r(screen, RecorderReach.Ping.NO_BINDER))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NORMAL, r(screen, RecorderReach.Ping.DEAD))
+        for (p in listOf(RecorderReach.Ping.TIMED_OUT, RecorderReach.Ping.BUSY, RecorderReach.Ping.FAILED, RecorderReach.Ping.ALIVE)) {
+            assertEquals(p.name, AdbdEarlyCheckPolicy.Relaunch.NONE, r(ring, p))
+            assertEquals(p.name, AdbdEarlyCheckPolicy.Relaunch.NONE, r(screen, p))
+        }
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NONE, r(ring, RecorderReach.Ping.DEAD, confirming = true))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NONE, r(ring, RecorderReach.Ping.DEAD, off = true))
+        assertEquals(AdbdEarlyCheckPolicy.Relaunch.NONE, r(AdbdEarlyCheckTrigger.WIFI_JOINED, RecorderReach.Ping.DEAD))
+    }
+
+    @Test fun `only a forced relaunch skips the keep-alive's throttle, failure cap and back-off`() {
+        val fn = block(svc, "private fun requestEarlyAdbdCheck(")
+        assertTrue(fn.contains("val force = relaunch == AdbdEarlyCheckPolicy.Relaunch.FORCED"))
+        assertTrue(fn.contains("maybeRewarm(force = force)"))
+        assertFalse(fn.contains("maybeRewarm(force = true)"))
+        // maybeRewarm resets the open-port failures and skips the back-off only when forced.
+        val rewarm = block(svc, "private fun maybeRewarm(")
+        assertTrue(rewarm.contains("if (force) openPortFailures.reset()"))
+        assertTrue(rewarm.contains("if (!force) {"))
+        val ring = block(svc, "private val ringHandler")
+        assertTrue(ring.contains("ringGate.admit("))
+        assertTrue(ring.contains("no recorder ping at the ring in Shizuku mode"))
     }
 }
