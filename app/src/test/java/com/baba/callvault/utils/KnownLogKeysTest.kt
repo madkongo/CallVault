@@ -61,16 +61,27 @@ class KnownLogKeysTest {
         assertEquals(emptySet<String>(), Generator.keys(listOf("object Y { val s = \"size=1\" }")))
     }
 
+    /** G12-B2 (#484, §8): a typed line's file and a template file are read too. */
+    @Test
+    fun theGeneratorReadsTypedLinesAndTemplates() {
+        assertEquals(setOf("elapsed"), Generator.keys(listOf("object Z { fun f() = SetupLog.i(T, x); val s = \"elapsed=1\" }")))
+        val template = "enum class XLines(override val text: String) : LogTemplate {\n    A_B(\"size={} bytes\"),\n}"
+        assertEquals(setOf("size"), Generator.keys(listOf(template)))
+    }
+
     @Test
     fun aPrivateKeyIsNeverKnown() {
         listOf("0544557278", "Dana", "dana_cohen_phone").forEach { assertTrue(it, it !in KnownLogKeys.ALL) }
     }
 
     object Generator {
-        private val WRITER = Regex("""\b(?:AppLogger|CallEndLog|UsbDebuggingEvents|TransportTimeline|SetupJournal|DriveCopyJournal|CrashJournal)\b""")
+        // G12-B2 (BabApps #484, design W3-G12B2 §8, M4): a file that writes typed lines names SafeLine, SetupLog or SafeWire,
+        // and the always-on templates live in their own package; both are read, so a moved line keeps its keys.
+        private val WRITER = Regex("""\b(?:AppLogger|CallEndLog|UsbDebuggingEvents|TransportTimeline|SetupJournal|DriveCopyJournal|CrashJournal|Safe(?:Line|Wire)|SetupLog)\b""")
+        private val TEMPLATE_FILE = Regex("""^enum class \w+Lines\(override val text: String\) : LogTemplate \{$""", RegexOption.MULTILINE)
         private val KEY = Regex("""[a-z][a-z0-9_]{0,31}""")
 
-        fun keys(sources: List<String>): Set<String> = sources.filter { WRITER.containsMatchIn(it) }
+        fun keys(sources: List<String>): Set<String> = sources.filter { WRITER.containsMatchIn(it) || TEMPLATE_FILE.containsMatchIn(it) }
             .flatMap { literals(it) }
             .flatMap { keysIn(it) }
             .filter { it.length >= 3 && it.none(Char::isDigit) }
