@@ -66,6 +66,9 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
 
     override fun onCreate() {
         super.onCreate()
+        // The `:restart` process only starts MainActivity and ends the old process (RestartHandoff). It starts nothing of the app:
+        // no log, no database, no preferences, no Room, no scope.
+        if (com.baba.callvault.data.RestartHandoff.isRestartProcess(Application.getProcessName())) return
         // The Drive copier runs in its own process so that Android, when Google Drive's process dies, kills
         // only that one and not the app (see DriveCopyService). Everything below belongs to the main process
         // — schedulers, the daemon link, and "a fresh process means nothing is still transcribing", which

@@ -42,8 +42,9 @@ import java.util.concurrent.TimeUnit
  * - no running worker of the recorder kind ([RECORDER_WORKERS]: the publishers, the cut-off rescue and repair, the after-call
  *   steps, the own-publish drain and the Drive copy). WorkManager's query is bounded; no answer is not "none".
  *
- * Then a relaunch of MainActivity is set with AlarmManager [RELAUNCH_DELAY_MS] from now, and only once that worked does the process
- * end. The new process is an ordinary app start: its first schema read carries out the staged restore, and CallVaultApplication
+ * Then a relaunch of MainActivity is set with AlarmManager [RELAUNCH_DELAY_MS] from now (the backup), and RestartActivity of the
+ * `:restart` process is started from this visible app ([RestartHandoff]): it starts MainActivity and then ends this process, so the
+ * relaunch does not depend on a background start being allowed (Android 14+). The new process is an ordinary app start: its first schema read carries out the staged restore, and CallVaultApplication
  * brings the keep-alive and the recorder back exactly as at every start. Without the tap nothing changes: the restore waits for the
  * next start, as before.
  */
@@ -79,9 +80,9 @@ object RestoreRestart {
     /** The relaunch's PendingIntent request code (provisional: the coordinator registers it in AIDL-SLOTS.md). */
     const val RELAUNCH_REQUEST_CODE = 5008
 
-    /** Test seam: what ends the process (null = Process.killProcess of this one). Never set in production. */
+    /** Test seam: the hand-over to the `:restart` process (null = start [RestartActivity]). Never set in production. */
     @Volatile
-    internal var endProcessOverride: (() -> Unit)? = null
+    internal var handoffOverride: ((Context) -> Unit)? = null
 
     /** Test seam: the live inputs (null = the real reads). Never set in production. */
     @Volatile
@@ -120,13 +121,15 @@ object RestoreRestart {
             line(app, SafeLine.of(LibraryLines.SCHEMA_RESTART_WAITS, Arg.code(readiness.why)))
             return readiness
         }
-        val scheduled = runCatching { scheduleRelaunch(app) }
-        scheduled.exceptionOrNull()?.let { error ->
-            line(app, SafeLine.of(LibraryLines.SCHEMA_RESTART_NOT_SCHEDULED, Arg.cls(error)))
+        // 1. The backup alarm. 2. The hand-over, from this visible app: RestartActivity (process :restart) starts MainActivity and
+        // then ends this process. A failure of either leaves this process running and the alarm taken back.
+        val failure = runCatching { scheduleRelaunch(app) }.exceptionOrNull()
+            ?: runCatching { (handoffOverride ?: ::startHandoff).invoke(app) }.exceptionOrNull()?.also { runCatching { cancelRelaunch(app) } }
+        if (failure != null) {
+            line(app, SafeLine.of(LibraryLines.SCHEMA_RESTART_NOT_SCHEDULED, Arg.cls(failure)))
             return Readiness.Waiting(Wait.NOT_SCHEDULED)
         }
         line(app, SafeLine.of(LibraryLines.SCHEMA_RESTART, Arg.count(RELAUNCH_DELAY_MS.toInt())))
-        (endProcessOverride ?: { Process.killProcess(Process.myPid()) }).invoke()
         return Readiness.Ready
     }
 
@@ -137,8 +140,6 @@ object RestoreRestart {
      * tap: the card says so).
      */
     internal fun scheduleRelaunch(app: Context) {
-        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val options = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             ActivityOptions.makeBasic()
                 .setPendingIntentCreatorBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
@@ -146,10 +147,23 @@ object RestoreRestart {
         } else {
             null
         }
-        val relaunch = PendingIntent.getActivity(app, RELAUNCH_REQUEST_CODE, intent, flags, options)
+        val relaunch = relaunchIntent(app, options)
         val alarms = app.getSystemService(AlarmManager::class.java) ?: error("no alarm service")
         alarms.set(AlarmManager.ELAPSED_REALTIME, SystemClock.elapsedRealtime() + RELAUNCH_DELAY_MS, relaunch)
     }
+
+    private fun relaunchIntent(app: Context, options: android.os.Bundle?): PendingIntent {
+        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        return PendingIntent.getActivity(app, RELAUNCH_REQUEST_CODE, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, options)
+    }
+
+    /** Takes the backup alarm back, when the hand-over could not be started (the app stays open, nothing relaunches over it). */
+    private fun cancelRelaunch(app: Context) {
+        app.getSystemService(AlarmManager::class.java)?.cancel(relaunchIntent(app, null))
+    }
+
+    /** Starts [RestartActivity] while this app is visible (the allowed case); it starts MainActivity and ends this process. */
+    private fun startHandoff(app: Context) = app.startActivity(RestartHandoff.handoffIntent(app, Process.myPid()))
 
     private fun liveInputs(app: Context): Inputs = Inputs(
         staged = DataRestore.staged(app).isNotEmpty(),
@@ -173,7 +187,7 @@ object RestoreRestart {
     private fun line(app: Context, line: SafeLine) = DataSetAside.line(app, line)
 
     internal fun resetForTest() {
-        endProcessOverride = null
+        handoffOverride = null
         inputsOverride = null
     }
 }

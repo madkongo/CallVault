@@ -201,6 +201,17 @@
             </intent-filter>
         </activity>
 
+        <!-- "Restart now" hand-over (G17-C r4): no UI, its own process, never in recents. It starts MainActivity while the app is
+             still visible and then ends the old process; CallVaultApplication starts nothing in this process. -->
+        <activity
+            android:name=".data.RestartActivity"
+            android:process=":restart"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Foreground service that drives ADB wireless pairing via a notification -->
         <service
             android:name=".integrations.adb.AdbPairingService"

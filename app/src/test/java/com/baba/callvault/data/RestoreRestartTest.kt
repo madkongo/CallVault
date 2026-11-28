@@ -143,7 +143,7 @@ class RestoreRestartTest {
     @Test
     fun `when not idle the tap ends nothing and sets no relaunch`() {
         var ended = 0
-        RestoreRestart.endProcessOverride = { ended++ }
+        RestoreRestart.handoffOverride = { ended++ }
         RestoreRestart.inputsOverride = { idle().copy(call = noCall.copy(telephonyNotIdle = true)) }
 
         assertEquals(Readiness.Waiting(Wait.CALL), RestoreRestart.restart(context))
@@ -155,7 +155,7 @@ class RestoreRestartTest {
     @Test
     fun `when idle the relaunch of MainActivity is set first, then the process ends`() {
         val alarmsWhenEnded = mutableListOf<Int>()
-        RestoreRestart.endProcessOverride = { alarmsWhenEnded += alarms.scheduledAlarms.size }
+        RestoreRestart.handoffOverride = { alarmsWhenEnded += alarms.scheduledAlarms.size }
         RestoreRestart.inputsOverride = { idle() }
         val now = SystemClock.elapsedRealtime()
 
@@ -167,6 +167,100 @@ class RestoreRestartTest {
         assertTrue(shadowOf(alarm.operation).isActivity)
         val delay = alarm.triggerAtTime - now
         assertTrue("1-2 s out: $delay", delay in 1_000L..2_000L)
+    }
+
+    @Test
+    fun `the tap hands over to the restart activity of the other process, after the relaunch alarm is set`() {
+        RestoreRestart.inputsOverride = { idle() }
+
+        assertEquals(Readiness.Ready, RestoreRestart.restart(context))
+
+        assertEquals("the backup alarm is set", 1, alarms.scheduledAlarms.size)
+        val started = shadowOf(context as android.app.Application).nextStartedActivity
+        assertEquals(RestartActivity::class.java.name, started.component?.className)
+        assertEquals(android.os.Process.myPid(), started.getIntExtra(RestartHandoff.EXTRA_OLD_PID, -1))
+        assertTrue(started.flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+    }
+
+    @Test
+    fun `when the restart activity cannot be started nothing ends and the backup alarm is taken back`() {
+        RestoreRestart.inputsOverride = { idle() }
+        RestoreRestart.handoffOverride = { error("no activity") }
+
+        assertEquals(Readiness.Waiting(Wait.NOT_SCHEDULED), RestoreRestart.restart(context))
+
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+    }
+
+    // ---- the :restart process ----
+
+    private fun proc(pid: Int, uid: Int, name: String, vararg pkgs: String) = RestartHandoff.Proc(pid, uid, name, pkgs.toList())
+    private val me = context.packageName
+
+    @Test
+    fun `only a main process of this package and uid may be ended`() {
+        val running = listOf(
+            proc(100, 10_001, me, me),
+            proc(101, 10_001, "$me:drive", me),
+            proc(102, 10_001, "$me:restart", me),
+            proc(103, 10_002, "other.app", "other.app"),
+            proc(104, 10_002, me, me),
+            proc(105, 10_001, me, "other.app"),
+        )
+        fun ok(pid: Int, own: Int = 102) = RestartHandoff.mayEnd(pid, own, 10_001, me, running)
+        assertTrue(ok(100))
+        assertFalse("the copier process", ok(101))
+        assertFalse("itself", ok(102))
+        assertFalse("another app", ok(103))
+        assertFalse("same name, another uid", ok(104))
+        assertFalse("not our package in the list", ok(105))
+        assertFalse("unknown pid", ok(999))
+        assertFalse("no pid", ok(-1))
+        assertFalse("pid 0", ok(0))
+        assertFalse("no process list", RestartHandoff.mayEnd(100, 102, 10_001, me, null))
+    }
+
+    @Test
+    fun `the restart activity starts MainActivity first, then ends the old process, and only if it is ours`() {
+        val order = mutableListOf<String>()
+        val running = listOf(proc(100, 10_001, me, me))
+        val intent = RestartHandoff.handoffIntent(context, 100)
+        RestartHandoff.run(intent, 102, 10_001, me, { running }, { order += "start:${it.component?.className}" }, { order += "end:$it" })
+        assertEquals(listOf("start:${MainActivity::class.java.name}", "end:100"), order)
+
+        order.clear()
+        val foreign = RestartHandoff.handoffIntent(context, 103)
+        RestartHandoff.run(foreign, 102, 10_001, me, { running }, { order += "start" }, { order += "end:$it" })
+        assertEquals("MainActivity still opens, nothing foreign is ended", listOf("start"), order)
+
+        order.clear()
+        RestartHandoff.run(intent, 102, 10_001, me, { running }, { error("blocked") }, { order += "end:$it" })
+        assertEquals("a start that failed ends nothing", emptyList<String>(), order)
+    }
+
+    @Test
+    fun `the restart activity is declared for the restart process only, and kept out of recents`() {
+        val info = context.packageManager.getActivityInfo(
+            android.content.ComponentName(context, RestartActivity::class.java), 0,
+        )
+        assertEquals("$me:restart", info.processName)
+        assertFalse(info.exported)
+        assertTrue(info.flags and android.content.pm.ActivityInfo.FLAG_EXCLUDE_FROM_RECENTS != 0)
+    }
+
+    @Test
+    fun `the restart process starts nothing of the app`() {
+        assertTrue(RestartHandoff.isRestartProcess("$me:restart"))
+        assertFalse(RestartHandoff.isRestartProcess(me))
+        assertFalse(RestartHandoff.isRestartProcess("$me:drive"))
+        assertFalse(RestartHandoff.isRestartProcess(null))
+        val source = java.io.File("src/main/java/com/baba/callvault/CallVaultApplication.kt").readText()
+        val body = source.substring(source.indexOf("override fun onCreate()"))
+        val guard = body.indexOf("RestartHandoff.isRestartProcess")
+        val firstInit = Regex("""AppLogger\.init|isCopierProcess|ProcessScope|NumberDataWarmup|AppStartRing|\.attach\(""").find(body)!!.range.first
+        assertTrue("the :restart guard exists", guard >= 0)
+        assertTrue("and comes before any start-up work", guard < firstInit)
+        assertTrue("and returns", body.substring(guard, firstInit).contains("return"))
     }
 
     // ---- staged, then the tap, then the next process ----
@@ -183,7 +277,7 @@ class RestoreRestartTest {
         assertTrue("the card shows the staged restore: $gate", gate is NewerDataGate.State.Offer && gate.staged == setOf(SchemaGuard.Db.RECORDINGS))
 
         var ended = false
-        RestoreRestart.endProcessOverride = { ended = true }
+        RestoreRestart.handoffOverride = { ended = true }
         // The call and work reads are the device's; here they are idle, and the staged flag is the real one.
         RestoreRestart.inputsOverride = { idle(staged = DataRestore.staged(it).isNotEmpty()) }
         assertEquals(Readiness.Ready, RestoreRestart.restart(context))
