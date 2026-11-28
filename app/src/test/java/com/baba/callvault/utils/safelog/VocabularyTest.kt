@@ -37,7 +37,9 @@ class VocabularyTest {
         assertEquals(want, words(asset))
         val kept = words(asset)
         assertEquals(emptyList<String>(), kept.filter { it.lowercase() in removed })
-        listOf("Will", "will", "Mark", "mark", "Grace", "Baker", "Brown", "Bank", "Home", "Mom", "Dana", "Cohen").forEach { assertFalse(it, it in kept) }
+        listOf("Will", "will", "Mark", "mark", "Grace", "Baker", "Brown", "Bank", "Home", "Mom", "Dana", "Cohen",
+            // F0a r2: the words the reviews found surviving, and Census top-1,000 surnames.
+            "Field", "field", "Major", "major", "Marshal", "park", "Park", "dr", "Dr", "Johnson", "Garcia", "Nguyen").forEach { assertFalse(it, it in kept) }
         assertTrue("the vocabulary lost its framework words", kept.size > 9_000 && "connected" in kept)
     }
 
@@ -45,6 +47,7 @@ class VocabularyTest {
     fun theListsAreThere() {
         assertTrue(folded("first-names.txt").size > 5_000)
         assertTrue(listOf("baker", "cook", "brown", "hunter", "green", "taylor").all { it in folded("surnames.txt") })
+        assertTrue("the Census top-1,000 surnames are missing", folded("surnames.txt").size > 1_000)
         assertTrue(listOf("mom", "dad", "mum", "boss", "doctor", "bank", "home", "work", "wife", "husband").all { it in folded("relations.txt") })
     }
 
