@@ -79,19 +79,19 @@ class LegacyOptInUseGuardTest {
                 val optIn = GRADLE_OPT_IN.containsMatchIn(line) && (line.contains("callvault") || line.contains("safelog"))
                 if (!names && !optIn) continue
                 if (names && !GRADLE_OPT_IN.containsMatchIn(line) && !path.endsWith("build.gradle.kts")) { out += "line ${n + 1}: names the marker in a build file"; continue }
-                if (!path.endsWith("build.gradle.kts") || !inSanctionedBlock(cl.masked, offsets[n])) out += "line ${n + 1}: `${line.trim()}` opts a source set in to the marker outside the test-source block"
+                if (!path.endsWith("build.gradle.kts") || !inSanctionedBlock(cl.masked, cl.code, offsets[n])) out += "line ${n + 1}: `${line.trim()}` opts a source set in to the marker outside the test-source block"
             }
             return out
         }
 
-        private fun inSanctionedBlock(masked: String, at: Int): Boolean {
+        private fun inSanctionedBlock(masked: String, code: String, at: Int): Boolean {
             var depth = 0
             var i = at - 1
             while (i >= 0) {
                 when (masked[i]) {
                     '}' -> depth++
                     '{' -> if (depth == 0) {
-                        val head = masked.substring(masked.lastIndexOf('\n', i).coerceAtLeast(0), i).trim()
+                        val head = code.substring(masked.lastIndexOf('\n', i).coerceAtLeast(0), i).trim()
                         return SANCTIONED_BLOCK.containsMatchIn(head)
                     } else depth--
                 }
