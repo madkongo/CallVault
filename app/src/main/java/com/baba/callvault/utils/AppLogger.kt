@@ -411,7 +411,8 @@ object AppLogger {
                 writer.println("===========================================")
                 writer.println()
 
-                // First of the always-on log sections (G12-A1, design §2.1): every call's decision and outcome, by event time.
+                // First of the always-on log sections (G12-A1, design §2.1): every call's decision and outcome, in event order (the file's
+                // reader sorts by each line's epoch time, round 2 L5).
                 writeDecisionsSection(writer, context)
 
                 // The setup journal goes FIRST and unconditionally. It is the only part of this report
@@ -443,7 +444,7 @@ object AppLogger {
                 // Always on as well: every time USB debugging went off, and the phone's own log around it.
                 com.baba.callvault.integrations.adb.UsbDebuggingEvents.readForReport(context)?.let(::recleanForReport)?.let { events ->
                     writer.println("--- USB debugging switched off (always on) ---")
-                    writer.println(byEventTime(events))
+                    writer.println(events.trimEnd())
                     writer.println("===========================================")
                     writer.println()
                 }
@@ -539,7 +540,7 @@ object AppLogger {
         val decisions = com.baba.callvault.system.diagnostics.CallDecisionJournal.readForReport(context)?.let(::recleanForReport)
         if (decisions != null) {
             writer.println(DECISIONS_HEADING)
-            writer.println(byEventTime(decisions))
+            writer.println(decisions.trimEnd())
         } else {
             writer.println("$DECISIONS_HEADING_NONE no lines yet ---")
         }
@@ -550,15 +551,6 @@ object AppLogger {
     internal const val DECISIONS_HEADING = "--- Call decisions and settings changes (always on) ---"
     private const val DECISIONS_HEADING_NONE = "--- Call decisions and settings changes (always on):"
 
-    /**
-     * An always-on file's entries in event-time order (G12-A1, review L2): a main-thread line is written by `cv-always-on` a
-     * moment after an off-main one, so the file can be out of order. Stable, and a stack trace stays with its entry
-     * ([entriesOf]); an entry with no stamp (a file cut mid-entry) keeps its place at the front.
-     */
-    internal fun byEventTime(text: String): String =
-        entriesOf(text.trimEnd().lines())
-            .sortedBy { if (ENTRY_START.containsMatchIn(it)) it.take(TIMESTAMP_LENGTH) else "" }
-            .joinToString("\n")
 
     private val ENTRY_START = Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} """)
 

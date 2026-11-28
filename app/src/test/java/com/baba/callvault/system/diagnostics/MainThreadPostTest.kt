@@ -113,7 +113,7 @@ class MainThreadPostTest {
         assertTrue("trimmed under the cap: ${file.length()}", file.length() <= 256 * 1024)
         assertTrue(AlwaysOnFile.lastTrimThreadForTest.toString(), AlwaysOnFile.lastTrimThreadForTest == AlwaysOnWriter.THREAD_NAME)
         val lines = file.readLines().filter { it.isNotEmpty() }
-        assertTrue("whole lines only", lines.all { Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} """).containsMatchIn(it) })
+        assertTrue("whole lines only", lines.all { Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}(?:@\d+)? """).containsMatchIn(it) })
         assertTrue(lines.last().endsWith("the newest line"))
         assertFalse(lines.any { it.contains("old line 1 ") })
     }

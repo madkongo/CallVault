@@ -86,7 +86,7 @@ class DecisionJournalTest {
         assertTrue("trimmed under the cap: ${decisions.length()}", decisions.length() <= 256 * 1024)
         assertEquals(AlwaysOnWriter.THREAD_NAME, AlwaysOnFile.lastTrimThreadForTest)
         val lines = decisions.readLines().filter { it.isNotEmpty() }
-        assertTrue(lines.all { Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} phone call decision: """).containsMatchIn(it) })
+        assertTrue(lines.all { Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}(?:@\d+)? phone call decision: """).containsMatchIn(it) })
         assertTrue(lines.last().endsWith("phone call decision: the newest"))
     }
 
@@ -138,10 +138,21 @@ class DecisionJournalTest {
     }
 
     @Test
-    fun `a stack trace stays with its entry when sorted`() {
-        val sorted = AppLogger.byEventTime(
-            "2026-11-20 10:00:02.000 second\n2026-11-20 10:00:01.000 first\n\tat a.B.c(B.kt:1)\n",
-        )
-        assertEquals("2026-11-20 10:00:01.000 first\n\tat a.B.c(B.kt:1)\n2026-11-20 10:00:02.000 second", sorted)
+    fun `entries are ordered by their epoch time, not the local clock string, and a stack trace stays with its entry`() {
+        // A DST fall-back: the later event (epoch 2000) carries the earlier local stamp.
+        val text = "2026-10-25 02:30:00.000@2000 the later event\n" +
+            "2026-10-25 02:50:00.000@1000 the earlier event\n\tat a.B.c(B.kt:1)\n" +
+            "2026-10-25 02:40:00.000 an older-format line, placed by its local stamp\n"
+        val sorted = AlwaysOnFile.inEventOrder(text)
+        assertTrue(sorted, sorted.indexOf("the earlier event") < sorted.indexOf("the later event"))
+        assertTrue(sorted, sorted.contains("2026-10-25 02:50:00.000 the earlier event\n\tat a.B.c(B.kt:1)\n"))
+        assertFalse("the epoch mark is taken off", sorted.contains("@1000") || sorted.contains("@2000"))
+    }
+
+    @Test
+    fun `a written line carries its epoch on disk and reads back in the usual form`() {
+        Thread { CallEndLog.decision(app, "phone call decision: epoch form") }.apply { start() }.join()
+        assertTrue(decisions.readText(), Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3}@\d{13} phone call decision: epoch form""").containsMatchIn(decisions.readText()))
+        assertTrue(Regex("""^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} phone call decision: epoch form""").containsMatchIn(CallDecisionJournal.readForReport(app).orEmpty()))
     }
 }

@@ -52,10 +52,13 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
         runCatching { AlwaysOnWriter.submit(atMs, { at, l -> appendNow(context, at, l) }, line, lane) }
     }
 
-    /** The file's text after a bounded flush of the writer, or null when it is absent, empty or unreadable. */
+    /**
+     * The file's text after a bounded flush of the writer, or null when it is absent, empty or unreadable: its entries in the order
+     * of their events' epoch times (round 2 L5), each line in the usual `yyyy-MM-dd HH:mm:ss.SSS text` form.
+     */
     fun readForReport(context: Context): String? {
         AlwaysOnWriter.flush(AlwaysOnWriter.READ_FLUSH_MS)
-        return runCatching { file(context).takeIf { it.exists() && it.length() > 0 }?.readText() }.getOrNull()
+        return runCatching { file(context).takeIf { it.exists() && it.length() > 0 }?.readText()?.let(::inEventOrder) }.getOrNull()
     }
 
     private fun file(context: Context) = File(context.filesDir, fileName)
@@ -72,7 +75,7 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
         val over = try {
             runCatching {
                 val f = file(context)
-                f.appendText("${stamp(atMs)} $safe\n")
+                f.appendText("${stamp(atMs)}$EPOCH_MARK$atMs $safe\n")
                 f.length() > maxBytes
             }.onFailure { AlwaysOnWriter.noteFailure("append $fileName", it) }.getOrDefault(false)
         } finally {
@@ -141,6 +144,37 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
         private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
 
         private fun stamp(atMs: Long): String = STAMP.format(Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()))
+
+        /**
+         * After the local stamp on disk: `@<epoch ms>`, the event's own time, so the report orders by it and not by the local
+         * clock string, which a DST fall-back, a time-zone change or a clock step scrambles (round 2 L5). Taken off at read.
+         */
+        private const val EPOCH_MARK = "@"
+
+        /** A line that starts an entry: the local stamp, then the epoch mark of a line written since round 2 (older: none). */
+        private val ENTRY = Regex("""^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3})(?:@(\d{1,19}))? """)
+
+        /**
+         * [text]'s entries (a line with a stamp, and the lines after it without one) sorted by their epoch time, stable, with the
+         * mark taken off. An older line with no mark is placed by its local stamp; anything before the first stamp stays first.
+         */
+        internal fun inEventOrder(text: String): String {
+            val entries = mutableListOf<Pair<Long, StringBuilder>>()
+            for (line in text.trimEnd('\n').split('\n')) {
+                val m = ENTRY.find(line)
+                if (m == null) {
+                    if (entries.isEmpty()) entries += Long.MIN_VALUE to StringBuilder(line) else entries.last().second.append('\n').append(line)
+                    continue
+                }
+                val key = m.groupValues[2].toLongOrNull() ?: localEpoch(m.groupValues[1]) ?: entries.lastOrNull()?.first ?: Long.MIN_VALUE
+                entries += key to StringBuilder(m.groupValues[1]).append(' ').append(line.substring(m.range.last + 1))
+            }
+            return entries.sortedBy { it.first }.joinToString("\n", postfix = "\n") { it.second }
+        }
+
+        private fun localEpoch(stamp: String): Long? = runCatching {
+            java.time.LocalDateTime.parse(stamp, STAMP).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }.getOrNull()
 
         private val all = java.util.concurrent.CopyOnWriteArrayList<AlwaysOnFile>()
 
