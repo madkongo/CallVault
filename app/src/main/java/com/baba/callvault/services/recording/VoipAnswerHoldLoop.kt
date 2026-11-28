@@ -6,9 +6,12 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.server.RecorderServiceImpl
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.delay
 
 /**
@@ -76,6 +79,7 @@ class VoipAnswerHoldLoop(
         }
     }
 
+    @LegacyAlwaysOnLine
     private fun release(held: Boolean, polls: Int, elapsed: Long, why: String) {
         if (held && !host.setHeld(false)) {
             host.debug("app call answer hold: the call ended before the release ($why)")

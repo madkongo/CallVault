@@ -22,6 +22,7 @@ import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * What the library uses on this phone (G16 §5.1, #376, T10). Read on IO when the storage section opens; no cache.
@@ -84,6 +85,7 @@ object StorageUsageText {
 object StorageUsageReader {
     private const val TAG = "CV:StorageUsage"
 
+    @LegacyAlwaysOnLine
     suspend fun read(
         context: Context,
         localUsage: suspend () -> LocalUsageRow = { RecordingDatabase.get(context).recordingDao().localUsage() },

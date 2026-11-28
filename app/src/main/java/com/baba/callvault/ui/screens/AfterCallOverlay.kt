@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.ui.screens
 
 import android.annotation.SuppressLint
@@ -54,6 +56,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.ui.theme.CallVaultTheme
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -398,7 +401,7 @@ internal object AfterCallOverlay {
      * refusing dispatcher leaves the key path, which is logged. Ungated on purpose and free of API 33 types: the callback
      * itself lives in [BackRegistration], which only Android 13+ reaches (NewerApiListenersStayInGatedClassesTest).
      */
-    private class BackHook(private val onBack: () -> Unit, private val log: (String) -> Unit) {
+    private class BackHook @LegacyAlwaysOnLine constructor(private val onBack: () -> Unit, private val log: (String) -> Unit) {
         /** A [BackRegistration] while registered, else null. Typed Any so Android 11-12 never resolve the class. */
         private var registration: Any? = null
 

@@ -6,11 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.server
 
 import com.baba.callvault.integrations.adb.SwitchLog
 import android.content.Context
 import android.os.SystemClock
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import com.baba.callvault.data.AppPreferences
@@ -114,6 +117,7 @@ object RecorderBackend {
      * R2-M1: the stop the run's leader works under. The leading call's STOP ends the run only when no non-call caller waits for
      * it; otherwise the call detaches (one line) and the run goes on, so the keep-alive never reads a call's STOP as a failure.
      */
+    @LegacyAlwaysOnLine
     private fun leaderStop(context: Context, caller: String, callStop: () -> Boolean): () -> Boolean {
         val detachSaid = java.util.concurrent.atomic.AtomicBoolean(false)
         return {
@@ -138,6 +142,7 @@ object RecorderBackend {
         runCatching { BackendChoice.of(AppPreferences(context).getPrivilegedMode()) == BackendChoice.ADB }.getOrDefault(false)
 
     /** This app-side class's one door to the always-on transport timeline (it runs in the app process, never in the daemon). */
+    @LegacyAlwaysOnLine
     private fun timeline(context: Context, line: String) = TransportTimeline.event(context, line)
 
     /**
@@ -155,6 +160,7 @@ object RecorderBackend {
      * Both calls are bounded (G06-A, #214, r1 M8): a host that does not answer within [STALE_CLEAR_CAP_MS] cannot hold the
      * call's start. A call that did not answer is said as unknown, never as "nothing to clear".
      */
+    @LegacyAlwaysOnLine
     private fun clearStaleRecorders(context: Context, caller: String, withProcessList: Boolean) {
         val service = RecorderConnection.service ?: return
         // Only after a real launch: an ensureRunning that found the recorder up must not add a `ps` to a call's start.
@@ -250,6 +256,7 @@ object RecorderBackend {
     }
 
     /** One shared standalone run (SingleFlight): this caller leads it or joins it. Its whole result, the run's own context included. */
+    @LegacyAlwaysOnLine
     private fun sharedStandaloneRun(context: Context, caller: String, timeoutMs: Long, isCall: Boolean): LaunchResult {
         val callStop = BringUpDeadline.current()
         val joinedAt = LaunchProgress.clock()

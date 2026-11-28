@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage.repair
 
 import android.content.Context
@@ -13,6 +15,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.WaitingRecordings
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -96,6 +99,7 @@ object UnrepairedRecordings {
         return name.substring(0, dot) + " (not playable)" + name.substring(dot)
     }
 
+    @LegacyAlwaysOnLine
     private inline fun locked(context: Context, raw: File, what: String, block: () -> Boolean): Boolean {
         if (!RepairLocks.tryLock(raw)) {
             CallEndLog.record(context, "repair: ${CallEndLog.safeName(raw.name)} busy (a repair holds it); \"$what\" not done, try again shortly")

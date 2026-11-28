@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
@@ -25,6 +27,7 @@ import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlin.coroutines.cancellation.CancellationException
 import com.baba.callvault.utils.workerStopReason
 
@@ -45,6 +48,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     /** When a recording started, from its name; null for a name that does not carry it (custom templates, sidecars). */
     private fun startedAtOf(name: String): Long? = runCatching { com.baba.callvault.data.recordings.RecordingsRepository.parseName(name).startedAtMillis }.getOrNull()
 
+    @LegacyAlwaysOnLine
     private fun journal(line: String) = DriveCopyJournal.record(applicationContext, line)
 
     /** G16 §5.3: this run's gap lines, in the Drive journal beside the copy lines. Observation only. */

@@ -8,6 +8,8 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+
 /**
  * Decides whether a uid the daemon named can be the app on a VoIP call, by what the uid IS.
  *
@@ -47,6 +49,7 @@ internal object VoipCallAppFilter {
      * @param log one line per lookup, no notification text
      * @return the accepted uid and its packages, or null (nothing found, or only non-call apps)
      */
+    @LegacyAlwaysOnLine
     fun resolve(
         stage: String,
         unknownUid: Int,

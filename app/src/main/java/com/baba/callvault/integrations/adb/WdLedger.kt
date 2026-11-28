@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
@@ -13,6 +15,7 @@ import android.content.SharedPreferences
 import android.os.SystemClock
 import android.provider.Settings
 import com.baba.callvault.utils.DurablePrefs
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /** Who made a change of the Wireless debugging switch. */
 enum class WdActor { USER, OURS, ANDROID, THIRD_PARTY, UNKNOWN }
@@ -38,7 +41,7 @@ data class WdChange(val value: Int, val by: WdActor, val atElapsed: Long, val bo
  * with commit(): it decides whether a switch may be turned on or off after a process kill.
  */
 @DurablePrefs(offMain = "every write runs on the watch thread, a shell worker or a receiver's goAsync thread; the first creation (which migrates and commits once) is moved off the main looper by of()")
-class WdLedger internal constructor(
+class WdLedger @LegacyAlwaysOnLine internal constructor(
     private val prefs: SharedPreferences?,
     private val clock: () -> Long,
     private val bootCount: () -> Int,
@@ -113,15 +116,18 @@ class WdLedger internal constructor(
     /** CallVault may switch the current ON off: it is ours and the user has not said they want it on. */
     val mayReleaseOwnOn: Boolean get() = state.onOwner == WdActor.OURS && state.wish != UserWdWish.WANTS_ON
 
+    @LegacyAlwaysOnLine
     fun setWish(wish: UserWdWish, why: String) = update { s -> withWish(s, wish, why) }
 
     /** [setWish] only if the wish is [expected] right now: one atomic step, so two threads cannot overwrite each other's answer. True when it moved. */
+    @LegacyAlwaysOnLine
     fun setWishIf(expected: UserWdWish, wish: UserWdWish, why: String): Boolean {
         var moved = false
         update { s -> if (s.wish != expected) s else withWish(s, wish, why).also { moved = it != s } }
         return moved
     }
 
+    @LegacyAlwaysOnLine
     private fun withWish(s: State, wish: UserWdWish, why: String): State {
         if (wish == s.wish) return s
         log("Wireless debugging: what the user wants moves from ${s.wish} to $wish ($why)")
@@ -167,6 +173,7 @@ class WdLedger internal constructor(
     fun askedWithin(windowMs: Long): Boolean = state.askedAtWall.let { it != 0L && wallClock() - it in 0 until windowMs }
 
     /** The ASKING ended without an answer (the switch came back by someone who proves nothing): back to what it was, and never to "wants it on". */
+    @LegacyAlwaysOnLine
     fun endAskingBackToBefore(why: String): Boolean {
         var ended = false
         update { s ->

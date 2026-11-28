@@ -7,6 +7,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import com.baba.callvault.services.recording.aftercall.AfterCallDecision
@@ -83,6 +85,7 @@ import com.baba.callvault.data.transcripts.FlagRepository
 import com.baba.callvault.data.transcripts.CapturedSpeakerTurns
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.handoff.HandoffReceiver
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -274,6 +277,7 @@ class RecordingForegroundService : Service() {
      * R3-M1: runs a SHARED write (the notice, the service state, stopping the service) only while [serial] is still the live
      * start; an earlier start unwinding after a STOP and a newer START never touches the newer one. Says so when it skips.
      */
+    @LegacyAlwaysOnLine
     private inline fun ifStillCurrent(serial: Long, what: String, block: () -> Unit) {
         if (serials.isCurrent(serial)) {
             block()
@@ -436,6 +440,7 @@ class RecordingForegroundService : Service() {
      * One always-on line written off the main thread (Kotlin L3). ATOMIC: it starts even if the service is destroyed (and its scope
      * cancelled) right after, and the write itself does not suspend, so the line is never lost to a quick stop.
      */
+    @LegacyAlwaysOnLine
     private fun logOffMain(line: String) {
         serviceScope.launch(Dispatchers.IO, start = CoroutineStart.ATOMIC) { CallEndLog.record(applicationContext, line) }
     }
@@ -2044,6 +2049,7 @@ class RecordingForegroundService : Service() {
      * A free-space warning when a call ends with almost no room left. It does NOT claim the call was cut short: a
      * complete long call also ends on a nearly full phone. The file is kept as it is (review R2).
      */
+    @LegacyAlwaysOnLine
     private fun warnIfCutShortByFullStorage(name: String, lost: Boolean = daemonLossNotified) {
         val free = FreeSpaceMonitor.freeBytes(applicationContext)
         if (!FreeSpacePolicy.mayHaveBeenCutShort(free)) return
@@ -2052,6 +2058,7 @@ class RecordingForegroundService : Service() {
     }
 
     /** Both sides or a failure, never a quiet near-only success (#45), for a Wi-Fi call recorded as an app call. */
+    @LegacyAlwaysOnLine
     private fun reportMixOutcome(name: String, mix: MixResult, judged: JudgedCall) {
         reportCarrierLevels(name, mix, judged)
         // The file is kept, as an app call that came out one-sided is, and the health card records it as one-sided.
@@ -2070,6 +2077,7 @@ class RecordingForegroundService : Service() {
      * levels (so "why was my call flagged / not flagged" can be answered from a report), and a silent call is said so,
      * never stored as a success. The file is kept: the user may still want to look at it.
      */
+    @LegacyAlwaysOnLine
     private fun reportCarrierLevels(name: String, mix: MixResult, judged: JudgedCall) {
         if (mix.appCallMix) return
         val levels = mix.levels
@@ -2100,6 +2108,7 @@ class RecordingForegroundService : Service() {
      * True (and the call counted as seen, with one log line) when the file is a header-only stub of a call that never connected:
      * nothing to keep and nothing to warn about. The caller deletes the stub.
      */
+    @LegacyAlwaysOnLine
     private fun discardNotConnectedStub(name: String, judged: JudgedCall, trustedSize: Boolean): Boolean {
         if (!trustedSize || !CallVerdict.isDiscardableStub(judged.facts, judged.outcome)) return false
         CallEndLog.decision(applicationContext, "call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)} (the header-only stub is not kept)")
@@ -2121,6 +2130,7 @@ class RecordingForegroundService : Service() {
         is FinishedFile.Waiting -> if (WaitingRecordings.rename(file, newName)) this else null
     }
 
+    @LegacyAlwaysOnLine
     private fun routeFinished(
         target: FinishedFile,
         mimeType: String,
@@ -2146,6 +2156,7 @@ class RecordingForegroundService : Service() {
         }
     }
 
+    @LegacyAlwaysOnLine
     private fun routeNormally(target: FinishedFile, mimeType: String, knownByteCount: Long?, direction: RecordingDirection?, mix: MixResult) {
         when (target) {
             is FinishedFile.Document -> routeFinalRecording(target.uri, mimeType, knownByteCount, direction, mix)
@@ -2202,6 +2213,7 @@ class RecordingForegroundService : Service() {
      * keep-or-delete question, the library entry, transcription and the Drive copy when it is saved into a folder
      * ([com.baba.callvault.system.storage.WaitingRecordingsWorker]).
      */
+    @LegacyAlwaysOnLine
     private fun routeWaitingRecording(file: java.io.File, mimeType: String, knownByteCount: Long?, direction: RecordingDirection?, mix: MixResult) {
         val name = WaitingNote.read(file)?.note?.fileName ?: file.name
         val sizeBytes = knownByteCount ?: file.length()
@@ -2231,6 +2243,7 @@ class RecordingForegroundService : Service() {
      * cannot be written leaves the previous state rather than corrupting it. Always writes one CallEndLog line with the evidence
      * the verdict was built from, so a report can answer "why was this call flagged, or not".
      */
+    @LegacyAlwaysOnLine
     private fun recordHealth(
         sizeBytes: Long, name: String, mix: MixResult, callAtMs: Long?,
         judged: JudgedCall = mix.judged(sizeBytes, daemonLossNotified),

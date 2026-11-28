@@ -25,9 +25,13 @@ import kotlin.reflect.KClass
  */
 class SafeLine private constructor(val template: LogTemplate, private val args: List<Arg>) {
 
-    private val rendered: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    private val renderedText = lazy(LazyThreadSafetyMode.PUBLICATION) {
         TemplateText.render(template.text, args.map { it.render() })
     }
+    private val rendered: String get() = renderedText.value
+
+    /** Whether the text has been built yet: a line posted to the writer is built there, not on the caller's thread (design §3.1). */
+    internal val isRendered: Boolean get() = renderedText.isInitialized()
 
     /**
      * One pass over the template's text: each `{}` takes the next argument's text verbatim (never scanned again, so an
@@ -120,10 +124,12 @@ class Arg private constructor(
     internal val nested: SafeLine? = null,
     internal val items: List<Arg> = emptyList(),
     internal val sep: ListSep? = null,
+    /** A nested line's text, built when first read (so a line posted to the writer is built there, not by the caller). */
+    private val lazyText: Lazy<String>? = null,
 ) {
-    fun render(): String = text
+    fun render(): String = lazyText?.value ?: text
 
-    override fun toString(): String = text
+    override fun toString(): String = render()
 
     companion object {
         fun count(n: Int): Arg = Arg(ArgKind.COUNT, ArgText.capped(n.toLong(), ArgText.COUNT_MAX))
@@ -190,7 +196,8 @@ class Arg private constructor(
         fun systemLine(raw: String, appUid: Int, ourPids: Set<Int>): Arg =
             Arg(ArgKind.SYSLINE, SafeSkeleton.systemLine(raw, appUid, ourPids, Vocabulary.installed()))
 
-        fun line(l: SafeLine): Arg = Arg(ArgKind.LINE, l.render(), nested = l)
+        /** The nested line is NOT built here: it is built the first time the text is read, which is on `cv-always-on` for a posted line. */
+        fun line(l: SafeLine): Arg = Arg(ArgKind.LINE, "", nested = l, lazyText = lazy(LazyThreadSafetyMode.PUBLICATION) { l.render() })
 
         /** At most [ArgText.LIST_MAX] items, then `…(+n)`. */
         fun list(items: List<Arg>, sep: ListSep): Arg {

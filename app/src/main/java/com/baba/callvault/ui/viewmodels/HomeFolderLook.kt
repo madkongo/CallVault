@@ -12,6 +12,7 @@ package com.baba.callvault.ui.viewmodels
 import android.content.Context
 import com.baba.callvault.system.storage.FolderWatchPlan
 import com.baba.callvault.system.storage.RecordingFolderCheck
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Home's look at the recording folder (review C98): only when the stored answer is stale
@@ -25,6 +26,7 @@ internal object HomeFolderLook {
      * the stored answer may have been refreshed by another check that ran first, and Home re-reads its status from
      * that stored answer either way (a cheap read).
      */
+    @LegacyAlwaysOnLine
     fun onVisible(context: Context, trigger: String = "Home", onDone: () -> Unit): Boolean =
         RecordingFolderCheck.checkIfStale(context, trigger, FolderWatchPlan.HOME_MAX_AGE_MS, foreground = true) { onDone() }
 }

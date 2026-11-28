@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage.repair
 
 import android.content.Context
@@ -22,6 +24,7 @@ import com.baba.callvault.data.recordings.db.RepairSupersededEntry
 import com.baba.callvault.data.transcripts.TranscriptRekey
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 import java.util.UUID
 
@@ -37,6 +40,7 @@ internal open class OriginalRepairEnv(private val context: Context, private val 
     override fun newId(): String = UUID.randomUUID().toString()
     open override fun freeBytes(): Long = runCatching { context.filesDir.usableSpace }.getOrDefault(-1L)
     override fun workDir(): File = RepairOriginals.workDir(context).apply { mkdirs() }
+    @LegacyAlwaysOnLine
     override fun record(line: String) = CallEndLog.record(context, line)
     open override fun notice(kind: CutOffRepairRunner.Notice) = CutOffRepairWorker.postNotice(context, kind)
 
@@ -74,6 +78,7 @@ internal open class OriginalRepairEnv(private val context: Context, private val 
     open override fun publish(raw: File, out: File, name: String, mime: String, repairId: String, budgetMs: Long, shouldStop: () -> Boolean): RepairPublish.Result =
         RepairFolder.publish(context, AppPreferences(context).getRecordingFolderUri(), raw, out, name, mime, repairId, budgetMs, shouldStop)
 
+    @LegacyAlwaysOnLine
     override suspend fun recordCatalog(name: String, uri: String, size: Long, lastModified: Long): Boolean =
         RecordingCatalog.recordLocalReporting(context, name, Uri.parse(uri), size, lastModified, com.baba.callvault.data.recordings.db.RecordingOrigin.REPAIRED) == null
 
@@ -82,6 +87,7 @@ internal open class OriginalRepairEnv(private val context: Context, private val 
     override suspend fun resetFailedTranscript(name: String): Boolean = RepairOriginals.resetFailedTranscript(context, name)
     override suspend fun copySidecars(fromAudio: String, toAudio: String): Boolean = RecordingSidecars.copyFor(context, fromAudio, toAudio)
     override suspend fun markSuperseded(entry: RepairSupersededEntry): Boolean = runCatchingSuspend { dao.upsertSuperseded(entry) }.isSuccess
+    @LegacyAlwaysOnLine
     override suspend fun writeSupersededBy(original: String, repaired: String): Boolean = RepairOriginals.markSidecar(context, original, repaired)
 
     open override suspend fun handOffs(name: String, uri: String, mime: String) {

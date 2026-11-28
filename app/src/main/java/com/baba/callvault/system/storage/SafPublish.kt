@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -17,6 +19,7 @@ import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.RandomAccessFile
@@ -60,7 +63,7 @@ object SafPublish {
     fun slot(caller: StagingRegister.Caller, publishId: String, op: String) = "$SLOT_PREFIX${caller.name}:$publishId:$op"
 
     /** The folder adapter for one tree and one publish, writing [src]. */
-    class TreeSaf(
+    class TreeSaf @LegacyAlwaysOnLine constructor(
         private val context: Context,
         private val tree: Uri,
         private val src: File,
@@ -78,6 +81,7 @@ object SafPublish {
         /** ExternalStorageProvider ids are `<root>:<path>`; a child is the parent's id plus `/name`. */
         override val pathIds: Boolean = tree.authority == EXTERNAL_STORAGE && folderId.contains(':')
 
+        @LegacyAlwaysOnLine
         private fun <T : Any> bounded(op: String, capMs: Long, work: () -> T?): T? {
             val left = deadlineElapsedMs?.let { it - android.os.SystemClock.elapsedRealtime() } ?: Long.MAX_VALUE
             val cap = minOf(capMs, left)

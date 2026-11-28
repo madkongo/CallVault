@@ -12,6 +12,10 @@ import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 import android.os.PowerManager
 
 /**
@@ -55,6 +59,7 @@ object TransportTimeline {
     )
 
     /** Writes the current state if it differs from the last one written. [why] says what prompted the look. */
+    @LegacyAlwaysOnLine
     fun snapshot(context: Context, recorderAlive: Boolean, why: String) {
         val facts = factsOf(context, recorderAlive)
         val key = changeKey(facts)
@@ -74,6 +79,7 @@ object TransportTimeline {
             "sys.usb.config=${usbConfig.ifBlank { UNREADABLE }} sys.usb.state=${usbState.ifBlank { UNREADABLE }}"
 
     /** Writes [deathLine] from the live properties. Reads three properties; cheap. */
+    @LegacyAlwaysOnLine
     fun recorderDied(context: Context, label: String = "recorder died") = event(
         context,
         deathLine(
@@ -85,7 +91,11 @@ object TransportTimeline {
         ),
     )
 
+    /** [event] for a [SafeLine]: `event: <line>`, the same bytes as the String form. */
+    fun event(context: Context, line: SafeLine) = UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.EVENT, Arg.line(line)))
+
     /** A one-off event: a death, a relaunch and its outcome, a decision not to try. */
+    @LegacyAlwaysOnLine
     fun event(context: Context, text: String) = UsbDebuggingEvents.record(context, "event: $text")
 
     /**

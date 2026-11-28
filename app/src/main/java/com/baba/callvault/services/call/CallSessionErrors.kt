@@ -10,6 +10,7 @@ package com.baba.callvault.services.call
 
 import android.content.Context
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.CoroutineExceptionHandler
 
 /**
@@ -18,6 +19,7 @@ import kotlinx.coroutines.CoroutineExceptionHandler
  * answered from a report. Never throws.
  */
 object CallSessionErrors {
+    @LegacyAlwaysOnLine
     fun handler(context: Context, where: String): CoroutineExceptionHandler =
         CoroutineExceptionHandler { _, error ->
             // Always-on, not only the debug log: a call that went unrecorded because of this must be explainable.

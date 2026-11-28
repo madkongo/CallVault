@@ -11,6 +11,7 @@ package com.baba.callvault.server
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
 import com.baba.callvault.integrations.adb.ShellOutputRead
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.InputStream
 
 /**
@@ -29,6 +30,7 @@ internal object LauncherShellRead {
 
     const val CAP_MS = 1_500L
 
+    @LegacyAlwaysOnLine
     fun <R : AutoCloseable> read(
         name: String,
         open: () -> R,

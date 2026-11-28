@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -26,6 +28,7 @@ import com.baba.callvault.data.StorageTarget
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
@@ -50,6 +53,7 @@ object DeviceFolderRescan {
      * Catalogues a file the rescan found (G16 §4.2): FOUND, or UNKNOWN when the own-publish [ledger] (hashed names, read once per
      * rescan) says an own writer published it and its catalog write failed. Null [ledger]: read it now.
      */
+    @LegacyAlwaysOnLine
     internal suspend fun recordFound(
         context: Context, name: String, uri: android.net.Uri, sizeBytes: Long, lastModified: Long,
         ledger: Set<String>? = null,
@@ -192,6 +196,7 @@ object DeviceFolderRescan {
     }
 
     /** To the debug log and to the always-on journal: a re-link or a forget changes what the user sees of a call. */
+    @LegacyAlwaysOnLine
     private fun journal(context: Context, line: String) {
         AppLogger.i(TAG, line)
         DriveCopyJournal.record(context, "folder rescan: $line")

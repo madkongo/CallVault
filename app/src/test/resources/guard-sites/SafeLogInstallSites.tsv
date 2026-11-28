@@ -1,3 +1,4 @@
 # G12-B2 (BabApps #484, F0a r2, security L5): every main call of LogSalt.install( or Vocabulary.install( outside
 # utils/safelog, as `main/<path relative to com/baba/callvault>\t<reason>`. Both are first-wins, so only the app and
 # recorder start may call them. Empty at F0a; F0b/F0c add AppLogger.init and FrameworkVocabulary.load.
+main/system/diagnostics/SafeLogStart.kt	the app start: AppLogger.init (the main process) installs the salt and, off the main thread, the vocabulary; no other process installs either

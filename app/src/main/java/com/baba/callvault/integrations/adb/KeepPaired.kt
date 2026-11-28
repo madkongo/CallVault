@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
@@ -14,6 +16,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.SharedStatusNotice
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /** What the user answered to "Stay paired for good?". */
 enum class KeepPairedAnswer {
@@ -110,6 +113,7 @@ object KeepPaired {
      * Every outcome of the dialog's "Stay paired" ends in a terminal answer, so the question never reopens:
      * a refusal is [KeepPairedAnswer.WRITE_REFUSED], and the caller tells the user once.
      */
+    @LegacyAlwaysOnLine
     fun stayPaired(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (String) -> Unit = defaultLog): Outcome {
         if (limit.busy()) {
             // Not a refusal: the answer stays as it was, so the question can come back after the call.
@@ -152,12 +156,14 @@ object KeepPaired {
         return Outcome.DONE
     }
 
+    @LegacyAlwaysOnLine
     fun keepLimit(memory: KeepPairedMemory, log: (String) -> Unit = defaultLog) {
         memory.setAnswer(KeepPairedAnswer.KEEP_LIMIT)
         log("Keep the limit: the user chose to leave Android's pairing time limit as it is; not asked again")
     }
 
     /** Puts the stored original back, but only while the setting still reads 0 as CallVault left it. */
+    @LegacyAlwaysOnLine
     fun restore(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (String) -> Unit = defaultLog): Outcome {
         if (limit.busy()) {
             log("Restore: a call is in progress, so nothing was changed; the original is kept")
@@ -203,6 +209,7 @@ object KeepPaired {
     fun canRestore(memory: KeepPairedMemory): Boolean = memory.originalMs() != null
 
     /** Logged when the mode switches to Shizuku: the setting stays as it is. */
+    @LegacyAlwaysOnLine
     fun logLeftAsIs(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (String) -> Unit = defaultLog) {
         log(
             "Switching to Shizuku mode: the pairing time limit is left as it is (reads ${ms(limit.read())}, " +

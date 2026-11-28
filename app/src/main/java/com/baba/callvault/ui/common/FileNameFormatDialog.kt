@@ -7,6 +7,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.ui.common
 
 import androidx.compose.foundation.clickable
@@ -46,6 +48,7 @@ import com.baba.callvault.utils.FILE_NAME_TEMPLATE_PRESETS
 import com.baba.callvault.utils.HONOR_DIALER_TEMPLATE
 import com.baba.callvault.utils.fileNameTemplateExample
 import com.baba.callvault.utils.presetForTemplateOrFirst
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /** The dropdown key of the "Custom" entry; never a real template (no braces). */
 private const val CUSTOM_KEY = "custom"

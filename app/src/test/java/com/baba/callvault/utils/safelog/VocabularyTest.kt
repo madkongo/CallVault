@@ -32,14 +32,16 @@ class VocabularyTest {
 
     @Test
     fun theAssetIsTheFrameworkVocabularyMinusEveryListedNameCaseInsensitively() {
-        val removed = folded("first-names.txt") + folded("surnames.txt") + folded("relations.txt")
+        val removed = folded("first-names.txt") + folded("surnames.txt") + folded("surnames-world.txt") + folded("relations.txt")
         val want = words(framework).filter { it.lowercase() !in removed }.sorted()
         assertEquals(want, words(asset))
         val kept = words(asset)
         assertEquals(emptyList<String>(), kept.filter { it.lowercase() in removed })
         listOf("Will", "will", "Mark", "mark", "Grace", "Baker", "Brown", "Bank", "Home", "Mom", "Dana", "Cohen",
             // F0a r2: the words the reviews found surviving, and Census top-1,000 surnames.
-            "Field", "field", "Major", "major", "Marshal", "park", "Park", "dr", "Dr", "Johnson", "Garcia", "Nguyen").forEach { assertFalse(it, it in kept) }
+            "Field", "field", "Major", "major", "Marshal", "park", "Park", "dr", "Dr", "Johnson", "Garcia", "Nguyen",
+            // F0b: the Indian, Israeli (Latin script) and Latin-American surname lists; each of these is also a framework word.
+            "Top", "top", "goes", "cue").forEach { assertFalse(it, it in kept) }
         assertTrue("the vocabulary lost its framework words", kept.size > 9_000 && "connected" in kept)
     }
 
@@ -48,6 +50,10 @@ class VocabularyTest {
         assertTrue(folded("first-names.txt").size > 5_000)
         assertTrue(listOf("baker", "cook", "brown", "hunter", "green", "taylor").all { it in folded("surnames.txt") })
         assertTrue("the Census top-1,000 surnames are missing", folded("surnames.txt").size > 1_000)
+        // F0b: the Indian, Hebrew/Yiddish/Arabic and Spanish/Portuguese surname lists, fetched from Wikipedia by build-vocab.py.
+        assertTrue("the world surnames list is missing", folded("surnames-world.txt").size > 3_000)
+        assertTrue(listOf("sharma", "kumar", "gupta", "mizrahi", "silva", "santos").all { it in folded("surnames-world.txt") })
+        assertTrue("the script does not read the world list", File(repo, "tools/vocab/build-vocab.py").readText().contains("\"surnames-world.txt\""))
         assertTrue(listOf("mom", "dad", "mum", "boss", "doctor", "bank", "home", "work", "wife", "husband").all { it in folded("relations.txt") })
     }
 

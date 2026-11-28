@@ -9,6 +9,8 @@
 package com.baba.callvault.system.diagnostics
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
 import java.io.File
 import java.io.RandomAccessFile
 import java.time.Instant
@@ -47,11 +49,21 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
     internal val lockForTest: java.util.concurrent.locks.ReentrantLock get() = lock
 
     /** Writes [line] at [atMs]: posted when called on the main thread, written at once otherwise. Never throws. */
+    @LegacyAlwaysOnLine
     fun record(context: Context, line: String, atMs: Long) {
         // The latest application context (one volatile write): the writer thread's crash note goes to this app's files.
         AlwaysOnWriter.crashContext = context.applicationContext ?: context
         val text = if (oneLine) CallEndLog.singleLine(line) else line
         runCatching { AlwaysOnWriter.submit(atMs, { at, l -> appendNow(context, at, l) }, text, lane) }
+    }
+
+    /**
+     * [record] for a [SafeLine] (BabApps #484, F0b): posted unbuilt from the main thread and built on `cv-always-on`. A line is one
+     * entry: its line breaks become spaces when it is written.
+     */
+    fun record(context: Context, line: SafeLine, atMs: Long) {
+        AlwaysOnWriter.crashContext = context.applicationContext ?: context
+        runCatching { AlwaysOnWriter.submit(atMs, { at, l -> appendNow(context, at, CallEndLog.singleLine(l)) }, line, lane) }
     }
 
     /**
@@ -71,7 +83,7 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
         if (!lockWithinFlush()) {
             // A flush (the crash handler's, a reader's) ran out of time on this file's lock: the line goes back to the writer,
             // which waits as long as it takes (round 2, Kotlin LOW2). Its time is kept; the report sorts by it.
-            AlwaysOnWriter.post(atMs, { at, l -> appendNow(context, at, l) }, raw, lane)
+            AlwaysOnWriter.repost(atMs, { at, l -> appendNow(context, at, l) }, raw, lane)
             return
         }
         val over = try {

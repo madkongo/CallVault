@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.boot
 
 import android.content.BroadcastReceiver
@@ -18,6 +20,7 @@ import com.baba.callvault.services.call.CallMonitorService
 import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.services.recording.DaemonKeepAliveService
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * On boot, if the user has set up ADB, start a foreground service that re-enables Wireless
@@ -57,6 +60,7 @@ class BootReceiver : BroadcastReceiver() {
         )
     }
 
+    @LegacyAlwaysOnLine
     private fun startOrLog(context: Context, what: String, start: () -> Unit) {
         val outcome = ForegroundStartGuard.attempt(start)
         if (outcome is ForegroundStartGuard.Outcome.Refused) {

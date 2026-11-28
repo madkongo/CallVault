@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.interop
 
 import android.content.Context
@@ -25,6 +27,7 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.FolderOverlap
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -187,6 +190,7 @@ object TextSidecarRefresh {
         return logged(context, Pass(pending = dao.dirtyCount(), failed = failed))
     }
 
+    @LegacyAlwaysOnLine
     private suspend fun listingFailed(
         context: Context, dao: com.baba.callvault.data.transcripts.db.TextDeleteDao,
         marks: List<com.baba.callvault.data.transcripts.db.SidecarDirtyEntry>, side: String,

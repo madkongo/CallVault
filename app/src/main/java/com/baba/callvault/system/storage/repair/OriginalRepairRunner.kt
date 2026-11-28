@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage.repair
 
 import com.baba.callvault.data.recordings.db.RecordingEntry
@@ -14,6 +16,7 @@ import com.baba.callvault.data.recordings.db.RepairSupersededEntry
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.StagingNote
 import com.baba.callvault.system.storage.repair.RepairOutcome.Result
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -103,6 +106,7 @@ class OriginalRepairRunner(private val env: Env) {
         private set
 
     /** WorkManager stopped the run that held [name]: one attempt (E6). */
+    @LegacyAlwaysOnLine
     suspend fun onStopped(name: String) {
         val e = com.baba.callvault.utils.runCatchingSuspend { env.pending() }.getOrNull()?.firstOrNull { it.originalName == name } ?: return
         env.savePending(e.copy(stops = e.stops + 1, attempts = e.attempts + 1))
@@ -201,6 +205,7 @@ class OriginalRepairRunner(private val env: Env) {
     }
 
     /** §5c steps 2-7, each committed to the note before the next; every one is idempotent. False: not settled, tried again later. */
+    @LegacyAlwaysOnLine
     private suspend fun steps(entry: RepairPendingEntry, id: String, kind: Result, safe: String, started: Long, resumed: Boolean): Boolean {
         val raw = rawFor(id)
         val out = outFor(id)
@@ -298,6 +303,7 @@ class OriginalRepairRunner(private val env: Env) {
     }
 
     /** The data stayed with the original because the repaired copy already has its own: both files and both data sets stay. */
+    @LegacyAlwaysOnLine
     private suspend fun keptBoth(entry: RepairPendingEntry, id: String, safe: String): Boolean {
         val saved = env.savePending(entry.copy(state = RepairPendingEntry.FAILED_PREFIX + REKEY, repairId = null))
         env.record("repair: $safe id=$id result=FAILED(REKEY) the repaired copy already holds data of its own, so the original's star, tags, notes and transcript were NOT moved; both files and both sets of data are kept")
@@ -305,6 +311,7 @@ class OriginalRepairRunner(private val env: Env) {
         return saved
     }
 
+    @LegacyAlwaysOnLine
     private suspend fun fail(entry: RepairPendingEntry, id: String?, reason: RepairOutcome.Reason, safe: String, line: String): Boolean {
         val saved = env.savePending(entry.copy(state = RepairPendingEntry.FAILED_PREFIX + reason.name, repairId = null))
         env.record(line + if (saved) "" else "; its state could not be written, it stays pending")
@@ -312,6 +319,7 @@ class OriginalRepairRunner(private val env: Env) {
         return saved
     }
 
+    @LegacyAlwaysOnLine
     private suspend fun drop(entry: RepairPendingEntry, id: String?, safe: String, why: String): Boolean {
         val dropped = env.dropPending(entry.originalName)
         env.record("repair: $safe $why; taken off the repair queue" + if (dropped) "" else " (the queue row could not be removed; tried again later)")
@@ -320,6 +328,7 @@ class OriginalRepairRunner(private val env: Env) {
     }
 
     /** The private files go first, the queue row last: a crash between leaves a superseded original whose row the next run drops. */
+    @LegacyAlwaysOnLine
     private suspend fun finish(entry: RepairPendingEntry, id: String?, safe: String, why: String?): Boolean {
         id?.let { cleanPrivate(it) }
         val dropped = env.dropPending(entry.originalName)

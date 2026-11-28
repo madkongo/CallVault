@@ -207,7 +207,7 @@ class SwitchEndKeepAliveMakeUpTest {
         assertTrue(skipped.get())
         verify(exactly = 1) { DaemonKeepAliveService.start(any(), true) }
         // request() runs on the main looper here, where SwitchLog hands the file append to IO: check the line was asked for.
-        verify { com.baba.callvault.integrations.adb.SwitchLog.line(any(), match { it.contains("keep-alive start skipped during the switch; starting it now") }) }
+        verify { com.baba.callvault.integrations.adb.SwitchLog.line(any(), match<String> { it.contains("keep-alive start skipped during the switch; starting it now") }) }
         assertFalse(ModeSwitchRunner.isSwitchRunning())
     }
 
@@ -215,7 +215,7 @@ class SwitchEndKeepAliveMakeUpTest {
     fun `a make-up whose log line throws still publishes the switch's end`() {
         serving(PrivilegedMode.SHIZUKU, recording = { true })
         mockkObject(com.baba.callvault.integrations.adb.SwitchLog)
-        every { com.baba.callvault.integrations.adb.SwitchLog.line(any(), match { it.contains("starting it now") }) } throws IllegalStateException("test")
+        every { com.baba.callvault.integrations.adb.SwitchLog.line(any(), match<String> { it.contains("starting it now") }) } throws IllegalStateException("test")
         skipNow.set(true)
 
         ModeSwitchRunner.request(app, PrivilegedMode.STANDALONE)

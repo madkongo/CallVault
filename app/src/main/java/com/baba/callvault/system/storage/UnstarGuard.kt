@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -19,6 +21,7 @@ import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.system.storage.UnstarRisk.Kind
 import com.baba.callvault.ui.common.RecordingLabel
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +76,7 @@ object UnstarGuard {
         suspend fun addStar(displayName: String)
         suspend fun removeStar(displayName: String)
         /** Always-on event line. MUST NOT carry a name, contact, number or exception message. */
+        @LegacyAlwaysOnLine
         fun record(line: String)
         /** Debug-only detail (may carry the exception message). */
         fun debug(message: String)
@@ -179,6 +183,7 @@ object UnstarGuard {
         override fun cleanupMinute() = prefs.getRetentionTimeMinute()
         override suspend fun addStar(displayName: String) = FavouriteRepository.add(context, displayName)
         override suspend fun removeStar(displayName: String) = FavouriteRepository.remove(context, displayName)
+        @LegacyAlwaysOnLine
         override fun record(line: String) = UsbDebuggingEvents.record(context, line)
         override fun debug(message: String) = AppLogger.w(TAG, message)
     }

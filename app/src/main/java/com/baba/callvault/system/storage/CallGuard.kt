@@ -12,6 +12,7 @@ import android.content.Context
 import android.media.AudioManager
 import android.telephony.TelephonyManager
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Whether a folder check should wait for a call to end (no provider query mid-call), with a cap (third review
@@ -42,6 +43,7 @@ object CallGuard {
 
     /** True: skip this check now. Persists the streak, so an app restart does not reset the cap. Never throws. */
     @Synchronized
+    @LegacyAlwaysOnLine
     fun shouldSkip(context: Context, trigger: String): Boolean = runCatching {
         val mode = runCatching { context.getSystemService(AudioManager::class.java)?.mode }.getOrNull()
         @Suppress("DEPRECATION")

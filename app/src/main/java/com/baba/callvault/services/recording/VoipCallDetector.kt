@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -20,6 +22,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.CutOffRescueWorker
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.Executor
 
 /**
@@ -426,6 +429,7 @@ class VoipCallDetector(private val context: Context) {
      * A held tap whose candidate is gone (the pair ended, the mode left NORMAL, the call ended) or whose call another start
      * claimed: dropped with the always-on no-call line, and the prompt for that call withdrawn. Never kept for a later call.
      */
+    @LegacyAlwaysOnLine
     private fun dropHeldTap(why: String) {
         if (!heldTap) return
         heldTap = false
@@ -796,6 +800,7 @@ class VoipCallDetector(private val context: Context) {
     }
 
     /** The candidate is gone: a tap held for it goes too (no app call found), unless its own start takes it ([keepTap]). */
+    @LegacyAlwaysOnLine
     private fun clearNormalCandidate(keepTap: Boolean = false, dropWhy: String = TAP_DROP_CALL_ENDED) {
         if (!keepTap) dropHeldTap(dropWhy)
         normalCandidateSince = 0L

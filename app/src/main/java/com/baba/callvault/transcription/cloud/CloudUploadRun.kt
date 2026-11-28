@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.transcription.cloud
 
 import android.media.MediaMuxer
@@ -14,6 +16,7 @@ import com.baba.callvault.transcription.ChunkPlan
 import com.baba.callvault.transcription.TranscriptSegment
 import com.baba.callvault.transcription.cloud.FormatRefusal.Reading
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
@@ -31,7 +34,7 @@ import kotlin.coroutines.cancellation.CancellationException
  * than one WAV probe per recording, none over [wavProbeMaxBytes], and none again this session for a service whose probe
  * was refused ([WavProbeVerdicts]). A real failure (429, 5xx, network) stays a retry: it is thrown as it came.
  */
-internal class CloudUploadRun(
+internal class CloudUploadRun @LegacyAlwaysOnLine constructor(
     private val endpoint: CloudEndpoint,
     private val client: CloudTranscriptionClient,
     private val key: String,
@@ -412,12 +415,14 @@ internal class CloudUploadRun(
         }
 
     /** A cut on the phone failed, so WAV goes instead (≈ 11x the data): told in the always-on log (G10E-R1-G-L1). */
+    @LegacyAlwaysOnLine
     private fun cutFailed(reason: String) {
         AppLogger.w(TAG, "Could not cut the recording for upload ($reason); sending WAV passes")
         alwaysOn("cloud container: cut failed ($reason) → wav passes")
     }
 
     /** The always-on `cloud container:` line (App. C): statuses, sizes and our own token word, never the body or a name. */
+    @LegacyAlwaysOnLine
     private fun containerLine(outcome: String, refusal: CloudError) {
         alwaysOn(
             "cloud container: $outcome (status=${refusal.httpStatus ?: 0}, body=${refusal.bodyBytes} bytes, " +

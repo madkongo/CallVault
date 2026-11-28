@@ -1,0 +1,4 @@
+# G12-B2 F0b: app code outside server/ that reads the recorder's captureDiagnostics() answer directly (design W3-G12B2 §5.2 rule 3).
+# Format: path count # reason. See docs/dev-notes/guard-baselines.md.
+services/recording/AudioRecordingEngine.kt 3 # the finish id, the levels read and the finish read; W replaces each with RecorderDiagnostics.read
+services/recording/VoipRecordingCoordinator.kt 3 # the start id, the recovery read and the finish read; W replaces each with RecorderDiagnostics.read

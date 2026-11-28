@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.ui.screens
 
 import androidx.compose.material3.DropdownMenuItem
@@ -123,6 +125,7 @@ import com.baba.callvault.ui.common.WaveformBar
 import com.baba.callvault.ui.common.TranscriptTimestamp
 import com.baba.callvault.ui.viewmodels.PlaybackControls
 import com.baba.callvault.ui.viewmodels.RecordingPlaybackController
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.Locale
 
 /**
@@ -996,6 +999,7 @@ private fun TagCard(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+@LegacyAlwaysOnLine
 private fun AddTagDialog(
     suggestions: List<String>,
     onDismiss: () -> Unit,

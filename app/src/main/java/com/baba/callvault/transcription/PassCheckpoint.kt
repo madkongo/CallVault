@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -15,6 +17,7 @@ import android.provider.OpenableColumns
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -153,7 +156,7 @@ internal object PassCheckpoint {
     }
 
     /** One run's checkpoint file. Not thread-safe: one run writes it, pass after pass. */
-    class Session internal constructor(
+    class Session @LegacyAlwaysOnLine internal constructor(
         private val file: File,
         val key: String,
         private val tokenId: Long,
@@ -221,6 +224,7 @@ internal object PassCheckpoint {
         }
 
         /** Drops the file (any doubt): the run starts at pass 0. Returns the empty list it now resumes from. */
+        @LegacyAlwaysOnLine
         fun discard(reason: String): List<Pass> {
             written.clear()
             runCatching { file.delete() }

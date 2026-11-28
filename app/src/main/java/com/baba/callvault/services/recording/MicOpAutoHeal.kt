@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -27,6 +29,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.health.SilentFailureNotifier
 import com.baba.callvault.system.diagnostics.MicOpReport
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -114,8 +117,10 @@ object MicOpAutoHeal {
     }
 
     /** Looks for a stuck indicator shortly after [what] ended, on a background thread. */
+    @LegacyAlwaysOnLine
     fun scheduleAfterCall(context: Context, what: String) = schedule(context.applicationContext, what, SETTLE_MS)
 
+    @LegacyAlwaysOnLine
     private fun schedule(app: Context, what: String, delayMs: Long) {
         if (!scheduled.compareAndSet(false, true)) {
             AppLogger.d(TAG, "a check is already scheduled; not adding one for $what")
@@ -134,6 +139,7 @@ object MicOpAutoHeal {
         }.apply { isDaemon = true; name = "cv-micop-heal" }.start()
     }
 
+    @LegacyAlwaysOnLine
     internal fun checkAndHeal(context: Context, what: String) {
         val prefs = AppPreferences(context)
         val shizuku = prefs.getPrivilegedMode().needsShizuku
@@ -211,6 +217,7 @@ object MicOpAutoHeal {
     }
 
     /** The always-on log (it reaches a report with debug logging off): one line per branch, prefixed. */
+    @LegacyAlwaysOnLine
     private fun record(context: Context, line: String) = CallEndLog.record(context, "mic heal: $line")
 
     /** The heal's steps over the live recorder binder and the app's own state. */
@@ -259,6 +266,7 @@ object MicOpAutoHeal {
             return AppSideOutcome(out.note, out.captureStillRunning)
         }
 
+        @LegacyAlwaysOnLine
         override fun log(line: String) = record(context, line)
     }
 
@@ -385,8 +393,10 @@ object MicOpAutoHeal {
         override fun now() = System.currentTimeMillis()
         override fun scheduleRescueNow(file: java.io.File) = orphan.scheduleRescueNow(file)
         override fun scheduleRescue() = orphan.scheduleRescue()
+        @LegacyAlwaysOnLine
         override fun finishWaiting(file: java.io.File, name: String, mimeType: String) =
             com.baba.callvault.system.storage.WaitingRecordings.finish(context, file, name, mimeType, "phone call")
+        @LegacyAlwaysOnLine
         override fun record(line: String) = record(context, line)
     }
 }

@@ -9,6 +9,7 @@
 package com.baba.callvault.utils.safelog.templates
 
 enum class AdbLines(override val text: String) : LogTemplate {
+    EVENT("event: {}"),
     ;
     override val area get() = "ADB"
 }

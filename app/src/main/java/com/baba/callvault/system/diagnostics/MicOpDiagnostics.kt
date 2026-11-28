@@ -12,6 +12,7 @@ import android.content.Context
 import android.media.AudioManager
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Always-on evidence for BabApps #95 (a shell microphone op that stays running after a capture was invalidated at its
@@ -30,6 +31,7 @@ object MicOpDiagnostics {
     private const val MAX_PROCESS_LINES = 30
 
     /** Takes a snapshot on a background thread and writes it as `mic diag [label]: …`. */
+    @LegacyAlwaysOnLine
     fun snapshotAsync(context: Context, label: String) {
         val app = context.applicationContext
         Thread {

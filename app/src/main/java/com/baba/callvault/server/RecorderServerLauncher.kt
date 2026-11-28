@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.server
 
 import android.content.Context
@@ -19,6 +21,7 @@ import com.baba.callvault.services.recording.AppPauseWatch
 import com.baba.callvault.services.recording.OrphanRecorderSession
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * CallVault Plan 5, Task 4 — PRODUCTION launcher for the persistent privileged recorder daemon.
@@ -189,6 +192,7 @@ object RecorderServerLauncher {
     }
 
     /** The launcher's one door to the app's always-on transport timeline (this file runs in the app process, never in the daemon). */
+    @LegacyAlwaysOnLine
     private fun timeline(context: Context, line: String) = TransportTimeline.event(context, line)
 
     /**
@@ -574,6 +578,7 @@ object RecorderServerLauncher {
      * [LauncherShellRead] (N2-040): a read that parks is given up after [LauncherShellRead.CAP_MS] and its stream closed,
      * so it can no longer hold the heavy ADB lock. A cut-short scan lacks its end marker and so reads as unknown.
      */
+    @LegacyAlwaysOnLine
     private fun runShell(context: Context, name: String, command: String, stopWhen: (String) -> Boolean = { false }, park: Boolean = false): String? =
         LauncherShellRead.read(
             name,
@@ -614,6 +619,7 @@ object RecorderServerLauncher {
      * General M1: the call's STOP ended this launch. One always-on line; no further attempt and no launch. A daemon launched a
      * moment ago may still deliver its binder, and is left to do so.
      */
+    @LegacyAlwaysOnLine
     private fun stoppedByCall(context: Context, launch: LaunchContext, where: String): Boolean {
         launch.stoppedByCall = true
         timeline(context, "daemon launch for ${launch.caller}: the call's start ended $where; not launching further (a launched daemon may still deliver)")

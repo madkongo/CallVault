@@ -14,6 +14,9 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.net.HttpOneRun
 import com.baba.callvault.transcription.cloud.CloudError
 import com.baba.callvault.transcription.cloud.TranscriptionService
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
 
 /**
  * The user gave the http OK for the custom server (W3-G13 §16.5; general r1 M1, M3): every recording whose last run ended
@@ -36,7 +39,7 @@ object HttpOkRequeue {
             TranscriptionScheduler.requestNow(app, name, userRequested = true, service = TranscriptionService.CUSTOM)
         }
         TranscriptNotifier.clearHttpOkNeeded(app)
-        if (requeued.isNotEmpty()) CallEndLog.record(app, "transcription: queued again after the http OK (${requeued.size})")
+        if (requeued.isNotEmpty()) CallEndLog.record(app, SafeLine.of(CallEndLines.HTTP_OK_REQUEUED, Arg.count(requeued.size)))
         return requeued.size
     }
 
@@ -53,7 +56,7 @@ object HttpOkRequeue {
             .firstOrNull { dao.requeueIfFailedWith(it, CloudError.HTTP_OK_NEEDED, now()) == 1 } ?: return false
         HttpOneRun.token.grant(origin, isPrivate, name)
         TranscriptionScheduler.requestNow(app, name, userRequested = true, service = TranscriptionService.CUSTOM)
-        CallEndLog.record(app, "transcription: one recording sent now on an OK that is not kept")
+        CallEndLog.record(app, SafeLine.of(CallEndLines.HTTP_OK_ONE_NOW))
         return true
     }
 }

@@ -6,10 +6,13 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage.repair
 
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.repair.RepairOutcome.Result
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.File
 
 /**
@@ -187,6 +190,7 @@ class CutOffRepairRunner(private val env: Env) {
     }
 
     /** True when the raw's state moved on (published and finished); false when the publish did not settle. */
+    @LegacyAlwaysOnLine
     private suspend fun publishAndFinish(
         raw: File, out: File, name: String, mime: String, id: String, kind: Result, safe: String, started: Long, attempt: Int, resumed: Boolean,
     ): Boolean {
@@ -230,6 +234,7 @@ class CutOffRepairRunner(private val env: Env) {
         RepairState.update(raw, mapOf(RepairState.KEY_NOTICED to id))
     }
 
+    @LegacyAlwaysOnLine
     private fun finishFailed(raw: File, reason: RepairOutcome.Reason, safe: String, line: String): Boolean {
         val wrote = RepairState.update(raw, mapOf(RepairState.KEY to RepairState.FAILED_PREFIX + reason.name))
         env.record(line + if (wrote) "" else "; its state could not be written, it stays pending")

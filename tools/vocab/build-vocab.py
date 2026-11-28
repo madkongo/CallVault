@@ -213,12 +213,15 @@ def main():
     p.add_argument("--names", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "first-names.txt"))
     p.add_argument("--refuse", action="append", default=[], help="a report token the human look refused (repeatable)")
     p.add_argument("--fetch-names", help="write the first-names list to this path and stop")
+    p.add_argument("--fetch-surnames", help="write the Indian, Hebrew/Israeli and Latin-American surnames list to this path and stop")
     p.add_argument("--safelog", help="the framework vocabulary to filter into the safe-log vocabulary, then stop")
     p.add_argument("--safelog-out")
     p.add_argument("--hash-out")
     a = p.parse_args()
     if a.fetch_names:
         return fetch_names(a.fetch_names)
+    if a.fetch_surnames:
+        return fetch_surnames(a.fetch_surnames)
     if a.safelog:
         return safelog(a.safelog, a.safelog_out, a.hash_out, a.names)
 
@@ -286,7 +289,7 @@ def main():
 
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SAFELOG_LISTS = ["surnames.txt", "relations.txt"]
+SAFELOG_LISTS = ["surnames.txt", "surnames-world.txt", "relations.txt"]
 
 
 def load_folded(path):
@@ -391,6 +394,45 @@ def fetch_names(path):
         for n in sorted(names, key=str.lower):
             f.write(n + "\n")
     print(f"{len(names)} names written to {path}")
+
+
+# Surnames of the people a call recorder's users call (BabApps #484, F0b): India, Israel (Latin script) and Latin America
+# (the Spanish- and Portuguese-language surnames of Mexico, Central and South America), from Wikipedia's own surname
+# categories. A page title is the surname, with "(surname)" cut off. Adding a name only ever removes words.
+SURNAME_CATEGORIES = [
+    "Category:Surnames of Indian origin", "Category:Hebrew-language surnames", "Category:Yiddish-language surnames",
+    "Category:Arabic-language surnames", "Category:Spanish-language surnames", "Category:Portuguese-language surnames",
+]
+
+
+def fetch_surnames(path):
+    names, per_source = set(), {}
+    for cat in SURNAME_CATEGORIES:
+        got, cont = 0, None
+        while True:
+            q = {"action": "query", "list": "categorymembers", "cmtitle": cat, "cmlimit": "500", "cmtype": "page", "format": "json"}
+            if cont:
+                q["cmcontinue"] = cont
+            d = json.loads(http_get("https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode(q)))
+            __import__("time").sleep(1)
+            for m in d.get("query", {}).get("categorymembers", []):
+                title = re.sub(r"\s*\(.*\)$", "", m["title"]).strip()
+                if re.fullmatch(r"[A-Za-z]{2,20}", title):
+                    names.add(title)
+                    got += 1
+            cont = d.get("continue", {}).get("cmcontinue")
+            if not cont:
+                break
+        per_source[cat] = got
+    with open(path, "w") as f:
+        f.write("# Surnames for tools/vocab/build-vocab.py --safelog (BabApps #484, F0b): common Indian, Israeli (Latin script) and\n")
+        f.write("# Latin-American surnames, from the Wikipedia categories below (fetched by --fetch-surnames, never by hand).\n")
+        f.write("# Every listed token is removed from the safe-log vocabulary, case-insensitively. Names each source gave:\n")
+        for src, n in per_source.items():
+            f.write(f"#   https://en.wikipedia.org/wiki/{src.replace(' ', '_')}: {n}\n")
+        for n in sorted(names, key=str.lower):
+            f.write(n + "\n")
+    print(f"{len(names)} surnames written to {path}")
 
 
 if __name__ == "__main__":

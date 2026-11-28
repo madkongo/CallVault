@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -13,6 +15,7 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.DurablePrefs
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * A renamed recording keeps its queued work (G10 §3.2, N2-104, L6).
@@ -110,6 +113,7 @@ internal object RenameForwarding {
         Resolved.Gone, is Resolved.Unusable -> queued
     }
 
+    @LegacyAlwaysOnLine
     private fun unusable(context: Context, reason: String): Resolved {
         CallEndLog.record(context, "rename forwarding unusable ($reason)")
         return Resolved.Unusable(reason)

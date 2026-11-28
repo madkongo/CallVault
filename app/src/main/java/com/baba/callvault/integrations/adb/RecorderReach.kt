@@ -9,6 +9,7 @@
 package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.server.RecorderConnection
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * "Can our recorder be reached now?" (design W1-G04 §2, CH07). Reachable = a recorder binder is held ([RecorderConnection.isConnected])
@@ -33,6 +34,7 @@ object RecorderReach {
     @Volatile internal var pinger: (android.os.IBinder) -> Boolean = { it.pingBinder() }
 
     /** Blocking for at most [PING_CAP_MS]: off the main thread. [log] gets every failed ping (the callers pass the always-on log). */
+    @LegacyAlwaysOnLine
     fun ping(log: (String) -> Unit = {}): Ping {
         // No binder is a fact, not a failed ping: the caller's own line says it (no line per look while the recorder is down).
         val binder = RecorderConnection.service?.asBinder() ?: return Ping.NO_BINDER

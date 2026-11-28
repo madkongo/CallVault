@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.app.AlarmManager
@@ -22,6 +24,7 @@ import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.system.storage.repair.CaptureClock
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -148,6 +151,7 @@ internal object KeepAliveBackupAlarm {
     }
 
     /** Arms keeping any pending back-off, unless recording is STOPPED. [why] goes on a failure line only. */
+    @LegacyAlwaysOnLine
     fun armAsync(context: Context, why: String) {
         val app = context.applicationContext ?: context
         KeepAliveStartLog.worker { arm(app, why) }
@@ -170,6 +174,7 @@ internal object KeepAliveBackupAlarm {
 
     // ---- the work (worker thread) ----
 
+    @LegacyAlwaysOnLine
     internal fun arm(context: Context, why: String, afterAcceptedStart: Boolean = false) {
         if (recordingStopped(context)) return
         val now = SystemClock.elapsedRealtime()
@@ -253,6 +258,7 @@ internal object KeepAliveBackupAlarm {
     private val notToldRunning = AtomicBoolean(false)
 
     /** Sets the alarm, then stores the plan; a failure is an always-on line (once per process) and never a crash. */
+    @LegacyAlwaysOnLine
     private fun apply(context: Context, state: State, why: String, afterAcceptedStart: Boolean = false) {
         logScaleOnce(context)
         lastArmedAt = state.armedAtElapsed
@@ -314,6 +320,7 @@ internal object KeepAliveBackupAlarm {
 
     fun forgetForTest() { lastArmedAt = NEVER; tickQueued.set(false); armFailureLogged.set(false); notToldAccepted.set(false); notToldRunning.set(false); forgetScaleForTest() }
 
+    @LegacyAlwaysOnLine
     private fun log(context: Context, line: String) {
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(context, line) }
@@ -349,6 +356,7 @@ internal object BackupChecks {
 
     val checks: List<BackupCheck> = emptyList()
 
+    @LegacyAlwaysOnLine
     fun runAll(context: Context, checks: List<BackupCheck>, log: (String) -> Unit) {
         checks.forEachIndexed { index, check ->
             // BoundedCall's own lines carry exception messages: debug log only; the always-on lines below carry class names.

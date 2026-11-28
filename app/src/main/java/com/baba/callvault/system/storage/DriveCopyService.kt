@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import com.baba.callvault.system.diagnostics.CallEndLog
@@ -19,6 +21,7 @@ import android.os.IBinder
 import android.os.Message
 import android.os.Messenger
 import android.os.Process
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Does the Drive copy in a process of its own (`:drive`).
@@ -134,6 +137,7 @@ class DriveCopyService : Service() {
         journal("onLowMemory, ${DriveDiagnostics.memory(applicationContext)}")
     }
 
+    @LegacyAlwaysOnLine
     private fun journal(line: String) = DriveCopyJournal.record(applicationContext, line, fromCopier = true)
 
     override fun onDestroy() {

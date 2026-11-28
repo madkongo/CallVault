@@ -10,6 +10,8 @@ package com.baba.callvault.integrations.adb
 
 import android.app.KeyguardManager
 import android.content.Context
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
@@ -118,7 +120,11 @@ object UsbDebuggingEvents {
      * Writes [line] at [atMs], the time of the event (G12-A1: the caller's time, not the time the writer gets to it). On the
      * main thread it is posted to `cv-always-on` and cleaned there; off main it is cleaned and written at once.
      */
+    @LegacyAlwaysOnLine
     fun record(context: Context, line: String, atMs: Long = System.currentTimeMillis()) = alwaysOnFile.record(context, line, atMs)
+
+    /** [record] for a [SafeLine] (BabApps #484, F0b): posted unbuilt from the main thread, built and cleaned on `cv-always-on`. */
+    fun record(context: Context, line: SafeLine, atMs: Long = System.currentTimeMillis()) = alwaysOnFile.record(context, line, atMs)
 
     /** The file, after a bounded flush of everything still queued (G12-A1). */
     fun readForReport(context: Context): String? = alwaysOnFile.readForReport(context)

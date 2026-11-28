@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -16,6 +18,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.AfterCallPending
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -143,6 +146,7 @@ internal object TranscriptionPendingNames : AfterCallPending {
         told.set(null)
     }
 
+    @LegacyAlwaysOnLine
     private fun unknown(context: Context, why: String): Set<String>? {
         CallEndLog.record(context, "drive move: pending transcriptions unknown ($why); every device copy kept")
         return null

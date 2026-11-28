@@ -23,6 +23,9 @@ import com.baba.callvault.utils.AppLogger
  * Both constructors must survive minification, hence [Keep]: nothing in the app references this class
  * by name, so to a shrinker it looks dead. (Release does not minify today, but a `@Keep` costs nothing
  * and the day it does minify, this failure would look like "Shizuku mode just doesn't work".)
+ *
+ * SafeLog (BabApps #484): this process installs no LogSalt and no Vocabulary, by design (a key prints `k:?`, a skeleton prints
+ * placeholders); the app logs what it says. SafeLogStartTest holds this.
  */
 @Keep
 class RecorderUserService : RecorderServiceImpl {

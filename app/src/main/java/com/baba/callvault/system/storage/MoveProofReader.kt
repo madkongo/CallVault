@@ -17,6 +17,7 @@ import android.system.OsConstants
 import com.baba.callvault.data.recordings.FileFingerprint
 import com.baba.callvault.system.storage.DriveCopyProtocol.ProofMode
 import com.baba.callvault.system.storage.DriveCopyProtocol.Verify
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.FileInputStream
 import java.io.InputStream
 import java.security.MessageDigest
@@ -28,6 +29,7 @@ import java.security.MessageDigest
  */
 internal object MoveProofReader {
 
+    @LegacyAlwaysOnLine
     fun verify(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
         val r = DriveCopyProtocol.readVerifyRequest(data)
             ?: return DriveCopyProtocol.failureReply("bad verify request").also { log("$where: VERIFY refused: a malformed request") }
@@ -52,6 +54,7 @@ internal object MoveProofReader {
     }
 
     /** MSG_STAT (round 4): the document's size by URI, from one query here in the copier; the line carries no URI. */
+    @LegacyAlwaysOnLine
     fun stat(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
         @Suppress("DEPRECATION")
         val uri = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_URI)

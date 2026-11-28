@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -27,6 +29,7 @@ import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.data.TranscriptionMode
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -455,6 +458,7 @@ object TranscriptionScheduler {
         journal(context, "a cloud run was parked: mobile data is not allowed on this network")
     }
 
+    @LegacyAlwaysOnLine
     private fun journal(context: Context, line: String) {
         AppLogger.i(TAG, line)
         com.baba.callvault.system.storage.DriveCopyJournal.record(context, "transcription: $line")

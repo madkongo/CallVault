@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.data.merge
 
 import android.content.Context
@@ -36,6 +38,7 @@ import com.baba.callvault.transcription.TranscriptionParking
 import com.baba.callvault.transcription.TranscriptionScheduler
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -85,6 +88,7 @@ object AppCallJoinSuggestion {
     @androidx.annotation.VisibleForTesting
     internal var isBusy: () -> Boolean = { VoipRecordingCoordinator.isRecording }
 
+    @LegacyAlwaysOnLine
     private fun journal(context: Context, line: String) {
         AppLogger.i(TAG, line)
         DriveCopyJournal.record(context, "app-call join: $line")
@@ -242,6 +246,7 @@ object AppCallJoin {
     internal var merger: suspend (Context, String, String) -> MergeService.Outcome =
         { context, first, then -> MergeService.merge(context, first, listOf(then)) }
 
+    @LegacyAlwaysOnLine
     suspend fun join(context: Context, first: String, then: String): MergeService.Outcome {
         // The offer may be hours old: look at what is true now.
         val present = listOf(first, then).all { RecordingCatalog.contains(context, it) == true }
@@ -260,6 +265,7 @@ object AppCallJoin {
         return outcome
     }
 
+    @LegacyAlwaysOnLine
     private fun refuse(context: Context, why: String): MergeService.Outcome {
         AppLogger.w(TAG, "Join refused: $why")
         DriveCopyJournal.record(context, "app-call join: refused, $why")

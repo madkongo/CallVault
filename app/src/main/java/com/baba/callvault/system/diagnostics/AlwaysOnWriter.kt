@@ -9,6 +9,10 @@
 package com.baba.callvault.system.diagnostics
 
 import android.os.Looper
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.WriterLines
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -57,7 +61,10 @@ object AlwaysOnWriter {
         fun write(atMs: Long, line: String)
     }
 
-    internal class LineTask(val atMs: Long, val sink: Sink, val line: String, val seq: Long)
+    /** A queued line: the text a caller built, or a [SafeLine] that is built here, on the writing thread (design §3.1). */
+    internal class LineTask(val atMs: Long, val sink: Sink, private val text: String?, private val safe: SafeLine?, val seq: Long) {
+        fun render(): String = safe?.render() ?: text.orEmpty()
+    }
 
     /**
      * One file's queue (round 2 M1): its bound, and its own drop run. Created once per file ([lane]); the bookkeeping is under the
@@ -98,7 +105,7 @@ object AlwaysOnWriter {
 
     /** The application context, for the writer thread's crash note; set by every always-on file write. */
     @Volatile internal var crashContext: android.content.Context? = null
-    @Volatile private var lastCause = "unknown"
+    @Volatile private var lastCause: Class<*>? = null
 
     /**
      * Whether the calling thread is the main looper. Injectable, so a plain JVM test needs no Looper; a missing or stubbed
@@ -119,7 +126,7 @@ object AlwaysOnWriter {
             // Round 2 (Kotlin LOW1): a writer death is recorded like any uncaught error, in the always-on crash journal, but never
             // forwarded: it must not end the app, and the executor replaces the thread for the next task.
             setUncaughtExceptionHandler { thread, t ->
-                lastCause = t.javaClass.simpleName
+                lastCause = t.javaClass
                 crashContext?.let { ctx -> runCatching { CrashJournal.record(ctx, thread, t) } }
             }
             if (threadsStarted.getAndIncrement() > 0) {
@@ -130,15 +137,43 @@ object AlwaysOnWriter {
     }
 
     /** The one decision point: on the main thread the line is posted with [atMs]; off main it is written at once. */
+    @LegacyAlwaysOnLine
     fun submit(atMs: Long, sink: Sink, line: String, lane: Lane = defaultLane) {
-        if (isMainThread()) post(atMs, sink, line, lane) else sink.write(atMs, line)
+        if (isMainThread()) enqueue(atMs, sink, line, null, lane) else sink.write(atMs, line)
     }
 
     /**
      * Queues [line] in [lane] for `cv-always-on`, with the caller's event time. Never blocks on a file; a full lane drops the line
      * and counts it in that lane, whose marker the writer puts into the same file.
      */
+    @LegacyAlwaysOnLine
     fun post(atMs: Long, sink: Sink, line: String, lane: Lane = defaultLane) {
+        enqueue(atMs, sink, line, null, lane)
+    }
+
+    /** [submit] for a [SafeLine] (BabApps #484, F0b). */
+    fun submit(atMs: Long, sink: Sink, line: SafeLine, lane: Lane = defaultLane) {
+        if (isMainThread()) enqueue(atMs, sink, null, line, lane) else sink.write(atMs, line.render())
+    }
+
+    /**
+     * Queues [line] in [lane] for `cv-always-on`, with the caller's event time. It is built there, not here, so the caller's thread
+     * does no more than add a task. Never blocks on a file; a full lane drops the line and counts it in that lane, whose marker the
+     * writer puts into the same file.
+     */
+    fun post(atMs: Long, sink: Sink, line: SafeLine, lane: Lane = defaultLane) {
+        enqueue(atMs, sink, null, line, lane)
+    }
+
+    /**
+     * Puts text that a [SafeLine] already rendered back on its lane: [AlwaysOnFile] does this when a flush ran out of time on the
+     * file's lock. Called from [AlwaysOnFile] only (WriteEntryPointsTest).
+     */
+    internal fun repost(atMs: Long, sink: Sink, rendered: String, lane: Lane) {
+        enqueue(atMs, sink, rendered, null, lane)
+    }
+
+    private fun enqueue(atMs: Long, sink: Sink, text: String?, safe: SafeLine?, lane: Lane) {
         synchronized(lane) {
             if (lane.depth >= lane.max) {
                 if (lane.dropped == 0) {
@@ -147,7 +182,7 @@ object AlwaysOnWriter {
                 }
                 lane.dropped++
             } else {
-                lane.queue.add(LineTask(atMs, sink, line, lane.nextSeq++))
+                lane.queue.add(LineTask(atMs, sink, text, safe, lane.nextSeq++))
                 lane.depth++
             }
         }
@@ -277,7 +312,7 @@ object AlwaysOnWriter {
             }
         } catch (t: Throwable) {
             // Outside every task's catch: the thread ends here and the executor starts another for the next task.
-            lastCause = t.javaClass.simpleName
+            lastCause = t.javaClass
             throw t
         } finally {
             scheduled.set(false)
@@ -308,9 +343,9 @@ object AlwaysOnWriter {
     private fun writeLine(lane: Lane, task: LineTask) {
         if (restartPending) {
             restartPending = false
-            runTask { task.sink.write(task.atMs, "always-on writer restarted (${restarts.get()} since start, cause $lastCause)") }
+            runTask { task.sink.write(task.atMs, restartedLine().render()) }
         }
-        runTask { task.sink.write(task.atMs, task.line) }
+        runTask { task.sink.write(task.atMs, task.render()) }
         // This lane's drop run, marked in its own file after the last line queued before it, at the first drop's time.
         val mark = synchronized(lane) {
             if (lane.dropped > 0 && task.seq == lane.markAfterSeq) {
@@ -322,7 +357,14 @@ object AlwaysOnWriter {
                 null
             }
         }
-        if (mark != null) runTask { task.sink.write(mark.second, "(always-on writer: ${mark.first} lines dropped, queue full)") }
+        if (mark != null) runTask { task.sink.write(mark.second, SafeLine.of(WriterLines.WRITER_DROPPED, Arg.count(mark.first)).render()) }
+    }
+
+    /** The first line after a restart: how many, and the class of the error that ended the thread (a class name, never its message). */
+    private fun restartedLine(): SafeLine {
+        val cause = lastCause
+        return if (cause == null) SafeLine.of(WriterLines.WRITER_RESTARTED_UNKNOWN, Arg.count(restarts.get()))
+        else SafeLine.of(WriterLines.WRITER_RESTARTED, Arg.count(restarts.get()), Arg.cls(cause.kotlin))
     }
 
     /** One task's own catch (review R2-M5): counted, and its class said in the debug log; the thread goes on. */

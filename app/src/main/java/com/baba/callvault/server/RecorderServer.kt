@@ -54,6 +54,9 @@ object RecorderServer {
      */
     @JvmStatic
     fun main(args: Array<String>) {
+        // SafeLog (BabApps #484): this process installs no LogSalt and no Vocabulary, by design. It has no app files and no per-install
+        // salt, so a key prints `k:?` and a skeleton prints placeholders; everything it says travels to the app, which logs it there.
+        // SafeLogStartTest holds this, and that no file under server/ starts the safe-log pieces.
         val pid = Process.myPid()
         val uid = Process.myUid()
 

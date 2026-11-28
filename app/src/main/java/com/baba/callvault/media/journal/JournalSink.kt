@@ -6,8 +6,11 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.media.journal
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -49,7 +52,7 @@ interface JournalSink {
  * The real [JournalSink] over an unbuffered stream (a `FileOutputStream` on the journal fd: each write is one `write(2)` into the page
  * cache, which survives a process kill; no fsync, so a power loss falls to the parser path).
  */
-class StreamJournalSink(
+class StreamJournalSink @LegacyAlwaysOnLine constructor(
     private val out: OutputStream,
     private val clockMs: () -> Long,
     private val onBroken: (String) -> Unit,
@@ -96,6 +99,7 @@ class StreamJournalSink(
         runCatching { out.close() }
     }
 
+    @LegacyAlwaysOnLine
     private fun write(bytes: ByteArray, what: String, length: Int = bytes.size): Boolean {
         val started = clockMs()
         val ok = runCatching { out.write(bytes, 0, length) }.isSuccess
@@ -104,6 +108,7 @@ class StreamJournalSink(
         return true
     }
 
+    @LegacyAlwaysOnLine
     private fun breakWith(reason: String) {
         if (broken) return
         broken = true

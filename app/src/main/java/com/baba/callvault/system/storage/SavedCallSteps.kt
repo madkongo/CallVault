@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -15,6 +17,7 @@ import com.baba.callvault.services.recording.aftercall.AfterCallDecision
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.interop.MetadataSidecar
 import com.baba.callvault.transcription.TranscriptionScheduler
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -65,10 +68,12 @@ object SavedCallSteps {
         fun routeSidecar(name: String)
         fun transcribe(name: String)
         fun waveform(name: String, uri: Uri)
+        @LegacyAlwaysOnLine
         suspend fun storeLength(name: String, uri: Uri)
         fun recordHealth(saved: Saved)
         fun route(uri: Uri, name: String, mimeType: String)
         fun ask(name: String)
+        @LegacyAlwaysOnLine
         fun record(line: String)
     }
 
@@ -134,6 +139,7 @@ object SavedCallSteps {
 
         override fun waveform(name: String, uri: Uri) = WaveformDrawWorker.enqueue(context, name, uri)
 
+        @LegacyAlwaysOnLine
         override suspend fun storeLength(name: String, uri: Uri) = RescuedDuration.store(context, name, uri)
 
         override fun recordHealth(saved: Saved) {
@@ -147,6 +153,7 @@ object SavedCallSteps {
 
         override fun ask(name: String) = AfterCallDecision.ask(context, name)
 
+        @LegacyAlwaysOnLine
         override fun record(line: String) = CallEndLog.record(context, line)
     }
 }

@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.health
 
 import com.baba.callvault.services.recording.ReadinessNoticeText
@@ -28,6 +30,7 @@ import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.system.storage.CutOffRescuePolicy
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * Tells the user when CallVault has quietly stopped doing its job.
@@ -171,6 +174,7 @@ object SilentFailureNotifier {
         return shown
     }
 
+    @LegacyAlwaysOnLine
     private fun downLine(context: Context, line: String) {
         AppLogger.i(TAG, line)
         runCatching { com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(context, line) }

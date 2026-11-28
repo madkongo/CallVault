@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.data.recordings
 
 import android.content.Context
@@ -16,6 +18,7 @@ import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.transcription.TranscriptionInFlight
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import org.json.JSONObject
 import java.util.UUID
 
@@ -62,6 +65,7 @@ object ForgottenRecordings {
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
+    @LegacyAlwaysOnLine
     private fun journal(context: Context, line: String) {
         AppLogger.i(TAG, line)
         DriveCopyJournal.record(context, "forgotten call: $line")
@@ -145,6 +149,7 @@ object ForgottenRecordings {
         offerCandidates(context, RecordingCatalog.all(context)).firstOrNull { it.to.name == name }
 
     /** The user's explicit "No": this pair is never offered again, by notification or in the app. Committed. */
+    @LegacyAlwaysOnLine
     fun decline(context: Context, key: String, to: String) {
         declinedPrefs(context).edit().putLong(pairKey(key, to), System.currentTimeMillis()).commit()
         journal(context, "the user declined to attach a forgotten call's data to a file")
@@ -178,6 +183,7 @@ object ForgottenRecordings {
      * The user's tap: gives the call's data to the file now called [to]. Re-checks everything at the moment of the tap:
      * the file is catalogued, not being transcribed, and has no data of its own, and the record still has its data.
      */
+    @LegacyAlwaysOnLine
     suspend fun attach(context: Context, key: String, to: String): AttachResult {
         if (all(context).none { it.key == key }) return refuse(context, "the record is gone", AttachResult.REFUSED_RECORD_GONE)
         if (RecordingCatalog.contains(context, to) != true) return refuse(context, "the file is not catalogued", AttachResult.REFUSED_RECORD_GONE)
@@ -195,6 +201,7 @@ object ForgottenRecordings {
         return AttachResult.ATTACHED
     }
 
+    @LegacyAlwaysOnLine
     private fun refuse(context: Context, why: String, result: AttachResult): AttachResult {
         journal(context, "attach refused: $why")
         return result

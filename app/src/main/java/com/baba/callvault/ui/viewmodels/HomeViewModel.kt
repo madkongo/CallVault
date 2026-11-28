@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.ui.viewmodels
 
 import android.app.Application
@@ -78,6 +80,7 @@ import androidx.work.WorkManager
 import com.baba.callvault.data.waveform.RecordingExtrasRepository
 import com.baba.callvault.data.waveform.WaveformDrawWorker
 import com.baba.callvault.transcription.TranscriptionEngine
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -1120,6 +1123,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
      */
     fun onHomeVisible() = lookAtFolderIfStale()
 
+    @LegacyAlwaysOnLine
     private fun lookAtFolderIfStale(trigger: String = "Home") {
         HomeFolderLook.onVisible(appContext, trigger) {
             viewModelScope.launch { _uiState.update { it.copy(status = computeStatus()) } }

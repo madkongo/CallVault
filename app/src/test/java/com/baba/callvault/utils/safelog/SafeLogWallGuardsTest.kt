@@ -156,12 +156,20 @@ class SafeLogWallGuardsTest {
         for (s in samples) assertTrue("missed: $s", Bypass.problems("main/x/Sample.kt", s).isNotEmpty())
         // F0a r2: the test-only resets, the salt read and the first-wins installs.
         for (s in listOf("Vocabulary.resetForTest()", "LogSalt.resetForTest()", "val s = LogSalt.current()", "LogSalt.install(salt)",
-            "Vocabulary.install(v)")) assertTrue("missed: $s", Bypass.problems("main/x/Sample.kt", s).isNotEmpty())
+            "Vocabulary.install(v)",
+            // F0b (F0a r1 carry): the same calls through the companion's or the object's explicit name.
+            "Vocabulary.Companion.install(v)", "Vocabulary . Companion . install(v)", "Vocabulary.Companion.resetForTest()",
+            "val s = LogSalt.INSTANCE.current()", "LogSalt.INSTANCE.install(salt)", "LogSalt.INSTANCE.resetForTest()",
+            "val l = SafeWire.INSTANCE.decode(text, true)")) assertTrue("missed: $s", Bypass.problems("main/x/Sample.kt", s).isNotEmpty())
         assertTrue(Bypass.problems("main/utils/safelog/Other.kt", "Vocabulary.resetForTest()").isNotEmpty())
         assertEquals(emptyList<String>(), Bypass.problems("main/utils/safelog/SafeLog.kt", "internal fun resetForTest() = ref.set(null)"))
         assertTrue(Bypass.problems("main/utils/safelog/Other.kt", "fun f() { resetForTest() }").isNotEmpty())
         assertEquals(emptyList<String>(), Bypass.problems("main/services/X.kt", "internal fun resetForTest() {}\nfun g() = resetForTest()"))
         assertEquals(emptyList<String>(), Bypass.problems("test/x/OtherTest.kt", "LogSalt.resetForTest(); Vocabulary.install(v)"))
+        // F0b: the one sanctioned install site (guard-sites/SafeLogInstallSites.tsv) may install; the same call anywhere else in main is flagged.
+        assertEquals(emptyList<String>(), Bypass.problems("main/system/diagnostics/SafeLogStart.kt", "LogSalt.install(s)\nVocabulary.install(v)"))
+        assertTrue(Bypass.problems("main/server/RecorderServer.kt", "Vocabulary.install(v)").isNotEmpty())
+        assertTrue(Bypass.problems("main/CallVaultApplication.kt", "LogSalt.install(s)").isNotEmpty())
         assertTrue(Bypass.problems("main/x/Sample.java", "class A { Object o = com.baba.callvault.utils.safelog.SafeLine.class; }").isNotEmpty())
         // The package itself: SafeWire.kt holds the marker, and its own tests hold every sample.
         assertEquals(emptyList<String>(), Bypass.problems("main/utils/safelog/SafeWire.kt", "private const val MARKER = $q\\u0001SL2\\u001F$q"))
@@ -170,7 +178,10 @@ class SafeLogWallGuardsTest {
     }
 
     object Bypass {
+        /** Source-scanning guards whose SAMPLES name `SafeLine` in a string (the scanner's own rules). They are still refused a literal of the package name. */
+        private val LITERAL_EXEMPT = setOf("test/guards/AlwaysOnLogScanGuardTest.kt", "test/guards/LegacyAlwaysOnOptInTest.kt")
         private val SUPPRESS = Regex("""@(?:file:)?Suppress\s*\([^)]*INVISIBLE_(?:MEMBER|REFERENCE)""")
+        private val PACKAGE_ONLY = Regex("""utils\.safelog""")
         private val PACKAGE_LITERAL = Regex("""utils\.safelog|SafeLine""")
         private val FOR_NAME = Regex("""forName\s*\(""")
         private val API_NAME = Regex("""\b(?:SafeLine|Arg|ArgKind|Vocabulary|LogSalt|SafeWire|LogTemplate|TemplateRegistry|[A-Z][A-Za-z]{1,40}Lines)\b""")
@@ -180,11 +191,11 @@ class SafeLogWallGuardsTest {
         private val UNSAFE = Regex("""\bsun\.misc\.Unsafe\b|\bjdk\.internal\.misc\.Unsafe\b|\ballocateInstance\b""")
         private val MARKER = Regex("""\\u0001SL2|\u0001SL2""")
         // Only the safe-log resets: other classes (AppCallMissWatch) have their own resetForTest.
-        private val RESET_CALL = Regex("""\b(?:Vocabulary|LogSalt)\s*\.\s*resetForTest\s*\(""")
+        private val RESET_CALL = Regex("""\b(?:Vocabulary|LogSalt)(?:\s*\.\s*(?:Companion|INSTANCE))?\s*\.\s*resetForTest\s*\(""")
         private val OWN_RESET_CALL = Regex("""(?<!fun )\bresetForTest\s*\(""")
-        private val SALT_READ = Regex("""\bLogSalt\s*\.\s*current\b""")
-        private val INSTALL = Regex("""\b(?:LogSalt|Vocabulary)\s*\.\s*install\s*\(""")
-        private val DECODE = Regex("""\bSafeWire\s*\.\s*decode\s*\(""")
+        private val SALT_READ = Regex("""\bLogSalt(?:\s*\.\s*(?:Companion|INSTANCE))?\s*\.\s*current\b""")
+        private val INSTALL = Regex("""\b(?:LogSalt|Vocabulary)(?:\s*\.\s*(?:Companion|INSTANCE))?\s*\.\s*install\s*\(""")
+        private val DECODE = Regex("""\bSafeWire(?:\s*\.\s*(?:Companion|INSTANCE))?\s*\.\s*decode\s*\(""")
         private val JAVA_NAMES = Regex("""safelog|SafeLine|SafeWire|LogTemplate""")
 
         /** :app main and test, testapp-callsim, and the build files. */
@@ -217,7 +228,7 @@ class SafeLogWallGuardsTest {
             if (SUPPRESS.containsMatchIn(cl.code)) out += "@Suppress of INVISIBLE_MEMBER / INVISIBLE_REFERENCE"
             if (cl.code.contains("-Xfriend-paths")) out += "-Xfriend-paths"
             for (lit in literals(cl)) {
-                if (PACKAGE_LITERAL.containsMatchIn(lit.second)) out += "line ${lit.first}: a string literal names the safe-log package or SafeLine"
+                if ((if (path in LITERAL_EXEMPT) PACKAGE_ONLY else PACKAGE_LITERAL).containsMatchIn(lit.second)) out += "line ${lit.first}: a string literal names the safe-log package or SafeLine"
             }
             for ((n, line) in cl.code.lines().withIndex()) {
                 if (FOR_NAME.containsMatchIn(line) && literalsOf(line).any { it.contains("Arg") || it.contains("safelog") }) out += "line ${n + 1}: forName next to an API name"

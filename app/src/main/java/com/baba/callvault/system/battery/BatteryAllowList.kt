@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.battery
 
 import android.content.Context
@@ -23,6 +25,7 @@ import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 
 /**
  * CallVault on the battery allow-list, put there by the recorder (shell) when that is not against the user (BabApps #421).
@@ -212,6 +215,7 @@ object BatteryAllowList {
     internal fun forgetForTest() { lastLine.set(null); lastPassRequestAt.set(0L) }
 
     /** One line per distinct text, so a phone that reconnects often does not fill the timeline. */
+    @LegacyAlwaysOnLine
     private fun say(context: Context, line: String) {
         AppLogger.i(TAG, line)
         if (lastLine.getAndSet(line) != line) runCatching { TransportTimeline.event(context, line) }

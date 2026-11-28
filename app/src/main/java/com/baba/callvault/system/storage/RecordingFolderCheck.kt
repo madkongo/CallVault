@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -18,6 +20,7 @@ import android.provider.DocumentsContract
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -100,6 +103,7 @@ object RecordingFolderCheck {
      * Looks now, on a background thread; with [skipDuringCall], not while a call is up ([CallGuard]). A skipped check
      * with [retryIfSkippedMs] is tried once more after that delay (the audio mode can lag a hang-up: F2).
      */
+    @LegacyAlwaysOnLine
     fun checkAsync(context: Context, trigger: String, skipDuringCall: Boolean = false, retryIfSkippedMs: Long? = null) {
         val app = context.applicationContext
         runCatching {
@@ -121,6 +125,7 @@ object RecordingFolderCheck {
      * during a call, failed, or another check measured first so the stored answer is fresh already). Cheap to call
      * often: a preference read when nothing is due. Returns whether a look was queued.
      */
+    @LegacyAlwaysOnLine
     fun checkIfStale(
         context: Context,
         trigger: String,
@@ -323,6 +328,7 @@ object RecordingFolderCheck {
     }
 
     /** A line in the always-on events file (kept with debug logging off), redacted like every other one there. */
+    @LegacyAlwaysOnLine
     fun recordAlwaysOn(context: Context, line: String, important: Boolean = false) {
         runCatching {
             // A confirmed loss, a cleared one and every alert are never dropped (second review 2026-11-20, N1); the limit

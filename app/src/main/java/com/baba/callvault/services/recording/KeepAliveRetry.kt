@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.services.recording
 
 import android.content.Context
@@ -19,6 +21,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.TransportTimeline
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import java.util.concurrent.TimeUnit
 
 /**
@@ -59,6 +62,7 @@ object KeepAliveRetry {
     fun workPolicy(fromAppStart: Boolean): ExistingWorkPolicy = if (fromAppStart) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE
 
     /** Queues retry number [attempt] (1-based); replaces one already queued, except from app start ([fromAppStart]: keeps it). */
+    @LegacyAlwaysOnLine
     fun schedule(context: Context, attempt: Int, why: String, fromAppStart: Boolean = false) {
         val delay = delayForAttempt(attempt)
         if (delay == null) {
@@ -97,6 +101,7 @@ object KeepAliveRetry {
     }
 
     /** Drops a queued retry (the keep-alive was stopped on purpose). Says so only when one was queued: a normal stop adds no line. */
+    @LegacyAlwaysOnLine
     fun cancel(context: Context, why: String = "the keep-alive was stopped on purpose") {
         if (isPending(context)) log(context, "keep-alive: queued start retry cancelled ($why)")
         markPending(context, false)
@@ -104,6 +109,7 @@ object KeepAliveRetry {
             .onFailure { AppLogger.w(TAG, "Could not cancel the start retry: ${it.message}") }
     }
 
+    @LegacyAlwaysOnLine
     private fun log(context: Context, line: String) {
         AppLogger.i(TAG, line)
         runCatching { TransportTimeline.event(context, line) } // always-on: reaches reports with debug logging off

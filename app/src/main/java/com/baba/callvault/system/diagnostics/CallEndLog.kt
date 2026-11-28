@@ -6,12 +6,18 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.system.diagnostics
 
 import android.content.Context
 import android.os.SystemClock
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
 
 /**
  * An always-on record of what happens to a recording at the end of a call, written whether or not debug
@@ -188,6 +194,7 @@ object CallEndLog {
      * Writes [line] to the always-on file and to the ordinary log, as one line. Never throws. On the main thread the file write
      * is posted to `cv-always-on` with this moment's time ([AlwaysOnWriter], G12-A1), so a call's start never waits on a file.
      */
+    @LegacyAlwaysOnLine
     fun record(context: Context, line: String) {
         write(context, line, System.currentTimeMillis())
     }
@@ -196,6 +203,7 @@ object CallEndLog {
      * A call decision or outcome (G12-A1, design §2.1-§2.3): written like [record] to the shared file AND to the decisions file
      * ([CallDecisionJournal]), which the report prints first. One decision line and one outcome line per call.
      */
+    @LegacyAlwaysOnLine
     fun decision(context: Context, line: String) {
         // One event time for both files. The decisions file is written here, with this function's own parameter, so the
         // always-on scan reads every caller's argument (round 2 L4).
@@ -213,7 +221,48 @@ object CallEndLog {
         }
     }
 
+    /**
+     * Writes [line] to the always-on file and to the ordinary log, as one line (BabApps #484, F0b). Never throws. On the main
+     * thread the file write is posted to `cv-always-on` with this moment's time, so a call's start never waits on a file.
+     */
+    fun record(context: Context, line: SafeLine) {
+        write(context, line, System.currentTimeMillis())
+    }
+
+    /** A call decision or outcome as a [SafeLine]: the shared file and the decisions file, with one event time. */
+    fun decision(context: Context, line: SafeLine) {
+        val at = System.currentTimeMillis()
+        write(context, line, at)
+        runCatching { CallDecisionJournal.record(context, line, at) }
+    }
+
+    private fun write(context: Context, line: SafeLine, at: Long) {
+        runCatching {
+            UsbDebuggingEvents.record(context, SafeLine.of(CallEndLines.CALL_LINE, Arg.line(line)), at)
+            // Built where it is written (cv-always-on from the main thread), never by this caller (design §3.1).
+            // The ordinary log keeps its copy, written by the same writer.
+            AlwaysOnWriter.post(at, { _, text -> AppLogger.i(TAG, singleLine(text)) }, line)
+        }
+    }
+
+    /** The end-of-call duration probe is about to start; [path] names the capture path (an enum of ours through [Arg.code]). */
+    fun probeStart(path: Arg, name: String): SafeLine = SafeLine.of(CallEndLines.PROBE_START, path, Arg.recording(name))
+
+    /** The end-of-call duration probe ended. A result of 0 means the container declared no duration, or the read failed. */
+    fun probeEnd(path: Arg, name: String, elapsedMs: Long, durationMs: Long): SafeLine =
+        SafeLine.of(CallEndLines.PROBE_END, path, Arg.recording(name), Arg.ms(elapsedMs), Arg.ms(durationMs))
+
+    /** [timedProbe] as a [SafeLine]: the recording's name goes through [Arg.recording] inside, so it can never print a person. */
+    inline fun timedProbe(context: Context, path: Arg, name: String, block: () -> Long): Long {
+        record(context, probeStart(path, name))
+        val t0 = SystemClock.elapsedRealtime()
+        val result = block()
+        record(context, probeEnd(path, name, SystemClock.elapsedRealtime() - t0, result))
+        return result
+    }
+
     /** Runs [block], the end-of-call duration probe, with a start and an end line around it. */
+    @LegacyAlwaysOnLine
     inline fun timedProbe(context: Context, path: String, name: String, block: () -> Long): Long {
         record(context, probeStart(path, name))
         val t0 = SystemClock.elapsedRealtime()

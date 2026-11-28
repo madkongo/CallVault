@@ -9,6 +9,8 @@
 package com.baba.callvault.system.storage
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.SafeLine
 import com.baba.callvault.utils.AppLogger
 import java.io.File
 import java.text.SimpleDateFormat
@@ -46,7 +48,10 @@ object DriveCopyJournal {
      *
      * A failure to write is itself reported to logcat: the journal is the one place a failure must not vanish.
      */
-    fun record(context: Context, rawLine: String, fromCopier: Boolean = false) = synchronized(lock) {
+    @LegacyAlwaysOnLine
+    fun record(context: Context, rawLine: String, fromCopier: Boolean = false) = write(context, rawLine, fromCopier)
+
+    private fun write(context: Context, rawLine: String, fromCopier: Boolean) = synchronized(lock) {
         // Redacted like every other line that can leave the phone: a recording's name carries a contact or a number.
         val line = (if (fromCopier) "[:drive] " else "") + AppLogger.redactForReport(rawLine)
         android.util.Log.i("CV:DriveCopy", line)
@@ -60,6 +65,9 @@ object DriveCopyJournal {
         }.onFailure { android.util.Log.w("CV:DriveCopy", "journal write failed: ${it.javaClass.simpleName}: ${it.message}") }
         Unit
     }
+
+    /** [record] for a [SafeLine] (BabApps #484, F0b): built here, then redacted and written exactly as the String form. */
+    fun record(context: Context, line: SafeLine, fromCopier: Boolean = false) = write(context, line.render(), fromCopier)
 
     fun readForReport(context: Context): String? = runCatching {
         fun read(name: String) = File(context.filesDir, name).takeIf { it.exists() && it.length() > 0 }?.readText()

@@ -7,6 +7,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.utils
 
 import android.content.Context
@@ -217,6 +219,8 @@ object AppLogger {
         // Read (and on a fresh install, generate) the pseudonym salt here rather than on whichever
         // thread happens to log first, so the hot path only ever sees the cached value.
         pseudonymSalt()
+        // BabApps #484: the safe-log salt and vocabulary, installed here and nowhere else (the recorder installs none).
+        com.baba.callvault.system.diagnostics.SafeLogStart.atAppStart(context, scope)
 
         // Store the original default uncaught exception handler to ensure we can forward exceptions after flushing
         // logs

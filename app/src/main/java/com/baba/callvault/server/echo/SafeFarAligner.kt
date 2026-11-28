@@ -8,11 +8,13 @@
 
 package com.baba.callvault.server.echo
 
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+
 /**
  * [EchoAligner] for the capture loop: never allowed to break a recording. If it throws once, the far
  * side passes through raw for the rest of the call, exactly as before this existed.
  */
-class SafeFarAligner(chunkBytes: Int, private val log: (String) -> Unit) {
+class SafeFarAligner @LegacyAlwaysOnLine constructor(chunkBytes: Int, private val log: (String) -> Unit) {
 
     private val aligner = EchoAligner()
     private val out = ByteArray(chunkBytes)

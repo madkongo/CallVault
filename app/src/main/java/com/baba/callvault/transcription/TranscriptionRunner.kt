@@ -6,6 +6,8 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
+@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
+
 package com.baba.callvault.transcription
 
 import android.content.Context
@@ -32,6 +34,7 @@ import com.baba.callvault.transcription.model.TranscriptionModelOffer
 import com.baba.callvault.server.speakers.OfflineSpeakerLabeller
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -155,6 +158,7 @@ class TranscriptionRunner(
      *   what is happening during a run that may last hours.
      * @return how many recordings were transcribed.
      */
+    @LegacyAlwaysOnLine
     suspend fun runBatch(
         modelId: String,
         modelPath: String,
@@ -209,6 +213,7 @@ class TranscriptionRunner(
      * @param shouldStop the worker's `isStopped`. Read only to name a stop the token did not carry: that is Android or
      *   WorkManager stopping the work, a system stop, never a user's (H5). A user Stop writes the token first.
      */
+    @LegacyAlwaysOnLine
     suspend fun runOne(
         modelId: String,
         modelPath: String,
@@ -232,6 +237,7 @@ class TranscriptionRunner(
         }
     }
 
+    @LegacyAlwaysOnLine
     private suspend fun runToken(
         token: RunToken,
         isCloud: Boolean,
