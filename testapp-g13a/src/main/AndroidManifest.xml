@@ -14,6 +14,11 @@
         android:name="com.baba.callvault.testapp.g13a.permission.READ_AUDIO"
         android:protectionLevel="signature" />
 
+    <!-- API 30+ package visibility: without this CallVault's provider is invisible, and A1's hammer gets IllegalArgumentException (vacuous) instead of SecurityException. -->
+    <queries>
+        <package android:name="com.baba.callvault" />
+    </queries>
+
     <application android:label="G13A (CallVault test)" android:allowBackup="false">
         <!-- Started by adb with an extra "action"; see G13aActivity for the commands. -->
         <activity
