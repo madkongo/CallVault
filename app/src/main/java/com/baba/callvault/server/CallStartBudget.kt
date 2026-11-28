@@ -82,6 +82,16 @@ class CallStartBudget internal constructor(
         else -> null
     }
 
+    /** [endReason] as a closed code (BabApps #484, R1), for a typed always-on line; the String form stays for its owning batch. */
+    fun endReasonCode(): EndReasonCode? = when {
+        serials.stopCount != stopCountAtStart -> EndReasonCode.STOP
+        serials.startSerial != serial -> if (serials.announcedSerial > serial) EndReasonCode.NEW_CALL else EndReasonCode.NEWER_START
+        serials.userStoppedNow() -> EndReasonCode.SWITCHED_OFF
+        else -> null
+    }
+
+    enum class EndReasonCode { STOP, NEW_CALL, NEWER_START, SWITCHED_OFF }
+
     fun ended(): Boolean = endReason() != null
 
     /**

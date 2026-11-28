@@ -524,10 +524,10 @@ class RecordingForegroundService : Service() {
     }
 
     /** Null when a late carrier start may open now; otherwise why not. */
-    private fun lateStartGate(): String? = when {
-        VoipRecordingCoordinator.isRecording -> "an app call is being recorded"
-        isVoipCallInProgress() -> "it looks like an app call"
-        VoipTelephonyGate.managedCallOrNull(this) != true -> "Telecom does not report a phone call"
+    private fun lateStartGate(): CarrierRecorderWait.GateBlock? = when {
+        VoipRecordingCoordinator.isRecording -> CarrierRecorderWait.GateBlock.APP_CALL_RECORDED
+        isVoipCallInProgress() -> CarrierRecorderWait.GateBlock.LOOKS_LIKE_APP_CALL
+        VoipTelephonyGate.managedCallOrNull(this) != true -> CarrierRecorderWait.GateBlock.TELECOM_NO_CALL
         else -> null
     }
 

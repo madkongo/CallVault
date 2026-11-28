@@ -147,7 +147,8 @@ class RfsAppCallStartTest {
     // ---- General M5 / brief C1: RFS's real late-start gate ----
 
     private fun gate(service: RecordingForegroundService): String? =
-        RecordingForegroundService::class.java.getDeclaredMethod("lateStartGate").apply { isAccessible = true }.invoke(service) as String?
+        RecordingForegroundService::class.java.getDeclaredMethod("lateStartGate").apply { isAccessible = true }.invoke(service)
+            .let { it as CarrierRecorderWait.GateBlock? }?.let { com.baba.callvault.system.diagnostics.CallWords.word(it.word).render() }
 
     @Test
     fun `C1 - a WhatsApp call (app calls on, app-call mode, no managed call) never gets a carrier late start`() {
