@@ -21,8 +21,8 @@ import java.io.File
 class SetupTagLineGuardTest {
 
     companion object {
-        /** The seeded number of rows (F0b). Only ever lowered, by SJ1 and SJ2. */
-        const val CEILING = 261
+        /** The seeded number of rows: 261 (F0b) + the 27 of RecorderServerLauncher and 1 of RecorderBackend that the first scanner missed + 5 unresolved-tag calls (F0b r2). Only ever lowered, by SJ1 and SJ2. */
+        const val CEILING = 294
 
         private val REASON = Regex("""^(?:not moved yet \((?:SJ1|SJ2|unassigned)\)|traced: \S.* \S+\.kt:\d+|reason: \S.*)$""")
     }
@@ -31,7 +31,6 @@ class SetupTagLineGuardTest {
     data class Site(val line: Int, val key: String)
 
     object Scanner {
-        private val CONST = Regex("""\bconst\s+val\s+(\w+)\s*=\s*"(CV:\w+)"""")
         private val CALL = Regex("""\bAppLogger\s*\.\s*([vdiwe])\s*\(""")
         private const val FINGERPRINT_CHARS = 100
 
@@ -45,14 +44,34 @@ class SetupTagLineGuardTest {
             return Regex(""""(CV:\w+)"""").findAll(body).map { it.groupValues[1] }.toSet()
         }
 
-        /** Constants of the form `NAME = "CV:Tag"`, per file, and `Owner.NAME` across files (Owner is the file's own name). */
+        /** `[const] val NAME = "text"` or `[const] val NAME = Other.NAME` / `= OTHER`, one per line. */
+        private val DECL = Regex("""(?m)\b(?:const\s+)?val\s+(\w+)\s*(?::\s*String\s*)?=\s*(?:"([^"\n]*)"|([A-Za-z_][\w.]*))\s*(?://.*)?$""")
+        private val OWNER = Regex("""\b(?:object|class)\s+(\w+)""")
+
+        /**
+         * String constants per file (`path#NAME`) and as `Owner.NAME` across files (Owner is the file's own name or an object or
+         * class declared in it). A constant that names another constant (`TAG = RecorderLogMarkers.LAUNCHER_TAG`, `TAG = BASE`)
+         * is followed, in as many steps as it takes (general review M1, F0b r2). Any string counts, not only `CV:` ones, so a
+         * non-setup tag resolves and is told apart from one that cannot be resolved.
+         */
         fun consts(sources: List<Pair<String, String>>): Map<String, String> {
+            class Decl(val path: String, val owners: List<String>, val name: String, val literal: String?, val ref: String?)
+            val decls = sources.flatMap { (path, src) ->
+                val cl = GuardKit.clean(src).code
+                val owners = listOf(path.substringAfterLast('/').removeSuffix(".kt")) + OWNER.findAll(cl).map { it.groupValues[1] }.toList()
+                DECL.findAll(cl).map { m -> Decl(path, owners, m.groupValues[1], m.groups[2]?.value, m.groups[3]?.value) }.toList()
+            }
             val out = HashMap<String, String>()
-            for ((path, src) in sources) {
-                val owner = path.substringAfterLast('/').removeSuffix(".kt")
-                for (m in CONST.findAll(src)) {
-                    out["$path#${m.groupValues[1]}"] = m.groupValues[2]
-                    out["$owner.${m.groupValues[1]}"] = m.groupValues[2]
+            fun put(d: Decl, value: String) {
+                out["${d.path}#${d.name}"] = value
+                d.owners.forEach { out["$it.${d.name}"] = value }
+            }
+            decls.filter { it.literal != null }.forEach { put(it, it.literal!!) }
+            repeat(6) {
+                for (d in decls.filter { it.ref != null && !out.containsKey("${it.path}#${it.name}") }) {
+                    val ref = d.ref!!
+                    val value = if (ref.contains('.')) out[ref.split('.').takeLast(2).joinToString(".")] else out["${d.path}#$ref"]
+                    if (value != null) put(d, value)
                 }
             }
             return out
@@ -70,11 +89,13 @@ class SetupTagLineGuardTest {
                 val tagExpr = (if (comma < 0) args else args.substring(0, comma)).trim()
                 val tag = when {
                     tagExpr.startsWith("\"") -> tagExpr.trim('"')
-                    else -> consts["$path#$tagExpr"] ?: consts[tagExpr]
+                    else -> consts["$path#$tagExpr"] ?: consts[tagExpr.split('.').takeLast(2).joinToString(".")]
                 }
-                if (tag == null || tag !in setupTags) continue
+                if (tag != null && tag !in setupTags) continue
                 val rest = if (comma < 0) "" else args.substring(comma + 1).replace(Regex("""\s+"""), " ").trim().take(FINGERPRINT_CHARS)
-                out += Site(cl.lineOf(m.range.first), "$path\t${m.groupValues[1]}\t$rest")
+                // A tag that cannot be resolved never skips: it is a site like any other, so a setup call cannot hide behind it.
+                val shown = if (tag == null) "<unresolved tag: ${tagExpr.replace(Regex("""\s+"""), " ").take(FINGERPRINT_CHARS)}> $rest" else rest
+                out += Site(cl.lineOf(m.range.first), "$path\t${m.groupValues[1]}\t$shown")
             }
             return out
         }
@@ -139,6 +160,48 @@ class SetupTagLineGuardTest {
         assertEquals(0, sites("a/AdbShell.kt", "fun f() { SetupLog.i(TAG, line) }").size)
         assertEquals(0, sites("a/AdbShell.kt", "fun f() { AppLogger.flush(TAG) }").size)
         assertEquals(setOf("CV:A", "CV:B"), Scanner.setupTags("val TAGS = setOf(\n \"CV:A\",\n \"CV:B\", // c\n)"))
+    }
+
+    /** General review M1 (F0b r2): a tag that is another constant is followed, across files, and one that cannot be resolved FAILS. */
+    @Test
+    fun aTagThatNamesAnotherConstantIsResolved() {
+        val tags = setOf("CV:Launcher", "CV:Grants")
+        val marks = "a/RecorderLogMarkers.kt" to "object RecorderLogMarkers {\n    const val LAUNCHER_TAG = \"CV:Launcher\"\n}"
+        val launcher = "b/RecorderServerLauncher.kt" to "private const val TAG = RecorderLogMarkers.LAUNCHER_TAG\nfun f() { AppLogger.i(TAG, \"launching\") }"
+        val consts = Scanner.consts(listOf(marks, launcher))
+        // across files, through Owner.NAME
+        assertEquals(1, Scanner.sites(launcher.first, launcher.second, tags, consts).size)
+        // the same constant used from a third file by its qualified name
+        assertEquals(1, Scanner.sites("c/X.kt", "fun f() { AppLogger.w(RecorderLogMarkers.LAUNCHER_TAG, \"x\") }", tags, consts).size)
+        // a bare alias in one file, and a chain of two
+        val chain = "d/Chain.kt" to "private const val BASE = \"CV:Grants\"\nprivate const val MID = BASE\nprivate const val TAG = MID\nfun f() { AppLogger.e(TAG, \"x\") }"
+        assertEquals(1, Scanner.sites(chain.first, chain.second, tags, Scanner.consts(listOf(chain))).size)
+        // a non-setup string constant resolves too (and is not a setup call), so it is not an unresolved one
+        val plain = "e/W.kt" to "private const val TAG = \"WifiChanges\"\nfun f() { AppLogger.i(TAG, \"x\") }"
+        assertEquals(emptyList<Site>(), Scanner.sites(plain.first, plain.second, tags, Scanner.consts(listOf(plain))))
+        // a plain `val` string resolves like a const
+        val value = "f/V.kt" to "private val TAG = \"CV:Grants\"\nfun f() { AppLogger.d(TAG, \"x\") }"
+        assertEquals(1, Scanner.sites(value.first, value.second, tags, Scanner.consts(listOf(value))).size)
+    }
+
+    @Test
+    fun aTagThatCannotBeResolvedFailsInsteadOfBeingSkipped() {
+        val tags = setOf("CV:Grants")
+        val consts = Scanner.consts(emptyList())
+        val param = Scanner.sites("a/Forwarder.kt", "fun log(tag: String, text: String) { AppLogger.w(tag, \"failed: \" + text) }", tags, consts)
+        assertEquals(1, param.size)
+        assertTrue(param.single().key, param.single().key.contains("<unresolved tag: tag>"))
+        assertEquals(1, Scanner.sites("a/Computed.kt", "fun f() { AppLogger.i(tagFor(x), \"y\") }", tags, consts).size)
+        assertEquals(1, Scanner.sites("a/Missing.kt", "fun f() { AppLogger.i(NOWHERE_TAG, \"y\") }", tags, consts).size)
+        // a literal and a resolved constant are not unresolved
+        assertEquals(0, Scanner.sites("a/Lit.kt", "fun f() { AppLogger.i(\"CV:Other\", \"y\") }", tags, consts).size)
+    }
+
+    @Test
+    fun theLauncherLinesAreRowsAndNoRowHidesAnUnresolvedTag() {
+        val rows = rows()
+        assertEquals("RecorderServerLauncher's 27 lines under CV:RecorderLauncher are rows (SJ2)", 27, rows.count { it[0] == "server/RecorderServerLauncher.kt" })
+        assertTrue(rows.filter { it[2].startsWith("<unresolved tag: ") }.all { it[3].startsWith("reason: ") })
     }
 
     @Test
