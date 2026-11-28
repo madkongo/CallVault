@@ -66,6 +66,9 @@ class TranscriptionPendingNamesTest {
         QueueTestKit.startWorkManager(workManagerRule, QueueTestKit.Script())
         AfterCallPendingSeam.binding = AfterCallPendingSeam.DEFAULT
         com.baba.callvault.data.transcripts.TextDeleteTestKit.clearTables(context)
+        TranscriptionPendingNames.resetForTest()
+        // The engine is ready unless a test says otherwise (G-M1: only work that can progress keeps a copy).
+        installModel()
     }
 
     @After
@@ -73,7 +76,25 @@ class TranscriptionPendingNamesTest {
         AfterCallPendingSeam.binding = AfterCallPendingSeam.DEFAULT
         QueueTestKit.reset(context, rows = NAMES)
         com.baba.callvault.data.transcripts.TextDeleteTestKit.clearTables(context)
+        TranscriptionPendingNames.resetForTest()
+        AppPreferences(context).setTranscriptionService(com.baba.callvault.transcription.cloud.TranscriptionService.ON_DEVICE)
+        modelFile().delete()
     }
+
+    private fun modelFile(): java.io.File {
+        val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId())
+            ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        return java.io.File(com.baba.callvault.transcription.model.ModelRepository.modelsDir(context), model.fileName)
+    }
+
+    /** A sparse file of the model's exact size: what `ModelRepository.isInstalled` checks. */
+    private fun installModel() {
+        val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId())
+            ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        java.io.RandomAccessFile(modelFile(), "rw").use { it.setLength(model.sizeBytes) }
+    }
+
+    private fun timeline() = QueueTestKit.timeline(context)
 
     private fun names() = runBlocking { TranscriptionPendingNames.names(context, rows, now) }
 
@@ -136,15 +157,72 @@ class TranscriptionPendingNamesTest {
         assertNull(names())
     }
 
-    @Test
-    fun `untagged 2_5_1 work is unknown`() {
+    private fun seedLegacyAfterCall(name: String) {
         val legacy = OneTimeWorkRequestBuilder<TranscriptionWorker>()
-            .setInputData(workDataOf(TranscriptionWorker.KEY_DISPLAY_NAME to A))
+            .setInputData(workDataOf(TranscriptionWorker.KEY_DISPLAY_NAME to name))
             .setConstraints(Constraints.Builder().setRequiresCharging(true).build())
             .addTag(TranscriptionScheduler.TAG_RUN)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + A, ExistingWorkPolicy.KEEP, legacy).result.get()
-        assertNull(names())
+        WorkManager.getInstance(context).enqueueUniqueWork(TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + name, ExistingWorkPolicy.KEEP, legacy).result.get()
+    }
+
+    @Test
+    fun `untagged 2_5_1 work is read like a sweep - untranscribed rows kept, settled ones free, never unknown`() = runBlocking {
+        TranscriptDatabase.get(context).transcriptDao().upsertTranscript(TranscriptEntry(displayName = A, state = TranscriptState.DONE))
+        seedLegacyAfterCall(B)
+
+        assertEquals(setOf(B, C, D, E), names())
+    }
+
+    @Test
+    fun `a stuck legacy run with the speech model missing does not block moves`() {
+        seedLegacyAfterCall(B)
+        modelFile().delete()
+
+        assertEquals(emptySet<String>(), names())
+    }
+
+    // ---- G-M1: only work that can progress keeps a device copy ----
+
+    @Test
+    fun `the nightly sweep with the speech model missing keeps nothing, and says why once`() {
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
+        TranscriptionScheduler.apply(context)
+        modelFile().delete()
+
+        assertEquals(emptySet<String>(), names())
+        assertEquals(emptySet<String>(), names())
+
+        val line = "transcription cannot run (speech model missing)"
+        assertEquals("the cause is told once per change, not per run: ${timeline()}", 1, Regex(Regex.escape(line)).findAll(timeline()).count())
+        assertFalse("a name in the line", timeline().contains("in_a"))
+    }
+
+    @Test
+    fun `the nightly sweep with the model present keeps its recordings`() {
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
+        TranscriptionScheduler.apply(context)
+
+        assertEquals(NAMES.toSet(), names())
+    }
+
+    @Test
+    fun `a cloud service that is not set up keeps nothing for the sweep`() {
+        AppPreferences(context).setTranscriptionService(com.baba.callvault.transcription.cloud.TranscriptionService.GROQ)
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
+        TranscriptionScheduler.apply(context)
+
+        assertEquals(emptySet<String>(), names())
+        assertTrue(timeline().contains("transcription cannot run (cloud service not set up)"))
+    }
+
+    @Test
+    fun `a named run waiting for a missing model keeps nothing`() {
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)
+        TranscriptionScheduler.transcribeAfterCallIfEnabled(context, A)
+        modelFile().delete()
+
+        assertEquals(emptySet<String>(), names())
     }
 
     @Test

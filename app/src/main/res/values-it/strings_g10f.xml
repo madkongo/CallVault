@@ -17,4 +17,8 @@
     <string name="transcription_model_waiting_pending">In attesa del download</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcript_delete_confirm_redo">La nuova trascrizione viene annullata.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">La trascrizione non può partire: il modello vocale non è su questo telefono. Le chiamate spostate nel frattempo solo su Drive non vengono trascritte automaticamente.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">La trascrizione non può partire: il servizio cloud non è configurato. Le chiamate spostate nel frattempo solo su Drive non vengono trascritte automaticamente.</string>
 </resources>

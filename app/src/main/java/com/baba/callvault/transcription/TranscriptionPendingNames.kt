@@ -14,29 +14,31 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.AfterCallPending
+import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.utils.runCatchingSuspend
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * The real [AfterCallPending] (G16-C's seam, bound by G10-F at app start; brief correction 2): the names a Drive-only move (T4) must
- * not take the device copy from, because a transcription still needs to decode it. Every queued, running or parked transcription
- * counts, of ANY kind (after-call, tap, sweep): none of them downloads from Drive (G10 §7.5).
+ * The real [AfterCallPending] (G16-C's seam, bound by G10-F at app start): the names a Drive-only move (T4) must not take the device
+ * copy from, because a transcription that CAN progress still needs to decode it (none of them downloads from Drive, G10 §7.5).
  *
  * | Source | Gives |
  * |---|---|
- * | live `cv_transcription_run` work with a name tag (after-call, tap, a parked rebuild) | that name |
- * | live name-less sweep work (the nightly sweep, its retry, the queue drain), or a parked queue drain | every row the sweep may still pick: no DONE or FAILED transcript, not deleted by the user |
- * | a parked run ([TranscriptionParking]) with a name | that name |
+ * | live `cv_transcription_run` work with a name tag (after-call, tap, a parked rebuild) | that name, while its engine is ready |
+ * | live name-less sweep work (the nightly sweep, its retry, the queue drain), live untagged 2.5.1 work (r2 G-M2: its name is unreadable, but it can only be for a row not yet settled), a parked queue drain | while the sweep's engine is ready: every row the sweep may still pick (no DONE or FAILED transcript, not deleted by the user) |
+ * | a parked run ([TranscriptionParking]) with a name | that name, while its engine is ready |
  * | every name above | plus the names it was renamed to ([RenameForwarding]) |
  *
- * Unknown is null, never an empty set (T4 then keeps every copy): WorkManager unread, live untagged 2.5.1 work other than the
- * periodic sweep (it may be for any name, §3.10), a tagged run without a name, the parking or forwarding file unreadable, or the
- * transcript states unreadable when a sweep is live. Summaries are not sources: they read the transcript, not the audio. Each
- * unknown writes one always-on line (no names).
+ * **Can progress (r2 G-M1):** work whose engine is not ready ([TranscriptionCanRun]: no speech model, a cloud service not set up)
+ * waits for the user, maybe for ever, so it holds nothing: its recordings may move. Each change of that cause writes one always-on
+ * line, and the transcription settings say it where the user looks (TranscriptionModeNote).
  *
- * Cost per call (once per Drive sweep, never on a call path): one bounded WorkManager read (5 s), two small prefs files, and with
- * a sweep live three indexed transcript queries. On IO.
+ * Unknown is null, never an empty set (T4 then keeps every copy), ONLY when a source cannot be read: WorkManager, the parking
+ * file, the forwarding file, or the transcript states when a sweep counts. Summaries are not sources (they read the transcript).
+ *
+ * Cost per call (once per Drive sweep; never on a call path): one bounded WorkManager read
+ * (5 s), the parking file, the forwarding file, one engine check per engine, and with a sweep three indexed queries. On IO.
  */
 internal object TranscriptionPendingNames : AfterCallPending {
 
@@ -45,27 +47,59 @@ internal object TranscriptionPendingNames : AfterCallPending {
 
     private suspend fun read(context: Context, rows: List<RecordingEntry>): Set<String>? {
         val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: return unknown(context, "the work list was unread")
+        afterWorkReadForTest()
+        val parkedAfter = parkedRuns(context) ?: return unknown(context, "the parked runs were unread")
+        val engines = Engines(context)
         val named = HashSet<String>()
         var sweepLive = false
         for (info in work) {
             if (info.state.isFinished) continue
             val request = TranscriptionTags.parse(info.tags)
-            when {
-                request.name != null -> named += request.name
-                request.kind == TranscriptionTags.Kind.SWEEP -> sweepLive = true
-                // 2.5.1's periodic sweep, kept by an unchanged schedule: a name-less drain like today's (as LegacyTranscriptionWork reads it).
-                !request.isTagged && TranscriptionScheduler.TAG_PERIODIC in info.tags -> sweepLive = true
-                !request.isTagged -> return unknown(context, "untagged work from an older version is queued")
-                else -> return unknown(context, "a queued run names no recording")
-            }
+            val name = request.name
+            // A named run is a run of that recording; anything else (a sweep, the queue drain, 2.5.1 work whose name only its
+            // input data holds) drains the queue's rows.
+            if (name != null) { if (engines.ready(named = true, service = request.service)) named += name } else sweepLive = true
         }
-        val parked = runCatchingSuspend { TranscriptionParking.all(context) }.getOrNull() ?: return unknown(context, "the parked runs were unread")
-        for (held in parked) {
+        for (held in parkedAfter) {
             val name = held.displayName
-            if (name != null) named += name else sweepLive = true
+            if (name != null) { if (engines.ready(named = true, service = held.service)) named += name } else sweepLive = true
         }
-        if (sweepLive) named += sweepCandidates(context, rows) ?: return unknown(context, "the transcript states were unread")
+        if (sweepLive && engines.ready(named = false, service = null)) {
+            named += sweepCandidates(context, rows) ?: return unknown(context, "the transcript states were unread")
+        }
+        tellBlockers(context, engines.blocking)
         return RenameForwarding.withForwardedNames(context, named) ?: unknown(context, "the rename forwarding was unread")
+    }
+
+    private suspend fun parkedRuns(context: Context): List<TranscriptionParking.Parked>? =
+        runCatchingSuspend { TranscriptionParking.all(context) }.getOrNull()
+
+    /** The engine check per run shape, asked once per read; [blocking] collects the causes that kept work from counting. */
+    private class Engines(private val context: Context) {
+        private val answers = HashMap<Pair<Boolean, String?>, TranscriptionCanRun.Blocker?>()
+        val blocking = HashSet<TranscriptionCanRun.Blocker>()
+        fun ready(named: Boolean, service: String?): Boolean {
+            val blocker = answers.getOrPut(named to service) {
+                runCatching { TranscriptionCanRun.blocker(context, named, service?.let { TranscriptionService.fromKey(it) }) }
+                    // An engine that cannot even be asked: count the work (keep the copy), never let it go on a guess.
+                    .getOrNull()
+            }
+            if (blocker != null) blocking += blocker
+            return blocker == null
+        }
+    }
+
+    /** The causes last told, so each change is told once, not each run. Null: nothing told in this process yet. */
+    private val told = java.util.concurrent.atomic.AtomicReference<Set<TranscriptionCanRun.Blocker>?>(null)
+
+    private fun tellBlockers(context: Context, now: Set<TranscriptionCanRun.Blocker>) {
+        val before = told.getAndSet(now)
+        if (before == now || (before == null && now.isEmpty())) return
+        CallEndLog.record(
+            context,
+            if (now.isEmpty()) "drive move: transcription can run again; calls it still needs keep their device copy"
+            else "drive move: transcription cannot run (${now.sortedBy { it.ordinal }.joinToString { it.line }}); untranscribed calls may move to Drive only",
+        )
     }
 
     /** The [rows] a name-less sweep may still transcribe ([TranscriptionQueue.pending]'s states); null when they cannot be read. */
@@ -79,6 +113,16 @@ internal object TranscriptionPendingNames : AfterCallPending {
                 db.textDeleteDao().allUserDeleted()
             names - settled.toSet()
         }.getOrNull()
+    }
+
+    @androidx.annotation.VisibleForTesting
+    @Volatile
+    internal var afterWorkReadForTest: () -> Unit = {}
+
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() {
+        afterWorkReadForTest = {}
+        told.set(null)
     }
 
     private fun unknown(context: Context, why: String): Set<String>? {

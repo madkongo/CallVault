@@ -17,4 +17,8 @@
     <string name="transcription_model_waiting_pending">İndirme bekleniyor</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcript_delete_confirm_redo">Yeni transkripsiyon iptal edilir.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">Transkripsiyon çalışamıyor: konuşma modeli bu telefonda yok. Bu sırada yalnızca Drive\'a taşınan aramalar otomatik olarak yazıya dökülmez.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">Transkripsiyon çalışamıyor: bulut hizmeti kurulmadı. Bu sırada yalnızca Drive\'a taşınan aramalar otomatik olarak yazıya dökülmez.</string>
 </resources>

@@ -17,4 +17,8 @@
     <string name="transcription_model_waiting_pending">Αναμονή για λήψη</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcript_delete_confirm_redo">Η νέα μεταγραφή ακυρώνεται.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">Η μεταγραφή δεν μπορεί να εκτελεστεί: το μοντέλο ομιλίας δεν υπάρχει σε αυτό το τηλέφωνο. Οι κλήσεις που μεταφέρονται στο μεταξύ μόνο στο Drive δεν μεταγράφονται αυτόματα.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">Η μεταγραφή δεν μπορεί να εκτελεστεί: η υπηρεσία cloud δεν έχει ρυθμιστεί. Οι κλήσεις που μεταφέρονται στο μεταξύ μόνο στο Drive δεν μεταγράφονται αυτόματα.</string>
 </resources>

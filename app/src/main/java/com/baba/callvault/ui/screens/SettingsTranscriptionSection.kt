@@ -212,6 +212,26 @@ internal fun TranscriptionModeNote(preferences: AppPreferences, updateTrigger: I
         color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
     )
+    // G10-F r2 (G-M1): automatic transcription that cannot run no longer keeps calls on the phone, so the user is told here,
+    // where the mode is chosen. The engine check reads a file and the key store: off the main thread.
+    val context = LocalContext.current
+    val warning by androidx.compose.runtime.produceState<Int?>(null, updateTrigger, mode) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            transcriptionCannotRunNoteRes(
+                com.baba.callvault.transcription.TranscriptionCanRun.blocker(context),
+                preferences.getStorageTarget(),
+                mode,
+            )
+        }
+    }
+    warning?.let {
+        androidx.compose.material3.Text(
+            text = stringResource(it),
+            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+    }
 }
 
 /** What the chosen transcription mode means in practice. */
@@ -376,5 +396,22 @@ internal fun TranscriptionLanguageField(
         if (language == null) {
             HintText(stringResource(R.string.transcription_language_auto_hint))
         }
+    }
+}
+
+/**
+ * The warning under the mode note (G10-F r2, G-M1), or null: only when transcription would run on its own, it cannot ([blocker]),
+ * and calls move to Drive only ([target] DRIVE), which then go without a transcript.
+ */
+internal fun transcriptionCannotRunNoteRes(
+    blocker: com.baba.callvault.transcription.TranscriptionCanRun.Blocker?,
+    target: com.baba.callvault.data.StorageTarget,
+    mode: TranscriptionMode,
+): Int? {
+    if (mode == TranscriptionMode.MANUAL || target != com.baba.callvault.data.StorageTarget.DRIVE) return null
+    return when (blocker) {
+        null -> null
+        com.baba.callvault.transcription.TranscriptionCanRun.Blocker.MODEL_MISSING -> R.string.transcription_cannot_run_model_drive
+        com.baba.callvault.transcription.TranscriptionCanRun.Blocker.CLOUD_NOT_SET_UP -> R.string.transcription_cannot_run_cloud_drive
     }
 }
