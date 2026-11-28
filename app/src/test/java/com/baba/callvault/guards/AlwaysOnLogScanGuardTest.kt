@@ -59,23 +59,162 @@ class AlwaysOnLogScanGuardTest {
             listOf(open to cl.code.substring(open, close)) + GuardKit.localTemplates(cl, fns, open, cl.masked.substring(open, close))
     }
 
+    /**
+     * G12-B round 2 (review S-M3): an ALLOWLIST, not a blacklist. Every expression that reaches an always-on sink's message
+     * (interpolated `$x` / `${x}`, an operand of `+`, an argument of `.format(` / `String.format(`, or a local val passed by
+     * name) must be one of:
+     * - a string literal, or a number, Boolean, null or `if (…) "…" else "…"` of literals;
+     * - `safeName(…)`, `failureClass(…)` / `describe(…)` (class and errno only), `javaClass.simpleName`, `::class.simpleName`,
+     *   `SaltedKey.render(…)`;
+     * - arithmetic, a comparison, `.size`, `.length`, `.count()`, a clock or pid read;
+     * - a name DECLARED in the same file as a number, Boolean or one of the app's enums, or a local `val` whose initializer
+     *   is itself allowed (followed three levels);
+     * - an entry of [SAFE_LOG_VALUES], each with the reason it holds no person.
+     * A bare `$e`, `$it`, `$t`, `$file`, `$rec`, `$entry`, any `toString()`, `.message` or `.localizedMessage` always fails.
+     *
+     * A heuristic over the source text, not a type checker: what it cannot prove it flags. The sites found when the
+     * allowlist was switched on are in guards/AlwaysOnLogAllowlist.txt (ratchet: only down).
+     */
     object Scanner {
-        private val sink = Regex("""\b(?:$ALWAYS_ON_SINKS)\s*\(""")
-        private val risky = Regex("""(?i)\.message|\.localizedMessage|name|number|contact|caller|display|ssid|uri|path""")
+        private val sink = Regex("""(?<!fun )(?:\b(?:CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\(""")
+        private val context = Regex("""^(?:context|ctx|app|appContext|applicationContext|this|it\.context|requireContext\(\)|context\.applicationContext)$""")
+        private val alwaysBad = Regex("""^(?:e|it|t|file|rec|entry|error|ex|throwable)$|\.toString\(\)|\.message\b|\.localizedMessage\b|\.stackTraceToString\(""")
+        private val safeCall = Regex("""safeName\(|failureClass\(|CallEndLog\.describe\(|\bdescribe\((?:e|t|it|error|failure)\)|(?:\.javaClass|::class(?:\.java)?)\??\.simpleName|SaltedKey\.render\(|^DriveDiagnostics\.(?:uriTag|permission|memory|network|copierExits)\(""")
+        private val numeric = Regex("""\s[-+*/%]\s|[<>]=?\s|==|!=|^!|\.size\b|\.length\b|\.count\(|\.toInt\(|\.toLong\(|\.coerce|SystemClock\.|System\.currentTimeMillis|Process\.my(?:Pid|Uid)\(|\.roundToInt|\.isEmpty\(|\.isNotEmpty\(|^-?\d+[LuU]?$|^(?:true|false|null)$|^runAttemptCount$""")
+        private val literal = Regex(""""[^"$]*"""")
+        private val ifElse = Regex("""^\(?if \((.*?)\)\s*(.+?)\s+else\s+(.+?)\)?$""", RegexOption.DOT_MATCHES_ALL)
+        private val dotted = Regex("""^([A-Za-z_]\w*)(?:\??\.[A-Za-z_]\w*)*$""")
+        private val numberTypes = setOf("Int", "Long", "Boolean", "Double", "Float", "Short", "Byte", "UInt", "ULong")
 
-        /** A boolean or a count says nothing of a person: `x != null`, `names.size`, `a.size - b.size`. */
-        private val booleanOrCount = Regex("""(?:[!=]=\s*null|\.isEmpty\(\)|\.isNotEmpty\(\))\s*$|^[\w.?]+\.size(?:\s*[-+]\s*[\w.?]+\.size)*\s*$""")
-
-        fun scan(src: String): List<Hit> {
-            val (cl, found) = interpolations(src, sink)
-            return found.filter { (at, raw) ->
-                val expr = raw.trim()
-                // A value in single quotes ('$name') is how this code quotes a recording's name in a line.
-                val quoted = cl.code.getOrNull(at - 1) == '\''
-                !expr.contains("describe(") && !expr.contains("safeName(") && !className.containsMatchIn(expr) &&
-                    !knownSafe.containsMatchIn(expr) && !booleanOrCount.containsMatchIn(expr) && (quoted || risky.containsMatchIn(expr))
-            }.map { cl.hit(it.first) }.distinctBy { it.line to it.text }
+        /** The app's enum classes: a value of one is a constant name, never a person. */
+        private val enums: Set<String> by lazy {
+            GuardKit.mainSources().flatMap { (_, s) -> Regex("""\benum class (\w+)""").findAll(s).map { it.groupValues[1] }.toList() }.toSet()
         }
+
+        fun scan(src: String, extraEnums: Set<String> = emptySet()): List<Hit> {
+            val cl = GuardKit.clean(src)
+            val fns = GuardKit.functions(cl)
+            val known = enums + extraEnums + Regex("""\benum class (\w+)""").findAll(src).map { it.groupValues[1] }
+            val hits = mutableListOf<Hit>()
+            for (m in sink.findAll(cl.masked)) {
+                val open = m.range.last
+                val close = GuardKit.matching(cl.masked, open)
+                if (close < 0) continue
+                val wrapperParams = wrapperParams(cl, fns, open)
+                for ((at, expr) in expressions(cl, fns, open, close)) {
+                    if (expr.trim() in wrapperParams) continue
+                    if (!safe(expr, cl.code, known, 0)) hits += cl.hit(at)
+                }
+            }
+            return hits.distinctBy { it.line to it.text }
+        }
+
+        /**
+         * Inside a `journal` or `timeline` wrapper, its own parameters: every call to the wrapper is itself a scanned sink,
+         * so what the wrapper forwards was checked at each call.
+         */
+        private fun wrapperParams(cl: Cleaned, fns: List<Fn>, at: Int): Set<String> {
+            val fn = fns.filter { at in it.bodyStart..it.bodyEnd }.minByOrNull { it.bodyEnd - it.bodyStart } ?: return emptySet()
+            if (fn.name != "journal" && fn.name != "timeline") return emptySet()
+            val decl = Regex("""fun\s+${fn.name}\s*\(([^)]*)\)""").findAll(cl.code.substring(0, fn.bodyStart + 1)).lastOrNull() ?: return emptySet()
+            return Regex("""(\w+)\s*:""").findAll(decl.groupValues[1]).map { it.groupValues[1] }.toSet()
+        }
+
+        /** Interpolations in the call's strings and local templates, `+` operands and format arguments, with offsets. */
+        private fun expressions(cl: Cleaned, fns: List<Fn>, open: Int, close: Int): List<Pair<Int, String>> {
+            val out = mutableListOf<Pair<Int, String>>()
+            for ((at, text) in templates(cl, fns, open, close)) {
+                for (i in interpolation.findAll(text)) out += (at + i.range.first) to i.groupValues[1].ifEmpty { i.groupValues[2] }
+            }
+            // Operands outside strings: split the masked argument list at top-level commas and `+`.
+            val masked = cl.masked.substring(open + 1, close)
+            val args = splitTop(masked, ',')
+            for ((k, arg) in args.withIndex()) {
+                val code = cl.code.substring(open + 1 + arg.first, open + 1 + arg.last + 1).trim()
+                if (k == 0 && context.matches(code) && args.size > 1) continue
+                if (code.startsWith("fromCopier")) continue
+                for (op in splitTop(masked.substring(arg.first, arg.last + 1), '+')) {
+                    val start = open + 1 + arg.first + op.first
+                    val opCode = cl.code.substring(start, open + 1 + arg.first + op.last + 1).trim()
+                    if (opCode.isEmpty()) continue
+                    // A bare name built in a local val is followed through that val's template above.
+                    if (Regex("""^[A-Za-z_]\w*$""").matches(opCode) &&
+                        Regex("""\b(?:val|var)\s+${Regex.escape(opCode)}\b[^=\n]*=\s*"""").containsMatchIn(cl.code)
+                    ) continue
+                    val fmt = Regex("""\.format\(|String\.format\(""").find(opCode)
+                    if (fmt != null) {
+                        val fo = start + (cl.code.substring(start).indexOf(fmt.value)) + fmt.value.length - 1
+                        val fc = GuardKit.matching(cl.masked, fo)
+                        if (fc > fo) splitTop(cl.masked.substring(fo + 1, fc), ',').forEach { r ->
+                            val e = cl.code.substring(fo + 1 + r.first, fo + 1 + r.last + 1).trim()
+                            if (!e.startsWith("\"")) out += (fo + 1 + r.first) to e
+                        }
+                        continue
+                    }
+                    if (opCode.startsWith("\"")) continue
+                    out += start to opCode
+                }
+            }
+            return out
+        }
+
+        /** Ranges of [s] split at [sep] outside brackets. */
+        private fun splitTop(s: String, sep: Char): List<IntRange> {
+            val out = mutableListOf<IntRange>()
+            var depth = 0
+            var from = 0
+            for (i in s.indices) {
+                when (s[i]) {
+                    '(', '[', '{' -> depth++
+                    ')', ']', '}' -> depth--
+                    sep -> if (depth == 0 && (sep != '+' || (i > 0 && s[i - 1] == ' ' && i + 1 < s.length && s[i + 1] == ' '))) {
+                        out += from until i
+                        from = i + 1
+                    }
+                }
+            }
+            out += from until s.length
+            return out.filter { r -> r.last >= r.first && s.substring(r.first, r.last + 1).isNotBlank() }
+        }
+
+        private fun safe(raw: String, code: String, enums: Set<String>, depth: Int): Boolean {
+            val e = raw.trim().removeSurrounding("(", ")").trim()
+            if (e.isEmpty()) return true
+            if (alwaysBad.containsMatchIn(e)) return false
+            if (e in SAFE_LOG_VALUES) return true
+            if (literal.matches(e) || safeCall.containsMatchIn(e) || numeric.containsMatchIn(e)) return true
+            if (" ?: " in e) return e.split(" ?: ").all { safe(it, code, enums, depth) }
+            ifElse.matchEntire(e)?.let { return safe(it.groupValues[2], code, enums, depth) && safe(it.groupValues[3], code, enums, depth) }
+            val m = dotted.matchEntire(e) ?: return false
+            val name = if ('.' in e) e.split('.', '?').last { it.isNotEmpty() } else m.groupValues[1]
+            if (name == "name" && '.' in e) return enums.any { code.contains(Regex("""\b${Regex.escape(e.substringBefore('.').substringBefore('?'))}\s*:\s*$it\b""")) }
+            Regex("""\b(?:val|var)\s+${Regex.escape(name)}\s*:\s*([\w.]+)""").find(code)?.let { if (isSafeType(it.groupValues[1], enums)) return true }
+            Regex("""[(,]\s*(?:val\s+|var\s+)?${Regex.escape(name)}\s*:\s*([\w.]+)""").find(code)?.let { if (isSafeType(it.groupValues[1], enums)) return true }
+            val init = Regex("""\b(?:val|var)\s+${Regex.escape(name)}\b[^=\n]*=\s*(.+)""").find(code)?.groupValues?.get(1)?.trim()
+            if (init != null && depth < 3) {
+                if (numeric.containsMatchIn(init)) return true
+                Regex("""^([A-Z]\w*)\.[A-Z_][A-Z0-9_]*\b""").find(init)?.let { if (it.groupValues[1] in enums) return true }
+                if (init.startsWith("\"") && !init.startsWith("\"\"\"")) {
+                    val body = init.substring(1, init.indexOf('"', 1).let { if (it < 0) init.length else it })
+                    if (interpolation.findAll(body).all { safe(it.groupValues[1].ifEmpty { it.groupValues[2] }, code, enums, depth + 1) }) return true
+                }
+            }
+            return false
+        }
+
+        private fun isSafeType(type: String, enums: Set<String>): Boolean = type.substringAfterLast('.').let { it in numberTypes || it in enums }
+
+        /**
+         * Expressions checked by reading where they come from: each holds no person. Keep this short; a new entry needs
+         * the reason a reviewer can check.
+         */
+        val SAFE_LOG_VALUES: Map<String, String> = mapOf(
+            "thread.name" to "a thread's name, set by code (main, DefaultDispatcher-worker-1), never user data",
+            "Application.getProcessName()" to "our own process name (com.baba.callvault[:drive])",
+            "workerStopReason()" to "WorkManager's stop reason, an Int code",
+            "msg.what" to "a Message's what, an Int code of DriveCopyProtocol",
+            "ConnectPortFinder.lastOutcome" to "an enum-like outcome label built from constants in ConnectPortFinder",
+        )
     }
 
     /** Security L9: any log call, AppLogger (the debug log, the recorder's ring) included. */
@@ -138,10 +277,10 @@ class AlwaysOnLogScanGuardTest {
 
     @Test
     fun noNewRiskyValueInAnAlwaysOnLine() = GuardKit.ratchet(
-        "AlwaysOnLogValues",
-        "G-4: an always-on sink line interpolates .message or a name / number / ssid / uri / path value without describe() or safeName().",
+        "AlwaysOnLogAllowlist",
+        "G12-B r2 (S-M3): an always-on sink line carries a value the allowlist cannot prove holds no person (not a literal, safeName, a class name, a number, Boolean or enum, or a SAFE_LOG_VALUES entry).",
         GuardKit.mainSources().associate { (p, s) -> p to Scanner.scan(s) },
-        "Fix: wrap the value in CallEndLog.describe(e) or CallEndLog.safeName(x), or log the enum or constant it stands for.",
+        "Fix: log safeName(x), failureClass(e), the enum or the count it stands for; or add the expression to SAFE_LOG_VALUES with the reason it holds no person.",
     )
 
     @Test
@@ -166,7 +305,8 @@ class AlwaysOnLogScanGuardTest {
         assertEquals(1, Scanner.scan("""UsbDebuggingEvents.record(ctx, "from ${'$'}contactName")""").size)
         assertEquals(0, Scanner.scan("""CallEndLog.record(ctx, "failed: ${'$'}{CallEndLog.describe(e)}")""").size)
         assertEquals(0, Scanner.scan("""CallEndLog.record(ctx, "saved ${'$'}{CallEndLog.safeName(fileName)}")""").size)
-        assertEquals(0, Scanner.scan("""CallEndLog.record(ctx, "mode ${'$'}mode")""").size)
+        assertEquals(0, Scanner.scan("enum class Mode { A }\nfun f(mode: Mode) { CallEndLog.record(ctx, \"mode ${'$'}mode\") }").size)
+        assertEquals(1, Scanner.scan("""CallEndLog.record(ctx, "mode ${'$'}mode")""").size)
         assertEquals(0, Scanner.scan("""AppLogger.i(TAG, "x ${'$'}{it.message}")""").size)
     }
 
@@ -182,11 +322,37 @@ class AlwaysOnLogScanGuardTest {
         assertEquals(1, Scanner.scan("""journal(context, "failed again: ${'$'}{renamed.exceptionOrNull()?.message}")""").size)
         assertEquals(0, Scanner.scan("""DriveCopyJournal.record(ctx, "join ${'$'}{CallEndLog.safeName(first)} + ${'$'}{CallEndLog.safeName(then)}")""").size)
         assertEquals(0, Scanner.scan("""private fun journal(context: Context, line: String) { DriveCopyJournal.record(context, "x: ${'$'}line") }""").size)
-        assertEquals(0, Scanner.scan("""obj.journal(ctx, "x ${'$'}name")""").size)
+        assertEquals(1, Scanner.scan("""obj.journal(ctx, "x ${'$'}name")""").size)
         assertEquals(1, Scanner.scan("""timeline(context, "recorder bring-up for ${'$'}contactName")""").size)
         assertEquals(0, Scanner.scan("""journal("listed ${'$'}{listing.names.size} entries, set=${'$'}{driveFolderUri != null}")""").size)
         assertEquals(1, Scanner.scan("""journal("listed ${'$'}{listing.names.first()}")""").size)
         assertEquals(1, Scanner.scan("""journal(context, "nothing re-linked: '${'$'}shownFrom'")""").size)
+    }
+
+    /** Round 2 (review S-M3): every leak form the blacklist missed trips the allowlist (the mutation samples). */
+    @Test
+    fun everyUnprovenFormTrips() {
+        val leaks = listOf(
+            """CallEndLog.record(ctx, "failed: ${'$'}e")""",
+            """CallEndLog.record(ctx, "failed: ${'$'}it")""",
+            """DriveCopyJournal.record(ctx, "copy ${'$'}file")""",
+            """journal("row ${'$'}rec")""",
+            """journal("state ${'$'}{state.toString()}")""",
+            """CallEndLog.record(ctx, "from " + contactName)""",
+            """CallEndLog.record(ctx, String.format("from %s", contactName))""",
+            """UsbDebuggingEvents.record(ctx, "from %s".format(contactName))""",
+            """this.journal(ctx, "x ${'$'}title")""",
+            """timeline(context, "label ${'$'}label")""",
+        )
+        leaks.forEach { assertEquals(it, 1, Scanner.scan(it).size) }
+        val safe = listOf(
+            """CallEndLog.record(ctx, "literal only")""",
+            """CallEndLog.record(ctx, "saved ${'$'}{CallEndLog.safeName(n)} in ${'$'}{SystemClock.elapsedRealtime() - t0}ms")""",
+            """CallEndLog.record(ctx, "threw ${'$'}{e.javaClass.simpleName}" + " and " + CallEndLog.failureClass(e))""",
+            "fun f(n: Int, ok: Boolean) { journal(\"count ${'$'}n ok=${'$'}ok\") }",
+            """journal("state ${'$'}{if (on) "on" else "off"}")""",
+        )
+        safe.forEach { assertEquals(it, 0, Scanner.scan(it).size) }
     }
 
     @Test
