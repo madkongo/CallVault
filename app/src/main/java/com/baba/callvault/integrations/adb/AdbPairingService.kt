@@ -143,7 +143,7 @@ class AdbPairingService : Service() {
             .getOrElse { Arg.line(SafeLine.of(SetupLines.PAIR_READ_THREW, Arg.cls(it))) }
         val adbd = runCatching { Arg.code(AdbShell.adbdState()) }.getOrDefault(AdbWords.word(AdbLines.WORD_QUESTION))
         val grant = runCatching { Arg.flag(AdbShell.hasWriteSecureSettings(applicationContext)) }.getOrDefault(AdbWords.word(AdbLines.WORD_QUESTION))
-        return Arg.line(SafeLine.of(SetupLines.PAIR_WD_READ, raw, adbd, grant, Arg.count(Build.VERSION.SDK_INT)))
+        return Arg.line(SafeLine.of(SetupLines.PAIR_WD_READ, raw, adbd, grant, Arg.count(Build.VERSION.SDK_INT), Arg.deviceModel()))
     }
 
     /** Whether this phone's Wireless debugging read is untrustworthy, so every mDNS callback goes to the journal. */

@@ -44,6 +44,8 @@ object SetupSnapshot {
         /** `adb_wifi_enabled` as read: -1 = the key is absent (hidden), 0 = off, 1 = on. */
         val wirelessDebuggingRaw: Arg,
         val wifi: Arg,
+        val romDisplay: Arg,
+        val romId: Arg,
         val android: Arg,
         val shizukuInstalled: Arg,
         val shizukuRunning: Arg,
@@ -52,12 +54,12 @@ object SetupSnapshot {
     )
 
     /**
-     * The line itself. Pure, so a test can hold it to the facts the reviewer asked for. The ROM build and the Android release
-     * are not on it any more: a typed line has no argument for a build string, and the report's own header prints "ROM Build",
-     * "ROM Fingerprint" and "Android Version" (AppLogger.writeReportHeader).
+     * The line itself. Pure, so a test can hold it to the facts the reviewer asked for. The ROM display and id come from `Arg.romDisplay()`
+     * and `Arg.romBuild()` (dots as colons, as `safeBuild` did); the Android release is not on it, the report's own header prints it
+     * ("Android Version", AppLogger.writeReportHeader).
      */
     fun format(f: Facts): SafeLine = SafeLine.of(
-        SetupLines.SNAPSHOT, f.screen, f.mode, f.wirelessDebuggingRaw, f.wifi, f.android,
+        SetupLines.SNAPSHOT, f.screen, f.mode, f.wirelessDebuggingRaw, f.wifi, f.romDisplay, f.romId, f.android,
         f.shizukuInstalled, f.shizukuRunning, f.shizukuPermission, f.recorderConnected,
     )
 
@@ -83,6 +85,8 @@ object SetupSnapshot {
             mode = read({ AppPreferences(context).getPrivilegedMode() }) { Arg.code(it) },
             wirelessDebuggingRaw = read({ com.baba.callvault.integrations.adb.WirelessDebuggingReading.rawAppOr(context, -1) }) { Arg.status(it) },
             wifi = read({ WifiState.of(context) }) { Arg.code(it) },
+            romDisplay = Arg.romDisplay(),
+            romId = Arg.romBuild(),
             android = Arg.count(Build.VERSION.SDK_INT),
             shizukuInstalled = read({ ShizukuBackend.isInstalled(context) }) { Arg.flag(it) },
             shizukuRunning = read({ ShizukuBackend.isRunning() }) { Arg.flag(it) },

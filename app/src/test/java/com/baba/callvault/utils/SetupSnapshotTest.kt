@@ -23,7 +23,7 @@ class SetupSnapshotTest {
 
     private fun facts(screen: String = "Permissions") = SetupSnapshot.Facts(
         screen = SetupSnapshot.screenWord(screen), mode = Arg.code(PrivilegedMode.STANDALONE), wirelessDebuggingRaw = Arg.status(-1),
-        wifi = Arg.code(WifiState.CONNECTED), android = Arg.count(37),
+        wifi = Arg.code(WifiState.CONNECTED), romDisplay = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), romId = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), android = Arg.count(37),
         shizukuInstalled = Arg.flag(true), shizukuRunning = Arg.flag(false), shizukuPermission = Arg.flag(false), recorderConnected = Arg.flag(false),
     )
 
@@ -32,16 +32,17 @@ class SetupSnapshotTest {
         val line = SetupSnapshot.format(facts()).render()
         listOf(
             "Setup screen shown: Permissions", "mode=STANDALONE", "adb_wifi_enabled=-1", "wifi=CONNECTED",
-            "Android API 37",
+            "rom=? (?) Android API 37",
             "shizuku: installed=true running=false permission=false", "recorder connected=false",
         ).forEach { assertTrue("missing '$it' in: $line", line.contains(it)) }
     }
 
     @Test
-    fun the_typed_line_keeps_the_old_text_except_for_the_rom_build_the_report_header_prints() {
-        // BabApps #484 SJ1: the old line had `rom=<display> (<id>) Android <release> (API <n>)`; a typed line has no argument for a build string.
+    fun the_typed_line_keeps_the_old_text_except_for_the_android_release_the_report_header_prints() {
+        // BabApps #484 SJ1 r1b: the old line had `rom=<display> (<id>) Android <release> (API <n>)`; the ROM is back (Arg.romDisplay / Arg.romBuild),
+        // the release is `Android API <n>` (the report header prints the release).
         assertEquals(
-            "Setup screen shown: Permissions | mode=STANDALONE | adb_wifi_enabled=-1 (-1 = key absent) | wifi=CONNECTED | Android API 37 | " +
+            "Setup screen shown: Permissions | mode=STANDALONE | adb_wifi_enabled=-1 (-1 = key absent) | wifi=CONNECTED | rom=? (?) Android API 37 | " +
                 "shizuku: installed=true running=false permission=false | recorder connected=false",
             SetupSnapshot.format(facts()).render(),
         )
@@ -52,7 +53,7 @@ class SetupSnapshotTest {
         val line = SetupSnapshot.format(
             SetupSnapshot.Facts(
                 screen = SetupSnapshot.screenWord("Wizard"), mode = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), wirelessDebuggingRaw = Arg.status(0),
-                wifi = Arg.code(WifiState.NOT_CONNECTED), android = Arg.count(34),
+                wifi = Arg.code(WifiState.NOT_CONNECTED), romDisplay = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), romId = Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)), android = Arg.count(34),
                 shizukuInstalled = Arg.flag(false), shizukuRunning = Arg.flag(false), shizukuPermission = Arg.flag(false), recorderConnected = Arg.flag(true),
             ),
         ).render()

@@ -376,6 +376,7 @@ internal object KnownLogKeys {
         "resumed",
         "ring",
         "role",
+        "rom",
         "route",
         "routed",
         "row",

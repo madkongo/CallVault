@@ -103,6 +103,11 @@ object ServerExtractor {
         destFile.setReadable(true, false)
     }
 
+    /** The bytes of a hex string; an odd or non-hex string gives an empty array (which `Arg.digest` prints as `?`). */
+    private fun hexBytes(hex: String): ByteArray =
+        if (hex.length % 2 != 0 || !hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }) ByteArray(0)
+        else ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+
     /**
      * Computes the SHA-256 hash of [file] and compares it to [ScrcpyConfig.EXPECTED_SERVER_SHA256].
      *
@@ -129,12 +134,13 @@ object ServerExtractor {
             }
 
             // Convert the raw digest bytes to a lowercase hex string.
-            val actualHash = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+            val actualBytes = digest.digest()
+            val actualHash = actualBytes.joinToString("") { byte -> "%02x".format(byte) }
             val matches = actualHash.equals(ScrcpyConfig.EXPECTED_SERVER_SHA256, ignoreCase = true)
             if (!matches) {
-                // The digests are not printed: a typed line has no argument for a hex string (BabApps #484 SJ1). The expected one is
-                // ScrcpyConfig.EXPECTED_SERVER_SHA256; the file on disk is the one that was just read.
-                SetupLog.w(TAG, SafeLine.of(SetupLines.EXTRACT_SHA_MISMATCH))
+                // The first 10 hex of each digest: enough to tell a stale or damaged file (a public file's digest, not a salted key).
+                // `Arg.digest` renders the hex itself from the 32 bytes; the expected one is decoded from the build's constant.
+                SetupLog.w(TAG, SafeLine.of(SetupLines.EXTRACT_SHA_MISMATCH, Arg.digest(hexBytes(ScrcpyConfig.EXPECTED_SERVER_SHA256)), Arg.digest(actualBytes)))
             }
             matches
         } catch (e: Exception) {

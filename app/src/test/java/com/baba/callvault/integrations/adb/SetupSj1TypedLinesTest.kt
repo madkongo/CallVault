@@ -96,6 +96,47 @@ class SetupSj1TypedLinesTest {
         assertFalse(journal, journal.contains("PHONE_REDACTED"))
     }
 
+    // ---- the phone's identity and the file digests are back (round 1b) ----
+
+    @Test
+    fun `the model, the ROM build and both digests reach the journal through the redactor`() {
+        val old = Triple(android.os.Build.MODEL, android.os.Build.ID, android.os.Build.DISPLAY)
+        try {
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "MODEL", "Pixel 8 Pro")
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "ID", "DP11.261030.003")
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "DISPLAY", "DP11.261030.003 release-keys")
+            // The worst digest for the redactor: ten decimal digits, a phone-number shape.
+            val digitsOnly = ByteArray(32).also { it[0] = 0x12; it[1] = 0x34; it[2] = 0x56; it[3] = 0x78; it[4] = 0x90.toByte() }
+            SetupLog.i(
+                SetupTag.CALLVAULT_APPLICATION,
+                SafeLine.of(SetupLines.PAIR_WD_READ, Arg.status(-1), Arg.code(AdbdState.RUNNING), Arg.flag(true), Arg.count(34), Arg.deviceModel()),
+            )
+            SetupLog.i(SetupTag.CALLVAULT_APPLICATION, SafeLine.of(SetupLines.EXTRACT_SHA_MISMATCH, Arg.digest(digitsOnly), Arg.digest(ByteArray(32) { 0xAB.toByte() })))
+            val flag = Arg.flag(true)
+            SetupLog.i(
+                SetupTag.SETUP_SCREEN,
+                SetupSnapshot.format(SetupSnapshot.Facts(SetupSnapshot.screenWord("Wizard"), flag, Arg.status(-1), flag, Arg.romDisplay(), Arg.romBuild(), Arg.count(34), flag, flag, flag, flag)),
+            )
+        } finally {
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "MODEL", old.first)
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "ID", old.second)
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "DISPLAY", old.third)
+        }
+        val journal = journal()
+        assertTrue(journal, journal.contains("WRITE_SECURE_SETTINGS=true, Android API 34, Pixel 8 Pro"))
+        assertTrue(journal, journal.contains("SHA-256 mismatch: expected=12345:67890 actual=ababa:babab"))
+        assertTrue(journal, journal.contains("rom=DP11:261030:003 release-keys (DP11:261030:003) Android API 34"))
+        assertFalse(journal, journal.contains("PHONE_REDACTED"))
+    }
+
+    @Test
+    fun `a server file that is not the bundled one logs both digests, 10 hex each`() {
+        val file = File(app.cacheDir, "wrong-server.jar").also { it.writeText("not the scrcpy server") }
+        assertFalse(ServerExtractor.verifyServerHash(file))
+        val line = journal().lines().single { it.contains("SHA-256 mismatch") }
+        assertTrue(line, Regex("""SHA-256 mismatch: expected=([0-9a-f]{10}|\?) actual=[0-9a-f]{10}$""").containsMatchIn(line))
+    }
+
     // ---- mDNS ----
 
     @Test
@@ -142,9 +183,9 @@ class SetupSj1TypedLinesTest {
         assertEquals("pair() returned true after 2100ms", SafeLine.of(SetupLines.PAIR_RETURNED, Arg.flag(true), Arg.ms(2100)).render())
         assertEquals("pair() returned an exception (IOException) after 2100ms", SafeLine.of(SetupLines.PAIR_RETURNED_EXCEPTION, Arg.cls(java.io.IOException()), Arg.ms(2100)).render())
         val read = SafeLine.of(
-            SetupLines.PAIR_WD_READ, Arg.status(-1), Arg.code(AdbdState.STOPPED), Arg.flag(false), Arg.count(37),
+            SetupLines.PAIR_WD_READ, Arg.status(-1), Arg.code(AdbdState.STOPPED), Arg.flag(false), Arg.count(37), Arg.line(SafeLine.of(SetupLines.SNAPSHOT_UNREAD)),
         ).render()
-        assertEquals("adb_wifi_enabled=-1 (-1 = key absent), init.svc.adbd=STOPPED, WRITE_SECURE_SETTINGS=false, Android API 37", read)
+        assertEquals("adb_wifi_enabled=-1 (-1 = key absent), init.svc.adbd=STOPPED, WRITE_SECURE_SETTINGS=false, Android API 37, ?", read)
     }
 
     // ---- the connect port search, the USB default, the offline switch ----
@@ -271,8 +312,8 @@ class SetupSj1TypedLinesTest {
         SetupSnapshot.record(app, "Permissions")
         val lines = journal().lines().filter { it.contains("CV:SetupScreen: Setup screen shown: Permissions | mode=") }
         assertEquals(journal(), 1, lines.size)
-        // Every fact is a typed word or a "?": nothing from the build, and the Android line is the API level only.
-        assertTrue(lines.single(), Regex("""Setup screen shown: Permissions \| mode=\S+ \| adb_wifi_enabled=\S+ \(-1 = key absent\) \| wifi=\S+ \| Android API \d+ \| shizuku: installed=\S+ running=\S+ permission=\S+ \| recorder connected=\S+$""").containsMatchIn(lines.single()))
+        // Every fact is a typed word or a "?"; the ROM is the phone's own Build display and id, and the Android line is the API level only.
+        assertTrue(lines.single(), Regex("""Setup screen shown: Permissions \| mode=\S+ \| adb_wifi_enabled=\S+ \(-1 = key absent\) \| wifi=\S+ \| rom=\S.* \(\S+\) Android API \d+ \| shizuku: installed=\S+ running=\S+ permission=\S+ \| recorder connected=\S+$""").containsMatchIn(lines.single()))
     }
 
     @Test
