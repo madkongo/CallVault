@@ -8,6 +8,7 @@
 
 package com.baba.callvault.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -234,7 +235,10 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
         when (HttpOkQuestion.onTap(status)) {
             HttpOkQuestion.OnTap.ASK -> httpAsk = HttpConsentAsk.of(status as CleartextConsent.Status.Ask, forTest = false)
             HttpOkQuestion.OnTap.QUEUE_AGAIN -> withContext(Dispatchers.IO) { HttpOkRequeue.afterOk(context) }
-            HttpOkQuestion.OnTap.NOTHING -> AppLogger.i(TAG, "The http OK notice was tapped, but the address cannot be sent to")
+            HttpOkQuestion.OnTap.NOTHING -> {
+                AppLogger.i(TAG, "The http OK notice was tapped, but the address cannot be sent to")
+                HttpOkQuestion.reasonRes(status)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            }
         }
     }
 

@@ -74,6 +74,13 @@ object HttpOkQuestion {
         CleartextConsent.Status.Refused, CleartextConsent.Status.Unresolved -> OnTap.NOTHING
     }
 
+    /** The words for a tap on the notice when the address cannot be sent to (general r2 L1); null when it can. */
+    fun reasonRes(status: CleartextConsent.Status): Int? = when (status) {
+        CleartextConsent.Status.Refused -> R.string.g13a_http_notice_refused
+        CleartextConsent.Status.Unresolved -> R.string.g13a_http_notice_unresolved
+        else -> null
+    }
+
     private fun kotlinx.coroutines.flow.MutableStateFlow<Boolean>.getAndUpdateFalse(): Boolean {
         while (true) {
             val was = value

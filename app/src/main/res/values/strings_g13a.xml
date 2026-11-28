@@ -5,6 +5,8 @@
     <string name="g13a_http_consent_body">Calls and your key go to %1$s over plain http. Anyone on the network path can read what is sent. Use https unless this server is on your own network or VPN.</string>
     <string name="g13a_http_consent_body_private">Calls and your key go to %1$s on this network over plain http. Anyone on this network can read what is sent. On another network the same address can be another device, so CallVault asks again there.</string>
     <string name="g13a_http_consent_once">CallVault cannot tell this network apart from others, so it cannot remember your OK. It applies to this one send only, and CallVault asks again next time.</string>
+    <string name="g13a_http_notice_refused">This address cannot be sent to over http. Use an https address, or an address on your own network.</string>
+    <string name="g13a_http_notice_unresolved">The server name did not resolve, so nothing was sent. Check the address and the network.</string>
     <string name="g13a_http_consent_send_anyway">Send anyway</string>
     <string name="g13a_http_consent_cause">Waiting for your OK to send to %1$s without encryption</string>
     <string name="g13a_redirect_other_address">The transcription server redirected the call to another address, so CallVault did not send it.</string>

@@ -160,6 +160,18 @@ class OneRunSendTest {
     }
 
     @Test
+    fun `a notice tap on a refused or unresolved address shows its reason`() {
+        val refusedReason = com.baba.callvault.ui.screens.HttpOkQuestion.reasonRes(CleartextConsent.Status.Refused)
+        val unresolvedReason = com.baba.callvault.ui.screens.HttpOkQuestion.reasonRes(CleartextConsent.Status.Unresolved)
+
+        assertEquals(com.baba.callvault.R.string.g13a_http_notice_refused, refusedReason)
+        assertEquals(com.baba.callvault.R.string.g13a_http_notice_unresolved, unresolvedReason)
+        assertNull(com.baba.callvault.ui.screens.HttpOkQuestion.reasonRes(CleartextConsent.Status.Allowed))
+        assertTrue(SourceBlock.file("ui/screens/SettingsTranscriptionServiceRows.kt").contains("HttpOkQuestion.OnTap.NOTHING ->"))
+        assertTrue(SourceBlock.file("ui/screens/SettingsTranscriptionServiceRows.kt").contains("HttpOkQuestion.reasonRes("))
+    }
+
+    @Test
     fun `the dialog says plainly that an unreadable network is a one-send OK`() {
         val dialog = SourceBlock.file("ui/screens/SettingsHttpConsent.kt")
 

@@ -9,6 +9,8 @@
     <string name="g13a_http_consent_body_private">Las llamadas y tu clave van a %1$s en esta red por http sin cifrar. Cualquiera en esta red puede leer lo que se envía. En otra red, la misma dirección puede ser otro dispositivo, así que CallVault vuelve a preguntar allí.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_once">CallVault no puede distinguir esta red de otras, así que no puede recordar tu confirmación. Vale solo para este envío, y CallVault volverá a preguntar la próxima vez.</string>
+    <string name="g13a_http_notice_refused">No se puede enviar a esta dirección por http. Usa una dirección https o una dirección de tu propia red.</string>
+    <string name="g13a_http_notice_unresolved">El nombre del servidor no se resolvió, así que no se envió nada. Revisa la dirección y la red.</string>
     <string name="g13a_http_consent_send_anyway">Enviar de todos modos</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_cause">Esperando tu permiso para enviar a %1$s sin cifrado</string>

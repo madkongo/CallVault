@@ -9,6 +9,8 @@
     <string name="g13a_http_consent_body_private">Звонки и ваш ключ отправляются на %1$s в этой сети по незашифрованному http. Любой в этой сети может прочитать то, что отправляется. В другой сети тот же адрес может быть другим устройством, поэтому CallVault спросит там снова.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_once">CallVault не может отличить эту сеть от других, поэтому не может запомнить ваше согласие. Оно действует только для этой одной отправки, и в следующий раз CallVault спросит снова.</string>
+    <string name="g13a_http_notice_refused">На этот адрес нельзя отправлять по http. Используйте адрес https или адрес в вашей собственной сети.</string>
+    <string name="g13a_http_notice_unresolved">Имя сервера не удалось определить, поэтому ничего не отправлено. Проверьте адрес и сеть.</string>
     <string name="g13a_http_consent_send_anyway">Всё равно отправить</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_cause">Ожидается ваше согласие на отправку на %1$s без шифрования</string>

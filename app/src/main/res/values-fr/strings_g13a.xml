@@ -9,6 +9,8 @@
     <string name="g13a_http_consent_body_private">Les appels et votre clé partent vers %1$s sur ce réseau en http non chiffré. Toute personne sur ce réseau peut lire ce qui est envoyé. Sur un autre réseau, la même adresse peut être un autre appareil : CallVault redemandera là-bas.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_once">CallVault ne peut pas distinguer ce réseau des autres, il ne peut donc pas retenir votre accord. Il ne vaut que pour cet envoi, et CallVault redemandera la prochaine fois.</string>
+    <string name="g13a_http_notice_refused">Impossible d\'envoyer vers cette adresse en http. Utilisez une adresse https ou une adresse de votre propre réseau.</string>
+    <string name="g13a_http_notice_unresolved">Le nom du serveur n\'a pas pu être résolu, donc rien n\'a été envoyé. Vérifiez l\'adresse et le réseau.</string>
     <string name="g13a_http_consent_send_anyway">Envoyer quand même</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_cause">En attente de votre accord pour envoyer à %1$s sans chiffrement</string>
