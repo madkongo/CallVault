@@ -249,8 +249,10 @@ object AlwaysOnWriter {
         try {
             executor.execute(drainTask)
         } catch (t: Throwable) {
-            // Never rejected in practice (the executor is never shut down); the next post tries again.
+            // Never rejected in practice (the executor is never shut down); the next post tries again. Counted and said once
+            // (round 2 L6): queued lines then wait for that next post.
             scheduled.set(false)
+            noteFailure("schedule", t)
         }
     }
 
@@ -320,10 +322,24 @@ object AlwaysOnWriter {
         try {
             block()
         } catch (t: Throwable) {
-            taskFailures.incrementAndGet()
-            runCatching { com.baba.callvault.utils.AppLogger.w(TAG, "always-on writer: a task threw ${t.javaClass.simpleName}") }
+            noteFailure("task", t)
         }
     }
+
+    private val failureKindsLogged = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Round 2 (L6, Kotlin LOW3): a failure the writer or a file could not act on (a task that threw, a schedule refused, an append
+     * that failed): counted in [taskFailures], which the report header prints, and said in the debug log once per kind.
+     */
+    internal fun noteFailure(kind: String, t: Throwable) {
+        taskFailures.incrementAndGet()
+        if (failureKindsLogged.add(kind)) {
+            runCatching { com.baba.callvault.utils.AppLogger.w(TAG, "always-on writer: $kind failed: ${t.javaClass.simpleName} (counted from now on)") }
+        }
+    }
+
+    internal val taskFailureCount: Int get() = taskFailures.get()
 
     private const val TAG = "CV:AlwaysOnWriter"
 

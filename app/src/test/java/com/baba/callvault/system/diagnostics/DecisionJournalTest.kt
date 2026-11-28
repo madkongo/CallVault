@@ -90,6 +90,23 @@ class DecisionJournalTest {
         assertTrue(lines.last().endsWith("phone call decision: the newest"))
     }
 
+    @Test
+    fun `a failed append is counted and the header says each file's size against its cap`() {
+        decisions.mkdirs()   // a directory where the file should be: every append fails
+        try {
+            val before = AlwaysOnWriter.taskFailureCount
+            Thread { CallEndLog.decision(app, "phone call decision: cannot be appended") }.apply { start() }.join()
+            assertEquals(before + 1, AlwaysOnWriter.taskFailureCount)
+        } finally {
+            decisions.delete()
+        }
+        shared.writeText("2026-11-20 10:00:03.000 event: x\n")
+        val text = report()
+        assertTrue(text, Regex("""Always-on files: .*usb_debugging_events\.txt=\d+/262144 bytes""").containsMatchIn(text))
+        assertTrue(text, text.contains("call_decisions.txt=0/262144 bytes"))
+        assertTrue(text, Regex("""taskFailures=[1-9]""").containsMatchIn(text))
+    }
+
     private fun report(): String = runBlocking {
         AppLogger.buildShareableReport(app) {
             BatteryUseCollector.section(BatteryUseCollector.Fetched(null, "not read in this test"), "com.baba.callvault", 10234, null)

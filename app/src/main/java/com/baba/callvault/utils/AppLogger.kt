@@ -619,6 +619,7 @@ object AppLogger {
         com.baba.callvault.system.phone.PhoneProfileReport.linesNow(context).forEach { writer.println(it) }
         // Before any always-on section is read (and so flushed): what was still queued at export (G12-A1, review R2-M5).
         writer.println(com.baba.callvault.system.diagnostics.AlwaysOnWriter.headerLine())
+        writer.println(com.baba.callvault.system.diagnostics.AlwaysOnFile.sizesLine(context))
         writeConfiguration(writer, context)
     }
 

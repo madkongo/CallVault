@@ -37,6 +37,10 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
 
     /** This file's own queue on the writer (round 2 M1): its bound and its drop marker belong to this file alone. */
     private val lane = AlwaysOnWriter.lane(fileName, laneMax)
+
+    init {
+        all += this
+    }
     private val trimQueued = AtomicBoolean(false)
 
     /** Tests: the lock a write holds for its append (MainThreadPostTest holds it to show a main-thread write never waits). */
@@ -69,7 +73,7 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
                 val f = file(context)
                 f.appendText("${stamp(atMs)} $safe\n")
                 f.length() > maxBytes
-            }.getOrDefault(false)
+            }.onFailure { AlwaysOnWriter.noteFailure("append $fileName", it) }.getOrDefault(false)
         } finally {
             lock.unlock()
         }
@@ -136,6 +140,17 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
         private val STAMP: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
 
         private fun stamp(atMs: Long): String = STAMP.format(Instant.ofEpochMilli(atMs).atZone(ZoneId.systemDefault()))
+
+        private val all = java.util.concurrent.CopyOnWriteArrayList<AlwaysOnFile>()
+
+        /**
+         * The report header's line (round 2 L6): each always-on file's size against its cap. A file far over its cap says the
+         * writer, which trims, is stalled.
+         */
+        fun sizesLine(context: Context): String = "Always-on files: " + all.joinToString(" ") { f ->
+            val size = runCatching { f.file(context).takeIf { it.exists() }?.length() ?: 0L }.getOrNull()
+            "${f.fileName}=${size ?: "?"}/${f.maxBytes} bytes"
+        }
 
         /** Tests: the thread the last trim ran on (it must be `cv-always-on`). */
         @Volatile var lastTrimThreadForTest: String? = null
