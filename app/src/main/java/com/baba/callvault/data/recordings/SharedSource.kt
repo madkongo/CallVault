@@ -27,6 +27,14 @@ import com.baba.callvault.system.diagnostics.CallEndLog
  * | `content` | not resolvable (its package is not visible to us) | another app's file: only a grant opens it (PIN-7) |
  * | `content` | the lookup throws | not another app's file; always-on line `share import: provider unreadable` |
  * | `file`, `android.resource`, anything else, none | — | not another app's file |
+ * | `content` | an authority with a user id (`0@com.android.contacts`) | classified by the bare authority after the user id |
+ * | `content` | an authority with any other `@`, or one that is not a plain name | not another app's file (fail closed) |
+ *
+ * The user id (security r1 HIGH-1): `ContentResolver` strips a leading `<userId>@` from the authority and opens the provider
+ * under the bare name, so `content://0@com.android.contacts/…` would open the contacts with CallVault's own rights while the
+ * package manager knows no provider called `0@com.android.contacts`. So the user id is taken off before anything is looked
+ * up, and an authority that still holds an `@` (the platform takes the LAST one), or holds anything but letters, digits,
+ * `.`, `_` and `-`, is refused: we classify only what we can name exactly as the platform will.
  *
  * Limits, stated (r2 M4 residual, general r1 L4):
  * - MediaStore checks the CALLER's uid in its code, not with a manifest permission, so a sender can have another app's
@@ -53,9 +61,10 @@ object SharedSource {
 
     fun classify(scheme: String?, authority: String?, path: String, lookup: Lookup): Classified {
         if (scheme?.lowercase() != ContentResolver.SCHEME_CONTENT || authority.isNullOrEmpty()) return Classified(SourceKind.NOT_ANOTHER_APPS_FILE)
+        val bare = bareAuthority(authority) ?: return Classified(SourceKind.NOT_ANOTHER_APPS_FILE)
         return try {
-            if (authority in lookup.ownAuthorities()) return Classified(SourceKind.NOT_ANOTHER_APPS_FILE)
-            val facts = lookup.provider(authority, path) ?: return Classified(SourceKind.ANOTHER_APPS_FILE)
+            if (bare in lookup.ownAuthorities()) return Classified(SourceKind.NOT_ANOTHER_APPS_FILE)
+            val facts = lookup.provider(bare, path) ?: return Classified(SourceKind.ANOTHER_APPS_FILE)
             val guards = listOfNotNull(facts.readPermission) + facts.matchingPathReadPermissions
             if (guards.any { lookup.holds(it) }) Classified(SourceKind.NOT_ANOTHER_APPS_FILE) else Classified(SourceKind.ANOTHER_APPS_FILE)
         } catch (e: Exception) {
@@ -63,6 +72,28 @@ object SharedSource {
             Classified(SourceKind.NOT_ANOTHER_APPS_FILE, lookupFailed = true)
         }
     }
+
+    /**
+     * [authority] without a leading `<userId>@` (decimal digits only), or null when what is left is not one plain provider
+     * name: empty, another `@`, or any character outside letters, digits, `.`, `_` and `-` (fail closed).
+     */
+    internal fun bareAuthority(authority: String): String? {
+        val at = authority.indexOf('@')
+        val bare = if (at < 0) {
+            authority
+        } else {
+            val userId = authority.substring(0, at)
+            if (userId.isEmpty() || userId.length > MAX_USER_ID_DIGITS || !userId.all { it in '0'..'9' }) return null
+            authority.substring(at + 1)
+        }
+        if (bare.isEmpty() || !bare.all { (it.isLetterOrDigit() && it.code < ASCII_END) || it in NAME_PUNCTUATION }) return null
+        return bare
+    }
+
+    /** A user id is an Int: at most 10 digits. */
+    private const val MAX_USER_ID_DIGITS = 10
+    private const val ASCII_END = 128
+    private const val NAME_PUNCTUATION = "._-"
 
     /** [uri]'s kind on this phone. Blocking (the package manager): call it off the main thread. */
     fun kindOf(context: Context, uri: Uri): SourceKind {

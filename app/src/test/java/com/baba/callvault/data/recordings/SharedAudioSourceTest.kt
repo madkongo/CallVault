@@ -79,4 +79,38 @@ class SharedAudioSourceTest {
         }
         assertEquals(SourceKind.NOT_ANOTHER_APPS_FILE, kind("content", null).kind)
     }
+
+    // ---- security r1 HIGH-1: a user id in the authority ----
+
+    private val contactsGuarded = FakeLookup(
+        mapOf(
+            "com.android.contacts" to ProviderFacts("com.android.providers.contacts", "android.permission.READ_CONTACTS", emptyList()),
+            "com.files.app" to ProviderFacts("com.files.app", null, emptyList()),
+        ),
+    )
+
+    @Test
+    fun `a user id in front of the contacts is classified as the contacts, and refused`() {
+        assertEquals(SourceKind.NOT_ANOTHER_APPS_FILE, kind("content", "0@com.android.contacts", contactsGuarded).kind)
+    }
+
+    @Test
+    fun `a user id in front of our own authority is refused`() {
+        assertEquals(SourceKind.NOT_ANOTHER_APPS_FILE, kind("content", "10@com.baba.callvault.fileprovider", contactsGuarded).kind)
+    }
+
+    @Test
+    fun `a plain foreign authority, with or without a user id, is still another app's file`() {
+        assertEquals(SourceKind.ANOTHER_APPS_FILE, kind("content", "com.files.app", contactsGuarded).kind)
+        assertEquals(SourceKind.ANOTHER_APPS_FILE, kind("content", "0@com.files.app", contactsGuarded).kind)
+    }
+
+    @Test
+    fun `an authority that still holds an at sign, or does not parse cleanly, is refused`() {
+        listOf("1@0@com.files.app", "x@com.files.app", "@com.files.app", "0@", "com.files.app:80", "com.files app", "com.fïles.app").forEach {
+            val r = kind("content", it, contactsGuarded)
+            assertEquals(it, SourceKind.NOT_ANOTHER_APPS_FILE, r.kind)
+            assertFalse(it, r.lookupFailed)
+        }
+    }
 }
