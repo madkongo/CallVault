@@ -93,11 +93,17 @@ object FreeSpaceMonitor {
      */
     fun check(context: Context, logLine: Boolean) {
         runCatching {
-            val free = freeBytes(context)
+            var free = freeBytes(context)
             val limit = threshold(context)
             if (logLine) {
                 recordLowAtCallStart(free in 0 until limit)
                 CallEndLog.record(context, FreeSpacePolicy.callStartLine(free, limit) + " " + volumeNote(context))
+                // Prevention first (G16 §5.2): at call start, on this thread, Android is asked to clear cached data; the warning
+                // below then judges what is left. Nothing here holds up or refuses the recording.
+                if (free in 0 until limit) {
+                    freeCachedData(context)
+                    free = freeBytes(context)
+                }
             }
             val prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val freeMb = free / (1024 * 1024)
@@ -121,6 +127,18 @@ object FreeSpaceMonitor {
                 FreeSpacePolicy.Action.NONE -> Unit
             }
         }.onFailure { AppLogger.w(TAG, "Free-space check failed: ${it.message}") }
+    }
+
+    /**
+     * Asks Android to clear cached files (every app's, CallVault's own included) until the warn threshold is free, capped by what can
+     * be freed (G16 §5.2: `StorageManager.allocateBytes`, no flag; minSdk 30). Recordings are never in a cache: staging, waiting and
+     * published files are in `filesDir`, and the debug log and the copier's list are in `noBackupFilesDir`. The always-on line says
+     * before and after; an IOException leaves the existing warning to the caller. Off the call path: call-start thread or the watch.
+     */
+    fun freeCachedData(context: Context) {
+        runCatching {
+            CallEndLog.record(context, CacheFreeing.run(CacheFreeing.Phone(context), threshold(context)))
+        }.onFailure { CallEndLog.record(context, "free space: could not ask Android to free cached data (${CallEndLog.describe(it)})") }
     }
 
     /** Tells the user the phone is full: [textRes] on the errors channel. Returns whether it was handed to the system. */

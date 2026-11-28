@@ -355,6 +355,12 @@ class RecordingForegroundService : Service() {
     private val callEvidence = java.util.concurrent.atomic.AtomicReference(CallEvidence())
     private val callSerial = java.util.concurrent.atomic.AtomicLong(0L)
 
+    /**
+     * The in-call low-space watch (G16 §5.2, M7): made in [onCreate], started at each capture start with that call's serial, stopped
+     * in the stop path and shut down in [onDestroy], never made again. Null only before onCreate.
+     */
+    private var spaceWatch: com.baba.callvault.system.storage.InCallSpaceWatch? = null
+
     /** The capture in progress was started by the answer wait on an active read (BabApps #432). */
     @Volatile private var startedAtAnswerThisCall = false
 
@@ -628,6 +634,7 @@ class RecordingForegroundService : Service() {
 
         appPreferences = AppPreferences(this)
         phoneNumberManager = PhoneNumberManager.getInstance(this)
+        spaceWatch = com.baba.callvault.system.storage.InCallSpaceWatch.forService(applicationContext)
 
         AppLogger.d(TAG, "RecordingForegroundService initialized")
     }
@@ -935,6 +942,8 @@ class RecordingForegroundService : Service() {
         serials.onStop()
         serviceScope.cancel()
         stopRecordingSessionAndService()
+        // After the stop path: the watch's thread goes and is never made again (G16 §5.2).
+        spaceWatch?.shutdown()
         SharedStatusNotice.setLive(SharedStatusNotice.Owner.CARRIER, SharedStatusNotice.Live.NONE)
         super.onDestroy()
     }
@@ -1028,6 +1037,8 @@ class RecordingForegroundService : Service() {
             }
             AppLogger.i(TAG, "Recording pipeline started successfully")
             FreeSpaceMonitor.checkAsync(applicationContext, logLine = true)
+            // Its own thread, first tick at once: nothing here waits on it (G16 §5.2).
+            spaceWatch?.start(serial)
             CallEndLog.record(
                 applicationContext,
                 CallEndLog.capturePath(
@@ -1405,6 +1416,8 @@ class RecordingForegroundService : Service() {
         isAppMixSession = false
         routeWatcher?.stop()
         routeWatcher = null
+        // No low-space tick for this call from here on; the session line is written on the watch's own thread.
+        spaceWatch?.stop()
         // The timeline belongs to the call that just ended; leaving it running would date the next
         // call's marks from this one's start.
         recordingClock.reset()
