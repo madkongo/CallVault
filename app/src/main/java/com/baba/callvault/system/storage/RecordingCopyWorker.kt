@@ -165,7 +165,13 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             CopyProof.verify(applicationContext, copier, name, src, SafHelper.fileSize(applicationContext, src), driveUri) { DriveCopyJournal.record(applicationContext, it) }
         } else null
         val proven = isSidecar || proof?.verified == true
-        val localDocument = if (deleteLocal && verified && !isSameFile && mayLeave && proven) {
+        // G10-F r4 (R3-M2): a transcription that still needs this recording's audio keeps the phone copy, asked for this one name right
+        // before the delete, the same question T4's MoveProof asks. Pending, unknown or a throw keeps it; the regular move takes it later.
+        val stillNeeded = !isSidecar && deleteLocal && verified && !isSameFile && mayLeave && proven &&
+            com.baba.callvault.utils.runCatchingSuspend {
+                AfterCallPendingSeam.binding.pendingNow(applicationContext, name, System.currentTimeMillis())
+            }.getOrDefault(true)
+        val localDocument = if (deleteLocal && verified && !isSameFile && mayLeave && proven && !stillNeeded) {
             DocumentFile.fromSingleUri(applicationContext, src)
         } else null
         // Drive's own length, or none: the device size here would let retention treat an unconfirmed upload
@@ -204,6 +210,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 applicationContext,
                 "device copy of '$name' " + when {
                     deletedLocally -> "DELETED after Drive reported $driveSize bytes (after the call)"
+                    stillNeeded -> "KEPT: a transcription still needs it; the move proof takes it later (after the call)"
                     isSameFile -> "KEPT: the Drive copy is the same file as the device file (or could not be told apart from it; after the call)"
                     verified && !mayLeave -> "KEPT: its origin is ${owner.name.lowercase()}, so it is copied only (after the call)"
                     verified && !proven -> "KEPT: no proof in this run (${proof?.why ?: "not run"}); the move proof decides later (after the call)"
