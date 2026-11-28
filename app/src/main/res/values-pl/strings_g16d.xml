@@ -24,4 +24,6 @@
         <item quantity="many">%d połączeń jest jeszcze na tym telefonie, gdy CallVault sprawdza ich kopie na Dysku.</item>
         <item quantity="other">%d połączenia jest jeszcze na tym telefonie, gdy CallVault sprawdza ich kopie na Dysku.</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">Pamięć pełna: nagrywanie tego połączenia zatrzymało się na %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">Nagranie tego połączenia przestało być zapisywane na %1$s.</string>
 </resources>

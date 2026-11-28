@@ -18,4 +18,6 @@
         <item quantity="one">%d chiamata è ancora su questo telefono mentre CallVault controlla la sua copia su Drive.</item>
         <item quantity="other">%d chiamate sono ancora su questo telefono mentre CallVault controlla le loro copie su Drive.</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">Memoria piena: la registrazione di questa chiamata si è fermata a %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">La registrazione di questa chiamata ha smesso di essere scritta a %1$s.</string>
 </resources>

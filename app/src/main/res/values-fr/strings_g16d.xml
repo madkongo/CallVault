@@ -18,4 +18,6 @@
         <item quantity="one">%d appel est encore sur ce téléphone pendant que CallVault vérifie sa copie Drive.</item>
         <item quantity="other">%d appels sont encore sur ce téléphone pendant que CallVault vérifie leurs copies Drive.</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">Stockage plein : l’enregistrement de cet appel s’est arrêté à %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">L’enregistrement de cet appel a cessé d’être écrit à %1$s.</string>
 </resources>

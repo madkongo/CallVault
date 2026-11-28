@@ -18,4 +18,6 @@
         <item quantity="one">%d cuộc gọi vẫn còn trên điện thoại này trong khi CallVault kiểm tra bản sao trên Drive.</item>
         <item quantity="other">%d cuộc gọi vẫn còn trên điện thoại này trong khi CallVault kiểm tra các bản sao trên Drive.</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">Bộ nhớ đầy: bản ghi của cuộc gọi này đã dừng ở %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">Bản ghi của cuộc gọi này đã ngừng ghi ở %1$s.</string>
 </resources>

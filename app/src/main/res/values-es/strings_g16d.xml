@@ -18,4 +18,6 @@
         <item quantity="one">%d llamada sigue en este teléfono mientras CallVault comprueba su copia en Drive.</item>
         <item quantity="other">%d llamadas siguen en este teléfono mientras CallVault comprueba sus copias en Drive.</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">Almacenamiento lleno: la grabación de esta llamada se detuvo en %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">La grabación de esta llamada dejó de escribirse en %1$s.</string>
 </resources>

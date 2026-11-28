@@ -18,4 +18,6 @@
         <item quantity="one">CallVault 检查 Drive 副本期间，仍有 %d 个通话保留在此手机上。</item>
         <item quantity="other">CallVault 检查 Drive 副本期间，仍有 %d 个通话保留在此手机上。</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">存储空间已满：此通话的录音在 %1$s 处停止。</string>
+    <string name="g16d_recording_stopped_writing_at">此通话的录音在 %1$s 处停止写入。</string>
 </resources>

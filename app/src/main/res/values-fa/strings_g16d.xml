@@ -18,4 +18,6 @@
         <item quantity="one">%d تماس هنوز روی این گوشی است تا CallVault نسخهٔ Drive آن را بررسی کند.</item>
         <item quantity="other">%d تماس هنوز روی این گوشی است تا CallVault نسخه‌های Drive آن‌ها را بررسی کند.</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">حافظه پر است: ضبط این تماس در %1$s متوقف شد.</string>
+    <string name="g16d_recording_stopped_writing_at">نوشتن ضبط این تماس در %1$s متوقف شد.</string>
 </resources>

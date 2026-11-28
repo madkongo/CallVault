@@ -18,4 +18,6 @@
         <item quantity="one">CallVault Drive kopyasını kontrol ederken %d arama hâlâ bu telefonda.</item>
         <item quantity="other">CallVault Drive kopyalarını kontrol ederken %d arama hâlâ bu telefonda.</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">Depolama dolu: bu aramanın kaydı %1$s noktasında durdu.</string>
+    <string name="g16d_recording_stopped_writing_at">Bu aramanın kaydı %1$s noktasında yazılmayı bıraktı.</string>
 </resources>

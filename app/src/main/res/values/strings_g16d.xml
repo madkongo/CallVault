@@ -17,4 +17,6 @@
         <item quantity="one">%d call is still on this phone while CallVault checks its Drive copy.</item>
         <item quantity="other">%d calls are still on this phone while CallVault checks their Drive copies.</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">Storage full: this call\'s recording stopped at %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">This call\'s recording stopped writing at %1$s.</string>
 </resources>

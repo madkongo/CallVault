@@ -24,4 +24,6 @@
         <item quantity="many">%d дзвінків ще на цьому телефоні, поки CallVault перевіряє їхні копії на Диску.</item>
         <item quantity="other">%d дзвінка ще на цьому телефоні, поки CallVault перевіряє їхні копії на Диску.</item>
     </plurals>
+    <string name="g16d_storage_full_stopped_at">Пам’ять заповнена: запис цього дзвінка зупинився на %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">Запис цього дзвінка перестав зберігатися на %1$s.</string>
 </resources>
