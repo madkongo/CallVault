@@ -8,6 +8,7 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_body_private">Οι κλήσεις και το κλειδί σας πηγαίνουν στο %1$s σε αυτό το δίκτυο μέσω μη κρυπτογραφημένου http. Οποιοσδήποτε σε αυτό το δίκτυο μπορεί να διαβάσει ό,τι στέλνεται. Σε άλλο δίκτυο η ίδια διεύθυνση μπορεί να είναι άλλη συσκευή, οπότε το CallVault ρωτά ξανά εκεί.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">Το CallVault δεν μπορεί να ξεχωρίσει αυτό το δίκτυο από άλλα, γι\' αυτό δεν μπορεί να θυμηθεί την έγκρισή σου. Ισχύει μόνο για αυτή τη μία αποστολή και το CallVault θα ρωτήσει ξανά την επόμενη φορά.</string>
     <string name="g13a_http_consent_send_anyway">Αποστολή ούτως ή άλλως</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_cause">Αναμονή για τη συγκατάθεσή σας για αποστολή στο %1$s χωρίς κρυπτογράφηση</string>

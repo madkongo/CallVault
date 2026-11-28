@@ -8,6 +8,7 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_body_private">Cuộc gọi và khóa của bạn được gửi tới %1$s trên mạng này qua http không mã hóa. Bất kỳ ai trên mạng này đều có thể đọc nội dung được gửi. Trên mạng khác, cùng địa chỉ có thể là thiết bị khác, nên CallVault sẽ hỏi lại ở đó.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault không phân biệt được mạng này với các mạng khác nên không thể nhớ sự đồng ý của bạn. Sự đồng ý chỉ áp dụng cho lần gửi này, và lần sau CallVault sẽ hỏi lại.</string>
     <string name="g13a_http_consent_send_anyway">Vẫn gửi</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_cause">Đang chờ bạn đồng ý gửi tới %1$s không mã hóa</string>

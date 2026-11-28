@@ -119,17 +119,32 @@ object CleartextConsent {
          * be read (so the OK could not be kept): allowed for that one test only. Null everywhere else.
          */
         private val pinnedOrigin: String? = null,
+        /** The one-run OK (an unreadable network key); see [OneRunToken]. */
+        private val oneRun: OneRunToken = HttpOneRun.token,
     ) : HttpsOnly.Policy {
         private val configuredHost = hostOf(configuredUrl)
+
+        /** This policy (one send) claimed the one-run token: its own later requests to the same origin go on. */
+        private var ownsOneRun = false
+
+        /** Only for a network whose key cannot be read (an OK that could be kept never reaches here), and for one send. */
+        private fun oneRunAllows(ask: Status.Ask): Boolean {
+            if (ask.networkKey != null) return false
+            if (ownsOneRun) return true
+            ownsOneRun = oneRun.claim(ask.origin, ask.isPrivate)
+            return ownsOneRun
+        }
 
         override fun check(url: URL): HttpsOnly.Check {
             if (url.protocol.equals("https", ignoreCase = true)) return HttpsOnly.Check.Allowed
             if (!url.protocol.equals("http", ignoreCase = true)) return HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NOT_ALLOWED)
             val host = url.host?.lowercase()
             if (host == null || host != configuredHost) return HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NOT_ALLOWED)
-            return when (status(url.toString(), store, resolver, networkKey)) {
+            val status = status(url.toString(), store, resolver, networkKey)
+            return when (status) {
                 Status.NoQuestion, Status.Allowed -> HttpsOnly.Check.Allowed
                 is Status.Ask -> if (pinnedOrigin != null && pinnedOrigin == originOf(url.toString())) HttpsOnly.Check.Allowed
+                else if (oneRunAllows(status)) HttpsOnly.Check.Allowed
                 else HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NEEDS_CONSENT)
                 Status.Refused -> HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NOT_ALLOWED)
                 Status.Unresolved -> throw UnresolvedHost()

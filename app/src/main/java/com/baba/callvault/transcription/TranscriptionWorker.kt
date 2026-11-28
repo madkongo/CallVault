@@ -8,6 +8,7 @@
 
 package com.baba.callvault.transcription
 
+import com.baba.callvault.system.net.HttpOneRun
 import android.content.Context
 import android.os.SystemClock
 import androidx.core.net.toUri
@@ -267,7 +268,9 @@ class TranscriptionWorker(
             ?.let { TranscriptionRunner(applicationContext, transcriber = it) }
             ?: TranscriptionRunner(applicationContext)
         // A passing cloud failure (429, 5xx, no network) is retried with back-off, a few times only.
-        val canRetryLater = engine.isCloud && TranscriptionRouting.mayRetryCloud(
+        // The one-run http send (an OK that is not kept) is never retried: a failure ends FAILED with its own cause.
+        val isOneRunSend = single != null && HttpOneRun.token.holds(single)
+        val canRetryLater = engine.isCloud && !isOneRunSend && TranscriptionRouting.mayRetryCloud(
             // Deferrals (busy, hot, metered, summary) also bump runAttemptCount; only real cloud failures spend the budget.
             TranscriptionDeferrals.realAttempts(runAttemptCount, TranscriptionDeferrals.count(applicationContext, id))
         )
@@ -312,6 +315,8 @@ class TranscriptionWorker(
 
         finishedNormally = true
         abortWatcher.cancel()
+        // The one-run http send is over, whatever its result: nothing is left to claim.
+        if (single != null) HttpOneRun.token.finish(single)
 
         // Anything left unfinished stays queued, so a later run resumes rather than restarts.
         when {

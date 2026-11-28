@@ -8,6 +8,7 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_body_private">Anrufe und Ihr Schlüssel gehen über unverschlüsseltes http an %1$s in diesem Netzwerk. Jeder in diesem Netzwerk kann mitlesen, was gesendet wird. In einem anderen Netzwerk kann dieselbe Adresse ein anderes Gerät sein, deshalb fragt CallVault dort erneut.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault kann dieses Netzwerk nicht von anderen unterscheiden und kann sich deshalb dein OK nicht merken. Es gilt nur für dieses eine Senden, und CallVault fragt beim nächsten Mal erneut.</string>
     <string name="g13a_http_consent_send_anyway">Trotzdem senden</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_cause">Wartet auf Ihr OK, unverschlüsselt an %1$s zu senden</string>

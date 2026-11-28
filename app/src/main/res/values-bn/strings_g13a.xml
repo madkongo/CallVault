@@ -8,6 +8,7 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_body_private">কল এবং আপনার কী এই নেটওয়ার্কে সাধারণ http দিয়ে %1$s-এ যায়। এই নেটওয়ার্কের যে কেউ পাঠানো তথ্য পড়তে পারে। অন্য নেটওয়ার্কে একই ঠিকানা অন্য ডিভাইস হতে পারে, তাই CallVault সেখানে আবার জিজ্ঞাসা করে।</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault এই নেটওয়ার্ককে অন্য নেটওয়ার্ক থেকে আলাদা করতে পারে না, তাই আপনার সম্মতি মনে রাখতে পারে না। এটি শুধু এই একবারের পাঠানোর জন্য প্রযোজ্য, এবং পরের বার CallVault আবার জিজ্ঞেস করবে।</string>
     <string name="g13a_http_consent_send_anyway">তবুও পাঠান</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_cause">এনক্রিপশন ছাড়া %1$s-এ পাঠাতে আপনার সম্মতির অপেক্ষায়</string>

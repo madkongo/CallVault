@@ -9,6 +9,8 @@
 package com.baba.callvault.ui.screens
 
 import android.os.Parcelable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -20,6 +22,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import com.baba.callvault.R
 import com.baba.callvault.system.net.CleartextConsent
 import kotlinx.parcelize.Parcelize
@@ -86,12 +90,16 @@ internal fun HttpConsentDialog(ask: HttpConsentAsk, onSend: () -> Unit, onCancel
         icon = { Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         title = { Text(stringResource(R.string.g13a_http_consent_title)) },
         text = {
-            Text(
-                stringResource(
-                    if (ask.isPrivate) R.string.g13a_http_consent_body_private else R.string.g13a_http_consent_body,
-                    ask.host,
-                ),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(
+                        if (ask.isPrivate) R.string.g13a_http_consent_body_private else R.string.g13a_http_consent_body,
+                        ask.host,
+                    ),
+                )
+                // A network that cannot be told apart cannot keep the OK: say so, so "Send anyway" is never a silent one-off.
+                if (ask.networkKey == null) Text(stringResource(R.string.g13a_http_consent_once), fontWeight = FontWeight.Bold)
+            }
         },
         confirmButton = {
             TextButton(

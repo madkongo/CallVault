@@ -286,6 +286,11 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                             HttpOkRequeue.afterOk(context)
                         }
                     }
+                    // No key to keep it under (general r2 M1): one waiting recording is sent now, on a one-run token that
+                    // is never stored; a failure ends FAILED with its own cause and the notice says so.
+                    if (ask.networkKey == null && !ask.forTest) {
+                        withContext(Dispatchers.IO) { HttpOkRequeue.oneNow(context, ask.origin, ask.isPrivate) }
+                    }
                     httpWaiting = null
                     val endpoint = CloudEndpoint.resolve(service, baseUrl, model)
                     if (ask.forTest && endpoint != null && CloudConsent.originIs(endpoint, ask.origin)) {

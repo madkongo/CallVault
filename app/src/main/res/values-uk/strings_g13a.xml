@@ -8,6 +8,7 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_body_private">Дзвінки та ваш ключ надсилаються на %1$s у цій мережі незашифрованим http. Будь-хто в цій мережі може прочитати надіслане. В іншій мережі та сама адреса може бути іншим пристроєм, тому CallVault запитає там знову.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault не може відрізнити цю мережу від інших, тому не може запам\'ятати вашу згоду. Вона діє лише для цього одного надсилання, і наступного разу CallVault запитає знову.</string>
     <string name="g13a_http_consent_send_anyway">Однаково надіслати</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_cause">Очікується ваша згода надсилати на %1$s без шифрування</string>

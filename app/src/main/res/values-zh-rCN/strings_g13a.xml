@@ -8,6 +8,7 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_body_private">通话和您的密钥将通过未加密的 http 发送到此网络上的 %1$s。此网络上的任何人都能读取发送的内容。在其他网络上，同一地址可能是另一台设备，因此 CallVault 会在那里再次询问。</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_once">CallVault 无法把这个网络与其他网络区分开，因此无法记住你的同意。这次同意只适用于这一次发送，下次 CallVault 会再次询问。</string>
     <string name="g13a_http_consent_send_anyway">仍然发送</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="g13a_http_consent_cause">正在等待您同意以不加密方式发送到 %1$s</string>

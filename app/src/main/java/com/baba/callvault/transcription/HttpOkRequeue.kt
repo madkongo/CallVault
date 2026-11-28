@@ -11,6 +11,7 @@ package com.baba.callvault.transcription
 import android.content.Context
 import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.system.net.HttpOneRun
 import com.baba.callvault.transcription.cloud.CloudError
 import com.baba.callvault.transcription.cloud.TranscriptionService
 
@@ -37,5 +38,22 @@ object HttpOkRequeue {
         TranscriptNotifier.clearHttpOkNeeded(app)
         if (requeued.isNotEmpty()) CallEndLog.record(app, "transcription: queued again after the http OK (${requeued.size})")
         return requeued.size
+    }
+
+    /**
+     * The OK on a network whose key cannot be read (general r2 M1): nothing is kept, so exactly ONE waiting recording is sent
+     * NOW, by a normal user-requested run in this process, under the in-memory one-run token ([HttpOneRun]; 60 s, bound to
+     * [origin] and [isPrivate]). The token is granted before the run is requested. The others stay waiting. Returns whether a
+     * recording was sent. Off the main thread.
+     */
+    suspend fun oneNow(context: Context, origin: String, isPrivate: Boolean, now: () -> Long = System::currentTimeMillis): Boolean {
+        val app = context.applicationContext
+        val dao = TranscriptDatabase.get(app).transcriptDao()
+        val name = dao.displayNamesFailedWith(CloudError.HTTP_OK_NEEDED)
+            .firstOrNull { dao.requeueIfFailedWith(it, CloudError.HTTP_OK_NEEDED, now()) == 1 } ?: return false
+        HttpOneRun.token.grant(origin, isPrivate, name)
+        TranscriptionScheduler.requestNow(app, name, userRequested = true, service = TranscriptionService.CUSTOM)
+        CallEndLog.record(app, "transcription: one recording sent now on an OK that is not kept")
+        return true
     }
 }
