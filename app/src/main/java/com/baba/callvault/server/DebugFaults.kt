@@ -131,6 +131,12 @@ object DebugFaults {
          * ours, so the tag+process fallback can be seen classifying a recorder line. App side, debug builds only.
          */
         REPORT_STRIP_UID("report_strip_uid"),
+
+        /**
+         * G12-A1 (design §8 run A1-5): at a phone call's decision, this many always-on lines (600 when no number) are posted on
+         * the main thread at once, to show the writer's full queue and its "lines dropped" line. App side, debug builds only.
+         */
+        ALWAYS_ON_FLOOD("always_on_flood"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {
