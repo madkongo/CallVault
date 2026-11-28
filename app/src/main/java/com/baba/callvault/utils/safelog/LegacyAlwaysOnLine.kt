@@ -16,8 +16,8 @@ package com.baba.callvault.utils.safelog
  * `tools/g12b2/optin-headers.sh`; the batch that moves a file's lines deletes its header, and from then on the compiler
  * refuses every String call left in it. F-end deletes the marker and the String forms.
  *
- * RUNTIME retention, so WriteEntryPointsTest can read it from the compiled sinks (general review M1).
+ * BINARY retention (lint's ExperimentalAnnotationRetention): WriteEntryPointsTest and LegacyAlwaysOnOptInTest read the marker from source.
  */
 @RequiresOptIn("Always-on lines are typed only (BabApps #484); this String form goes at F-end.", level = RequiresOptIn.Level.ERROR)
-@Retention(AnnotationRetention.RUNTIME)
+@Retention(AnnotationRetention.BINARY)
 annotation class LegacyAlwaysOnLine
