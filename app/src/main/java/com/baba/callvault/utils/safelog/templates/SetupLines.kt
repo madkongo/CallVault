@@ -217,6 +217,8 @@ enum class SetupLines(override val text: String) : LogTemplate {
     HEAL_OK("WRITE_SECURE_SETTINGS re-granted via live transport (no adbd churn)"),
     HEAL_FAILED("WRITE_SECURE_SETTINGS heal did NOT land (ADB connect/grant failed); recording still works while the daemon is warm"),
     KEEP_PAIRED_CANNOT_READ("Cannot read adb_allowed_connection_time: {}"),
+    APP_COPIER_CRASHED("copier process crashed on thread {}: {}"),
+    APP_COPIER_STARTED("copier process started (pid={}, {})"),
     ;
     override val area get() = "SETUP"
 }

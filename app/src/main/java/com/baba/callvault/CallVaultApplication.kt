@@ -86,14 +86,14 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
                 com.baba.callvault.system.diagnostics.CrashJournal.record(applicationContext, thread, error)
                 com.baba.callvault.system.storage.DriveCopyJournal.record(
                     applicationContext,
-                    "copier process crashed on thread ${thread.name}: ${error.javaClass.simpleName}",
+                    SafeLine.of(SetupLines.APP_COPIER_CRASHED, Arg.threadName(thread), Arg.cls(error)),
                     fromCopier = true,
                 )
                 previous?.uncaughtException(thread, error)
             }
             com.baba.callvault.system.storage.DriveCopyJournal.record(
                 applicationContext,
-                "copier process started (pid ${android.os.Process.myPid()}, ${Application.getProcessName()})",
+                SafeLine.of(SetupLines.APP_COPIER_STARTED, Arg.pid(android.os.Process.myPid()), Arg.ourProcess(Application.getProcessName())),
                 fromCopier = true,
             )
             return
