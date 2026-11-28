@@ -35,7 +35,7 @@ object TransportTimeline {
     /** Everything one line says. Plain values so the wording and the change rule are testable without a phone. */
     data class Facts(
         val recorderAlive: Boolean,
-        val adbd: String,
+        val adbd: SafeLine,
         val usb: String,
         val usbShell: String,
         val wirelessDebugging: Boolean,
@@ -52,35 +52,45 @@ object TransportTimeline {
         val backgroundRestricted: Boolean,
         /** App standby bucket is RESTRICTED (review R5). */
         val bucketRestricted: Boolean,
-        /** `sys.usb.config` as the app can read it; "" when unreadable. */
-        val usbConfig: String = "",
-        /** `sys.usb.state` as the app can read it; "" when unreadable. */
-        val usbState: String = "",
+        /** `sys.usb.config` as the app can read it, or `(unreadable)`. */
+        val usbConfig: SafeLine = SafeLine.of(AdbLines.UNREADABLE),
+        /** `sys.usb.state` as the app can read it, or `(unreadable)`. */
+        val usbState: SafeLine = SafeLine.of(AdbLines.UNREADABLE),
     )
 
     /** Writes the current state if it differs from the last one written. [why] says what prompted the look. */
-    @LegacyAlwaysOnLine
-    fun snapshot(context: Context, recorderAlive: Boolean, why: String) {
+    fun snapshot(context: Context, recorderAlive: Boolean, why: SafeLine) {
         val facts = factsOf(context, recorderAlive)
         val key = changeKey(facts)
         if (key == last) return
         last = key
-        UsbDebuggingEvents.record(context, "state ($why): ${render(facts)}")
+        UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.TIMELINE_SNAPSHOT, Arg.line(why), Arg.line(render(facts))))
     }
 
-    private const val UNREADABLE = "(unreadable)"
+    /** [snapshot] with the reason as text: only the words the keep-alive uses are kept, any other reads `<other>`. */
+    @LegacyAlwaysOnLine
+    fun snapshot(context: Context, recorderAlive: Boolean, why: String) = snapshot(
+        context, recorderAlive,
+        SafeLine.of(
+            when (why) {
+                "tick" -> AdbLines.SNAPSHOT_WHY_TICK
+                "screen" -> AdbLines.SNAPSHOT_WHY_SCREEN
+                "death" -> AdbLines.SNAPSHOT_WHY_DEATH
+                "relaunch" -> AdbLines.SNAPSHOT_WHY_RELAUNCH
+                else -> AdbLines.WORD_OTHER
+            },
+        ),
+    )
 
     /**
      * What the phone says about the transport at the moment the recorder died (GH #89): `init.svc.adbd`,
-     * `sys.usb.config` and `sys.usb.state`, each "(unreadable)" when an app cannot read it.
+     * `sys.usb.config` and `sys.usb.state`, each "(unreadable)" when an app cannot read it (the readers say so themselves).
      */
-    fun deathLine(adbd: String, usbConfig: String, usbState: String, label: String = "recorder died"): String =
-        "$label: init.svc.adbd=${adbd.ifBlank { UNREADABLE }} " +
-            "sys.usb.config=${usbConfig.ifBlank { UNREADABLE }} sys.usb.state=${usbState.ifBlank { UNREADABLE }}"
+    fun deathLine(adbd: SafeLine, usbConfig: SafeLine, usbState: SafeLine, label: SafeLine = SafeLine.of(AdbLines.DEATH_LABEL_DIED)): SafeLine =
+        SafeLine.of(AdbLines.DEATH_LINE, Arg.line(label), Arg.line(adbd), Arg.line(usbConfig), Arg.line(usbState))
 
     /** Writes [deathLine] from the live properties. Reads three properties; cheap. */
-    @LegacyAlwaysOnLine
-    fun recorderDied(context: Context, label: String = "recorder died") = event(
+    fun recorderDied(context: Context, label: SafeLine = SafeLine.of(AdbLines.DEATH_LABEL_DIED)) = event(
         context,
         deathLine(
             label = label,
@@ -89,6 +99,13 @@ object TransportTimeline {
             usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"),
             usbState = AdbShell.systemPropertyForReport("sys.usb.state"),
         ),
+    )
+
+    /** [recorderDied] with the label as text: the one other label the keep-alive uses, anything else reads `recorder died`. */
+    @LegacyAlwaysOnLine
+    fun recorderDied(context: Context, label: String) = recorderDied(
+        context,
+        SafeLine.of(if (label == "recorder down (first seen by the keep-alive tick)") AdbLines.DEATH_LABEL_FIRST_SEEN else AdbLines.DEATH_LABEL_DIED),
     )
 
     /** [event] for a [SafeLine]: `event: <line>`, the same bytes as the String form. */
@@ -103,23 +120,26 @@ object TransportTimeline {
      * about six lines and pushed older history out of the 128 KB file in a day or two. Screen changes still have their
      * own event line, and the line that IS written carries the screen as it was then.
      */
-    internal fun changeKey(f: Facts): String = render(f.copy(screen = "", locked = false))
+    internal fun changeKey(f: Facts): String = render(f.copy(screen = "", locked = false)).render()
 
-    internal fun render(f: Facts): String = buildString {
-        append("recorder=").append(if (f.recorderAlive) "alive" else "DOWN")
-        append(" adbd=").append(f.adbd)
-        append(" usb=").append(f.usb).append("(shell:").append(f.usbShell).append(')')
-        append(" wd=").append(if (f.wirelessDebugging) "on" else "off")
-        append(" wifi=").append(f.wifi)
-        append(" offlinePort=").append(if (f.offlinePortArmed) "armed" else "none")
-        if (f.screen.isNotEmpty()) append(" screen=").append(f.screen).append(if (f.locked) "+locked" else "")
-        append(" chargeOnlyAdb=").append(f.chargeOnlyAdb)
-        append(" batterySaver=").append(if (f.powerSave) "ON" else "off")
-        append(" batteryOpt=").append(if (f.batteryExempt) "exempt" else "ON")
-        append(" bgRestricted=").append(if (f.backgroundRestricted) "YES" else "no")
-        append(" bucket=").append(if (f.bucketRestricted) "RESTRICTED" else "ok")
-        append(" sys.usb.config=").append(f.usbConfig.ifBlank { UNREADABLE })
-        append(" sys.usb.state=").append(f.usbState.ifBlank { UNREADABLE })
+    /** The state line as a typed line: every part is a closed word, a flag, an enum of ours or a nested typed line. */
+    internal fun render(f: Facts): SafeLine {
+        val screen = if (f.screen.isEmpty()) AdbWords.word(AdbLines.WORD_EMPTY)
+        else Arg.line(SafeLine.of(AdbLines.TIMELINE_SCREEN, AdbWords.screen(f.screen), AdbWords.word(if (f.locked) AdbLines.TIMELINE_LOCKED else AdbLines.WORD_EMPTY)))
+        return SafeLine.of(
+            AdbLines.TIMELINE_STATE,
+            AdbWords.word(if (f.recorderAlive) AdbLines.WORD_ALIVE else AdbLines.WORD_DOWN),
+            Arg.line(f.adbd),
+            AdbWords.named<UsbDebuggingState>(f.usb), AdbWords.shellRead(f.usbShell),
+            AdbWords.onOff(f.wirelessDebugging), AdbWords.named<WifiState>(f.wifi),
+            AdbWords.word(if (f.offlinePortArmed) AdbLines.WORD_ARMED else AdbLines.WORD_NONE), screen,
+            AdbWords.chargingAdb(f.chargeOnlyAdb),
+            AdbWords.word(if (f.powerSave) AdbLines.WORD_ON_CAPS else AdbLines.WORD_OFF),
+            AdbWords.word(if (f.batteryExempt) AdbLines.WORD_EXEMPT else AdbLines.WORD_ON_CAPS),
+            AdbWords.word(if (f.backgroundRestricted) AdbLines.WORD_YES else AdbLines.WORD_NO),
+            AdbWords.word(if (f.bucketRestricted) AdbLines.WORD_RESTRICTED else AdbLines.WORD_OK),
+            Arg.line(f.usbConfig), Arg.line(f.usbState),
+        )
     }
 
     private fun factsOf(context: Context, alive: Boolean): Facts {

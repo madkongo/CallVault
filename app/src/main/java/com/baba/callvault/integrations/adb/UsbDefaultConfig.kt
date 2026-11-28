@@ -10,6 +10,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.PrivilegedMode
@@ -441,7 +442,7 @@ object UsbDefaultConfig {
             if (!connected) return@repeat
             val out = runCatching {
                 AdbShell.openShell(context, cmd).use { s -> s.openInputStream().use { String(it.readBytes()) } }
-            }.onFailure { AppLogger.d(TAG, "USB shell cmd attempt ${attempt + 1} failed ('$cmd'): ${it.message}") }
+            }.onFailure { AppLogger.d(TAG, "USB shell cmd attempt ${attempt + 1} failed ('$cmd'): ${FailureText.describe(it)}") }
                 .getOrNull()
             if (out != null) return out
         }

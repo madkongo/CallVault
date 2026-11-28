@@ -18,6 +18,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -235,7 +236,7 @@ class AdbPairingService : Service() {
         probe = null
         wdObserver?.let { obs ->
             runCatching { contentResolver.unregisterContentObserver(obs) }
-                .onFailure { AppLogger.d(TAG, "unregisterContentObserver ignored: ${it.message}") }
+                .onFailure { AppLogger.d(TAG, "unregisterContentObserver ignored: ${FailureText.describe(it)}") }
         }
         wdObserver = null
     }

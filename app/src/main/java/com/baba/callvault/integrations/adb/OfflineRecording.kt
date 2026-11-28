@@ -10,6 +10,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.RecorderBackend
@@ -80,7 +81,7 @@ object OfflineRecording {
         )
         if (result == LoopbackArm.ARMED) {
             runCatching { RecorderBackend.ensureRunning(context) }
-                .onFailure { AppLogger.w(TAG, "re-warm after enable failed: ${it.message}") }
+                .onFailure { AppLogger.w(TAG, "re-warm after enable failed: ${FailureText.describe(it)}") }
         } else {
             AppLogger.i(TAG, "Could not arm loopback: $result")
         }
@@ -104,7 +105,7 @@ object OfflineRecording {
             disarm = {
                 // Under the lease, like arming: disarming needs the connection alive to send `usb:`.
                 runCatching { AdbShell.asAdbUser(context, "disabling offline recording") { AdbShell.disarmLoopback(context) } }
-                    .onFailure { AppLogger.w(TAG, "disarmLoopback on disable failed: ${it.message}") }
+                    .onFailure { AppLogger.w(TAG, "disarmLoopback on disable failed: ${FailureText.describe(it)}") }
             },
             skipped = {
                 // Closing the listener restarts adbd and would end the call being recorded (C35).
@@ -212,7 +213,7 @@ object OfflineRecording {
                         log("no Wi-Fi after closing the off-Wi-Fi listener: the recorder stays down until Wi-Fi is back (the user switched off-Wi-Fi recording off)")
                     } else {
                         runCatching { RecorderBackend.ensureRunning(context) }
-                            .onFailure { AppLogger.w(TAG, "recorder relaunch after closing the listener failed: ${it.message}") }
+                            .onFailure { AppLogger.w(TAG, "recorder relaunch after closing the listener failed: ${FailureText.describe(it)}") }
                     }
                 },
                 log = log,
@@ -287,7 +288,7 @@ object OfflineRecording {
             arm()
         } catch (e: Exception) {
             setOptIn(OfflineToggleGuard.optInAfterEnable(wasOn, LoopbackArm.NO_ADB_SERVICE))
-            AppLogger.w(TAG, "Arming off-Wi-Fi recording threw; opt-in put back: ${e.message}")
+            AppLogger.w(TAG, "Arming off-Wi-Fi recording threw; opt-in put back: ${FailureText.describe(e)}")
             throw e
         }
         setOptIn(OfflineToggleGuard.optInAfterEnable(wasOn, result))

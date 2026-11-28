@@ -35,23 +35,27 @@ class RevivalTraceTest {
         assertTrue(gate.admit("x", always = true))
     }
 
-    @Test fun `failure cause names class and message`() {
-        assertEquals("IOException: broken pipe", TraceText.failureCause(IOException("broken pipe")))
+    // F0c (design W3-G12B2 §1.3, S4): a failure reads as its class and place or errno, never its message.
+    @Test fun `failure cause names class and place, not the message`() {
+        val cause = TraceText.failureCause(IllegalStateException("broken pipe")).toString()
+        assertTrue(cause, cause.startsWith("IllegalStateException (at "))
+        assertFalse(cause, cause.contains("broken pipe"))
+        assertEquals("IOException (errno 32 EPIPE)", TraceText.failureCause(IOException("write failed: EPIPE (Broken pipe)")).toString())
     }
 
     @Test fun `failure cause with no message and with no exception`() {
-        assertEquals("IllegalStateException: (no message)", TraceText.failureCause(IllegalStateException()))
-        assertEquals("returned false (no exception)", TraceText.failureCause(null))
+        assertTrue(TraceText.failureCause(IllegalStateException()).toString().startsWith("IllegalStateException"))
+        assertEquals("returned false (no exception)", TraceText.failureCause(null).toString())
     }
 
     @Test fun `failure cause is bounded`() {
-        assertTrue(TraceText.failureCause(IOException("x".repeat(5_000))).length < 300)
+        assertTrue(TraceText.failureCause(IOException("x".repeat(5_000))).toString().length < 300)
     }
 
     @Test fun `read back formatting`() {
-        assertEquals("adb_wifi_enabled read-back=0", TraceText.readBack(0))
-        assertEquals("adb_wifi_enabled read-back=1", TraceText.readBack(1))
-        assertEquals("adb_wifi_enabled read-back=unreadable", TraceText.readBack(null))
+        assertEquals("adb_wifi_enabled read-back=0", TraceText.readBack(0).toString())
+        assertEquals("adb_wifi_enabled read-back=1", TraceText.readBack(1).toString())
+        assertEquals("adb_wifi_enabled read-back=unreadable", TraceText.readBack(null).toString())
     }
 
     @Test fun `raw property shows empty distinctly`() {
@@ -110,9 +114,10 @@ class RevivalTraceTest {
         assertEquals("at 12:34:56", TraceText.scrubHosts("at 12:34:56"))
     }
 
-    @Test fun `failure cause scrubs addresses inside the message`() {
-        val c = TraceText.failureCause(IOException("failed to connect to /192.168.0.7 (port 41234) after 8000ms"))
-        assertEquals("IOException: failed to connect to /<ip:private> (port 41234) after 8000ms", c)
+    @Test fun `failure cause carries no address of the message`() {
+        val c = TraceText.failureCause(IOException("failed to connect to /192.168.0.7 (port 41234) after 8000ms")).toString()
+        assertEquals("IOException", c)
+        assertFalse(c, c.contains("192.168") || c.contains("41234"))
     }
 
     @Test fun `each address class gets its own marker`() {
@@ -122,14 +127,14 @@ class RevivalTraceTest {
         assertEquals("<ip:private> <ip:linklocal> <ip:public> ::1", TraceText.scrubHosts("fd12:3456::1 fe80::1 2a00:1450::200e ::1"))
     }
 
-    @Test fun `the message is bounded before the address scrub runs, and no part of an address survives the cut`() {
+    @Test fun `no part of an address survives, however long or cut the message`() {
         val long = "x".repeat(500) + " 192.168.1.2"
-        assertEquals("IOException: " + "x".repeat(200), TraceText.failureCause(IOException(long)))
-        val straddling = TraceText.failureCause(IOException("x".repeat(195) + "192.168.1.2"))
+        assertEquals("IOException", TraceText.failureCause(IOException(long)).toString())
+        val straddling = TraceText.failureCause(IOException("x".repeat(195) + "192.168.1.2")).toString()
         assertFalse(straddling, straddling.contains("192.1"))
-        // A huge message is bounded before any regex sees it.
-        val huge = TraceText.failureCause(IOException("1.".repeat(500_000)))
-        assertTrue(huge.length <= "IOException: ".length + 200)
+        // A huge message is read only for an errno name (bounded chain), never printed.
+        val huge = TraceText.failureCause(IOException("1.".repeat(500_000))).toString()
+        assertTrue(huge.length <= "IOException".length + 40)
     }
 
     @Test fun `with a clock that stands still, as in a Robolectric JVM, the gate's budget runs out, and the test reset refills it (round 4)`() {

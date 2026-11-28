@@ -16,6 +16,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
@@ -141,7 +142,7 @@ class AdbMdns(
                 networkInterface.inetAddresses.asSequence().any { it.hostAddress == hostAddress }
             }
     }.getOrElse {
-        AppLogger.w(TAG, "Could not enumerate this device's addresses: ${it.message}")
+        AppLogger.w(TAG, "Could not enumerate this device's addresses: ${FailureText.describe(it)}")
         false
     }
 
