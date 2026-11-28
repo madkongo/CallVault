@@ -20,12 +20,12 @@ fun interface LineShaper {
  * `BluetoothHeadset: John's AirPods connected, profile A2DP` → `<word> <word> connected, profile A2DP`. The rules, in order,
  * on a message already passed through the export redactor (so an e-mail, a number or a path is gone before its punctuation
  * is kept):
- * - a placeholder the redactor wrote (`[path]`, `[mac]`, `<ip:private>`, `k:…`, `stamp=…`) is kept as it is;
+ * - a placeholder the redactor wrote (`[path]`, `[mac]`, `<ip:private>`, `[C:…]`, exactly those) is kept as it is;
  * - a quoted string (`"…"` or `'…'` at a word start) is one `<word>`;
  * - a run of letters, digits, `_` and an inner `'` is one token, so a number is never split from its name (`AirPods3`);
  *   - only digits: kept after a trusted measurement key (`pid=`, `ms=`, `size:` …) and at most 9 digits, else `<num>`;
  *   - a hex run (`0x…`, or hex letters and digits mixed, 4 or more) → `<hex>`;
- *   - any letter of an uncased script (Hebrew, Arabic, CJK …: neither upper nor lower case) or outside Latin → `<word>`;
+ *   - any token with a non-ASCII character (any script, a mark, an enclosed or fullwidth form, a math letter) → `<word>`;
  *   - a word in the [vocabulary], matched case-sensitively, is kept; any other word → `<word>`;
  * - a package name (`a.b.c`) → `<pkg>`, unless it is ours, `android`, `com.android.shell` or a known calling app;
  * - a sign and 1-4 digits standing alone → `<code:-38>`; in a telephony, contacts or SMS tag → `<num>`;
@@ -83,7 +83,8 @@ class LineSkeleton(private val vocabulary: Set<String>, private val keptPackages
         token.contains('.') -> renderDotted(token)
         token.all { it.isAsciiDigit() } -> if (token.length <= MAX_KEPT_DIGITS && afterMeasurementKey(prior)) token else NUM
         isHex(token) -> HEX
-        token.any { isUncasedOrNonLatin(it) } -> WORD
+        // Only a pure-ASCII token is looked up: any other letter, mark, symbol or compatibility form is a word of its own.
+        !isAscii(token) -> WORD
         token in vocabulary -> token
         else -> WORD
     }
@@ -93,7 +94,7 @@ class LineSkeleton(private val vocabulary: Set<String>, private val keptPackages
         val parts = token.split('.')
         if (parts.any { it.isEmpty() }) return parts.joinToString(".") { if (it.isEmpty()) "" else render(it, emptyList()) }
         if (parts.size >= 2 && parts.first().first().isLetter() && parts.all { p -> p.all { it.isLetterOrDigit() || it == '_' } } &&
-            parts.none { p -> p.any { isUncasedOrNonLatin(it) } }
+            isAscii(token)
         ) {
             return if (token in keptPackages) token else PKG
         }
@@ -147,7 +148,18 @@ class LineSkeleton(private val vocabulary: Set<String>, private val keptPackages
 
         private fun Char.isAsciiDigit() = this in '0'..'9'
 
-        private fun isTokenChar(c: Char) = c.isLetterOrDigit() || c == '_' || (Character.getType(c) == Character.NON_SPACING_MARK.toInt())
+        /**
+         * Round 2 (security M1): ASCII letters, digits and `_`, and EVERY non-ASCII character that is not a space: letters
+         * of any script, marks (Mn, Mc), symbols such as enclosed letters (So), and both halves of a surrogate pair. A
+         * supplementary code point (`𝓙`) is therefore never split, the loop walks whole code points, and a token holding
+         * any of them is `<word>`. Only ASCII punctuation and spaces are copied as they are.
+         */
+        private fun isTokenChar(c: Char) =
+            c in 'a'..'z' || c in 'A'..'Z' || c in '0'..'9' || c == '_' || (c.code >= ASCII_END && !c.isWhitespace())
+
+        private const val ASCII_END = 128
+
+        private fun isAscii(s: String) = s.all { it.code < ASCII_END }
 
         /** Letters, digits, `_`, an inner `'` (John's) and inner dots (a package or a version), as one token. */
         private fun tokenEnd(s: String, from: Int): Int {
@@ -173,8 +185,11 @@ class LineSkeleton(private val vocabulary: Set<String>, private val keptPackages
 
         /** After a placeholder the redactor or this class wrote, starting at [i]; -1 when there is none. */
         private fun placeholderEnd(s: String, i: Int, open: Char, close: Char): Int {
-            val end = s.indexOf(close, i + 1)
-            if (end < 0 || end - i > MAX_PLACEHOLDER) return -1
+            // Bounded (review L1): a placeholder is short, so the closer is looked for only within MAX_PLACEHOLDER.
+            var end = -1
+            val limit = minOf(s.length, i + MAX_PLACEHOLDER + 1)
+            for (k in i + 1 until limit) if (s[k] == close) { end = k; break }
+            if (end < 0) return -1
             val body = s.substring(i + 1, end)
             val ok = if (open == '[') body in BRACKET_PLACEHOLDERS || CONTACT_TOKEN.matches(body)
             else body in ANGLE_PLACEHOLDERS || CODE_TOKEN.matches(body)
@@ -203,14 +218,5 @@ class LineSkeleton(private val vocabulary: Set<String>, private val keptPackages
 
         private fun Char.isHexDigit() = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
 
-        /**
-         * A letter with no case (Hebrew, Arabic, CJK, Thai, Devanagari, Bengali …) or outside Latin: such a word is always
-         * `<word>`, whatever the vocabulary says (coordinator; security R3-4).
-         */
-        fun isUncasedOrNonLatin(c: Char): Boolean {
-            if (!c.isLetter()) return false
-            if (!Character.isUpperCase(c) && !Character.isLowerCase(c)) return true
-            return Character.UnicodeScript.of(c.code) != Character.UnicodeScript.LATIN
-        }
     }
 }

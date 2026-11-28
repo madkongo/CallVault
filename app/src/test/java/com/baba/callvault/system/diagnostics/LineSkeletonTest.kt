@@ -120,4 +120,31 @@ class LineSkeletonTest {
         val names = real.of("NotificationService", clean("Will Grace Dana Sara WhatsApp שלום Linksys12345"))
         assertEquals("<word> <word> <word> <word> <word> <word> <word>", names)
     }
+
+    /** Round 2 (security M1): no fancy-Unicode form of a name survives the skeleton itself, before or without NFKC. */
+    @Test
+    fun everyNonAsciiFormIsAWord() {
+        val forms = listOf(
+            "\uD835\uDCD9\uD835\uDCF8\uD835\uDCF1\uD835\uDCF7", // 𝓙𝓸𝓱𝓷, mathematical script (supplementary plane)
+            "\u24BF\u24DE\u24D7\u24DD", // Ⓙⓞⓗⓝ, enclosed (So)
+            "\uFF2A\uFF4F\uFF48\uFF4E", // Ｊｏｈｎ, fullwidth
+            "\u0938\u093E\u0930\u093E", // सारा, Devanagari with vowel signs (Mc)
+            "\u05D3\u05E0\u05D4", // דנה
+            "\u062F\u0627\u0646\u0627", // دانا
+            "\uD840\uDC00", // a CJK Extension B character
+        )
+        for (f in forms) {
+            assertEquals(f, "<word> connected", skeleton.of("BluetoothHeadset", "$f connected"))
+            assertEquals(f, "<word> connected", skeleton.of("BluetoothHeadset", clean("$f connected")))
+        }
+        // A mark joins its word; a non-ASCII word next to ASCII punctuation keeps the punctuation only.
+        assertEquals("(<word>), connected", skeleton.of("X", "(\u0938\u093E\u0930\u093E), connected"))
+    }
+
+    /** Review L1: a run of openers with no closer stays linear (bounded search). */
+    @Test
+    fun manyOpenersAreCheap() {
+        val out = skeleton.of("AudioFlinger", "[".repeat(2_000) + "<".repeat(2_000))
+        assertEquals(4_000, out.length)
+    }
 }
