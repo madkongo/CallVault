@@ -174,14 +174,25 @@ object AlwaysOnWriter {
             false
         }
         if (!locked) return false
+        flushDeadline.set(deadline)
         try {
             // States and lines only (round 2 L2): a trim never runs on a reader's thread or on the crashing one.
             while (deadline - System.nanoTime() > 0 && drainOne(withChores = false)) Unit
         } finally {
+            flushDeadline.remove()
             drainLock.unlock()
         }
         return !hasQueuedLines()
     }
+
+    /** The deadline of the flush running on this thread (System.nanoTime), or null on `cv-always-on` and off any flush. */
+    private val flushDeadline = ThreadLocal<Long>()
+
+    /**
+     * Round 2 (Kotlin LOW2): how long a sink called by a flush may still wait for its file lock, in ns; null when no flush is
+     * running on this thread (the writer itself waits as long as it takes). Zero or less: give up now.
+     */
+    internal fun flushNanosLeft(): Long? = flushDeadline.get()?.let { it - System.nanoTime() }
 
     /** The crash handler's flush (review R2-M4): bounded to [CRASH_FLUSH_MS]. */
     fun flushSync(timeoutMs: Long = CRASH_FLUSH_MS): Boolean = runCatching { flush(timeoutMs) }.getOrDefault(false)

@@ -77,6 +77,35 @@ class WriterRestartFlushTest {
     }
 
     @Test
+    fun `the crash flush gives up on a held file lock at its deadline and leaves the line to the writer`() {
+        val lock = UsbDebuggingEvents.fileLockForTest
+        val held = java.util.concurrent.CountDownLatch(1)
+        val done = java.util.concurrent.CountDownLatch(1)
+        val holding = java.util.concurrent.atomic.AtomicBoolean(true)
+        val holder = Thread {
+            lock.lock()
+            try {
+                held.countDown()
+                done.await(10, java.util.concurrent.TimeUnit.SECONDS)   // a hang guard, not a timing claim
+                holding.set(false)
+            } finally {
+                lock.unlock()
+            }
+        }.apply { start() }
+        held.await()
+        AlwaysOnWriter.holdForTest = true
+        UsbDebuggingEvents.record(app, "queued behind a held lock")   // the main looper: posted
+        val emptied = AlwaysOnWriter.flushSync(100)
+        val returnedWhileHeld = holding.get()
+        done.countDown()
+        holder.join()
+        assertTrue("the flush did not wait past its deadline", returnedWhileHeld)
+        assertTrue("the line is still queued, not lost", !emptied)
+        AlwaysOnWriter.holdForTest = false
+        assertTrue(UsbDebuggingEvents.readForReport(app).orEmpty().contains("queued behind a held lock"))
+    }
+
+    @Test
     fun `lines posted on main just before a crash are in the file after the crash handler`() {
         AlwaysOnWriter.holdForTest = true   // the writer does not get to it: only the crash handler's flush can
         AlwaysOnWriter.post(System.currentTimeMillis(), { at, line -> UsbDebuggingEvents.record(app, line, at) }, "call start line queued at the crash")

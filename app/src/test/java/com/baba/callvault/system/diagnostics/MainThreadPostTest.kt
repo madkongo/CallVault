@@ -58,11 +58,15 @@ class MainThreadPostTest {
         val mainDone = CountDownLatch(1)
         val holding = AtomicBoolean(true)
         val holder = Thread {
-            synchronized(UsbDebuggingEvents.fileLockForTest) {
+            val lock = UsbDebuggingEvents.fileLockForTest
+            lock.lock()
+            try {
                 held.countDown()
                 // A hang guard, not a timing claim: a write that waits on the lock is let go after 10 s and the test fails.
                 mainDone.await(10, TimeUnit.SECONDS)
                 holding.set(false)
+            } finally {
+                lock.unlock()
             }
         }.apply { start() }
         held.await()

@@ -32,14 +32,15 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 internal class AlwaysOnFile(private val fileName: String, private val maxBytes: Int, laneMax: Int) {
 
-    private val lock = Any()
+    /** Held for an append, and for a trim's tail copy and rename. A lock with a timed wait, for a flush's deadline. */
+    private val lock = java.util.concurrent.locks.ReentrantLock()
 
     /** This file's own queue on the writer (round 2 M1): its bound and its drop marker belong to this file alone. */
     private val lane = AlwaysOnWriter.lane(fileName, laneMax)
     private val trimQueued = AtomicBoolean(false)
 
     /** Tests: the lock a write holds for its append (MainThreadPostTest holds it to show a main-thread write never waits). */
-    internal val lockForTest: Any get() = lock
+    internal val lockForTest: java.util.concurrent.locks.ReentrantLock get() = lock
 
     /** Writes [line] at [atMs]: posted when called on the main thread, written at once otherwise. Never throws. */
     fun record(context: Context, line: String, atMs: Long) {
@@ -57,12 +58,20 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
     private fun appendNow(context: Context, atMs: Long, raw: String) {
         // Cleaned once, here, before the lock: the pattern work never runs while another writer waits.
         val safe = AlwaysOnRedactor.clean(raw)
-        val over = synchronized(lock) {
+        if (!lockWithinFlush()) {
+            // A flush (the crash handler's, a reader's) ran out of time on this file's lock: the line goes back to the writer,
+            // which waits as long as it takes (round 2, Kotlin LOW2). Its time is kept; the report sorts by it.
+            AlwaysOnWriter.post(atMs, { at, l -> appendNow(context, at, l) }, raw, lane)
+            return
+        }
+        val over = try {
             runCatching {
                 val f = file(context)
                 f.appendText("${stamp(atMs)} $safe\n")
                 f.length() > maxBytes
             }.getOrDefault(false)
+        } finally {
+            lock.unlock()
         }
         if (over && trimQueued.compareAndSet(false, true)) {
             AlwaysOnWriter.postChore {
@@ -72,6 +81,17 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
                     trimQueued.set(false)
                 }
             }
+        }
+    }
+
+    /** Takes [lock]; inside a flush only until the flush's deadline. False: not taken. */
+    private fun lockWithinFlush(): Boolean {
+        val left = AlwaysOnWriter.flushNanosLeft() ?: return true.also { lock.lock() }
+        return try {
+            left > 0 && lock.tryLock(left, java.util.concurrent.TimeUnit.NANOSECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
         }
     }
 
@@ -89,7 +109,8 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
             temp.delete()
             return
         }
-        synchronized(lock) {
+        lock.lock()
+        try {
             runCatching {
                 val now = f.length()
                 if (now < end) {
@@ -106,6 +127,8 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
                 }
                 if (!temp.renameTo(f)) temp.delete()
             }.onFailure { temp.delete() }
+        } finally {
+            lock.unlock()
         }
     }
 
