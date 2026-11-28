@@ -144,9 +144,14 @@ class SwitchWriterStandDownTest {
     private val exempt = mapOf(
         "SettingsReliabilityRows.kt" to "the user's own tap on the USB debugging row in Settings",
         "KeepPaired.kt" to "adb_allowed_connection_time is not a debugging switch; Auto Blocker does not answer it",
+        // Round 3 (L2): the recorder-side shell writer, scanned too. It runs in the recorder process (Shizuku tcp mode), which cannot read the
+        // app's Auto Blocker verdict, and it only ever writes Wireless debugging OFF, putting back the off that Android's own approval turned on.
+        // Writing a switch off never fights Auto Blocker, which turns the switches off itself.
+        "KeptSwitchApproval.kt" to "recorder process, Shizuku tcp mode: only puts back an off after Android's own approval on; an off never fights Auto Blocker",
     )
 
-    private val call = Regex("""AdbSettingsWriter\.(write|writeUsbDebugging)\(""")
+    /** App-side writer calls, and the recorder-side shell writer's calls (not its declaration). */
+    private val call = Regex("""AdbSettingsWriter\.(write|writeUsbDebugging)\(|(?<!fun )\bwriteWirelessDebuggingOff\(\)""")
 
     /** The body of the function around [at]: the nearest fun declaration before it whose body braces enclose it (default-value lambdas skipped). */
     private fun enclosing(src: String, at: Int): String {
@@ -185,6 +190,8 @@ class SwitchWriterStandDownTest {
         assertEquals("callers of AdbSettingsWriter that write without asking AutoBlocker.isBlocking", emptyList<String>(), sites)
         val callers = root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name != "AdbSettingsWriter.kt" && call.containsMatchIn(it.readText()) }.count()
         assertTrue("the scan finds the callers ($callers)", callers >= 5)
+        val recorderSide = root.walkTopDown().filter { it.isFile && it.name == "KeptSwitchApproval.kt" }.single().readText()
+        assertTrue("the recorder-side writer is part of the inventory", call.containsMatchIn(recorderSide))
     }
 
     @Test
