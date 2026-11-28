@@ -195,7 +195,11 @@ internal class WdChangeHandler(
             ledger.recordChange(0, verdict.actor, "off, ${offCause.name}")
             // Only an off that Android or CallVault explains may be switched on again by the restore rules and the shutdown hook.
             WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(offCause))
-            when (offCause) {
+            // After our one unlock re-apply of this boot, any further off that is not ours (and not already the user's by evidence) is taken as the
+            // user's: never put back, the wish becomes ASKING and the user confirms (coordinator: only undo switches we set).
+            val afterReapply = unlockReapply.hasReapplied && offCause != WirelessDebuggingOffCause.OURS && offCause != WirelessDebuggingOffCause.USER
+            if (afterReapply) unlockReapply.afterReapplyOff(offCause.name)
+            if (!afterReapply) when (offCause) {
                 WirelessDebuggingOffCause.OURS -> Unit
                 WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON -> {
                     AppLogger.i(TAG, "Wireless debugging went off within ${WirelessDebuggingOffCause.ANDROID_REVERT_WINDOW_MS} ms of being switched on; Android reverting it, not the user's choice")

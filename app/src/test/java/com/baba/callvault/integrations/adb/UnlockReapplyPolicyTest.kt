@@ -57,11 +57,10 @@ class UnlockReapplyPolicyTest {
         assertEquals("unreadable is not off", UnlockReapplyPolicy.Block.NOT_OFF, UnlockReapplyPolicy.blockOf(ok.copy(wdNow = WdState.UNKNOWN)))
     }
 
-    @Test fun `two re-applies per boot, then the third revert stops`() {
-        assertEquals(2, UnlockReapplyPolicy.MAX_REAPPLIES)
+    @Test fun `one re-apply per boot, then nothing is put back`() {
+        assertEquals(1, UnlockReapplyPolicy.MAX_REAPPLIES)
         assertTrue(UnlockReapplyPolicy.mayReapplyAfter(0))
-        assertTrue(UnlockReapplyPolicy.mayReapplyAfter(1))
-        assertFalse(UnlockReapplyPolicy.mayReapplyAfter(2))
+        assertFalse(UnlockReapplyPolicy.mayReapplyAfter(1))
     }
 
     @Test fun `an off of our own on soon after the first unlock is the phone's revert, with no evidence of the user or a tool`() {

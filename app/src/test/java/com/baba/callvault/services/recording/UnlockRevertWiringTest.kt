@@ -161,7 +161,7 @@ class UnlockRevertWiringTest {
         assertTrue(events(), events().contains("unlock revert: putting Wireless debugging back in 5 s"))
         runReapply(s)
         assertEquals(events(), 1, Settings.Global.getInt(cr, "adb_wifi_enabled"))
-        assertTrue(events(), events().contains("unlock revert: re-apply 1 of 2: write ok=true"))
+        assertTrue(events(), events().contains("unlock revert: re-apply 1 of 1: write ok=true"))
     }
 
     @Test
@@ -191,24 +191,24 @@ class UnlockRevertWiringTest {
     }
 
     @Test
-    fun `a third revert after two re-applies stops, asks the user and writes nothing`() {
+    fun `one revert gets one re-apply, and a second off after it stays off and asks the user`() {
         val s = service()
         ourOn(s)
-        repeat(2) { n ->
-            ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
-            wire = LAUNCHER
-            switchTo(false, s)
-            assertEquals("revert ${n + 1}", UnlockReapplyPolicy.LEDGER_EVIDENCE, ledger.lastChange?.evidence)
-            runReapply(s)
-            assertEquals(1, Settings.Global.getInt(cr, "adb_wifi_enabled"))
-            switchTo(true, s) // the observer sees our re-applied on
-            assertEquals(WdActor.OURS, ledger.lastChange?.by)
-        }
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
+        wire = LAUNCHER
+        switchTo(false, s)
+        assertEquals(UnlockReapplyPolicy.LEDGER_EVIDENCE, ledger.lastChange?.evidence)
+        runReapply(s)
+        assertEquals(1, onWrites)
+        switchTo(true, s) // the observer sees our re-applied on
+        assertEquals(WdActor.OURS, ledger.lastChange?.by)
         ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
         switchTo(false, s)
-        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertEquals("taken as the user's: asked to confirm", UserWdWish.ASKING, ledger.wish)
         assertEquals("asked once", 1, asked)
-        assertTrue(events(), events().contains("not putting it back again, asking the user"))
-        assertEquals("two re-applies, nothing written after the third revert", 2, onWrites)
+        assertTrue(events(), events().contains("after our one re-apply of this boot; taken as the user's, not put back, asking the user to confirm"))
+        assertFalse("nothing scheduled again", events().contains("re-apply 2 of"))
+        runReapply(s) // even if something ran it, the one re-apply is spent
+        assertEquals("one re-apply only", 1, onWrites)
     }
 }

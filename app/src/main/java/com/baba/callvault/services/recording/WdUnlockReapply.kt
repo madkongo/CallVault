@@ -31,15 +31,26 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
 
     private val reapplied = AtomicInteger(0)
 
+    /** Our one re-apply of this boot was written: every later off of the boot is the user's to confirm ([afterReapplyOff]). */
+    val hasReapplied: Boolean get() = reapplied.get() >= UnlockReapplyPolicy.MAX_REAPPLIES
+
+    /**
+     * An off (not ours, not already the user's) after our re-apply: never put back. Taken as the user's: the wish becomes ASKING and the user is
+     * asked through the existing Wireless debugging notice, so they can confirm. Always on.
+     */
+    fun afterReapplyOff(cause: String) {
+        val ledger = WdLedger.of(applicationContext)
+        val why = "Wireless debugging went off again ($cause) after our one re-apply of this boot"
+        val asked = ledger.setWishIf(UserWdWish.NONE, UserWdWish.ASKING, why) || ledger.setWishIf(UserWdWish.WANTS_ON, UserWdWish.ASKING, why)
+        TransportTimeline.event(applicationContext, "unlock revert: $why; taken as the user's, not put back${if (asked) ", asking the user to confirm" else " (the wish is ${ledger.wish}, left as it is)"}")
+        if (asked) WdAsking.askOnce(applicationContext, ledger, nobodyKnows = false)
+    }
+
     /** The observer judged an off as the unlock revert: schedule the re-apply, or stop and ask after [UnlockReapplyPolicy.MAX_REAPPLIES]. */
     fun onRevert() {
         val done = reapplied.get()
         if (!UnlockReapplyPolicy.mayReapplyAfter(done)) {
-            val ledger = WdLedger.of(applicationContext)
-            val why = "the phone reverted Wireless debugging at the first unlock again after $done re-applies"
-            val asked = ledger.setWishIf(UserWdWish.NONE, UserWdWish.ASKING, why) || ledger.setWishIf(UserWdWish.WANTS_ON, UserWdWish.ASKING, why)
-            TransportTimeline.event(applicationContext, "unlock revert: $why; not putting it back again${if (asked) ", asking the user" else " (the wish is ${ledger.wish}, left as it is)"}")
-            if (asked) WdAsking.askOnce(applicationContext, ledger, nobodyKnows = false)
+            afterReapplyOff("an unlock revert")
             return
         }
         TransportTimeline.event(applicationContext, "unlock revert: putting Wireless debugging back in ${UnlockReapplyPolicy.SETTLE_MS / 1000} s if nothing stands against it (re-apply ${done + 1} of ${UnlockReapplyPolicy.MAX_REAPPLIES})")
@@ -51,6 +62,10 @@ internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdCha
 
     override fun run() {
         if (wdWatch.stopped) return
+        if (hasReapplied) {
+            TransportTimeline.event(applicationContext, "unlock revert: not putting Wireless debugging back: the one re-apply of this boot was already made")
+            return
+        }
         val ledger = WdLedger.of(applicationContext)
         val last = ledger.lastChange
         val inputs = UnlockReapplyPolicy.Inputs(

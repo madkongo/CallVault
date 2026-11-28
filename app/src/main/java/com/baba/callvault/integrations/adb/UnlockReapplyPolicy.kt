@@ -11,15 +11,18 @@ package com.baba.callvault.integrations.adb
 /**
  * BabApps #463: when the phone reverts our boot-time Wireless debugging at the first unlock ([WirelessDebuggingOffCause.OEM_UNLOCK_REVERT]),
  * CallVault puts it back after [SETTLE_MS], within the revival rules: only a switch WE set (the off is Android's undoing of OUR on), never
- * against the user's wish, a standing refusal, Auto Blocker, a call or a missing Wi-Fi. At most [MAX_REAPPLIES] per boot; a third revert stops,
- * asks the user and says so. Pure: every input is read by the caller right before the write.
+ * against the user's wish, a standing refusal, Auto Blocker, a call or a missing Wi-Fi. At most [MAX_REAPPLIES] per boot; any later off of the
+ * boot is the user's to confirm: ASKING, asked, said. Pure: every input is read by the caller right before the write.
  */
 object UnlockReapplyPolicy {
     /** After the revert, so the unlock that caused it has settled (OP9: the revert came AT the unlock). */
     const val SETTLE_MS = 5_000L
 
-    /** Re-applies per boot. A phone that reverts a third time is not fought; the user is asked. */
-    const val MAX_REAPPLIES = 2
+    /**
+     * Re-applies per boot (coordinator, only undo switches we set): ONE. After it, any further off of that boot is taken as the user's
+     * (never re-applied): the wish becomes ASKING and the user is asked to confirm.
+     */
+    const val MAX_REAPPLIES = 1
 
     enum class Block(val text: String) {
         NOT_BUILT_IN("not in built-in mode (the switches are not ours there)"),
