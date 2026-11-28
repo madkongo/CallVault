@@ -77,9 +77,14 @@ class TranscriptionPendingNamesTest {
         QueueTestKit.reset(context, rows = NAMES)
         com.baba.callvault.data.transcripts.TextDeleteTestKit.clearTables(context)
         TranscriptionPendingNames.resetForTest()
+        TranscriptionCanRun.onUnmeteredNow = { com.baba.callvault.transcription.model.DownloadNetworkChoice.onUnmeteredNow(it) }
+        com.baba.callvault.transcription.model.ModelDownloadFailures.clear(context, modelId())
         AppPreferences(context).setTranscriptionService(com.baba.callvault.transcription.cloud.TranscriptionService.ON_DEVICE)
         modelFile().delete()
     }
+
+    private fun modelId(): String = (com.baba.callvault.transcription.model.TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId())
+        ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT).id
 
     private fun modelFile(): java.io.File {
         val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId())
@@ -250,10 +255,56 @@ class TranscriptionPendingNamesTest {
         modelFile().delete()
         val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId())
             ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        TranscriptionCanRun.onUnmeteredNow = { true }
         com.baba.callvault.transcription.model.ModelDownloadWorker.enqueue(context, model)
 
         assertEquals(NAMES.toSet(), names())
         assertFalse(timeline().contains("transcription cannot run"))
+        assertFalse("an arriving model is not 'can run'", timeline().contains("transcription can run again"))
+    }
+
+    private fun stalledSweep(): com.baba.callvault.transcription.model.TranscriptionModel {
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
+        TranscriptionScheduler.apply(context)
+        modelFile().delete()
+        val model = com.baba.callvault.transcription.model.TranscriptionModel.fromId(AppPreferences(context).getTranscriptionModelId())
+            ?: com.baba.callvault.transcription.model.TranscriptionModel.DEFAULT
+        com.baba.callvault.transcription.model.ModelDownloadWorker.enqueue(context, model)
+        return model
+    }
+
+    @Test
+    fun `a download retrying after a failure releases the hold and says why, never can run again (r4 R3-M1)`() {
+        val model = stalledSweep()
+        TranscriptionCanRun.onUnmeteredNow = { true }
+        com.baba.callvault.transcription.model.ModelDownloadFailures.record(context, model.id, com.baba.callvault.transcription.model.ModelDownloadFailures.Kind.SERVER)
+
+        assertEquals(emptySet<String>(), names())
+        assertTrue(timeline().contains("transcription cannot run (speech model download retrying after a failure)"))
+        assertFalse(timeline().contains("transcription can run again"))
+    }
+
+    @Test
+    fun `a Wi-Fi-only download while the phone is off Wi-Fi releases the hold and says why (r4 R3-M1)`() {
+        stalledSweep()
+        TranscriptionCanRun.onUnmeteredNow = { false }
+
+        assertEquals(emptySet<String>(), names())
+        assertTrue(timeline().contains("transcription cannot run (speech model download waiting for Wi-Fi)"))
+    }
+
+    @Test
+    fun `an engine check that throws keeps the copy and never says can run again (r4 L)`() {
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
+        TranscriptionScheduler.apply(context)
+        modelFile().delete()
+        assertEquals(emptySet<String>(), names())
+        assertTrue(timeline().contains("transcription cannot run (speech model missing)"))
+        stalledSweep()
+        TranscriptionCanRun.onUnmeteredNow = { throw IllegalStateException("connectivity service died") }
+
+        assertEquals("unknown keeps the sweep's calls", NAMES.toSet(), names())
+        assertFalse(timeline().contains("transcription can run again"))
     }
 
     // ---- G-M3: the race window ----

@@ -23,4 +23,8 @@
     <string name="transcription_cannot_run_model_drive">لا يمكن تشغيل النسخ: نموذج الكلام غير موجود على هذا الهاتف. المكالمات المنقولة إلى Drive فقط في هذه الأثناء لا تُنسخ تلقائيًا.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_cloud_drive">لا يمكن تشغيل النسخ: الخدمة السحابية غير معدّة. المكالمات المنقولة إلى Drive فقط في هذه الأثناء لا تُنسخ تلقائيًا.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">لا يمكن تشغيل النسخ بعد: تنزيل نموذج الكلام ينتظر شبكة Wi-Fi. المكالمات المنقولة إلى Drive فقط في هذه الأثناء لا تُنسخ تلقائيًا.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">لا يمكن تشغيل النسخ بعد: تنزيل نموذج الكلام يفشل باستمرار وتُعاد محاولته. المكالمات المنقولة إلى Drive فقط في هذه الأثناء لا تُنسخ تلقائيًا.</string>
 </resources>

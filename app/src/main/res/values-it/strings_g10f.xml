@@ -23,4 +23,8 @@
     <string name="transcription_cannot_run_model_drive">La trascrizione non può partire: il modello vocale non è su questo telefono. Le chiamate spostate nel frattempo solo su Drive non vengono trascritte automaticamente.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_cloud_drive">La trascrizione non può partire: il servizio cloud non è configurato. Le chiamate spostate nel frattempo solo su Drive non vengono trascritte automaticamente.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">La trascrizione non può ancora partire: il download del modello vocale attende il Wi-Fi. Le chiamate spostate nel frattempo solo su Drive non vengono trascritte automaticamente.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">La trascrizione non può ancora partire: il download del modello vocale continua a non riuscire e viene ritentato. Le chiamate spostate nel frattempo solo su Drive non vengono trascritte automaticamente.</string>
 </resources>

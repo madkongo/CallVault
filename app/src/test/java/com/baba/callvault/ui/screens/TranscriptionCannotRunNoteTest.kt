@@ -30,6 +30,8 @@ class TranscriptionCannotRunNoteTest {
         listOf(TranscriptionMode.AUTOMATIC, TranscriptionMode.AFTER_EACH_CALL).forEach { mode ->
             assertEquals(R.string.transcription_cannot_run_model_drive, transcriptionCannotRunNoteRes(TranscriptionCanRun.Blocker.MODEL_MISSING, StorageTarget.DRIVE, mode))
             assertEquals(R.string.transcription_cannot_run_cloud_drive, transcriptionCannotRunNoteRes(TranscriptionCanRun.Blocker.CLOUD_NOT_SET_UP, StorageTarget.DRIVE, mode))
+            assertEquals(R.string.transcription_cannot_run_download_wifi_drive, transcriptionCannotRunNoteRes(TranscriptionCanRun.Blocker.MODEL_DOWNLOAD_WAITING_FOR_WIFI, StorageTarget.DRIVE, mode))
+            assertEquals(R.string.transcription_cannot_run_download_retry_drive, transcriptionCannotRunNoteRes(TranscriptionCanRun.Blocker.MODEL_DOWNLOAD_RETRYING, StorageTarget.DRIVE, mode))
         }
     }
 

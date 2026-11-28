@@ -16,4 +16,7 @@
     <string name="transcript_failed_drive_only">Only in Drive, so it can\'t be transcribed on this phone yet.</string>
     <string name="transcription_cannot_run_model_drive">Transcription can\'t run: the speech model is not on this phone. Calls moved to Drive only meanwhile are not transcribed automatically.</string>
     <string name="transcription_cannot_run_cloud_drive">Transcription can\'t run: the cloud service is not set up. Calls moved to Drive only meanwhile are not transcribed automatically.</string>
+    <!-- G10-F r4 (R3-M1): a stalled speech model download; a redo whose earlier transcript could not be put back. -->
+    <string name="transcription_cannot_run_download_wifi_drive">Transcription can\'t run yet: the speech model download is waiting for Wi-Fi. Calls moved to Drive only meanwhile are not transcribed automatically.</string>
+    <string name="transcription_cannot_run_download_retry_drive">Transcription can\'t run yet: the speech model download keeps failing and is being retried. Calls moved to Drive only meanwhile are not transcribed automatically.</string>
 </resources>

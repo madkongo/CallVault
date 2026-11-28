@@ -411,5 +411,7 @@ internal fun transcriptionCannotRunNoteRes(
         null -> null
         com.baba.callvault.transcription.TranscriptionCanRun.Blocker.MODEL_MISSING -> R.string.transcription_cannot_run_model_drive
         com.baba.callvault.transcription.TranscriptionCanRun.Blocker.CLOUD_NOT_SET_UP -> R.string.transcription_cannot_run_cloud_drive
+        com.baba.callvault.transcription.TranscriptionCanRun.Blocker.MODEL_DOWNLOAD_WAITING_FOR_WIFI -> R.string.transcription_cannot_run_download_wifi_drive
+        com.baba.callvault.transcription.TranscriptionCanRun.Blocker.MODEL_DOWNLOAD_RETRYING -> R.string.transcription_cannot_run_download_retry_drive
     }
 }

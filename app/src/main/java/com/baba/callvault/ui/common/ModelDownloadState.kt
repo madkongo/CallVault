@@ -239,7 +239,7 @@ fun rememberModelDownloadState(
             // Read with the disk, off the main thread: the worker commits it before each retry (G10 §7.4).
             val lastFailure = withContext(Dispatchers.IO) { ModelDownloadFailures.read(appContext, model.id) }
             // Whether the phone is on an unmetered network right now (r2 G-L2): null when it cannot be read.
-            val onUnmeteredNow = withContext(Dispatchers.IO) { onUnmeteredNetwork(appContext) }
+            val onUnmeteredNow = withContext(Dispatchers.IO) { com.baba.callvault.transcription.model.DownloadNetworkChoice.onUnmeteredNow(appContext) }
             value = ModelDownloadState.from(
                 isInstalled = onDisk.first,
                 workState = info?.state,
@@ -267,14 +267,3 @@ private fun Data.finishedAt(): Long? =
     getLong(ModelDownloadWorker.KEY_FINISHED_AT, NO_TIME).takeIf { it != NO_TIME }
 
 private const val NO_TIME = -1L
-
-/**
- * True on an unmetered network with internet (what WorkManager's UNMETERED waits for), false on a metered one or none, null when
- * the connectivity service cannot be asked. The same capabilities [com.baba.callvault.transcription.model.DownloadNetworkChoice] reads.
- */
-private fun onUnmeteredNetwork(context: android.content.Context): Boolean? = runCatching {
-    val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return@runCatching null
-    val caps = connectivity.activeNetwork?.let(connectivity::getNetworkCapabilities) ?: return@runCatching false
-    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-}.getOrNull()

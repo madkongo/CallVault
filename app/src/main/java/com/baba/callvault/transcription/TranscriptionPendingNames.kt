@@ -81,20 +81,24 @@ internal object TranscriptionPendingNames : AfterCallPending {
     private suspend fun parkedRuns(context: Context): List<TranscriptionParking.Parked>? =
         runCatchingSuspend { TranscriptionParking.all(context) }.getOrNull()
 
-    /** The engine check per run shape, asked once per read; [blocking] collects the causes that kept work from counting. */
+    /**
+     * The engine check per run shape, asked once per read; [blocking] collects the causes that kept work from counting. Only a
+     * [TranscriptionCanRun.Answer.Ready] answer sets [anyReady] (r3 L1, r4): a model still arriving, or a check that could not be
+     * made, keeps the work held but never ends a hold in the log.
+     */
     private class Engines(private val context: Context) {
-        private val answers = HashMap<Pair<Boolean, String?>, TranscriptionCanRun.Blocker?>()
+        private val answers = HashMap<Pair<Boolean, String?>, TranscriptionCanRun.Answer>()
         val blocking = HashSet<TranscriptionCanRun.Blocker>()
-        /** Some live work was checked and found able to run (r3 L1: only that ends a hold). */
         var anyReady = false
         fun ready(named: Boolean, service: String?): Boolean {
-            val blocker = answers.getOrPut(named to service) {
-                runCatching { TranscriptionCanRun.blocker(context, named, service?.let { TranscriptionService.fromKey(it) }) }
-                    // An engine that cannot even be asked: count the work (keep the copy), never let it go on a guess.
-                    .getOrNull()
+            val answer = answers.getOrPut(named to service) {
+                TranscriptionCanRun.check(context, named, service?.let { TranscriptionService.fromKey(it) })
             }
-            if (blocker != null) blocking += blocker else anyReady = true
-            return blocker == null
+            return when (answer) {
+                TranscriptionCanRun.Answer.Ready -> { anyReady = true; true }
+                TranscriptionCanRun.Answer.Arriving, TranscriptionCanRun.Answer.Unknown -> true
+                is TranscriptionCanRun.Answer.Blocked -> { blocking += answer.blocker; false }
+            }
         }
     }
 

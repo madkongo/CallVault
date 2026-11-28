@@ -23,4 +23,8 @@
     <string name="transcription_cannot_run_model_drive">Transkription kann nicht laufen: Das Sprachmodell ist nicht auf diesem Telefon. Anrufe, die inzwischen nur noch in Drive liegen, werden nicht automatisch transkribiert.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_cloud_drive">Transkription kann nicht laufen: Der Cloud-Dienst ist nicht eingerichtet. Anrufe, die inzwischen nur noch in Drive liegen, werden nicht automatisch transkribiert.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">Transkription kann noch nicht laufen: Der Download des Sprachmodells wartet auf WLAN. Anrufe, die inzwischen nur noch in Drive liegen, werden nicht automatisch transkribiert.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">Transkription kann noch nicht laufen: Der Download des Sprachmodells schlägt immer wieder fehl und wird erneut versucht. Anrufe, die inzwischen nur noch in Drive liegen, werden nicht automatisch transkribiert.</string>
 </resources>

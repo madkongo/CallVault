@@ -23,4 +23,8 @@
     <string name="transcription_cannot_run_model_drive">رونویسی اجرا نمی‌شود: مدل گفتار روی این گوشی نیست. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_cloud_drive">رونویسی اجرا نمی‌شود: سرویس ابری تنظیم نشده است. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">رونویسی هنوز اجرا نمی‌شود: دانلود مدل گفتار منتظر Wi-Fi است. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">رونویسی هنوز اجرا نمی‌شود: دانلود مدل گفتار مدام ناموفق است و دوباره امتحان می‌شود. تماس‌هایی که در این مدت فقط به Drive منتقل شوند به‌طور خودکار رونویسی نمی‌شوند.</string>
 </resources>
