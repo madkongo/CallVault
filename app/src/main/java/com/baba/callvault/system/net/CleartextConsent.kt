@@ -25,8 +25,12 @@ object CleartextConsent {
     interface Store {
         /** The host the stored OKs are for, or null when there are none. */
         fun consentHost(): String?
-        fun consentNetworks(): Set<String>
-        fun grant(host: String, networkKey: String)
+
+        /** Each network the OK holds on, and whether the host resolved PRIVATE when the user gave it (security r1 MEDIUM-1). */
+        fun consentNetworks(): Map<String, Boolean>
+
+        /** The user's OK for [host] on [networkKey], given while [host] was [wasPrivate] (what the dialog told them). */
+        fun grant(host: String, networkKey: String, wasPrivate: Boolean)
     }
 
     /** What the custom URL needs before anything is sent over it, for the settings field and the send. */
@@ -66,8 +70,19 @@ object CleartextConsent {
         }
     }
 
-    private fun askOrAllowed(host: String, isPrivate: Boolean, store: Store, key: String?): Status =
-        if (key != null && store.consentHost() == host && key in store.consentNetworks()) Status.Allowed else Status.Ask(host, isPrivate, key)
+    /**
+     * Allowed only with an OK for this host on this network that still covers what the host is NOW (every send classifies it
+     * again): an OK given while the name resolved PRIVATE ("on this network") does not cover a name that now resolves public,
+     * which asks again with the public wording (security r1 MEDIUM-1; §16.5). An OK given for a public address covers a
+     * private one too.
+     */
+    private fun askOrAllowed(host: String, isPrivate: Boolean, store: Store, key: String?): Status {
+        if (key != null && store.consentHost() == host) {
+            val grantedWhilePrivate = store.consentNetworks()[key]
+            if (grantedWhilePrivate != null && (isPrivate || !grantedWhilePrivate)) return Status.Allowed
+        }
+        return Status.Ask(host, isPrivate, key)
+    }
 
     /**
      * The send policy for the custom server: https always; http only to the configured host, and only when [status] says so.

@@ -55,8 +55,8 @@ object CustomServerNet {
     /** The OKs, next to the custom URL in the app's prefs (device-only, never exported). */
     class PrefsStore(private val prefs: AppPreferences) : CleartextConsent.Store {
         override fun consentHost(): String? = prefs.getCustomHttpConsentHost()
-        override fun consentNetworks(): Set<String> = prefs.getCustomHttpConsentNetworks()
-        override fun grant(host: String, networkKey: String) = prefs.grantCustomHttpConsent(host, networkKey)
+        override fun consentNetworks(): Map<String, Boolean> = prefs.getCustomHttpConsentNetworks()
+        override fun grant(host: String, networkKey: String, wasPrivate: Boolean) = prefs.grantCustomHttpConsent(host, networkKey, wasPrivate)
     }
 
     /** The send policy for the custom server at [url], as set on this phone now. */

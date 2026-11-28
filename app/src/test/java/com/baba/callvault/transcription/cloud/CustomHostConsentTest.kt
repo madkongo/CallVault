@@ -34,8 +34,8 @@ class CustomHostConsentTest {
 
     private class NoOkStore : CleartextConsent.Store {
         override fun consentHost(): String? = null
-        override fun consentNetworks(): Set<String> = emptySet()
-        override fun grant(host: String, networkKey: String) = Unit
+        override fun consentNetworks(): Map<String, Boolean> = emptyMap()
+        override fun grant(host: String, networkKey: String, wasPrivate: Boolean) = Unit
     }
 
     private lateinit var a: HttpServer

@@ -259,7 +259,7 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                 httpAsk = null
                 scope.launch {
                     // The OK is kept only for a network that can be told apart; otherwise it covers this one Test.
-                    ask.networkKey?.let { key -> withContext(Dispatchers.IO) { preferences.grantCustomHttpConsent(ask.host, key) } }
+                    ask.networkKey?.let { key -> withContext(Dispatchers.IO) { preferences.grantCustomHttpConsent(ask.host, key, ask.isPrivate) } }
                     httpWaiting = null
                     val endpoint = CloudEndpoint.resolve(service, baseUrl, model)
                     if (ask.forTest && endpoint != null && CloudConsent.hostIs(endpoint, ask.host)) {

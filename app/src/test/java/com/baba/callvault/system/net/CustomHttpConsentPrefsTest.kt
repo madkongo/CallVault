@@ -29,29 +29,39 @@ class CustomHttpConsentPrefsTest {
     @Test
     fun `the OK survives a change of path or port on the same host, and is void for another host`() {
         prefs.setTranscriptionCustomBaseUrl("http://192.168.1.5:8000/v1")
-        prefs.grantCustomHttpConsent("192.168.1.5", "wifi:home")
+        prefs.grantCustomHttpConsent("192.168.1.5", "wifi:home", wasPrivate = true)
 
         prefs.setTranscriptionCustomBaseUrl("http://192.168.1.5:9000/v2")
-        assertEquals(setOf("wifi:home"), prefs.getCustomHttpConsentNetworks())
+        assertEquals(mapOf("wifi:home" to true), prefs.getCustomHttpConsentNetworks())
 
         prefs.setTranscriptionCustomBaseUrl("http://192.168.1.6:9000/v2")
         assertNull(prefs.getCustomHttpConsentHost())
-        assertEquals(emptySet<String>(), prefs.getCustomHttpConsentNetworks())
+        assertEquals(emptyMap<String, Boolean>(), prefs.getCustomHttpConsentNetworks())
     }
 
     @Test
     fun `an OK for another host replaces the earlier ones, and the set stays bounded`() {
-        prefs.grantCustomHttpConsent("192.168.1.5", "wifi:home")
-        prefs.grantCustomHttpConsent("10.0.0.2", "cell")
-        assertEquals(setOf("cell"), prefs.getCustomHttpConsentNetworks())
+        prefs.grantCustomHttpConsent("192.168.1.5", "wifi:home", wasPrivate = true)
+        prefs.grantCustomHttpConsent("10.0.0.2", "cell", wasPrivate = true)
+        assertEquals(mapOf("cell" to true), prefs.getCustomHttpConsentNetworks())
 
-        repeat(40) { prefs.grantCustomHttpConsent("10.0.0.2", "wifi-h:$it") }
+        repeat(40) { prefs.grantCustomHttpConsent("10.0.0.2", "wifi-h:$it", wasPrivate = true) }
         assertTrue(prefs.getCustomHttpConsentNetworks().size <= 32)
     }
 
     @Test
+    fun `the OK keeps whether the host was private when it was given, and a new OK on that network replaces it`() {
+        prefs.grantCustomHttpConsent("nas.example.org", "wifi:home", wasPrivate = true)
+        prefs.grantCustomHttpConsent("nas.example.org", "cell", wasPrivate = false)
+        assertEquals(mapOf("wifi:home" to true, "cell" to false), prefs.getCustomHttpConsentNetworks())
+
+        prefs.grantCustomHttpConsent("nas.example.org", "wifi:home", wasPrivate = false)
+        assertEquals(mapOf("wifi:home" to false, "cell" to false), prefs.getCustomHttpConsentNetworks())
+    }
+
+    @Test
     fun `the OK is never exported`() {
-        prefs.grantCustomHttpConsent("192.168.1.5", "wifi:home")
+        prefs.grantCustomHttpConsent("192.168.1.5", "wifi:home", wasPrivate = true)
 
         val exported = prefs.exportToJson()
         assertFalse(exported.contains("transcription_custom_http_consent"))

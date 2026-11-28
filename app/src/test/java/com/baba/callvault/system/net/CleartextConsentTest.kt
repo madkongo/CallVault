@@ -25,13 +25,13 @@ class CleartextConsentTest {
 
     private class MemoryStore : CleartextConsent.Store {
         var host: String? = null
-        val networks = mutableSetOf<String>()
+        val networks = mutableMapOf<String, Boolean>()
         override fun consentHost() = host
-        override fun consentNetworks(): Set<String> = networks
-        override fun grant(host: String, networkKey: String) {
+        override fun consentNetworks(): Map<String, Boolean> = networks
+        override fun grant(host: String, networkKey: String, wasPrivate: Boolean) {
             if (this.host != host) networks.clear()
             this.host = host
-            networks += networkKey
+            networks[networkKey] = wasPrivate
         }
     }
 
@@ -51,7 +51,7 @@ class CleartextConsentTest {
     @Test
     fun `a private host asks per network, and the OK holds only on that network`() {
         assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:home"), status("http://192.168.1.5:8000/v1"))
-        store.grant("192.168.1.5", "wifi:home")
+        store.grant("192.168.1.5", "wifi:home", wasPrivate = true)
 
         assertEquals(Status.Allowed, status("http://192.168.1.5:8000/v1"))
         assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:cafe"), status("http://192.168.1.5:8000/v1", key = "wifi:cafe"))
@@ -64,14 +64,14 @@ class CleartextConsentTest {
 
     @Test
     fun `an OK is for its host only`() {
-        store.grant("192.168.1.5", "wifi:home")
+        store.grant("192.168.1.5", "wifi:home", wasPrivate = true)
 
         assertEquals(Status.Ask("192.168.1.6", isPrivate = true, networkKey = "wifi:home"), status("http://192.168.1.6/v1"))
     }
 
     @Test
     fun `an unreadable network asks and the OK cannot be kept`() {
-        store.grant("192.168.1.5", "wifi:home")
+        store.grant("192.168.1.5", "wifi:home", wasPrivate = true)
 
         assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = null), status("http://192.168.1.5/v1", key = null))
     }
@@ -89,10 +89,36 @@ class CleartextConsentTest {
         val policy = CleartextConsent.CustomServerPolicy("http://192.168.1.5:8000/v1", store, noDns, { "wifi:home" })
 
         assertEquals(HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NEEDS_CONSENT), policy.check(URL("http://192.168.1.5:8000/v1/audio/transcriptions")))
-        store.grant("192.168.1.5", "wifi:home")
+        store.grant("192.168.1.5", "wifi:home", wasPrivate = true)
         assertEquals(HttpsOnly.Check.Allowed, policy.check(URL("http://192.168.1.5:8000/v1/audio/transcriptions")))
         assertEquals(HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NOT_ALLOWED), policy.check(URL("http://192.168.1.9:8000/v1")))
         assertEquals(HttpsOnly.Check.Allowed, policy.check(URL("https://elsewhere.example/v1")))
+    }
+
+    @Test
+    fun `an OK given while the name resolved private does not hold once it resolves public`() {
+        var answer: List<ByteArray>? = listOf(byteArrayOf(192.toByte(), 168.toByte(), 1, 5))
+        val dns = CleartextHost.Resolver { answer }
+        fun now() = CleartextConsent.status("http://nas.example.org/v1", store, dns) { "wifi:home" }
+
+        val asked = now() as Status.Ask
+        assertTrue(asked.isPrivate)
+        store.grant(asked.host, "wifi:home", wasPrivate = asked.isPrivate)
+        assertEquals(Status.Allowed, now())
+
+        answer = listOf(byteArrayOf(8, 8, 8, 8))
+        assertEquals(Status.Ask("nas.example.org", isPrivate = false, networkKey = "wifi:home"), now())
+    }
+
+    @Test
+    fun `an OK given for a public address still holds when the name resolves private`() {
+        var answer: List<ByteArray>? = listOf(byteArrayOf(8, 8, 8, 8))
+        val dns = CleartextHost.Resolver { answer }
+        store.grant("nas.example.org", "wifi:home", wasPrivate = false)
+
+        assertEquals(Status.Allowed, CleartextConsent.status("http://nas.example.org/v1", store, dns) { "wifi:home" })
+        answer = listOf(byteArrayOf(10, 0, 0, 7))
+        assertEquals(Status.Allowed, CleartextConsent.status("http://nas.example.org/v1", store, dns) { "wifi:home" })
     }
 
     @Test(expected = java.net.UnknownHostException::class)
