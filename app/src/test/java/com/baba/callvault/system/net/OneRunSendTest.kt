@@ -153,7 +153,8 @@ class OneRunSendTest {
         val homeKey = CleartextNetworkKey.keyOf(home.copy(isForeground = true), emptyList(), salt)
 
         assertEquals("vpn/$homeKey", CleartextNetworkKey.keyOf(vpn, listOf(vpn, home), salt))
-        assertEquals("vpn/$homeKey", CleartextNetworkKey.keyOf(vpn, listOf(vpn, home, cell.copy(isValidated = false)), salt))
+        // r3 LOW-F: a non-validated network beside the validated one (a LAN-only Wi-Fi) means no key.
+        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, home, cell.copy(isValidated = false)), salt))
         assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, home, cell), salt))
         assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, home.copy(isValidated = false)), salt))
         assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn), salt))
@@ -205,4 +206,14 @@ class OneRunSendTest {
         assertEquals(allowed, policy.check(URL("http://nas.local/v1")))
     }
 
+    @Test
+    fun `under a VPN a validated network next to a non-validated one gives no key`() {
+        val salt = "0123456789abcdef"
+        val vpn = CleartextNetworkKey.Net(isVpn = true, isWifi = false, isCellular = false, bssid = null, handle = 11)
+        val cell = CleartextNetworkKey.Net(isVpn = false, isWifi = false, isCellular = true, bssid = null, handle = 9, isForeground = false, carrier = "42501")
+        val lanWifi = CleartextNetworkKey.Net(isVpn = false, isWifi = true, isCellular = false, bssid = "aa:bb:cc:dd:ee:01", handle = 7, isForeground = false, isValidated = false)
+
+        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell, lanWifi), salt))
+        assertEquals(true, CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell), salt)?.startsWith("vpn/cell:"))
+    }
 }
