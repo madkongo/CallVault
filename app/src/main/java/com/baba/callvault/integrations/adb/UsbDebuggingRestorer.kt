@@ -115,6 +115,10 @@ object UsbDebuggingRestorer {
                 .onFailure { AppLogger.d(TAG, "log window read failed: ${it.message}") }
                 .getOrNull() ?: continue
             val kept = UsbOffLogWindow.select(raw.lineSequence(), at)
+            val shaper = com.baba.callvault.system.diagnostics.LineSkeleton(
+                com.baba.callvault.system.diagnostics.FrameworkVocabulary.load(context).words,
+                com.baba.callvault.system.diagnostics.ReportPackages.kept(context.packageName),
+            )
             val names = UsbOffLogWindow.processNames(
                 runCatching { service.diagnosticDump("processes", null) }.getOrNull(),
                 UsbOffLogWindow.pidsOf(kept),
@@ -122,7 +126,8 @@ object UsbDebuggingRestorer {
             UsbDebuggingEvents.record(context, buildString {
                 append("  phone log around the event (${kept.size} lines)")
                 if (names.isNotEmpty()) append("; pids: ").append(names.entries.joinToString { "${it.key}=${it.value}" })
-                kept.forEach { append("\n    ").append(AppLogger.redactForReport(it)) }
+                // G12-B: another app's line is a skeleton before it is stored (the §3.9 rule), ours keep their redacted text.
+                kept.forEach { append("\n    ").append(UsbOffLogWindow.shapeLine(it, shaper, AppLogger::redactForReport)) }
             })
             UsbDebuggingEvents.clearPending(context, at)
         }

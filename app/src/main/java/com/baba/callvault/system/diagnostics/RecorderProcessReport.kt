@@ -65,7 +65,7 @@ object RecorderProcessReport {
      * Arguments never: they carry other tools' paths and options.
      */
     private val KNOWN_NAMES = setOf(
-        "app_process", "app_process64", "adbd", "shizuku_server", "sh", "logcat", "dumpsys",
+        "app_process", "app_process64", "adbd", "shizuku_server", "sh", "logcat", "dumpsys", "system_server",
         OUR_PACKAGE, "$OUR_PACKAGE:recorder", "$OUR_PACKAGE:drive",
     )
 
