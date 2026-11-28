@@ -20,27 +20,49 @@ import org.junit.Test
  */
 class BackupRulesExcludeLogsTest {
 
-    /** Every always-on file and the source file that names it. */
-    private val alwaysOn = mapOf(
-        "usb_debugging_events.txt" to "integrations/adb/UsbDebuggingEvents.kt",
-        "call_decisions.txt" to "system/diagnostics/CallDecisionJournal.kt",
+    private val root = File("src/main/java/com/baba/callvault")
+
+    /** The journals that write their own file (not through AlwaysOnFile), with the source that names it. */
+    private val journals = mapOf(
         "setup-journal.log" to "utils/SetupJournal.kt",
         "crash_journal.txt" to "system/diagnostics/CrashJournal.kt",
         "drive_copy_journal.txt" to "system/storage/DriveCopyJournal.kt",
         "drive_copy_journal_copier.txt" to "system/storage/DriveCopyJournal.kt",
     )
 
+    /**
+     * Round 2 L7: every always-on file, derived: each `AlwaysOnFile(NAME, …)` built in the main sources, NAME resolved from the
+     * same file's `const val`, plus [journals]. A new always-on file is covered without editing this test.
+     */
+    private val alwaysOn: Map<String, String> by lazy {
+        val built = root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") }.flatMap { f ->
+            val text = f.readText()
+            Regex("""(?<!class )\bAlwaysOnFile\(\s*(\w+)""").findAll(text).map { m ->
+                val name = Regex("""const val ${m.groupValues[1]}\s*=\s*"([^"]+)"""").find(text)?.groupValues?.get(1)
+                    ?: error("${f.path}: the name of AlwaysOnFile(${m.groupValues[1]}) is not a const val")
+                name to f.relativeTo(root).path
+            }.toList()
+        }.toMap()
+        assertTrue("the two writer-owned files are found: $built", built.keys.containsAll(listOf("usb_debugging_events.txt", "call_decisions.txt")))
+        built + journals
+    }
+
     private fun xml(name: String): String =
         File("src/main/res/xml/$name").readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
 
-    /** What [rules] would let leave the phone that it must not; empty when nothing. */
+    /** What [rules] would let leave the phone that it must not; empty when nothing. Attributes in any order. */
     private fun leaks(rules: String): List<String> {
-        val includes = Regex("""<include\s+domain="(\w+)"\s+path="([^"]*)"\s*/>""").findAll(rules).map { it.groupValues[1] to it.groupValues[2] }.toList()
+        val includes = Regex("""<include\b([^>]*)/?>""").findAll(rules).map { tag ->
+            val attrs = Regex("""(\w+)\s*=\s*"([^"]*)"""").findAll(tag.groupValues[1]).associate { it.groupValues[1] to it.groupValues[2] }
+            attrs["domain"].orEmpty() to attrs["path"].orEmpty()
+        }.toList()
         return includes.flatMap { (domain, path) ->
+            val clean = path.trim().removePrefix("./")
             listOfNotNull(
-                "$domain:$path names an always-on file".takeIf { alwaysOn.keys.any { path.contains(it) } },
-                "$domain:$path includes the file domain beyond transfer/".takeIf { domain == "file" && path != "transfer/" },
-                "$domain:$path includes a whole domain".takeIf { path == "." || path.isEmpty() },
+                "$domain:$path names an always-on file".takeIf { alwaysOn.keys.any { clean.contains(it) } },
+                "$domain:$path includes the file domain beyond transfer/".takeIf { domain == "file" && clean != "transfer/" && clean != "transfer" },
+                "$domain:$path includes a whole domain".takeIf { clean == "." || clean.isEmpty() },
+                "$domain:$path includes filesDir through root".takeIf { domain == "root" && (clean == "files" || clean.startsWith("files/")) && !clean.startsWith("files/transfer") },
             )
         }
     }
@@ -56,17 +78,20 @@ class BackupRulesExcludeLogsTest {
         assertTrue(leaks("""<include domain="file" path="call_decisions.txt" />""").isNotEmpty())
         assertTrue(leaks("""<include domain="file" path="." />""").isNotEmpty())
         assertTrue(leaks("""<include domain="root" path="files/usb_debugging_events.txt" />""").isNotEmpty())
+        assertTrue("root files/", leaks("""<include domain="root" path="files/" />""").isNotEmpty())
+        assertTrue("root files", leaks("""<include domain="root" path="files" />""").isNotEmpty())
+        assertTrue("attributes in the other order", leaks("""<include path="call_decisions.txt" domain="file"/>""").isNotEmpty())
         assertTrue(leaks("""<include domain="file" path="transfer/" />""").isEmpty())
+        assertTrue(leaks("""<include path="transfer/" domain="file" />""").isEmpty())
     }
 
     @Test
     fun `every always-on file is written at the top of filesDir, never under transfer`() {
-        val root = File("src/main/java/com/baba/callvault")
         alwaysOn.forEach { (name, source) ->
             val text = File(root, source).readText()
             assertTrue("$source names $name", text.contains("\"$name\""))
             assertTrue("$name is not under transfer/", !text.contains("transfer/$name") && !name.contains('/'))
-            // The two files of the always-on writer are opened by AlwaysOnFile, at File(context.filesDir, fileName).
+            // The writer-owned files are opened by AlwaysOnFile, at File(context.filesDir, fileName).
             val writer = if (text.contains("AlwaysOnFile(")) File(root, "system/diagnostics/AlwaysOnFile.kt").readText() else text
             assertTrue("$source writes into filesDir", writer.contains("File(context.filesDir, "))
         }
