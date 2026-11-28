@@ -10,6 +10,10 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.Arg
 import android.content.Context
 import com.baba.callvault.integrations.adb.BoundedCall
 import com.baba.callvault.integrations.adb.BoundedResult
@@ -39,17 +43,19 @@ object OtherRecorders {
         data object Busy : Outcome
         data object TimedOut : Outcome
         data object Empty : Outcome
-        data class Failed(val error: String) : Outcome
+        data class Failed(val error: kotlin.reflect.KClass<out Throwable>) : Outcome
     }
 
-    /** What the log says about an outcome that is not a [Outcome.Read]. */
-    fun describe(outcome: Outcome): String = when (outcome) {
-        is Outcome.Read -> if (outcome.packages.isEmpty()) "none" else outcome.packages.joinToString(",", "[", "]")
-        Outcome.NoRecorder -> "not read: no recorder connected"
-        Outcome.Busy -> "not read: an earlier read was still running"
-        Outcome.TimedOut -> "not read: the recorder did not answer in time"
-        Outcome.Empty -> "not read: the recorder returned nothing"
-        is Outcome.Failed -> "not read: the read failed (${outcome.error})"
+    /** What the log says about an outcome; a package of another app is never named (a known calling app, else a salted key). */
+    fun describe(outcome: Outcome): SafeLine = when (outcome) {
+        is Outcome.Read ->
+            if (outcome.packages.isEmpty()) SafeLine.of(CallLines.OTHER_REC_NONE)
+            else SafeLine.of(CallLines.OTHER_REC_LIST, Arg.list(outcome.packages.map { Arg.pkg(it) }, ListSep.COMMA_TIGHT))
+        Outcome.NoRecorder -> SafeLine.of(CallLines.OTHER_REC_NO_RECORDER)
+        Outcome.Busy -> SafeLine.of(CallLines.OTHER_REC_BUSY)
+        Outcome.TimedOut -> SafeLine.of(CallLines.OTHER_REC_TIMED_OUT)
+        Outcome.Empty -> SafeLine.of(CallLines.OTHER_REC_EMPTY)
+        is Outcome.Failed -> SafeLine.of(CallLines.OTHER_REC_FAILED, Arg.cls(outcome.error))
     }
 
     /** Packages of other apps that recorded during [callStartMs]..[nowMs]. Blocking, never on the main thread. */
@@ -65,7 +71,7 @@ object OtherRecorders {
             BoundedResult.NoValue -> Outcome.Empty
             BoundedResult.Busy -> Outcome.Busy
             BoundedResult.TimedOut -> Outcome.TimedOut
-            is BoundedResult.Threw -> Outcome.Failed(outcome.error.javaClass.simpleName)
+            is BoundedResult.Threw -> Outcome.Failed(outcome.error.let { it::class })
         }
     }
 }

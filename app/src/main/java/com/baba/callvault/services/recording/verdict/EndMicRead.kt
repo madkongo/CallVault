@@ -8,6 +8,9 @@
 
 package com.baba.callvault.services.recording.verdict
 
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.system.health.MicPrivacy
 
 /** A Microphone-access read taken at the end of a call, and when it was taken. [state] is null when the read failed or was busy. */
@@ -62,13 +65,13 @@ class EndMicRead private constructor() {
         }
 
         /** One always-on line fragment (counts only): none, unreadable, ok or dropped, with the age after the capture end. */
-        fun describe(taken: TakenReading?, endedAtElapsedMs: Long): String {
-            if (taken == null) return "mic_read=none"
+        fun describe(taken: TakenReading?, endedAtElapsedMs: Long): SafeLine {
+            if (taken == null) return SafeLine.of(CallLines.MIC_READ_NONE)
             val age = taken.takenAtElapsedMs - endedAtElapsedMs
             return when {
-                taken.state == null || taken.state == MicPrivacy.State.UNKNOWN -> "mic_read=unreadable"
-                age > MAX_AGE_AFTER_END_MS -> "mic_read=dropped(age_ms=$age)"
-                else -> "mic_read=ok(age_ms=$age)"
+                taken.state == null || taken.state == MicPrivacy.State.UNKNOWN -> SafeLine.of(CallLines.MIC_READ_UNREADABLE)
+                age > MAX_AGE_AFTER_END_MS -> SafeLine.of(CallLines.MIC_READ_DROPPED, Arg.ms(age))
+                else -> SafeLine.of(CallLines.MIC_READ_OK, Arg.ms(age))
             }
         }
     }

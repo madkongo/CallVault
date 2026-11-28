@@ -349,7 +349,7 @@ class CallVerdictTest {
     @Test
     fun `the evidence line says what the verdict was built from and that a mono capture shows no sides`() {
         val mono = track(1, seg(30.0, loud, 0))
-        val line = CallVerdict.evidence(facts(mono, mute = listOf(Span(0L, 1_000L))), CallOutcome.Verified)
+        val line = CallVerdict.evidence(facts(mono, mute = listOf(Span(0L, 1_000L))), CallOutcome.Verified).toString()
         assert("sides=not measurable" in line) { line }
         assert("verdict=VERIFIED" in line) { line }
         assert("muted, by the user or another app" in line) { line }
@@ -427,7 +427,7 @@ class CallVerdictTest {
     @Test
     fun `the evidence line names the dead channel, the tail, its coverage, the offset source and the mic reads`() {
         val f = facts(track(2, seg(30.0, 0, loud)), mute = listOf(Span(0L, 10_000L))).copy(micReads = 3, offsetSource = "call-log")
-        val line = CallVerdict.evidence(f, judge(f))
+        val line = CallVerdict.evidence(f, judge(f)).toString()
         for (key in listOf("dead_ch=0", "zero_from_first_window=true", "tail_ms=0", "tail_covered_ms=", "offset_source=call-log", "mic_reads=3")) {
             assert(key in line) { "$key missing from: $line" }
         }
@@ -577,7 +577,7 @@ class CallVerdictTest {
     @Test
     fun `the verdict line says where the near channel came from`() {
         val f = facts(track(2, seg(30.0, loud, loud))).copy(nearSource = "learned")
-        assert(CallVerdict.evidence(f, judge(f)).contains("near_src=learned"))
+        assert(CallVerdict.evidence(f, judge(f)).toString().contains("near_src=learned"))
     }
 
     // ---- round 6: "certain" is not "learned" ----

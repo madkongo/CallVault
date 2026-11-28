@@ -8,6 +8,9 @@
 
 package com.baba.callvault.services.recording.verdict
 
+import com.baba.callvault.utils.safelog.templates.CallLines
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.data.health.CallOutcome
 import com.baba.callvault.data.health.FailureReason
 import com.baba.callvault.data.health.UnverifiedReason
@@ -247,19 +250,19 @@ object CallVerdict {
 
     /**
      * One always-on line that says what the verdict was built from, so "why was my call flagged / not flagged" can be answered
-     * from a report. No names and no numbers of the user's: only durations, states and counts.
+     * from a report. No names and no numbers of the user's: only durations, states and counts, each through its own typed argument.
      */
-    fun evidence(f: CallFacts, outcome: CallOutcome): String {
+    fun evidence(f: CallFacts, outcome: CallOutcome): SafeLine {
         val track = f.track
         val sides = when {
-            track == null -> "not measured"
-            track.channels < 2 -> "not measurable (mono capture)"
-            else -> "measured"
+            track == null -> CallLines.SIDES_NOT_MEASURED
+            track.channels < 2 -> CallLines.SIDES_MONO
+            else -> CallLines.SIDES_MEASURED
         }
         val connection = when (val c = f.connection) {
-            is Connection.Yes -> "yes offset=${c.answerOffsetMs}ms"
-            Connection.No -> "no"
-            Connection.Unknown -> "unknown"
+            is Connection.Yes -> SafeLine.of(CallLines.CONNECTED_YES, Arg.ms(c.answerOffsetMs))
+            Connection.No -> SafeLine.of(CallLines.CONNECTED_NO)
+            Connection.Unknown -> SafeLine.of(CallLines.WORD_UNKNOWN)
         }
         val fromWindow = windowFrom(f)
         val toWindow = track?.windows ?: 0
@@ -268,13 +271,34 @@ object CallVerdict {
         val tail = track?.let { tailMs(it, fromWindow, toWindow) } ?: 0L
         val end = toWindow.toLong() * WINDOW
         val tailCovered = if (tail > 0) coverage(f.muteSpans + f.holdSpans, end - tail, end) else 0L
-        return "verdict=${describe(outcome)} path=${f.path} finish=${f.finish} connected=$connection offset_source=${f.offsetSource} near_ch=${f.nearChannel ?: "unknown"} near_src=${f.nearSource} " +
-            "measured_ms=${track?.millis ?: -1}${if (track?.truncated == true) " (cut)" else ""} sides=$sides " +
-            "dead_ch=${dead ?: "none"} zero_from_first_window=$zeroFromFirst tail_ms=$tail tail_covered_ms=$tailCovered " +
-            "mute_spans=${f.muteSpans.size} hold_spans=${f.holdSpans.size} hold_unreadable_spans=${f.holdUnknownSpans.size} " +
-            "mic_access=${if (f.micBlockedAtMs.isEmpty()) "not off" else "OFF at +${f.micBlockedAtMs.min()}ms"} mic_reads=${f.micReads} " +
-            "read_fault_ms=${f.readFaultMs} dropped_tail_ms=${f.droppedTailMs}" +
-            if (f.muteSpans.isNotEmpty()) " (the microphone was muted, by the user or another app)" else ""
+        val micAccess = if (f.micBlockedAtMs.isEmpty()) SafeLine.of(CallLines.MIC_ACCESS_NOT_OFF) else SafeLine.of(CallLines.MIC_ACCESS_OFF, Arg.ms(f.micBlockedAtMs.min()))
+        return SafeLine.of(
+            CallLines.VERDICT_EVIDENCE,
+            Arg.line(describeLine(outcome)), Arg.code(f.path), Arg.code(f.finish), Arg.line(connection), Arg.code(OffsetSource.of(f.offsetSource)),
+            f.nearChannel?.let { Arg.count(it) } ?: Arg.line(SafeLine.of(CallLines.WORD_UNKNOWN)), Arg.code(NearSource.of(f.nearSource)),
+            Arg.ms(track?.millis ?: -1L), Arg.line(SafeLine.of(if (track?.truncated == true) CallLines.WORD_CUT else CallLines.WORD_EMPTY)),
+            Arg.line(SafeLine.of(sides)),
+            dead?.let { Arg.count(it) } ?: Arg.line(SafeLine.of(CallLines.WORD_NONE)), Arg.flag(zeroFromFirst), Arg.ms(tail), Arg.ms(tailCovered),
+            Arg.count(f.muteSpans.size), Arg.count(f.holdSpans.size), Arg.count(f.holdUnknownSpans.size),
+            Arg.line(micAccess), Arg.count(f.micReads), Arg.ms(f.readFaultMs), Arg.ms(f.droppedTailMs),
+            Arg.line(SafeLine.of(if (f.muteSpans.isNotEmpty()) CallLines.MIC_MUTED_NOTE else CallLines.WORD_EMPTY)),
+        )
+    }
+
+    /** [describe] as a typed line: the reason names are ours, and the detail is one of the fixed words (else `<detail>`). */
+    fun describeLine(outcome: CallOutcome): SafeLine = when (outcome) {
+        CallOutcome.Verified -> SafeLine.of(CallLines.VERDICT_VERIFIED)
+        is CallOutcome.Failed -> if (outcome.detail == null) SafeLine.of(CallLines.VERDICT_FAILED, Arg.code(outcome.reason))
+        else SafeLine.of(
+            CallLines.VERDICT_FAILED_DETAIL, Arg.code(outcome.reason),
+            Arg.line(SafeLine.of(when (outcome.detail) {
+                "tail dropped" -> CallLines.VERDICT_DETAIL_TAIL_DROPPED
+                "read faults" -> CallLines.VERDICT_DETAIL_READ_FAULTS
+                else -> CallLines.VERDICT_DETAIL_OTHER
+            })),
+        )
+        CallOutcome.NotConnected -> SafeLine.of(CallLines.VERDICT_NOT_CONNECTED)
+        is CallOutcome.Unverified -> SafeLine.of(CallLines.VERDICT_UNVERIFIED, Arg.code(outcome.reason))
     }
 
     /**

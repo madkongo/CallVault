@@ -42,11 +42,12 @@ class ForegroundStartGuardTest {
     }
 
     @Test
-    fun `the log line names the exception type and the message`() {
-        val line = ForegroundStartGuard.describe("START_RECORDING", IllegalStateException("not allowed"), batteryExempt = false)
-        assertTrue(line, line.contains("START_RECORDING"))
+    fun `the log line names the exception type and place, not the message`() {
+        val line = ForegroundStartGuard.describe("START_RECORDING", IllegalStateException("not allowed"), batteryExempt = false).toString()
+        assertTrue(line, line.contains("start-recording"))
         assertTrue(line, line.contains("IllegalStateException"))
-        assertTrue(line, line.contains("not allowed"))
+        // F0c: the class and place, no longer the exception's message (design W3-G12B2 §1.3).
+        assertFalse(line, line.contains("not allowed"))
         assertTrue(line, line.contains("batteryExempt=false"))
         assertFalse(line, line.contains("\n"))
     }
@@ -60,7 +61,7 @@ class ForegroundStartGuardTest {
 
     @Test
     fun `describe tolerates a null message`() {
-        val line = ForegroundStartGuard.describe("STANDBY", RuntimeException(), batteryExempt = true)
+        val line = ForegroundStartGuard.describe("STANDBY", RuntimeException(), batteryExempt = true).toString()
         assertTrue(line, line.contains("RuntimeException"))
     }
 }

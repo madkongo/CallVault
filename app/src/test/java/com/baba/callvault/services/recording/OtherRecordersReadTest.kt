@@ -57,8 +57,8 @@ class OtherRecordersReadTest {
         RecorderConnection.onBinderReceived(recorder)
         assertEquals(OtherRecorders.Outcome.Empty, OtherRecorders.read(context, 1L, 2L))
         every { recorder.diagnosticDump("audio_recording_clients", any()) } throws IllegalStateException("boom")
-        assertEquals(OtherRecorders.Outcome.Failed("IllegalStateException"), OtherRecorders.read(context, 1L, 2L))
-        assertTrue(OtherRecorders.describe(OtherRecorders.Outcome.Busy).contains("earlier read"))
-        assertTrue(OtherRecorders.describe(OtherRecorders.Outcome.TimedOut).contains("in time"))
+        assertEquals(OtherRecorders.Outcome.Failed(IllegalStateException::class), OtherRecorders.read(context, 1L, 2L))
+        assertTrue(OtherRecorders.describe(OtherRecorders.Outcome.Busy).toString().contains("earlier read"))
+        assertTrue(OtherRecorders.describe(OtherRecorders.Outcome.TimedOut).toString().contains("in time"))
     }
 }

@@ -118,7 +118,6 @@ integrations/adb/ShutdownWdHook.kt	line
 integrations/adb/ShutdownWdHook.kt	line
 integrations/adb/ShutdownWdHook.kt	line
 integrations/adb/ShutdownWdHook.kt	line
-integrations/adb/TransportTimeline.kt	"state ($why): ${render(facts)}"
 integrations/adb/TransportTimeline.kt	deathLine( label = label, adbd = AdbShell.adbdDescribedForReport(), usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"), usbState = AdbShell.systemPropertyForReport("sys.usb.state"), )
 integrations/adb/UsbDebuggingRestorer.kt	" allow_charging_adb write=${if (wrote) "ok" else "refused"} now=${UsbOffSnapshot.chargingAdb(context)}"
 integrations/adb/UsbDebuggingRestorer.kt	"USB debugging went OFF: $snapshot → $decision"
@@ -594,7 +593,6 @@ system/storage/StagingLeftoverSweep.kt	"temp sweep: a staging document unchanged
 system/storage/SyncScheduler.kt	"scheduler: periodic sweep CANCELLED (target=$target mode=$mode; was signature=${oldSignature ?: "none"})"
 system/storage/SyncScheduler.kt	"target=$target"
 system/storage/SyncScheduler.kt	if (i == 0) "scheduler: $line, retry backoff linear ${CloudCopyPolicy.SWEEP_BACKOFF_MINUTES} min" else line
-system/storage/SyncSweepWorker.kt	"'$name' was copied by the sweep"
 system/storage/SyncSweepWorker.kt	"copy ${CallEndLog.safeName(name)} ${sourceSize}B stopped by the user after ${fileMs}ms; left for the next run"
 system/storage/SyncSweepWorker.kt	"copy ${CallEndLog.safeName(name)} ${sourceSize}B total=${fileMs}ms $stepTimes -> ${describe(copyResult)}"
 system/storage/SyncSweepWorker.kt	"copy of $safe UNVERIFIED: Drive reports $driveSize bytes, the device file is $sourceSize; the device copy is not deleted on this evidence and the next sweep checks it again"

@@ -1204,7 +1204,7 @@ class RecordingForegroundService : Service() {
             if (second == OTHER_RECORDERS_SAMPLE_SECOND) {
                 readMic("call, 6 s in")
                 val outcome = runCatching { OtherRecorders.read(applicationContext, startedWallMs, System.currentTimeMillis()) }
-                    .getOrElse { OtherRecorders.Outcome.Failed(it.javaClass.simpleName) }
+                    .getOrElse { OtherRecorders.Outcome.Failed(it::class) }
                 if (outcome !is OtherRecorders.Outcome.Read) {
                     CallEndLog.record(applicationContext, "other recorders during the call: ${OtherRecorders.describe(outcome)}")
                 }
