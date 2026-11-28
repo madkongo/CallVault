@@ -122,4 +122,26 @@ class ExitClassTest {
         val skeleton = AppStopHistory.stopReasonSkeleton("stop $pkg due to " + "x".repeat(200), pkg)
         assertEquals(60, skeleton.length)
     }
+
+    // Round 2 (rv-g17b-r1 L1 + Kotlin LOWs): tags without a space, tagged package-manager kills, case.
+
+    @Test
+    fun `a tag with no space after it is still removed`() {
+        assertClass(ExitClass.USER_STOP, "[STOP APP]fully stop $pkg/0 by user request")
+        assertClass(ExitClass.APP_UPDATE, "[FORCE STOP]stop $pkg due to installPackageLI")
+    }
+
+    @Test
+    fun `a tagged package-manager kill is PACKAGE_CHANGE`() {
+        assertClass(ExitClass.PACKAGE_CHANGE, "[FORCE STOP] stop $pkg due to hiding pkg")
+        assertClass(ExitClass.PACKAGE_CHANGE, "[FORCE STOP] stop $pkg due to setEnabledSetting")
+    }
+
+    @Test
+    fun `the user-stop forms and due to match in any case, the update reason only exactly`() {
+        assertClass(ExitClass.USER_STOP, "Fully Stop $pkg/0 By User Request")
+        assertClass(ExitClass.USER_STOP, "Stop $pkg Due To From Pid 12")
+        assertClass(ExitClass.APP_UPDATE, "Stop $pkg DUE TO installPackageLI")
+        assertClass(ExitClass.UNKNOWN_STOP, "stop $pkg due to installpackageli")
+    }
 }

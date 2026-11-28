@@ -96,10 +96,13 @@ object AppStopHistory {
         val description = exit.description ?: return ExitClass.NO_TEXT
         if (!description.contains("stop", ignoreCase = true)) return ExitClass.CLOSED
         val text = withoutTag(description)
-        if (text.startsWith("fully stop ") && text.endsWith(" by user request")) return ExitClass.USER_STOP
+        // Case-blind where Android's or an OEM's wording may vary; the package-manager reasons are code names, exact.
+        if (text.startsWith("fully stop ", ignoreCase = true) && text.endsWith(" by user request", ignoreCase = true)) {
+            return ExitClass.USER_STOP
+        }
         val reason = stopReason(text)
         return when {
-            reason.startsWith("from pid ") -> ExitClass.USER_STOP
+            reason.startsWith("from pid ", ignoreCase = true) -> ExitClass.USER_STOP
             reason == UPDATE_REASON -> ExitClass.APP_UPDATE
             reason in PACKAGE_CHANGE_REASONS || reason == HIDING_REASON || reason.startsWith("$HIDING_REASON ") -> ExitClass.PACKAGE_CHANGE
             else -> ExitClass.UNKNOWN_STOP
@@ -137,16 +140,21 @@ object AppStopHistory {
         return out.toString().take(SKELETON_MAX)
     }
 
-    /** [description] without a leading "[...] " tag. */
+    /** [description] without a leading "[...]" tag (with or without a space after it). */
     private fun withoutTag(description: String): String {
         val text = description.trim()
         if (!text.startsWith("[")) return text
-        val end = text.indexOf("] ")
-        return if (end < 0) text else text.substring(end + 2).trim()
+        val end = text.indexOf(']')
+        return if (end < 0) text else text.substring(end + 1).trim()
     }
 
-    /** The text after " due to ", trimmed, or "" when there is none. */
-    private fun stopReason(text: String): String = text.substringAfter(" due to ", missingDelimiterValue = "").trim()
+    /** The text after " due to " (any case), trimmed, or "" when there is none. */
+    private fun stopReason(text: String): String {
+        val at = text.indexOf(DUE_TO, ignoreCase = true)
+        return if (at < 0) "" else text.substring(at + DUE_TO.length).trim()
+    }
+
+    private const val DUE_TO = " due to "
 
     /** The newest user stop, or null. */
     fun latestUserStop(exits: List<ExitRecord>): ExitRecord? = exits.filter(::isUserStop).maxByOrNull { it.atMillis }
