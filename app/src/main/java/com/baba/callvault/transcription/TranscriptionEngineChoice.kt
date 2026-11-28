@@ -50,6 +50,8 @@ sealed interface TranscriptionEngineChoice {
             model: TranscriptionModel,
             isNamedRun: Boolean,
             serviceOverride: TranscriptionService? = null,
+            /** The one recording a one-run http OK was given for (HttpOneRun), or null. */
+            oneRunName: String? = null,
         ): TranscriptionEngineChoice {
             val service = serviceOverride ?: prefs.getTranscriptionService()
             val modelPath = if (service.isCloud) null else ModelRepository.pathFor(context, model)?.absolutePath
@@ -65,7 +67,7 @@ sealed interface TranscriptionEngineChoice {
                     val key = CloudKeyStore(context).get(service).takeIf { prefs.hasCloudConsent(service) }
                     if ((endpoint == null || key == null) && !isNamedRun) return CloudNotSetUp
                     val label = endpoint?.label ?: service.preset?.displayName ?: service.key
-                    val transcriber = endpoint?.let { CloudTranscriber(it, key, CloudTranscriptionClient.forEndpoint(context, it)).asTranscriber() }
+                    val transcriber = endpoint?.let { CloudTranscriber(it, key, CloudTranscriptionClient.forEndpoint(context, it, oneRunName = oneRunName)).asTranscriber() }
                         ?: Transcriber { _, _, _, _, _, _, _ -> throw CloudError.notSetUp(label) }
                     Run(
                         modelId = endpoint?.engineId ?: "${CloudEndpoint.ENGINE_PREFIX}${service.key}",

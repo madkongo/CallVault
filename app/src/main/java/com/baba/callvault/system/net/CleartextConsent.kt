@@ -121,17 +121,19 @@ object CleartextConsent {
         private val pinnedOrigin: String? = null,
         /** The one-run OK (an unreadable network key); see [OneRunToken]. */
         private val oneRun: OneRunToken = HttpOneRun.token,
+        /** The recording this send is for; the one-run token serves only that recording. */
+        private val oneRunName: String? = null,
     ) : HttpsOnly.Policy {
         private val configuredHost = hostOf(configuredUrl)
 
-        /** This policy (one send) claimed the one-run token: its own later requests to the same origin go on. */
+        /** What this policy (one send) claimed the one-run token for: each later request is checked against both (security r3 LOW-E). */
         private var ownsOneRun = false
 
         /** Only for a network whose key cannot be read (an OK that could be kept never reaches here), and for one send. */
         private fun oneRunAllows(ask: Status.Ask): Boolean {
             if (ask.networkKey != null) return false
             if (ownsOneRun) return true
-            ownsOneRun = oneRun.claim(ask.origin, ask.isPrivate)
+            ownsOneRun = oneRun.claim(ask.origin, ask.isPrivate, oneRunName)
             return ownsOneRun
         }
 

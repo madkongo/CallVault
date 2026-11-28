@@ -30,11 +30,11 @@ class OneRunToken(private val clock: () -> Long = System::currentTimeMillis) {
         current = Grant(origin, isPrivate, name, clock() + VALID_MS, claimed = false)
     }
 
-    /** True once, for a send to [origin] that is [isPrivate] now, inside the valid time. Anything else leaves the token as it is. */
+    /** True once, for [name]'s send to [origin] that is [isPrivate] now, inside the valid time (security r3 LOW-D: only that recording). Anything else leaves the token as it is. */
     @Synchronized
-    fun claim(origin: String, isPrivate: Boolean): Boolean {
+    fun claim(origin: String, isPrivate: Boolean, name: String?): Boolean {
         val g = current ?: return false
-        if (g.claimed || clock() > g.expiresAt || g.origin != origin || g.isPrivate != isPrivate) return false
+        if (g.claimed || clock() > g.expiresAt || g.origin != origin || g.isPrivate != isPrivate || g.name != name) return false
         g.claimed = true
         return true
     }

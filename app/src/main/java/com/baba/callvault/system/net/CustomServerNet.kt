@@ -60,9 +60,9 @@ object CustomServerNet {
     }
 
     /** The send policy for the custom server at [url], as set on this phone now. */
-    fun policy(context: Context, url: String, pinnedOrigin: String? = null): HttpsOnly.Policy {
+    fun policy(context: Context, url: String, pinnedOrigin: String? = null, oneRunName: String? = null): HttpsOnly.Policy {
         val app = context.applicationContext
-        return CleartextConsent.CustomServerPolicy(url, PrefsStore(AppPreferences(app)), resolver, { CleartextNetworkKey.current(app) }, pinnedOrigin)
+        return CleartextConsent.CustomServerPolicy(url, PrefsStore(AppPreferences(app)), resolver, { CleartextNetworkKey.current(app) }, pinnedOrigin, oneRunName = oneRunName)
     }
 
     /** What the settings field shows for [url] now. Blocking (a name lookup): call it off the main thread. */

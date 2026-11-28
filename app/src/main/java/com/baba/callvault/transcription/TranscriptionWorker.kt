@@ -149,7 +149,7 @@ class TranscriptionWorker(
         // A per-run engine from "transcribe again" (#72); only a named run carries one.
         val serviceOverride = inputData.getString(KEY_SERVICE)?.let { TranscriptionService.fromKey(it) }
         val engine = when (val chosen = TranscriptionEngineChoice.choose(
-            applicationContext, prefs, model, isNamedRun = single != null, serviceOverride = serviceOverride,
+            applicationContext, prefs, model, isNamedRun = single != null, serviceOverride = serviceOverride, oneRunName = single,
         )) {
             is TranscriptionEngineChoice.Run -> chosen
             // Retry rather than fail: the model may still be downloading, and the work should pick up

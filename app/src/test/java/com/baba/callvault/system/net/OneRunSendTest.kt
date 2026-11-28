@@ -35,7 +35,7 @@ class OneRunSendTest {
 
     /** One send: a policy as the transcription worker builds it, with no readable network key. */
     private fun send(resolver: CleartextHost.Resolver = noDns, to: String = url) =
-        CleartextConsent.CustomServerPolicy(url, store, resolver, { null }, oneRun = token).check(URL(to))
+        CleartextConsent.CustomServerPolicy(url, store, resolver, { null }, oneRun = token, oneRunName = "a.m4a").check(URL(to))
 
     private val allowed = HttpsOnly.Check.Allowed
     private val refused = HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NEEDS_CONSENT)
@@ -43,7 +43,7 @@ class OneRunSendTest {
     @Test
     fun `one send passes, all of its requests, and nothing is written`() {
         token.grant(origin, isPrivate = true, name = "a.m4a")
-        val policy = CleartextConsent.CustomServerPolicy(url, store, noDns, { null }, oneRun = token)
+        val policy = CleartextConsent.CustomServerPolicy(url, store, noDns, { null }, oneRun = token, oneRunName = "a.m4a")
 
         assertEquals(allowed, policy.check(URL(url)))
         assertEquals(allowed, policy.check(URL("$url/audio")))
@@ -79,7 +79,7 @@ class OneRunSendTest {
         token.grant("192.168.1.9:8000", isPrivate = true, name = "a.m4a")
 
         assertEquals(refused, send())
-        assertTrue(token.claim("192.168.1.9:8000", isPrivate = true))
+        assertTrue(token.claim("192.168.1.9:8000", isPrivate = true, "a.m4a"))
     }
 
     @Test
@@ -87,19 +87,19 @@ class OneRunSendTest {
         // The name resolved private at the OK, and public now.
         token.grant("nas.local:80", isPrivate = true, name = "a.m4a")
         val publicNow = CleartextHost.Resolver { listOf(byteArrayOf(8, 8, 8, 8)) }
-        val policy = CleartextConsent.CustomServerPolicy("http://nas.local/v1", store, publicNow, { null }, oneRun = token)
+        val policy = CleartextConsent.CustomServerPolicy("http://nas.local/v1", store, publicNow, { null }, oneRun = token, oneRunName = "a.m4a")
 
         assertEquals(refused, policy.check(URL("http://nas.local/v1")))
-        assertTrue(token.claim("nas.local:80", isPrivate = true))
+        assertTrue(token.claim("nas.local:80", isPrivate = true, "a.m4a"))
     }
 
     @Test
     fun `a readable network key never touches the token`() {
         token.grant(origin, isPrivate = true, name = "a.m4a")
-        val policy = CleartextConsent.CustomServerPolicy(url, store, noDns, { "wifi:home" }, oneRun = token)
+        val policy = CleartextConsent.CustomServerPolicy(url, store, noDns, { "wifi:home" }, oneRun = token, oneRunName = "a.m4a")
 
         assertEquals(refused, policy.check(URL(url)))
-        assertTrue(token.claim(origin, isPrivate = true))
+        assertTrue(token.claim(origin, isPrivate = true, "a.m4a"))
     }
 
     @Test
@@ -111,7 +111,7 @@ class OneRunSendTest {
         token.finish("a.m4a")
 
         assertFalse(token.holds("a.m4a"))
-        assertFalse(token.claim(origin, isPrivate = true))
+        assertFalse(token.claim(origin, isPrivate = true, "a.m4a"))
     }
 
     @Test
@@ -178,4 +178,16 @@ class OneRunSendTest {
         assertTrue(dialog.contains("R.string.g13a_http_consent_once"))
         assertTrue(dialog.contains("ask.networkKey == null"))
     }
+
+    @Test
+    fun `the token serves only the recording it was given for`() {
+        token.grant(origin, isPrivate = true, name = "a.m4a")
+
+        assertFalse(token.claim(origin, isPrivate = true, name = "b.m4a"))
+        assertFalse(token.claim(origin, isPrivate = true, name = null))
+        val other = CleartextConsent.CustomServerPolicy(url, store, noDns, { null }, oneRun = token, oneRunName = "b.m4a")
+        assertEquals(refused, other.check(URL(url)))
+        assertTrue(token.claim(origin, isPrivate = true, name = "a.m4a"))
+    }
+
 }
