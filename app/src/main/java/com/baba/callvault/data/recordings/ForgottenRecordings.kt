@@ -12,6 +12,7 @@ import android.content.Context
 import com.baba.callvault.data.recordings.DeviceFolderRescan.Listed
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.data.transcripts.TranscriptRekey
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.transcription.TranscriptionInFlight
 import com.baba.callvault.utils.AppLogger
@@ -40,7 +41,6 @@ object ForgottenRecordings {
     private const val TAG = "CV:Forgotten"
     private const val FILE = "cv_forgotten_recordings"
     private const val KEY_PREFIX = "forgotten:"
-    private const val NAME_LOG_CHARS = 60
 
     /** What a tap on Attach did. A refusal says which of the three reasons, so the card can tell the user what to do (N2-065). */
     enum class AttachResult(val isRefused: Boolean) {
@@ -80,10 +80,10 @@ object ForgottenRecordings {
         write(context, record)
         if (!mover(context, name, key)) {
             remove(context, key)
-            journal(context, "the data of '${name.take(NAME_LOG_CHARS)}' could not be set aside; it stays under its name")
+            journal(context, "the data of ${CallEndLog.safeName(name)} could not be set aside; it stays under its name")
             return null
         }
-        journal(context, "set aside the data of a forgotten call '${name.take(NAME_LOG_CHARS)}' under its own key; nothing deleted")
+        journal(context, "set aside the data of a forgotten call ${CallEndLog.safeName(name)} under its own key; nothing deleted")
         return record
     }
 
@@ -191,7 +191,7 @@ object ForgottenRecordings {
             else refuse(context, "the data could not be moved", AttachResult.REFUSED_RECORD_GONE)
         }
         remove(context, key)
-        journal(context, "the user attached a forgotten call's data to '${to.take(NAME_LOG_CHARS)}'")
+        journal(context, "the user attached a forgotten call's data to ${CallEndLog.safeName(to)}")
         return AttachResult.ATTACHED
     }
 

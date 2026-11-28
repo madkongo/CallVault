@@ -90,7 +90,7 @@ object RetentionScheduler {
         if (decision.policy != ExistingPeriodicWorkPolicy.KEEP) {
             UsbDebuggingEvents.record(
                 context,
-                "retention: sweep re-scheduled (${if (forceReanchor) "time or zone changed" else "settings changed"}) '$newSignature', first run in " +
+                "retention: sweep re-scheduled (${if (forceReanchor) "time or zone changed" else "settings changed"}) signature=$newSignature, first run in " +
                     "${nextDailyDelayMillis(hour, minute) / 60_000} min",
             )
         }

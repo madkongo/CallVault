@@ -49,7 +49,7 @@ internal object CopyProof {
         )
         val reply = (outcome as? DriveCopyClient.Outcome.Reply)?.let { DriveCopyProtocol.readVerifyReply(it.data) }
         val answer = reply?.answer ?: Verify.UNKNOWN
-        journal("copy proof ${CallEndLog.safeName(name)}: ${answer.name} bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=${mode.name}")
+        journal("copy proof ${CallEndLog.safeName(name)}: $answer bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=$mode")
         // Round 5 (L1): a proof's evidence also holds the document's lastModified, read by URI right after the proof.
         val mtime = if (answer == Verify.VERIFIED) statMtime(copier, driveUri) else -1L
         return Outcome(answer, "the in-run proof answered ${answer.name}", mtime)

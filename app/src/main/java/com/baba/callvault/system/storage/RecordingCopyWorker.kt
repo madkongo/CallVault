@@ -18,6 +18,7 @@ import androidx.work.WorkerParameters
 import com.baba.callvault.R
 import com.baba.callvault.data.recordings.RecordingCatalog
 import com.baba.callvault.services.recording.RecordingNotificationHelper
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.AppLogger
 
 /**
@@ -59,8 +60,8 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             // retrying one forever is what kept re-uploading recordings hours after the call.
             val gone = DocumentProbe.stateOf(applicationContext, src) == DocState.MISSING // a provider error is not "gone"
             val what = if (gone) "the source file is gone" else "the source is empty (size=$srcSize)"
-            AppLogger.e(TAG, "Not copying '$name' to Drive: $what")
-            DriveCopyJournal.record(applicationContext, "'$name' not copied after the call: $what")
+            AppLogger.e(TAG, "Not copying ${CallEndLog.safeName(name)} to Drive: $what")
+            DriveCopyJournal.record(applicationContext, "${CallEndLog.safeName(name)} not copied after the call: $what")
             return Result.failure()
         }
 
@@ -95,7 +96,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
                 driveMtime = mtime
                 DriveCopyJournal.record(
                     applicationContext,
-                    "copy '$name' ${srcSize}B total=${SystemClock.elapsedRealtime() - started}ms $steps -> ${r.javaClass.simpleName}" +
+                    "copy ${CallEndLog.safeName(name)} ${srcSize}B total=${SystemClock.elapsedRealtime() - started}ms $steps -> ${r.javaClass.simpleName}" +
                         (if (r is SafHelper.CopyResult.Failed) " (${r.reason})" else "") + " (after the call, attempt ${runAttemptCount + 1}, deleteLocal=$deleteLocal)",
                 )
                 r
@@ -103,29 +104,29 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             else -> SafHelper.CopyResult.Failed(
                 if (outcome is DriveCopyClient.Outcome.TimedOut) "Drive gave no answer in time" else "the Drive copier process died",
             ).also {
-                DriveCopyJournal.record(applicationContext, "copy '$name' ${srcSize}B FAILED after ${SystemClock.elapsedRealtime() - started}ms (${it.reason}; after the call, attempt ${runAttemptCount + 1})")
+                DriveCopyJournal.record(applicationContext, "copy ${CallEndLog.safeName(name)} ${srcSize}B FAILED after ${SystemClock.elapsedRealtime() - started}ms (${it.reason}; after the call, attempt ${runAttemptCount + 1})")
             }
         }
         if (copyResult !is SafHelper.CopyResult.Failed) {
-            DriveBackupNotice.onDriveReached(applicationContext, "'$name' reached Drive after the call")
+            DriveBackupNotice.onDriveReached(applicationContext, "${CallEndLog.safeName(name)} reached Drive after the call")
         }
         return when (val result = copyResult) {
             is SafHelper.CopyResult.AlreadyPresent -> {
                 if (FolderOverlap.isSameFile(applicationContext, src, result.uri)) {
                     // The "Drive" folder is the recording folder: the copy we found is the recording itself.
                     // Deleting it now would delete the only copy (Xiaomi report, 2026-11-04). Keep it.
-                    AppLogger.e(TAG, "'$name': the Drive folder is the recording folder; keeping the device copy, nothing uploaded")
-                    DriveCopyJournal.record(applicationContext, "'$name': the Drive folder is the recording folder; device copy kept, nothing uploaded")
+                    AppLogger.e(TAG, "${CallEndLog.safeName(name)}: the Drive folder is the recording folder; keeping the device copy, nothing uploaded")
+                    DriveCopyJournal.record(applicationContext, "${CallEndLog.safeName(name)}: the Drive folder is the recording folder; device copy kept, nothing uploaded")
                     return Result.success()
                 }
-                AppLogger.i(TAG, "'$name' is already in Drive; not uploading it again")
+                AppLogger.i(TAG, "${CallEndLog.safeName(name)} is already in Drive; not uploading it again")
                 // Found by NAME (round 3, R2-H1 and Q36): a stale or lying entry looks exactly like this. Its size is recorded only if
                 // this run's proof verifies it, so retention, the size cap and UnstarRisk treat an unproven copy as absent.
                 finish(copier, name, result.uri, deleteLocal, src, isSidecar, driveSize, foundByName = true)
             }
 
             is SafHelper.CopyResult.Copied -> {
-                AppLogger.i(TAG, "Recording copied to Drive ('$name', ${result.bytes} bytes, deleteLocal=$deleteLocal)")
+                AppLogger.i(TAG, "Recording copied to Drive (${CallEndLog.safeName(name)}, ${result.bytes} bytes, deleteLocal=$deleteLocal)")
                 finish(copier, name, result.uri, deleteLocal, src, isSidecar, driveSize, foundByName = false, driveMtime = driveMtime)
             }
 
@@ -178,12 +179,12 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         // as proof the call is in Drive (review C7). A copy found by name gets a size only when this run proved it (R2-H1).
         val recorded = if (foundByName && !isSidecar && proof?.verified != true) null else CloudCopyPolicy.driveSizeToRecord(driveSize)
         if (!isSidecar && recorded == null) {
-            AppLogger.w(TAG, "'$name': Drive reported no size for its copy; recorded without one, so the device copy is not yet treated as backed up")
+            AppLogger.w(TAG, "${CallEndLog.safeName(name)}: Drive reported no size for its copy; recorded without one, so the device copy is not yet treated as backed up")
         }
         if (driveSize == 0L) {
             // A 0-byte Drive document is what an upload still settling, or an interrupted one, looks like (quirk Q47). It is
             // not replaced here (deleting it lost recordings); SafHelper replaces one only after a day and a whole new copy (EmptyDriveCopyPolicy). Say so always-on instead of letting it pass as a copy.
-            val line = "'$name': Drive copy reads 0 bytes; not treated as a verified copy, the device copy is kept (after the call)"
+            val line = "${CallEndLog.safeName(name)}: Drive copy reads 0 bytes; not treated as a verified copy, the device copy is kept (after the call)"
             AppLogger.w(TAG, line)
             DriveCopyJournal.record(applicationContext, line)
         }
@@ -195,7 +196,7 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
             isSidecar = isSidecar,
             mayDelete = localDocument != null,
             stamp = { clearLocal -> RecordingCatalog.markDrive(applicationContext, name, driveUri, recorded, deleteLocalAfter = clearLocal, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN) },
-            delete = { SafHelper.deleteDocument(localDocument!!, "the device copy of '$name'") },
+            delete = { SafHelper.deleteDocument(localDocument!!, "the device copy of ${CallEndLog.safeName(name)}") },
         )
         // Strong evidence for this Drive copy (Q36, round 4): a VERIFIED proof, or our own fresh upload whose full size Drive reported.
         if (!isSidecar) {
@@ -208,11 +209,11 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
         if (deleteLocal) {
             DriveCopyJournal.record(
                 applicationContext,
-                "device copy of '$name' " + when {
+                "device copy of ${CallEndLog.safeName(name)} " + when {
                     deletedLocally -> "DELETED after Drive reported $driveSize bytes (after the call)"
                     stillNeeded -> "KEPT: a transcription still needs it; the move proof takes it later (after the call)"
                     isSameFile -> "KEPT: the Drive copy is the same file as the device file (or could not be told apart from it; after the call)"
-                    verified && !mayLeave -> "KEPT: its origin is ${owner.name.lowercase()}, so it is copied only (after the call)"
+                    verified && !mayLeave -> "KEPT: its origin is ${owner.toString().lowercase()}, so it is copied only (after the call)"
                     verified && !proven -> "KEPT: no proof in this run (${proof?.why ?: "not run"}); the move proof decides later (after the call)"
                     !verified -> "KEPT: Drive reports $driveSize bytes, which does not match the device file (not verified; after the call)"
                     else -> "KEPT: the provider refused the delete (after the call)"
@@ -228,16 +229,16 @@ class RecordingCopyWorker(ctx: Context, params: WorkerParameters) : CoroutineWor
      */
     private suspend fun giveUpOrRetry(name: String, reason: String, isSidecar: Boolean, fromCatchUp: Boolean): Result {
         if (!CloudCopyPolicy.isLastAttempt(runAttemptCount)) {
-            AppLogger.w(TAG, "Copy of '$name' to Drive failed ($reason); retrying (attempt ${runAttemptCount + 1})")
-            DriveCopyJournal.record(applicationContext, "'$name' after the call: failed ($reason); will retry (attempt ${runAttemptCount + 1} of ${CloudCopyPolicy.MAX_ATTEMPTS})")
+            AppLogger.w(TAG, "Copy of ${CallEndLog.safeName(name)} to Drive failed ($reason); retrying (attempt ${runAttemptCount + 1})")
+            DriveCopyJournal.record(applicationContext, "${CallEndLog.safeName(name)} after the call: failed ($reason); will retry (attempt ${runAttemptCount + 1} of ${CloudCopyPolicy.MAX_ATTEMPTS})")
             return Result.retry()
         }
-        AppLogger.e(TAG, "Giving up on copying '$name' to Drive after ${runAttemptCount + 1} attempts ($reason). The device copy is kept.")
-        DriveCopyJournal.record(applicationContext, "'$name' after the call: GAVE UP after ${runAttemptCount + 1} attempts ($reason); the device copy is kept")
+        AppLogger.e(TAG, "Giving up on copying ${CallEndLog.safeName(name)} to Drive after ${runAttemptCount + 1} attempts ($reason). The device copy is kept.")
+        DriveCopyJournal.record(applicationContext, "${CallEndLog.safeName(name)} after the call: GAVE UP after ${runAttemptCount + 1} attempts ($reason); the device copy is kept")
         // Only the audio copy is worth interrupting the user over. A sidecar that misses Drive is a
         // details/transcript file whose recording is already backed up; log it and stay quiet.
         if (!isSidecar && !mayPostGiveUpNotice(applicationContext, name, fromCatchUp, System.currentTimeMillis())) {
-            DriveCopyJournal.record(applicationContext, "'$name' after a catch-up: the give-up notice was already shown in this failure episode")
+            DriveCopyJournal.record(applicationContext, "${CallEndLog.safeName(name)} after a catch-up: the give-up notice was already shown in this failure episode")
         } else if (!isSidecar) {
             runCatching {
                 RecordingNotificationHelper(applicationContext)

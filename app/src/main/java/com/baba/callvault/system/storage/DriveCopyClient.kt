@@ -135,7 +135,7 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
         val bound = try {
             appContext.bindService(Intent(appContext, DriveCopyService::class.java), conn, Context.BIND_AUTO_CREATE)
         } catch (t: Throwable) {
-            journal("copier bind: bindService threw ${t.javaClass.simpleName}: ${t.message}")
+            journal("copier bind: bindService threw ${t.javaClass.simpleName}")
             false
         }
         journal("copier bind: bindService returned $bound")
@@ -168,7 +168,7 @@ class DriveCopyClient(context: Context, private val honorStop: Boolean = true) :
         })
         val sent = runCatching {
             service?.send(Message.obtain(null, what).also { it.data = data; it.arg1 = seq; it.replyTo = replyTo })
-        }.onFailure { journal("copier send: $label threw ${it.javaClass.simpleName}: ${it.message}") }
+        }.onFailure { journal("copier send: $label threw ${it.javaClass.simpleName}") }
             .isSuccess && service != null
         if (!sent) {
             close()

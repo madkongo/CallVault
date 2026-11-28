@@ -28,6 +28,7 @@ import com.baba.callvault.data.transcripts.db.TranscriptDatabase
 import com.baba.callvault.data.transcripts.db.TranscriptState
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
 import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.system.storage.DriveCopyJournal
 import com.baba.callvault.transcription.AudioDecoder
 import com.baba.callvault.transcription.TranscriptionInFlight
@@ -136,9 +137,9 @@ object AppCallJoinSuggestion {
             // Marked before posting: a crash while posting must not lead to the same offer every run. Committed: it must
             // survive a process kill, or the same pair is offered again.
             store.edit().putLong(key, now).commit()
-            journal(context, "offering to join the two parts of one call: ${pair.first.take(NAME_LOG_CHARS)} + ${pair.then.take(NAME_LOG_CHARS)}")
+            journal(context, "offering to join the two parts of one call: ${CallEndLog.safeName(pair.first)} + ${CallEndLog.safeName(pair.then)}")
             runCatching { poster(context, Suggestion(pair.first, pair.then, b.app.orEmpty(), b.contact.orEmpty())) }
-                .onFailure { journal(context, "the offer could not be posted: ${it.message}") }
+                .onFailure { journal(context, "the offer could not be posted: ${it.javaClass.simpleName}") }
             offered++
         }
         return offered
@@ -220,7 +221,7 @@ class AppCallJoinSuggestionWorker(context: Context, params: WorkerParameters) : 
     override suspend fun doWork(): Result {
         if (AppCallJoinSuggestion.isBusy() && runAttemptCount < MAX_WAITS) return Result.retry()
         runCatchingSuspend { AppCallJoinSuggestion.run(applicationContext) }
-            .onFailure { DriveCopyJournal.record(applicationContext, "app-call join: the check failed: ${it.javaClass.simpleName}: ${it.message}") }
+            .onFailure { DriveCopyJournal.record(applicationContext, "app-call join: the check failed: ${it.javaClass.simpleName}") }
         return Result.success()
     }
 
@@ -252,7 +253,7 @@ object AppCallJoin {
         if (AppCallJoinSuggestion.namesWithTranscriptionWork(context, listOf(first, then)).isNotEmpty()) {
             return refuse(context, "transcription work is queued, running or parked for a part")
         }
-        DriveCopyJournal.record(context, "app-call join: the user tapped Join for ${first.take(NAME_CHARS)} + ${then.take(NAME_CHARS)}")
+        DriveCopyJournal.record(context, "app-call join: the user tapped Join for ${CallEndLog.safeName(first)} + ${CallEndLog.safeName(then)}")
         val outcome = runCatchingSuspend { merger(context, first, then) }
             .getOrElse { MergeService.Outcome.Failed(MergeFailure.JOIN_FAILED, "${it.javaClass.simpleName}: ${it.message}") }
         DriveCopyJournal.record(context, "app-call join: result ${outcome.javaClass.simpleName}")
@@ -265,7 +266,6 @@ object AppCallJoin {
         return MergeService.Outcome.Refused(MergeFailure.NOT_AVAILABLE, why)
     }
 
-    private const val NAME_CHARS = 60
 }
 
 /** Carries out a tap on Join off the broadcast thread. */

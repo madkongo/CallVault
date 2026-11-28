@@ -82,11 +82,11 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             throw e
         } catch (t: Throwable) {
             val again = CloudCopyPolicy.shouldRetryListFailure(runAttemptCount)
-            journal("sweep crashed after ${SystemClock.elapsedRealtime() - sweepStart}ms: ${t.javaClass.simpleName}: ${t.message}; ${if (again) "will retry" else "giving up until the next scheduled run"}")
+            journal("sweep crashed after ${SystemClock.elapsedRealtime() - sweepStart}ms: ${t.javaClass.simpleName}; ${if (again) "will retry" else "giving up until the next scheduled run"}")
             AppLogger.e(TAG, "Sweep crashed", t)
             if (DriveBackupNotice.isGivingUp(runAttemptCount)) {
                 DriveBackupNotice.onGaveUp(
-                    applicationContext, DriveBackupNotice.Reason.ERROR, "sweep crashed: ${t.javaClass.simpleName}: ${t.message}",
+                    applicationContext, DriveBackupNotice.Reason.ERROR, "sweep crashed: ${t.javaClass.simpleName}",
                     detail = t.javaClass.simpleName,
                 )
             }
@@ -539,7 +539,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         }.onFailure {
             if (done == 0) {
                 AppLogger.w(TAG, "Could not show the Drive copy notification: ${it.message}")
-                journal("copy notification could not be shown: ${it.javaClass.simpleName}: ${it.message}")
+                journal("copy notification could not be shown: ${it.javaClass.simpleName}")
             }
         }
     }

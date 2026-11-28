@@ -72,8 +72,8 @@ class DriveCopyService : Service() {
                     // Inside the copier process, where the persisted grant for the folder is read from.
                     DriveCopyHandler.handle(applicationContext, msg.what, msg.data)
                 }.getOrElse {
-                    journal("message ${msg.what} failed outside the handler: ${it.javaClass.simpleName}: ${it.message}")
-                    DriveCopyProtocol.failureReply("${it.javaClass.simpleName}: ${it.message}")
+                    journal("message ${msg.what} failed outside the handler: ${it.javaClass.simpleName}")
+                    DriveCopyProtocol.failureReply(it.javaClass.simpleName)
                 }
                 send(msg, reply)
             }
@@ -98,13 +98,13 @@ class DriveCopyService : Service() {
         }
         val sent = runCatching { msg.replyTo?.send(reply) }
         val failure = sent.exceptionOrNull() ?: return
-        val cause = "${failure.javaClass.simpleName}: ${failure.message}"
+        val cause = failure.javaClass.simpleName
         journal("reply to message ${msg.what} could not be sent ($bytes bytes, $entries entries): $cause; sending a failure reply instead")
         reply.data.getString(DriveCopyProtocol.K_LIST_FILE)?.let { runCatching { java.io.File(it).delete() } }
         val small = DriveCopyProtocol.replyTo(msg)
         small.data = DriveCopyProtocol.failureReply(DriveCopyProtocol.tooLargeReason(entries, bytes, cause))
         runCatching { msg.replyTo?.send(small) }
-            .onFailure { journal("the failure reply for message ${msg.what} could not be sent either: ${it.javaClass.simpleName}: ${it.message}") }
+            .onFailure { journal("the failure reply for message ${msg.what} could not be sent either: ${it.javaClass.simpleName}") }
     }
 
     private fun parcelSize(b: Bundle): Int {

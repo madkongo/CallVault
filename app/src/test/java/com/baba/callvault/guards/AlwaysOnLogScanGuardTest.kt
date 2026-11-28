@@ -57,34 +57,21 @@ class AlwaysOnLogScanGuardTest {
     }
 
     object Scanner {
-        private val sink = Regex("""\b(?:CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record)\s*\(""")
-        private val interpolation = Regex("""\$\{([^}]*)\}|\$([A-Za-z_]\w*)""")
+        private val sink = Regex("""\b(?:$ALWAYS_ON_SINKS)\s*\(""")
         private val risky = Regex("""(?i)\.message|\.localizedMessage|name|number|contact|caller|display|ssid|uri|path""")
 
+        /** A boolean or a count says nothing of a person: `x != null`, `names.size`, `a.size - b.size`. */
+        private val booleanOrCount = Regex("""(?:[!=]=\s*null|\.isEmpty\(\)|\.isNotEmpty\(\))\s*$|^[\w.?]+\.size(?:\s*[-+]\s*[\w.?]+\.size)*\s*$""")
+
         fun scan(src: String): List<Hit> {
-            val cl = GuardKit.clean(src)
-            val hits = mutableListOf<Hit>()
-            val fns = GuardKit.functions(cl)
-            for (m in sink.findAll(cl.masked)) {
-                val open = m.range.last
-                val close = GuardKit.matching(cl.masked, open)
-                if (close < 0) continue
-                val args = cl.code.substring(open, close)
-                for (i in interpolation.findAll(args)) {
-                    val expr = i.groupValues[1].ifEmpty { i.groupValues[2] }
-                    if (expr.contains("describe(") || expr.contains("safeName(")) continue
-                    if (risky.containsMatchIn(expr)) hits += cl.hit(open + i.range.first)
-                }
-                // A line built in a local val and passed by name (same function): its template is what reaches the file.
-                for ((declAt, template) in GuardKit.localTemplates(cl, fns, open, cl.masked.substring(open, close))) {
-                    for (i in interpolation.findAll(template)) {
-                        val expr = i.groupValues[1].ifEmpty { i.groupValues[2] }
-                        if (expr.contains("describe(") || expr.contains("safeName(")) continue
-                        if (risky.containsMatchIn(expr)) hits += cl.hit(declAt + i.range.first)
-                    }
-                }
-            }
-            return hits.distinctBy { it.line to it.text }
+            val (cl, found) = interpolations(src, sink)
+            return found.filter { (at, raw) ->
+                val expr = raw.trim()
+                // A value in single quotes ('$name') is how this code quotes a recording's name in a line.
+                val quoted = cl.code.getOrNull(at - 1) == '\''
+                !expr.contains("describe(") && !expr.contains("safeName(") && !className.containsMatchIn(expr) &&
+                    !knownSafe.containsMatchIn(expr) && !booleanOrCount.containsMatchIn(expr) && (quoted || risky.containsMatchIn(expr))
+            }.map { cl.hit(it.first) }.distinctBy { it.line to it.text }
         }
     }
 
@@ -178,6 +165,24 @@ class AlwaysOnLogScanGuardTest {
         assertEquals(0, Scanner.scan("""CallEndLog.record(ctx, "saved ${'$'}{CallEndLog.safeName(fileName)}")""").size)
         assertEquals(0, Scanner.scan("""CallEndLog.record(ctx, "mode ${'$'}mode")""").size)
         assertEquals(0, Scanner.scan("""AppLogger.i(TAG, "x ${'$'}{it.message}")""").size)
+    }
+
+    /** The G14 carry: the Drive journal and its local wrappers are always-on sinks; a class name passes, a name does not. */
+    @Test
+    fun theDriveJournalAndItsWrappersAreSinks() {
+        assertEquals(1, Scanner.scan("""DriveCopyJournal.record(ctx, "tapped Join for ${'$'}{first.take(NAME_CHARS)}")""").size)
+        assertEquals(1, Scanner.scan("""journal(context, "set aside '${'$'}{name.take(NAME_LOG_CHARS)}'")""").size)
+        assertEquals(1, Scanner.scan("""journal(context, "the offer could not be posted: ${'$'}{it.message}")""").size)
+        assertEquals(1, Scanner.scan("""journal("re-linked '${'$'}shownFrom' from '${'$'}displayName'")""").size)
+        assertEquals(0, Scanner.scan("""journal(context, "the offer could not be posted: ${'$'}{it.javaClass.simpleName}")""").size)
+        assertEquals(0, Scanner.scan("""journal(context, "failed again: ${'$'}{renamed.exceptionOrNull()?.javaClass?.simpleName}")""").size)
+        assertEquals(1, Scanner.scan("""journal(context, "failed again: ${'$'}{renamed.exceptionOrNull()?.message}")""").size)
+        assertEquals(0, Scanner.scan("""DriveCopyJournal.record(ctx, "join ${'$'}{CallEndLog.safeName(first)} + ${'$'}{CallEndLog.safeName(then)}")""").size)
+        assertEquals(0, Scanner.scan("""private fun journal(context: Context, line: String) { DriveCopyJournal.record(context, "x: ${'$'}line") }""").size)
+        assertEquals(0, Scanner.scan("""obj.journal(ctx, "x ${'$'}name")""").size)
+        assertEquals(0, Scanner.scan("""journal("listed ${'$'}{listing.names.size} entries, set=${'$'}{driveFolderUri != null}")""").size)
+        assertEquals(1, Scanner.scan("""journal("listed ${'$'}{listing.names.first()}")""").size)
+        assertEquals(1, Scanner.scan("""journal(context, "nothing re-linked: '${'$'}shownFrom'")""").size)
     }
 
     @Test
