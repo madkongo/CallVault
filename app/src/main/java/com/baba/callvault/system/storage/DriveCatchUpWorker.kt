@@ -242,6 +242,8 @@ object DriveCatchUp {
                 ownership.classOf(it.displayName) == Ownership.OWN && !skips.skips(it.displayName) &&
                 CloudCopyPolicy.mayGoToCloud(it.displayName) && !AfterCallPolicy.isHeldFile(it.displayName, held)
         }
+        // The usage line's "N calls are still on this phone" (G16 §5.1, L3): display only, never read back as a candidate or a proof.
+        MovePending.record(context, candidates.size)
         if (candidates.isEmpty()) return
         val folder = AppPreferences(context).getDriveFolderUri() ?: return
         val copier = copierFactory?.invoke(context) ?: DriveCopyClient(context, honorStop = false)

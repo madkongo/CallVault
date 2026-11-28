@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">Aufnahmen belegen etwa %1$s auf diesem Telefon (%2$d Anruf).</item>
+        <item quantity="other">Aufnahmen belegen etwa %1$s auf diesem Telefon (%2$d Anrufe).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">Aufnahmen belegen mindestens %1$s auf diesem Telefon (%2$d Anruf, %3$d noch nicht gemessen).</item>
+        <item quantity="other">Aufnahmen belegen mindestens %1$s auf diesem Telefon (%2$d Anrufe, %3$d noch nicht gemessen).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">Dazu %1$s, die in CallVault warten.</string>
+    <string name="g16d_usage_free_phone">Frei auf diesem Telefon: %1$s</string>
+    <string name="g16d_usage_free_folder">Frei am Speicherort der Aufnahmen: %1$s</string>
+    <string name="g16d_usage_free_unknown">Freier Speicher: unbekannt</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">%d Anruf ist noch auf diesem Telefon, während CallVault seine Drive-Kopie prüft.</item>
+        <item quantity="other">%d Anrufe sind noch auf diesem Telefon, während CallVault ihre Drive-Kopien prüft.</item>
+    </plurals>
+</resources>

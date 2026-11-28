@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">Le registrazioni occupano circa %1$s su questo telefono (%2$d chiamata).</item>
+        <item quantity="other">Le registrazioni occupano circa %1$s su questo telefono (%2$d chiamate).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">Le registrazioni occupano almeno %1$s su questo telefono (%2$d chiamata, %3$d non ancora misurate).</item>
+        <item quantity="other">Le registrazioni occupano almeno %1$s su questo telefono (%2$d chiamate, %3$d non ancora misurate).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">Più %1$s in attesa in CallVault.</string>
+    <string name="g16d_usage_free_phone">Libero su questo telefono: %1$s</string>
+    <string name="g16d_usage_free_folder">Libero dove vengono salvate le registrazioni: %1$s</string>
+    <string name="g16d_usage_free_unknown">Spazio libero: sconosciuto</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">%d chiamata è ancora su questo telefono mentre CallVault controlla la sua copia su Drive.</item>
+        <item quantity="other">%d chiamate sono ancora su questo telefono mentre CallVault controlla le loro copie su Drive.</item>
+    </plurals>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">A felvételek kb. %1$s helyet foglalnak ezen a telefonon (%2$d hívás).</item>
+        <item quantity="other">A felvételek kb. %1$s helyet foglalnak ezen a telefonon (%2$d hívás).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">A felvételek legalább %1$s helyet foglalnak ezen a telefonon (%2$d hívás, %3$d még nincs lemérve).</item>
+        <item quantity="other">A felvételek legalább %1$s helyet foglalnak ezen a telefonon (%2$d hívás, %3$d még nincs lemérve).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">Továbbá %1$s vár a CallVaultban.</string>
+    <string name="g16d_usage_free_phone">Szabad hely ezen a telefonon: %1$s</string>
+    <string name="g16d_usage_free_folder">Szabad hely a felvételek mentési helyén: %1$s</string>
+    <string name="g16d_usage_free_unknown">Szabad hely: ismeretlen</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">%d hívás még ezen a telefonon van, amíg a CallVault ellenőrzi a Drive-másolatát.</item>
+        <item quantity="other">%d hívás még ezen a telefonon van, amíg a CallVault ellenőrzi a Drive-másolataikat.</item>
+    </plurals>
+</resources>

@@ -52,6 +52,13 @@ interface RecordingDao {
     @Query("SELECT COUNT(*) FROM recordings")
     suspend fun count(): Int
 
+    /**
+     * What the device copies use (G16 §5.1, T10): how many, the bytes recorded at save time, and how many have no size yet. Every row
+     * with a device copy counts, a superseded original too: its file is still on the phone.
+     */
+    @Query("SELECT COUNT(*) AS calls, SUM(localSizeBytes) AS knownBytes, SUM(localSizeBytes IS NULL) AS unmeasured FROM recordings WHERE localUri IS NOT NULL")
+    suspend fun localUsage(): LocalUsageRow
+
     @Query("SELECT * FROM recordings WHERE displayName = :displayName LIMIT 1")
     suspend fun findByName(displayName: String): RecordingEntry?
 
@@ -208,3 +215,6 @@ interface RecordingDao {
     @Query("DELETE FROM recordings WHERE localUri IS NULL AND driveUri IS NULL")
     suspend fun deleteEmpty()
 }
+
+/** [RecordingDao.localUsage]'s row. SUM over no rows is NULL, hence the nullable sums. */
+data class LocalUsageRow(val calls: Int, val knownBytes: Long?, val unmeasured: Int?)

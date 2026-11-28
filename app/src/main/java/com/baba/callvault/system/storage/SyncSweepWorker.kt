@@ -359,6 +359,8 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
         var done = 0
         var stoppedByUser = false
         RecordingCatalog.updateSightings(applicationContext, seenSet, seenClear, sweepNow)
+        // The usage line's "N calls are still on this phone" (G16 §5.1, L3): display only, never read back as a candidate or a proof.
+        MovePending.record(applicationContext, moveCandidates.size)
         // The count means "at the last backup run" (the Settings row shows it); stored with this sweep's time.
         prefs.setForeignAudioCount(foreign, System.currentTimeMillis())
         if (total > 0) showProgress(done, total)

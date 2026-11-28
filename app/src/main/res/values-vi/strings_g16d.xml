@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">Bản ghi chiếm khoảng %1$s trên điện thoại này (%2$d cuộc gọi).</item>
+        <item quantity="other">Bản ghi chiếm khoảng %1$s trên điện thoại này (%2$d cuộc gọi).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">Bản ghi chiếm ít nhất %1$s trên điện thoại này (%2$d cuộc gọi, %3$d chưa được đo).</item>
+        <item quantity="other">Bản ghi chiếm ít nhất %1$s trên điện thoại này (%2$d cuộc gọi, %3$d chưa được đo).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">Thêm %1$s đang chờ trong CallVault.</string>
+    <string name="g16d_usage_free_phone">Còn trống trên điện thoại này: %1$s</string>
+    <string name="g16d_usage_free_folder">Còn trống ở nơi lưu bản ghi: %1$s</string>
+    <string name="g16d_usage_free_unknown">Dung lượng trống: không rõ</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">%d cuộc gọi vẫn còn trên điện thoại này trong khi CallVault kiểm tra bản sao trên Drive.</item>
+        <item quantity="other">%d cuộc gọi vẫn còn trên điện thoại này trong khi CallVault kiểm tra các bản sao trên Drive.</item>
+    </plurals>
+</resources>

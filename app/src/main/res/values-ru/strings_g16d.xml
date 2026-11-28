@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">Записи занимают около %1$s на этом телефоне (%2$d звонок).</item>
+        <item quantity="few">Записи занимают около %1$s на этом телефоне (%2$d звонка).</item>
+        <item quantity="many">Записи занимают около %1$s на этом телефоне (%2$d звонков).</item>
+        <item quantity="other">Записи занимают около %1$s на этом телефоне (%2$d звонка).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">Записи занимают не меньше %1$s на этом телефоне (%2$d звонок, %3$d ещё не измерено).</item>
+        <item quantity="few">Записи занимают не меньше %1$s на этом телефоне (%2$d звонка, %3$d ещё не измерено).</item>
+        <item quantity="many">Записи занимают не меньше %1$s на этом телефоне (%2$d звонков, %3$d ещё не измерено).</item>
+        <item quantity="other">Записи занимают не меньше %1$s на этом телефоне (%2$d звонка, %3$d ещё не измерено).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">Плюс %1$s ожидают в CallVault.</string>
+    <string name="g16d_usage_free_phone">Свободно на этом телефоне: %1$s</string>
+    <string name="g16d_usage_free_folder">Свободно там, где хранятся записи: %1$s</string>
+    <string name="g16d_usage_free_unknown">Свободное место: неизвестно</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">%d звонок ещё на этом телефоне, пока CallVault проверяет его копию на Диске.</item>
+        <item quantity="few">%d звонка ещё на этом телефоне, пока CallVault проверяет их копии на Диске.</item>
+        <item quantity="many">%d звонков ещё на этом телефоне, пока CallVault проверяет их копии на Диске.</item>
+        <item quantity="other">%d звонка ещё на этом телефоне, пока CallVault проверяет их копии на Диске.</item>
+    </plurals>
+</resources>

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">Kayıtlar bu telefonda yaklaşık %1$s yer kaplıyor (%2$d arama).</item>
+        <item quantity="other">Kayıtlar bu telefonda yaklaşık %1$s yer kaplıyor (%2$d arama).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">Kayıtlar bu telefonda en az %1$s yer kaplıyor (%2$d arama, %3$d henüz ölçülmedi).</item>
+        <item quantity="other">Kayıtlar bu telefonda en az %1$s yer kaplıyor (%2$d arama, %3$d henüz ölçülmedi).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">Ayrıca CallVault içinde bekleyen %1$s.</string>
+    <string name="g16d_usage_free_phone">Bu telefonda boş: %1$s</string>
+    <string name="g16d_usage_free_folder">Kayıtların kaydedildiği yerde boş: %1$s</string>
+    <string name="g16d_usage_free_unknown">Boş alan: bilinmiyor</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">CallVault Drive kopyasını kontrol ederken %d arama hâlâ bu telefonda.</item>
+        <item quantity="other">CallVault Drive kopyalarını kontrol ederken %d arama hâlâ bu telefonda.</item>
+    </plurals>
+</resources>
