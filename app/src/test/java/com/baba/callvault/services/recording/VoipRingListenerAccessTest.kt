@@ -33,6 +33,8 @@ class VoipRingListenerAccessTest {
         val wantedAfterWait: Boolean? = null,
     ) : VoipRingListenerAccess.Port {
         val asked = mutableListOf<Boolean>()
+        val lines = mutableListOf<VoipRingListenerAccess.RingLine>()
+        override fun noteOutcome(line: VoipRingListenerAccess.RingLine) { lines += line }
         private var waited = false
         override fun wanted() = if (waited && wantedAfterWait != null) wantedAfterWait else wantedNow
         override fun isGranted() = granted
@@ -214,5 +216,37 @@ class VoipRingListenerAccessTest {
         } finally {
             unmockkObject(AppLogger)
         }
+    }
+
+    // --- G12-A3 (BabApps #442): the outcome of each sync is always-on, one line per outcome ---------------------------
+
+    @Test
+    fun `an approval, a removal and a refusal each name their outcome`() {
+        val approve = FakePort(wantedNow = true)
+        VoipRingListenerAccess.syncWith(approve)
+        assertEquals(listOf(VoipRingListenerAccess.RingLine.APPROVED), approve.lines)
+
+        val remove = FakePort(wantedNow = false, approvedByUs = true, granted = true)
+        VoipRingListenerAccess.syncWith(remove)
+        assertEquals(listOf(VoipRingListenerAccess.RingLine.REMOVED), remove.lines)
+
+        val refused = FakePort(wantedNow = true, commandWorks = false)
+        VoipRingListenerAccess.syncWith(refused)
+        assertEquals(listOf(VoipRingListenerAccess.RingLine.FAILED_STILL_NOT_APPROVED), refused.lines)
+
+        val stuck = FakePort(wantedNow = false, approvedByUs = true, granted = true, commandWorks = false)
+        VoipRingListenerAccess.syncWith(stuck)
+        assertEquals(listOf(VoipRingListenerAccess.RingLine.FAILED_STILL_APPROVED), stuck.lines)
+    }
+
+    @Test
+    fun `an approval the user made themselves is named, and nothing to do says nothing`() {
+        val user = FakePort(wantedNow = true, approvedByUs = false, granted = true)
+        VoipRingListenerAccess.syncWith(user)
+        assertEquals(listOf(VoipRingListenerAccess.RingLine.APPROVED_BY_USER), user.lines)
+
+        val idle = FakePort(wantedNow = false)
+        VoipRingListenerAccess.syncWith(idle)
+        assertEquals(emptyList<VoipRingListenerAccess.RingLine>(), idle.lines)
     }
 }
