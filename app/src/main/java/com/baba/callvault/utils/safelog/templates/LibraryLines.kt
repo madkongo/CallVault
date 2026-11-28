@@ -293,7 +293,7 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     TRANSCRIPTION_SWEEP_RETRY_QUEUED("transcription sweep: retry queued as one-time work ({})"),
     RETRY_REASON_SUMMARY("a summary is running"),
     RETRY_REASON_BUSY("another transcription is running"),
-    RETRY_REASON_MODEL_MISSING("model not installed"),
+    RETRY_REASON_MODEL_MISSING("model {} not installed"),
     RETRY_REASON_MOBILE_DATA("mobile data is not allowed for cloud transcription"),
     RETRY_REASON_CLOUD_FAILURE("a passing cloud failure"),
     RETRY_REASON_SYSTEM_STOP("the run was stopped by the system"),

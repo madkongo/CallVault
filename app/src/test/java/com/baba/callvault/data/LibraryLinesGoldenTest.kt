@@ -113,6 +113,19 @@ class LibraryLinesGoldenTest {
         assertEquals("other", LibraryWords.className("DanaException").render())
         assertEquals("container", LibraryWords.passMode("container").render())
         assertEquals("other", LibraryWords.passMode("Dana").render())
+    @Test
+    fun theSweepRetryJournalKeepsWhichModelWasMissing() {
+        com.baba.callvault.transcription.model.TranscriptionModel.values().forEach { model ->
+            val line = SafeLine.of(LibraryLines.TRANSCRIPTION_SWEEP_RETRY_QUEUED, com.baba.callvault.transcription.SweepRetryLines.modelMissing(model)).render()
+            assertEquals("transcription sweep: retry queued as one-time work (model ${Arg.code(model).render()} not installed)", line)
+            assertTrue(line, line.contains(Arg.code(model).render()))
+        }
+        assertEquals(
+            "transcription sweep: retry queued as one-time work (a summary is running)",
+            SafeLine.of(LibraryLines.TRANSCRIPTION_SWEEP_RETRY_QUEUED, LibraryWords.word(LibraryLines.RETRY_REASON_SUMMARY)).render(),
+        )
+    }
+
     }
 
     // ---- leak samples ----
