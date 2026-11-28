@@ -209,7 +209,7 @@ internal fun SummaryRows(
 
             // Queued and 0% look identical on a bar and mean different things, so waiting says so
             // in words and shows an indeterminate bar rather than an empty one.
-            ModelDownloadState.Waiting -> ModelDownloadingRow(
+            is ModelDownloadState.Waiting -> ModelDownloadingRow(
                 label = stringResource(R.string.summary_model_waiting),
                 percent = null,
                 onCancel = { onCancel(model) }

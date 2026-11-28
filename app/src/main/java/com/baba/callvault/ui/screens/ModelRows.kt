@@ -124,8 +124,8 @@ internal fun TranscriptionModelRows(
 
             // Queued and 0% look identical on a bar and mean different things, so waiting says so
             // in words and shows an indeterminate bar rather than an empty one.
-            ModelDownloadState.Waiting -> ModelDownloadingRow(
-                label = stringResource(R.string.transcription_model_waiting),
+            is ModelDownloadState.Waiting -> ModelDownloadingRow(
+                label = stringResource(waitingLabelOf(current.why)),
                 percent = null,
                 onCancel = { onCancel(model) }
             )
@@ -319,3 +319,13 @@ private const val PERCENT = 100f
 
 /** How much of the accent shows through as the bar's unfilled track. */
 private const val TRACK_ALPHA = 0.20f
+
+/** The words of a queued download's row, one per reason (G10 §7.4 table); Wi-Fi keeps the string it always had. */
+@androidx.annotation.StringRes
+internal fun waitingLabelOf(why: ModelDownloadState.WaitWhy): Int = when (why) {
+    ModelDownloadState.WaitWhy.WIFI -> R.string.transcription_model_waiting
+    ModelDownloadState.WaitWhy.CONNECTION -> R.string.transcription_model_waiting_connection
+    ModelDownloadState.WaitWhy.SERVER_ERROR -> R.string.transcription_model_waiting_server
+    ModelDownloadState.WaitWhy.CONNECTION_LOST -> R.string.transcription_model_waiting_lost
+    ModelDownloadState.WaitWhy.PENDING -> R.string.transcription_model_waiting_pending
+}

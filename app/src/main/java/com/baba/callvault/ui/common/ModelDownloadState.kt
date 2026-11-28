@@ -14,9 +14,12 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.work.Data
+import androidx.work.NetworkType
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.baba.callvault.transcription.model.DownloadNetwork
 import com.baba.callvault.transcription.model.DownloadableModel
+import com.baba.callvault.transcription.model.ModelDownloadFailures
 import com.baba.callvault.transcription.model.ModelDownloadWorker
 import com.baba.callvault.transcription.model.ModelRepository
 import com.baba.callvault.transcription.model.ModelTransferWorker
@@ -52,12 +55,26 @@ sealed interface ModelDownloadState {
     data class Paused(val downloadedBytes: Long) : ModelDownloadState
 
     /**
-     * Queued but not yet started — usually waiting for an unmetered network.
+     * Queued but not yet started, [why] in words (G10 §7.4, #310).
      *
      * Distinct from [Downloading] because 0% and "waiting for Wi-Fi" look identical on a progress
      * bar and mean very different things to someone wondering why nothing is happening.
      */
-    data object Waiting : ModelDownloadState
+    data class Waiting(val why: WaitWhy = WaitWhy.PENDING) : ModelDownloadState
+
+    /** What a queued download waits for, as the row says it (G10 §7.4 table). */
+    enum class WaitWhy {
+        /** First attempt, asked for an unmetered network: "Waiting for Wi-Fi". */
+        WIFI,
+        /** First attempt, asked for any connection: "Waiting for a connection". */
+        CONNECTION,
+        /** A retry after the server answered with an error: "Server error, retrying". */
+        SERVER_ERROR,
+        /** A retry after the connection broke: "Connection lost, retrying". */
+        CONNECTION_LOST,
+        /** Nothing more is known (a retry with no readable failure, or started without a figure yet): "Waiting to download". */
+        PENDING,
+    }
 
     /** Running, [percent] of the way through. */
     data class Downloading(val percent: Int) : ModelDownloadState
@@ -100,6 +117,23 @@ sealed interface ModelDownloadState {
             (importFailedAt ?: Long.MIN_VALUE) >= (downloadFailedAt ?: Long.MIN_VALUE)
 
         /**
+         * Why a queued download waits (G10 §7.4 table). A first attempt says which network it asked for ([DownloadNetwork]:
+         * UNMETERED is Wi-Fi, NOT_ROAMING or CONNECTED any connection); a retry says what failed last (the worker's committed
+         * [ModelDownloadFailures]). Anything not known (no network asked, a retry with no readable cause, SPACE) is "Waiting
+         * to download": unknown never names a cause, and a retry never claims to wait for Wi-Fi.
+         */
+        internal fun waitWhy(attempts: Int, lastFailure: ModelDownloadFailures.Kind?, network: NetworkType?): WaitWhy =
+            if (attempts <= 0) when (network) {
+                DownloadNetwork.WIFI_ONLY.networkType -> WaitWhy.WIFI
+                DownloadNetwork.ANY.networkType, NetworkType.CONNECTED -> WaitWhy.CONNECTION
+                else -> WaitWhy.PENDING
+            } else when (lastFailure) {
+                ModelDownloadFailures.Kind.SERVER -> WaitWhy.SERVER_ERROR
+                ModelDownloadFailures.Kind.NETWORK -> WaitWhy.CONNECTION_LOST
+                ModelDownloadFailures.Kind.SPACE, null -> WaitWhy.PENDING
+            }
+
+        /**
          * The state to show, given what the catalogue and WorkManager each say.
          *
          * **Installed wins over everything.** A finished download leaves its work in the terminal
@@ -120,15 +154,18 @@ sealed interface ModelDownloadState {
             importError: String? = null,
             importOtherModelId: String? = null,
             downloadFailedAt: Long? = null,
-            importFailedAt: Long? = null
+            importFailedAt: Long? = null,
+            attempts: Int = 0,
+            lastFailure: ModelDownloadFailures.Kind? = null,
+            network: NetworkType? = null,
         ): ModelDownloadState =
             when {
                 isInstalled -> Installed
                 workState == WorkInfo.State.RUNNING ->
-                    percent?.let { Downloading(it) } ?: Waiting
+                    percent?.let { Downloading(it) } ?: Waiting(WaitWhy.PENDING)
                 // ENQUEUED covers both the first moment after a tap and a retry waiting on its
                 // backoff, which is also the shape an interrupted download comes back in.
-                workState == WorkInfo.State.ENQUEUED || workState == WorkInfo.State.BLOCKED -> Waiting
+                workState == WorkInfo.State.ENQUEUED || workState == WorkInfo.State.BLOCKED -> Waiting(waitWhy(attempts, lastFailure, network))
                 // A live import outranks any failure. Between two failures the newer one is shown:
                 // WorkManager keeps both FAILED records, so a stale import failure would otherwise
                 // hide a download that failed after it.
@@ -190,6 +227,8 @@ fun rememberModelDownloadState(
                 ModelRepository.isInstalled(appContext, model) to
                     ModelRepository.partialBytes(appContext, model)
             }
+            // Read with the disk, off the main thread: the worker commits it before each retry (G10 §7.4).
+            val lastFailure = withContext(Dispatchers.IO) { ModelDownloadFailures.read(appContext, model.id) }
             value = ModelDownloadState.from(
                 isInstalled = onDisk.first,
                 workState = info?.state,
@@ -202,7 +241,10 @@ fun rememberModelDownloadState(
                 importOtherModelId =
                     importInfo?.outputData?.getString(ModelTransferWorker.KEY_OTHER_MODEL_ID),
                 downloadFailedAt = info?.outputData?.finishedAt(),
-                importFailedAt = importInfo?.outputData?.finishedAt()
+                importFailedAt = importInfo?.outputData?.finishedAt(),
+                attempts = info?.runAttemptCount ?: 0,
+                lastFailure = lastFailure,
+                network = info?.constraints?.requiredNetworkType,
             )
         }
     }

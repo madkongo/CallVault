@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-F (rf/g10f) strings, in a group-owned file. -->
+<resources>
+    <!-- §7.4 (#310): what a queued download waits for. -->
+    <string name="transcription_model_waiting_connection">Waiting for a connection</string>
+    <string name="transcription_model_waiting_server">Server error, retrying</string>
+    <string name="transcription_model_waiting_lost">Connection lost, retrying</string>
+    <string name="transcription_model_waiting_pending">Waiting to download</string>
+</resources>
