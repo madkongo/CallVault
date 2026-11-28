@@ -1,0 +1,420 @@
+# G12-B r3: always-on sink arguments the allowlist cannot prove hold no person, one per site (file TAB expression).
+# Ratchet: a fixed site leaves this file; nothing is ever added. BabApps #484 sweeps it to 0.
+data/UserWrites.kt	"user write failed: $what ($failureClass)"
+data/merge/AppCallJoinNotifier.kt	base
+data/merge/AppCallJoinSuggestion.kt	"app-call join: refused, $why"
+data/recordings/CatalogSeedWorker.kt	"catalog: seed part unknown (${parts.joinToString(",")}) inserted=$inserted; state stays STARTED; " + if (last) "try $tries of ${CatalogSeedWorker.MAX_TRIES} was the last; waits up to 24 h, or for a folder change or a pull to refresh" else "try $tries of ${CatalogSeedWorker.MAX_TRIES} counted, run ${attempt + 1}; retried in about ${CatalogSeedWorker.RETRY_MINUTES * (attempt + 1)} min"
+data/recordings/CatalogSeedWorker.kt	"catalog: seed paused for a call after $i batch(es); state stays STARTED, retried"
+data/recordings/DeviceFolderRescan.kt	"Re-linked a renamed recording: $shownFrom is now ${CallEndLog.safeName(to)} ($sidecars sidecar(s) renamed)"
+data/recordings/DeviceFolderRescan.kt	"Rescanned the device folder: ${plan.add.size - renamedTo.size - heldBackTo.size} added, ${relinked.size} re-linked after a rename, " + "${heldBack.size} held back, ${forgotten.size} of ${plan.forgetCandidates.size} missing forgotten (row only, data kept)"
+data/recordings/DeviceFolderRescan.kt	"The catalog row of a renamed recording could not move; its data was put back under the old name (restored=$back): $shownFrom"
+data/recordings/DeviceFolderRescan.kt	"forgotten calls: $it"
+data/recordings/DrivePresencePass.kt	"drive: presence backoff rows=${waiting ?: "unreadable"}"
+data/recordings/DrivePresencePass.kt	report.line()
+data/recordings/DrivePresenceWorker.kt	"drive: presence pass ended, the copier died or did not start; " + if (again) "retry ${runAttemptCount + 1} of $MAX_RETRIES in about ${RETRY_MINUTES * (runAttemptCount + 1)} min" else "no more retries; the next list load tries again"
+data/recordings/DurationBackfill.kt	"Duration backfill: ${todo.size} row(s) without a length, outcome $word"
+data/recordings/ForgottenAttach.kt	base
+data/recordings/ForgottenRecordings.kt	"attach refused: $why"
+data/recordings/OwnPublishDrain.kt	"catalog: own-publish drain recorded=$recorded gone=$gone kept=$kept unreadable=${read.unreadable}"
+data/recordings/RecordingsRepository.kt	it
+data/transcripts/LibraryTextDeleter.kt	"text delete: $what cancel failed ($failureClass); the stamp still blocks a late store"
+data/transcripts/LibraryTextDeleter.kt	"text sidecar refresh: ${owed.getOrThrow()} pending at start; worker queued"
+data/userdata/FolderHealth.kt	"user data: clean-up paused for ${paused.sumOf { it.openCalls }} call(s) in ${paused.size} unreachable folder(s); notice posted=$posted"
+data/userdata/UserSidecar.kt	change
+integrations/adb/AdbPairingService.kt	com.baba.callvault.services.call.ForegroundStartGuard.describe("pairing start", outcome.cause, batteryExempt = false)
+integrations/adb/AdbSettingsWriter.kt	line
+integrations/adb/AdbShell.kt	"$what failed: $lastConnectFailure"
+integrations/adb/AdbShell.kt	"$what: $lastConnectFailure"
+integrations/adb/AdbShell.kt	"Join toggle ended: $outcome"
+integrations/adb/AdbShell.kt	"Join toggle: could not write adb_wifi_enabled=0: ${result.outcome} (${result.trail})"
+integrations/adb/AdbShell.kt	"Join toggle: could not write adb_wifi_enabled=1 (try ${attempt + 1}): ${result.outcome} (${result.trail})"
+integrations/adb/AdbShell.kt	"off-Wi-Fi listener not armed: the mode is no longer built-in (${mode ?: "unreadable"}) just before the arm; " + "arming restarts adbd, which stops Shizuku"
+integrations/adb/AdbShell.kt	"off-Wi-Fi listener not closed just now: $why"
+integrations/adb/AdbShell.kt	line
+integrations/adb/AdbShell.kt	line
+integrations/adb/AdbShell.kt	text
+integrations/adb/AdbShell.kt	text
+integrations/adb/AutoBlocker.kt	"Auto Blocker as the shell reads it (recorder alive): $text"
+integrations/adb/AutoBlocker.kt	"Auto Blocker key changed; now ${describe(app, System.currentTimeMillis())}"
+integrations/adb/AutoBlocker.kt	"Auto Blocker symptom: $why; ${describe(app, nowMs)}"
+integrations/adb/AutoBlocker.kt	"Auto Blocker: $what"
+integrations/adb/AutoBlocker.kt	line
+integrations/adb/AutoBlockerNotice.kt	"Auto Blocker notice cleared (${verdict.text}; recorder ${if (RecorderConnection.isConnected) "up" else "down"})"
+integrations/adb/AutoBlockerNotice.kt	if (posted) "Auto Blocker notice shown ($now): ${verdict.text}" else "Auto Blocker notice ($now) could not be shown (notifications are not allowed); will try again"
+integrations/adb/ConnectPortFinder.kt	"port search: budget ran out at ${outcome.asked} of ${outcome.total} ports (pass ${outcome.pass}); ${outcome.left} left, the next attempt resumes there"
+integrations/adb/ConnectPortFinder.kt	"port search: finished, every port asked, none answered ($detail)"
+integrations/adb/ConnectPortFinder.kt	"port search: found :$it ($detail)"
+integrations/adb/ConnectPortFinder.kt	"port search: gave up after ${outcome.pass} cut-short passes (${outcome.left} ports never asked); not searching again until Wireless debugging or the Wi-Fi changes"
+integrations/adb/ConnectPortFinder.kt	"port search: resuming a cut-short search at pass ${plan.pass} with ${ports.size} ports still to ask"
+integrations/adb/ModeChangeWdRelease.kt	line
+integrations/adb/OfflineRecording.kt	"$line ($trigger)"
+integrations/adb/ShutdownWdHook.kt	"shutdown: the hook did not finish in $BUDGET_MS ms"
+integrations/adb/ShutdownWdHook.kt	it
+integrations/adb/ShutdownWdHook.kt	line
+integrations/adb/ShutdownWdHook.kt	line
+integrations/adb/ShutdownWdHook.kt	line
+integrations/adb/ShutdownWdHook.kt	line
+integrations/adb/ShutdownWdHook.kt	line
+integrations/adb/ShutdownWdHook.kt	line
+integrations/adb/ShutdownWdHook.kt	line
+integrations/adb/ShutdownWdHook.kt	line
+integrations/adb/SwitchLog.kt	text
+integrations/adb/TransportTimeline.kt	"event: $text"
+integrations/adb/TransportTimeline.kt	"state ($why): ${render(facts)}"
+integrations/adb/UsbDebuggingRestorer.kt	" allow_charging_adb write=${if (wrote) "ok" else "refused"} now=${UsbOffSnapshot.chargingAdb(context)}"
+integrations/adb/UsbDebuggingRestorer.kt	"USB debugging went OFF: $snapshot → $decision"
+integrations/adb/UsbDebuggingRestorer.kt	buildString { append(" phone log around the event (${kept.size} lines)") if (names.isNotEmpty()) append("; pids: ").append(names.entries.joinToString { "${it.key}=${it.value}" }) shaped.forEach { append("\n ").append(it) } }
+integrations/adb/UsbDebuggingRestorer.kt	line
+integrations/adb/WdDaemonRecords.kt	line
+integrations/adb/WdLedger.kt	line
+integrations/adb/WdRetroLook.kt	"Wireless debugging: the look back explains the off ($settledBy); the question is withdrawn and nothing was held against the user"
+integrations/adb/WdRetroLook.kt	"Wireless debugging: the look back found no network-change line (${WdEvidence.describe(evidence)}); the question stands"
+integrations/adb/WirelessDebuggingReading.kt	line
+server/RecorderBackend.kt	"Shizuku recorder start: $it"
+server/RecorderBackend.kt	"recorder bring-up by $caller: $said"
+server/RecorderBackend.kt	"recorder bring-up by $caller: debug fault bringup_no_binder, no recorder"
+server/RecorderBackend.kt	"recorder bring-up by $caller: mode changed during the launch; its result is not used"
+server/RecorderBackend.kt	"recorder bring-up by $caller: the call's start ended; the run goes on for the ${nonCallJoiners.get()} other caller(s) waiting for it"
+server/RecorderBackend.kt	"recorder bring-up: $caller joined a run a call's STOP ended; starting a fresh run for it"
+server/RecorderBackend.kt	"recorder bring-up: $caller joined the one already running"
+server/RecorderBackend.kt	if (isCall) "recorder bring-up: $caller stopped waiting for the run it joined (the call's start ended)" else "recorder bring-up: $caller gave up on the run it joined: no step for ${NON_CALL_JOIN_QUIET_MS / 1000} s (last: ${LaunchProgress.lastStep})"
+server/RecorderBinderProvider.kt	"mic heal: successor recorder refused and told to exit: $why"
+server/RecorderBinderProvider.kt	it
+server/RecorderBinderProvider.kt	it
+server/RecorderBinderProvider.kt	it
+server/RecorderServerLauncher.kt	"daemon launch for $caller finished: connected=$ok after ${SystemClock.elapsedRealtime() - askedAt}ms"
+server/RecorderServerLauncher.kt	"daemon launch for ${launch.caller}: the call's start ended $where; not launching further (a launched daemon may still deliver)"
+server/RecorderServerLauncher.kt	"daemon launch requested by $caller"
+server/RecorderServerLauncher.kt	"launch attempt $n: not re-arming the off-Wi-Fi listener: the mode is no longer built-in (${mode?.name ?: "unreadable"}); " + "arming restarts adbd, which stops Shizuku"
+server/RecorderServerLauncher.kt	"launch attempt $n: revival decision ${revival ?: "(threw)"}; adbd ${AdbShell.adbdDescribedForReport()}; not re-arming through mDNS"
+services/boot/AdbConnectionService.kt	line
+services/boot/BootReceiver.kt	ForegroundStartGuard.describe("boot $what", outcome.cause, batteryExempt = false)
+services/call/CallSessionErrors.kt	"call session: unexpected failure in $where, the app was kept running: ${CallEndLog.describe(error)}"
+services/call/CallSessionManager.kt	"M6: the call's start was not handled by the recording service within ${StartIntentConfirm.CONFIRM_GRACE_MS} ms; " + "sent once more (${if (sent) "taken" else "refused"})"
+services/call/CallSessionManager.kt	"number: ${evidence.label}"
+services/call/CallSessionManager.kt	"rule skip ${autoRecord.ruleSkip}: quiet standby"
+services/call/CallSessionManager.kt	LateRuleSkip.waitingLine(skip)
+services/call/CallSessionManager.kt	OrphanRecorderSession.runningLine(System.currentTimeMillis() - orphanCheckScheduledAt - ORPHAN_CHECK_AFTER_IDLE_MS)
+services/call/CallSessionManager.kt	OrphanRecorderSession.scheduledLine(ORPHAN_CHECK_AFTER_IDLE_MS)
+services/call/CallSessionManager.kt	it
+services/call/PhoneStateReceiver.kt	"number: broadcast not proven for this call ($it)"
+services/call/PhoneStateReceiver.kt	"number: broadcast proven for this call ($state)"
+services/call/RecordingServiceCommander.kt	"stop fallback stopService: " + when (fallback) { ForegroundStartGuard.Outcome.Started -> "done" is ForegroundStartGuard.Outcome.Refused -> "refused ${fallback.cause.javaClass.simpleName}" }
+services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(action, outcome.cause, batteryExempt())
+services/call/RecordingServiceCommander.kt	ForegroundStartGuard.describe(action, outcome.cause, batteryExempt())
+services/recording/AppCallMissWatch.kt	it
+services/recording/AppCallMissWatch.kt	it
+services/recording/AppCallMissWatch.kt	line(Decision(Verdict.ENDED_BEFORE_HAND_OFF, null), it.reason)
+services/recording/AppCallMissWatch.kt	line(d, reason) + restarted + if (unreadable) " (the settings could not be read; taken as recording)" else ""
+services/recording/AudioRecordingEngine.kt	"app-call mix: $it"
+services/recording/AudioRecordingEngine.kt	"call bring-up: $which ${r.outcome} in ${android.os.SystemClock.elapsedRealtime() - t0} ms" + if (r.droppedDead) "; the held recorder binder was dead and was dropped first" else ""
+services/recording/AudioRecordingEngine.kt	"call bring-up: app-call mix re-verify failed; one more bring-up: up=$it"
+services/recording/AudioRecordingEngine.kt	"call bring-up: daemon path re-verify failed; one more bring-up: up=$it"
+services/recording/AudioRecordingEngine.kt	"call bring-up: handoff re-verify failed; one more bring-up: up=$it"
+services/recording/AudioRecordingEngine.kt	"call start ($path): recorder session check ${outcome.action} -> $verdict in ${tookMs}ms"
+services/recording/AudioRecordingEngine.kt	"call start ($path): the recorder is already recording this call for the process the phone killed; keeping that recording"
+services/recording/AudioRecordingEngine.kt	"call start ($path): the recorder is still running this call's own earlier capture; keeping it"
+services/recording/AudioRecordingEngine.kt	"call start ($path): waited ${android.os.SystemClock.elapsedRealtime() - t0}ms " + "for the app call's recording to stop (freed=$freed)"
+services/recording/AudioRecordingEngine.kt	"call start FAILED ($path): recorder busy with another session, action=${outcome.action}"
+services/recording/AudioRecordingEngine.kt	"call start: the recorder came up ${waitedMs / 1000} s into the call; recording from now (late start $how)"
+services/recording/AudioRecordingEngine.kt	"capture start FAILED: recorder alive but not recording (at ${sinceStart}ms, bytes=${bytes ?: "?"})"
+services/recording/AudioRecordingEngine.kt	"carrier wait: $lastWaitEnd"
+services/recording/AudioRecordingEngine.kt	"carrier wait: ended with nothing recorded after ${outcome.waitedMs / 1000} s, ${outcome.attempts} attempts (${outcome.reason})"
+services/recording/AudioRecordingEngine.kt	"carrier wait: not entered (${outcome.reason}); the call ends as before"
+services/recording/AudioRecordingEngine.kt	"fallback capture levels: decoded after the call (${outcome.note}${if (outcome.cut) ", cut" else ""}" + "${if (outcome.levels == null) ", not measured" else ""}); lossy, so only heard or no sound is judged"
+services/recording/AudioRecordingEngine.kt	"phone call: $it"
+services/recording/AudioRecordingEngine.kt	"resilient recording ended early, the rest of the call is not in the file: $line"
+services/recording/AudioRecordingEngine.kt	"resilient recording: the end of the call was not saved ($ms ms; the encoder had fallen behind)"
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	it
+services/recording/AudioRecordingEngine.kt	line
+services/recording/CarrierAnswerAbort.kt	"H3: phone call answered during an app-call recording; " + line(via, detector)
+services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$join: Wi-Fi is up but there is still no connect service ${JOIN_CHECK_AFTER_MS / 1000} s after the toggle " + "(wd=${AdbShell.isWirelessDebuggingEnabled(applicationContext)} wifi=${WifiState.of(applicationContext)} " + "no-service streak=${ConnectServiceBackoff.shared.streak()}; connect: ${ConnectPortFinder.lastOutcome})"
+services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: not toggling Wireless debugging after all: $reason"
+services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: not toggling Wireless debugging: ${decision.reason}; connect port so far: ${ConnectPortFinder.lastOutcome}"
+services/recording/DaemonKeepAliveService.kt	"Wi-Fi join #$joinAtStart: the toggle step failed unexpectedly: ${it.javaClass.simpleName}"
+services/recording/DaemonKeepAliveService.kt	"Wi-Fi join toggle ($why): $it"
+services/recording/DaemonKeepAliveService.kt	"early adbd check (${trigger.label}) revival decision: $revival"
+services/recording/DaemonKeepAliveService.kt	"early adbd check (${trigger.label}): a Wireless debugging refusal stands on this network; not switching it on"
+services/recording/DaemonKeepAliveService.kt	"keep-alive relaunch: no step boundary for ${LAUNCH_BUDGET_MS / 1000} s " + "(last: ${com.baba.callvault.server.LaunchProgress.lastStep}); dropping the connection"
+services/recording/DaemonKeepAliveService.kt	"not relaunching: $reason"
+services/recording/DaemonKeepAliveService.kt	"relaunch (force=$force offline=$offline) → $outcome in ${SystemClock.elapsedRealtime() - startedAt} ms"
+services/recording/DaemonKeepAliveService.kt	"retry backoff ended: $why"
+services/recording/DaemonKeepAliveService.kt	"retry backoff: trying again after $noServiceStreak no-connect-service failures in a row"
+services/recording/DaemonKeepAliveService.kt	applicationContext
+services/recording/DaemonKeepAliveService.kt	if (lastNoticeWasAllowPrompt) "notice shown: tap Allow if Android asks about wireless debugging on this network (Wi-Fi is up, the recorder is down, no connect service found)" else "notice cleared: the \"tap Allow\" notice is gone (now $notice)"
+services/recording/DaemonKeepAliveService.kt	intent.action?.substringAfterLast('.') ?: "screen"
+services/recording/DaemonKeepAliveService.kt	line
+services/recording/DaemonKeepAliveService.kt	line
+services/recording/DaemonKeepAliveService.kt	line
+services/recording/DaemonKeepAliveService.kt	line
+services/recording/DaemonKeepAliveService.kt	line
+services/recording/DaemonKeepAliveService.kt	line
+services/recording/DaemonKeepAliveService.kt	look
+services/recording/DaemonKeepAliveService.kt	why
+services/recording/KeepAliveBackupAlarm.kt	line
+services/recording/KeepAliveDownNotice.kt	line
+services/recording/KeepAliveGiveUp.kt	line
+services/recording/KeepAliveRetry.kt	line
+services/recording/KeepAliveStartLog.kt	"$left (written late: the process that refused it died first)"
+services/recording/KeepAliveStartLog.kt	text
+services/recording/MicOpAutoHeal.kt	"mic heal: $line"
+services/recording/OrphanRecorderSession.kt	line
+services/recording/PostStartWork.kt	text
+services/recording/RecordingForegroundService.kt	"call end ${EndMicRead.describe(taken, resolved.captureEndElapsedMs())}"
+services/recording/RecordingForegroundService.kt	"call start #$serial is no longer the live start; its $what is skipped (R3-M1)"
+services/recording/RecordingForegroundService.kt	"call start #${budget.serial}: ended by the next call's STANDBY while waiting; its not-recorded notice " + if (shown) "is shown" else "could not be posted"
+services/recording/RecordingForegroundService.kt	"call state read during a long zero run: $line"
+services/recording/RecordingForegroundService.kt	"call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)} (the header-only stub is not kept)"
+services/recording/RecordingForegroundService.kt	"call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(judged.facts, judged.outcome)}"
+services/recording/RecordingForegroundService.kt	"call-log lookup: interrupted after $tries tries; the connection is unknown"
+services/recording/RecordingForegroundService.kt	"call-log lookup: rows_seen=${read.rowsSeen} matched=${read.matched} duration_s=${read.durationSeconds} tries=$tries -> ${when (read.connection) { is Connection.Yes -> "connected"; Connection.No -> "never connected"; Connection.Unknown -> "unknown" }}"
+services/recording/RecordingForegroundService.kt	"capture mic read: gave up after ${CallGuardSampler.MAX_FAILED_READS} failed reads this call"
+services/recording/RecordingForegroundService.kt	"carrier call ended with no file: capturedNothing=${engine.capturedNothing} ran=${capturedMs}ms " + "daemonLost=${mix.lost(daemonLossNotified)} neverStarted=${mix.neverStarted(captureNeverStartedNotified)} " + "-> notify=${plan.notify} health=${plan.recordHealth}"
+services/recording/RecordingForegroundService.kt	"carrier capture levels for ${CallEndLog.safeName(name)}: ${levels.line().removePrefix(CaptureLevels.PREFIX).trim()} " + "route=${mix.route} connected=${mix.callConnected} mic_access=${if (mix.micBlocked) "OFF in quick settings" else "not off"}" + (if (judged.outcome is CallOutcome.Failed && (judged.outcome as CallOutcome.Failed).reason in noSoundReasons) { " other_recorders=${mix.otherRecorders?.joinToString(",", "[", "]") ?: "not read"} " + BootCallMarker.line(mix.firstCallSinceBoot, mix.uptimeAtStartMs) } else "")
+services/recording/RecordingForegroundService.kt	"carrier wait #$waitingSerial: a new call was announced (STANDBY); the wait ends and the standby is applied"
+services/recording/RecordingForegroundService.kt	"other recorders during the call: ${OtherRecorders.describe(outcome)}"
+services/recording/RecordingForegroundService.kt	"phone-call recording started for what looks like a self-managed app call (Telecom: no managed call, " + "audio mode in-communication, app-call recording off, manual=$manual); it is probably silent and will be discarded quietly if so"
+services/recording/RecordingForegroundService.kt	"recording empty: ${if (free < 0) "free space unknown" else "${free / (1024 * 1024)} MB free"}, " + "lowAtCallStart=${FreeSpaceMonitor.lowAtCallStart}, daemonLost=$lost, " + "${FreeSpaceMonitor.volumeNote(applicationContext)} -> $cause"
+services/recording/RecordingForegroundService.kt	"self-managed app call (Telecom: no managed call, audio mode in-communication, app-call recording off): its silent " + "phone-call recording ${name?.let { CallEndLog.safeName(it) } ?: ""} is discarded quietly, no notice; levels: $levels"
+services/recording/RecordingForegroundService.kt	"silent self-managed-looking phone-call recording: call-log carrier row=$row"
+services/recording/RecordingForegroundService.kt	CallEndLog.capturePath( activeSession.capturePathName(), runCatching { AppPreferences(applicationContext).getPrivilegedMode().name }.getOrDefault("?"), runCatching { AppPreferences(applicationContext).getAudioSource() }.getOrDefault("?"), runCatching { AppPreferences(applicationContext).getAudioCodec() }.getOrDefault("?"), )
+services/recording/RecordingForegroundService.kt	CallEndLog.catalogEnd(name, sizeBytes, android.os.SystemClock.elapsedRealtime() - catalogStartedAt, catalogFailure)
+services/recording/RecordingForegroundService.kt	CallEndLog.catalogStart(name, sizeBytes)
+services/recording/RecordingForegroundService.kt	CallEndLog.startFailed( e, recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected, adbd = com.baba.callvault.integrations.adb.AdbShell.adbdState().toString(), )
+services/recording/RecordingForegroundService.kt	it
+services/recording/RecordingForegroundService.kt	it
+services/recording/RecordingForegroundService.kt	line
+services/recording/RecordingForegroundService.kt	line
+services/recording/RecordingNotificationHelper.kt	it
+services/recording/ShizukuDownDiagnosis.kt	line
+services/recording/ShizukuWifiApproval.kt	line
+services/recording/VoipCallDetector.kt	"app call #$ep: Record tapped but the start worker is not running; not started"
+services/recording/VoipCallDetector.kt	"app call #$ep: the start worker is not running; not started"
+services/recording/VoipCallDetector.kt	"app call #$liveEpisode: a Record tap held during its check answers the prompt; no second prompt"
+services/recording/VoipCallDetector.kt	"app call #$liveEpisode: a new call-voice player after the too-late refusal; one more start (§5.1)"
+services/recording/VoipCallDetector.kt	"app call #${w.episode}: the recorder connected during the call; starting it now"
+services/recording/VoipCallDetector.kt	"normal-mode app call check $normalJudgeTries gave no answer ($why); checking again in ${VoipNormalModePolicy.JUDGE_RETRY_MS} ms"
+services/recording/VoipCallDetector.kt	"normal-mode app call check $normalJudgeTries met another lookup running; checking again when it ends"
+services/recording/VoipCallDetector.kt	"normal-mode app call not started yet: no usable answer after $normalJudgeTries checks (last: $why); still checking every ${VoipNormalModePolicy.JUDGE_SLOW_RETRY_MS} ms while its audio is live"
+services/recording/VoipCallDetector.kt	"record tap dropped: $why; not started, the prompt is withdrawn"
+services/recording/VoipCallDetector.kt	admitted
+services/recording/VoipRecordingCoordinator.kt	"app call capture did not start in the recorder: " + (reason ?: "no reason from the recorder (an older recorder, a call that ended first, or a recorder that died)")
+services/recording/VoipRecordingCoordinator.kt	"app call end ${EndMicRead.describe(taken, evidence.endedAtElapsedMs)}"
+services/recording/VoipRecordingCoordinator.kt	"app call identity #$currentEpisode: $pkg confirmed twice ${atMs / 1000} s in, switched off, no other app seen; stopping and discarding before publishing"
+services/recording/VoipRecordingCoordinator.kt	"app call identity #$currentEpisode: relabel -> $pkg"
+services/recording/VoipRecordingCoordinator.kt	"app call identity #$episode job at ${elapsed / 1000} s: ${read.summary}"
+services/recording/VoipRecordingCoordinator.kt	"app call mic contention: $micContention"
+services/recording/VoipRecordingCoordinator.kt	"app call mic mute: $it"
+services/recording/VoipRecordingCoordinator.kt	"app call mic quiet: $it"
+services/recording/VoipRecordingCoordinator.kt	"app call start #${start.episode} (${start.trigger}): no longer live just before the capture opened; not starting"
+services/recording/VoipRecordingCoordinator.kt	"app call start #${start.episode} (${start.trigger}): the call ended while its start was decided; not starting"
+services/recording/VoipRecordingCoordinator.kt	"app call start #${start?.episode ?: 0} (${start?.trigger ?: "start"}): refused, the call's audio began before the capture policy was armed; " + "nothing recorded, never one side" + if (ownNotice) "" else " (no notice of its own)"
+services/recording/VoipRecordingCoordinator.kt	"app call start: recorder session check ${outcome?.action} -> $verdict in ${tookMs}ms"
+services/recording/VoipRecordingCoordinator.kt	"app call start: recorder still busy ($verdict); the start will be refused and reported"
+services/recording/VoipRecordingCoordinator.kt	"app call verdict for ${CallEndLog.safeName(name)}: ${CallVerdict.evidence(facts, outcome)}"
+services/recording/VoipRecordingCoordinator.kt	"app call: $it"
+services/recording/VoipRecordingCoordinator.kt	"app call: a recorder death was noted, but it is not a stopped-early recording (encoded=${verdict.encodedMs ?: "unmeasured"} ms, " + "recorded(wall)=${wallRecordedMs} ms); not labelled stopped early"
+services/recording/VoipRecordingCoordinator.kt	"app call: no recorder death watch (could not link to the recorder binder: $it); a recorder death mid-call will not be told"
+services/recording/VoipRecordingCoordinator.kt	"normal-mode app call answer check: answerSeen=${c.answerSeen} farHeard=$farHeard daemonDied=$daemonDied " + "captureRecovered=${CaptureRecoveryLog.callEndLine(diagnostics) != null} recorded=${recordedMs ?: "?"} ms nearSpeech=${nearSpeechMs ?: "?"} ms -> " + when { neverAnsweredNormal -> "never answered, discarded like an unanswered call" !farHeard && !c.answerSeen && (nearSpeechMs ?: 0L) >= VoipAnswerHold.NEAR_SPEECH_KEEP_MS -> "answer not seen but you spoke, kept" else -> "kept" }
+services/recording/VoipRecordingCoordinator.kt	"normal-mode app call capture health: $it"
+services/recording/VoipRecordingCoordinator.kt	"normal-mode app call far-capture proof for ${callPkg ?: "?"}: ${proofChange.name.lowercase()} " + "(farHeard=$farHeard nearSpeech=${nearSpeechMs ?: "?"} ms)"
+services/recording/VoipRecordingCoordinator.kt	CallEndLog.capturePath( "VoIP (daemon startVoipRecording)", runCatching { prefs.getPrivilegedMode().name }.getOrDefault("?"), "voip", codec.cliKey, )
+services/recording/VoipRecordingCoordinator.kt	CallEndLog.catalogEnd(name, size, android.os.SystemClock.elapsedRealtime() - catalogStartedAt, catalogFailure)
+services/recording/VoipRecordingCoordinator.kt	CallEndLog.catalogStart(name, size)
+services/recording/VoipRecordingCoordinator.kt	VoipDaemonContinuity.deathLine(verdict.diedAfterStartMs, wallRecordedMs, saf?.stagingFile?.takeIf { it.exists() }?.length(), verdict.encodedMs)
+services/recording/VoipRecordingCoordinator.kt	VoipOutcome.line(VoipOutcome.Reason.NOT_STOPPED, wallRecordedMs, saf?.stagingFile?.length())
+services/recording/VoipRecordingCoordinator.kt	VoipOutcome.line(reason, recordedMs, sizeBytes, app)
+services/recording/VoipRecordingCoordinator.kt	VoipStartTiming.line(start?.readMs ?: 0L, start?.confirmMs ?: 0L)
+services/recording/VoipRecordingCoordinator.kt	it
+services/recording/VoipRecordingCoordinator.kt	it
+services/recording/VoipRecordingCoordinator.kt	line
+services/recording/VoipRecordingCoordinator.kt	line
+services/recording/VoipStartEffects.kt	"app call identity #$episode record tap: ${verdict.summary} -> RECORD (a tap outranks the app list)"
+services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: confirm took $confirmTookMs ms ($trigger) -> not the same skip, recording"
+services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: confirm took $confirmTookMs ms ($trigger) -> skip confirmed; nothing was captured" + if (call.ask) "; no prompt" else ""
+services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: skip reversed: ${read.identity.kind} -> ${if (call.ask) "PROMPT" else "RECORD"} from now"
+services/recording/VoipStartEffects.kt	"app call identity #${run.episode}: the $step step threw $errorClass; " + if (final) "not recorded" else "trying the start once more"
+services/recording/VoipStartEffects.kt	"app call identity: $blocked owned the call voice on ${n.streak} calls in a row but the mode owner was unreadable; its switch cannot skip on this phone, so its calls are recorded"
+services/recording/VoipStartEffects.kt	"app call identity: the capture owner was unreadable on ${note.streak} app calls in a row; " + "a switched-off app cannot be skipped on this phone, so its calls are recorded"
+services/recording/VoipStartEffects.kt	VoipOutcome.line(VoipOutcome.Reason.APP_SWITCHED_OFF, null, null, app = pkg)
+services/recording/VoipStartEffects.kt	VoipOutcome.line(VoipOutcome.Reason.CALLER_IGNORED, null, null, app = pkg)
+services/recording/VoipStartEffects.kt	VoipOutcome.line(VoipOutcome.Reason.ENDED_BEFORE_START, null, null)
+services/recording/VoipStartEffects.kt	VoipOutcome.line(VoipOutcome.Reason.START_FAILED, null, null)
+services/recording/VoipStartEffects.kt	it
+services/recording/VoipStartEffects.kt	line
+services/recording/WaitingCallSteps.kt	"$path waiting recording under the minimum duration (${durationMs} ms); discarded"
+services/recording/WdChangeHandler.kt	"Wireless debugging change: probe unavailable (${RecorderWdEvidence.lastUnavailableReason ?: "no answer"}); held as unknown"
+services/recording/WdChangeHandler.kt	"Wireless debugging switched on by $actor; the user's wish is ${ledger.wish}"
+services/recording/WdOffSettler.kt	line
+services/recording/WifiJoinEvents.kt	line
+services/recording/WifiJoinWatch.kt	line
+services/recording/aftercall/AfterCallWork.kt	"after-call: $verdict"
+summary/SummaryWorker.kt	"summary end: ${runner.outcome?.code ?: "none"} ${runner.interrupt?.code ?: "clear"}"
+system/battery/BatteryAllowList.kt	line
+system/diagnostics/CallEndLog.kt	"call: $safe"
+system/diagnostics/MicOpDiagnostics.kt	format(label, mode, appops, ps)
+system/health/MicPrivacy.kt	line
+system/health/SilentFailureNotifier.kt	line
+system/interop/SidecarMarks.kt	"text sidecar marks: check not queued ($failureClass); the next app start queues it again"
+system/interop/SidecarMarks.kt	"text sidecar marks: check retries ($why); $left to-do(s) kept"
+system/interop/TextSidecarRefreshWorker.kt	"text sidecar refresh: $side folder unread; every file kept to retry"
+system/interop/TextSidecarRefreshWorker.kt	"text sidecar refresh: device pass, $failed file(s) not brought in line; retried"
+system/interop/TranscriptSidecar.kt	"text sidecar: not brought up to date (device=$local drive=$remote); kept"
+system/phone/PhoneProfileReport.kt	it
+system/storage/CopyProof.kt	"copy proof ${CallEndLog.safeName(name)}: $answer bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=$mode"
+system/storage/CutOffRescueWorker.kt	"cut-off rescue job started (standby bucket $bucket)"
+system/storage/CutOffRescueWorker.kt	"cut-off rescue: ${CallEndLog.safeName(file.name)} holds no audio (${file.length()} bytes, under ${CutOffRescuePolicy.NO_AUDIO_BELOW_BYTES}); removed, not published"
+system/storage/CutOffRescueWorker.kt	"cut-off rescue: ${CallEndLog.safeName(fileName)} matches no call in the call log" + (if (appCall) " (an app call never does)" else "") + if (completeCall) "; saved in full, so the status card gets no update for it yet" else ""
+system/storage/CutOffRescueWorker.kt	"cut-off rescue: a stopped recording still looks busy after ${attempt + 1} re-checks; the ordinary quiet-wait rescue takes over"
+system/storage/CutOffRescueWorker.kt	"cut-off rescue: no call-log entry for ${CallEndLog.safeName(name)} after $attempt re-checks; giving up"
+system/storage/CutOffRescueWorker.kt	"cut-off rescue: the call of ${CallEndLog.safeName(name)} showed in the call log on re-check $attempt; marked observed"
+system/storage/CutOffRescueWorker.kt	"cut-off rescue: the file queued for an instant rescue (${CallEndLog.safeName(File(requestedPath).name)}) is no longer staged; " + "another run published it, or it is gone"
+system/storage/CutOffRescueWorker.kt	"cut-off rescue: the stopped recording ${CallEndLog.safeName(file.name)} is deferred " + when { owned -> "because a live recording here owns it" callActive -> "because a call is up" else -> "until it has been quiet ${CutOffRescuePolicy.CONFIRMED_QUIET_MS / 1000} s (quiet ${ageMs / 1000} s so far)" }
+system/storage/CutOffRescueWorker.kt	"temp sweep: removed ${r.mergeStageDeleted} merge temp(s) from staging and ${r.mergeTempDeleted} merge download(s) " + "from cache (${r.bytesFreed} bytes); ${r.noteLessStagedCount} staged recording(s) with no note kept " + "(${r.noteLessStagedBytes} bytes)"
+system/storage/CutOffRescueWorker.kt	CutOffRescuePolicy.stagedFileLine(CallEndLog.safeName(file.name), file.length(), sweepNow - file.lastModified(), StagingNote.fileFor(file).exists())
+system/storage/CutOffRescueWorker.kt	line
+system/storage/CutOffRescueWorker.kt	report.line
+system/storage/DriveBackupNotice.kt	"Drive listed again ($how), but the copies-failing notice stays until a copy works"
+system/storage/DriveBackupNotice.kt	"copies failing, not yet told to the user: $why"
+system/storage/DriveBackupNotice.kt	"failed-copy spell ENDED after $before fruitless run(s): " + if (failures <= 0) "no copy failed this run" else "Drive holds a newer recording than the newest failure"
+system/storage/DriveBackupNotice.kt	"failed-copy spell ENDED after $runs fruitless run(s): a copy reached Drive ($how)"
+system/storage/DriveBackupNotice.kt	"user notice CLEARED: Drive reached again ($how)"
+system/storage/DriveBackupNotice.kt	"user notice CLEARED: Drive sync turned off ($why)"
+system/storage/DriveBackupNotice.kt	"user notice NOT shown (no notification permission, or the system refused it); tried again at the next give-up. Cause: $why"
+system/storage/DriveBackupNotice.kt	"user notice POSTED: Drive backup isn't working ($reason); cause: $why"
+system/storage/DriveCatchUpWorker.kt	it
+system/storage/DriveCatchUpWorker.kt	it
+system/storage/DriveCatchUpWorker.kt	report.line()
+system/storage/DriveCopierListing.kt	"copier closed, waiting for its process (pid ${before.pid}) to end"
+system/storage/DriveCopierListing.kt	"copier restart DEFERRED: a call is in progress; the copier is kept as it is and this run makes no " + "more list attempts (the sweep lets go of it when the run ends, as every run does)"
+system/storage/DriveCopierListing.kt	"copier restart SKIPPED: the :drive process (pid ${exit.pid}) is still running ${exitWaitMs}ms after this run let go, " + "so another client (the after-call copy) holds it and a new bind would reach the same process; " + "no more list attempts this run"
+system/storage/DriveCopierListing.kt	"list through the copier FAILED (attempt $attempt of $attempts in this run): $why"
+system/storage/DriveCopierListing.kt	unreadable(before.why, "before letting go of the copier; it is kept as it is")
+system/storage/DriveCopierListing.kt	unreadable(exit.why, "while waiting for the old copier process to end")
+system/storage/DriveCopyClient.kt	"copier bind: bindService returned $bound"
+system/storage/DriveCopyClient.kt	"copier call $label abandoned: Stop for now pressed after ${SystemClock.elapsedRealtime() - start}ms"
+system/storage/DriveCopyClient.kt	"copier call failed: $why (copier process alive=${DriveDiagnostics.copierAlive(appContext)}, ${DriveDiagnostics.memory(appContext)})"
+system/storage/DriveCopyClient.kt	"copier reply DROPPED: $label call #$seq got a reply numbered #$got, which belongs to another call"
+system/storage/DriveCopyClient.kt	"copier send: $label threw ${CallEndLog.failureClass(it)}"
+system/storage/DriveCopyHandler.kt	line
+system/storage/DriveCopyRequeue.kt	"drive: network rule changed (${DriveNetworkRule.signature(context)}); queued copies cancelled=${cancel.size}" + (if (infos == null) " (the queue could not be read; the catch-up rebuilds the missing audio)" else "") + "; sidecar copies left queued; catch-up asked"
+system/storage/DriveCopyService.kt	"list reply serialised: $bytes bytes as a message, $entries entries" + if (file != null) ", listing carried in a file of ${reply.data.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes" else ", listing carried inline"
+system/storage/DriveCopyService.kt	"reply to message ${msg.what} could not be sent ($bytes bytes, $entries entries): $cause; sending a failure reply instead"
+system/storage/DriveStillThere.kt	"retention: kept device copies whose Drive copy was not confirmed this run: gone=$gone changed=$changed unknown=$unknown"
+system/storage/DriveUploadAgain.kt	"drive: upload again cleared $cleared mark(s) at the user's tap"
+system/storage/EvidenceOnDemand.kt	"retention: on-demand Drive proofs tried=$attempts proven=$proven failed=${failed.size} over_budget=$overBudget"
+system/storage/EvidenceOnDemand.kt	it
+system/storage/FreeSpaceMonitor.kt	"free space low: ${free / (1024 * 1024)} MB left, warning " + if (shown) "shown" else "NOT shown (no notification permission, or posting failed)"
+system/storage/FreeSpaceMonitor.kt	CacheFreeing.run(CacheFreeing.Phone(context), threshold(context))
+system/storage/FreeSpaceMonitor.kt	FreeSpacePolicy.callStartLine(free, limit) + " " + volumeNote(context)
+system/storage/GoneUpload.kt	"copy $safe after a GONE proof: $why; the device copy is kept and the next run retries"
+system/storage/InCallSpaceWatch.kt	it
+system/storage/MoveProof.kt	"move proof $safe: $answer${if (reply?.unseekable == true) " (unseekable)" else ""}" + (if (reply == null) " (${outcome.javaClass.simpleName})" else "") + " bytes_read=${reply?.bytesRead ?: 0} ms=${reply?.ms ?: timeout} mode=$mode"
+system/storage/MoveProof.kt	r.line()
+system/storage/RecordingCopyWorker.kt	"${CallEndLog.safeName(name)} after the call: GAVE UP after ${runAttemptCount + 1} attempts ($reason); the device copy is kept"
+system/storage/RecordingCopyWorker.kt	"${CallEndLog.safeName(name)} after the call: failed ($reason); will retry (attempt ${runAttemptCount + 1} of ${CloudCopyPolicy.MAX_ATTEMPTS})"
+system/storage/RecordingCopyWorker.kt	"${CallEndLog.safeName(name)} not copied after the call: $what"
+system/storage/RecordingCopyWorker.kt	"copy ${CallEndLog.safeName(name)} ${srcSize}B FAILED after ${SystemClock.elapsedRealtime() - started}ms (${it.reason}; after the call, attempt ${runAttemptCount + 1})"
+system/storage/RecordingCopyWorker.kt	"copy ${CallEndLog.safeName(name)} ${srcSize}B total=${SystemClock.elapsedRealtime() - started}ms $steps -> ${r.javaClass.simpleName}" + (if (r is SafHelper.CopyResult.Failed) " (${r.reason})" else "") + " (after the call, attempt ${runAttemptCount + 1}, deleteLocal=$deleteLocal)"
+system/storage/RecordingCopyWorker.kt	"device copy of ${CallEndLog.safeName(name)} " + when { deletedLocally -> "DELETED after Drive reported $driveSize bytes (after the call)" isSameFile -> "KEPT: the Drive copy is the same file as the device file (or could not be told apart from it; after the call)" verified && !mayLeave -> "KEPT: its origin is ${owner.toString().lowercase()}, so it is copied only (after the call)" verified && !proven -> "KEPT: no proof in this run (${proof?.why ?: "not run"}); the move proof decides later (after the call)" !verified -> "KEPT: Drive reports $driveSize bytes, which does not match the device file (not verified; after the call)" else -> "KEPT: the provider refused the delete (after the call)" }
+system/storage/RecordingCopyWorker.kt	it
+system/storage/RecordingFolderCheck.kt	"folder: " + AppLogger.redactForReport(line.replace(Regex("[\\r\\n]+"), " ")) + note
+system/storage/RescuedDuration.kt	"cut-off rescue: length of ${CallEndLog.safeName(name)} read as $ms ms; not stored, the list will read it later"
+system/storage/RetentionScheduler.kt	"retention: $line"
+system/storage/RetentionScheduler.kt	"retention: sweep re-scheduled (${if (forceReanchor) "time or zone changed" else "settings changed"}) signature=$newSignature, first run in " + "${nextDailyDelayMillis(hour, minute) / 60_000} min"
+system/storage/RetentionSweepWorker.kt	"retention: freeze seen in the last 30 days; foreground " + if (outcome.isSuccess) "on" else "refused (${outcome.exceptionOrNull()?.let { com.baba.callvault.system.diagnostics.CallEndLog.describe(it) }})"
+system/storage/RetentionSweepWorker.kt	"retention: sweep ran (deletedLocal=$deletedLocal deletedDrive=$deletedDrive deletedByCap=$deletedByCap, kept for Drive=$keptUnproven)"
+system/storage/RetentionSweepWorker.kt	it
+system/storage/SafHelper.kt	"copy of ${CallEndLog.safeName(displayName)}: an existing document reports 0 bytes " + (if (modifiedMs > 0L) "(${(System.currentTimeMillis() - modifiedMs) / 60_000L} min old)" else "(age unknown)") + "; left alone, not settled for certain"
+system/storage/SafHelper.kt	"copy of ${CallEndLog.safeName(displayName)}: publishing the staged copy from an earlier attempt failed again: ${renamed.exceptionOrNull()?.let(CallEndLog::failureClass)}"
+system/storage/SafHelper.kt	"copy of ${CallEndLog.safeName(displayName)}: the empty document was removed; publishing the whole copy ($bytes bytes)"
+system/storage/SafHelper.kt	"copy of ${CallEndLog.safeName(displayName)}: the old document filled in meanwhile ($oldSizeNow bytes); kept, the new copy dropped"
+system/storage/SafPublish.kt	it
+system/storage/SafPublish.kt	s
+system/storage/SavedCallSteps.kt	line
+system/storage/StagingRegister.kt	line
+system/storage/StorageUsage.kt	it
+system/storage/SyncScheduler.kt	"scheduler: periodic sweep CANCELLED (target=$target mode=$mode; was signature=${oldSignature ?: "none"})"
+system/storage/SyncScheduler.kt	if (i == 0) "scheduler: $line, retry backoff linear ${CloudCopyPolicy.SWEEP_BACKOFF_MINUTES} min" else line
+system/storage/SyncSweepWorker.kt	"copy ${CallEndLog.safeName(name)} ${sourceSize}B stopped by the user after ${fileMs}ms; left for the next run"
+system/storage/SyncSweepWorker.kt	"copy ${CallEndLog.safeName(name)} ${sourceSize}B total=${fileMs}ms $stepTimes -> ${describe(copyResult)}"
+system/storage/SyncSweepWorker.kt	"copy of $safe UNVERIFIED: Drive reports $driveSize bytes, the device file is $sourceSize; the device copy is not deleted on this evidence and the next sweep checks it again"
+system/storage/SyncSweepWorker.kt	"device copy of $safe ${if (deletedLocally) "DELETED after Drive reported $driveSize bytes" else "KEPT: the provider refused the delete"}"
+system/storage/SyncSweepWorker.kt	"device copy of $safe KEPT: Drive reports $driveSize bytes, the device file is $sourceSize (not verified)"
+system/storage/SyncSweepWorker.kt	"device copy of $safe KEPT: no proof in this run (${proofThisFile?.why}); the move proof decides later"
+system/storage/SyncSweepWorker.kt	"drive folder listed: ${listed.names.size} entries in ${SystemClock.elapsedRealtime() - sweepStart}ms (incl. start-up), via ${copier.where}"
+system/storage/SyncSweepWorker.kt	"list reply read: ${listing.names.size} entries from ${copier.where}${if (viaFile) " (through a file)" else ""} after ${ms}ms"
+system/storage/SyncSweepWorker.kt	"pace $done of $total, ${DriveCopyJournal.pace(done, SystemClock.elapsedRealtime() - copyStart)} files/min"
+system/storage/SyncSweepWorker.kt	"sweep begin: attempt ${runAttemptCount + 1}, target=$target, deleteLocal=${target == StorageTarget.DRIVE}, " + "constraints met (network CONNECTED required), network: ${DriveDiagnostics.network(applicationContext)}; " + "Drive folder ${DriveDiagnostics.uriTag(applicationContext, driveFolderUri)}: ${DriveDiagnostics.permission(applicationContext, driveFolderUri)}; " + "device folder ${DriveDiagnostics.uriTag(applicationContext, sourceFolderUri)}: ${DriveDiagnostics.permission(applicationContext, sourceFolderUri)}; " + "${DriveDiagnostics.memory(applicationContext)}"
+system/storage/SyncSweepWorker.kt	"sweep cancelled after ${SystemClock.elapsedRealtime() - sweepStart}ms: stopReason=${workerStopReason()}, attempt ${runAttemptCount + 1}"
+system/storage/SyncSweepWorker.kt	"sweep complete: copied=$copied failures=$failures skipped=$skipped stubs=$stubs deleteLocal=$deleteLocal deleted=$deleted kept=$kept unverified=$unverified foreign=$foreign gone_by_user=$goneByUser"
+system/storage/SyncSweepWorker.kt	"sweep end: ${describe(result)} after ${SystemClock.elapsedRealtime() - sweepStart}ms"
+system/storage/SyncSweepWorker.kt	"sweep interrupted: WorkManager asked it to stop after $done of $total (stopReason=${workerStopReason()})"
+system/storage/SyncSweepWorker.kt	"sweep not started: the copier could not list the Drive folder in ${listOutcome.failures.size} tries " + "(${listOutcome.failures.joinToString(" | ")}); copier process alive=${DriveDiagnostics.copierAlive(applicationContext)}, " + "${DriveDiagnostics.memory(applicationContext)}. " + if (again) "Retry ${runAttemptCount + 2} of ${CloudCopyPolicy.LIST_FAILURE_MAX_ATTEMPTS} in about $wait min." else "Attempt ${runAttemptCount + 1} was the last: waiting for the next scheduled time."
+system/storage/SyncSweepWorker.kt	"sweep start: $total to copy, ready after ${copyStart - sweepStart}ms (Drive folder holds ${existingInDrive.size}), skipped $skipped empty and $stubs no-audio stub(s), copying in the :drive process"
+system/storage/SyncSweepWorker.kt	"sweep stopped by the user after $done of $total (copied=$copied failures=$failures deleted=$deleted kept=$kept)"
+system/storage/SyncSweepWorker.kt	DriveCopyHandler.caseOnlyNote(name, it)
+system/storage/UnstarGuard.kt	line
+system/storage/WaitingRecordings.kt	"$kind kept in CallVault until a recording folder is usable: ${CallEndLog.safeName(note.fileName)} " + "size=${file.length()} bytes; waiting now: ${count(context)} calls, ${totalBytes(context)} bytes"
+system/storage/WaitingRecordings.kt	"$kind: ${why ?: "saving into the folder failed"}; moved into waiting storage to save later: ${CallEndLog.safeName(name)} " + "size=${target.length()} bytes" + (if (noteWritten) "" else " (its note could not be written: the staging note is kept, and the publisher leaves an unnamed recording in place, never deleting it)")
+system/storage/WaitingRecordings.kt	"$kind: could not create a waiting recording: ${CallEndLog.describe(e)}"
+system/storage/WaitingRecordings.kt	"$kind: could not move the unsaved recording into waiting storage; it stays in staging"
+system/storage/WaitingRecordings.kt	"$kind: could not open a waiting recording: ${CallEndLog.describe(e)}"
+system/storage/WaitingRecordings.kt	"$kind: recording folder not usable ($why); cannot keep it in CallVault either: " + (if (admission == WaitingPolicy.Admission.FULL) "waiting calls reached their ${WaitingPolicy.CAP_BYTES} byte cap" else "the phone has under ${WaitingPolicy.MIN_FREE_BYTES} bytes free") + "; not recorded"
+system/storage/WaitingRecordings.kt	"$kind: recording folder not usable ($why); recording into CallVault's own storage, to save into a folder later: ${CallEndLog.safeName(fileName)}"
+system/storage/WaitingRecordings.kt	"$kind: the sample journal could not move with the recording; it is repaired without it"
+system/storage/WaitingRecordings.kt	"$kind: the waiting recording holds no audio; nothing kept"
+system/storage/WaitingRecordingsWorker.kt	line
+system/storage/repair/CutOffRepairWorker.kt	line
+system/storage/repair/OriginalRepairEnv.kt	line
+system/storage/repair/RepairFolder.kt	"repair: folder step $line"
+system/storage/repair/RepairOriginals.kt	"repair: $safe the user deleted the unplayable original: ${targets.size - (if (keepLocal) 1 else 0) - (if (keepDrive) 1 else 0)} " + "of ${targets.size} copies gone, ${stale.size} no longer tracked at their stored identity; the repaired recording keeps its data"
+system/storage/repair/RepairOriginals.kt	"repair: ${CallEndLog.safeName(name)} busy (a repair holds it); \"$what\" not done, try again shortly"
+system/storage/repair/RepairScanWorker.kt	it
+system/storage/repair/RepairScanWorker.kt	report.line() + " queued=$queuedNow not_queued=$unqueued resumed=${state?.cursor != null} " + if (next.completedAt != null) "done" else if (next.cursor != null) "continues_next_start" else "new_pass_next_start"
+system/storage/repair/UnrepairedRecordings.kt	"repair: ${CallEndLog.safeName(raw.name)} busy (a repair holds it); \"$what\" not done, try again shortly"
+transcription/AfterCallSimGate.kt	"after-call SIM: ${outcome.reason} (choice=$key)"
+transcription/PassCheckpoint.kt	line
+transcription/RenameForwarding.kt	"rename followed (hops=$hop)"
+transcription/RenameForwarding.kt	"rename forwarding unusable ($reason)"
+transcription/RunStore.kt	"transcription: result discarded, ${deletedWhat(token.interrupt)} ($safe)"
+transcription/RunYield.kt	line
+transcription/StaleCallSignal.kt	"transcription hold released: call signal $stuck on for ${age / HOUR_MS} h with no call on the phone"
+transcription/StaleCallSignal.kt	"transcription still held: CALL for ${age / HOUR_MS} h (signals: $shown)"
+transcription/TranscriptionAppStart.kt	it
+transcription/TranscriptionEngine.kt	line
+transcription/TranscriptionQueue.kt	"transcription queue: $skippedDeleted recording(s) skipped: the user deleted their transcript"
+transcription/TranscriptionRunner.kt	"${RunPreCheck.LINE_STORE_UNREAD} (${CallEndLog.safeName(displayName)})"
+transcription/TranscriptionRunner.kt	"${pre.line} (${CallEndLog.safeName(displayName)})"
+transcription/TranscriptionRunner.kt	"transcription stopped: $what ($safe, kind=${token.kind})"
+transcription/TranscriptionRunner.kt	if (stop is Interrupt.Yield) "transcription yielded: ${stop.reason} at pass ${token.passLabel} (kind=${token.kind})" else "transcription interrupted: ${stop.code} at pass ${token.passLabel} (kind=${token.kind})"
+transcription/TranscriptionRunner.kt	it
+transcription/TranscriptionWorker.kt	"after-call run dropped: mode is now ${mode.key}"
+transcription/TranscriptionWorker.kt	"transcription run DEFERRED: another transcription is running (kind=$kind)"
+transcription/TranscriptionWorker.kt	"transcription run HELD: $reason (kind=$kind)"
+transcription/TranscriptionWorker.kt	"transcription run START (attempt ${runAttemptCount + 1}, userRequested=${inputData.getBoolean(KEY_USER_REQUESTED, false)}, named=${inputData.getString(KEY_DISPLAY_NAME) != null})"
+transcription/TranscriptionWorker.kt	"transcription sweep: retry queued as one-time work ($reason)"
+transcription/TranscriptionWorker.kt	line
+transcription/cloud/CloudTranscriber.kt	line
+ui/screens/AfterCallOverlay.kt	line
+ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
+ui/viewmodels/OfflineToggleRunner.kt	"off-wifi toggle: a timed-out transition finished late ($outcome); result ignored"
+utils/AppLogger.kt	"$time [$level] $tag: $message"
+utils/AppLogger.kt	tag
+utils/NumberDataWarmup.kt	"number data warm failed $MAX_TRIES times ($failureClass); app-call ignore checks stay unsure " + "and record; $dropped re-checks dropped"
+utils/NumberDataWarmup.kt	"number data warm: touched=$touched listed=${listed.size} cpu=${SystemClock.currentThreadTimeMillis() - cpu0}ms " + "wall=${SystemClock.elapsedRealtime() - wall0}ms heap~${heapKb}KB try=${once.triesUsed} region=${home.label}"
