@@ -21,6 +21,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import com.baba.callvault.MainActivity
 import com.baba.callvault.ProcessScope
+import com.baba.callvault.utils.runCatchingSuspend
 import com.baba.callvault.services.recording.CallActivity
 import com.baba.callvault.services.recording.SharedStatusNotice
 import com.baba.callvault.services.recording.VoipRecordingCoordinator
@@ -224,7 +225,7 @@ object RestoreRestart {
     fun noteArrival(app: Context, intent: Intent?) {
         val via = runCatching { intent?.getStringExtra(RestartHandoff.EXTRA_VIA) }.getOrNull() ?: return
         ProcessScope.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching { SchemaGuard.settle(app) }
+            runCatchingSuspend { SchemaGuard.settle(app) }
             recordArrival(app, via)
         }
     }
