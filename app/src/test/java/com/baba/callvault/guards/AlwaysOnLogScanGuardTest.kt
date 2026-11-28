@@ -144,7 +144,7 @@ class AlwaysOnLogScanGuardTest {
         }
 
         private const val BASE_SINKS =
-            """\b(?:CallEndLog\.(?:record|decision)|CallDecisionJournal\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline)"""
+            """\b(?:CallEndLog\.(?:record|decision)|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record)|(?<![\w])(?:\w+\.)?(?:journal|timeline)"""
 
         val derived: Sinks by lazy { derive(GuardKit.mainSources()) }
 
@@ -281,7 +281,7 @@ class AlwaysOnLogScanGuardTest {
         }
 
         /** A call of one of the fixed sinks (all its arguments are scanned). */
-        private val BASE_NAME = Regex("""(?:CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\($""")
+        private val BASE_NAME = Regex("""(?:CallEndLog\.(?:record|decision)|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\($""")
 
 
         /** Inside a forwarder (`journal`, `timeline`, or a derived one), its own parameters: every call to it is scanned. */
@@ -760,9 +760,15 @@ class AlwaysOnLogScanGuardTest {
     /** G12-A1: the decisions sink and its journal are scanned like record; a moved line keeps its fingerprint (the expression). */
     @Test
     fun theDecisionSinksAreScanned() {
-        assertEquals(1, Scanner.scan("""CallEndLog.decision(ctx, "from ${'$'}contactName")""").size)
-        assertEquals(1, Scanner.scan("""CallDecisionJournal.record(ctx, "failed: ${'$'}{it.message}")""").size)
-        assertEquals(0, Scanner.scan("""CallEndLog.decision(ctx, "phone call outcome: DISCARDED ${'$'}{CallEndLog.safeName(name)}")""").size)
+        // CallEndLog.decision is a fixed sink like record (every argument scanned); a sample is also scanned as a main file.
+        fun asMain(src: String) = Scanner.sites(src, "services/call/Sample.kt")
+        assertEquals(1, asMain("""fun f() { CallEndLog.decision(ctx, "from ${'$'}contactName") }""").size)
+        // The journal's sink is written only by CallEndLog.decision, with its own parameter (a forwarder's, so its callers are the
+        // ones scanned); a base sink there would turn every String helper that reaches a decision into a new forwarder.
+        val callers = GuardKit.mainSources().filter { (_, src) -> GuardKit.clean(src).masked.contains("CallDecisionJournal.record(") }.map { it.first }
+        assertEquals(listOf("system/diagnostics/CallEndLog.kt"), callers)
+        assertEquals(1, IdentifierScanner.scan("""CallDecisionJournal.record(ctx, "ap ${'$'}{wifi.ssid}")""").size)
+        assertEquals(0, asMain("""fun f() { CallEndLog.decision(ctx, "phone call outcome: DISCARDED ${'$'}{CallEndLog.safeName(name)}") }""").size)
         assertEquals(1, IdentifierScanner.scan("""CallEndLog.decision(ctx, "ap ${'$'}{wifi.ssid}")""").size)
         assertEquals(1, MeasurementScanner.scan("""CallEndLog.decision(ctx, "size=${'$'}contact")""").size)
     }
