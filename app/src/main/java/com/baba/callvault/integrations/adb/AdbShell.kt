@@ -499,6 +499,9 @@ object AdbShell {
                 .onFailure { logReadFailureOnce(context, "ShizukuBackend.probe", it) }
                 .getOrDefault(ShizukuProbe(false, "probe failed"))
             val rawAdbd = adbdRawForReport()
+            // #391: the ledger's last known change is our own off (only mayReleaseOwnOn writes one) and the user does not want it off.
+            val ledger = WdLedger.of(context)
+            val releasedByUs = ledger.lastChangeIfKnown().let { it != null && it.value == 0 && it.by == WdActor.OURS } && ledger.wish != UserWdWish.WANTS_OFF
             val verdict = AdbdRevivalWiring.decide(
                 RevivalReads(
                     adbdRaw = rawAdbd,
@@ -514,6 +517,9 @@ object AdbShell {
                     mode = prefs.getPrivilegedMode(),
                     streak = streak,
                     autoBlocked = AutoBlocker.isBlocking(context),
+                    wdReleasedByUs = releasedByUs,
+                    wdUnknownEnableSpent = wdUnknownEnableSpent.get(),
+                    loopbackArmed = isLoopbackArmed(context),
                 ),
             )
             val decision = verdict.decision
@@ -523,9 +529,11 @@ object AdbShell {
             lastInputs = verdict.inputs
             if (shizuku.answers && AdbdState.of(rawAdbd) == AdbdState.STOPPED) {
                 // Which Shizuku answered, the mode, and what was decided: always on, so a report shows it with debug logging off (#413).
+                // N2-036: the line carries the uid; only a parsed uid 0 (root) is not a veto, an unreadable identity keeps it.
                 trace(
                     context, "shizuku-answers:${decision.reason}:${decision.revival}:${shizuku.identity}",
                     "a Shizuku server answers (${shizuku.identity}) while adbd reads ${AdbdState.of(rawAdbd)}; mode=${prefs.getPrivilegedMode()}; " +
+                        "${ShizukuVeto.describe(shizuku.uid, shizuku.identity)}; " +
                         "decision ${decision.revival}: ${decision.reason.text}; veto ${if (decision.reason == AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS) "kept" else "not the deciding branch"}",
                     always = true,
                 )
@@ -599,6 +607,8 @@ object AdbShell {
             }
             AdbdRevival.ENABLE_WIRELESS_DEBUGGING -> {
                 trace(context, "enable:$lastReason", "revival decision ENABLE_WIRELESS_DEBUGGING after $reason; switching Wireless debugging on ($lastInputs)")
+                // #391/#262: the switch-on over an unreadable switch is written once per stop; a running adbd frees it again (observeAdbd).
+                if (lastReason == AdbdRevivalReason.USB_ON_STUCK_WD_UNKNOWN.text) wdUnknownEnableSpent.set(true)
                 val enabledOk = enableWirelessDebugging(context)
                 ourEnableWrote = enabledOk
                 trace(context, "enable-result:$enabledOk:$lastEnableGate", "revival enable result: ok=$enabledOk, enable gate=$lastEnableGate")
@@ -659,6 +669,7 @@ object AdbShell {
     fun observeAdbd(): AdbdStoppedStreak {
         val state = adbdState()
         val now = SystemClock.elapsedRealtime()
+        if (state == AdbdState.RUNNING) wdUnknownEnableSpent.set(false)
         if (state == AdbdState.RUNNING) revivalBackoff.onRunningSeen(now) else revivalBackoff.onNotRunningSeen()
         return adbdStoppedTracker.observe(state, now)
     }

@@ -1804,7 +1804,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             askingWho: Boolean = false,
             recorderDownAlerted: Boolean = false,
         ): HomeStatus? = when (notice) {
-            ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_TO_RESTART -> HomeStatus.NEEDS_WIFI
+            ReadinessNotice.NEEDS_WIFI, ReadinessNotice.NEEDS_WIFI_TO_RESTART, ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED -> HomeStatus.NEEDS_WIFI
             ReadinessNotice.AUTO_BLOCKER -> if (autoBlockerInferred) HomeStatus.AUTO_BLOCKER_MAYBE else HomeStatus.AUTO_BLOCKER
             ReadinessNotice.WD_OFF_BY_USER ->
                 if (askingWho) HomeStatus.WD_OFF_ASKING else if (usbDebuggingOn) HomeStatus.WD_OFF_BY_USER_USB_ON else HomeStatus.WD_OFF_BY_USER

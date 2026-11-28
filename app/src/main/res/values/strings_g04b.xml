@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
+<resources>
+    <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android stopped its debugging service (adbd), and only Wi-Fi can restart it. Connect to Wi-Fi to record calls again.</string>
+</resources>

@@ -302,4 +302,19 @@ class ReadinessNoticeTest {
             ReadinessNoticeText.text(ReadinessNotice.WD_OFF_BY_USER, usbDebuggingOn = true, askingWho = true),
         )
     }
+
+    // --- G04-B, #391 off Wi-Fi (design W1-G04 §2.2: the default until D5) ---
+
+    @Test fun `off Wi-Fi with the listener armed and adbd stopped says only Wi-Fi can restart adbd`() {
+        fun n(adbdStopped: Boolean, usbOn: Boolean = true, armed: Boolean = true) = ReadinessNotice.of(
+            ready = false, recoveryStuck = false, usbDebugging = if (usbOn) UsbDebuggingState.ON else UsbDebuggingState.OFF,
+            wirelessDebuggingOn = false, wifi = WifiState.NOT_CONNECTED, loopbackArmed = armed, hasGrant = true,
+            wirelessDebuggingOffByUser = false, enforced = false, offlineRecordingOn = true, adbdStopped = adbdStopped,
+        )
+        assertEquals(ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED, n(adbdStopped = true))
+        assertEquals("adbd running keeps the old answer", ReadinessNotice.STARTING, n(adbdStopped = false))
+        assertEquals("USB off is the plain NEEDS_WIFI", ReadinessNotice.NEEDS_WIFI, n(adbdStopped = true, usbOn = false))
+        assertEquals(ReadinessNotice.NEEDS_WIFI_TO_RESTART, n(adbdStopped = true, armed = false))
+        assertEquals(com.baba.callvault.R.string.notif_readiness_needs_wifi_adbd_stopped_text, ReadinessNoticeText.text(ReadinessNotice.NEEDS_WIFI_ADBD_STOPPED))
+    }
 }

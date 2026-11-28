@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android سرویس اشکال‌زدایی خود (adbd) را متوقف کرد و فقط Wi-Fi می‌تواند آن را دوباره راه بیندازد. برای ضبط دوباره تماس‌ها به Wi-Fi وصل شوید.</string>
+</resources>
