@@ -210,7 +210,25 @@ class SetupSj1TypedLinesTest {
         assertFalse(ServerExtractor.verifyServerHash(missing))
         val journal = journal()
         assertTrue(journal, journal.contains("CV:ServerExtractor: Cannot verify: file not found"))
+        // No double-journaling: SetupLog writes the debug log without the AppLogger feed, so the journal holds the line once.
+        assertEquals(journal, 1, Regex("Cannot verify: file not found").findAll(journal).count())
         assertFalse(journal, journal.contains("Dana") || journal.contains("no/such"))
+    }
+
+    @Test
+    fun `the copier process lines reach the Drive copy journal with the pid and the thread shaped`() {
+        // A 7-digit pid is a phone-number shape to the report redactor unless it follows a key it exempts (`pid=`).
+        val started = SafeLine.of(SetupLines.APP_COPIER_STARTED, Arg.pid(1_234_567), Arg.ourProcess("com.baba.callvault:drive"))
+        assertEquals("copier process started (pid=1234567, com.baba.callvault:drive)", started.render())
+        val crashed = SafeLine.of(SetupLines.APP_COPIER_CRASHED, Arg.threadName("Dana's worker"), Arg.cls(IllegalStateException("Dana 0544557278")))
+        val crashText = crashed.render()
+        assertTrue(crashText, crashText.startsWith("copier process crashed on thread ") && crashText.endsWith(": IllegalStateException"))
+        assertFalse(crashText, crashText.contains("Dana") || crashText.contains("0544557278"))
+        com.baba.callvault.system.storage.DriveCopyJournal.record(app, started, fromCopier = true)
+        com.baba.callvault.system.storage.DriveCopyJournal.record(app, crashed, fromCopier = true)
+        val journal = com.baba.callvault.system.storage.DriveCopyJournal.readForReport(app).orEmpty()
+        assertTrue(journal, journal.contains("copier process started (pid=1234567, com.baba.callvault:drive)"))
+        assertFalse(journal, journal.contains("PHONE_REDACTED") || journal.contains("Dana") || journal.contains("0544557278"))
     }
 
     // ---- the adb shell ----

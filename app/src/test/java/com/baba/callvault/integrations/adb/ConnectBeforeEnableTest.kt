@@ -117,6 +117,6 @@ class ConnectBeforeEnableTest {
         assertTrue("find and the connect must be wrapped so an exception falls through to the enable rules", b.contains("runCatching"))
         listOf("enableWirelessDebugging(", "putInt(", "markOwnWirelessDebuggingWrite", "setWirelessDebuggingEnabledByUs", "setWirelessDebuggingTurnedOffByUser")
             .forEach { assertFalse("the look must not call $it", b.contains(it)) }
-        assertTrue("it must say what it tried", b.contains("AppLogger"))
+        assertTrue("it must say what it tried", b.contains("SetupLog"))
     }
 }
