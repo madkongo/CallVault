@@ -38,11 +38,19 @@ object NewerDataNotice {
         val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val key = "newer_notice_${db.name.lowercase()}"
         if (prefs.getInt(key, -1) == found) return
-        if (!post(app)) return
+        if (!post(app, R.string.newer_data_notif_title, R.string.newer_data_notif_text)) return
         prefs.edit().putInt(key, found).apply()
     }
 
-    private fun post(context: Context): Boolean {
+    /**
+     * r2 M1: Android reported the library damaged and it was set aside (never deleted); a new one was started. Same slot (4744): it is
+     * the one "your library" notice. Posted each time it happens, which is once per damaged file.
+     */
+    fun postCorrupt(context: Context) {
+        post(context.applicationContext, R.string.aside_corrupt_title, R.string.aside_corrupt_notif_text)
+    }
+
+    private fun post(context: Context, titleRes: Int, textRes: Int): Boolean {
         if (!PermissionChecks.hasNotificationPermission(context)) return false
         val localized = LocalizedContext.of(context)
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
@@ -52,10 +60,10 @@ object NewerDataNotice {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val text = localized.getString(R.string.newer_data_notif_text)
+        val text = localized.getString(textRes)
         val notification = NotificationCompat.Builder(context, RecordingNotificationHelper.CHANNEL_ID_ERROR)
             .setSmallIcon(R.drawable.ic_mic)
-            .setContentTitle(localized.getString(R.string.newer_data_notif_title))
+            .setContentTitle(localized.getString(titleRes))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setAutoCancel(true)
