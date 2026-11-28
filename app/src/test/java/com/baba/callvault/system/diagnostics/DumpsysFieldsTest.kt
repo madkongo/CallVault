@@ -64,4 +64,22 @@ class DumpsysFieldsTest {
         }
         assertEquals("[other]", RecorderProcessReport.shownName("app_processX / x"))
     }
+
+    /** Round 2 (G-M1): a leftover of our recorder's scrcpy capture child is CallVault's, never "not CallVault's". */
+    @Test
+    fun aLeftoverScrcpyCaptureChildIsCallVaults() {
+        val ps = """
+            USER           PID ARGS
+            shell         5300 app_process / com.genymobile.scrcpy.Server 3.3.1 log_level=info video=false audio=true control=false tunnel_forward=true scid=1a2b3c4d audio_source=voice_call
+            shell         5400 app_process / com.genymobile.scrcpy.Server 3.3.1 log_level=info video=true audio=true control=true
+            u0_a99        5500 app_process / com.genymobile.scrcpy.Server 3.3.1 video=false audio=true control=false
+        """.trimIndent()
+        val out = RecorderProcessReport.render(ps)
+        assertTrue(out, out.contains("3 running"))
+        assertTrue(out, out.contains("shell 5300 app_process (CallVault's recorder: its scrcpy audio capture)"))
+        assertTrue(out, out.contains("shell 5400 app_process (not CallVault's)"))
+        assertTrue(out, out.contains("u0_a99 5500 app_process (not CallVault's)"))
+        assertFalse(out, out.contains("scid") || out.contains("voice_call"))
+        assertTrue(MicOpReport.shellProcesses(ps), MicOpReport.shellProcesses(ps).contains("shell 5300 app_process (CallVault's recorder: its scrcpy audio capture)"))
+    }
 }

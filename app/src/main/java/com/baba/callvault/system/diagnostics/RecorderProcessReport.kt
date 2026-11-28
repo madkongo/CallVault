@@ -69,23 +69,37 @@ object RecorderProcessReport {
         OUR_PACKAGE, "$OUR_PACKAGE:recorder", "$OUR_PACKAGE:drive",
     )
 
+    /** The scrcpy server's fixed main class (RecorderSession launches it as our recorder's capture child). */
+    private const val SCRCPY_MAIN_CLASS = "com.genymobile.scrcpy.Server"
+
+    /** How CallVault runs scrcpy (ScrcpyConfig.buildServerArgs): audio only, no video, no control. */
+    private val SCRCPY_AUDIO_ONLY = listOf("video=false", "audio=true", "control=false")
+
     /**
-     * [args]' command as the report shows it: its base name when it is in the known list, `[other]` otherwise, and for an
-     * `app_process` whether its arguments name our package (the recorder) or not.
+     * [args]' command as the report shows it: its base name when it is in the known list, `[other]` otherwise. An
+     * `app_process` is CallVault's when its arguments name our package (the recorder), or when it is the scrcpy server
+     * run the way our recorder runs it (audio only, no video, no control) under the shell or root user, the uids our
+     * recorder runs as: RecorderSession's capture child, which a leftover keeps holding the microphone with. Any other
+     * `app_process` is not CallVault's. Arguments are tested, never printed.
      */
-    fun shownName(args: String): String {
-        val argv0 = args.trim().substringBefore(' ')
-        val base = argv0.substringAfterLast('/')
+    fun shownName(args: String, user: String? = null): String {
+        val argv = args.trim().split(' ').filter { it.isNotEmpty() }
+        val base = argv.firstOrNull()?.substringAfterLast('/') ?: return "[other]"
         if (base !in KNOWN_NAMES) return "[other]"
         if (!base.startsWith("app_process")) return base
-        val ours = args.split(' ').drop(1).any { it.startsWith(OUR_PACKAGE) }
-        return base + if (ours) " (CallVault's recorder)" else " (not CallVault's)"
+        val rest = argv.drop(1)
+        if (rest.any { it.startsWith(OUR_PACKAGE) }) return "$base (CallVault's recorder)"
+        val privileged = user == null || user == "shell" || user == "root" || user == "2000" || user == "0"
+        if (SCRCPY_MAIN_CLASS in rest && SCRCPY_AUDIO_ONLY.all { it in rest } && privileged) {
+            return "$base (CallVault's recorder: its scrcpy audio capture)"
+        }
+        return "$base (not CallVault's)"
     }
 
     /** One `ps -A -o USER,PID,ARGS` line as USER, PID and [shownName]; a line of another shape is `[other]`. */
     fun shownProcess(line: String): String {
         val parts = line.trim().split(Regex("\\s+"), limit = 3)
-        return if (parts.size < 3) "[other]" else "${parts[0]} ${parts[1]} ${shownName(parts[2])}"
+        return if (parts.size < 3) "[other]" else "${parts[0]} ${parts[1]} ${shownName(parts[2], parts[0])}"
     }
 
     /** The section as it appears in the report: the count is the finding, the list is the evidence. */
@@ -105,7 +119,7 @@ object RecorderProcessReport {
                         "nothing in CallVault's own logs can see inside it."
                 )
             }
-            procs.forEach { appendLine("    ${it.user} ${it.pid} ${shownName(it.args)}") }
+            procs.forEach { appendLine("    ${it.user} ${it.pid} ${shownName(it.args, it.user)}") }
         }
     }
 }

@@ -74,7 +74,7 @@ object UsbOffLogWindow {
             val cols = row.trim().split(Regex("\\s+"), limit = 3)
             val pid = cols.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
             // The command's known base name only (§3.9's ps rule), never another process's arguments.
-            if (pid in pids) pid to (cols.getOrNull(2)?.let(RecorderProcessReport::shownName) ?: "?") else null
+            if (pid in pids) pid to (cols.getOrNull(2)?.let { RecorderProcessReport.shownName(it, cols[0]) } ?: "?") else null
         }.toMap()
     }
 
