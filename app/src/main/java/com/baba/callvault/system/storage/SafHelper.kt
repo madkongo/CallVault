@@ -409,7 +409,7 @@ object SafHelper {
                     DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: a whole staged copy from an earlier attempt was published")
                     return CopyResult.Copied(renamed.getOrNull() ?: leftover.uri, leftoverSize)
                 }
-                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: publishing the staged copy from an earlier attempt failed again: ${renamed.exceptionOrNull()?.javaClass?.simpleName}")
+                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: publishing the staged copy from an earlier attempt failed again: ${renamed.exceptionOrNull()?.let(CallEndLog::failureClass)}")
             }
         }
 
@@ -476,11 +476,11 @@ object SafHelper {
             if (emptyRemoved) {
                 // The empty document is gone and this staged one is the only whole copy in Drive: it stays, and the next
                 // attempt publishes it (EmptyDriveCopyPolicy.canPublishLeftover) instead of uploading again.
-                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: publishing failed (${e.javaClass.simpleName}); the whole staged copy is kept for the next attempt")
-                return CopyResult.Failed("publishing ${CallEndLog.safeName(displayName)} failed, the staged copy was kept: ${e.javaClass.simpleName}")
+                DriveCopyJournal.record(context, "copy of ${CallEndLog.safeName(displayName)}: publishing failed (${CallEndLog.failureClass(e)}); the whole staged copy is kept for the next attempt")
+                return CopyResult.Failed("publishing ${CallEndLog.safeName(displayName)} failed, the staged copy was kept: ${CallEndLog.failureClass(e)}")
             }
             runCatching { staged.delete() }
-            return CopyResult.Failed("publishing ${CallEndLog.safeName(displayName)} failed: ${e.javaClass.simpleName}")
+            return CopyResult.Failed("publishing ${CallEndLog.safeName(displayName)} failed: ${CallEndLog.failureClass(e)}")
         }
         // renameDocument returns null when the document keeps its URI — the rename still happened.
         return CopyResult.Copied(published ?: staged.uri, bytes)
@@ -580,7 +580,7 @@ object SafHelper {
         listUntilLoaded(loadingWaitMs, now) { readChildren(context, folderUri, children) }
     }.getOrElse { e ->
         AppLogger.w(TAG, "Could not list $folderUri: ${e.message}")
-        null to e.javaClass.simpleName
+        null to CallEndLog.failureClass(e)
     }
 
     /**
@@ -732,7 +732,7 @@ object SafHelper {
         if (!directory.exists()) return@runCatching "the folder does not exist (or the provider did not answer)"
         if (!directory.canWrite()) return@runCatching "the folder is not writable"
         null
-    }.getOrElse { it.javaClass.simpleName }
+    }.getOrElse { CallEndLog.failureClass(it) }
 
     /**
      * The byte length the provider reports for the document at [uri], or -1 when it will not say. Used to

@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.system.diagnostics.CallEndLog
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
@@ -60,7 +61,7 @@ object DriveDiagnostics {
         } else {
             "NO persisted grant for this folder (${held.size} grants held), system check=$checkText"
         }
-    }.getOrElse { "permission state unreadable (${it.javaClass.simpleName})" }
+    }.getOrElse { "permission state unreadable (${CallEndLog.failureClass(it)})" }
 
     /** Free memory and the system's low-memory flag, plus this process's own heap. */
     fun memory(context: Context): String = runCatching {
@@ -69,7 +70,7 @@ object DriveDiagnostics {
         val rt = Runtime.getRuntime()
         "avail=${info.availMem shr 20}MB of ${info.totalMem shr 20}MB, lowMemory=${info.lowMemory} (threshold ${info.threshold shr 20}MB), " +
             "heap=${(rt.totalMemory() - rt.freeMemory()) shr 20}/${rt.maxMemory() shr 20}MB"
-    }.getOrElse { "memory unreadable (${it.javaClass.simpleName})" }
+    }.getOrElse { "memory unreadable (${CallEndLog.failureClass(it)})" }
 
     /** The active network's kind and whether the system has validated it. */
     fun network(context: Context): String = runCatching {
@@ -86,14 +87,14 @@ object DriveDiagnostics {
         "$kind internet=${caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)} " +
             "validated=${caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)} " +
             "metered=${!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)}"
-    }.getOrElse { "network unreadable (${it.javaClass.simpleName})" }
+    }.getOrElse { "network unreadable (${CallEndLog.failureClass(it)})" }
 
     /** True/false whether the copier process is running right now; "unknown" when the system will not say. */
     fun copierAlive(context: Context): String = runCatching {
         val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val procs = am.runningAppProcesses ?: return@runCatching "unknown (no process list)"
         procs.any { it.processName?.endsWith(COPIER) == true }.toString()
-    }.getOrElse { "unknown (${it.javaClass.simpleName})" }
+    }.getOrElse { "unknown (${CallEndLog.failureClass(it)})" }
 
     /** What the process list says about the copier process: running (with its id), not running, or unknown. */
     sealed interface CopierProcess {
@@ -110,7 +111,7 @@ object DriveDiagnostics {
         procs.firstOrNull { it.processName?.endsWith(COPIER) == true }?.let { CopierProcess.Running(it.pid) } ?: CopierProcess.None
     }.getOrElse {
         AppLogger.w("CV:DriveDiagnostics", "Could not read the process list: ${it.javaClass.simpleName}: ${it.message}")
-        CopierProcess.Unknown(it.javaClass.simpleName)
+        CopierProcess.Unknown(CallEndLog.failureClass(it))
     }
 
     /**
@@ -128,5 +129,5 @@ object DriveDiagnostics {
             "${stamp.format(Date(it.timestamp))} ${com.baba.callvault.system.health.AppStopHistory.exitReasonName(it.reason)} status=${it.status} importance=${it.importance} " +
                 "rss=${it.rss shr 20}MB desc=${it.description ?: "-"}"
         }
-    }.getOrElse { "exit records unreadable (${it.javaClass.simpleName})" }
+    }.getOrElse { "exit records unreadable (${CallEndLog.failureClass(it)})" }
 }

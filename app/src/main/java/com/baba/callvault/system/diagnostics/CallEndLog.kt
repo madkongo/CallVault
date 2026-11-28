@@ -57,11 +57,39 @@ object CallEndLog {
     private const val STAMP_DIGITS = 17
     private const val LOCAL_STAMP_CHARS = 19
 
-    /** How a failure reads in a line: its class and a short message, never a stack. */
-    fun describe(failure: Throwable): String =
-        failure.javaClass.simpleName + (failure.message?.let { ": " + it.take(MAX_MESSAGE).replace('\n', ' ') } ?: "")
+    /**
+     * How a failure reads in an always-on line: its class, and the errno it carries when there is one
+     * ([failureClass]). Never its message (G12-B round 2, review S-M3): a message holds paths, file names and, through
+     * them, contacts, and the redactor cannot find a name it is not told about.
+     */
+    fun describe(failure: Throwable): String = failureClass(failure)
 
-    private const val MAX_MESSAGE = 120
+    /**
+     * `IOException (errno 28 ENOSPC)`: the class, and the first errno name found in the failure's chain from a fixed set
+     * (round 2, review L2: a class alone no longer told a full disk from a lost grant or a network error). Only the
+     * errno name is read from a message, never anything else of it.
+     */
+    fun failureClass(failure: Throwable): String {
+        var t: Throwable? = failure
+        var depth = 0
+        while (t != null && depth < MAX_CAUSES) {
+            t.message?.let { msg -> ERRNO_NAME.find(msg)?.value?.let { name -> ERRNO[name]?.let { return "${failure.javaClass.simpleName} (errno $it $name)" } } }
+            t = t.cause
+            depth++
+        }
+        return failure.javaClass.simpleName
+    }
+
+    private const val MAX_CAUSES = 4
+    private val ERRNO_NAME = Regex("""\bE[A-Z]{2,14}\b""")
+
+    /** Linux errno values of the names a storage, Drive or network failure carries. */
+    private val ERRNO = mapOf(
+        "EPERM" to 1, "ENOENT" to 2, "EIO" to 5, "EBADF" to 9, "EAGAIN" to 11, "ENOMEM" to 12, "EACCES" to 13, "EBUSY" to 16,
+        "EEXIST" to 17, "ENOTDIR" to 20, "EISDIR" to 21, "EINVAL" to 22, "EMFILE" to 24, "ENOSPC" to 28, "EROFS" to 30,
+        "EPIPE" to 32, "ENAMETOOLONG" to 36, "ENOTEMPTY" to 39, "ENETUNREACH" to 101, "ECONNRESET" to 104, "ENOTCONN" to 107,
+        "ETIMEDOUT" to 110, "ECONNREFUSED" to 111, "EHOSTUNREACH" to 113, "EDQUOT" to 122,
+    )
 
     /** The end-of-call catalog write is about to start. */
     fun catalogStart(name: String, sizeBytes: Long): String =

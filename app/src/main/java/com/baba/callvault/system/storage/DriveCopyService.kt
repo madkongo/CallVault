@@ -8,6 +8,7 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.system.diagnostics.CallEndLog
 import android.app.Service
 import android.content.Intent
 import android.os.Bundle
@@ -72,8 +73,8 @@ class DriveCopyService : Service() {
                     // Inside the copier process, where the persisted grant for the folder is read from.
                     DriveCopyHandler.handle(applicationContext, msg.what, msg.data)
                 }.getOrElse {
-                    journal("message ${msg.what} failed outside the handler: ${it.javaClass.simpleName}")
-                    DriveCopyProtocol.failureReply(it.javaClass.simpleName)
+                    journal("message ${msg.what} failed outside the handler: ${CallEndLog.failureClass(it)}")
+                    DriveCopyProtocol.failureReply(CallEndLog.failureClass(it))
                 }
                 send(msg, reply)
             }
@@ -98,13 +99,13 @@ class DriveCopyService : Service() {
         }
         val sent = runCatching { msg.replyTo?.send(reply) }
         val failure = sent.exceptionOrNull() ?: return
-        val cause = failure.javaClass.simpleName
+        val cause = CallEndLog.failureClass(failure)
         journal("reply to message ${msg.what} could not be sent ($bytes bytes, $entries entries): $cause; sending a failure reply instead")
         reply.data.getString(DriveCopyProtocol.K_LIST_FILE)?.let { runCatching { java.io.File(it).delete() } }
         val small = DriveCopyProtocol.replyTo(msg)
         small.data = DriveCopyProtocol.failureReply(DriveCopyProtocol.tooLargeReason(entries, bytes, cause))
         runCatching { msg.replyTo?.send(small) }
-            .onFailure { journal("the failure reply for message ${msg.what} could not be sent either: ${it.javaClass.simpleName}") }
+            .onFailure { journal("the failure reply for message ${msg.what} could not be sent either: ${CallEndLog.failureClass(it)}") }
     }
 
     private fun parcelSize(b: Bundle): Int {

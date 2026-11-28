@@ -58,8 +58,8 @@ object DriveCopyHandler {
                 }
             }
         } catch (t: Throwable) {
-            log("$where: message $what threw ${t.javaClass.simpleName}: ${t.message} after ${SystemClock.elapsedRealtime() - start}ms")
-            DriveCopyProtocol.failureReply(t.javaClass.simpleName)
+            log("$where: message $what threw ${CallEndLog.failureClass(t)} after ${SystemClock.elapsedRealtime() - start}ms")
+            DriveCopyProtocol.failureReply(CallEndLog.failureClass(t))
         }
     }
 
@@ -126,7 +126,7 @@ object DriveCopyHandler {
             log("list written to a file: ${answer.names.size} entries, ${reply.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes")
             reply
         } catch (t: Throwable) {
-            val reason = "the list file could not be written: ${t.javaClass.simpleName}: ${t.message}"
+            val reason = "the list file could not be written: ${CallEndLog.failureClass(t)}"
             log("LIST failed: $reason")
             DriveCopyProtocol.failureReply(reason)
         }
@@ -180,10 +180,10 @@ object DriveCopyHandler {
         return try {
             open()?.use { DriveCopyProtocol.Presence.PRESENT } ?: DriveCopyProtocol.Presence.UNKNOWN
         } catch (e: java.io.FileNotFoundException) {
-            onThrown(e.javaClass.simpleName)
+            onThrown(CallEndLog.failureClass(e))
             if (runCatching(validated).getOrDefault(false)) DriveCopyProtocol.Presence.GONE else DriveCopyProtocol.Presence.UNKNOWN
         } catch (e: Exception) {
-            onThrown(e.javaClass.simpleName)
+            onThrown(CallEndLog.failureClass(e))
             DriveCopyProtocol.Presence.UNKNOWN
         }
     }
