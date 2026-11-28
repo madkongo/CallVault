@@ -111,7 +111,7 @@ class ArgFactoriesTest {
         assertEquals("(empty)", Arg.svcState("").render())
         assertEquals("<svc:4ch>", Arg.svcState("Dana").render())
         assertEquals("mtp,adb", Arg.usbFunctions("mtp,adb").render())
-        assertEquals("<usbfn:8ch>", Arg.usbFunctions("mtp,Dana").render())
+        assertEquals("mtp,<other:4>", Arg.usbFunctions("mtp,Dana").render())
         assertEquals("content://com.android.externalstorage.documents", Arg.uri("content://com.android.externalstorage.documents/tree/primary%3ADana").render())
         assertEquals("<uri:file>", Arg.uri("file:///sdcard/Dana Cohen.ogg").render())
         assertEquals("<uri:24ch>", Arg.uri("content://com.bank.app/x").render())
