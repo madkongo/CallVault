@@ -8,6 +8,7 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.os.IBinder
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -50,7 +51,7 @@ object VoipDaemonContinuity {
             // one, but it is reported: a silent failure here would switch the detection off without a trace.
             runCatching { binder.linkToDeath(recipient, 0) }
                 .onSuccess { linked = true }
-                .onFailure { linkFailure = "${it.javaClass.simpleName}: ${it.message}" }
+                .onFailure { linkFailure = FailureText.describe(it) }
         }
 
         /**

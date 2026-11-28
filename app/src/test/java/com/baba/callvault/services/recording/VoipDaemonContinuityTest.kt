@@ -24,6 +24,8 @@ class VoipDaemonContinuityTest {
     private class FakeBinder : IBinder {
         val recipients = mutableListOf<IBinder.DeathRecipient>()
         var alive = true
+        /** A failure to throw from linkToDeath instead of the platform stub RemoteException (which keeps no message). */
+        var failWith: Exception? = null
         fun die() { alive = false; recipients.toList().forEach { it.binderDied() } }
         override fun getInterfaceDescriptor(): String? = null
         override fun pingBinder(): Boolean = alive
@@ -33,7 +35,7 @@ class VoipDaemonContinuityTest {
         override fun dumpAsync(fd: FileDescriptor, args: Array<out String>?) = Unit
         override fun transact(code: Int, data: Parcel, reply: Parcel?, flags: Int): Boolean = false
         override fun linkToDeath(recipient: IBinder.DeathRecipient, flags: Int) {
-            if (!alive) throw android.os.RemoteException("dead")
+            if (!alive) throw (failWith ?: android.os.RemoteException("dead"))
             recipients += recipient
         }
         override fun unlinkToDeath(recipient: IBinder.DeathRecipient, flags: Int): Boolean {
@@ -237,6 +239,15 @@ class VoipDaemonContinuityTest {
         assertFalse(w.linked)
         assertTrue(w.linkFailure.toString(), w.linkFailure?.isNotBlank() == true)
         assertNull(w.diedAtMs())
+    }
+
+    /** BabApps #484 F0c (design §11 leak 2): the link failure reaches CallEndLog, so it is the class and place, never the message. */
+    @Test
+    fun `a link failure never carries the exception message`() {
+        val dead = FakeBinder().also { it.alive = false; it.failWith = IllegalStateException("binder of Dana Cohen 0501234567 is dead") }
+        val failure = watch(dead).linkFailure!!
+        listOf("Dana", "Cohen", "0501234567", "binder of").forEach { assertFalse("$failure leaks $it", failure.contains(it)) }
+        assertTrue(failure, failure.startsWith("IllegalStateException"))
     }
 
     @Test

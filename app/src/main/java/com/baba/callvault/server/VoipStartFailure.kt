@@ -8,6 +8,8 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.FailureText
+
 /**
  * Why an app-call capture never started in the recorder, handed to the app (review N21).
  *
@@ -26,8 +28,8 @@ internal object VoipStartFailure {
     /** One line naming the root cause of [error]. */
     fun line(error: Throwable): String {
         val root = VendorConstructorCrash.rootCause(error)
-        val reason = listOfNotNull(root.javaClass.simpleName, root.message?.takeIf { it.isNotBlank() }).joinToString(": ")
-        return (PREFIX + reason).replace(Regex("[\\r\\n]+"), " ").take(MAX_LINE)
+        // The class and place only (design W3-G12B2 §11, leak 3): the message holds paths and file names, and through them contacts.
+        return (PREFIX + FailureText.describe(root)).replace(Regex("[\\r\\n]+"), " ").take(MAX_LINE)
     }
 
     /**

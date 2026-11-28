@@ -10,6 +10,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.database.Cursor
@@ -168,7 +169,7 @@ class RecorderBinderProvider : ContentProvider() {
         if (!isForCurrentMode()) {
             AppLogger.w(TAG, "sendBinder: a standalone daemon arrived while in Shizuku mode; refusing it and telling it to exit")
             runCatching { IRecorderService.Stub.asInterface(binder).destroy() }
-                .onFailure { AppLogger.w(TAG, "Could not stop the refused daemon: ${it.message}") }
+                .onFailure { AppLogger.w(TAG, "Could not stop the refused daemon: ${FailureText.describe(it)}") }
             return false
         }
 
@@ -208,7 +209,7 @@ class RecorderBinderProvider : ContentProvider() {
         // Clear the holder if the daemon dies so callers see a dead channel instead of an exception.
         runCatching {
             binder.linkToDeath(RecorderConnection.deathRecipient, 0)
-        }.onFailure { AppLogger.w(TAG, "linkToDeath failed (binder may already be dead): ${it.message}") }
+        }.onFailure { AppLogger.w(TAG, "linkToDeath failed (binder may already be dead): ${FailureText.describe(it)}") }
         return true
     }
 

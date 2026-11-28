@@ -8,6 +8,7 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.os.IBinder
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.SetupJournal
@@ -72,7 +73,7 @@ object RecorderConnection {
         // The VoIP capture policy lives in the daemon process, so a relaunch loses it. Re-arm on every
         // fresh binder — it must be registered BEFORE a call starts, and there is no later chance.
         onDaemonReady?.invoke()
-        runCatching { onConnected?.invoke() }.onFailure { AppLogger.w(TAG, "onConnected hook failed: ${it.message}") }
+        runCatching { onConnected?.invoke() }.onFailure { AppLogger.w(TAG, "onConnected hook failed: ${FailureText.describe(it)}") }
     }
 
     /**
@@ -138,7 +139,7 @@ object RecorderConnection {
         else AppLogger.i(TAG, "A recorder death was reported but this process held no recorder; not counted as one it saw die")
         this.service = null
         _connected.value = false
-        runCatching { onDeath?.invoke() }.onFailure { AppLogger.w(TAG, "onDeath hook failed: ${it.message}") }
+        runCatching { onDeath?.invoke() }.onFailure { AppLogger.w(TAG, "onDeath hook failed: ${FailureText.describe(it)}") }
     }
 
     /**
@@ -169,6 +170,6 @@ object RecorderConnection {
         AppLogger.w(TAG, "Dropping a live recorder binder on purpose: $reason")
         this.service = null
         _connected.value = false
-        runCatching { onDeath?.invoke() }.onFailure { AppLogger.w(TAG, "onDeath hook failed: ${it.message}") }
+        runCatching { onDeath?.invoke() }.onFailure { AppLogger.w(TAG, "onDeath hook failed: ${FailureText.describe(it)}") }
     }
 }

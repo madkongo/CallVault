@@ -10,6 +10,7 @@
 
 package com.baba.callvault.services.boot
 
+import com.baba.callvault.utils.safelog.FailureText
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -64,7 +65,7 @@ class BootReceiver : BroadcastReceiver() {
     private fun startOrLog(context: Context, what: String, start: () -> Unit) {
         val outcome = ForegroundStartGuard.attempt(start)
         if (outcome is ForegroundStartGuard.Outcome.Refused) {
-            AppLogger.w(TAG, "Boot: could not start the $what: ${outcome.cause.message}")
+            AppLogger.w(TAG, "Boot: could not start the $what: ${FailureText.describe(outcome.cause)}")
             runCatching { UsbDebuggingEvents.record(context, ForegroundStartGuard.describe("boot $what", outcome.cause, batteryExempt = false)) }
         }
     }
