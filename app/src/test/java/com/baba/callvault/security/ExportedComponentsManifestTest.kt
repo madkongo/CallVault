@@ -38,6 +38,15 @@ class ExportedComponentsManifestTest {
     private fun Element.android(name: String): String = getAttributeNS(ANDROID_NS, name)
 
     @Test
+    fun `the recorder provider is exported and guarded by INTERACT_ACROSS_USERS_FULL`() {
+        val provider = manifest("src/main/AndroidManifest.xml").children("provider")
+            .single { it.android("name") == ".server.RecorderBinderProvider" }
+
+        assertEquals("true", provider.android("exported"))
+        assertEquals("android.permission.INTERACT_ACROSS_USERS_FULL", provider.android("permission"))
+    }
+
+    @Test
     fun `cleartext stays allowed in the manifest for the user's own http server`() {
         val application = manifest("src/main/AndroidManifest.xml").children("application").single()
 
