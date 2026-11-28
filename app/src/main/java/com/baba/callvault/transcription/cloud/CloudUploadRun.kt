@@ -257,7 +257,7 @@ internal class CloudUploadRun(
             SequentialRemux.Outcome.Stopped -> return emptyList()
             is SequentialRemux.Outcome.Refused -> {
                 // The cut failed on the phone, which says nothing about the service: no mark, and the decode still works.
-                cutFailed(LibraryWords.className(outcome.reason))
+                cutFailed(outcome.reason)
                 return sequentialWav(mutableListOf(), from = 0)
             }
         }

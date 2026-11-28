@@ -16,19 +16,6 @@ import com.baba.callvault.utils.safelog.templates.LibraryLines
 internal object LibraryWords {
     fun word(t: LibraryLines): Arg = Arg.line(SafeLine.of(t))
 
-    /** The class of a failure that was kept as its simple name (a string): a closed list, anything else reads `other`. */
-    fun className(simpleName: String): Arg = word(
-        when (simpleName) {
-            "IllegalStateException" -> LibraryLines.CLASS_ILLEGAL_STATE
-            "IllegalArgumentException" -> LibraryLines.CLASS_ILLEGAL_ARGUMENT
-            "IOException" -> LibraryLines.CLASS_IO
-            "RuntimeException" -> LibraryLines.CLASS_RUNTIME
-            "SecurityException" -> LibraryLines.CLASS_SECURITY
-            "NullPointerException" -> LibraryLines.CLASS_NULL_POINTER
-            else -> LibraryLines.CLASS_OTHER
-        },
-    )
-
     /** A cloud checkpoint mode (`whole`, `container`, `wav`): the three words the run keeps its passes under. */
     fun passMode(mode: String): Arg = word(
         when (mode) {

@@ -109,10 +109,10 @@ class LibraryLinesGoldenTest {
         assertEquals("codec+size", LibraryWords.refusalToken("codec+size").render())
         assertEquals("status_415", LibraryWords.refusalToken("status_415").render())
         assertEquals("other", LibraryWords.refusalToken("Dana's call.ogg").render())
-        assertEquals("IllegalStateException", LibraryWords.className("IllegalStateException").render())
-        assertEquals("other", LibraryWords.className("DanaException").render())
         assertEquals("container", LibraryWords.passMode("container").render())
         assertEquals("other", LibraryWords.passMode("Dana").render())
+    }
+
     @Test
     fun theSweepRetryJournalKeepsWhichModelWasMissing() {
         com.baba.callvault.transcription.model.TranscriptionModel.values().forEach { model ->
@@ -124,8 +124,6 @@ class LibraryLinesGoldenTest {
             "transcription sweep: retry queued as one-time work (a summary is running)",
             SafeLine.of(LibraryLines.TRANSCRIPTION_SWEEP_RETRY_QUEUED, LibraryWords.word(LibraryLines.RETRY_REASON_SUMMARY)).render(),
         )
-    }
-
     }
 
     // ---- leak samples ----
