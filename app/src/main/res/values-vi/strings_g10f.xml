@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G10-F (rf/g10f) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_title">Xóa mô hình giọng nói (%1$d MB)?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_body">Phiên âm tự động sẽ dừng cho đến khi mô hình được tải lại.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_confirm">Xóa</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_connection">Đang chờ kết nối</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_server">Lỗi máy chủ, đang thử lại</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_lost">Mất kết nối, đang thử lại</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_waiting_pending">Đang chờ tải xuống</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_delete_confirm_redo">Bản phiên âm mới sẽ bị hủy.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">Chỉ có trên Drive nên chưa thể phiên âm trên điện thoại này.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_model_drive">Không thể phiên âm: điện thoại này không có mô hình giọng nói. Các cuộc gọi chuyển sang chỉ lưu trên Drive trong thời gian này sẽ không được phiên âm tự động.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_cloud_drive">Không thể phiên âm: dịch vụ đám mây chưa được thiết lập. Các cuộc gọi chuyển sang chỉ lưu trên Drive trong thời gian này sẽ không được phiên âm tự động.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_wifi_drive">Chưa thể phiên âm: việc tải mô hình giọng nói đang chờ Wi-Fi. Các cuộc gọi chuyển sang chỉ lưu trên Drive trong thời gian này sẽ không được phiên âm tự động.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_cannot_run_download_retry_drive">Chưa thể phiên âm: việc tải mô hình giọng nói liên tục thất bại và đang được thử lại. Các cuộc gọi chuyển sang chỉ lưu trên Drive trong thời gian này sẽ không được phiên âm tự động.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_notice_failed_not_restored_text">Phiên âm lại %1$s không thành công và không thể khôi phục bản phiên âm trước đó. Bạn có thể phiên âm lại từ mục Bản phiên âm.</string>
+</resources>

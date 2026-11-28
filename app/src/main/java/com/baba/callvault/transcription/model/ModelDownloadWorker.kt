@@ -76,6 +76,8 @@ class ModelDownloadWorker(
         ModelWriters.forModel(model).withLock { downloadAndInstall(dir, model) }.also {
             // A transcription that waited for this model starts now, not after its back-off (G10-B r2, H1: MODEL_MISSING).
             if (ModelRepository.isInstalled(dir, model)) {
+                // Installed: no failure is left to explain (G10 §7.4).
+                ModelDownloadFailures.clear(applicationContext, model.id)
                 com.baba.callvault.transcription.TranscriptionKick.request(applicationContext, com.baba.callvault.transcription.TranscriptionKick.Reason.MODEL_READY)
             }
         }
@@ -102,17 +104,23 @@ class ModelDownloadWorker(
             val remaining = model.sizeBytes - resumeFrom
             if (!ModelDownloadPolicy.hasRoomFor(dir.usableSpace, remaining)) {
                 AppLogger.w(TAG, "Not enough free space for ${model.id}: needs ${ModelDownloadPolicy.mb(remaining)} plus headroom, has ${ModelDownloadPolicy.mb(dir.usableSpace)}")
+                ModelDownloadFailures.record(applicationContext, model.id, ModelDownloadFailures.Kind.SPACE)
                 return Result.failure(workDataOf(KEY_ERROR to ERROR_NO_SPACE, KEY_FINISHED_AT to System.currentTimeMillis()))
             }
 
             val part = ModelRepository.partFileFor(dir, model)
             val outcome = runCatching { download(model, part, resumeFrom) }.getOrElse { error ->
                 AppLogger.w(TAG, "Download of ${model.id} failed: ${error.message}")
+                noteRetryCause(model, if (error is ServerReplyException) ModelDownloadFailures.Kind.SERVER else ModelDownloadFailures.Kind.NETWORK)
                 return Result.retry()
             }
             when (outcome) {
-                // Stopped mid-flight. The partial file stays, so the retry resumes.
-                Outcome.STOPPED -> return Result.retry()
+                // Stopped mid-flight. The partial file stays, so the retry resumes. Android's stop is no failure; a server that
+                // closed early is a broken connection.
+                Outcome.STOPPED -> {
+                    noteRetryCause(model, ModelDownloadFailures.Kind.NETWORK)
+                    return Result.retry()
+                }
                 // The server continued from the wrong place; the leftover is gone, start again from nothing.
                 Outcome.RESTART -> continue
                 Outcome.COMPLETE -> ModelResumeRestarts.reset(applicationContext, model.id)
@@ -136,6 +144,18 @@ class ModelDownloadWorker(
             return Result.failure(workDataOf(KEY_ERROR to ERROR_VERIFICATION_FAILED, KEY_FINISHED_AT to System.currentTimeMillis()))
         }
     }
+
+    /**
+     * What the row says while the retry waits (G10 §7.4): [kind], or nothing when Android stopped the attempt (that is no
+     * failure, so an older cause must not be shown for it). Committed before the retry is returned.
+     */
+    private fun noteRetryCause(model: DownloadableModel, kind: ModelDownloadFailures.Kind) {
+        if (isStopped) ModelDownloadFailures.clear(applicationContext, model.id)
+        else ModelDownloadFailures.record(applicationContext, model.id, kind)
+    }
+
+    /** The server answered with an error status: retried, and told as a server error (G10 §7.4). */
+    private class ServerReplyException(status: Int) : IOException("HTTP $status")
 
     /** How one pass over the network ended. */
     private enum class Outcome { COMPLETE, STOPPED, RESTART, NO_RESUME }
@@ -219,7 +239,7 @@ class ModelDownloadWorker(
                     why = "the server resumed from the wrong place; leftover deleted"
                     return@coroutineScope Outcome.RESTART
                 }
-                ModelDownloadPolicy.Reply.ERROR -> { why = "HTTP $status"; throw IOException("HTTP $status") }
+                ModelDownloadPolicy.Reply.ERROR -> { why = "HTTP $status"; throw ServerReplyException(status) }
             }
 
             written = if (append) resumeFrom else 0L

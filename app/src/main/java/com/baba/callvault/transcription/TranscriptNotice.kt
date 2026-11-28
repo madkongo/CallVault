@@ -58,6 +58,12 @@ object TranscriptNotice {
 
         /** A "transcribe again" (#72) failed; the transcript it was to replace is back, unchanged. */
         FailedPreviousKept,
+
+        /**
+         * A "transcribe again" failed AND its earlier transcript could not be put back (the write failed, G10-F r4): the user is
+         * told both, never "kept" when it was not.
+         */
+        FailedPreviousNotRestored,
     }
 
     /**

@@ -8,9 +8,13 @@
 
 package com.baba.callvault.ui.common
 
+import androidx.work.NetworkType
 import androidx.work.WorkInfo
+import com.baba.callvault.transcription.model.ModelDownloadFailures
+import com.baba.callvault.ui.screens.waitingLabelOf
 import com.baba.callvault.transcription.model.ModelDownloadWorker
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -56,7 +60,7 @@ class ModelDownloadStateTest {
         // 0% and "waiting for Wi-Fi" look identical on a bar and mean very different things to
         // somebody wondering why nothing is happening.
         assertEquals(
-            ModelDownloadState.Waiting,
+            ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING),
             ModelDownloadState.from(isInstalled = false, workState = WorkInfo.State.RUNNING, percent = null, error = null)
         )
     }
@@ -68,7 +72,8 @@ class ModelDownloadStateTest {
         listOf(WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED).forEach {
             assertEquals(
                 "work state $it",
-                ModelDownloadState.Waiting,
+                // G10 §7.4: with no network known, nothing is claimed about Wi-Fi.
+                ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING),
                 ModelDownloadState.from(isInstalled = false, workState = it, percent = null, error = null)
             )
         }
@@ -290,5 +295,64 @@ class ModelDownloadStateTest {
                 importState = WorkInfo.State.FAILED, importError = "wrong-file", importFailedAt = null
             )
         )
+    }
+
+    // ---- G10 §7.4 (#310): the waiting row tells the truth (G10 §11 Small (F) `ModelDownloadStateTest`) ----
+
+    private fun waiting(state: WorkInfo.State, attempts: Int, failure: ModelDownloadFailures.Kind?, network: NetworkType?) =
+        ModelDownloadState.from(
+            isInstalled = false, workState = state, percent = null, error = null,
+            attempts = attempts, lastFailure = failure, network = network,
+        )
+
+    @Test
+    fun `the five rows of the wording table, for ENQUEUED and BLOCKED`() {
+        listOf(WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED).forEach { s ->
+            assertEquals("$s 0 attempts UNMETERED", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.WIFI), waiting(s, 0, null, NetworkType.UNMETERED))
+            assertEquals("$s 0 attempts NOT_ROAMING", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.CONNECTION), waiting(s, 0, null, NetworkType.NOT_ROAMING))
+            assertEquals("$s 0 attempts CONNECTED", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.CONNECTION), waiting(s, 0, null, NetworkType.CONNECTED))
+            NetworkType.entries.forEach { net ->
+                assertEquals("$s retry SERVER $net", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.SERVER_ERROR), waiting(s, 2, ModelDownloadFailures.Kind.SERVER, net))
+                assertEquals("$s retry NETWORK $net", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.CONNECTION_LOST), waiting(s, 1, ModelDownloadFailures.Kind.NETWORK, net))
+                assertEquals("$s retry absent $net", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING), waiting(s, 1, null, net))
+            }
+        }
+    }
+
+    @Test
+    fun `a first attempt's stale failure is not shown, and a retry never claims Wi-Fi`() {
+        // A kind left from an earlier enqueue: with 0 attempts this request has not failed yet.
+        assertEquals(ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.WIFI), waiting(WorkInfo.State.ENQUEUED, 0, ModelDownloadFailures.Kind.SERVER, NetworkType.UNMETERED))
+        // SPACE is not a retry cause the table names: "Waiting to download".
+        assertEquals(ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING), waiting(WorkInfo.State.ENQUEUED, 3, ModelDownloadFailures.Kind.SPACE, NetworkType.UNMETERED))
+    }
+
+    @Test
+    fun `a retry with no recorded cause says Wi-Fi only when Wi-Fi really is missing (G10-F r2 G-L2)`() {
+        fun retry(onUnmetered: Boolean?, net: NetworkType = NetworkType.UNMETERED) = ModelDownloadState.from(
+            isInstalled = false, workState = WorkInfo.State.ENQUEUED, percent = null, error = null,
+            attempts = 2, lastFailure = null, network = net, onUnmeteredNow = onUnmetered,
+        )
+        assertEquals(ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.WIFI), retry(onUnmetered = false))
+        assertEquals("on Wi-Fi it is not waiting for Wi-Fi", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING), retry(onUnmetered = true))
+        assertEquals("unknown network", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING), retry(onUnmetered = null))
+        assertEquals("not a Wi-Fi-only request", ModelDownloadState.Waiting(ModelDownloadState.WaitWhy.PENDING), retry(onUnmetered = false, net = NetworkType.NOT_ROAMING))
+    }
+
+    @Test
+    fun `the summariser's row says Wi-Fi only for the Wi-Fi reason (G10-F r2 G-L3)`() {
+        assertEquals(com.baba.callvault.R.string.summary_model_waiting, com.baba.callvault.ui.screens.summaryWaitingLabelOf(ModelDownloadState.WaitWhy.WIFI))
+        ModelDownloadState.WaitWhy.entries.filter { it != ModelDownloadState.WaitWhy.WIFI }.forEach {
+            assertEquals("$it", waitingLabelOf(it), com.baba.callvault.ui.screens.summaryWaitingLabelOf(it))
+        }
+        val summary = com.baba.callvault.testing.SourceBlock.file("ui/screens/SummarySection.kt")
+        assertTrue(summary.contains("summaryWaitingLabelOf(current.why)"))
+    }
+
+    @Test
+    fun `every waiting reason has its own words, and Wi-Fi keeps the old string`() {
+        val labels = ModelDownloadState.WaitWhy.entries.associateWith { waitingLabelOf(it) }
+        assertEquals(com.baba.callvault.R.string.transcription_model_waiting, labels.getValue(ModelDownloadState.WaitWhy.WIFI))
+        assertEquals("two reasons share words: $labels", labels.size, labels.values.toSet().size)
     }
 }

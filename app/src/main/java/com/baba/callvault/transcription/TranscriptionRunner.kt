@@ -124,6 +124,21 @@ class TranscriptionRunner(
     internal var deferCause: TranscriptionDeferrals.Cause? = null
         private set
 
+    /** Puts a redo's kept transcript back (true when there was one). A test seam, so a failing write can be shown (G10-F r4). */
+    @androidx.annotation.VisibleForTesting
+    internal var restoreBackup: suspend (String) -> Boolean = { name -> TranscribeAgainBackup.restore(context, dao, name) }
+
+    /** The FAILED mark of a tap that found the call only in Drive (G10-F r2). A test seam, so a failing write can be shown. */
+    @androidx.annotation.VisibleForTesting
+    internal var driveOnlyMark: suspend (String, String, String?) -> Unit = { name, modelId, language ->
+        mark(name, TranscriptState.FAILED, modelId, language, RunnerSkipLines.FAILED_DRIVE_ONLY)
+    }
+
+    /** The catalog row a run decodes from: no row inside a success, a failure when the catalog cannot be read. A test seam. */
+    @androidx.annotation.VisibleForTesting
+    internal var catalogRow: suspend (String) -> Result<com.baba.callvault.data.recordings.db.RecordingEntry?> =
+        { name -> RecordingCatalog.findResult(context, name) }
+
     /** What a yielded run stood aside for (G10 §2.5 Yield row): the worker holds it (§4.2) instead of retrying. */
     var yieldReason: YieldReason? = null
         private set
@@ -257,11 +272,44 @@ class TranscriptionRunner(
             return false
         }
 
-        val uri = localUriFor(displayName) ?: run {
-            // Deleted between being queued and being reached. Nothing to decode and nothing to say. A
+        // G10 §7.5 "Now" (#216): Drive-only and gone are told apart in the always-on log; an unreadable catalog is unknown and waits.
+        val row = catalogRow(displayName).getOrElse {
+            CallEndLog.record(context, "transcription ${RunnerSkipLines.CATALOG_UNREAD} (${CallEndLog.safeName(displayName)})")
+            deferCause = TranscriptionDeferrals.Cause.CATALOG_UNREAD
+            return false
+        }
+        val uri = row?.localUri?.toUri() ?: run {
+            // Deleted between being queued and being reached, or only in Drive (the runner never downloads). A
             // "transcribe again" (#72) gets its finished row back rather than sitting queued.
-            TranscribeAgainBackup.restore(context, dao, displayName)
-            AppLogger.i(TAG, "$displayName is no longer in the catalog; skipping")
+            // Guarded (r4): a restore whose write fails must not end the run untold; it is then not "kept".
+            var restoreFailed = false
+            val previousKept = runCatchingSuspend { restoreBackup(displayName) }.getOrElse {
+                restoreFailed = true
+                val failureClass = it.javaClass.simpleName
+                CallEndLog.record(context, "transcription: the earlier transcript could not be put back ($failureClass) (${CallEndLog.safeName(displayName)})")
+                false
+            }
+            val line = if (row == null) RunnerSkipLines.GONE else RunnerSkipLines.DRIVE_ONLY
+            CallEndLog.record(context, "transcription $line (${CallEndLog.safeName(displayName)})")
+            // G10-F r2 (G-M3): a tap is the user waiting for words. Only in Drive, it fails visibly with its cause (F2 will download
+            // it instead); an unattended run only skips. A redo keeps its old transcript and says so.
+            if (row != null && token.kind == RunKind.TAP) {
+                withContext(NonCancellable) {
+                    // Guarded (r3 L4): a failed write still tells the user; the row then keeps what it had.
+                    if (!previousKept && !restoreFailed) runCatchingSuspend { driveOnlyMark(displayName, modelId, language) }.onFailure {
+                        val failureClass = it.javaClass.simpleName
+                        CallEndLog.record(context, "transcription: the Drive-only failure could not be stored ($failureClass) (${CallEndLog.safeName(displayName)})")
+                    }
+                    announce(
+                        displayName,
+                        when {
+                            restoreFailed -> TranscriptNotice.Outcome.FailedPreviousNotRestored
+                            previousKept -> TranscriptNotice.Outcome.FailedPreviousKept
+                            else -> TranscriptNotice.Outcome.Failed
+                        },
+                    )
+                }
+            }
             return false
         }
 
@@ -771,4 +819,19 @@ class TranscriptionRunner(
             if (audio.isEmpty()) 0.0 else audio.maxOf { kotlin.math.abs(it) }.toDouble()
         }.getOrNull()
     }
+}
+
+/** The runner's always-on lines for a recording it has nothing on the phone to decode for (G10 §7.5 "Now", #216). */
+internal object RunnerSkipLines {
+    /** The catalog has the recording, but only in Drive: the runner never downloads (F2 adds a confirmed tap download). */
+    const val DRIVE_ONLY = "skipped: no device copy (Drive only)"
+
+    /** The catalog has no row for it: deleted between being queued and being reached. */
+    const val GONE = "skipped: recording gone"
+
+    /** The catalog could not be read: unknown, so the run waits and is asked again (never "gone"). */
+    const val CATALOG_UNREAD = "skipped: recordings list unread; the run waits"
+
+    /** The stored cause (`errorMessage`) of a tap that found the recording only in Drive: the row says "Only in Drive" (G10-F r2). */
+    const val FAILED_DRIVE_ONLY = "cv:drive_only"
 }
