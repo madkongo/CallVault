@@ -20,16 +20,15 @@ import com.baba.callvault.utils.AppLogger
  * [names], and never a transcription or a clip: it interrupts only SUMMARY runs, as `Delete(TEXT)`, which ends the run as
  * "no summary (text deleted)", never "recording gone" (r2 M3).
  *
- * Seam: summaries share one APPEND_OR_REPLACE chain today, and cancelling a member of a chain cancels the members queued
- * after it (other recordings), so the chain is NOT cancelled here. G10-D gives each recording its own `cv_summary_run:<n>`
- * work, which this cancels by name; until then a queued summary of a deleted text meets C53's store check
- * (`upsertIfTranscriptUnchanged`) and stores nothing.
+ * Each recording's summary is its own unique work `cv_summary_run:<n>` (G10-D, [SummaryScheduler.workNameFor]), which this
+ * cancels by name; a 2.5.1 request on the old shared chain is never cancelled here (it would reach other recordings) and
+ * meets the store's stamp check instead (G10 §2.7, §6.6).
  */
 object SummaryControl {
 
     private const val TAG = "CV:SummaryControl"
 
-    /** G10-D's per-recording summary work name. Cancelling a name with no work is a no-op. */
+    /** The per-recording summary work name's prefix (G10-D). Cancelling a name with no work is a no-op. */
     const val RUN_WORK_PREFIX = "cv_summary_run:"
 
     /** Test seam for the WorkManager cancel. */

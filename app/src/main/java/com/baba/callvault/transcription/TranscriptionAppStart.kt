@@ -50,17 +50,19 @@ internal object TranscriptionAppStart {
     }
 
     /**
-     * Drops the deferral entries (and their cached SIM verdicts) of work that is finished or unknown (§3.7, N2-149). One
-     * bounded read; UNREAD prunes nothing (a stale count only lowers the cloud retry budget's count of deferrals).
+     * Drops the deferral entries (and their cached SIM verdicts) of work that is finished or unknown (§3.7, N2-149), the
+     * summaries' `summary:<id>` entries included (r3 R3-1). Two bounded reads, the transcription work and the summary work;
+     * either UNREAD prunes nothing (a stale count only lowers the cloud retry budget's count of deferrals).
      */
     fun pruneDeferrals(context: Context): Int {
-        val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: run {
+        val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN)
+        val summaries = TranscriptionWorkList.byTag(context, com.baba.callvault.summary.SummaryScheduler.TAG_ALL)
+        if (work == null || summaries == null) {
             AppLogger.i(TAG, "Deferral counts kept: the work list could not be read")
             return 0
         }
-        val live = work.filterNot { it.state.isFinished }.mapTo(mutableSetOf<UUID>()) { it.id }
-        // Only transcription entries are judged here; the summaries' `summary:<id>` entries are left to their own reader.
-        val pruned = TranscriptionDeferrals.prune(context, live)
+        fun List<WorkInfo>.liveIds() = filterNot { it.state.isFinished }.mapTo(mutableSetOf<UUID>()) { it.id }
+        val pruned = TranscriptionDeferrals.prune(context, work.liveIds(), summaries.liveIds())
         if (pruned > 0) AppLogger.i(TAG, "Pruned $pruned deferral entr(ies) of finished or unknown work")
         return pruned
     }

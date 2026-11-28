@@ -77,6 +77,30 @@ class SummaryRunner(
     var interrupt: com.baba.callvault.transcription.Interrupt? = null
         private set
 
+    /** How the last [run] ended, for the worker's result (G10 §6.1); null before the first run. */
+    enum class Outcome {
+        STORED,
+        /** No words to summarise (no transcript, or an empty one). */
+        NOTHING_TO_SUMMARISE,
+        /** Interrupted before the store: nothing stored, whatever was produced (M4). */
+        INTERRUPTED,
+        /** The model's answer did not parse. */
+        UNPARSED,
+        /** The transcript changed or went while summarising (C53). */
+        TRANSCRIPT_CHANGED,
+        /** A `(name, SUMMARY)` delete stamp is newer than the request (§2.7): nothing stored. */
+        STAMP_BLOCKED,
+        /** The store could not be read inside its transaction: nothing stored, the run is resumable (§2.7). */
+        STORE_UNREAD;
+
+        /** For always-on lines: the constant, never a name. */
+        val code: String get() = toString()
+    }
+
+    @Volatile
+    var outcome: Outcome? = null
+        private set
+
     private val db get() = TranscriptDatabase.get(context)
 
     /**
@@ -97,13 +121,16 @@ class SummaryRunner(
         shouldStop: () -> Boolean = { false },
         /** The WorkManager request that owns this run, so its own watch loop reaches only this run. */
         workId: java.util.UUID? = null,
+        /** The delete-stamp sequence the request was made with (G10 §2.7); absent is 0. */
+        requestSeq: Long = 0L,
         onProgress: (completed: Int, total: Int) -> Unit = { _, _ -> }
     ): CallSummary? {
+        outcome = null
         // One token per summary run (G10 §2.0): it owns the run's stop, and a recording delete or a summary Stop reaches
         // it by name and kind. Registered for the whole run, the store included, and unregistered on every exit.
         val token = com.baba.callvault.transcription.RunToken(
             com.baba.callvault.transcription.RunKind.SUMMARY, displayName,
-            com.baba.callvault.transcription.RunEngine.LLAMA, workId,
+            com.baba.callvault.transcription.RunEngine.LLAMA, workId, requestSeq = requestSeq,
         )
         com.baba.callvault.transcription.EngineRuns.register(token)
         try {
@@ -132,6 +159,7 @@ class SummaryRunner(
         if (segments.isEmpty()) {
             // Guarded by SummaryQueue too, but a summary of nothing costs the same as a real one.
             AppLogger.i(TAG, "Nothing to summarise for a recording with no transcribed words")
+            outcome = Outcome.NOTHING_TO_SUMMARISE
             return null
         }
 
@@ -156,6 +184,8 @@ class SummaryRunner(
                     CHUNK_TOKEN_BUDGET,
                     if (chunkIsFinal) SummaryGrammar.JSON_WITH_TAGS else SummaryGrammar.JSON
                 )
+                // After EVERY generate (M4): an interrupted generate returns what it had, which is never summarised.
+                if (token.isInterrupted) return@run null
                 onProgress(index + 1, chunks.size)
             }
 
@@ -182,6 +212,7 @@ class SummaryRunner(
                     MERGE_TOKEN_BUDGET,
                     SummaryGrammar.JSON_WITH_TAGS
                 )
+                if (token.isInterrupted) return@run null
                 // The merge is a second generation and so a second chance to fail. Losing every
                 // part to it would mean minutes of work the user watched, ending in nothing —
                 // so a merge that will not parse falls back to the parts that did.
@@ -231,6 +262,7 @@ class SummaryRunner(
             // stop, which parses to a fragment or to nothing; either way it is not an account of
             // the call and showing it as one would be worse than showing nothing.
             AppLogger.i(TAG, "No summary stored: the run was stopped or produced nothing usable")
+            outcome = if (token.isInterrupted || stopped()) Outcome.INTERRUPTED else Outcome.UNPARSED
             return null
         }
 
@@ -255,8 +287,10 @@ class SummaryRunner(
         )
         if (!kept) {
             AppLogger.w(TAG, "No summary stored: the transcript was changed or deleted while summarising")
+            outcome = Outcome.TRANSCRIPT_CHANGED
             return null
         }
+        outcome = Outcome.STORED
         AppLogger.i(TAG, "Stored a summary of ${chunks.size} chunk(s)")
         // The summary is part of the .md file beside the recording, so a copy written before it existed is
         // now out of date (C112). No-op when sidecars are off; never throws.

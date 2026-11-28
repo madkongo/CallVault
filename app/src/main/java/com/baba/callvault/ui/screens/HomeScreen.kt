@@ -1075,8 +1075,8 @@ fun HomeScreen(
                 onDismissSuggestedTag = { tag ->
                     HomeUserWrites.tagWrite(context, displayName, openItem) { TagRepository.dismissSuggestion(it, displayName, tag) }
                 },
-                onSummarise = { SummaryScheduler.runNow(context, displayName) },
-                onStopSummary = { SummaryScheduler.stopNow(context) },
+                onSummarise = { SummaryScheduler.fromScreen(context, displayName) },
+                onStopSummary = { SummaryScheduler.stopFromScreen(context, displayName) },
                 onBack = closePlayback,
                 onPlay = { viewModel.play(openItem.uri) },
                 onPause = { viewModel.pausePlayback() },
@@ -1442,7 +1442,7 @@ fun HomeScreen(
         // line of the list.
         val workManager = remember(context) { WorkManager.getInstance(context) }
         val workInfos by remember(workManager) {
-            workManager.getWorkInfosForUniqueWorkFlow(SummaryScheduler.WORK_NAME)
+            com.baba.callvault.ui.common.summaryWorkInfos(workManager)
         }.collectAsStateWithLifecycle(initialValue = emptyList())
         val search = rememberPageSearch(TranscriptRepository.PageIndex.SUMMARIES, version = names)
         val groups = remember(names, workInfos, search.query, search.excerpts) {
@@ -1502,7 +1502,7 @@ fun HomeScreen(
             selection = librarySelectionFor(HomeSection.Summaries, LibraryRowActions.Page.Summaries, groups.selectableNames()),
             // No confirmation, like the card's own Stop: stopping is the safe direction, and the
             // abort has to come first because cancelling the worker does not interrupt a generate.
-            onStop = { SummaryScheduler.stopNow(context) },
+            onStop = { SummaryScheduler.stopAllFromScreen(context) },
         )
     }
 
@@ -2199,8 +2199,8 @@ fun HomeScreen(
                 speakerMapNonce++
             },
             summaryState = sheetSummary,
-            onSummarise = { SummaryScheduler.runNow(context, displayName) },
-            onStopSummary = { SummaryScheduler.stopNow(context) },
+            onSummarise = { SummaryScheduler.fromScreen(context, displayName) },
+            onStopSummary = { SummaryScheduler.stopFromScreen(context, displayName) },
             onTranscribeAgain = if (row != null) ({ openTranscribeAgain(listOf(displayName)) }) else null,
             // Only a finished transcript opens here, so a queued or running row on this page is a re-run.
             transcribingAgainPercent = transcript?.transcript?.state

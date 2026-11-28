@@ -9,12 +9,27 @@
 package com.baba.callvault.summary
 
 import android.content.Context
+import androidx.work.BackoffPolicy
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.baba.callvault.data.UserWrites
+import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.transcription.DeleteStamps
+import com.baba.callvault.transcription.EngineRuns
+import com.baba.callvault.transcription.Interrupt
+import com.baba.callvault.transcription.RunKind
+import com.baba.callvault.transcription.TranscriptionControl
+import com.baba.callvault.transcription.TranscriptionDeferrals
+import com.baba.callvault.transcription.TranscriptionKick
+import com.baba.callvault.transcription.TranscriptionTags
+import com.baba.callvault.transcription.TranscriptionWorkList
 import com.baba.callvault.utils.AppLogger
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Asks for a summary, and stops one.
@@ -24,6 +39,16 @@ import com.baba.callvault.utils.AppLogger
  * is asked for one call at a time, when someone has decided to deal with that call. At about ninety
  * seconds of full CPU and gigabytes of memory each, a nightly sweep would be hours of heat for pages
  * nobody requested.
+ *
+ * **One queue entry per recording (G10 §6.1, #261, #300).** Each request is its own unique work,
+ * `cv_summary_run:<displayName>` with KEEP, so one recording's failure or Stop never reaches another's.
+ * The heavy-model permit, not a shared chain, keeps two from running at once: a summary that finds it
+ * held returns retry before its notification, and the permit's release kicks it ([TranscriptionKick]).
+ * Every request carries the tags a kick needs to build it again ([rebuildFrom]): its recording, its
+ * model and the delete-stamp sequence it was requested with, never re-read.
+ *
+ * 2.5.1 queued summaries on one shared chain, [LEGACY_WORK_NAME]; such work drains on its own, and the
+ * page flows and the page's Stop still read it (§3.10).
  */
 object SummaryScheduler {
 
@@ -32,65 +57,200 @@ object SummaryScheduler {
     /** What marks a job as ours. See [tagFor] and [displayNameOfTag]. */
     private const val TAG_PREFIX = "cv_summary:"
 
+    /** Every summary request since 2.5.2 (§6.1): what the page flows, the kick and the app-start prune read. */
+    const val TAG_ALL = "cv_summary_all"
+
+    /** The model a request was made with, so a kick builds the same request (§6.1). */
+    const val MODEL_TAG_PREFIX = "cv_summary_model:"
+
+    /** The fallback back-off only: a kick, not the back-off, starts a waiting summary (§6.1, N2-133). */
+    private const val BACKOFF_SECONDS = 60L
+
     private val requests = SummaryRequestGuard()
+
+    @androidx.annotation.VisibleForTesting
+    internal fun resetForTest() = requests.clear()
 
     /** The worker calls this when a run for [displayName] has ended, so a retry is not held back. */
     internal fun requestFinished(displayName: String) = requests.release(displayName)
 
-    /** Unique work for the summary queue. One name, so two taps queue rather than collide. */
-    const val WORK_NAME = "cv_summary_now"
+    /** 2.5.1's one summary chain (§3.10): never enqueued any more, still read and still stopped by the page's Stop. */
+    const val LEGACY_WORK_NAME = "cv_summary_now"
+
+    /** The legacy chain's name, kept for the readers that name it. New work is per recording ([workNameFor]). */
+    const val WORK_NAME = LEGACY_WORK_NAME
+
+    /** [displayName]'s own unique work: the name [SummaryControl.cancelFor] cancels (G10 §2.7). */
+    fun workNameFor(displayName: String): String = SummaryControl.RUN_WORK_PREFIX + displayName
 
     /**
-     * Queues a summary of [displayName].
+     * The Summarise button (§3.6). The repeat-tap guard is decided here, synchronously, so no screen can race it (C175); the
+     * sequence read and the enqueue then run on the process scope, so a sheet that closes cannot cut them off.
+     */
+    fun fromScreen(context: Context, displayName: String, model: SummaryModel = SummaryModel.DEFAULT): Job? {
+        if (!requests.tryAcquire(displayName, System.currentTimeMillis())) {
+            AppLogger.i(TAG, "Summary already requested a moment ago for this recording; ignoring the repeat tap")
+            return null
+        }
+        val app = context.applicationContext
+        return UserWrites.launchDurable(UserWrites.Kind.TRANSCRIBE) { requestAcquired(app, displayName, model) }
+    }
+
+    /**
+     * Queues a summary of [displayName] as the app asks for it (G10 §2.7): the delete-stamp sequence is read NOW, off the
+     * main thread and immediately before the enqueue, and travels with the request (input data and the `cv_tx_reqseq` tag).
+     * A failed read is the explicit UNREAD flag, never 0: the worker then does not run it and says "tap again".
+     */
+    suspend fun requestNow(context: Context, displayName: String, model: SummaryModel = SummaryModel.DEFAULT) {
+        if (!requests.tryAcquire(displayName, System.currentTimeMillis())) {
+            AppLogger.i(TAG, "Summary already requested a moment ago for this recording; ignoring the repeat tap")
+            return
+        }
+        requestAcquired(context, displayName, model)
+    }
+
+    private suspend fun requestAcquired(context: Context, displayName: String, model: SummaryModel) {
+        val read = DeleteStamps.requestSeqNow(context)
+        if (read.unread) CallEndLog.record(context, "summary request: delete sequence unread; flagged")
+        enqueue(context, displayName, model.id, requestSeq = if (read.unread) null else read.seq, requestSeqUnread = read.unread)
+    }
+
+    /**
+     * Queues a summary of [displayName] with the sequence given (absent = 0, r3 R3-2). App code asks through [requestNow] or
+     * [fromScreen], which read it; tests and older callers pass none.
      *
      * No network constraint — everything happens on the device — and no charging constraint either:
      * this is something the user asked for and is waiting on, so making it wait for a charger would
      * be answering a request with a condition they never agreed to.
-     *
-     * `APPEND_OR_REPLACE` so two recordings tapped in a row are both summarised, while still never
-     * running two at once. Running two would be pointless anyway: [SummaryEngine] serialises on a
-     * mutex, and two models will not fit in memory together.
      */
-    fun runNow(context: Context, displayName: String, model: SummaryModel = SummaryModel.DEFAULT) {
+    fun runNow(
+        context: Context,
+        displayName: String,
+        model: SummaryModel = SummaryModel.DEFAULT,
+        requestSeq: Long? = null,
+        requestSeqUnread: Boolean = false,
+    ) {
         // A quick second tap arrives before WorkManager's flow has told the screen the first one is queued,
         // and would queue the same call twice (C175). Decided here, synchronously, so no screen can race it.
         if (!requests.tryAcquire(displayName, System.currentTimeMillis())) {
             AppLogger.i(TAG, "Summary already requested a moment ago for this recording; ignoring the repeat tap")
             return
         }
+        enqueue(context, displayName, model.id, requestSeq, requestSeqUnread)
+    }
+
+    /** What one request was asked with, as its tags say (§6.1). */
+    internal data class Request(val displayName: String, val modelId: String?, val requestSeq: Long?, val requestSeqUnread: Boolean)
+
+    internal fun requestOf(tags: Set<String>): Request? {
+        val name = tags.firstNotNullOfOrNull(::displayNameOfTag) ?: return null
+        val parsed = TranscriptionTags.parse(tags)
+        return Request(
+            displayName = name,
+            modelId = tags.firstOrNull { it.startsWith(MODEL_TAG_PREFIX) }?.removePrefix(MODEL_TAG_PREFIX),
+            requestSeq = parsed.requestSeq,
+            requestSeqUnread = parsed.requestSeqUnread,
+        )
+    }
+
+    /**
+     * A kicked request built again from its tags (G10 §3.9), under its own unique name with REPLACE: the same recording, model
+     * and sequence (never re-read), and WorkManager's back-off starts again from nothing.
+     */
+    internal fun rebuildFrom(context: Context, request: Request) {
+        enqueue(context, request.displayName, request.modelId, request.requestSeq, request.requestSeqUnread, ExistingWorkPolicy.REPLACE)
+    }
+
+    private fun enqueue(
+        context: Context,
+        displayName: String,
+        modelId: String?,
+        requestSeq: Long?,
+        requestSeqUnread: Boolean,
+        policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP,
+    ) {
+        val model = SummaryModel.fromId(modelId) ?: SummaryModel.DEFAULT
         val request = OneTimeWorkRequestBuilder<SummaryWorker>()
             .setInputData(
                 workDataOf(
                     SummaryWorker.KEY_DISPLAY_NAME to displayName,
-                    SummaryWorker.KEY_MODEL_ID to model.id
+                    SummaryWorker.KEY_MODEL_ID to model.id,
+                    SummaryWorker.KEY_REQUEST_SEQ to requestSeq,
+                    SummaryWorker.KEY_REQUEST_SEQ_UNREAD to requestSeqUnread,
                 )
             )
             // Tagged, because a tag is the only thing that says which recording a job belongs to
             // once it has finished. See [tagFor].
             .addTag(tagFor(displayName))
+            .addTag(TAG_ALL)
+            .addTag(MODEL_TAG_PREFIX + model.id)
+            .apply {
+                TranscriptionTags.tagsFor(TranscriptionTags.Request(kind = null, name = null, requestSeq = requestSeq, requestSeqUnread = requestSeqUnread))
+                    .forEach(::addTag)
+            }
+            .setBackoffCriteria(BackoffPolicy.LINEAR, BACKOFF_SECONDS, TimeUnit.SECONDS)
             .build()
 
-        WorkManager.getInstance(context)
-            .enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.APPEND_OR_REPLACE, request)
+        // KEEP: a second tap on a recording already waiting or running adds nothing; a finished one is replaced by the new request.
+        WorkManager.getInstance(context).enqueueUniqueWork(workNameFor(displayName), policy, request)
         AppLogger.i(TAG, "Summary requested with ${model.id}")
     }
 
+    /** A Stop button's launch (§3.6): on the process scope, so a sheet that closes cannot cut the clean-up short. */
+    fun stopFromScreen(context: Context, displayName: String): Job {
+        val app = context.applicationContext
+        return UserWrites.launchDurable(UserWrites.Kind.STOP) { stopNow(app, displayName) }
+    }
+
+    /** The Summaries page's Stop, for everything being written or waiting (§3.6). */
+    fun stopAllFromScreen(context: Context): Job {
+        val app = context.applicationContext
+        return UserWrites.launchDurable(UserWrites.Kind.STOP) { stopAll(app) }
+    }
+
     /**
-     * Stops whatever is being summarised.
+     * Stops [displayName]'s summary, and only it (G10 §6.1, L8, M2): the recording's own name and every older name that
+     * forwards to it (a rename since it was queued, §3.2).
      *
      * The abort comes first, because it is the only thing that actually stops the work: cancelling
-     * the worker does not interrupt a generate, which sits inside one long native call. Same lesson
-     * as whisper — a cancelled worker left the phone at full CPU until the call finished on its own.
+     * the worker does not interrupt a generate, which sits inside one long native call. It reaches the SUMMARY token whose
+     * real name is in that set (never a `safeName` comparison), written BEFORE the work is cancelled so the worker's own
+     * system stop cannot win (H5). Then each name's own unique work is cancelled, under the kick's order lock so a kick can
+     * never rebuild it afterwards (r2 L2). The 2.5.1 shared chain cannot be split per recording and is never cancelled here
+     * (§3.10); its run of this recording still meets the token. Returns how many runs were reached.
      */
-    fun stopNow(context: Context) {
+    suspend fun stopNow(context: Context, displayName: String): Int {
+        val names = TranscriptionControl.resolvedNames(context, listOf(displayName))
+        val reached = EngineRuns.interruptFor(names, setOf(RunKind.SUMMARY), Interrupt.UserStop)
+        val workManager = WorkManager.getInstance(context)
+        TranscriptionKick.stopOrder.withLock {
+            names.forEach { name ->
+                // Only to clear the deferral counts of what is cancelled; an unread list leaves them to the app-start prune.
+                TranscriptionWorkList.byUniqueName(context, workNameFor(name))?.forEach { TranscriptionDeferrals.clearSummary(context, it.id) }
+                workManager.cancelUniqueWork(workNameFor(name))
+                requests.release(name)
+            }
+        }
+        AppLogger.i(TAG, "A recording's summary stopped ($reached run(s) reached)")
+        return reached
+    }
+
+    /**
+     * The Summaries page's Stop: every summary being written or waiting, the 2.5.1 chain included (§3.10). Tokens first, then
+     * the work by its tag, under the kick's order lock.
+     */
+    suspend fun stopAll(context: Context): Int {
         requests.clear()
-        // The summary runs' own tokens, written BEFORE the work is cancelled, so the worker's system stop cannot win (H5).
-        // Every summary today (one queue); G10-D narrows it per recording.
-        com.baba.callvault.transcription.EngineRuns.interruptKinds(
-            setOf(com.baba.callvault.transcription.RunKind.SUMMARY), com.baba.callvault.transcription.Interrupt.UserStop,
-        )
-        WorkManager.getInstance(context).cancelUniqueWork(WORK_NAME)
-        AppLogger.i(TAG, "Summary stopped")
+        val reached = EngineRuns.interruptKinds(setOf(RunKind.SUMMARY), Interrupt.UserStop)
+        val workManager = WorkManager.getInstance(context)
+        TranscriptionKick.stopOrder.withLock {
+            TranscriptionWorkList.byTag(context, TAG_ALL)?.filterNot { it.state.isFinished }
+                ?.forEach { TranscriptionDeferrals.clearSummary(context, it.id) }
+            workManager.cancelAllWorkByTag(TAG_ALL)
+            workManager.cancelUniqueWork(LEGACY_WORK_NAME)
+        }
+        AppLogger.i(TAG, "Every summary stopped ($reached run(s) reached)")
+        return reached
     }
 
     /**
