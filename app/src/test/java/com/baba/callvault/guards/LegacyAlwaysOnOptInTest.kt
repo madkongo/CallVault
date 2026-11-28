@@ -54,6 +54,48 @@ class LegacyAlwaysOnOptInTest {
         assertTrue("${files.size} files carry the opt-in header, the ceiling is $HEADER_CEILING: a batch deletes headers, nothing adds one. New: ${files.take(10)}", files.size <= HEADER_CEILING)
     }
 
+    /** Main and debug files that carry the header, as `main/<path>` and `debug/<path>` (relative to com/baba/callvault/). */
+    private fun allHeaderFiles(): List<String> {
+        val roots = listOf("main" to File(GuardKit.moduleDir, "src/main/java"), "debug" to File(GuardKit.moduleDir, "src/debug/java"))
+        return roots.flatMap { (tag, root) ->
+            root.walkTopDown().filter { it.isFile && it.name.endsWith(".kt") && HEADER.containsMatchIn(it.readText()) }
+                .map { "$tag/" + it.relativeTo(root).path.removePrefix("com/baba/callvault/") }.toList()
+        }.sorted()
+    }
+
+    private fun listedHeaderFiles(): List<String> =
+        File(GuardKit.moduleDir, "src/test/resources/guard-sites/G12B2-headers.tsv").takeIf { it.isFile }?.readLines().orEmpty()
+            .filter { it.isNotBlank() && !it.startsWith("#") }.sorted()
+
+    /** What differs between the files found and the list: `+ path` (a new header) and `- path` (a header gone, the list not updated). */
+    fun headerDiff(found: List<String>, listed: List<String>): List<String> =
+        (found - listed.toSet()).map { "+ $it" } + (listed - found.toSet()).map { "- $it" }
+
+    /**
+     * General review L3 (F0b r2): the ratchet is EXACT. The set of files that opt in is listed in guard-sites/G12B2-headers.tsv
+     * (main and debug), and a file added OR removed fails. A batch that deletes a header deletes its row in the same commit, so
+     * a ceiling that is higher than the real count can never let a new caller file in unnoticed.
+     */
+    @Test
+    fun theOptedInFilesAreExactlyTheListedOnes() {
+        assertEquals(
+            "the opt-in headers and guard-sites/G12B2-headers.tsv differ: '+' is a file that opted in (not allowed: write a SafeLine), " +
+                "'-' is a header a batch deleted (delete its row too)",
+            emptyList<String>(), headerDiff(allHeaderFiles(), listedHeaderFiles()),
+        )
+    }
+
+    @Test
+    fun theExactHeaderCheckSeesAnAddedAndARemovedFile() {
+        val listed = listOf("main/a/A.kt", "main/b/B.kt")
+        assertEquals(emptyList<String>(), headerDiff(listed, listed))
+        assertEquals(listOf("+ main/c/C.kt"), headerDiff(listed + "main/c/C.kt", listed))
+        assertEquals(listOf("- main/b/B.kt"), headerDiff(listOf("main/a/A.kt"), listed))
+        assertEquals(listOf("+ debug/d/D.kt", "- main/b/B.kt"), headerDiff(listOf("main/a/A.kt", "debug/d/D.kt"), listed))
+        // The list names exactly the files that carry the header today, and the count never exceeds the ceiling.
+        assertTrue(listedHeaderFiles().count { it.startsWith("main/") } <= HEADER_CEILING)
+    }
+
     @Test
     fun everyHeaderFileMapsToExactlyOneBatch() {
         val rows = batchRows()
