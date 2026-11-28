@@ -35,6 +35,7 @@ class NotificationIdsTest {
             "SharedStatusNotice" to SharedStatusNotice.ID,
             "TranscriptNotifier.READY" to TranscriptNotifier.ID_READY,
             "TranscriptNotifier.FAILED" to TranscriptNotifier.ID_FAILED,
+            "TranscriptNotifier.HTTP_OK" to TranscriptNotifier.ID_HTTP_OK,
             "RecordingNotificationHelper.BATTERY_EXEMPTION" to RecordingNotificationHelper.BATTERY_EXEMPTION_NOTIFICATION_ID,
             "FolderNotice" to FolderNotice.NOTIFICATION_ID,
             "FreeSpaceMonitor" to FreeSpaceMonitor.NOTIFICATION_ID,

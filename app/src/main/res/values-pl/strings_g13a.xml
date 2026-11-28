@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">Serwer próbował przenieść transfer na nieszyfrowany lub zapętlony adres, więc CallVault przerwał.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault może zaimportować tylko plik, który udostępnia mu inna aplikacja.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">Transkrypcja czeka na Twoją zgodę</string>
+    <string name="g13a_http_ok_many_title">Transkrypcje czekające na Twoją zgodę: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: wysyłane na Twój serwer tylko za Twoją zgodą, bo jego adres używa nieszyfrowanego http. Dotknij, aby ją wyrazić w %2$s.</string>
+    <string name="g13a_http_ok_many_text">Te połączenia są wysyłane na Twój serwer tylko za Twoją zgodą, bo jego adres używa nieszyfrowanego http. Dotknij, aby ją wyrazić w %1$s.</string>
+    <string name="g13a_http_ok_row">Czeka na Twoją zgodę na wysłanie bez szyfrowania: %1$s</string>
 </resources>

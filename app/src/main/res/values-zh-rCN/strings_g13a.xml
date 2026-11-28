@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">服务器试图把传输转到未加密或循环的地址，因此 CallVault 已停止。</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault 只能导入其他应用与它共享的文件。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">转录正在等待你的同意</string>
+    <string name="g13a_http_ok_many_title">等待你同意的转录：%1$d</string>
+    <string name="g13a_http_ok_text">%1$s：只有在你同意后才会发送到你的服务器，因为它的地址使用未加密的 http。点按即可在 %2$s 中同意。</string>
+    <string name="g13a_http_ok_many_text">这些通话只有在你同意后才会发送到你的服务器，因为它的地址使用未加密的 http。点按即可在 %1$s 中同意。</string>
+    <string name="g13a_http_ok_row">正在等待你同意不加密发送：%1$s</string>
 </resources>

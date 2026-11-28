@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">O servidor tentou mover a transferência para um endereço sem criptografia ou em loop, então o CallVault parou.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">O CallVault só pode importar um arquivo que outro app compartilhe com ele.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">A transcrição aguarda sua permissão</string>
+    <string name="g13a_http_ok_many_title">Transcrições aguardando sua permissão: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: só é enviada ao seu servidor com sua permissão, porque o endereço dele usa http sem criptografia. Toque para dá-la em %2$s.</string>
+    <string name="g13a_http_ok_many_text">Estas chamadas só são enviadas ao seu servidor com sua permissão, porque o endereço dele usa http sem criptografia. Toque para dá-la em %1$s.</string>
+    <string name="g13a_http_ok_row">Aguardando sua permissão para enviar sem criptografia: %1$s</string>
 </resources>

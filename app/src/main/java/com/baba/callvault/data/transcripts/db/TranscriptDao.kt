@@ -55,6 +55,17 @@ interface TranscriptDao {
     @Query("SELECT displayName FROM transcripts WHERE state = :state")
     suspend fun displayNamesWithState(state: TranscriptState): List<String>
 
+    /** The recordings whose last run ended FAILED with exactly [cause] as its stored code (W3-G13 §16.5: the http OK). */
+    @Query("SELECT displayName FROM transcripts WHERE state = 'failed' AND errorMessage = :cause")
+    suspend fun displayNamesFailedWith(cause: String): List<String>
+
+    /**
+     * Puts [displayName] back in the queue only while it is still FAILED with [cause]: 1 when it did, 0 when another caller
+     * (or a run) got there first. So a re-queue happens once per failure however often it is asked for.
+     */
+    @Query("UPDATE transcripts SET state = 'queued', errorMessage = NULL, updatedAt = :updatedAt WHERE displayName = :displayName AND state = 'failed' AND errorMessage = :cause")
+    suspend fun requeueIfFailedWith(displayName: String, cause: String, updatedAt: Long): Int
+
     /**
      * How many transcripts are in [state], as a live count.
      *

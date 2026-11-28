@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">Máy chủ đã cố chuyển việc truyền sang địa chỉ không mã hóa hoặc lặp vòng, nên CallVault đã dừng.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault chỉ có thể nhập tệp mà một ứng dụng khác chia sẻ với nó.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">Bản ghi lời đang chờ bạn đồng ý</string>
+    <string name="g13a_http_ok_many_title">Bản ghi lời đang chờ bạn đồng ý: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: chỉ được gửi tới máy chủ của bạn khi bạn đồng ý, vì địa chỉ của nó dùng http không mã hóa. Nhấn để đồng ý trong %2$s.</string>
+    <string name="g13a_http_ok_many_text">Các cuộc gọi này chỉ được gửi tới máy chủ của bạn khi bạn đồng ý, vì địa chỉ của nó dùng http không mã hóa. Nhấn để đồng ý trong %1$s.</string>
+    <string name="g13a_http_ok_row">Đang chờ bạn đồng ý gửi mà không mã hóa: %1$s</string>
 </resources>

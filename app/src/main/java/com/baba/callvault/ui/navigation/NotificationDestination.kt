@@ -71,7 +71,13 @@ enum class NotificationDestination(val key: String, val requestCode: Int) {
      * PendingIntent, so whichever posted last would decide where both of them led. See the note on
      * [requestCode].
      */
-    TranscriptFailed("transcript_failed", 5006);
+    TranscriptFailed("transcript_failed", 5006),
+
+    /**
+     * A transcription waits for the user's OK to send over plain http (W3-G13 §16.5; general r1 M1): the tap opens Settings at
+     * the custom server, where the OK is given and the waiting recordings are queued again.
+     */
+    HttpOk("http_ok", 5007);
 
     companion object {
 

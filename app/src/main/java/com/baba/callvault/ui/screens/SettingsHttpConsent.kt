@@ -36,6 +36,30 @@ data class HttpConsentAsk(val host: String, val isPrivate: Boolean, val networkK
     }
 }
 
+/**
+ * A tap on the "waiting for your OK" notice ([com.baba.callvault.ui.navigation.NotificationDestination.HttpOk]) asked for the
+ * http question (general r1 M1, M3): the router opens Settings at the custom server, and the custom server's rows take it.
+ * Process-wide and one-shot, like the router's own requests; a process death drops it, and the row and notice still say where.
+ */
+object HttpOkQuestion {
+    private val asked = kotlinx.coroutines.flow.MutableStateFlow(false)
+    val wanted: kotlinx.coroutines.flow.StateFlow<Boolean> = asked
+
+    fun request() {
+        asked.value = true
+    }
+
+    /** Taken by whoever acts on it; true when it was still asked for. */
+    fun take(): Boolean = asked.getAndUpdateFalse()
+
+    private fun kotlinx.coroutines.flow.MutableStateFlow<Boolean>.getAndUpdateFalse(): Boolean {
+        while (true) {
+            val was = value
+            if (compareAndSet(was, false)) return was
+        }
+    }
+}
+
 /** "Send calls without encryption?" Cancel sends nothing; "Send anyway" is the user's OK for this host on this network. */
 @Composable
 internal fun HttpConsentDialog(ask: HttpConsentAsk, onSend: () -> Unit, onCancel: () -> Unit) {

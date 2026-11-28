@@ -85,7 +85,9 @@ class CustomHostConsentTest {
             fail("must not send")
         } catch (e: CloudError) {
             assertEquals(CloudError.Kind.NOT_SET_UP, e.kind)
-            assertTrue(e.message!!.startsWith("Waiting for your OK"))
+            // A code, not words (general r1 M1): the row and the notice name the place; no host reaches the row or a log.
+            assertTrue(e.isHttpOkNeeded)
+            assertEquals(CloudError.HTTP_OK_NEEDED, e.message)
             assertTrue(!e.isRetryable)
         }
     }

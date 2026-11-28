@@ -160,10 +160,10 @@ class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoste
             throw CloudError.network(endpoint.label, e)
         }
         reply.refusal?.let { cause ->
-            // Nothing was sent there. A missing http OK waits for the user (not retried); a refused address or redirect
-            // cannot be fixed by waiting.
-            val kind = if (cause == HttpsOnly.RefusalCause.NEEDS_CONSENT) CloudError.Kind.NOT_SET_UP else CloudError.Kind.REJECTED
-            throw CloudError(kind, words.text(cause, endpoint.label))
+            // Nothing was sent there. A missing http OK waits for the user (not retried; the OK re-queues it, HttpOkRequeue);
+            // a refused address or redirect cannot be fixed by waiting.
+            if (cause == HttpsOnly.RefusalCause.NEEDS_CONSENT) throw CloudError.httpOkNeeded()
+            throw CloudError(CloudError.Kind.REJECTED, words.text(cause, endpoint.label))
         }
         if (reply.status !in HTTP_OK_RANGE) {
             throw CloudError.forHttpStatus(reply.status, endpoint.label, refusalBody(reply))

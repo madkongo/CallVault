@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">El servidor intentó mover la transferencia a una dirección sin cifrar o en bucle, así que CallVault se detuvo.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault solo puede importar un archivo que otra app comparta con él.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">La transcripción espera tu permiso</string>
+    <string name="g13a_http_ok_many_title">Transcripciones que esperan tu permiso: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: solo se envía a tu servidor con tu permiso, porque su dirección usa http sin cifrar. Toca para darlo en %2$s.</string>
+    <string name="g13a_http_ok_many_text">Estas llamadas solo se envían a tu servidor con tu permiso, porque su dirección usa http sin cifrar. Toca para darlo en %1$s.</string>
+    <string name="g13a_http_ok_row">Esperando tu permiso para enviarla sin cifrado: %1$s</string>
 </resources>

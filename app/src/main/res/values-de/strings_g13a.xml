@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">Der Server wollte die Übertragung an eine unverschlüsselte oder sich wiederholende Adresse umleiten, daher hat CallVault abgebrochen.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault kann nur eine Datei importieren, die eine andere App mit ihm teilt.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">Transkription wartet auf Ihr OK</string>
+    <string name="g13a_http_ok_many_title">Transkriptionen, die auf Ihr OK warten: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: wird nur mit Ihrem OK an Ihren Server gesendet, weil seine Adresse unverschlüsseltes http nutzt. Tippen Sie, um es unter %2$s zu geben.</string>
+    <string name="g13a_http_ok_many_text">Diese Anrufe werden nur mit Ihrem OK an Ihren Server gesendet, weil seine Adresse unverschlüsseltes http nutzt. Tippen Sie, um es unter %1$s zu geben.</string>
+    <string name="g13a_http_ok_row">Wartet auf Ihr OK, unverschlüsselt zu senden: %1$s</string>
 </resources>

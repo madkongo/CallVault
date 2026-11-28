@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">সার্ভার স্থানান্তরটি এনক্রিপ্ট না করা বা ঘুরতে থাকা ঠিকানায় সরাতে চেয়েছিল, তাই CallVault থেমে গেছে।</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault শুধু সেই ফাইল আমদানি করতে পারে যা অন্য কোনো অ্যাপ এর সাথে শেয়ার করে।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">ট্রান্সক্রিপশন আপনার সম্মতির অপেক্ষায়</string>
+    <string name="g13a_http_ok_many_title">আপনার সম্মতির অপেক্ষায় থাকা ট্রান্সক্রিপশন: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: শুধু আপনার সম্মতিতেই আপনার সার্ভারে পাঠানো হবে, কারণ এর ঠিকানা এনক্রিপশনহীন http ব্যবহার করে। %2$s-এ সম্মতি দিতে ট্যাপ করুন।</string>
+    <string name="g13a_http_ok_many_text">এই কলগুলো শুধু আপনার সম্মতিতেই আপনার সার্ভারে পাঠানো হবে, কারণ এর ঠিকানা এনক্রিপশনহীন http ব্যবহার করে। %1$s-এ সম্মতি দিতে ট্যাপ করুন।</string>
+    <string name="g13a_http_ok_row">এনক্রিপশন ছাড়া পাঠাতে আপনার সম্মতির অপেক্ষায়: %1$s</string>
 </resources>

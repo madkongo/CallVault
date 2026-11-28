@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">A szerver titkosítatlan vagy körbe vezető címre próbálta áthelyezni az átvitelt, ezért a CallVault leállt.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">A CallVault csak olyan fájlt tud importálni, amelyet egy másik alkalmazás megoszt vele.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">Az átírás a jóváhagyására vár</string>
+    <string name="g13a_http_ok_many_title">A jóváhagyására váró átírások: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: csak az Ön jóváhagyásával kerül a szerverére, mert a címe titkosítatlan http-t használ. Koppintson, hogy itt adja meg: %2$s.</string>
+    <string name="g13a_http_ok_many_text">Ezek a hívások csak az Ön jóváhagyásával kerülnek a szerverére, mert a címe titkosítatlan http-t használ. Koppintson, hogy itt adja meg: %1$s.</string>
+    <string name="g13a_http_ok_row">A titkosítás nélküli küldés jóváhagyására vár: %1$s</string>
 </resources>

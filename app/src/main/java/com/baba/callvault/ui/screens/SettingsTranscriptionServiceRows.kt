@@ -44,6 +44,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +70,7 @@ import com.baba.callvault.transcription.cloud.CloudKeyStore
 import com.baba.callvault.transcription.cloud.CloudTranscriptionClient
 import com.baba.callvault.system.net.CleartextConsent
 import com.baba.callvault.system.net.CustomServerNet
+import com.baba.callvault.transcription.HttpOkRequeue
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.ui.theme.LocalCvBrand
 import com.baba.callvault.ui.viewmodels.SettingsActions
@@ -91,6 +93,10 @@ internal fun TranscriptionServiceRows(preferences: AppPreferences, updateTrigger
     val service = remember(updateTrigger) { preferences.getTranscriptionService() }
     val mobileData = remember(updateTrigger) { preferences.getTranscriptionCloudMobileData() }
     var pendingConsent by remember { mutableStateOf<TranscriptionService?>(null) }
+
+    // The http OK notice's request (general r1 M1) is taken here once Settings shows these rows.
+    val httpOkWanted by HttpOkQuestion.wanted.collectAsStateWithLifecycle()
+    LaunchedEffect(httpOkWanted) { if (httpOkWanted) HttpOkQuestion.take() }
 
     SettingsSubHeader(stringResource(R.string.transcription_where_title))
     Column(Modifier.selectableGroup()) {
@@ -259,7 +265,13 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                 httpAsk = null
                 scope.launch {
                     // The OK is kept only for a network that can be told apart; otherwise it covers this one Test.
-                    ask.networkKey?.let { key -> withContext(Dispatchers.IO) { preferences.grantCustomHttpConsent(ask.host, key, ask.isPrivate) } }
+                    // A kept OK also queues again the recordings that waited for it (general r1 M1), once each.
+                    ask.networkKey?.let { key ->
+                        withContext(Dispatchers.IO) {
+                            preferences.grantCustomHttpConsent(ask.host, key, ask.isPrivate)
+                            HttpOkRequeue.afterOk(context)
+                        }
+                    }
                     httpWaiting = null
                     val endpoint = CloudEndpoint.resolve(service, baseUrl, model)
                     if (ask.forTest && endpoint != null && CloudConsent.hostIs(endpoint, ask.host)) {

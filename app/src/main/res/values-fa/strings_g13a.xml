@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">سرور تلاش کرد انتقال را به نشانی رمزنشده یا چرخشی ببرد، پس CallVault متوقف شد.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault فقط می‌تواند فایلی را وارد کند که برنامهٔ دیگری با آن به اشتراک بگذارد.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">رونویسی منتظر تأیید شماست</string>
+    <string name="g13a_http_ok_many_title">رونویسی‌های منتظر تأیید شما: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: فقط با تأیید شما به سرورتان فرستاده می‌شود، چون نشانی آن از http بدون رمزگذاری استفاده می‌کند. برای دادن تأیید در %2$s ضربه بزنید.</string>
+    <string name="g13a_http_ok_many_text">این تماس‌ها فقط با تأیید شما به سرورتان فرستاده می‌شوند، چون نشانی آن از http بدون رمزگذاری استفاده می‌کند. برای دادن تأیید در %1$s ضربه بزنید.</string>
+    <string name="g13a_http_ok_row">در انتظار تأیید شما برای فرستادن بدون رمزگذاری: %1$s</string>
 </resources>

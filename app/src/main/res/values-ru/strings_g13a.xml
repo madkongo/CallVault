@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">Сервер попытался перенести передачу на незашифрованный или зацикленный адрес, поэтому CallVault остановился.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault может импортировать только файл, которым с ним делится другое приложение.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">Расшифровка ждёт вашего согласия</string>
+    <string name="g13a_http_ok_many_title">Расшифровки, ждущие вашего согласия: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: отправляется на ваш сервер только с вашего согласия, потому что его адрес использует http без шифрования. Нажмите, чтобы дать его в разделе %2$s.</string>
+    <string name="g13a_http_ok_many_text">Эти звонки отправляются на ваш сервер только с вашего согласия, потому что его адрес использует http без шифрования. Нажмите, чтобы дать его в разделе %1$s.</string>
+    <string name="g13a_http_ok_row">Ожидается ваше согласие на отправку без шифрования: %1$s</string>
 </resources>

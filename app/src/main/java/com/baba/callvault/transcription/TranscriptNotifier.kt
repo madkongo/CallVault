@@ -22,6 +22,7 @@ import com.baba.callvault.R
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.data.recordings.RecordingsRepository
 import com.baba.callvault.system.permissions.PermissionChecks
+import com.baba.callvault.ui.common.HttpOkPlace
 import com.baba.callvault.ui.common.RecordingLabel
 import com.baba.callvault.ui.navigation.NotificationDestination
 import com.baba.callvault.ui.navigation.OpenTranscriptRequest
@@ -74,6 +75,12 @@ object TranscriptNotifier {
     internal const val ID_FAILED = 4722
 
     /**
+     * A third, for the recordings waiting for the user's OK to send over plain http (W3-G13 §16.5; general r1 M1): different
+     * news with a different tap (Settings, not the retry list), so it never merges into, or is erased by, [ID_FAILED].
+     */
+    internal const val ID_HTTP_OK = 4749
+
+    /**
      * Where the merge state is kept: on the notification itself.
      *
      * Nothing is stored anywhere else, deliberately. The shade is the state — if the user swiped it
@@ -109,7 +116,35 @@ object TranscriptNotifier {
             TranscriptNotice.Outcome.FailedPreviousKept -> failed(context, displayName, label, previousKept = true)
             TranscriptNotice.Outcome.FailedPreviousNotRestored -> failed(context, displayName, label, previousLost = true)
             TranscriptNotice.Outcome.FailedNoSpeech -> failed(context, displayName, label, noSpeech = true)
+            TranscriptNotice.Outcome.FailedNeedsHttpOk -> httpOkNeeded(context, displayName, label)
         }
+    }
+
+    /**
+     * Nothing was sent: the custom server's address is plain http and this network has no OK yet. Says where the OK is given;
+     * the tap opens Settings there ([NotificationDestination.HttpOk]), and the OK queues these recordings again.
+     */
+    private fun httpOkNeeded(context: Context, displayName: String, label: String) {
+        val shade = TranscriptNotice.after(read(context, ID_HTTP_OK), displayName)
+        val words = LocalizedContext.of(context)
+        val place = HttpOkPlace.path(words::getString)
+        post(
+            context = context,
+            id = ID_HTTP_OK,
+            destination = NotificationDestination.HttpOk,
+            openTranscript = null,
+            shade = shade,
+            title = if (shade.displayName == null) words.getString(R.string.g13a_http_ok_many_title, shade.count)
+            else words.getString(R.string.g13a_http_ok_title),
+            text = if (shade.displayName == null) words.getString(R.string.g13a_http_ok_many_text, place)
+            else words.getString(R.string.g13a_http_ok_text, label, place),
+        )
+    }
+
+    /** The OK was given and the waiting recordings are queued again: the notice has nothing left to ask. */
+    fun clearHttpOkNeeded(context: Context) {
+        runCatching { NotificationManagerCompat.from(context).cancel(ID_HTTP_OK) }
+            .onFailure { AppLogger.w(TAG, "Could not clear the http OK notice (${it.javaClass.simpleName})") }
     }
 
     /**

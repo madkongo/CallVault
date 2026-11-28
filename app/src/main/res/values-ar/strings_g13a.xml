@@ -17,4 +17,10 @@
     <string name="g13a_redirect_unencrypted_or_looping">حاول الخادم نقل التحويل إلى عنوان غير مشفّر أو متكرر، لذا توقف CallVault.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">يمكن لـ CallVault استيراد ملف فقط إذا شاركه معه تطبيق آخر.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a r2), needs a native-speaker check -->
+    <string name="g13a_http_ok_title">النسخ بانتظار موافقتك</string>
+    <string name="g13a_http_ok_many_title">عمليات نسخ بانتظار موافقتك: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: يُرسَل إلى خادمك فقط بموافقتك، لأن عنوانه يستخدم http غير المشفّر. انقر لتمنحها في %2$s.</string>
+    <string name="g13a_http_ok_many_text">تُرسَل هذه المكالمات إلى خادمك فقط بموافقتك، لأن عنوانه يستخدم http غير المشفّر. انقر لتمنحها في %1$s.</string>
+    <string name="g13a_http_ok_row">بانتظار موافقتك على الإرسال دون تشفير: %1$s</string>
 </resources>

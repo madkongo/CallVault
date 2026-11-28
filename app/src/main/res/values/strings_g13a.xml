@@ -9,4 +9,10 @@
     <string name="g13a_redirect_other_address">The transcription server redirected the call to another address, so CallVault did not send it.</string>
     <string name="g13a_redirect_unencrypted_or_looping">The server tried to move the transfer to an unencrypted or looping address, so CallVault stopped.</string>
     <string name="share_import_not_another_apps_file">CallVault can only import a file that another app shares with it.</string>
+    <!-- r2 (general r1 M1): a send that waits for the http OK, told with the place to give it. -->
+    <string name="g13a_http_ok_title">Transcription is waiting for your OK</string>
+    <string name="g13a_http_ok_many_title">Transcriptions waiting for your OK: %1$d</string>
+    <string name="g13a_http_ok_text">%1$s: sent to your server only with your OK, because its address uses plain http. Tap to give it in %2$s.</string>
+    <string name="g13a_http_ok_many_text">These calls are sent to your server only with your OK, because its address uses plain http. Tap to give it in %1$s.</string>
+    <string name="g13a_http_ok_row">Waiting for your OK to send it without encryption: %1$s</string>
 </resources>
