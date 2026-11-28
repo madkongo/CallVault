@@ -42,7 +42,8 @@ import com.baba.callvault.server.BssidPrivacy
  *   2. of those, the `NET_CAPABILITY_VALIDATED` ones, when there are any;
  *   3. still more than one: the one Android makes the default, which is the Wi-Fi when exactly one of them is Wi-Fi
  *      (📐 from the platform's network ranking, which puts a validated Wi-Fi above cellular; not measured on a phone);
- *   4. otherwise none or several: null (ask). The same on every API level (no SDK_INT gate).
+ *   4. otherwise none or several: null (ask). When NO candidate has the foreground flag (a device may drop it under a VPN),
+ *      the one VALIDATED candidate gives the key; several or none give null. The same on every API level (no SDK_INT gate).
  * - Anything else, or a failed read: null.
  */
 object CleartextNetworkKey {
@@ -74,7 +75,10 @@ object CleartextNetworkKey {
 
     /** The one network a VPN runs over (steps 1-4 above), or null when that cannot be told. */
     internal fun underTheVpn(others: List<Net>): Net? {
-        val foreground = others.filter { !it.isVpn && (it.isWifi || it.isCellular) && it.isForeground }
+        val physical = others.filter { !it.isVpn && (it.isWifi || it.isCellular) }
+        val foreground = physical.filter { it.isForeground }
+        // No network says it is in the foreground (a device may drop the flag under a VPN): only a single validated one is clear.
+        if (foreground.isEmpty()) return physical.filter { it.isValidated }.singleOrNull()
         val candidates = foreground.filter { it.isValidated }.ifEmpty { foreground }
         candidates.singleOrNull()?.let { return it }
         return candidates.filter { it.isWifi }.singleOrNull()

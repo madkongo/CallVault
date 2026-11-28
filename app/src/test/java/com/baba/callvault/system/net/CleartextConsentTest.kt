@@ -222,6 +222,8 @@ class CleartextConsentTest {
     fun `a VPN over no network, over two Wi-Fis, or over background networks only asks`() {
         assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn), salt))
         assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, wifi("aa:bb:cc:dd:ee:01"), wifi("aa:bb:cc:dd:ee:02", handle = 8)), salt))
-        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell.copy(isForeground = false)), salt))
+        // r3: with no foreground network at all, only a single VALIDATED one gives a key (OneRunSendTest has the positive rows).
+        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell.copy(isForeground = false, isValidated = false)), salt))
+        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell.copy(isForeground = false), wifi("aa:bb:cc:dd:ee:01").copy(isForeground = false)), salt))
     }
 }
