@@ -175,11 +175,12 @@ object AlwaysOnWriter {
         }
         if (!locked) return false
         try {
-            while (deadline - System.nanoTime() > 0 && drainOne()) Unit
+            // States and lines only (round 2 L2): a trim never runs on a reader's thread or on the crashing one.
+            while (deadline - System.nanoTime() > 0 && drainOne(withChores = false)) Unit
         } finally {
             drainLock.unlock()
         }
-        return !hasQueuedWork()
+        return !hasQueuedLines()
     }
 
     /** The crash handler's flush (review R2-M4): bounded to [CRASH_FLUSH_MS]. */
@@ -228,7 +229,9 @@ object AlwaysOnWriter {
 
     private const val DRAIN_FOR_TEST_MS = 10_000L
 
-    private fun hasQueuedWork(): Boolean = states.isNotEmpty() || lanes.any { it.queue.isNotEmpty() } || chores.isNotEmpty()
+    private fun hasQueuedWork(): Boolean = hasQueuedLines() || chores.isNotEmpty()
+
+    private fun hasQueuedLines(): Boolean = states.isNotEmpty() || lanes.any { it.queue.isNotEmpty() }
 
     private fun schedule() {
         if (!scheduled.compareAndSet(false, true)) return
@@ -248,7 +251,7 @@ object AlwaysOnWriter {
             }
             while (!holdForTest) {
                 drainLock.lock()
-                val more = try { drainOne() } finally { drainLock.unlock() }
+                val more = try { drainOne(withChores = true) } finally { drainLock.unlock() }
                 if (!more) break
             }
         } catch (t: Throwable) {
@@ -261,8 +264,11 @@ object AlwaysOnWriter {
         }
     }
 
-    /** One task, state writes first, then lines, then chores. False when there was nothing to do. Under [drainLock]. */
-    private fun drainOne(): Boolean {
+    /**
+     * One task, state writes first, then lines, then (on `cv-always-on` only, [withChores]) chores. False when there was nothing to
+     * do. Under [drainLock].
+     */
+    private fun drainOne(withChores: Boolean): Boolean {
         states.poll()?.let { task ->
             runTask { task.work() }
             return true
@@ -272,6 +278,7 @@ object AlwaysOnWriter {
             writeLine(lane, task)
             return true
         }
+        if (!withChores) return false
         val chore = chores.poll() ?: return false
         runTask(chore)
         return true

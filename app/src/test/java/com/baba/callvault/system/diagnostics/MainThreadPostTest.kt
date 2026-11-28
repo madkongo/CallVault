@@ -81,6 +81,22 @@ class MainThreadPostTest {
     }
 
     @Test
+    fun `a reader's flush never runs the trim - only cv-always-on does`() {
+        file.writeText((1..3_000).joinToString("") { "2026-11-20 10:00:00.000 old line $it ${"x".repeat(80)}\n" })
+        AlwaysOnWriter.holdForTest = true   // the trim is queued, and only a flush could reach it now
+        Thread { UsbDebuggingEvents.record(app, "over the cap") }.apply { start() }.join()
+        UsbDebuggingEvents.readForReport(app)
+        AlwaysOnWriter.flushSync()
+        assertTrue("no trim on the reader's or the crash flush's thread", AlwaysOnFile.lastTrimThreadForTest == null)
+        assertTrue(file.length() > 256 * 1024)
+        AlwaysOnWriter.holdForTest = false
+        UsbDebuggingEvents.record(app, "wakes the writer")
+        val deadline = System.nanoTime() + 10_000_000_000L
+        while (file.length() > 256 * 1024 && System.nanoTime() < deadline) Thread.sleep(5)
+        assertTrue(AlwaysOnFile.lastTrimThreadForTest.toString(), AlwaysOnFile.lastTrimThreadForTest == AlwaysOnWriter.THREAD_NAME)
+    }
+
+    @Test
     fun `the trim runs on cv-always-on and keeps whole lines`() {
         // Over the 256 KB cap, so the next append asks for a trim.
         val old = (1..3_000).joinToString("") { "2026-11-20 10:00:00.000 old line $it ${"x".repeat(80)}\n" }
