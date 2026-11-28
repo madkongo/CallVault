@@ -55,14 +55,15 @@ internal object TranscriptionAppStart {
      * either UNREAD prunes nothing (a stale count only lowers the cloud retry budget's count of deferrals).
      */
     fun pruneDeferrals(context: Context): Int {
-        val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN)
-        val summaries = TranscriptionWorkList.byTag(context, com.baba.callvault.summary.SummaryScheduler.TAG_ALL)
-        if (work == null || summaries == null) {
-            AppLogger.i(TAG, "Deferral counts kept: the work list could not be read")
-            return 0
-        }
         fun List<WorkInfo>.liveIds() = filterNot { it.state.isFinished }.mapTo(mutableSetOf<UUID>()) { it.id }
-        val pruned = TranscriptionDeferrals.prune(context, work.liveIds(), summaries.liveIds())
+        val pruned = TranscriptionDeferrals.prune(context) {
+            val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN)
+            val summaries = TranscriptionWorkList.byTag(context, com.baba.callvault.summary.SummaryScheduler.TAG_ALL)
+            if (work == null || summaries == null) {
+                AppLogger.i(TAG, "Deferral counts kept: the work list could not be read")
+                null
+            } else work.liveIds() to summaries.liveIds()
+        }
         if (pruned > 0) AppLogger.i(TAG, "Pruned $pruned deferral entr(ies) of finished or unknown work")
         return pruned
     }

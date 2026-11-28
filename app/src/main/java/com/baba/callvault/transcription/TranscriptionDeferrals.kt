@@ -87,12 +87,15 @@ internal object TranscriptionDeferrals {
     /**
      * App-start prune (§3.7, r3 R3-1): drops the transcription entries (a bare id, its `sim:` and `cause:` entries) whose id
      * is not in [liveIds], the unfinished transcription work, and the summaries' `summary:<id>` entries whose id is not in
-     * [liveSummaryIds], the unfinished summary work. The caller passes both only when BOTH work lists were read; an unread
-     * list prunes nothing (§3.7). Returns how many entries were removed.
+     * [liveSummaryIds], the unfinished summary work. [live] is read AFTER the entries are taken, so an entry written by work
+     * that was enqueued meanwhile is always matched by the list (review G10-D r1, kotlin L4); it returns null when either
+     * work list was unread, and then nothing is pruned (§3.7). Returns how many entries were removed.
      */
-    fun prune(context: Context, liveIds: Set<UUID>, liveSummaryIds: Set<UUID>): Int {
+    fun prune(context: Context, live: () -> Pair<Set<UUID>, Set<UUID>>?): Int {
         val p = prefs(context)
-        val drop = p.all.keys.filter { key ->
+        val keys = p.all.keys.toList()
+        val (liveIds, liveSummaryIds) = live() ?: return 0
+        val drop = keys.filter { key ->
             summaryIdOf(key)?.let { return@filter it !in liveSummaryIds }
             val id = runCatching { UUID.fromString(key.removePrefix(SIM_PREFIX).removePrefix(CAUSE_PREFIX)) }.getOrNull()
             id != null && (key == id.toString() || key == SIM_PREFIX + id || key == CAUSE_PREFIX + id) && id !in liveIds
