@@ -85,7 +85,7 @@ class VocabularyCleanTest {
             "flaky" to Meta("report", 2, false),
             "שלום" to Meta("aosp", 0, false),
             "x" to Meta("aosp", 0, false),
-            "MEL" to Meta("aosp", 0, true),
+            "MEL" to Meta("report", 5, false),
         )
         val found = problems(meta.keys, meta, names)
         assertEquals(6, found.size)
@@ -105,7 +105,7 @@ class VocabularyCleanTest {
             m == null -> "'$w' has no row in the build's meta file"
             !w.all { it.code < 128 } -> "'$w' is not ASCII"
             w.length !in 2..40 -> "'$w' is shorter than 2 or longer than 40"
-            capitalised && w in names -> "'$w' is a capitalised first name"
+            capitalised && w in names && !(w.all { it.isUpperCase() } && m.source == "aosp") -> "'$w' is a capitalised first name"
             capitalised && !m.aospCapitalised -> "'$w' is capitalised but AOSP does not log it capitalised"
             m.source == "report" && m.people < 3 -> "'$w' was admitted from ${m.people} people's reports"
             else -> null

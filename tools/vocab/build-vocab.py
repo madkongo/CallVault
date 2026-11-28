@@ -16,7 +16,7 @@ Mechanical, never hand-picked:
      person ("maintainer"), and one reporter's several devices are one person;
   3. ASCII only for report tokens; a capitalised report token only when AOSP logs it capitalised (so it is an AOSP
      token already): matching is case-sensitive;
-  4. minus a public first-names list (--names): the CAPITALISED forms (Title case and ALL CAPS) of every name are removed,
+  4. minus a public first-names list (--names): the Title-case form of every name is removed, and an ALL-CAPS form unless AOSP writes it in caps itself,
      even when AOSP logs them (Will, Mark, Grace); lower-case words (will, mark, hope) stay;
   5. minus every token that matches a number, e-mail, host or id rule; lengths 2-40.
 
@@ -220,11 +220,17 @@ def main():
     people, report_files = report_tokens(a.corpus)
 
     named_out = set()
+    caps_kept = set()
     vocab = {}
     for t in sorted(aosp_set):
-        if is_capitalised(t) and t in names:
+        # A Title-case name is always removed. An ALL-CAPS form only when AOSP's own literals never write it in caps
+        # (round 3): every token here IS an AOSP literal token, so an ALL-CAPS one (ART, HAL, RAM, URI) is a system
+        # acronym AOSP writes itself, and stays.
+        if is_capitalised(t) and t in names and not t.isupper():
             named_out.add(t)
             continue
+        if t.isupper() and len(t) > 1 and t in names:
+            caps_kept.add(t)
         vocab[t] = ("aosp", 0)
     admitted = {}
     for t, who in people.items():
@@ -261,6 +267,8 @@ def main():
                 f"report tokens seen {len(people)}; report tokens admitted (3+ people, not already AOSP) {len(admitted)}; "
                 f"capitalised names removed {len(named_out)}; refused {len(a.refuse)}; vocabulary size {len(vocab)}.\n")
         f.write("\nCapitalised names removed from the AOSP tokens:\n  " + ", ".join(sorted(named_out)) + "\n")
+        f.write("\nALL-CAPS forms of listed names kept because AOSP writes them in caps itself (re-admitted in round 3):\n  "
+                + ", ".join(sorted(caps_kept)) + "\n")
         f.write("\nReport tokens admitted (token  people):\n")
         for t in sorted(admitted):
             f.write(f"  {t}  {admitted[t]}\n")

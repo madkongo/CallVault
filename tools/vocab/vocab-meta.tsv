@@ -1,6 +1,6 @@
 # tags: android-12.0.0_r1 android-16.0.0_r4 android-17.0.0_r1
 # repos: platform/frameworks/base platform/frameworks/av platform/system/core
-# counts: aosp=9404 report=17 names_removed=20 refused=0 size=9421
+# counts: aosp=9414 report=17 names_removed=10 refused=0 size=9431
 token	source	people	aosp_capitalised
 A11y	aosp	0	yes
 A2DP	aosp	0	yes
@@ -61,6 +61,7 @@ APerformanceHint_getThreadIds	aosp	0	yes
 APerformanceHint_sendHint	aosp	0	yes
 APerformanceHint_setThreads	aosp	0	yes
 ARC	aosp	0	yes
+ART	aosp	0	yes
 ARTIFICIAL	aosp	0	yes
 ASEC	aosp	0	yes
 ASM	aosp	0	yes
@@ -560,6 +561,7 @@ CustomTls	aosp	0	yes
 Customizing	aosp	0	yes
 DB	aosp	0	yes
 DBG	aosp	0	yes
+DE	aosp	0	yes
 DEATH	aosp	0	yes
 DEEP	aosp	0	yes
 DEFAULT_DISPLAY	aosp	0	yes
@@ -569,6 +571,7 @@ DELETE_KEEP_DATA	aosp	0	yes
 DELIVERED	aosp	0	yes
 DELTA	aosp	0	yes
 DENIED	aosp	0	yes
+DENY	aosp	0	yes
 DESTROYED	aosp	0	yes
 DETECTED	aosp	0	yes
 DEVICE	aosp	0	yes
@@ -959,6 +962,7 @@ Granting	aosp	0	yes
 GraphicBuffer	aosp	0	yes
 Groups	aosp	0	yes
 Guest	aosp	0	yes
+HAL	aosp	0	yes
 HAS_DRAWN	aosp	0	yes
 HAS_PHONE_NUMBER	aosp	0	yes
 HDMI	aosp	0	yes
@@ -1066,6 +1070,7 @@ IPlatformCompat	aosp	0	yes
 IPlayer	aosp	0	yes
 IPlayerShell	aosp	0	yes
 IPreferredMixerAttributesDispatcher	aosp	0	yes
+ISA	aosp	0	yes
 ISO	aosp	0	yes
 ISoundDose	aosp	0	yes
 ISoundDoseCallback	aosp	0	yes
@@ -1294,6 +1299,7 @@ MEDIA_CONTENT_CONTROL	aosp	0	yes
 MEDIA_DRM_INFO	aosp	0	yes
 MEDIA_ROUTING_CONTROL	aosp	0	yes
 MEETS	aosp	0	yes
+MEL	aosp	0	yes
 META_DATA_DEFAULT_AUTOBIND	aosp	0	yes
 MHz	aosp	0	yes
 MIDI	aosp	0	yes
@@ -1487,6 +1493,7 @@ OP_	aosp	0	yes
 OP_BLUETOOTH_CONNECT	aosp	0	yes
 OP_PLAY_AUDIO	aosp	0	yes
 OP_SYSTEM_EXEMPT_FROM_SUSPENSION	aosp	0	yes
+OR	aosp	0	yes
 OS	aosp	0	yes
 OTA	aosp	0	yes
 OTHER	aosp	0	yes
@@ -1533,6 +1540,7 @@ P010	aosp	0	yes
 P16	aosp	0	yes
 P210	aosp	0	yes
 PACKAGE_CHANGED	aosp	0	yes
+PAGE	aosp	0	yes
 PARAM_FORCE_VIRTUALIZATION_MODE	aosp	0	yes
 PARAM_SUPPORTED_CHANNEL_MASKS	aosp	0	yes
 PARAM_VIRTUALIZATION_MODE	aosp	0	yes
@@ -1735,6 +1743,7 @@ Querying	aosp	0	yes
 Queue	aosp	0	yes
 Quick	aosp	0	yes
 Quiet	aosp	0	yes
+RAM	aosp	0	yes
 RARE	aosp	0	yes
 RAW	aosp	0	yes
 RAW_PRIVATE	aosp	0	yes
@@ -2326,6 +2335,7 @@ UNABLE	aosp	0	yes
 UNAVAILABLE	aosp	0	yes
 UNDERRUN	aosp	0	yes
 UP	aosp	0	yes
+URI	aosp	0	yes
 URIs	aosp	0	yes
 USAGE_MEDIA	aosp	0	yes
 USAP	aosp	0	yes
