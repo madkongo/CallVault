@@ -40,6 +40,7 @@ object FirstUnlock {
         val unlocked = runCatching { unlockedCheck(context.applicationContext) }.getOrDefault(false)
         if (!unlocked) { unconfirmed = true; return false }
         unlockedAtElapsed = nowElapsed
+        unconfirmed = false
         return true
     }
 
@@ -58,6 +59,10 @@ object FirstUnlock {
             else -> "no first unlock noted in this process"
         }
     }
+
+    /** Android's boot count, -1 when unreadable. Off the main thread (a provider read). */
+    fun bootCount(context: Context): Int =
+        runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "boot_count", -1) }.getOrDefault(-1)
 
     internal fun forgetForTest() { unlockedAtElapsed = -1L; unconfirmed = false }
 }

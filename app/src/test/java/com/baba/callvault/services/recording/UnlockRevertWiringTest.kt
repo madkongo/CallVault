@@ -26,7 +26,10 @@ import com.baba.callvault.integrations.adb.JoinToggleMarker
 import com.baba.callvault.integrations.adb.OwnAdbTraffic
 import com.baba.callvault.integrations.adb.RecorderWdEvidence
 import com.baba.callvault.integrations.adb.ShutdownWindow
+import com.baba.callvault.integrations.adb.UnlockReapplyCount
+import com.baba.callvault.integrations.adb.UnlockReapplyEvidence
 import com.baba.callvault.integrations.adb.UnlockReapplyPolicy
+import com.baba.callvault.integrations.adb.WirelessDebuggingReading
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
 import com.baba.callvault.integrations.adb.UserWdWish
 import com.baba.callvault.integrations.adb.WdActor
@@ -65,6 +68,7 @@ class UnlockRevertWiringTest {
     private var wdDump = "0"
     private val originalCheck = FirstUnlock.unlockedCheck
     private val originalPoster = WdAsking.poster
+    private val originalUsage = UnlockReapplyEvidence.usageLook
     private var asked = 0
     private var onWrites = 0
 
@@ -103,6 +107,8 @@ class UnlockRevertWiringTest {
         shadowOf(app).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS) // the enable gate needs the grant, as on a set-up phone
         FirstUnlock.unlockedCheck = { true }
         FirstUnlock.onBootCompleted(app)
+        UnlockReapplyCount.forgetForTest(app)
+        UnlockReapplyEvidence.usageLook = { _, _ -> UnlockReapplyEvidence.Usage.NO_ACCESS }
     }
 
     @After
@@ -110,6 +116,9 @@ class UnlockRevertWiringTest {
         WdAsking.poster = originalPoster
         FirstUnlock.unlockedCheck = originalCheck
         FirstUnlock.forgetForTest()
+        UnlockReapplyEvidence.usageLook = originalUsage
+        UnlockReapplyCount.forgetForTest(app)
+        ShutdownWindow.close(app)
         AutoBlockerFault.set(app, null)
         RecorderConnection.forceClear("test teardown")
         AdbSettingsFault.set(app, false)
@@ -206,9 +215,132 @@ class UnlockRevertWiringTest {
         switchTo(false, s)
         assertEquals("taken as the user's: asked to confirm", UserWdWish.ASKING, ledger.wish)
         assertEquals("asked once", 1, asked)
-        assertTrue(events(), events().contains("after our one re-apply of this boot; taken as the user's, not put back, asking the user to confirm"))
+        assertTrue(events(), events().contains("again after our one re-apply of this boot; not put back, asking the user (one tap turns it back on)"))
         assertFalse("nothing scheduled again", events().contains("re-apply 2 of"))
         runReapply(s) // even if something ran it, the one re-apply is spent
         assertEquals("one re-apply only", 1, onWrites)
+    }
+
+    // --- Round 2 ---
+
+    /** Our boot-time on, the unlock revert with the probe saying nobody was at Settings, and our one re-apply. */
+    private fun reapplied(s: DaemonKeepAliveService) {
+        ourOn(s)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
+        wire = LAUNCHER
+        switchTo(false, s)
+        runReapply(s)
+        assertEquals(1, onWrites)
+        switchTo(true, s)
+        assertEquals(WdActor.OURS, ledger.lastChange?.by)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
+    }
+
+    private fun noWifi() {
+        val cm = app.getSystemService(ConnectivityManager::class.java)
+        val cell = Shadow.newInstanceOf(NetworkCapabilities::class.java)
+        shadowOf(cell).addTransportType(NetworkCapabilities.TRANSPORT_CELLULAR)
+        cm.allNetworks.forEach { shadowOf(cm).setNetworkCapabilities(it, cell) }
+        shadowOf(cm).setNetworkCapabilities(cm.activeNetwork, cell)
+        assertEquals(com.baba.callvault.integrations.adb.WifiState.NOT_CONNECTED, com.baba.callvault.integrations.adb.WifiState.of(app))
+    }
+
+    @Test
+    fun `after the re-apply a Wi-Fi drop takes its normal path, Android's, the wish unchanged, the restore may switch it on again`() {
+        val s = service()
+        reapplied(s)
+        noWifi()
+        switchTo(false, s)
+        assertEquals(WdActor.ANDROID, ledger.lastChange?.by)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        assertEquals("not asked", 0, asked)
+        assertTrue("the restore rules may switch it on when Wi-Fi returns", WirelessDebuggingReading.userStateProven(app))
+    }
+
+    @Test
+    fun `after the re-apply a shutdown off takes its normal path`() {
+        val s = service()
+        reapplied(s)
+        ShutdownWindow.open(app)
+        switchTo(false, s)
+        assertEquals("off, ANDROID_SHUTDOWN", ledger.lastChange?.evidence)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `after the re-apply an Auto Blocker off takes its normal path`() {
+        val s = service()
+        reapplied(s)
+        AutoBlockerFault.set(app, AutoBlockerFault.ON)
+        switchTo(false, s)
+        assertEquals("off, ANDROID_AUTO_BLOCKER", ledger.lastChange?.evidence)
+        assertEquals(UserWdWish.NONE, ledger.wish)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    fun `after the re-apply an unexplained off is said, goes through the settle and asks`() {
+        val s = service()
+        reapplied(s)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(70)) // past the unlock window: nothing explains it
+        wire = LAUNCHER
+        switchTo(false, s)
+        assertEquals("off, UNKNOWN", ledger.lastChange?.evidence)
+        assertTrue(events(), events().contains("and nothing explains it, after our one re-apply of this boot; not put back"))
+        (field(s, "wdOffSettler") as Runnable).run()
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertEquals(1, onWrites)
+    }
+
+    private fun revertWithSilentProbe(s: DaemonKeepAliveService) {
+        ourOn(s)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(18))
+        wire = null // the recorder cannot answer: the probe is silent
+        switchTo(false, s)
+    }
+
+    @Test
+    fun `a silent probe with clean usage events is positive evidence, re-applied`() {
+        UnlockReapplyEvidence.usageLook = { _, _ -> UnlockReapplyEvidence.Usage.CLEAN }
+        val s = service()
+        revertWithSilentProbe(s)
+        assertTrue(events(), events().contains("unlock revert: evidence: the probe could not answer; the usage events show no Settings or SystemUI screen"))
+        runReapply(s)
+        assertEquals(1, onWrites)
+    }
+
+    @Test
+    fun `a silent probe with Settings resumed asks the user and writes nothing`() {
+        UnlockReapplyEvidence.usageLook = { _, _ -> UnlockReapplyEvidence.Usage.USER_SEEN }
+        val s = service()
+        revertWithSilentProbe(s)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertEquals(1, asked)
+        runReapply(s)
+        assertEquals(0, onWrites)
+    }
+
+    @Test
+    fun `no evidence at all asks the user with the one-tap notice and writes nothing`() {
+        val s = service()
+        revertWithSilentProbe(s)
+        assertTrue(events(), events().contains("unlock revert: evidence: no positive evidence"))
+        assertEquals(UserWdWish.ASKING, ledger.wish)
+        assertEquals("the question with its Turn on button went up", 1, asked)
+        runReapply(s)
+        assertEquals(0, onWrites)
+    }
+
+    @Test
+    fun `the one re-apply is counted per boot, so a recreated keep-alive does not get a second one`() {
+        reapplied(service())
+        val second = service() // the keep-alive recreated in the same boot
+        ourOn(second)
+        ShadowSystemClock.advanceBy(Duration.ofSeconds(4))
+        switchTo(false, second)
+        runReapply(second)
+        assertEquals(1, onWrites)
+        assertEquals(UserWdWish.ASKING, ledger.wish)
     }
 }

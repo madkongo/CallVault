@@ -94,4 +94,36 @@ class UnlockReapplyPolicyTest {
         assertFalse(FirstUnlock.withinRevertWindow(1_000 + FirstUnlock.REVERT_WINDOW_MS + 1))
         assertFalse("before the unlock is not after it", FirstUnlock.withinRevertWindow(500))
     }
+
+    // --- Round 2 ---
+
+    @Test fun `the re-apply needs positive evidence, the probe first, then usage events, else nothing`() {
+        var looked = false
+        assertEquals(UnlockReapplyEvidence.Verdict.PROBE_NOT_USER, UnlockReapplyEvidence.decide(Probe.NO) { looked = true; UnlockReapplyEvidence.Usage.USER_SEEN }.first)
+        assertFalse("the probe's answer is enough", looked)
+        assertEquals(UnlockReapplyEvidence.Verdict.USAGE_CLEAN, UnlockReapplyEvidence.decide(Probe.UNAVAILABLE) { UnlockReapplyEvidence.Usage.CLEAN }.first)
+        assertEquals(UnlockReapplyEvidence.Verdict.USAGE_USER_SEEN, UnlockReapplyEvidence.decide(Probe.UNAVAILABLE) { UnlockReapplyEvidence.Usage.USER_SEEN }.first)
+        assertEquals(UnlockReapplyEvidence.Verdict.NONE, UnlockReapplyEvidence.decide(Probe.UNAVAILABLE) { UnlockReapplyEvidence.Usage.NO_ACCESS }.first)
+        assertEquals(UnlockReapplyEvidence.Verdict.NONE, UnlockReapplyEvidence.decide(Probe.UNAVAILABLE) { UnlockReapplyEvidence.Usage.FAILED }.first)
+        assertTrue(UnlockReapplyEvidence.Verdict.entries.filter { it.reapply }.toSet() ==
+            setOf(UnlockReapplyEvidence.Verdict.PROBE_NOT_USER, UnlockReapplyEvidence.Verdict.USAGE_CLEAN))
+    }
+
+    @Test fun `without usage access the usage look says so, never clean`() {
+        // A phone's default for this op is MODE_DEFAULT (not granted; CallVault declares no PACKAGE_USAGE_STATS). Robolectric allows every op, so it is set.
+        org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.AppOpsManager::class.java))
+            .setMode(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), context.packageName, android.app.AppOpsManager.MODE_DEFAULT)
+        assertEquals(UnlockReapplyEvidence.Usage.NO_ACCESS, UnlockReapplyEvidence.readUsage(context, System.currentTimeMillis()))
+    }
+
+    @Test fun `the re-apply count is kept per boot on disk`() {
+        UnlockReapplyCount.forgetForTest(context)
+        android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 9)
+        assertEquals(0, UnlockReapplyCount.get(context))
+        assertEquals(1, UnlockReapplyCount.increment(context))
+        assertEquals("a recreated keep-alive reads the same count", 1, UnlockReapplyCount.get(context))
+        android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 10)
+        assertEquals("a new boot starts at 0", 0, UnlockReapplyCount.get(context))
+        UnlockReapplyCount.forgetForTest(context)
+    }
 }

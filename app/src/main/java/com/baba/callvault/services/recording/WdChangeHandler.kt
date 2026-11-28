@@ -195,11 +195,10 @@ internal class WdChangeHandler(
             ledger.recordChange(0, verdict.actor, "off, ${offCause.name}")
             // Only an off that Android or CallVault explains may be switched on again by the restore rules and the shutdown hook.
             WirelessDebuggingReading.recordOff(applicationContext, nonUser = WirelessDebuggingReading.isProofOfNonUserOff(offCause))
-            // After our one unlock re-apply of this boot, any further off that is not ours (and not already the user's by evidence) is taken as the
-            // user's: never put back, the wish becomes ASKING and the user confirms (coordinator: only undo switches we set).
-            val afterReapply = unlockReapply.hasReapplied && offCause != WirelessDebuggingOffCause.OURS && offCause != WirelessDebuggingOffCause.USER
-            if (afterReapply) unlockReapply.afterReapplyOff(offCause.name)
-            if (!afterReapply) when (offCause) {
+            // Round 2 (H1): ONLY an UNKNOWN off after our re-apply is the #463 user rule (it goes through the normal settle, which asks); every
+            // known cause (Wi-Fi, network, shutdown, Auto Blocker, another tool, Android) keeps its own handling, as before G04-B.
+            if (offCause == WirelessDebuggingOffCause.UNKNOWN && unlockReapply.hasReapplied) unlockReapply.afterReapplyUnknownOff()
+            when (offCause) {
                 WirelessDebuggingOffCause.OURS -> Unit
                 WirelessDebuggingOffCause.ANDROID_REVERTED_AN_ON -> {
                     AppLogger.i(TAG, "Wireless debugging went off within ${WirelessDebuggingOffCause.ANDROID_REVERT_WINDOW_MS} ms of being switched on; Android reverting it, not the user's choice")
@@ -210,7 +209,7 @@ internal class WdChangeHandler(
                         applicationContext,
                         "Wireless debugging went off right after the first unlock, undoing our own on of this boot (${com.baba.callvault.integrations.adb.FirstUnlock.describe(SystemClock.elapsedRealtime())}); the phone's revert, not the user's",
                     )
-                    unlockReapply.onRevert()
+                    unlockReapply.onRevert(evidence.userSurface, System.currentTimeMillis())
                 }
                 WirelessDebuggingOffCause.OFF_WHILE_ALREADY_OFF ->
                     AppLogger.i(TAG, "Wireless debugging off event while the last value seen was already off; an on-off pair, not a user action")
