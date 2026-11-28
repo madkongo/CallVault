@@ -16,6 +16,7 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.ModeCapability
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.SafeLine
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -127,7 +128,7 @@ object VoipRingListenerAccess {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getString(KEY_LAST_LINE, null) == line.name) return
         prefs.edit().putString(KEY_LAST_LINE, line.name).apply()
-        runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(context, com.baba.callvault.utils.safelog.SafeLine.of(line.template)) }
+        runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(context, SafeLine.of(line.template)) }
     }
 
     /** The phone and the host, behind a seam so the rules can be tested without either. */
