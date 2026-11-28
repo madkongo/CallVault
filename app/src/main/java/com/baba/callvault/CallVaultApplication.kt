@@ -76,6 +76,9 @@ class CallVaultApplication : Application() {
             return
         }
         AppLogger.init(applicationContext)
+        // G10-F (G16-C's seam): a Drive-only move keeps the device copy of every recording a queued, running or parked transcription
+        // still needs. An assignment only; it reads WorkManager when a Drive sweep asks, never here.
+        com.baba.callvault.system.storage.AfterCallPendingSeam.binding = com.baba.callvault.transcription.TranscriptionPendingNames
         // G11-A2 (#441): the transcription pre-check and store read the real text-delete stamps from here on. An assignment
         // only: the database is opened (never created) at the first read.
         com.baba.callvault.transcription.DeleteStamps.reader = com.baba.callvault.transcription.DeleteStamps.RoomReader

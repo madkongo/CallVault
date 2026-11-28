@@ -137,6 +137,25 @@ internal object RenameForwarding {
     }
 
     /**
+     * [names] plus every name each of them was renamed to, following the chain without reading the catalog (G10-F, the Drive
+     * move's pending names): work queued under an old name decodes the recording under its new one. Null when the forwarding
+     * file cannot be read (unknown, never "no renames"). A cycle or a chain past [MAX_HOPS] stops there; the names reached count.
+     */
+    fun withForwardedNames(context: Context, names: Collection<String>): Set<String>? {
+        val entries = runCatching { prefs(context).all }.getOrNull() ?: return null
+        val result = names.toMutableSet()
+        if (entries.isEmpty()) return result
+        for (name in names) {
+            var current = name
+            for (hop in 1..MAX_HOPS) {
+                current = next(entries, current) ?: break
+                if (!result.add(current) && current == name) break
+            }
+        }
+        return result
+    }
+
+    /**
      * App-start pruning (§3.2): entries older than [MAX_AGE_MS], and entries whose old name is back in the catalog (a reused
      * name is its own recording again). A catalog that cannot be read keeps the entry. Returns how many were removed.
      */
