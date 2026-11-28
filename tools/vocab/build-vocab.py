@@ -70,7 +70,9 @@ LOG_CALL = re.compile(
     r"async_safe_format_log|async_safe_fatal|LOG_FATAL(?:_IF)?|PLOG|LOG)\s*\("
 )
 STRING = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
-FORMAT_SPEC = re.compile(r"%[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t|L|q)?[a-zA-Z]|\{\d*\}|\\[ntr\\\"']")
+# A format specifier and any letters stuck to it ("%server" is "%s" + "erver", "%dms" is "%d" + "ms"): the stuck part is
+# not a word of its own, so it goes with the specifier.
+FORMAT_SPEC = re.compile(r"%[-+ #0]*\d*(?:\.\d+)?(?:hh|h|ll|l|z|j|t|L|q)?[a-zA-Z]\w*|\{\d*\}|\\[ntr\\\"']\w*")
 WORD = re.compile(r"[A-Za-z][A-Za-z0-9_']*")
 
 # Report lines: logcat threadtime with an optional uid column (SystemLogFilter.HEADER).
@@ -239,6 +241,11 @@ def main():
         for t in sorted(vocab):
             f.write(t + "\n")
     with open(a.meta, "w") as f:
+        # The build's inputs and counts, so a test can show the file is what this script makes from these tags.
+        f.write("# tags: " + " ".join(TAGS) + "\n")
+        f.write("# repos: " + " ".join(SPARSE) + "\n")
+        f.write(f"# counts: aosp={len(aosp_set) - len(named_out)} report={len(admitted)} names_removed={len(named_out)} "
+                f"refused={len(a.refuse)} size={len(vocab)}\n")
         f.write("token\tsource\tpeople\taosp_capitalised\n")
         for t in sorted(vocab):
             src, n = vocab[t]

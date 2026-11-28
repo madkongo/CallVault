@@ -8,33 +8,22 @@
 
 package com.baba.callvault.system.diagnostics
 
-import android.annotation.SuppressLint
 import android.content.Context
+import com.baba.callvault.R
 
 /**
  * The framework vocabulary the skeleton keeps (G12-B, design W3-G12 §3.9): `res/raw/framework_vocabulary.txt`, built by
  * `tools/vocab/build-vocab.py` from AOSP's own log literals and words seen in three or more people's reports, never by
- * hand. One word per line; `#` starts a comment.
- *
- * Looked up by name, not by `R.raw`: the file lands in its own commit after one human look at the admitted report words
- * (brief correction 5), and until then the build has none. With no vocabulary every word not in a template becomes
- * `<word>`, which is the safe direction, and the report says so. When the file lands, this switches to `R.raw` and the
- * resource is kept from shrinking.
+ * hand (its inputs and counts are in `tools/vocab/vocab-meta.tsv`, checked by VocabularyCleanTest). One word per line;
+ * `#` starts a comment. Referenced through `R.raw`, so resource shrinking keeps it. A read that fails leaves no
+ * vocabulary: every word outside a template becomes `<word>`, the safe direction, and the report says so.
  */
 object FrameworkVocabulary {
 
     data class Loaded(val words: Set<String>, val bundled: Boolean)
 
-    private const val NAME = "framework_vocabulary"
-
-    @SuppressLint("DiscouragedApi")
     fun load(context: Context): Loaded = try {
-        val id = context.resources.getIdentifier(NAME, "raw", context.packageName)
-        if (id == 0) {
-            Loaded(emptySet(), bundled = false)
-        } else {
-            context.resources.openRawResource(id).bufferedReader().useLines { lines -> Loaded(parse(lines), bundled = true) }
-        }
+        context.resources.openRawResource(R.raw.framework_vocabulary).bufferedReader().useLines { lines -> Loaded(parse(lines), bundled = true) }
     } catch (e: Exception) {
         com.baba.callvault.utils.AppLogger.w("CV:SystemLog", "Could not read the framework vocabulary: ${e.javaClass.simpleName}")
         Loaded(emptySet(), bundled = false)

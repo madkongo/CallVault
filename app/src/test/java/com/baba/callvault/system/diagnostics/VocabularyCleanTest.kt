@@ -11,7 +11,6 @@ package com.baba.callvault.system.diagnostics
 import com.baba.callvault.guards.GuardKit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
 
@@ -20,8 +19,8 @@ import java.io.File
  * token; no capitalised token that AOSP does not log capitalised; no capitalised form of a listed first name; lengths
  * 2-40; no token admitted from the reports of fewer than three people (the maintainer's phones are one person).
  *
- * The real `res/raw/framework_vocabulary.txt` and its `tools/vocab/vocab-meta.tsv` land after the coordinator's human look
- * (brief correction 5); until then [theBundledVocabularyIsClean] is skipped and [eachRuleTrips] proves the rules.
+ * The real `res/raw/framework_vocabulary.txt` and `tools/vocab/vocab-meta.tsv` landed after the coordinator's human look
+ * (round 1b, no token refused); [eachRuleTrips] proves each rule trips on a crafted list.
  */
 class VocabularyCleanTest {
 
@@ -35,9 +34,38 @@ class VocabularyCleanTest {
 
     @Test
     fun theBundledVocabularyIsClean() {
-        assumeTrue("the vocabulary has not landed yet", vocabularyFile.isFile && metaFile.isFile)
         val words = FrameworkVocabulary.parse(vocabularyFile.readLines().asSequence())
         assertEquals(emptyList<String>(), problems(words, readMeta(metaFile), readNames(namesFile)))
+    }
+
+    /** Mechanical (coordinator, round 1b): the file is what the script makes from its tags, with the counts it printed. */
+    @Test
+    fun theBuildIsMechanical() {
+        val header = metaFile.readLines().filter { it.startsWith("# ") }.associate { it.removePrefix("# ").substringBefore(':') to it.substringAfter(": ") }
+        val tags = listOf("android-12.0.0_r1", "android-16.0.0_r4", "android-17.0.0_r1")
+        assertEquals(tags.joinToString(" "), header["tags"])
+        val script = File(repo, "tools/vocab/build-vocab.py").readText()
+        assertTrue("the script's TAGS changed", script.contains("TAGS = [" + tags.joinToString(", ") { "\"$it\"" } + "]"))
+        assertEquals("platform/frameworks/base platform/frameworks/av platform/system/core", header["repos"])
+        val counts = header.getValue("counts").split(' ').associate { it.substringBefore('=') to it.substringAfter('=').toInt() }
+        val meta = readMeta(metaFile)
+        val words = FrameworkVocabulary.parse(vocabularyFile.readLines().asSequence())
+        assertEquals(words, meta.keys)
+        assertEquals(counts["size"], words.size)
+        assertEquals(counts["aosp"], meta.values.count { it.source == "aosp" })
+        assertEquals(counts["report"], meta.values.count { it.source == "report" })
+        assertEquals(0, counts["refused"])
+    }
+
+    /** Round 1b: the build cut report lines with a Python copy of the redactor; no kept word may be one the real one changes. */
+    @Test
+    fun everyWordSurvivesTheRedactorUnchanged() {
+        val words = FrameworkVocabulary.parse(vocabularyFile.readLines().asSequence())
+        val changed = words.filter { w ->
+            com.baba.callvault.utils.Redaction.clean(w, com.baba.callvault.utils.Redaction.Target.EXPORT, "0123456789abcdef") != w ||
+                com.baba.callvault.utils.Redaction.clean("x $w y", com.baba.callvault.utils.Redaction.Target.EXPORT, "0123456789abcdef") != "x $w y"
+        }
+        assertEquals(emptyList<String>(), changed.sorted())
     }
 
     @Test
@@ -82,7 +110,7 @@ class VocabularyCleanTest {
         }
     }
 
-    private fun readMeta(f: File): Map<String, Meta> = f.readLines().drop(1).filter { it.isNotBlank() }.associate { line ->
+    private fun readMeta(f: File): Map<String, Meta> = f.readLines().filter { it.isNotBlank() && !it.startsWith("#") }.drop(1).associate { line ->
         val (token, source, people, cap) = line.split('\t')
         token to Meta(source, people.toInt(), cap == "yes")
     }

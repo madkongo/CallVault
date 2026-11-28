@@ -76,13 +76,16 @@ class SystemLineTemplatesTest {
         assumeTrue("the archived reports are not on this machine", reports.isNotEmpty())
         val lines = reports.flatMap { it.readLines() }.filter { SystemLogFilter.partsOf(it)?.tag?.startsWith("CV:") == false }
         assumeTrue(lines.isNotEmpty())
-        val out = SystemLineRender(skeleton, clean, 10234, emptySet()).render(lines)
+        // Round 1b: against the REAL bundled vocabulary.
+        val realWords = FrameworkVocabulary.parse(File(com.baba.callvault.guards.GuardKit.moduleDir, "src/main/res/raw/framework_vocabulary.txt").readLines().asSequence())
+        val vocabulary = realWords
+        val out = SystemLineRender(LineSkeleton(realWords, ReportPackages.kept("com.baba.callvault")), clean, 10234, emptySet()).render(lines)
         val placeholder = Regex("""<[a-z]{1,4}(?::[+\-]?\d{1,4})?>|\[[A-Za-z_:0-9]{1,48}]""")
         val typedField = Regex("""^(?:[A-Z][A-Z0-9_]{1,23}|[a-z]{1,8}|u\d{1,4}a\d{1,5})$""")
         var checked = 0
         for (line in out.lines) {
             val message = line.substringAfter(": ", "").replace(placeholder, " ")
-            for (word in Regex("""[A-Za-z][A-Za-z0-9_']*""").findAll(message).map { it.value }) {
+            for (word in Regex("""[A-Za-z][A-Za-z0-9_']*""").findAll(message).map { it.value.trimEnd('\'') }) {
                 checked++
                 val ok = word in vocabulary || word in TYPED_WORDS || typedField.matches(word) ||
                     ReportPackages.KNOWN_CALLING_APPS.any { word in it.split('.') }

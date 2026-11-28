@@ -109,4 +109,15 @@ class LineSkeletonTest {
         assertEquals("11-28 14:05:01.000  1200  1201 I AudioFlinger: ${LineSkeleton.WITHHELD}", out.lines.single())
         assertTrue(out.header, out.header.contains("withheld (skeleton error): 1"))
     }
+
+    /** Round 1b: the same rules on the REAL bundled vocabulary. */
+    @Test
+    fun theRealVocabularyKeepsFrameworkWordsAndDropsNames() {
+        val file = java.io.File(com.baba.callvault.guards.GuardKit.moduleDir, "src/main/res/raw/framework_vocabulary.txt")
+        val real = LineSkeleton(FrameworkVocabulary.parse(file.readLines().asSequence()), ReportPackages.kept("com.baba.callvault"))
+        assertEquals("<word> <word> connected, profile A2DP", real.of("BluetoothHeadset", clean("John's AirPods connected, profile A2DP")))
+        assertEquals("startRecording failed status <code:-38>", real.of("AudioRecord", clean("startRecording failed status -38")))
+        val names = real.of("NotificationService", clean("Will Grace Dana Sara WhatsApp שלום Linksys12345"))
+        assertEquals("<word> <word> <word> <word> <word> <word> <word>", names)
+    }
 }
