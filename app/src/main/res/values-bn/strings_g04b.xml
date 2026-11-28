@@ -2,5 +2,9 @@
 <!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">Samsung Auto Blocker রেকর্ডিং বন্ধ করে দিতে পারে</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">এখনও কল রেকর্ড হচ্ছে। Samsung Auto Blocker চালু আছে, অথবা নিজে থেকে আবার চালু হওয়ার জন্য সেট করা আছে (\"স্বয়ংক্রিয়ভাবে চালু করুন\", বন্ধ করার ৩০ মিনিট পর)। এটি কাজ করলে USB ডিবাগিং ও ওয়্যারলেস ডিবাগিং বন্ধ করে দেয় এবং কল রেকর্ড করা যায় না। Auto Blocker খুলে Auto Blocker ও \"স্বয়ংক্রিয়ভাবে চালু করুন\" দুটোই বন্ধ করুন।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android তার ডিবাগিং সার্ভিস (adbd) বন্ধ করে দিয়েছে, এবং কেবল Wi-Fi এটি আবার চালু করতে পারে। আবার কল রেকর্ড করতে Wi-Fi-তে যুক্ত হন।</string>
 </resources>

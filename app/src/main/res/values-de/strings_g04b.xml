@@ -2,5 +2,9 @@
 <!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">Samsung Auto Blocker kann die Aufnahme stoppen</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">Anrufe werden jetzt noch aufgenommen. Samsung Auto Blocker ist aktiv oder schaltet sich von selbst wieder ein („Automatisch aktivieren“, 30 Minuten nach dem Ausschalten). Wenn er eingreift, schaltet er USB-Debugging und drahtloses Debugging aus, und Anrufe können nicht aufgenommen werden. Öffnen Sie Auto Blocker und schalten Sie sowohl Auto Blocker als auch „Automatisch aktivieren“ aus.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android hat seinen Debugging-Dienst (adbd) beendet, und nur WLAN kann ihn neu starten. Verbinden Sie sich mit einem WLAN, um wieder Anrufe aufzunehmen.</string>
 </resources>

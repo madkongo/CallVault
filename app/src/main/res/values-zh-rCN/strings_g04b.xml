@@ -2,5 +2,9 @@
 <!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">三星 Auto Blocker 可能会停止录音</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">通话目前仍会录制。三星 Auto Blocker 已开启，或设置为会自行重新开启（“自动开启”，关闭 30 分钟后）。它一旦起作用，就会关闭 USB 调试和无线调试，通话将无法录制。请打开 Auto Blocker，同时关闭 Auto Blocker 和“自动开启”。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android 已停止其调试服务（adbd），只有 Wi-Fi 能重新启动它。请连接 Wi-Fi 以再次录制通话。</string>
 </resources>

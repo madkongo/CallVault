@@ -57,6 +57,7 @@
                 <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_REAL" />
                 <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_FORGET" />
                 <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_STATE" />
+                <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_SHELL" />
             </intent-filter>
         </receiver>
         <!-- Debug builds only: BabApps #431, the hooks of the user-data device runs (retention now, forget fingerprints, write the sidecars). -->

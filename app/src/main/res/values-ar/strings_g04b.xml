@@ -2,5 +2,9 @@
 <!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">قد يوقف Samsung Auto Blocker التسجيل</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">لا تزال المكالمات تُسجَّل الآن. ميزة Samsung Auto Blocker قيد التشغيل، أو مضبوطة لتعمل من تلقاء نفسها مجدداً («التشغيل التلقائي»، بعد 30 دقيقة من إيقافها). عندما تعمل، توقف تصحيح USB والتصحيح اللاسلكي ولا يمكن تسجيل المكالمات. افتح Auto Blocker وأوقف كلاً من Auto Blocker و«التشغيل التلقائي».</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">أوقف Android خدمة التصحيح (adbd)، ولا يمكن إعادة تشغيلها إلا عبر Wi-Fi. اتصل بشبكة Wi-Fi لتسجيل المكالمات مجدداً.</string>
 </resources>

@@ -207,4 +207,29 @@ class AutoBlockerNoticeTest {
     }
 
     private companion object { const val NOTIF_ID = 4740 }
+
+    // --- G04-B: prevention, told BEFORE the block lands (design W1-G04 §2.3) ---
+
+    @Test fun `armed while the recorder lives posts 4740 first, naming Turn on automatically, with the button to Auto Blocker`() {
+        installRampartActivity()
+        android.provider.Settings.Global.putInt(context.contentResolver, "boot_count", 3)
+        val recorder = io.mockk.mockk<com.baba.callvault.server.IRecorderService>(relaxed = true)
+        io.mockk.every { recorder.asBinder().isBinderAlive } returns true
+        com.baba.callvault.server.RecorderConnection.onBinderReceived(recorder)
+        AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
+        AutoBlockerFault.setShell(context, blocked = 0, auto = 1, main = 1)
+        try {
+            AutoBlocker.recordShellRead(context, force = true)
+            assertEquals(AutoBlockerTold.ARMED, AutoBlockerNotice.evaluate(context))
+            val n = posted()
+            assertNotNull("told while the recorder still lives, before any block", n)
+            val body = text(n!!)
+            assertTrue(body, body.contains("\"Turn on automatically\"") && body.contains("30 minutes") && body.contains("Calls still record now"))
+            assertEquals("Open Auto Blocker", n.actions[0].title.toString())
+            assertFalse("nothing stands down on the warning", AutoBlocker.isBlocking(context))
+        } finally {
+            AutoBlockerFault.setShell(context, null, null, null)
+            com.baba.callvault.server.RecorderConnection.forceClear("test teardown")
+        }
+    }
 }

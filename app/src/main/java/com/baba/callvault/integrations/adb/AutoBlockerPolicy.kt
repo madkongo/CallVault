@@ -47,6 +47,13 @@ enum class AutoBlockerVerdict(val blocking: Boolean, val named: Boolean, val tex
      */
     INFERRED(false, true, "possibly ON (the key is not readable here, this phone has Samsung's Auto Blocker, and adbd stayed stopped after our own switch-on)"),
 
+    /**
+     * Not blocking yet, but armed (design W1-G04 §2.3, #418): the shell read `rampart_blocked_adb_cmd=1` while a recorder still lives (an Auto
+     * Blocker turned on later lets adbd run until the next switch change), or read it 0 with "Turn on automatically" on (One UI 8.5+ turns it
+     * back on 30 minutes after it is turned off). Told BEFORE the block lands; nothing stands down on it.
+     */
+    ARMED_WARN(false, true, "armed, not blocking yet (the shell reads Auto Blocker on with a recorder still alive, or set to turn itself back on)"),
+
     /** The key says off. */
     NOT_BLOCKING(false, false, "off"),
 
@@ -66,20 +73,44 @@ object AutoBlockerPolicy {
      */
     const val INFER_HOLD_MS = 15 * 60_000L
 
+    /**
+     * How long a shell read of `blocked=1` taken while the recorder lived confirms the block once the recorder is gone. The shell is asked
+     * every [AutoBlocker.SHELL_READ_EVERY_MS] while a recorder lives, so the last read before a death is at most that old: this keeps the
+     * confirmation for at least [INFER_HOLD_MS] after the death, then the ordinary rules try again. 📐 Chosen, not measured.
+     */
+    const val SHELL_CONFIRM_HOLD_MS = 30 * 60_000L + INFER_HOLD_MS
+
+    /**
+     * @param shell the last shell read, parsed; null when there is none. Used only when it is from [currentBoot] (another boot's read is
+     *   ignored) and the phone has Samsung's package.
+     * @param recorderAlive a recorder is connected right now: a `blocked=1` read then only arms (adbd still runs until the next change).
+     */
     fun decide(
         key: AutoBlockerKeyRead,
         rampartInstalled: Boolean,
         symptomAgeMs: Long?,
         pairedOffAgeMs: Long? = null,
+        shell: AutoBlockerShellRead? = null,
+        currentBoot: Int = -1,
+        recorderAlive: Boolean = false,
+        nowWallMs: Long = 0L,
     ): AutoBlockerVerdict {
         fun fresh(age: Long?) = age != null && age in 0 until INFER_HOLD_MS
+        val s = shell?.takeIf { rampartInstalled && it.isFromBoot(currentBoot) }
+        val shellBlocked = s?.blockedAdbCmd == 1
+        val shellArmedAuto = s != null && s.blockedAdbCmd == 0 && s.autoEnable == 1
+        val shellConfirms = s != null && shellBlocked && !recorderAlive && nowWallMs - s.atWall in 0 until SHELL_CONFIRM_HOLD_MS
         return when (key) {
             AutoBlockerKeyRead.ON -> AutoBlockerVerdict.CONFIRMED
-            AutoBlockerKeyRead.OFF -> AutoBlockerVerdict.NOT_BLOCKING
-            AutoBlockerKeyRead.ABSENT -> if (rampartInstalled) AutoBlockerVerdict.NOT_BLOCKING else AutoBlockerVerdict.NO_SIGNAL
-            AutoBlockerKeyRead.UNREADABLE -> when {
-                rampartInstalled && fresh(pairedOffAgeMs) -> AutoBlockerVerdict.PAIRED_OFF
-                rampartInstalled && fresh(symptomAgeMs) -> AutoBlockerVerdict.INFERRED
+            // The key reads 0 now: not blocking, but "Turn on automatically" turns it back on.
+            AutoBlockerKeyRead.OFF -> if (shellArmedAuto) AutoBlockerVerdict.ARMED_WARN else AutoBlockerVerdict.NOT_BLOCKING
+            AutoBlockerKeyRead.ABSENT, AutoBlockerKeyRead.UNREADABLE -> when {
+                rampartInstalled && key == AutoBlockerKeyRead.UNREADABLE && fresh(pairedOffAgeMs) -> AutoBlockerVerdict.PAIRED_OFF
+                shellConfirms -> AutoBlockerVerdict.CONFIRMED
+                shellBlocked && recorderAlive -> AutoBlockerVerdict.ARMED_WARN
+                rampartInstalled && key == AutoBlockerKeyRead.UNREADABLE && fresh(symptomAgeMs) -> AutoBlockerVerdict.INFERRED
+                shellArmedAuto -> AutoBlockerVerdict.ARMED_WARN
+                key == AutoBlockerKeyRead.ABSENT -> if (rampartInstalled) AutoBlockerVerdict.NOT_BLOCKING else AutoBlockerVerdict.NO_SIGNAL
                 else -> AutoBlockerVerdict.NO_SIGNAL
             }
         }
@@ -87,6 +118,15 @@ object AutoBlockerPolicy {
 
     /** Our own switch-on was answered ok and adbd still reads stopped after the wait: the switch did not hold. */
     fun isSymptom(wroteOn: Boolean, adbdAfter: AdbdState): Boolean = wroteOn && adbdAfter == AdbdState.STOPPED
+}
+
+/**
+ * The shell's read of Samsung's three Auto Blocker keys (#418/N2-068), parsed: 1 or 0, or null when the shell could not read one.
+ * [atWall] is when it was taken (wall clock), [bootCount] the boot it was taken in (-1 when the phone keeps no boot count).
+ */
+data class AutoBlockerShellRead(val blockedAdbCmd: Int?, val autoEnable: Int?, val mainSwitch: Int?, val atWall: Long, val bootCount: Int) {
+    /** Only a read from the boot we are in counts: another boot's read, or one with no boot count, says nothing about now. */
+    fun isFromBoot(current: Int): Boolean = bootCount >= 0 && bootCount == current
 }
 
 /**

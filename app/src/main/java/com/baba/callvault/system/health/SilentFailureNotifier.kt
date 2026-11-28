@@ -342,6 +342,23 @@ object SilentFailureNotifier {
         )
     }
 
+    /**
+     * The same notification (4740) BEFORE the block (design W1-G04 §2.3, #418): the shell reads Auto Blocker armed while the recorder still
+     * lives, or set to turn itself back on. Same button to Auto Blocker; the text names "Turn on automatically".
+     */
+    fun warnAutoBlockerArmed(context: Context): Boolean {
+        val l = LocalizedContext.of(context)
+        return post(
+            context,
+            id = ID_AUTO_BLOCKER,
+            title = l.getString(R.string.notif_autoblocker_armed_title),
+            text = l.getString(R.string.notif_autoblocker_armed_text),
+            actionLabel = l.getString(R.string.notif_autoblocker_action),
+            quietRepeat = true,
+            contentIntent = com.baba.callvault.system.AutoBlockerSettings.pendingIntent(context, ID_AUTO_BLOCKER),
+        )
+    }
+
     fun clearAutoBlocker(context: Context) = clear(context, ID_AUTO_BLOCKER)
 
     /** The request is answered: Wireless debugging is on again, or the recorder is back. */

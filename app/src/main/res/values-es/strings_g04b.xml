@@ -2,5 +2,9 @@
 <!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">Samsung Auto Blocker puede detener la grabación</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">Las llamadas aún se graban ahora. Samsung Auto Blocker está activado o configurado para volver a activarse solo (\"Activar automáticamente\", 30 minutos después de desactivarlo). Cuando actúa, desactiva la depuración USB y la depuración inalámbrica y no se pueden grabar llamadas. Abre Auto Blocker y desactiva tanto Auto Blocker como \"Activar automáticamente\".</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android detuvo su servicio de depuración (adbd) y solo el Wi-Fi puede reiniciarlo. Conéctate a una red Wi-Fi para volver a grabar llamadas.</string>
 </resources>

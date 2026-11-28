@@ -2,5 +2,9 @@
 <!-- G04-B (rf/g04b) strings, in a group-owned file: adbd stopped off Wi-Fi (#391), and Auto Blocker armed before it blocks (#418). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_title">A Samsung Auto Blocker leállíthatja a rögzítést</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
+    <string name="notif_autoblocker_armed_text">A hívások egyelőre még rögzülnek. A Samsung Auto Blocker be van kapcsolva, vagy úgy van beállítva, hogy magától újra bekapcsoljon („Automatikus bekapcsolás”, 30 perccel a kikapcsolása után). Amikor működésbe lép, kikapcsolja az USB-hibakeresést és a vezeték nélküli hibakeresést, és a hívások nem rögzíthetők. Nyissa meg az Auto Blockert, és kapcsolja ki az Auto Blockert és az „Automatikus bekapcsolás” beállítást is.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Az Android leállította a hibakeresési szolgáltatását (adbd), és csak a Wi-Fi tudja újraindítani. Csatlakozzon Wi-Fi-hálózathoz, hogy a hívások újra rögzüljenek.</string>
 </resources>

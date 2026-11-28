@@ -12,13 +12,14 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.provider.Settings
 import com.baba.callvault.BuildConfig
+import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
 
 /**
  * DEBUG BUILDS ONLY: makes this phone look like it has Samsung Auto Blocker on, off, or unreadable, so the whole path
  * (stand-down, notice, Home card) can be run on a phone that has none (BabApps #418). A release build never reads it. Set it
- * with the debug receiver. It replaces only the two READS ([AutoBlocker.readKey], [AutoBlocker.rampartInstalled]); every
- * decision downstream is the real one.
+ * with the debug receiver. It replaces only the READS ([AutoBlocker.readKey], [AutoBlocker.rampartInstalled] and, design W1-G04 §2.3, the
+ * shell's read of the three keys in [AutoBlocker.recordShellRead]); every decision downstream is the real one.
  */
 object AutoBlockerFault {
     const val ON = "on"
@@ -28,6 +29,7 @@ object AutoBlockerFault {
     const val UNREADABLE = "unreadable"
     private const val KEY = "fault"
     private const val KEY_FAKE_PACKAGE = "fault_package"
+    private const val KEY_SHELL = "fault_shell"
 
     fun mode(context: Context): String? =
         if (BuildConfig.DEBUG) AutoBlockerStore.prefs(context).getString(KEY, null) else null
@@ -44,6 +46,25 @@ object AutoBlockerFault {
     fun setFakePackage(context: Context, on: Boolean) {
         if (!BuildConfig.DEBUG) return
         AutoBlockerStore.prefs(context).edit().putBoolean(KEY_FAKE_PACKAGE, on).commit()
+    }
+
+    /**
+     * Debug only: what the SHELL reads for `rampart_blocked_adb_cmd`, `..._auto_enabled` and `..._main_switch` (each 1, 0, or null for
+     * "unreadable"), in place of the recorder's read. Null for [blocked] removes the fake. Without it the OP9 run proves nothing about #418.
+     */
+    fun setShell(context: Context, blocked: Int?, auto: Int?, main: Int?) {
+        if (!BuildConfig.DEBUG) return
+        AutoBlockerStore.prefs(context).edit().apply {
+            if (blocked == null) remove(KEY_SHELL) else putString(KEY_SHELL, "${blocked}|${auto ?: -1}|${main ?: -1}")
+        }.commit()
+    }
+
+    /** The faked shell read (blocked, auto, main), or null when none is set (always null in a release build). */
+    fun shell(context: Context): Triple<Int?, Int?, Int?>? {
+        if (!BuildConfig.DEBUG) return null
+        val parts = AutoBlockerStore.prefs(context).getString(KEY_SHELL, null)?.split('|') ?: return null
+        fun v(i: Int) = parts.getOrNull(i)?.toIntOrNull()?.takeIf { it >= 0 }
+        return Triple(v(0), v(1), v(2))
     }
 }
 
@@ -79,9 +100,13 @@ object AutoBlocker {
     private const val PREF_PAIRED_AT = "paired_off_at_ms"
     private const val PREF_SHELL_AT = "shell_read_at_ms"
     private const val PREF_SHELL_TEXT = "shell_read_text"
+    private const val PREF_SHELL_BLOCKED = "shell_blocked"
+    private const val PREF_SHELL_AUTO = "shell_auto"
+    private const val PREF_SHELL_MAIN = "shell_main"
+    private const val PREF_SHELL_BOOT = "shell_boot"
 
-    /** The shell is asked at most this often while a recorder is alive: a report line, not a watch. */
-    private const val SHELL_READ_EVERY_MS = 30 * 60_000L
+    /** The shell is asked at most this often while a recorder is alive (kept from before G04-B: one read per 30 min, not a watch). */
+    internal const val SHELL_READ_EVERY_MS = 30 * 60_000L
 
     /** An off this soon after a key change or a paired off is Auto Blocker's, not the user's. */
     private const val OFF_EXPLAINED_MS = 10_000L
@@ -135,13 +160,32 @@ object AutoBlocker {
         val symptomAge = if (at > 0L) nowMs - at else null
         val pairedAt = maxOf(pairedAtMs, prefs.getLong(PREF_PAIRED_AT, 0L))
         val pairedAge = if (pairedAt > 0L) nowMs - pairedAt else null
-        val verdict = AutoBlockerPolicy.decide(key, installed, symptomAge, pairedAge)
+        val verdict = decideNow(app, key, installed, symptomAge, pairedAge, nowMs)
         // The paired off must outlive the process like the symptom does (a commit, here: off the main thread).
         if (pairedAtMs > prefs.getLong(PREF_PAIRED_AT, 0L)) prefs.edit().putLong(PREF_PAIRED_AT, pairedAtMs).commit()
         cached = verdict
         logChange(app, verdict, key, installed, symptomAge, pairedAge)
         return verdict
     }
+
+    /** The policy with every input, the shell read and the boot it must come from included (design §2.3). */
+    private fun decideNow(app: Context, key: AutoBlockerKeyRead, installed: Boolean, symptomAge: Long?, pairedAge: Long?, nowMs: Long): AutoBlockerVerdict =
+        AutoBlockerPolicy.decide(
+            key, installed, symptomAge, pairedAge,
+            shell = lastShellRead(app), currentBoot = bootCount(app), recorderAlive = RecorderConnection.isConnected, nowWallMs = nowMs,
+        )
+
+    /** The last parsed shell read, or null when there is none (or it was stored by an older build as text only). */
+    internal fun lastShellRead(context: Context): AutoBlockerShellRead? {
+        val prefs = AutoBlockerStore.prefs(context)
+        if (!prefs.contains(PREF_SHELL_BLOCKED)) return null
+        fun v(k: String) = prefs.getInt(k, -1).takeIf { it >= 0 }
+        return AutoBlockerShellRead(v(PREF_SHELL_BLOCKED), v(PREF_SHELL_AUTO), v(PREF_SHELL_MAIN), prefs.getLong(PREF_SHELL_AT, 0L), prefs.getInt(PREF_SHELL_BOOT, -1))
+    }
+
+    /** Android's boot count, -1 when unreadable (a read with no boot count is never used, see [AutoBlockerShellRead.isFromBoot]). */
+    private fun bootCount(context: Context): Int =
+        runCatching { Settings.Global.getInt(context.contentResolver, "boot_count", -1) }.getOrDefault(-1)
 
     /** True when CallVault must stop writing the switches (key on, or the paired off). Fresh read: off the main thread. */
     fun isBlocking(context: Context): Boolean = verdict(context).blocking
@@ -190,9 +234,10 @@ object AutoBlocker {
     fun applyKeyChange(context: Context) {
         val app = context.applicationContext
         val prefs = AutoBlockerStore.prefs(app)
-        if (prefs.getLong(PREF_SYMPTOM_AT, 0L) != 0L || prefs.getLong(PREF_PAIRED_AT, 0L) != 0L || pairedAtMs != 0L) {
+        if (prefs.getLong(PREF_SYMPTOM_AT, 0L) != 0L || prefs.getLong(PREF_PAIRED_AT, 0L) != 0L || pairedAtMs != 0L || prefs.contains(PREF_SHELL_BLOCKED)) {
             pairedAtMs = 0L
-            prefs.edit().remove(PREF_SYMPTOM_AT).remove(PREF_PAIRED_AT).commit()
+            // The shell's read described the old key too: it no longer stands for now (the next live recorder reads it again).
+            prefs.edit().remove(PREF_SYMPTOM_AT).remove(PREF_PAIRED_AT).remove(PREF_SHELL_BLOCKED).commit()
         }
         runCatching { TransportTimeline.event(app, "Auto Blocker key changed; now ${describe(app, System.currentTimeMillis())}") }
     }
@@ -233,18 +278,38 @@ object AutoBlocker {
         if (runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(app) }.getOrDefault(true)) return
         val prefs = AutoBlockerStore.prefs(app)
         if (!force && nowMs - prefs.getLong(PREF_SHELL_AT, 0L) < SHELL_READ_EVERY_MS) return
-        fun read(dump: String): String = when (val r = AdbSettingsWriter.readShell(dump)) {
-            is ShellRead.Value -> r.value.toString()
-            ShellRead.Unreadable -> "unreadable"
-            ShellRead.NoRecorder -> "no recorder"
-            ShellRead.NoInfo -> "no answer"
+        val fake = AutoBlockerFault.shell(app)
+        // Parsed, not stored as text only (design §2.3): a value, or null for an unreadable answer; "no recorder" / "no answer" learn nothing.
+        fun read(dump: String): Int? = when (val r = AdbSettingsWriter.readShell(dump)) {
+            is ShellRead.Value -> r.value
+            ShellRead.Unreadable -> null
+            ShellRead.NoRecorder, ShellRead.NoInfo -> throw NothingLearntException()
         }
-        val blocked = read("setting_rampart_blocked_adb_cmd")
-        if (blocked == "no recorder" || blocked == "no answer") return // nothing learnt: ask again at the next tick
-        val text = "blocked_adb_cmd=$blocked main_switch=${read("setting_rampart_main_switch")} turn_on_automatically=${read("setting_rampart_auto_enabled")}"
-        prefs.edit().putLong(PREF_SHELL_AT, nowMs).putString(PREF_SHELL_TEXT, text).commit()
-        runCatching { TransportTimeline.event(app, "Auto Blocker as the shell reads it (recorder alive): $text") }
+        val parsed = try {
+            if (fake != null) AutoBlockerShellRead(fake.first, fake.second, fake.third, nowMs, bootCount(app))
+            else AutoBlockerShellRead(
+                blockedAdbCmd = read("setting_rampart_blocked_adb_cmd"),
+                autoEnable = read("setting_rampart_auto_enabled"),
+                mainSwitch = read("setting_rampart_main_switch"),
+                atWall = nowMs, bootCount = bootCount(app),
+            )
+        } catch (_: NothingLearntException) {
+            return // nothing learnt: ask again at the next tick
+        }
+        val text = shellText(parsed)
+        fun put(e: android.content.SharedPreferences.Editor, k: String, v: Int?) = e.putInt(k, v ?: -1)
+        val edit = prefs.edit().putLong(PREF_SHELL_AT, nowMs).putString(PREF_SHELL_TEXT, text).putInt(PREF_SHELL_BOOT, parsed.bootCount)
+        put(edit, PREF_SHELL_BLOCKED, parsed.blockedAdbCmd); put(edit, PREF_SHELL_AUTO, parsed.autoEnable); put(edit, PREF_SHELL_MAIN, parsed.mainSwitch)
+        edit.commit()
+        runCatching { TransportTimeline.event(app, "Auto Blocker as the shell reads it (recorder alive${if (fake != null) ", DEBUG FAKE" else ""}): $text") }
     }
+
+    /** The words of one shell read for the timeline and the report (the keys stay the ones the report has always shown). */
+    internal fun shellText(r: AutoBlockerShellRead): String =
+        "blocked_adb_cmd=${r.blockedAdbCmd ?: "unreadable"} main_switch=${r.mainSwitch ?: "unreadable"} turn_on_automatically=${r.autoEnable ?: "unreadable"}"
+
+    /** The shell had no recorder to ask, or no answer: nothing learnt, so nothing is stored. */
+    private class NothingLearntException : RuntimeException()
 
     /** One line for the debug report. */
     fun reportLine(context: Context, nowMs: Long = System.currentTimeMillis()): String {
@@ -254,7 +319,8 @@ object AutoBlocker {
             "; last shell read ${(nowMs - prefs.getLong(PREF_SHELL_AT, 0L)) / 60_000} min ago: $it"
         }.orEmpty()
         val fault = AutoBlockerFault.mode(app)?.let { "; DEBUG FAKE '$it' is set" }.orEmpty() +
-            if (AutoBlockerFault.fakePackage(app)) "; DEBUG FAKE package is set" else ""
+            (if (AutoBlockerFault.fakePackage(app)) "; DEBUG FAKE package is set" else "") +
+            (if (AutoBlockerFault.shell(app) != null) "; DEBUG FAKE shell read is set" else "")
         return describe(app, nowMs) + shell + fault
     }
 
@@ -266,7 +332,7 @@ object AutoBlocker {
         val age = if (at > 0L) nowMs - at else null
         val pairedAt = maxOf(pairedAtMs, prefs.getLong(PREF_PAIRED_AT, 0L))
         val pairedAge = if (pairedAt > 0L) nowMs - pairedAt else null
-        val verdict = AutoBlockerPolicy.decide(key, installed, age, pairedAge)
+        val verdict = decideNow(context, key, installed, age, pairedAge, nowMs)
         return "${verdict.text} [key=$key, package $PACKAGE ${if (installed) "present" else "absent"}, " +
             "own symptom ${age?.let { "${it / 1000}s ago" } ?: "none"}, paired off ${pairedAge?.let { "${it / 1000}s ago" } ?: "none"}]"
     }
@@ -297,10 +363,12 @@ object AutoBlocker {
         if (!BuildConfig.DEBUG) return
         val keep = AutoBlockerFault.mode(context)
         val keepPackage = AutoBlockerFault.fakePackage(context)
+        val keepShell = AutoBlockerFault.shell(context)
         AutoBlockerStore.prefs(context).edit().clear().apply {
             if (keep != null) putString("fault", keep)
             if (keepPackage) putBoolean("fault_package", true)
         }.commit()
+        if (keepShell != null) AutoBlockerFault.setShell(context, keepShell.first, keepShell.second, keepShell.third)
         forgetLogStateForTest()
     }
 
