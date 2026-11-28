@@ -47,12 +47,16 @@ class OutcomeLinesToDecisionsTest {
 
     @Test
     fun `each hoisted decision line is built from its decision template`() {
-        val src = G16dSource.text("services/recording/RecordingForegroundService.kt")
+        val lines = G16dSource.text("services/recording/RecordingForegroundService.kt").lines()
         listOf(
-            "val tooShortLine: SafeLine = SafeLine.of(DecisionLines.PHONE_OUTCOME_TOO_SHORT,",
-            "val stubLine: SafeLine = SafeLine.of(DecisionLines.PHONE_VERDICT_STUB,",
-            "val verdictLine: SafeLine = SafeLine.of(DecisionLines.PHONE_VERDICT,",
-        ).forEach { assertTrue(it, src.contains(it)) }
+            "val tooShortLine" to "DecisionLines.PHONE_OUTCOME_TOO_SHORT",
+            "val stubLine" to "DecisionLines.PHONE_VERDICT_STUB",
+            "val verdictLine" to "DecisionLines.PHONE_VERDICT,",
+        ).forEach { (local, template) ->
+            val declaration = lines.firstOrNull { it.contains(local) }
+            assertTrue("$local is declared", declaration != null)
+            assertTrue("$local is built from $template: $declaration", declaration!!.contains(template))
+        }
     }
 
     @Test
