@@ -224,8 +224,8 @@ def main():
     vocab = {}
     for t in sorted(aosp_set):
         # A Title-case name is always removed. An ALL-CAPS form only when AOSP's own literals never write it in caps
-        # (round 3): every token here IS an AOSP literal token, so an ALL-CAPS one (ART, HAL, RAM, URI) is a system
-        # acronym AOSP writes itself, and stays.
+        # (round 3). Said plainly (round 4, review R3-L2): every token here IS an AOSP literal token, so this rule never
+        # removes an ALL-CAPS token; in effect ALL-CAPS names stay, like the lower-case ones (design revision 5).
         if is_capitalised(t) and t in names and not t.isupper():
             named_out.add(t)
             continue
@@ -267,7 +267,9 @@ def main():
                 f"report tokens seen {len(people)}; report tokens admitted (3+ people, not already AOSP) {len(admitted)}; "
                 f"capitalised names removed {len(named_out)}; refused {len(a.refuse)}; vocabulary size {len(vocab)}.\n")
         f.write("\nCapitalised names removed from the AOSP tokens:\n  " + ", ".join(sorted(named_out)) + "\n")
-        f.write("\nALL-CAPS forms of listed names kept because AOSP writes them in caps itself (re-admitted in round 3):\n  "
+        f.write("\nALL-CAPS forms of listed names kept because AOSP writes them in caps itself (re-admitted in round 3). "
+                "The rule never removes an ALL-CAPS token, since every vocabulary token is an AOSP literal; ALL-CAPS names stay, "
+                "like lower-case ones (design revision 5):\n  "
                 + ", ".join(sorted(caps_kept)) + "\n")
         f.write("\nReport tokens admitted (token  people):\n")
         for t in sorted(admitted):

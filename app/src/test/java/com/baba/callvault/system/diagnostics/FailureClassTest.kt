@@ -44,6 +44,13 @@ class FailureClassTest {
         val unknown = CallEndLog.describe(UnsatisfiedLinkError("dlopen failed: library \"libDanaCohen.so\" not found"))
         assertTrue(unknown, unknown.startsWith("UnsatisfiedLinkError ([name], at "))
         assertFalse(unknown, unknown.contains("Dana"))
+        // Round 4 (R3-L1, S-L6): the message's known shapes only, the method and its class; never an argument type or a path.
+        val method = CallEndLog.describe(NoSuchMethodError("No virtual method foo(Landroid/media/AudioDeviceInfo;)Z in class Landroid/media/AudioRecord; or its super classes"))
+        assertTrue(method, method.startsWith("NoSuchMethodError (android.media.AudioRecord.foo, at "))
+        val notFound = CallEndLog.describe(ClassNotFoundException("Didn't find class \"com.secret.Dana\" on path: DexPathList[[zip file \"/data/app/com.baba.callvault-1/base.apk\"]]"))
+        assertTrue(notFound, notFound.startsWith("ClassNotFoundException ([name]"))
+        val dlopen = CallEndLog.describe(UnsatisfiedLinkError("dlopen failed: /data/data/com.google.x/files/DanaCohen.so"))
+        assertTrue(dlopen, dlopen.startsWith("UnsatisfiedLinkError ([name]") && !dlopen.contains("Dana"))
         // An I/O failure keeps the class and errno only.
         assertEquals("IOException (errno 13 EACCES)", CallEndLog.describe(IOException("open /x/Dana.ogg failed: EACCES")))
     }

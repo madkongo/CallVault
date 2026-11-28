@@ -86,6 +86,8 @@ class SystemLineTemplatesTest {
             "      #02 pc 12340  libcallvault.so (offset 0x2a000) ((anonymous namespace)::Recorder::run()+44) (BuildId: $bid)",
             raw("      #02 pc 0000000000012340  /data/app/~~a==/com.baba.callvault-1/base.apk!libcallvault.so (offset 0x2a000) ((anonymous namespace)::Recorder::run()+44) (BuildId: $bid)"),
         )
+        // Round 4 (R3-L4): a look-alike of our package is another app.
+        assertEquals("      #05 pc 10  [path]", raw("      #05 pc 0000000000000010  /data/app/~~c==/com.baba.callvault.fake-1/lib/arm64/libx.so (x()+1)"))
         assertEquals(
             "      #03 pc 2000  [path] (offset 0x1000)",
             raw("      #03 pc 0000000000002000  /data/app/~~b==/com.secret.dating-2/base.apk!libdate.so (offset 0x1000) (DanaCohen::secret()+8) (BuildId: $bid)"),

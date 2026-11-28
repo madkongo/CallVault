@@ -81,16 +81,30 @@ object CallEndLog {
         .firstOrNull { it.className.startsWith(OUR_CODE) }
         ?.let { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
 
-    /** The missing class or member of a linkage failure, when it is a known one; `[name]` for anything else. */
+    /**
+     * The missing class or member of a linkage failure, read from the message's known SHAPES only (round 4, R3-L1 / S-L6):
+     * `No virtual|static|direct|interface method m(…) in class Lpkg/Cls;` → `pkg.Cls.m`; `Didn't find class "pkg.Cls"` →
+     * that name; `Failed resolution of: Lpkg/Cls;` → `pkg.Cls`; a bare class name as the whole message. Only a name under
+     * a known prefix is printed; anything else, or any other shape, is `[name]`.
+     */
     private fun missingName(failure: Throwable): String? {
         if (failure !is LinkageError && failure !is ClassNotFoundException) return null
         val msg = failure.message ?: return null
-        val found = KNOWN_CLASS.find(msg)?.value?.removePrefix("L")?.removeSuffix(";")?.replace('/', '.')
-        return found ?: "[name]"
+        val name = NO_METHOD.find(msg)?.let { "${it.groupValues[2].replace('/', '.')}.${it.groupValues[1]}" }
+            ?: DIDNT_FIND.find(msg)?.groupValues?.get(1)
+            ?: RESOLUTION.find(msg)?.groupValues?.get(1)?.replace('/', '.')
+            ?: msg.trim().takeIf { BARE_CLASS.matches(it) }
+        return name?.takeIf { KNOWN_PREFIX.matches(it) } ?: "[name]"
     }
 
+    private val NO_METHOD = Regex("""^No (?:virtual|static|direct|interface|super) method (\w+)\([^)]*\)\S* in class L([\w/$]+);""")
+    private val DIDNT_FIND = Regex("""^Didn't find class "([\w.$]+)"""")
+    private val RESOLUTION = Regex("""^Failed resolution of: L([\w/$]+);""")
+    private val BARE_CLASS = Regex("""[\w.$]+""")
+    private val KNOWN_PREFIX = Regex("""^(?:android|androidx|java|javax|kotlin|kotlinx|dalvik|com\.google|com\.baba)\.[\w.$]+$""")
+
     private const val OUR_CODE = "com.baba."
-    private val KNOWN_CLASS = Regex("""L?(?:android|androidx|java|javax|kotlin|kotlinx|dalvik|com[./]google|com[./]baba)[./][A-Za-z0-9_$./]+""")
+
 
     /**
      * `IOException (errno 28 ENOSPC)`: the class, and the first errno name found in the failure's chain from a fixed set

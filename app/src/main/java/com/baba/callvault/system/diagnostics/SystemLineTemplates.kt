@@ -142,7 +142,8 @@ object SystemLineTemplates {
      */
     private fun tombstonePath(path: String): String = when {
         SYSTEM_PATH.any { path.startsWith(it) } -> path
-        path.contains("/$OUR_PACKAGE") -> path.substringAfterLast('!').substringAfterLast('/')
+        // Our own folder exactly (round 4, R3-L4): `…/com.baba.callvault-1/…` or `…/com.baba.callvault/…`, never a look-alike.
+        path.contains("/$OUR_PACKAGE-") || path.contains("/$OUR_PACKAGE/") -> path.substringAfterLast('!').substringAfterLast('/')
         else -> "[path]"
     }
 
