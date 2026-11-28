@@ -1045,11 +1045,7 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
         val updatedTo = preferences.getUpdateSuccessBannerVersion()
         val status = computeStatus()
         refreshMicToggle()
-        // One tri-state reading serves the card AND the notice, so they cannot disagree (G12-A3, review H2/M8).
-        val riskReading = com.baba.callvault.system.health.RecordingRiskReasons.readRaw(appContext)
-        val riskCard = com.baba.callvault.system.health.RecordingRiskReasons.forCard(
-            riskReading, com.baba.callvault.system.health.RecordingRiskNotice.postedSet(appContext),
-        )
+        val riskCard = com.baba.callvault.system.health.HomeRisk.refresh(appContext)
         _uiState.update {
             it.copy(
                 status = status,
@@ -1068,10 +1064,6 @@ class HomeViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         evaluateKeepPairedAsk()
-        // R5: a notice that no longer applies comes down as soon as the user is back on Home.
-        com.baba.callvault.system.health.RecordingRiskNotice.evaluate(
-            appContext, com.baba.callvault.system.health.RecordingRiskNotice.Trigger.HOME, reading = riskReading,
-        )
         // An install-over can drop WRITE_SECURE_SETTINGS while the daemon stays warm (recording still
         // works). Whenever the grant is missing, silently try to restore it over any transport that's
         // already up (WD still on / loopback armed) — no user action, no adbd churn — so a later daemon

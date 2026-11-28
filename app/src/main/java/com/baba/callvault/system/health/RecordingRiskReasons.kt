@@ -146,7 +146,12 @@ object RecordingRiskReasons {
     fun read(context: Context): List<RiskReason> = fromReading(readRaw(context))
 
     /** Each read on its own, so one failing leaves the others standing. Never throws. */
-    fun readRaw(context: Context): Reading = Reading(
+    fun readRaw(context: Context): Reading = readerOverride?.invoke(context) ?: readNow(context)
+
+    /** Test seam: replaces the phone reads (the Home wiring test hands in a reading). Null in production. */
+    @Volatile internal var readerOverride: ((Context) -> Reading)? = null
+
+    private fun readNow(context: Context): Reading = Reading(
         batteryLimited = safeRead(context, RiskRead.BATTERY_EXEMPTION) { !PermissionChecks.hasBatteryExemption(context) },
         backgroundRestricted = safeRead(context, RiskRead.BACKGROUND_RESTRICTION) {
             context.getSystemService(ActivityManager::class.java)?.isBackgroundRestricted
