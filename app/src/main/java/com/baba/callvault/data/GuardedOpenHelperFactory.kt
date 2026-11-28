@@ -31,8 +31,8 @@ import java.io.File
  *
  * This covers the narrow case the read-only pre-read could not judge (UNKNOWN, for example an unreadable -shm on a newer file):
  * SQLite's own comparison is exact, so nothing is guessed. (androidx.sqlite retries a failed open once after 500 ms and then
- * rethrows a callback's own exception; it deletes a file only for an SQLiteException with allowDataLossOnRecovery, which Room
- * leaves off.)
+ * rethrows a callback's own exception; it deletes a file only for an SQLiteException with allowDataLossOnRecovery, which this
+ * factory always turns off.)
  */
 internal class GuardedOpenHelperFactory(
     private val context: Context,
@@ -47,7 +47,9 @@ internal class GuardedOpenHelperFactory(
                 configuration.name,
                 DowngradeRefusingCallback(context.applicationContext, db, configuration.callback),
                 configuration.useNoBackupDirectory,
-                configuration.allowDataLossOnRecovery,
+                // r3 (Kotlin r2 LOW): never on, whatever the configuration asks. With it on, androidx.sqlite DELETES the file when an
+                // open fails with an SQLiteException; off, it rethrows and the file is kept (NoDatabaseDeleteTest bans the other forms).
+                false,
             )
         )
 }
