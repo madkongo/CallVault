@@ -115,9 +115,11 @@ class AdbdRevivalGuardsTest {
         val start = src.indexOf("private fun reviveLocked(")
         assertTrue(start > 0)
         val body = src.substring(start, src.indexOf("fun observeAdbd()", start))
-        assertTrue(body.contains("AdbdCycleGuard.blockReason("))
-        assertTrue(body.contains("blockReason("))
-        assertTrue(body.contains("backing off"))
+        // The guard and the back-off answer with their typed line now (BabApps #484, A1); the String forms are the same words.
+        assertTrue(body.contains("AdbdCycleGuard.blockLine("))
+        assertTrue(body.contains("revivalBackoff.blockLine("))
+        assertTrue(body.contains("AdbLines.RV_CYCLE_END"))
+        assertTrue(com.baba.callvault.utils.safelog.templates.AdbLines.RV_CYCLE_END.text.contains("backing off"))
         // vetoed before the settle wait and again before the first write of the cycle
         assertTrue(body.indexOf("vetoCycle()") in 0 until body.indexOf("Thread.sleep(REVIVE_SETTLE_MS)"))
         // The first write of the cycle is its off half, now in cycleOffWrite (BabApps #407).

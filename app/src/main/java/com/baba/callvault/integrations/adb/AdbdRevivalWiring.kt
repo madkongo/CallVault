@@ -9,6 +9,9 @@
 package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.data.PrivilegedMode
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /** What a Shizuku probe saw: whether a server answers, and which one (uid/version) for the always-on log. */
 data class ShizukuProbe(val answers: Boolean, val identity: String) {
@@ -16,7 +19,7 @@ data class ShizukuProbe(val answers: Boolean, val identity: String) {
     val uid: Int? get() = parseUid(identity)
 
     companion object {
-        private val UID = Regex("""\buid=(\d+)\b""")
+        private val UID = Regex("""(?:^|[^A-Za-z0-9_])uid=(\d+)\b""")
         fun parseUid(identity: String): Int? = UID.find(identity)?.groupValues?.get(1)?.toIntOrNull()
     }
 }
@@ -49,8 +52,11 @@ data class RevivalReads(
 /** The decision and the line that explains it. */
 data class RevivalVerdict(
     val decision: AdbdRevivalDecision,
-    val inputs: String,
-)
+    val line: SafeLine,
+) {
+    /** [line] as text. */
+    val inputs: String get() = line.render()
+}
 
 object AdbdRevivalWiring {
     fun decide(reads: RevivalReads): RevivalVerdict {
@@ -73,13 +79,19 @@ object AdbdRevivalWiring {
                 loopbackArmed = reads.loopbackArmed,
             ),
         )
-        val inputs = "reason=\"${decision.reason.text}\"; adbd=${AdbdState.of(reads.adbdRaw)} (init.svc.adbd=${reads.adbdRaw}), " +
-            "usbOn=${reads.usbOn} (${reads.usbSource}), wd=${reads.wirelessDebuggingOn}${if (reads.wdUnknown) " (unreadable)" else ""}, wifi=${reads.wifi}, grant=${reads.hasGrant}, " +
-            "mayEnable=$mayEnable (callerMayEnable=${reads.callerMayEnable}, userOff=${reads.userTurnedWirelessDebuggingOff}), " +
-            "mode=${reads.mode}, shizukuRunning=${reads.shizuku.answers} (${reads.shizuku.identity}), " +
-            (if (reads.shizuku.answers) "shizukuVeto=${ShizukuVeto.describe(reads.shizuku.uid, reads.shizuku.identity)}, " else "") +
-            "wdReleasedByUs=${reads.wdReleasedByUs}, wdUnknownEnableSpent=${reads.wdUnknownEnableSpent}, loopbackArmed=${reads.loopbackArmed}, " +
-            "autoBlocker=${reads.autoBlocked}, stoppedChecks=${reads.streak.checks}, stoppedFor=${reads.streak.stoppedForMs}ms"
+        val adbd = AdbdState.of(reads.adbdRaw)
+        val inputs = SafeLine.of(
+            AdbLines.RV_INPUTS,
+            AdbWords.reason(decision.reason), Arg.code(adbd), Arg.svcState(reads.adbdRaw),
+            Arg.flag(reads.usbOn), AdbWords.usbSource(reads.usbSource),
+            Arg.flag(reads.wirelessDebuggingOn), AdbWords.word(if (reads.wdUnknown) AdbLines.RV_INPUT_WD_UNREADABLE else AdbLines.WORD_EMPTY),
+            Arg.code(reads.wifi), Arg.flag(reads.hasGrant),
+            Arg.flag(mayEnable), Arg.flag(reads.callerMayEnable), Arg.flag(reads.userTurnedWirelessDebuggingOff),
+            Arg.code(reads.mode), Arg.flag(reads.shizuku.answers), AdbWords.shizukuIdentity(reads.shizuku.identity),
+            if (reads.shizuku.answers) Arg.line(SafeLine.of(AdbLines.RV_INPUT_VETO, Arg.line(ShizukuVeto.line(reads.shizuku.uid, reads.shizuku.identity)))) else AdbWords.word(AdbLines.WORD_EMPTY),
+            Arg.flag(reads.wdReleasedByUs), Arg.flag(reads.wdUnknownEnableSpent), Arg.flag(reads.loopbackArmed),
+            Arg.flag(reads.autoBlocked), Arg.count(reads.streak.checks), Arg.ms(reads.streak.stoppedForMs),
+        )
         return RevivalVerdict(decision, inputs)
     }
 }

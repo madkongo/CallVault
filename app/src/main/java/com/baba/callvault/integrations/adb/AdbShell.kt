@@ -20,7 +20,10 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.ShizukuBackend
 import com.baba.callvault.utils.AppLogger
 import com.baba.callvault.utils.FailureChain
+import com.baba.callvault.utils.SetupLog
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.SetupTag
+import com.baba.callvault.utils.safelog.ListSep
 import io.github.muntashirakon.adb.AdbPairingRequiredException
 import io.github.muntashirakon.adb.AdbStream
 
@@ -278,7 +281,7 @@ object AdbShell {
             isConnected = { mgr.isConnected },
             probe = { AdbWireProbe.probe(LOOPBACK_HOST, it, OPEN_PORT_CONNECT_TIMEOUT_MS, OPEN_PORT_READ_TIMEOUT_MS) },
             connect = { port ->
-                connectBounded(context, "already-open adb tcp :$port") { mgr.connect(LOOPBACK_HOST, port) }.also { ok ->
+                connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_OPEN, Arg.port(port))) { mgr.connect(LOOPBACK_HOST, port) }.also { ok ->
                     if (ok) AppLogger.i(TAG, "Connected over adbd's already-open tcp port :$port (no Wi-Fi or Wireless debugging needed)")
                     else AppLogger.i(TAG, "adbd answers on tcp :$port but the connect did not complete (key refused, or adbd restarting)")
                 }
@@ -432,6 +435,17 @@ object AdbShell {
     /**
      * An enable / release / disable decision of Wireless debugging with its reason, always in the transport timeline (BabApps #419),
      * written when the decision at this [site] changes. Never put a network name, serial or address in [text].
+     * Marked like its String twin below: the old scanner derives both by name, and only AdbShell (with its header) calls this one.
+     */
+    @LegacyAlwaysOnLine
+    internal fun decision(context: Context, site: String, value: String, text: SafeLine) {
+        SetupLog.i(SetupTag.ADB_SHELL, text)
+        if (decisionLog.shouldLog(site, value)) runCatching { TransportTimeline.event(context, text) }
+    }
+
+    /**
+     * The String form, for the observer's lines that are still built as text ([WdOffVerdictLines], written by the keep-alive's change
+     * handler and settler: R3's files). They move to the typed form with their batch; F-end deletes this one.
      */
     @LegacyAlwaysOnLine
     internal fun decision(context: Context, site: String, value: String, text: String) {
@@ -440,23 +454,23 @@ object AdbShell {
     }
 
     /** Debug-log [text] and, if the gate admits it, also write it to the always-on timeline. [key] is what makes two lines "the same". */
-    @LegacyAlwaysOnLine
-    private fun trace(context: Context, key: String, text: String, always: Boolean = false, gate: TraceGate = traceGate) {
-        AppLogger.i(TAG, text)
+    private fun trace(context: Context, key: String, text: SafeLine, always: Boolean = false, gate: TraceGate = traceGate) {
+        SetupLog.i(SetupTag.ADB_SHELL, text)
         if (gate.admit(key, always)) runCatching { TransportTimeline.event(context, text) }
     }
 
     /** A read that threw and was turned into its default: say so once, so it does not pass for a real answer. */
-    @LegacyAlwaysOnLine
     internal fun logReadFailureOnce(context: Context, what: String, e: Throwable) {
-        val cause = TraceText.failureCause(e).render()
-        if (readFailures.firstTime("$what|$cause")) {
-            trace(context, "read-failed:$what:$cause", "$what threw ($cause); treating it as the default", always = true)
+        val cause = TraceText.failureCause(e)
+        val causeText = cause.render()
+        val whatWord = AdbWords.readName(what)
+        if (readFailures.firstTime("$what|$causeText")) {
+            trace(context, "read-failed:$what:$causeText", SafeLine.of(AdbLines.RD_FAILED, whatWord, Arg.line(cause)), always = true)
         }
     }
 
     /** What the last [enableWirelessDebugging] call's gate said, for the lines that follow a failed enable. */
-    @Volatile private var lastEnableGate: String = "not asked yet"
+    @Volatile private var lastEnableGate: SafeLine = SafeLine.of(AdbLines.EG_NOT_ASKED)
 
     /**
      * `init.svc.mdnsd` as Android reports it, for the debug report — "(unset)" when the ROM has no such
@@ -479,20 +493,28 @@ object AdbShell {
         reason: String,
         /** False where CallVault must not switch Wireless debugging on from off — Shizuku mode. */
         mayEnable: Boolean = true,
-    ): AdbdRevival =
+    ): AdbdRevival {
+        val cause = AdbWords.cause(reason)
         // Bounded entry (review): the launcher calls this at a call start, and a cycle holds the lock ~10 s.
         // Busy means someone else is already reviving; proceed without a revival rather than queue behind it.
-        reviveLock.withLockOrElse(
+        return reviveLock.withLockOrElse(
             onBusy = { holder ->
-                trace(context, "revival-busy", "adbd revival after $reason skipped: another revival still holds the lock after ${REVIVE_ENTRY_WAIT_MS}ms (held by ${holder ?: "a thread that has just left"})")
+                trace(
+                    context, "revival-busy",
+                    SafeLine.of(
+                        AdbLines.RV_BUSY, cause, Arg.ms(REVIVE_ENTRY_WAIT_MS),
+                        holder?.let { Arg.threadName(it) } ?: AdbWords.word(AdbLines.RV_NO_HOLDER),
+                    ),
+                )
                 AdbdRevival.NOTHING
             },
         ) { reviveLocked(context, reason, mayEnable) }
+    }
 
-    @LegacyAlwaysOnLine
     private fun reviveLocked(context: Context, reason: String, mayEnable: Boolean): AdbdRevival {
+        val cause = AdbWords.cause(reason)
         var streak = AdbdStoppedStreak(checks = 1, stoppedForMs = 0)
-        var lastInputs = ""
+        var lastInputs: SafeLine = SafeLine.of(AdbLines.WORD_EMPTY)
         var lastReason = ""
         var lastRawAdbd = ""
         fun decideNow(): AdbdRevival {
@@ -543,22 +565,24 @@ object AdbShell {
             // Inputs for the log: which switch said what, and where the USB answer came from (GH89-2).
             lastReason = decision.reason.text
             lastRawAdbd = rawAdbd
-            lastInputs = verdict.inputs
+            lastInputs = verdict.line
             if (shizuku.answers && AdbdState.of(rawAdbd) == AdbdState.STOPPED) {
                 // Which Shizuku answered, the mode, and what was decided: always on, so a report shows it with debug logging off (#413).
                 // N2-036: the line carries the uid; only a parsed uid 0 (root) is not a veto, an unreadable identity keeps it.
                 trace(
                     context, "shizuku-answers:${decision.reason}:${decision.revival}:${shizuku.identity}",
-                    "a Shizuku server answers (${shizuku.identity}) while adbd reads ${AdbdState.of(rawAdbd)}; mode=${prefs.getPrivilegedMode()}; " +
-                        "${ShizukuVeto.describe(shizuku.uid, shizuku.identity)}; " +
-                        "decision ${decision.revival}: ${decision.reason.text}; veto ${if (decision.reason == AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS) "kept" else "not the deciding branch"}",
+                    SafeLine.of(
+                        AdbLines.RV_SHIZUKU_ANSWERS, AdbWords.shizukuIdentity(shizuku.identity), Arg.code(AdbdState.of(rawAdbd)), Arg.code(prefs.getPrivilegedMode()),
+                        Arg.line(ShizukuVeto.line(shizuku.uid, shizuku.identity)), Arg.code(decision.revival), AdbWords.reason(decision.reason),
+                        AdbWords.word(if (decision.reason == AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS) AdbLines.RV_VETO_KEPT else AdbLines.RV_VETO_NOT_DECIDING),
+                    ),
                     always = true,
                 )
             }
             // A switch-free launch (pairing probe, open-port path) never writes the switch, in either direction (only undo switches we set).
             val effective = AdbdRevivalPolicy.forSwitchFreeLaunch(decision.revival, wirelessDebuggingEnableAllowed())
             if (effective != decision.revival) {
-                trace(context, "switch-free-skip:${decision.revival}", "revival decision ${decision.revival} after $reason skipped: not cycling or enabling Wireless debugging: switch-free launch ($lastInputs)", always = true)
+                trace(context, "switch-free-skip:${decision.revival}", SafeLine.of(AdbLines.RV_SWITCH_FREE, Arg.code(decision.revival), cause, Arg.line(lastInputs)), always = true)
             }
             return effective
         }
@@ -577,15 +601,15 @@ object AdbShell {
             val connected = com.baba.callvault.server.RecorderConnection.isConnected
             // N2-010: asked only when a call (or an unreadable one) would veto; a cycle then drops nothing at all.
             val nothing = call != false && !connected && nothingToProtectNow(context)
-            val blocked = AdbdCycleGuard.blockReason(callInProgress = call, recorderConnected = connected, nothingToProtect = nothing)
+            val blocked = AdbdCycleGuard.blockLine(callInProgress = call, recorderConnected = connected, nothingToProtect = nothing)
             cycleDuringCall = blocked == null && call != false
             if (blocked != null) {
-                trace(context, "veto-guard:$blocked", "revival vetoed by guard after $reason; not cycling Wireless debugging: $blocked ($lastInputs)")
+                trace(context, "veto-guard:$blocked", SafeLine.of(AdbLines.RV_VETO_GUARD, cause, Arg.line(blocked), Arg.line(lastInputs)))
                 return true
             }
             val now = SystemClock.elapsedRealtime()
-            revivalBackoff.blockReason(now)?.let { why ->
-                trace(context, "veto-backoff:$why", "revival vetoed by back-off after $reason: $why ($lastInputs)")
+            revivalBackoff.blockLine(now)?.let { why ->
+                trace(context, "veto-backoff:$why", SafeLine.of(AdbLines.RV_VETO_BACKOFF, cause, Arg.line(why), Arg.line(lastInputs)))
                 return true
             }
             return false
@@ -601,8 +625,8 @@ object AdbShell {
             decision = decideNow()
             if (decision == AdbdRevival.CYCLE_WIRELESS_DEBUGGING && vetoCycle()) return AdbdRevival.NOTHING
         }
-        var cycleOffResult = "not written"
-        var cycleReadBack = TraceText.readBack(null).render()
+        var cycleOffResult: SafeLine = SafeLine.of(AdbLines.RV_OFF_NOT_WRITTEN)
+        var cycleReadBack: SafeLine = TraceText.readBack(null)
         var cycleEnabledOk = false
         var ourEnableWrote = false
         when (decision) {
@@ -611,37 +635,37 @@ object AdbShell {
                 // took and its inputs: the old line blamed a Shizuku server on phones that have none (GH89-2).
                 val now = AdbdState.of(lastRawAdbd)
                 if (now == AdbdState.STOPPED) {
-                    trace(context, "nothing:stopped:$lastReason", "adbd reads stopped after $reason; leaving the switches alone ($lastInputs)")
+                    trace(context, "nothing:stopped:$lastReason", SafeLine.of(AdbLines.RV_NOTHING_STOPPED, cause, Arg.line(lastInputs)))
                 } else if (now == AdbdState.UNKNOWN) {
                     // Once per change of the raw value, not per tick: UNKNOWN is also what "restarting" and an unreadable property read as.
-                    trace(context, "nothing:unknown:$lastRawAdbd", "adbd reads UNKNOWN after $reason (init.svc.adbd=${TraceText.raw(lastRawAdbd)}); taking no action ($lastInputs)")
+                    trace(context, "nothing:unknown:$lastRawAdbd", SafeLine.of(AdbLines.RV_NOTHING_UNKNOWN, cause, Arg.svcState(lastRawAdbd), Arg.line(lastInputs)))
                 }
                 return decision
             }
             AdbdRevival.NEEDS_WIFI, AdbdRevival.NO_GRANT -> {
-                trace(context, "cannot:$decision:$lastReason", "adbd is stopped after $reason and cannot be revived now ($decision; $lastInputs)")
+                trace(context, "cannot:$decision:$lastReason", SafeLine.of(AdbLines.RV_CANNOT, cause, Arg.code(decision), Arg.line(lastInputs)))
                 return decision
             }
             AdbdRevival.ENABLE_WIRELESS_DEBUGGING -> {
-                trace(context, "enable:$lastReason", "revival decision ENABLE_WIRELESS_DEBUGGING after $reason; switching Wireless debugging on ($lastInputs)")
+                trace(context, "enable:$lastReason", SafeLine.of(AdbLines.RV_ENABLE, cause, Arg.line(lastInputs)))
                 // #391/#262: the switch-on over an unreadable switch is written once per stop; a running adbd frees it again (observeAdbd).
                 if (lastReason == AdbdRevivalReason.USB_ON_STUCK_WD_UNKNOWN.text) wdUnknownEnableSpent.set(true)
                 val enabledOk = enableWirelessDebugging(context)
                 ourEnableWrote = enabledOk
-                trace(context, "enable-result:$enabledOk:$lastEnableGate", "revival enable result: ok=$enabledOk, enable gate=$lastEnableGate")
+                trace(context, "enable-result:$enabledOk:$lastEnableGate", SafeLine.of(AdbLines.RV_ENABLE_RESULT, Arg.flag(enabledOk), Arg.line(lastEnableGate)))
             }
             AdbdRevival.CYCLE_WIRELESS_DEBUGGING -> {
-                trace(context, "cycle-start", "revival cycle START after $reason: Wireless debugging reads on while adbd is stopped; switching it off and on ($lastInputs)", always = true)
+                trace(context, "cycle-start", SafeLine.of(AdbLines.RV_CYCLE_START, cause, Arg.line(lastInputs)), always = true)
                 // N2-010: the writer's own call veto is lifted for this cycle only while a fresh look still finds nothing to protect, at each write.
-                if (cycleDuringCall) trace(context, "cycled-during-call", "cycled during a call: no recorder existed to drop (adbd stopped, no recorder answers, no local-fallback recording, no app-call session)", always = true)
+                if (cycleDuringCall) trace(context, "cycled-during-call", SafeLine.of(AdbLines.RV_CYCLED_DURING_CALL), always = true)
                 val cycle = if (cycleDuringCall) AdbSettingsWriter.liftingCallVeto({ nothingToProtectNow(context) }) { runWdCycle(context, WD_CYCLE_OFF_MS) }
                 else runWdCycle(context, WD_CYCLE_OFF_MS)
-                cycleOffResult = cycle.offText
+                cycleOffResult = cycle.offLine
                 if (!cycle.proceed) {
-                    trace(context, "cycle-not-started:${cycle.offText}", "revival cycle NOT started after $reason: ${cycle.offText}; Wireless debugging is left as it is ($lastInputs)", always = true)
+                    trace(context, "cycle-not-started:${cycle.offText}", SafeLine.of(AdbLines.RV_CYCLE_NOT_STARTED, cause, Arg.line(cycle.offLine), Arg.line(lastInputs)), always = true)
                     return AdbdRevival.NOTHING
                 }
-                cycleReadBack = cycle.readBack
+                cycleReadBack = cycle.readBackLine
                 cycleEnabledOk = cycle.enabledOk
                 if (!cycleEnabledOk) {
                     AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on after $reason; adbd stays stopped")
@@ -657,7 +681,7 @@ object AdbShell {
         // A switch-on of ours that adbd did not follow is Samsung Auto Blocker's signature (BabApps #418); a running adbd
         // proves it is not blocking. The verdict itself is the policy's: a symptom alone never claims it.
         if (AutoBlockerPolicy.isSymptom(ourEnableWrote || cycleEnabledOk, after)) {
-            AutoBlocker.noteSymptom(context, "after $reason our switch-on was written ok but adbd still reads stopped (init.svc.adbd=${TraceText.raw(rawAfter)})")
+            AutoBlocker.noteSymptom(context, SafeLine.of(AdbLines.RV_AB_SYMPTOM, cause, Arg.svcState(rawAfter)))
             runCatching { AutoBlockerNotice.evaluate(context) } // the user hears at once, not at the next tick
                 .onFailure { logReadFailureOnce(context, "AutoBlockerNotice.evaluate", it) }
         } else if (after == AdbdState.RUNNING) {
@@ -667,14 +691,16 @@ object AdbShell {
             revivalBackoff.onCycleEnded(SystemClock.elapsedRealtime(), adbdRunning = after == AdbdState.RUNNING)
             trace(
                 context, "cycle-end",
-                "revival cycle END: adbd reads $after (init.svc.adbd=${TraceText.raw(rawAfter)}); off-write: $cycleOffResult; $cycleReadBack; " +
-                    "enable gate=$lastEnableGate, enable returned $cycleEnabledOk; " +
-                    "backing off, next cycle: ${revivalBackoff.blockReason(SystemClock.elapsedRealtime()) ?: "allowed"}",
+                SafeLine.of(
+                    AdbLines.RV_CYCLE_END, Arg.code(after), Arg.svcState(rawAfter), Arg.line(cycleOffResult), Arg.line(cycleReadBack),
+                    Arg.line(lastEnableGate), Arg.flag(cycleEnabledOk),
+                    revivalBackoff.blockLine(SystemClock.elapsedRealtime())?.let { Arg.line(it) } ?: AdbWords.word(AdbLines.RV_ALLOWED),
+                ),
                 always = true,
             )
         } else {
             // Said in the timeline too (BabApps #419): what a revival ended with, once per change.
-            decision(context, "revival-after", "$decision|$after", "adbd after revival ($decision) following $reason: $after")
+            decision(context, "revival-after", "$decision|$after", SafeLine.of(AdbLines.RV_AFTER, Arg.code(decision), cause, Arg.code(after)))
         }
         return decision
     }
@@ -727,7 +753,12 @@ object AdbShell {
         val ping: RecorderReach.Ping = RecorderReach.ping()
         // Round 4: a timeout says its bound, so it never reads like DEAD or NO_BINDER.
         val boundMs: Long = RecorderReach.PING_CAP_MS
-        if (!ping.alive) trace(context, "ping:${ping.name}", if (ping == RecorderReach.Ping.TIMED_OUT) "recorder ping: ${ping.name} (no answer within $boundMs ms)" else "recorder ping: ${ping.name}")
+        if (!ping.alive) {
+            trace(
+                context, "ping:${ping.name}",
+                if (ping == RecorderReach.Ping.TIMED_OUT) SafeLine.of(AdbLines.RV_PING_TIMED_OUT, Arg.code(ping), Arg.ms(boundMs)) else SafeLine.of(AdbLines.RV_PING, Arg.code(ping)),
+            )
+        }
         return NothingToProtect.of(
             adbd = adbdState(),
             recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
@@ -738,9 +769,14 @@ object AdbShell {
     }
 
     /** The off half of the revival cycle: whether to go on to the on half, and what to say about the write. */
-    internal data class CycleOff(val proceed: Boolean, val text: String)
+    internal data class CycleOff(val proceed: Boolean, val line: SafeLine) {
+        val text: String get() = line.render()
+    }
 
-    internal data class WdCycle(val proceed: Boolean, val offText: String, val readBack: String, val enabledOk: Boolean)
+    internal data class WdCycle(val proceed: Boolean, val offLine: SafeLine, val readBackLine: SafeLine, val enabledOk: Boolean) {
+        val offText: String get() = offLine.render()
+        val readBack: String get() = readBackLine.render()
+    }
 
     /**
      * The revival cycle's two halves: Wireless debugging off, a wait, and on again. The on half carries the "own cycle" token:
@@ -756,10 +792,10 @@ object AdbShell {
             AppLogger.i(TAG, "Cleared a stale 'the user turned Wireless debugging off' flag: the switch reads on")
         }
         val off = cycleOffWrite(context)
-        if (!off.proceed) return WdCycle(false, off.text, TraceText.readBack(null).render(), false)
+        if (!off.proceed) return WdCycle(false, off.line, TraceText.readBack(null), false)
         if (offWaitMs > 0) Thread.sleep(offWaitMs)
         // A ROM that ignores the 0 leaves it on; the enable below then answers ALREADY_ON and writes nothing.
-        val readBack = TraceText.readBack(WirelessDebuggingReading.rawApp(context)).render()
+        val readBack = TraceText.readBack(WirelessDebuggingReading.rawApp(context))
         // Round 2 (M4): the on half puts back the off this very cycle wrote, so it can drop nothing: a call that started meanwhile, or adbd
         // reading RUNNING again, never leaves our own off standing. Only the off half is gated.
         val enabledOk = AdbSettingsWriter.liftingCallVeto({ true }, why = AdbSettingsWriter.LiftWhy.ON_HALF_PUTS_BACK_OUR_OWN_OFF) {
@@ -768,7 +804,7 @@ object AdbShell {
         if (!enabledOk) AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on; adbd stays stopped")
         // enableWirelessDebugging records the switch as ours; it was not necessarily.
         AppPreferences(context).setWirelessDebuggingEnabledByUs(ours)
-        return WdCycle(true, off.text, readBack, enabledOk)
+        return WdCycle(true, off.line, readBack, enabledOk)
     }
 
     /**
@@ -780,31 +816,31 @@ object AdbShell {
      */
     internal fun cycleOffWrite(context: Context): CycleOff {
         // Round 2 (M2): every writer checks Samsung Auto Blocker right here, not only its callers.
-        if (AutoBlocker.isBlocking(context)) return CycleOff(false, "Samsung Auto Blocker is blocking; nothing written")
+        if (AutoBlocker.isBlocking(context)) return CycleOff(false, SafeLine.of(AdbLines.CY_AB_BLOCKING))
         markOwnWirelessDebuggingWrite(0)
         val result = AdbSettingsWriter.write(context, AdbSettingsWriter.WD, "0", WritePlan.APP_ONLY)
         return when (result.outcome) {
             WriteOutcome.WRITTEN -> {
                 WirelessDebuggingReading.recordOff(context, nonUser = true) // our own switch-off
-                CycleOff(true, "write ok")
+                CycleOff(true, SafeLine.of(AdbLines.CY_WRITE_OK))
             }
             WriteOutcome.BLOCKED -> {
                 unmarkOwnWirelessDebuggingWrite(0)
                 AdbWriteBlockNotice.askToSwitchOn(context, WdAsk.CYCLE)
-                CycleOff(false, "this build refuses the app's own write, and a shell could not switch it back on (${result.trail})")
+                CycleOff(false, SafeLine.of(AdbLines.CY_REFUSES, AdbWords.trail(result.trail)))
             }
             WriteOutcome.REFUSED_CALL -> {
                 unmarkOwnWirelessDebuggingWrite(0)
-                CycleOff(false, "a call is in progress")
+                CycleOff(false, SafeLine.of(AdbLines.CY_CALL))
             }
             WriteOutcome.ALREADY_SET -> {
                 // Already off, and not by us: the cycle's on half would switch it on against whoever turned it off.
                 unmarkOwnWirelessDebuggingWrite(0)
-                CycleOff(false, "Wireless debugging already reads off; nothing written (${result.trail})")
+                CycleOff(false, SafeLine.of(AdbLines.CY_ALREADY_OFF, AdbWords.trail(result.trail)))
             }
             WriteOutcome.FAILED -> {
                 AppLogger.w(TAG, "Could not switch Wireless debugging off to restart adbd: ${result.trail}")
-                CycleOff(true, "write failed (${result.trail})")
+                CycleOff(true, SafeLine.of(AdbLines.CY_WRITE_FAILED, AdbWords.trail(result.trail)))
             }
         }
     }
@@ -900,7 +936,7 @@ object AdbShell {
             }
             outcome == BaseConnect.CONNECTED ->
                 if (ConnectServiceBackoff.shared.recordConnected()) {
-                    TransportTimeline.event(context, "retry backoff ended: Wireless debugging connected")
+                    TransportTimeline.event(context, SafeLine.of(AdbLines.CN_BACKOFF_ENDED))
                 }
         }
     }
@@ -916,8 +952,10 @@ object AdbShell {
             if (connectWithoutEnabling(context, mgr)) return BaseConnect.CONNECTED
             if (!enableWirelessDebugging(context)) {
                 if (WifiState.of(context) == WifiState.NOT_CONNECTED) return BaseConnect.NO_WIFI
-                trace(context, "enable-failed-after-look:$lastEnableGate",
-                    "Wireless debugging is off and could not be switched on: enable gate=$lastEnableGate, WRITE_SECURE_SETTINGS held=${hasWriteSecureSettings(context)}")
+                trace(
+                    context, "enable-failed-after-look:$lastEnableGate",
+                    SafeLine.of(AdbLines.EG_ENABLE_FAILED, Arg.line(lastEnableGate), Arg.flag(hasWriteSecureSettings(context))),
+                )
                 return BaseConnect.NEEDS_WIRELESS_DEBUGGING
             }
             AppLogger.i(TAG, "Re-enabled Wireless debugging; waiting for adbd to advertise…")
@@ -935,7 +973,7 @@ object AdbShell {
                 return BaseConnect.WIRELESS_DEBUGGING_REFUSED
             }
             // Unreadable (Android 17 hides it, Q04) is not a refusal: carry on to look for the port, as for a switch that reads on.
-            if (readBack != WdState.ON) trace(context, "wd-readback-hidden", "Wireless debugging reads back unreadable after our write (hidden on Android 17?); not treating it as a refusal")
+            if (readBack != WdState.ON) trace(context, "wd-readback-hidden", SafeLine.of(AdbLines.EG_HIDDEN))
         }
         // Last good port → mDNS → loopback search (#65: some ROMs never advertise the connect service).
         // The search runs under whatever locks the caller holds — heavyAdbLock on the launcher and
@@ -959,7 +997,7 @@ object AdbShell {
         // pairing looks, and PairingLoss turns a run of them into "Pair again" on Home. Still a non-connection
         // to every caller, exactly as before.
         var pairingRequired = false
-        val ok = connectBounded(context, "Wireless debugging :$port", onFailure = { pairingRequired = it is AdbPairingRequiredException }) {
+        val ok = connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_WD_PORT, Arg.port(port)), onFailure = { pairingRequired = it is AdbPairingRequiredException }) {
             mgr.connect("127.0.0.1", port)
         }
         if (!ok) {
@@ -992,7 +1030,7 @@ object AdbShell {
         val adbd = adbdState()
         val wifi = WifiState.of(context)
         if (!ConnectBeforeEnable.shouldLook(adbd, wifi)) {
-            trace(context, "look-skipped:$adbd:$wifi", "adb_wifi_enabled reads off; adbd=$adbd wifi=$wifi: no connect port to look for")
+            trace(context, "look-skipped:$adbd:$wifi", SafeLine.of(AdbLines.CN_LOOK_SKIPPED, Arg.code(adbd), Arg.code(wifi)))
             return@runCatching false
         }
         var host: String? = null
@@ -1005,11 +1043,13 @@ object AdbShell {
                 if (found == null) {
                     trace(
                         context, "look-miss:${ConnectPortFinder.lastOutcome}",
-                        "adb_wifi_enabled reads off; no connect port answered (search: ${ConnectPortFinder.lastOutcome}; " +
-                            "last good port: ${AppPreferences(context).getLastAdbConnectPort() ?: "none"}) — going on to the enable rules",
+                        SafeLine.of(
+                            AdbLines.CN_LOOK_MISS, Arg.line(ConnectPortFinder.lastOutcome),
+                            AppPreferences(context).getLastAdbConnectPort()?.let { Arg.port(it) } ?: AdbWords.word(AdbLines.WORD_NONE),
+                        ),
                     )
                 } else {
-                    trace(context, "look-found:${found.port}", "adb_wifi_enabled reads off but a connect port answers (:${found.port} from ${found.source.label}); trying it without writing the switch")
+                    trace(context, "look-found:${found.port}", SafeLine.of(AdbLines.CN_LOOK_FOUND, Arg.port(found.port), AdbWords.source(found.source)))
                 }
                 found
             },
@@ -1021,16 +1061,14 @@ object AdbShell {
                     now = { SystemClock.elapsedRealtime() },
                     connect = { h, budget ->
                         AppLogger.i(TAG, "Trying $h:${found.port} (budget ${budget}ms)")
-                        connectBounded(context, "Wireless debugging $h:${found.port} (switch read off)", budgetMs = budget) { mgr.connect(h, found.port) }
+                        connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_WD_HOST, Arg.host(h), Arg.port(found.port)), budgetMs = budget) { mgr.connect(h, found.port) }
                     },
-                    log = { line ->
-                        // The cause is the one connectBounded just recorded for the attempt this line is about.
-                        val text = if (line.endsWith("did not complete")) "$line: $lastConnectFailure" else line
-                        trace(context, "look-connect:$text", text, gate = connectTraceGate)
-                    },
+                    // The cause is the one connectBounded just recorded for the attempt a "did not complete" line is about.
+                    cause = { lastConnectFailure },
+                    log = { line -> trace(context, "look-connect:$line", line, gate = connectTraceGate) },
                 )
                 if (host != null) {
-                    trace(context, "look-connected:${found.port}", "Connected to the device itself (loopback or mDNS host) on port ${found.port} although adb_wifi_enabled reads off — the read is not trusted; nothing was written", always = true)
+                    trace(context, "look-connected:${found.port}", SafeLine.of(AdbLines.CN_LOOK_CONNECTED, Arg.port(found.port)), always = true)
                     ConnectPortFinder.recordSuccess(context, found.port)
                 }
                 host != null
@@ -1043,12 +1081,12 @@ object AdbShell {
             },
         )
         if (step == ConnectBeforeEnable.Step.CANCELLED_BEFORE_CONNECT || step == ConnectBeforeEnable.Step.CONNECTED_CANCELLED) {
-            trace(context, "look-cancelled:$step", "Wireless-debugging look cancelled ($step): a recorder bring-up started; the connect lock is released at once", always = true)
+            trace(context, "look-cancelled:$step", SafeLine.of(AdbLines.CN_LOOK_CANCELLED, Arg.code(step)), always = true)
         }
         step == ConnectBeforeEnable.Step.CONNECTED || step == ConnectBeforeEnable.Step.CONNECTED_CANCELLED
     }.onFailure {
         // Any failure here falls through to the enable rules, exactly as if nothing had answered.
-        trace(context, "look-threw:${TraceText.failureCause(it)}", "Looking for a connect port before enabling failed (${TraceText.failureCause(it)}); going on to the enable rules")
+        trace(context, "look-threw:${TraceText.failureCause(it)}", SafeLine.of(AdbLines.CN_LOOK_THREW, Arg.line(TraceText.failureCause(it))))
     }.getOrDefault(false)
 
     /**
@@ -1212,7 +1250,7 @@ object AdbShell {
         // Another app (a Shizuku fork's TCP mode) may have moved adbd to its own port. Use that one rather
         // than re-arming ours: re-arming restarts adbd and stops that app, and its watchdog moves adbd back.
         for (port in LoopbackPorts.candidates(ourPort, adbdTcpPort())) {
-            if (connectBounded(context, "loopback tcpip :$port") { mgr.connect("127.0.0.1", port) }) {
+            if (connectBounded(context, SafeLine.of(AdbLines.CN_WHAT_LOOPBACK, Arg.port(port))) { mgr.connect("127.0.0.1", port) }) {
                 val whose = if (port == ourPort) "" else ", armed by another app, used as it is"
                 AppLogger.i(TAG, "Connected over loopback tcpip :$port (works off-WiFi$whose)")
                 return true
@@ -1240,10 +1278,9 @@ object AdbShell {
      * [connectLock], so the caller returning false releases both locks and the next attempt gets a
      * clean run. We also drop the connection so the stranded thread can unwind if it is able to.
      */
-    @LegacyAlwaysOnLine
     private fun connectBounded(
         context: Context,
-        what: String,
+        what: SafeLine,
         onFailure: (Throwable) -> Unit = {},
         budgetMs: Long = CONNECT_BUDGET_MS,
         connect: () -> Boolean,
@@ -1257,19 +1294,19 @@ object AdbShell {
         worker.start()
         runCatching { worker.join(budgetMs) }
         if (worker.isAlive) {
-            lastConnectFailure = "no handshake reply within ${budgetMs}ms (attempt abandoned)"
+            lastConnectFailure = SafeLine.of(AdbLines.CN_NO_REPLY, Arg.ms(budgetMs))
             AppLogger.w(TAG, "$what did not complete the ADB handshake within ${budgetMs}ms (adbd restarting?) — abandoning this attempt")
-            if (connectTraceGate.admit("connect-timeout:$what")) runCatching { TransportTimeline.event(context, "$what: $lastConnectFailure") }
+            if (connectTraceGate.admit("connect-timeout:$what")) runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.CN_TIMEOUT_EVENT, Arg.line(what), Arg.line(lastConnectFailure))) }
             worker.interrupt() // the handshake waits interruptibly; out of it, the thread frees libadb's lock
             runCatching { AdbConnectionManager.getInstance(context).disconnect() }
             return false
         }
         if (ok.get()) {
-            lastConnectFailure = "none"
+            lastConnectFailure = SafeLine.of(AdbLines.WORD_NONE)
         } else {
-            lastConnectFailure = TraceText.failureCause(thrown.get()).render()
+            lastConnectFailure = TraceText.failureCause(thrown.get())
             if (connectTraceGate.admit("connect-failed:$what:$lastConnectFailure")) {
-                runCatching { TransportTimeline.event(context, "$what failed: $lastConnectFailure") }
+                runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.CN_FAILED_EVENT, Arg.line(what), Arg.line(lastConnectFailure))) }
             }
         }
         return ok.get()
@@ -1277,7 +1314,7 @@ object AdbShell {
 
     /** Why the most recent [connectBounded] did not connect; "none" when it did. Diagnostic only. */
     // Best-effort under concurrency: another connectBounded on another thread can overwrite it between the failure and the read.
-    @Volatile private var lastConnectFailure: String = "none"
+    @Volatile private var lastConnectFailure: SafeLine = SafeLine.of(AdbLines.WORD_NONE)
 
     /**
      * Arms the persistent classic-tcpip loopback listener so future connects work OFF-WiFi.
@@ -1340,11 +1377,8 @@ object AdbShell {
         if (userRequest.get() != true) {
             val mode = com.baba.callvault.server.savedMode(context)
             if (mode == null || mode.needsShizuku) {
-                TransportTimeline.event(
-                    context,
-                    "off-Wi-Fi listener not armed: the mode is no longer built-in (${mode ?: "unreadable"}) just before the arm; " +
-                        "arming restarts adbd, which stops Shizuku",
-                )
+                val modeWord = mode?.let { Arg.code(it) } ?: AdbWords.word(AdbLines.WORD_UNREADABLE)
+                TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_ARMED, modeWord))
                 return@withLockBlocking LoopbackArm.NO_ADB_SERVICE
             }
         }
@@ -1432,7 +1466,7 @@ object AdbShell {
         // while this waited for the connection must not lose its recorder (audit #15).
         mayProceed()?.let { why ->
             AppLogger.i(TAG, "disarmLoopback: not closing the listener: $why")
-            runCatching { TransportTimeline.event(context, "off-Wi-Fi listener not closed just now: $why") }
+            runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AR_NOT_CLOSED, Arg.skeleton(why))) }
             return@withLockBlocking false
         }
         AppLogger.i(TAG, "Disarming loopback tcpip (reverting adbd to usb mode)…")
@@ -1472,15 +1506,15 @@ object AdbShell {
         // A path that exists only because the user turned the switch off (the keep-alive's open-port relaunch)
         // must not enable it even when the "override my Wireless-debugging-off" setting is on.
         if (!wirelessDebuggingEnableAllowed()) {
-            lastEnableGate = "NOT_ALLOWED (this path runs because the user turned it off)"
-            decision(context, "enable", "NOT_ALLOWED", "Wireless debugging enable decision NOT_ALLOWED: this path runs because the user turned it off, so it never switches it on")
+            lastEnableGate = SafeLine.of(AdbLines.EG_NOT_ALLOWED)
+            decision(context, "enable", "NOT_ALLOWED", SafeLine.of(AdbLines.EG_NOT_ALLOWED_DECISION))
             return false
         }
         // Samsung Auto Blocker turns the switch off again at once (BabApps #418): writing only restarts the fight and wakes adbd's
         // AdbService for nothing. Said in the always-on timeline, once per state; resumes by itself when the verdict clears.
         if (AutoBlocker.isBlocking(context)) {
-            lastEnableGate = "AUTO_BLOCKER (Samsung Auto Blocker turns it off again)"
-            trace(context, "enable-auto-blocker", "not switching Wireless debugging on: Samsung Auto Blocker would turn it off again (${AutoBlocker.reportLine(context)})", always = true)
+            lastEnableGate = SafeLine.of(AdbLines.EG_AUTO_BLOCKER)
+            trace(context, "enable-auto-blocker", SafeLine.of(AdbLines.EG_AUTO_BLOCKER_TRACE, Arg.line(AutoBlocker.reportSafeLine(context))), always = true)
             return false
         }
         val prefs = AppPreferences(context)
@@ -1490,18 +1524,18 @@ object AdbShell {
         val borrowing = mayBorrowWirelessDebugging(context)
         val gate = enableGateRead(context, prefs, borrowing)
         val verdict = gate.verdict
-        lastEnableGate = verdict.name
+        lastEnableGate = SafeLine.of(AdbLines.EG_VERDICT, Arg.code(verdict))
         // Always on, once per change of decision+inputs (BabApps #419): why the switch was or was not written, with debug logging off.
-        val decisionText = "Wireless debugging enable decision $verdict (${gate.inputs})"
+        val decisionText: SafeLine = SafeLine.of(AdbLines.EG_DECISION, Arg.code(verdict), Arg.line(gate.line))
         when (verdict) {
             // Already on means it is the user's, not ours — recorded so nothing later mistakes it for a
             // switch we are entitled to undo (#30).
             WirelessDebuggingEnable.ALREADY_ON -> {
-                decision(context, "enable", "$verdict|${gate.inputs}", decisionText)
+                decision(context, "enable", "$verdict|${gate.line}", decisionText)
                 return true
             }
             WirelessDebuggingEnable.NO_GRANT -> {
-                decision(context, "enable", "$verdict|${gate.inputs}", decisionText)
+                decision(context, "enable", "$verdict|${gate.line}", decisionText)
                 return false
             }
             // The framework would put it straight back to 0, and on OxygenOS/One UI the attempt also
@@ -1509,11 +1543,11 @@ object AdbShell {
             // The user switched it off and has not opted into CallVault overriding that. The notification
             // says recording is paused and offers to turn it back on.
             WirelessDebuggingEnable.RESPECT_USER -> {
-                decision(context, "enable", "$verdict|${gate.inputs}", "$decisionText: the user turned it off and the override setting is off")
+                decision(context, "enable", "$verdict|${gate.line}", SafeLine.of(AdbLines.EG_DECISION_RESPECT_USER, Arg.line(decisionText)))
                 return false
             }
             WirelessDebuggingEnable.NO_WIFI -> {
-                decision(context, "enable", "$verdict|${gate.inputs}", "$decisionText: no Wi-Fi, so Android would refuse it")
+                decision(context, "enable", "$verdict|${gate.line}", SafeLine.of(AdbLines.EG_DECISION_NO_WIFI, Arg.line(decisionText)))
                 return false
             }
             WirelessDebuggingEnable.WRITE -> Unit
@@ -1532,13 +1566,20 @@ object AdbShell {
         val alreadyOn = write?.alreadySet == true
         if (alreadyOn) unmarkOwnWirelessDebuggingWrite(1)
         val enabled = approvedViaRecorder || write?.written == true || alreadyOn
-        decision(context, "enable", "$verdict|${gate.inputs}|$enabled|$alreadyOn", "$decisionText; write ok=$enabled${if (alreadyOn) " (already on, nothing written)" else ""}${if (borrowing) " (borrowed for the loopback listener)" else ""}")
+        decision(
+            context, "enable", "$verdict|${gate.line}|$enabled|$alreadyOn",
+            SafeLine.of(
+                AdbLines.EG_DECISION_WRITE, Arg.line(decisionText), Arg.flag(enabled),
+                AdbWords.word(if (alreadyOn) AdbLines.EG_ALREADY_ON else AdbLines.WORD_EMPTY),
+                AdbWords.word(if (borrowing) AdbLines.EG_BORROWED else AdbLines.WORD_EMPTY),
+            ),
+        )
         if (enabled && userRequest.get() == true) {
             WirelessDebuggingRefusalLatch.shared.clear() // the user asked (in-app button): a remembered refusal no longer stands
             // A button that needs the switch (Pair in setup, off-Wi-Fi recording) is consent for CallVault to MANAGE it, not "keep it on": the owner is ours
             // (recordOurEnable) and the wish is left as it was. WANTS_ON comes only from an explicit answer ("Turn it back on") or the user's own ON.
         }
-        if (enabled && !alreadyOn) recordOurEnable(context, prefs, borrowing) else if (!enabled) lastEnableGate = "WRITE (the write or the recorder's approval failed)"
+        if (enabled && !alreadyOn) recordOurEnable(context, prefs, borrowing) else if (!enabled) lastEnableGate = SafeLine.of(AdbLines.EG_WRITE_FAILED)
         return enabled
     }
 
@@ -1567,7 +1608,7 @@ object AdbShell {
     }
 
     /** The gate's verdict and the inputs it was given, as words for the always-on line (booleans and enum names only, no network name). */
-    private class GateRead(val verdict: WirelessDebuggingEnable, val inputs: String)
+    private class GateRead(val verdict: WirelessDebuggingEnable, val line: SafeLine)
 
     private fun enableGate(context: Context, prefs: AppPreferences, borrowing: Boolean): WirelessDebuggingEnable =
         enableGateRead(context, prefs, borrowing).verdict
@@ -1592,7 +1633,9 @@ object AdbShell {
             userRequested = userRequested,
             borrowingForLoopback = borrowing,
         )
-        val inputs = "alreadyOn=$alreadyOn grant=$hasGrant wifi=$wifi userTurnedOff=$userTurnedOff enforced=$enforced userRequested=$userRequested borrowing=$borrowing"
+        val inputs = SafeLine.of(
+            AdbLines.EG_INPUTS, Arg.flag(alreadyOn), Arg.flag(hasGrant), Arg.code(wifi), Arg.flag(userTurnedOff), Arg.flag(enforced), Arg.flag(userRequested), Arg.flag(borrowing),
+        )
         return GateRead(verdict, inputs)
     }
 
@@ -1621,13 +1664,13 @@ object AdbShell {
         val gate = enableGate(context, prefs, borrowing)
         if (gate != WirelessDebuggingEnable.WRITE) {
             AppLogger.d(TAG, "New Wi-Fi: not approving it ($gate)")
-            decision(context, "wifi-approve", "skip:$gate", "Wi-Fi approval: Wireless debugging not switched on ($gate)")
+            decision(context, "wifi-approve", "skip:$gate", SafeLine.of(AdbLines.EG_WIFI_SKIP, Arg.code(gate)))
             return false
         }
-        decision(context, "wifi-approve", "enable", "Wi-Fi approval: switching Wireless debugging on (a joined Wi-Fi, auto-approve is on, gate=$gate, borrowing=$borrowing)")
+        decision(context, "wifi-approve", "enable", SafeLine.of(AdbLines.EG_WIFI_ENABLE, Arg.code(gate), Arg.flag(borrowing)))
         markOwnWirelessDebuggingWrite(1)
         if (!approveNetworkViaRecorder(context, prefs, gate)) {
-            decision(context, "wifi-approve", "failed", "Wi-Fi approval: the approve-and-switch-on write did not go through")
+            decision(context, "wifi-approve", "failed", SafeLine.of(AdbLines.EG_WIFI_FAILED))
             return false
         }
         recordOurEnable(context, prefs, borrowing)
@@ -1681,7 +1724,7 @@ object AdbShell {
             busy = false
             if (!mayWriteNow()) return@withLockIfFree JoinToggle.VETOED_AT_WRITE
             if (!marker.begin(prefs.wasWirelessDebuggingEnabledByUs())) {
-                timeline(context, "Join toggle: could not persist the in-flight marker; not toggling")
+                timeline(context, SafeLine.of(AdbLines.JT_MARKER_FAIL))
                 return@withLockIfFree JoinToggle.WRITE_FAILED
             }
             if (!joinToggleOffWrite(context)) {
@@ -1700,13 +1743,13 @@ object AdbShell {
             }
             if (waitingForWifi(context)) { // Wi-Fi can drop during the wait
                 renewMarker(context, marker)
-                timeline(context, "Join toggle: no Wi-Fi now; the switch is put back on when Wi-Fi is back (the marker stays)")
+                timeline(context, SafeLine.of(AdbLines.JT_NO_WIFI))
                 return@withLockIfFree JoinToggle.WRITE_FAILED
             }
             val first = restoreOnAppFirst(context, marker)
             if (first == null) { // the user switched it off meanwhile: not ours to undo
                 finishRestored(context, prefs, marker)
-                timeline(context, "Join toggle: the user switched Wireless debugging off meanwhile; left as the user has it")
+                timeline(context, SafeLine.of(AdbLines.JT_USER_OFF))
                 return@withLockIfFree JoinToggle.WRITE_FAILED
             }
             if (!first.written && !first.alreadySet) {
@@ -1719,7 +1762,7 @@ object AdbShell {
         if (busy) return JoinToggle.BUSY
         if (needsFallback) {
             if (restoreOnFallback(context, marker) != RestoreEnd.ON) {
-                timeline(context, "Join toggle: the switch was not put back on by the fallback; the recovery decides what is left to do")
+                timeline(context, SafeLine.of(AdbLines.JT_FALLBACK_NOT_ON))
                 return JoinToggle.WRITE_FAILED
             }
         } else if (written != null) {
@@ -1733,7 +1776,7 @@ object AdbShell {
             WdState.UNKNOWN, WdState.NO_INFO -> null
         }
         val outcome = if (WirelessDebuggingRefusal.isRefusal(readBack)) JoinToggle.ANDROID_PUT_IT_BACK_OFF else JoinToggle.ON_AFTER_TOGGLE
-        timeline(context, "Join toggle ended: $outcome")
+        timeline(context, SafeLine.of(AdbLines.JT_ENDED, Arg.code(outcome)))
         return outcome
     }
 
@@ -1745,7 +1788,7 @@ object AdbShell {
      */
     private fun joinToggleOffWrite(context: Context): Boolean {
         if (AutoBlocker.isBlocking(context)) {
-            timeline(context, "Join toggle: not started, Samsung Auto Blocker is blocking")
+            timeline(context, SafeLine.of(AdbLines.JT_AB_NOT_STARTED))
             return false
         }
         markOwnWirelessDebuggingWritePending(0)
@@ -1755,7 +1798,7 @@ object AdbShell {
             return true
         }
         unmarkOwnWirelessDebuggingWrite(0)
-        timeline(context, "Join toggle: could not write adb_wifi_enabled=0: ${result.outcome} (${result.trail})")
+        timeline(context, SafeLine.of(AdbLines.JT_WRITE0_FAILED, Arg.code(result.outcome), AdbWords.trail(result.trail)))
         return false
     }
 
@@ -1809,7 +1852,7 @@ object AdbShell {
         }
         // Round 2 (M2): Auto Blocker answers any switch change by turning both off; the restore waits like a call wait (the marker stays).
         if (AutoBlocker.isBlocking(context)) {
-            timeline(context, "Join toggle: restore waits, Samsung Auto Blocker is blocking")
+            timeline(context, SafeLine.of(AdbLines.JT_RESTORE_WAITS))
             return SettingWriteResult(WriteOutcome.FAILED, null, "Samsung Auto Blocker is blocking")
         }
         markOwnWirelessDebuggingWritePending(1)
@@ -1841,7 +1884,7 @@ object AdbShell {
                 return RestoreEnd.GAVE_UP
             }
             if (AutoBlocker.isBlocking(context)) {
-                timeline(context, "Join toggle: restore waits, Samsung Auto Blocker is blocking")
+                timeline(context, SafeLine.of(AdbLines.JT_RESTORE_WAITS))
                 renewMarker(context, marker)
                 return RestoreEnd.GAVE_UP
             }
@@ -1856,7 +1899,7 @@ object AdbShell {
                 return RestoreEnd.ON
             }
             unmarkOwnWirelessDebuggingWrite(1)
-            timeline(context, "Join toggle: could not write adb_wifi_enabled=1 (try ${attempt + 1}): ${result.outcome} (${result.trail})")
+            timeline(context, SafeLine.of(AdbLines.JT_WRITE1_FAILED, Arg.seq(attempt + 1), Arg.code(result.outcome), AdbWords.trail(result.trail)))
             when (result.outcome) {
                 WriteOutcome.BLOCKED -> { askUserAfterBlockedEnable(context); return RestoreEnd.GAVE_UP }
                 WriteOutcome.REFUSED_CALL -> { renewMarker(context, marker); return RestoreEnd.GAVE_UP }
@@ -1882,7 +1925,7 @@ object AdbShell {
     }
 
     private fun renewMarker(context: Context, marker: JoinToggleMarker) {
-        if (!marker.renew()) timeline(context, "Join toggle: could not renew the in-flight marker; it may go stale before the switch is put back")
+        if (!marker.renew()) timeline(context, SafeLine.of(AdbLines.JT_RENEW_FAIL))
     }
 
     /** Any doubt reads as a call, as in [AdbSettingsWriter]. */
@@ -1890,9 +1933,8 @@ object AdbShell {
         runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(context) }.getOrDefault(true)
 
     /** An always-on line: the transport timeline in every report, and the debug log. */
-    @LegacyAlwaysOnLine
-    private fun timeline(context: Context, line: String) {
-        AppLogger.i(TAG, line)
+    private fun timeline(context: Context, line: SafeLine) {
+        SetupLog.i(SetupTag.ADB_SHELL, line)
         runCatching { TransportTimeline.event(context, line) }
     }
 
@@ -2173,11 +2215,11 @@ object AdbShell {
         // Only a proven off is "already off": a hidden read goes on to the write, where the learning order protects it.
         if (WirelessDebuggingReading.state(context) == WdState.OFF) return true
         if (!hasWriteSecureSettings(context)) {
-            decision(context, "disable", "NO_GRANT", "Wireless debugging disable decision NO_GRANT: WRITE_SECURE_SETTINGS is not granted, so it stays as it is")
+            decision(context, "disable", "NO_GRANT", SafeLine.of(AdbLines.EG_DIS_NO_GRANT))
             return false
         }
         if (AutoBlocker.isBlocking(context)) {
-            decision(context, "disable", "AUTO_BLOCKER", "Wireless debugging disable decision AUTO_BLOCKER: Samsung Auto Blocker is blocking, so nothing is written")
+            decision(context, "disable", "AUTO_BLOCKER", SafeLine.of(AdbLines.EG_DIS_AUTO_BLOCKER))
             return false
         }
         markOwnWirelessDebuggingWrite(0)
@@ -2193,19 +2235,19 @@ object AdbShell {
         // An ambiguous answer (the recorder died with the write and nothing could read it back) may have been a real switch-off:
         // the mark stays, so the observer calls that off ours, and it is said in the log.
         if (result.ambiguous) {
-            val line = "Wireless debugging switch-off: no clear answer, the write may have happened; keeping the own-write mark (${result.trail})"
-            AppLogger.i(TAG, line)
+            val line: SafeLine = SafeLine.of(AdbLines.EG_SWITCHOFF_AMBIGUOUS, AdbWords.trail(result.trail))
+            SetupLog.i(SetupTag.ADB_SHELL, line)
             runCatching { TransportTimeline.event(context, line) }
         }
         if (result.outcome == WriteOutcome.BLOCKED) {
             if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite(0)
-            keepBecauseNothingCouldSwitchItOn(context, "the write was refused: ${result.trail}")
+            keepBecauseNothingCouldSwitchItOn(context, SafeLine.of(AdbLines.EG_KEEP_WHY_WRITE_REFUSED, AdbWords.trail(result.trail)))
             return false
         }
         if (!result.written) {
             if (!result.ambiguous) unmarkOwnWirelessDebuggingWrite(0)
             AppLogger.w(TAG, "Failed to disable Wireless debugging: ${result.outcome} (${result.trail})")
-            decision(context, "disable", "FAILED|${result.outcome}", "Wireless debugging disable decision FAILED: ${result.outcome} (${result.trail})")
+            decision(context, "disable", "FAILED|${result.outcome}", SafeLine.of(AdbLines.EG_DIS_FAILED, Arg.code(result.outcome), AdbWords.trail(result.trail)))
             return false
         }
         AppPreferences(context).setWirelessDebuggingEnabledByUs(false)
@@ -2220,10 +2262,9 @@ object AdbShell {
      * recorder is gone. A switch the user turned off stays off; this is only about our own switch-off. Logged in the
      * always-on timeline, and the user is told once per build.
      */
-    private fun keepBecauseNothingCouldSwitchItOn(context: Context, why: String) {
-        val line = "Wireless debugging kept ON (decision ${WirelessDebuggingRelease.KEEP_CANNOT_RESTORE}): $why; this build of Android " +
-            "refuses the app's own write and no second way back is armed, so once it is off nothing could switch it on again"
-        AppLogger.i(TAG, line)
+    private fun keepBecauseNothingCouldSwitchItOn(context: Context, why: SafeLine) {
+        val line: SafeLine = SafeLine.of(AdbLines.EG_KEPT_ON, Arg.code(WirelessDebuggingRelease.KEEP_CANNOT_RESTORE), Arg.line(why))
+        SetupLog.i(SetupTag.ADB_SHELL, line)
         runCatching { TransportTimeline.event(context, line) }
         AdbWriteBlockNotice.tellOnce(context)
     }
@@ -2242,7 +2283,6 @@ object AdbShell {
      * the app's embedded ADB connection, so releasing eagerly could cut it out from under a recording
      * being armed on another thread.
      */
-    @LegacyAlwaysOnLine
     fun <T> asAdbUser(context: Context, reason: String, block: () -> T): T {
         WirelessDebuggingLease.acquire()
         try {
@@ -2281,10 +2321,10 @@ object AdbShell {
      * shell, so dropping WD while it is the only transport kills the daemon. Measured on a Galaxy
      * S24 FE as a six-round relaunch loop that never reached "ready to record".
      */
-    @LegacyAlwaysOnLine
     fun releaseWirelessDebugging(context: Context, reason: String, ownDaemonStillUp: Boolean = true) {
+        val cause = AdbWords.cause(reason)
         if (WirelessDebuggingReading.state(context) == WdState.OFF) {
-            decision(context, "release", "ALREADY_OFF", "Wireless debugging release decision ALREADY_OFF after $reason: nothing to release")
+            decision(context, "release", "ALREADY_OFF", SafeLine.of(AdbLines.EG_REL_ALREADY_OFF, cause))
             return
         }
 
@@ -2292,31 +2332,31 @@ object AdbShell {
         val plan = if (ownDaemonStillUp) wirelessDebuggingPlan(context) else WirelessDebuggingPlan.DROP_USB_KEEPS_ADBD
         val release = releaseDecision(context, plan)
         // Always on, once per change of decision (BabApps #419); the reason of the caller rides on the line but is not part of the key.
-        @LegacyAlwaysOnLine
-        fun said(why: String) = decision(context, "release", "$release|$plan", "Wireless debugging release decision $release after $reason (plan $plan): $why")
+        fun said(why: AdbLines) =
+            decision(context, "release", "$release|$plan", SafeLine.of(AdbLines.EG_REL, Arg.code(release), cause, Arg.code(plan), AdbWords.word(why)))
         when (release) {
             WirelessDebuggingRelease.LEAVE_SETTING_ON -> {
-                said("\"Never turn it off\" is on")
+                said(AdbLines.EG_REL_NEVER_OFF)
                 return
             }
             WirelessDebuggingRelease.LEAVE_USERS_SWITCH -> {
-                said("the user switched it on, not us")
+                said(AdbLines.EG_REL_USER_SWITCH)
                 return
             }
             WirelessDebuggingRelease.KEEP_ONLY_TRANSPORT -> {
-                said("it is adbd's only transport")
+                said(AdbLines.EG_REL_ONLY_TRANSPORT)
                 return
             }
             WirelessDebuggingRelease.KEEP_CANNOT_RESTORE -> {
-                keepBecauseNothingCouldSwitchItOn(context, "release after $reason")
+                keepBecauseNothingCouldSwitchItOn(context, SafeLine.of(AdbLines.EG_KEEP_WHY_RELEASE, cause))
                 return
             }
             WirelessDebuggingRelease.SWITCH_OFF -> Unit
         }
         if (disableWirelessDebugging(context)) {
-            decision(context, "release", "$release|$plan|off", "Wireless debugging release decision $release after $reason (plan $plan): switched off")
+            decision(context, "release", "$release|$plan|off", SafeLine.of(AdbLines.EG_REL, Arg.code(release), cause, Arg.code(plan), AdbWords.word(AdbLines.EG_REL_SWITCHED_OFF)))
         } else {
-            decision(context, "release", "$release|$plan|failed", "Wireless debugging release decision $release after $reason (plan $plan): could not switch it off (no grant, a call in progress, or no way to write it; see the setting write line)")
+            decision(context, "release", "$release|$plan|failed", SafeLine.of(AdbLines.EG_REL, Arg.code(release), cause, Arg.code(plan), AdbWords.word(AdbLines.EG_REL_COULD_NOT)))
         }
     }
 

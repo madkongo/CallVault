@@ -12,6 +12,8 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageInfo
 import android.provider.Settings
@@ -36,6 +38,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AutoBlockerNoticeTest {
+    /** Any one symptom line: the tests are about when the verdict changes, not about the words. */
+    private val WHY = SafeLine.of(AdbLines.AB_SYMPTOM_SHIZUKU_GONE)
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val rampart = ComponentName(AutoBlocker.PACKAGE, "com.samsung.android.rampart.ui.MainSettingActivity")
@@ -105,7 +109,7 @@ class AutoBlockerNoticeTest {
     @Test fun `an inferred block is worded as what CallVault sees, not as a fact`() {
         installRampartActivity()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
-        AutoBlocker.noteSymptom(context, "test")
+        AutoBlocker.noteSymptom(context, WHY)
         assertEquals(AutoBlockerTold.INFERRED, AutoBlockerNotice.evaluate(context))
         assertTrue(text(posted()!!).startsWith("CallVault cannot keep USB and Wireless debugging on,"))
         assertEquals("uncertain title", "Samsung Auto Blocker may be blocking CallVault", posted()!!.extras.getString(Notification.EXTRA_TITLE))
@@ -115,7 +119,7 @@ class AutoBlockerNoticeTest {
     @Test fun `the Wi-Fi prompt notice wins over a guess, and nothing stands down on the guess`() {
         installRampartActivity()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
-        AutoBlocker.noteSymptom(context, "adbd stayed stopped after our switch-on (the prompt does that too)")
+        AutoBlocker.noteSymptom(context, WHY)
         AutoBlockerNotice.promptActive = { true }
         assertEquals(AutoBlockerTold.NONE, AutoBlockerNotice.evaluate(context))
         assertNull(posted())
@@ -147,7 +151,7 @@ class AutoBlockerNoticeTest {
     @Test fun `a change from inferred to confirmed is a new state and is told`() {
         installRampartActivity()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
-        AutoBlocker.noteSymptom(context, "test")
+        AutoBlocker.noteSymptom(context, WHY)
         AutoBlockerNotice.evaluate(context)
         AutoBlockerFault.set(context, AutoBlockerFault.ON)
         assertEquals(AutoBlockerTold.CONFIRMED, AutoBlockerNotice.evaluate(context))
@@ -169,7 +173,7 @@ class AutoBlockerNoticeTest {
     @Test fun `an inferred hold that runs out keeps the notice while the recorder is down, and clears when a recorder answers`() {
         installRampartActivity()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
-        AutoBlocker.noteSymptom(context, "test")
+        AutoBlocker.noteSymptom(context, WHY)
         AutoBlockerNotice.evaluate(context)
         AutoBlocker.applyKeyChange(context) // the symptom is dropped: nothing says either way now
         assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlocker.verdict(context))

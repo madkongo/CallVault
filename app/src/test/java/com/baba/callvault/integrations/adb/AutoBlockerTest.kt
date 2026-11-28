@@ -9,6 +9,8 @@
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 import android.content.pm.PackageInfo
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
@@ -31,6 +33,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class AutoBlockerTest {
+    /** Any one symptom line: the tests are about when the verdict changes, not about the words. */
+    private val WHY = SafeLine.of(AdbLines.AB_SYMPTOM_SHIZUKU_GONE)
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 
@@ -73,7 +77,7 @@ class AutoBlockerTest {
     }
 
     @Test fun `our own symptom without the package is never called Auto Blocker`() {
-        AutoBlocker.noteSymptom(context, "test")
+        AutoBlocker.noteSymptom(context, WHY)
         assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlocker.verdict(context))
     }
 
@@ -81,10 +85,10 @@ class AutoBlockerTest {
         installRampart()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlocker.verdict(context))
-        AutoBlocker.noteSymptom(context, "adbd stayed stopped")
+        AutoBlocker.noteSymptom(context, WHY)
         assertEquals(AutoBlockerVerdict.INFERRED, AutoBlocker.verdict(context))
         assertEquals("the cache the main thread reads follows", AutoBlockerVerdict.INFERRED, AutoBlocker.cachedVerdict())
-        assertTrue(events().contains("Auto Blocker symptom: adbd stayed stopped"))
+        assertTrue(events().contains("Auto Blocker symptom: Shizuku mode: the Shizuku server is gone"))
         AutoBlocker.noteRecorderAlive(context)
         assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlocker.verdict(context))
         assertTrue(events().contains("Auto Blocker evidence cleared"))
@@ -93,7 +97,7 @@ class AutoBlockerTest {
     @Test fun `a changed key ends an inferred verdict so the next relaunch may try again`() {
         installRampart()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
-        AutoBlocker.noteSymptom(context, "x")
+        AutoBlocker.noteSymptom(context, WHY)
         assertEquals(AutoBlockerVerdict.INFERRED, AutoBlocker.verdict(context))
         AutoBlocker.applyKeyChange(context)
         assertEquals(AutoBlockerVerdict.NO_SIGNAL, AutoBlocker.verdict(context))
@@ -102,7 +106,7 @@ class AutoBlockerTest {
     @Test fun `the debug fake of the key does not fake the package unless asked, so the real probe path is exercised (L2)`() {
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
         assertFalse(AutoBlocker.rampartInstalled(context))
-        AutoBlocker.noteSymptom(context, "x")
+        AutoBlocker.noteSymptom(context, WHY)
         assertEquals("no package, no inference", AutoBlockerVerdict.NO_SIGNAL, AutoBlocker.verdict(context))
         AutoBlockerFault.setFakePackage(context, true)
         assertTrue(AutoBlocker.rampartInstalled(context))
@@ -149,7 +153,7 @@ class AutoBlockerTest {
         assertTrue("a real key event counts whatever USB debugging reads (stale ON or unknown) at that moment", AutoBlocker.explainsOff(context, nowMs = now))
         AutoBlocker.forgetLogStateForTest()
         assertFalse(AutoBlocker.explainsOff(context, nowMs = now))
-        AutoBlocker.noteSymptom(context, "x", now)
+        AutoBlocker.noteSymptom(context, WHY, now)
         assertFalse("a guess never explains an off: the user's own off stays theirs (checklist 8)", AutoBlocker.explainsOff(context, nowMs = now))
         AutoBlockerFault.set(context, AutoBlockerFault.ON)
         assertTrue(AutoBlocker.explainsOff(context, nowMs = now))
@@ -220,7 +224,7 @@ class AutoBlockerTest {
     @Test fun `a user's own Wireless debugging off during an inferred hold is the user's, and stays off`() {
         installRampart()
         AutoBlockerFault.set(context, AutoBlockerFault.UNREADABLE)
-        AutoBlocker.noteSymptom(context, "adbd stayed stopped (a prompt does that too)")
+        AutoBlocker.noteSymptom(context, WHY)
         assertEquals(AutoBlockerVerdict.INFERRED, AutoBlocker.verdict(context))
         val explained = AutoBlocker.explainsOff(context)
         // With the user seen at Settings it is theirs; with nothing seen it is not claimed for anyone (BabApps #434). Neither is a proof it was not theirs.

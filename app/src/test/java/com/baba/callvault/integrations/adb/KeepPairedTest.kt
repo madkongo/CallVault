@@ -8,6 +8,7 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.SafeLine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -38,7 +39,7 @@ class KeepPairedTest {
     }
 
     private val logs = mutableListOf<String>()
-    private val log: (String) -> Unit = { logs += it }
+    private val log: (SafeLine) -> Unit = { logs += it.render() }
 
     private fun situation(
         standalone: Boolean = true,

@@ -8,7 +8,9 @@
 
 package com.baba.callvault.integrations.adb
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /**
  * Rules for the quick look at a connect port that runs when `adb_wifi_enabled` reads off or absent, before
@@ -51,24 +53,28 @@ internal object ConnectBeforeEnable {
      * null. [connect] gets the host and its budget. The resolved address is only ever one mDNS accepted, and
      * [MdnsServiceVerdict] drops any that is not one of this phone's own addresses (L2).
      */
-    @LegacyAlwaysOnLine
     fun tryHosts(
         mdnsHost: String?,
         port: Int,
         totalBudgetMs: Long,
         now: () -> Long,
         connect: (host: String, budgetMs: Long) -> Boolean,
-        log: (String) -> Unit,
+        /** The cause to put after a "did not complete" line (the one the caller just recorded), or null for the line alone. */
+        cause: (() -> SafeLine)? = null,
+        log: (SafeLine) -> Unit,
     ): String? {
         val startedAt = now()
         for (host in hostsToTry(mdnsHost)) {
             val left = totalBudgetMs - (now() - startedAt)
             if (left <= 0) {
-                log("connect budget of ${totalBudgetMs}ms used up; not trying port $port (host not logged)")
+                log(SafeLine.of(AdbLines.CBE_BUDGET, Arg.ms(totalBudgetMs), Arg.port(port)))
                 return null
             }
             if (connect(host, left)) return host
-            log("connect to port $port did not complete")
+            log(
+                if (cause == null) SafeLine.of(AdbLines.CBE_NOT_COMPLETE, Arg.port(port))
+                else SafeLine.of(AdbLines.CBE_NOT_COMPLETE_CAUSE, Arg.port(port), Arg.line(cause())),
+            )
         }
         return null
     }

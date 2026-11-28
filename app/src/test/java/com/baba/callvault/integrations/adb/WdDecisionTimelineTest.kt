@@ -150,9 +150,10 @@ class WdDecisionTimelineTest {
     @Test
     fun `a user's switch left on after a release is in the timeline with the reason`() {
         Settings.Global.putInt(cr, "adb_wifi_enabled", 1)
-        AdbShell.releaseWirelessDebugging(context, "pairing probe")
+        // A reason the app really passes (a free text would be shaped as text, BabApps #484 A1): "the permissions screen".
+        AdbShell.releaseWirelessDebugging(context, "the permissions screen")
         assertTrue(timeline(), timeline().contains("release decision LEAVE_USERS_SWITCH"))
-        assertTrue(timeline(), timeline().contains("pairing probe"))
+        assertTrue(timeline(), timeline().contains("the permissions screen"))
     }
 
     @Test

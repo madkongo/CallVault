@@ -6,19 +6,18 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
 import android.provider.Settings
 import com.baba.callvault.server.RecorderConnection
-import com.baba.callvault.system.diagnostics.FrameworkVocabulary
-import com.baba.callvault.system.diagnostics.LineSkeleton
 import com.baba.callvault.system.diagnostics.LogUid
-import com.baba.callvault.system.diagnostics.ReportPackages
 import com.baba.callvault.system.diagnostics.UsbOffLogWindow
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /**
  * What CallVault does when the phone switches USB debugging off by itself (Honor, Samsung — see
@@ -51,7 +50,7 @@ object UsbDebuggingRestorer {
         val snapshot = UsbOffSnapshot.capture(context)
         // A fresh verdict (this runs off the main thread): Auto Blocker's off is never written back (N2-113).
         val autoBlocked = runCatching { AutoBlocker.isBlocking(context) }
-            .onFailure { UsbDebuggingEvents.record(context, "USB debugging restore: the Auto Blocker check threw; not restoring (an unknown verdict writes nothing)") }
+            .onFailure { UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.UDR_AB_CHECK_THREW)) }
             .getOrDefault(true)
         val decision = UsbDebuggingRestorePolicy.decide(
             needsAdb = needsAdb,
@@ -64,9 +63,9 @@ object UsbDebuggingRestorer {
         )
         if (autoBlocked) {
             val verdict: AutoBlockerVerdict = AutoBlocker.cachedVerdict()
-            UsbDebuggingEvents.record(context, "USB debugging restore: NONE, Samsung Auto Blocker is blocking (${verdict.name}); writing it back would only restart the fight")
+            UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.UDR_NONE_BLOCKING, Arg.code(verdict)))
         }
-        UsbDebuggingEvents.record(context, "USB debugging went OFF: $snapshot → $decision")
+        UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.UDR_WENT_OFF, Arg.line(snapshot.line()), Arg.code(decision)))
         UsbDebuggingEvents.addPending(context, now)
         AppLogger.i(TAG, "USB debugging went off ($snapshot); decision=$decision")
         if (decision != UsbRestore.RESTORE) return false
@@ -80,6 +79,13 @@ object UsbDebuggingRestorer {
 
     private const val AUTOMATIC = "automatic"
 
+    /** The two reasons callers give, as words; any other text reads `unspecified` (a reason is never copied into a line). */
+    private fun whyWord(why: String): AdbLines = when (why) {
+        AUTOMATIC -> AdbLines.UDR_WHY_AUTOMATIC
+        "user tap" -> AdbLines.UDR_WHY_USER_TAP
+        else -> AdbLines.UDR_WHY_OTHER
+    }
+
     /** Test seam: the settle wait. A test makes Auto Blocker strike inside it. */
     @Volatile internal var settle: (Long) -> Unit = { Thread.sleep(it) }
 
@@ -88,7 +94,7 @@ object UsbDebuggingRestorer {
         val blocked = runCatching { AutoBlocker.isBlocking(context) }.getOrDefault(true)
         if (blocked) {
             val verdict: AutoBlockerVerdict = AutoBlocker.cachedVerdict()
-            UsbDebuggingEvents.record(context, "USB debugging restore: stopped before the write, Samsung Auto Blocker is blocking now (${verdict.name})")
+            UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.UDR_STOPPED_BLOCKING, Arg.code(verdict)))
         }
         return blocked
     }
@@ -102,10 +108,9 @@ object UsbDebuggingRestorer {
         // The user's own tap is theirs; only the automatic restore re-asks Auto Blocker, right before each write.
         if (alsoChargingAdb && UsbOffSnapshot.chargingAdb(context) == 0 && !(why == AUTOMATIC && AutoBlocker.isBlocking(context))) {
             val wrote = AdbSettingsWriter.write(context, UsbOffSnapshot.CHARGING_ADB, "1").written
-            UsbDebuggingEvents.record(
-                context,
-                "  allow_charging_adb write=${if (wrote) "ok" else "refused"} now=${UsbOffSnapshot.chargingAdb(context)}",
-            )
+            val wroteWord = AdbWords.word(if (wrote) AdbLines.WORD_OK else AdbLines.WORD_REFUSED)
+            val nowWord = UsbOffSnapshot.chargingAdb(context)?.let { Arg.status(it) } ?: AdbWords.word(AdbLines.WORD_NULL)
+            UsbDebuggingEvents.record(context, SafeLine.of(AdbLines.UDR_CHARGING_ADB, wroteWord, nowWord))
         }
         if (why == AUTOMATIC && blockedNow(context)) return false
         val write = AdbSettingsWriter.write(context, AdbSettingsWriter.USB, "1")
@@ -120,11 +125,23 @@ object UsbDebuggingRestorer {
             Thread.sleep(POLL_MS)
         }
         val setting = runCatching { Settings.Global.getInt(cr, "adb_enabled", -1) }.getOrDefault(-1)
-        val line = "  turned back on ($why): write=${if (wrote) "ok" else "refused"} adb_enabled=$setting " +
-            "adbd=${if (running) "running" else AdbShell.adbdState()}"
+        val line = SafeLine.of(
+            AdbLines.UDR_TURNED_ON, AdbWords.word(whyWord(why)), AdbWords.word(if (wrote) AdbLines.WORD_OK else AdbLines.WORD_REFUSED), Arg.status(setting),
+            if (running) AdbWords.word(AdbLines.WORD_RUNNING) else Arg.code(AdbShell.adbdState()),
+        )
         UsbDebuggingEvents.record(context, line)
-        AppLogger.i(TAG, line.trim())
+        AppLogger.i(TAG, line.render().trim())
         return running
+    }
+
+    /** `pid=<pid> <process>` for each of [pids] that [ps] lists, in its order; the process is a known base name or `[other]`, never its arguments. */
+    private fun pidNames(ps: String?, pids: Set<Int>): Arg {
+        val rows = ps?.lineSequence()?.mapNotNull { row ->
+            val cols = row.trim().split(Regex("\\s+"), limit = 3)
+            val pid = cols.getOrNull(1)?.toIntOrNull()?.takeIf { it in pids } ?: return@mapNotNull null
+            Arg.line(SafeLine.of(AdbLines.UDR_PID, Arg.pid(pid), Arg.process(cols.getOrNull(2).orEmpty(), cols.getOrNull(0))))
+        }?.toList().orEmpty()
+        return Arg.list(rows, ListSep.COMMA)
     }
 
     /**
@@ -136,8 +153,6 @@ object UsbDebuggingRestorer {
         if (pending.isEmpty()) return
         val service = RecorderConnection.service ?: return
         val now = System.currentTimeMillis()
-        // Read once for every pending event (review L9).
-        val shaper by lazy { LineSkeleton(FrameworkVocabulary.load(context).words, ReportPackages.kept(context.packageName)) }
         for (at in pending) {
             if (now - at > CAPTURE_MAX_AGE_MS) {
                 UsbDebuggingEvents.clearPending(context, at)
@@ -153,14 +168,20 @@ object UsbDebuggingRestorer {
             val kept = UsbOffLogWindow.select(raw.lineSequence(), at)
             val ps = runCatching { service.diagnosticDump("processes", null) }.getOrNull()
             val names = UsbOffLogWindow.processNames(ps, UsbOffLogWindow.pidsOf(kept))
-            // G12-B (the §3.9 rule): the same path as the system report. A CV: line is ours only with a pid of ours in this
-            // dump's ps (this log has no uid column); every other line is a typed template or a skeleton before it is stored.
-            val shaped = UsbOffLogWindow.shape(kept, shaper, AppLogger::redactForReport, context.applicationInfo.uid, LogUid.ourPids(ps, context.packageName))
-            UsbDebuggingEvents.record(context, buildString {
-                append("  phone log around the event (${kept.size} lines)")
-                if (names.isNotEmpty()) append("; pids: ").append(names.entries.joinToString { "${it.key}=${it.value}" })
-                shaped.forEach { append("\n    ").append(it) }
-            })
+            // G12-B (the §3.9 rule): each line is a typed template or a skeleton before it is stored, the system report's path
+            // (SystemLineRender). A CV: line is ours only with a pid of ours in this dump's ps (this log has no uid column).
+            val ourPids = LogUid.ourPids(ps, context.packageName)
+            val shaped = kept.foldRight(AdbWords.word(AdbLines.WORD_EMPTY)) { raw, rest ->
+                Arg.line(SafeLine.of(AdbLines.UDR_LOG_LINE, Arg.systemLine(raw, context.applicationInfo.uid, ourPids), rest))
+            }
+            UsbDebuggingEvents.record(
+                context,
+                SafeLine.of(
+                    AdbLines.UDR_CAPTURE, Arg.count(kept.size),
+                    if (names.isEmpty()) AdbWords.word(AdbLines.WORD_EMPTY) else Arg.line(SafeLine.of(AdbLines.UDR_PIDS, pidNames(ps, names.keys))),
+                    shaped,
+                ),
+            )
             UsbDebuggingEvents.clearPending(context, at)
         }
     }

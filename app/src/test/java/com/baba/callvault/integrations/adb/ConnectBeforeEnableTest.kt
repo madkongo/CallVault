@@ -74,7 +74,7 @@ class ConnectBeforeEnableTest {
         val clock = Clock()
         val dialled = mutableListOf<String>()
         val log = mutableListOf<String>()
-        val got = ConnectBeforeEnable.tryHosts("10.0.0.5", 1, 8_000, { clock.now }, { h, _ -> dialled += h; clock.now += 8_000; false }) { log += it }
+        val got = ConnectBeforeEnable.tryHosts("10.0.0.5", 1, 8_000, { clock.now }, { h, _ -> dialled += h; clock.now += 8_000; false }) { log += it.render() }
         assertNull(got)
         assertEquals(listOf("127.0.0.1"), dialled)
         assertTrue(log.toString(), log.any { it.contains("budget") })
