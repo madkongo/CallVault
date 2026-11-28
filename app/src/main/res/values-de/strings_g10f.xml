@@ -2,6 +2,12 @@
 <!-- G10-F (rf/g10f) strings, in a group-owned file. -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_title">Sprachmodell löschen (%1$d MB)?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_body">Automatische Transkriptionen stoppen, bis es erneut heruntergeladen wird.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcription_model_delete_confirm_confirm">Löschen</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_connection">Warte auf eine Verbindung</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_model_waiting_server">Serverfehler, neuer Versuch läuft</string>

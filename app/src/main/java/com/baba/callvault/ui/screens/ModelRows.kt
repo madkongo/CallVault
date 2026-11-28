@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -93,12 +94,7 @@ internal fun TranscriptionModelRows(
             // state is stated plainly rather than left for the user to infer from a button that
             // does nothing.
             ModelDownloadState.Installed -> {
-                NavigationRow(
-                    icon = Icons.Filled.Delete,
-                    label = stringResource(R.string.transcription_model_delete),
-                    value = stringResource(R.string.transcription_model_installed),
-                    onClick = { onDelete(model) }
-                )
+                InstalledModelDeleteRow(model, onDelete)
                 if (onBackup != null) {
                     ModelBackupRow(model, onPicked = { onBackup(model, it) }, onCancel = { onCancelBackup(model) })
                 }
@@ -319,6 +315,43 @@ private const val PERCENT = 100f
 
 /** How much of the accent shows through as the bar's unfilled track. */
 private const val TRACK_ALPHA = 0.20f
+
+/**
+ * "Delete model" on an installed speech model (G10 §7.1, N2-117), which asks first: the model is 190-874 MB to fetch again,
+ * and every automatic transcription stops without it. The dialog is pinned to the model id it was opened for
+ * ([ModelDeleteConfirm]); a different model selected while it is open closes it, and the tap asks again. Saveable, so a
+ * rotation keeps it. Settings and the wizard both draw this row (through [TranscriptionModelRows]).
+ */
+@Composable
+private fun InstalledModelDeleteRow(model: TranscriptionModel, onDelete: (TranscriptionModel) -> Unit) {
+    var confirmingId by rememberSaveable { mutableStateOf<String?>(null) }
+    if (ModelDeleteConfirm.isOpenFor(confirmingId, model)) {
+        ConfirmDialog(
+            title = stringResource(R.string.transcription_model_delete_confirm_title, model.sizeBytes / BYTES_PER_MB),
+            body = stringResource(R.string.transcription_model_delete_confirm_body),
+            confirmLabel = stringResource(R.string.transcription_model_delete_confirm_confirm),
+            onDismiss = { confirmingId = null },
+            onConfirm = {
+                val pinned = confirmingId
+                confirmingId = null
+                if (ModelDeleteConfirm.isOpenFor(pinned, model)) onDelete(model)
+            }
+        )
+    }
+    NavigationRow(
+        icon = Icons.Filled.Delete,
+        label = stringResource(R.string.transcription_model_delete),
+        value = stringResource(R.string.transcription_model_installed),
+        onClick = { confirmingId = model.id }
+    )
+}
+
+/** The installed-model delete confirm (G10 §7.1, N2-117): pinned to the model id it was opened for. */
+internal object ModelDeleteConfirm {
+    /** True only when the dialog was opened for [current]'s id: a changed model id while open asks again (G10 §0b). */
+    fun isOpenFor(openFor: String?, current: com.baba.callvault.transcription.model.DownloadableModel): Boolean =
+        openFor != null && openFor == current.id
+}
 
 /** The words of a queued download's row, one per reason (G10 §7.4 table); Wi-Fi keeps the string it always had. */
 @androidx.annotation.StringRes

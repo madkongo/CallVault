@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- G10-F (rf/g10f) strings, in a group-owned file. -->
 <resources>
+    <!-- §7.1 (N2-117): the installed speech model's Delete asks first. %1$d is the model's size in MB. -->
+    <string name="transcription_model_delete_confirm_title">Delete the speech model (%1$d MB)?</string>
+    <string name="transcription_model_delete_confirm_body">Automatic transcriptions stop until it is downloaded again.</string>
+    <string name="transcription_model_delete_confirm_confirm">Delete</string>
     <!-- §7.4 (#310): what a queued download waits for. -->
     <string name="transcription_model_waiting_connection">Waiting for a connection</string>
     <string name="transcription_model_waiting_server">Server error, retrying</string>
