@@ -60,11 +60,21 @@ object LlamaNative {
      */
     external fun generate(
         ptr: Long,
+        /** Already wrapped in the model's chat template by [LlamaTemplate] (#272): generate applies none of its own. */
         prompt: String,
         maxTokens: Int,
         threads: Int,
         grammar: String?
     ): String
+
+    /** The model's chat template string, or null when it carries none (#272). */
+    external fun chatTemplate(ptr: Long): String?
+
+    /**
+     * [prompt] wrapped by llama.cpp as one user turn with the model's turn opened, or null when the model has no template or
+     * llama.cpp does not recognise it (the pinned llama.cpp does not know Gemma 4's, C125). See [LlamaTemplate].
+     */
+    external fun applyChatTemplate(ptr: Long, prompt: String): String?
 
     /**
      * Asks a run in progress to stop, from any thread.

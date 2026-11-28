@@ -172,6 +172,44 @@ Java_com_baba_callvault_summary_LlamaNative_grammarAccepted(JNIEnv *env, jobject
     return ok ? JNI_TRUE : JNI_FALSE;
 }
 
+// The model's own chat template string, or null when it carries none (#272). Read-only; never logged (it is not call content,
+// but it is not needed in a log either).
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_baba_callvault_summary_LlamaNative_chatTemplate(JNIEnv *env, jobject /* this */, jlong ptr) {
+    if (ptr == 0) return nullptr;
+    const char *tmpl = llama_model_chat_template(reinterpret_cast<llama_model *>(ptr), nullptr);
+    if (tmpl == nullptr) return nullptr;
+    return env->NewStringUTF(to_modified_utf8(tmpl).c_str());
+}
+
+// [prompt] wrapped by llama.cpp's own chat-template engine as one user turn with the assistant turn opened, or null when the
+// model has no template or llama.cpp does not recognise it (written <= 0): Kotlin then decides the fallback (#272).
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_baba_callvault_summary_LlamaNative_applyChatTemplate(JNIEnv *env, jobject /* this */, jlong ptr, jstring prompt) {
+    if (ptr == 0) return nullptr;
+    const char *tmpl = llama_model_chat_template(reinterpret_cast<llama_model *>(ptr), nullptr);
+    if (tmpl == nullptr) return nullptr;
+    const char *c_prompt = env->GetStringUTFChars(prompt, nullptr);
+    if (c_prompt == nullptr) return nullptr;
+    llama_chat_message msg{"user", c_prompt};
+    // Twice the input is upstream's recommended allocation; the template adds only control tags. Upstream's contract: a
+    // result larger than the buffer is the size needed, so it is applied once more into a buffer of that size.
+    std::vector<char> buf(strlen(c_prompt) * 2 + 1024);
+    int32_t written = llama_chat_apply_template(tmpl, &msg, 1, true, buf.data(), (int32_t) buf.size());
+    if (written > (int32_t) buf.size()) {
+        buf.resize((size_t) written);
+        written = llama_chat_apply_template(tmpl, &msg, 1, true, buf.data(), (int32_t) buf.size());
+    }
+    std::string out;
+    if (written > 0 && written <= (int32_t) buf.size()) out.assign(buf.data(), (size_t) written);
+    env->ReleaseStringUTFChars(prompt, c_prompt);
+    if (out.empty()) {
+        LOGW("chat template not applied (%d)", written);
+        return nullptr;
+    }
+    return env->NewStringUTF(to_modified_utf8(out.c_str()).c_str());
+}
+
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_baba_callvault_summary_LlamaNative_generate(
         JNIEnv *env, jobject /* this */, jlong ptr, jstring prompt, jint maxTokens, jint threads,
@@ -190,29 +228,9 @@ Java_com_baba_callvault_summary_LlamaNative_generate(
     const char *c_prompt = env->GetStringUTFChars(prompt, nullptr);
     if (c_prompt == nullptr) return env->NewStringUTF("");
 
-    // Wrap the prompt in the model's own chat template.
-    //
-    // These are instruct models: they were trained to answer text arriving inside their template,
-    // with the assistant turn opened for them. Handed a bare paragraph they still produce something,
-    // but it is not what they are good at — and measuring that would be measuring our mistake rather
-    // than the model. Falls back to the bare prompt for a model that carries no template.
-    std::string templated;
-    const char *tmpl = llama_model_chat_template(model, nullptr);
-    if (tmpl != nullptr) {
-        llama_chat_message msg{"user", c_prompt};
-        // Twice the input is upstream's recommended allocation; the template adds only control tags.
-        std::vector<char> buf(strlen(c_prompt) * 2 + 1024);
-        const int32_t written =
-                llama_chat_apply_template(tmpl, &msg, 1, true, buf.data(), (int32_t) buf.size());
-        if (written > 0 && written <= (int32_t) buf.size()) {
-            templated.assign(buf.data(), written);
-        } else {
-            // Not an error to llama.cpp, but it means this run uses the bare prompt: say so, because the
-            // pinned llama.cpp does not recognise Gemma 4's template (C125, parked until measured).
-            LOGW("chat template not applied (%d); using the bare prompt", written);
-        }
-    }
-    if (templated.empty()) templated = c_prompt;
+    // The prompt arrives already wrapped in the model's chat template: Kotlin builds it from applyChatTemplate below, with the
+    // Gemma <|turn> fallback when llama.cpp does not know the template (#272, G10 §6.5), and counts which one it used.
+    std::string templated(c_prompt);
 
     const char *text = templated.c_str();
     const auto prompt_len = (int32_t) templated.size();

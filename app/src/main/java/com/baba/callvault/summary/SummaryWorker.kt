@@ -117,7 +117,14 @@ class SummaryWorker(
 
         val runner = runnerFactory(applicationContext)
         val summary = summarise(go.displayName, model, go.modelPath, requestSeq, watch, runner)
-        finished(queued, resultFor(go.displayName, summary != null, runner, requestSeq) ?: return@withContext deferred(queued, deferCause(runner)))
+        val result = resultFor(go.displayName, summary != null, runner, requestSeq)
+        // Always on, counts and codes only: how it ended, and how its prompts were put to the model (#272, gate D11).
+        CallEndLog.record(
+            applicationContext,
+            "summary end: ${runner.outcome?.code ?: "none"} ${runner.interrupt?.code ?: "clear"} (template ${runner.templateModes.label})",
+        )
+        if (result == null) return@withContext deferred(queued, deferCause(runner))
+        finished(queued, result)
     }
 
     /** The §6.1 checks, in order, before anything is posted or loaded. */

@@ -73,6 +73,7 @@ object SummaryEngine {
         // The summary's own run (kind SUMMARY), from its caller (G10 §2.0). One heavy model at a time: the permit is
         // held around load, generate(s) and free (#378), and a run interrupted while it waited never loads the model.
         val token = RunToken.required()
+        val templates = kotlin.coroutines.coroutineContext[SummaryTemplateCounts]
         return HeavyModelPermit.withPermit(token) {
             withContext(Dispatchers.Default) {
                 HeavyModelPermit.assertHeldBy(token)
@@ -87,7 +88,7 @@ object SummaryEngine {
                     val ptr = LlamaNative.initContext(modelPath, libDir)
                     if (ptr == 0L) error("Could not load the summarisation model")
                     try {
-                        block(Session(ptr, token))
+                        block(Session(ptr, token, templates))
                     } finally {
                         LlamaNative.freeContext(ptr)
                     }
@@ -100,7 +101,14 @@ object SummaryEngine {
     }
 
     /** A loaded model, valid only inside [withModel]. */
-    class Session internal constructor(private val ptr: Long, private val token: RunToken) {
+    class Session internal constructor(
+        private val ptr: Long,
+        private val token: RunToken,
+        private val templates: SummaryTemplateCounts? = null,
+    ) {
+
+        /** The model's chat template, read once per loaded model (#272). */
+        private val template: String? by lazy { LlamaNative.chatTemplate(ptr) }
 
         /** How many tokens [text] actually costs this model's tokeniser. */
         fun countTokens(text: String): Int = LlamaNative.countTokens(ptr, text)
@@ -114,7 +122,11 @@ object SummaryEngine {
             // An interrupted run never starts another generate (N2-118): its token is read before every native call.
             if (token.isInterrupted) return ""
             warnIfGrammarWouldBeIgnored(grammar)
-            val raw = LlamaNative.generate(ptr, prompt, maxTokens, threads, grammar)
+            // Wrapped in the model's own chat template, or the Gemma <|turn> fallback (#272); the mode is counted for the end line.
+            val applied = if (template != null) LlamaNative.applyChatTemplate(ptr, prompt) else null
+            val (wrapped, mode) = LlamaTemplate.wrap(applied, template, prompt)
+            templates?.count(mode)
+            val raw = LlamaNative.generate(ptr, wrapped, maxTokens, threads, grammar)
             if (token.isInterrupted) AppLogger.i(TAG, "A summary run was stopped before it finished")
             // Reasoning models think out loud first. That is theirs, not the user's.
             return SummaryText.stripReasoning(raw)
