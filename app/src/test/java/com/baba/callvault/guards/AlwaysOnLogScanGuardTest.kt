@@ -94,7 +94,7 @@ class AlwaysOnLogScanGuardTest {
         private val numberLiteral = Regex("""^-?\d+(?:\.\d+)?[LuUfF]?$|^0x[0-9a-fA-F]+L?$""")
         private val identifier = Regex("""^[A-Za-z_]\w*$""")
         private val safeWholeCall = Regex(
-            """^(?:(?:com\.baba\.callvault\.system\.diagnostics\.)?CallEndLog\.)?(?:safeName|failureClass)\(|^(?:com\.baba\.callvault\.system\.diagnostics\.)?CallEndLog\.describe\(|^SaltedKey\.render\(|^DriveDiagnostics\.(?:uriTag|permission|memory|network|copierExits)\(""",
+            """^(?:(?:com\.baba\.callvault\.system\.diagnostics\.)?CallEndLog\.)?(?:safeName|failureClass)\(|^(?:com\.baba\.callvault\.system\.diagnostics\.)?CallEndLog\.describe\(|^SaltedKey\.render\(|^SafeLine\.of\(|^DriveDiagnostics\.(?:uriTag|permission|memory|network|copierExits)\(""",
         )
         private val safeExact = setOf(
             "SystemClock.elapsedRealtime()", "System.currentTimeMillis()", "Process.myPid()", "Process.myUid()",
@@ -451,7 +451,7 @@ class AlwaysOnLogScanGuardTest {
 
         private val NUMBERS = setOf("Int", "Long", "Double", "Float", "Short", "Byte", "UInt", "ULong")
 
-        private fun isSafeType(type: String, enums: Set<String>) = type.substringAfterLast('.').let { it in numberTypes || it in enums }
+        private fun isSafeType(type: String, enums: Set<String>) = type.substringAfterLast('.').let { it in numberTypes || it in enums || it == "SafeLine" }
 
         private fun balanced(s: String): Boolean {
             var d = 0
@@ -803,6 +803,35 @@ class AlwaysOnLogScanGuardTest {
         assertEquals(0, Scanner.scan("""journal("listed ${'$'}{listing.names.size} entries, set=${'$'}{driveFolderUri != null}")""").size)
         assertEquals(1, Scanner.scan("""journal("listed ${'$'}{listing.names.first()}")""").size)
         assertEquals(1, Scanner.scan("""journal(context, "nothing re-linked: '${'$'}shownFrom'")""").size)
+    }
+
+    /**
+     * G12-B2 F0b (design §6.4): while the value scanner exists, an argument that is a `SafeLine.of(...)`, or a name typed
+     * SafeLine (a parameter, a property, or a local made by `SafeLine.of(...)`), counts as safe: the type is the proof. The
+     * String forms are scanned as before, and a String glued to a SafeLine's text is not proven.
+     */
+    @Test
+    fun aSafeLineArgumentIsProvenByItsType() {
+        val safe = listOf(
+            """CallEndLog.record(ctx, SafeLine.of(CallEndLines.CALL_LINE, Arg.line(other)))""",
+            """CallEndLog.decision(ctx, SafeLine.of(DecisionLines.PHONE_NOT_STARTED, Arg.code(reason)))""",
+            """UsbDebuggingEvents.record(ctx, SafeLine.of(WriterLines.VOCABULARY_INSTALL_REFUSED), 1L)""",
+            """journal(SafeLine.of(DriveLines.X, Arg.recording(name)))""",
+            "fun f(ctx: Context, line: SafeLine) {\n    CallEndLog.record(ctx, line)\n}",
+            "fun f(ctx: Context) {\n    val line = SafeLine.of(CallEndLines.CALL_LINE)\n    CallEndLog.record(ctx, line)\n}",
+            "fun f(ctx: Context) {\n    val line: SafeLine = build()\n    CallEndLog.record(ctx, line)\n}",
+            "class A(private val line: SafeLine) { fun f(ctx: Context) { CallEndLog.record(ctx, line) } }",
+        )
+        safe.forEach { assertEquals(it, 0, Scanner.scan(it).size) }
+        val unsafe = listOf(
+            """CallEndLog.record(ctx, SafeLine.of(CallEndLines.CALL_LINE).render() + contactName)""",
+            """CallEndLog.record(ctx, "from ${'$'}contactName")""",
+            // A String-taking forwarder is not safe by itself: its CALLER is scanned, and this one passes a name.
+            "fun f(ctx: Context, line: String) {\n    CallEndLog.record(ctx, line)\n}\nfun g(ctx: Context) { f(ctx, \"from ${'$'}contactName\") }",
+            "fun f(ctx: Context) {\n    val line = SafeLine.of(CallEndLines.CALL_LINE).render() + contactName\n    CallEndLog.record(ctx, line)\n}",
+            "fun f(ctx: Context, line: SafeLine, contactName: String) {\n    CallEndLog.record(ctx, line.render() + contactName)\n}",
+        )
+        unsafe.forEach { assertEquals(it, 1, Scanner.scan(it).size) }
     }
 
     /** Round 2 (review S-M3): every leak form the blacklist missed trips the allowlist (the mutation samples). */
