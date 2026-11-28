@@ -28,14 +28,14 @@ class VoipStartFailureTest {
         val error = InvocationTargetException(IllegalStateException("VoIP far-party sink unavailable (policy not armed?)"))
         val line = VoipStartFailure.line(error)
         // F0c: the class and place, no longer the message (design §11 leak 3).
-        val reason = VoipStartFailure.reasonOf(line)!!
+        val reason = VoipStartFailure.reasonOf(app(line))!!
         assertTrue(reason, reason.startsWith("IllegalStateException"))
         assertFalse(reason, reason.contains("far-party sink unavailable"))
     }
 
     @Test
     fun a_cause_without_a_message_is_named_by_its_type() {
-        assertTrue(VoipStartFailure.reasonOf(VoipStartFailure.line(NullPointerException()))!!.startsWith("NullPointerException"))
+        assertTrue(VoipStartFailure.reasonOf(app(VoipStartFailure.line(NullPointerException())))!!.startsWith("NullPointerException"))
     }
 
     @Test
@@ -72,7 +72,7 @@ class VoipStartFailureTest {
     @Test
     fun the_reason_stops_at_a_line_break() {
         val line = VoipStartFailure.line(IllegalStateException("sink unavailable")) + "\ncapture recovery: sink=ctor crashed(x)"
-        val reason = VoipStartFailure.reasonOf(line)!!
+        val reason = VoipStartFailure.reasonOf(app(line))!!
         assertTrue(reason, reason.startsWith("IllegalStateException"))
         assertFalse(reason, reason.contains("capture recovery"))
     }
@@ -82,6 +82,28 @@ class VoipStartFailureTest {
     fun the_line_never_carries_the_exception_message() {
         val line = VoipStartFailure.line(InvocationTargetException(java.io.IOException("open failed: ENOSPC /storage/Dana Cohen/20261110_101010.000+0200_in_Dana Cohen.ogg 0501234567")))
         listOf("Dana", "Cohen", "0501234567", "/storage").forEach { assertFalse("$line leaks $it", line.contains(it)) }
-        assertTrue(line, VoipStartFailure.reasonOf(line)!!.startsWith("IOException (errno 28 ENOSPC)"))
+        assertTrue(line, VoipStartFailure.reasonOf(app(line))!!.startsWith("IOException (errno 28 ENOSPC)"))
+    }
+
+    /** What the app sees: the answer read through the choke point, from a host running our APK. */
+    private fun app(raw: String) = RecorderDiagnostics.plainOf(raw, trusted = true).plain
+
+    @Test
+    fun the_reason_goes_out_as_a_wire_field_and_reads_back_with_the_same_bytes() {
+        val error = IllegalStateException("VoIP far-party sink unavailable (policy not armed?)")
+        val line = VoipStartFailure.line(error)
+        assertTrue(line, line.startsWith("VoIP capture did not start: "))
+        assertTrue("a wire field", com.baba.callvault.utils.safelog.SafeWire.hasField(line))
+        val plain = app(line)
+        assertEquals("VoIP capture did not start: " + com.baba.callvault.utils.safelog.FailureText.describe(error), plain)
+        assertEquals(1, RecorderDiagnostics.plainOf(line, trusted = true).lines.size)
+    }
+
+    @Test
+    fun a_reason_too_long_for_the_line_goes_out_as_plain_text_like_an_older_recorder() {
+        val line = VoipStartFailure.line(IllegalStateException("x"), limit = 50)
+        assertFalse(com.baba.callvault.utils.safelog.SafeWire.hasField(line))
+        assertEquals(50, line.length)
+        assertTrue(line, line.startsWith("VoIP capture did not start: IllegalStateException"))
     }
 }
