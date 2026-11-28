@@ -69,6 +69,9 @@ class ReportedFailureClassesTest {
                 "IllegalArgumentException".takeIf { Regex("""\brequire(?:NotNull)?\(""").containsMatchIn(t) },
             )
         }
+        // The scan must find something in each source, or a moved file or a regex drift would pass this test silently.
+        assertTrue("the throw scan found nothing in the route files", thrown.isNotEmpty())
+        assertTrue("the declared-exception scan found nothing under server/", declared.isNotEmpty())
         val missing = (thrown + declared + implied).distinct().filter { it !in ReportedFailureClasses.table.keys }
         assertTrue("recorder-side classes the table lacks: $missing", missing.isEmpty())
     }
