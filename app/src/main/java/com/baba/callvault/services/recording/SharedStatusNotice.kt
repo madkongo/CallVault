@@ -210,9 +210,19 @@ object SharedStatusNotice {
      * owner's claim is left alone: the keep-alive then re-posts that one, not "Ready".
      */
     fun release(owner: Owner) {
-        val released = synchronized(claims) { claims.remove(owner) != null }
+        var lastRecording = false
+        val released = synchronized(claims) {
+            (claims.remove(owner) != null).also { lastRecording = it && claims.isEmpty() }
+        }
         if (released) onReleased?.invoke()
+        // The last recorded call gave the id back: a transcription held for that call may go now (G10-C r2, M1). The hook only
+        // enqueues a job; it never blocks this path, and it is guarded so it can never break it.
+        if (lastRecording) runCatching { onRecordingsReleased?.invoke() }
     }
+
+    /** Called (outside the lock) when the last recorded call's claim is given back; set by TranscriptionKick.install. */
+    @Volatile
+    var onRecordingsReleased: (() -> Unit)? = null
 
     /**
      * Asks the keep-alive to put its own content back although nothing was claimed. For a recording-service

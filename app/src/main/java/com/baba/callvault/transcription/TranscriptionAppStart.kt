@@ -19,10 +19,11 @@ import java.util.UUID
 
 /**
  * The transcription queue's app-start pass, on the existing release thread (G10 §3.7 order, r3 R3-1):
- * 1. the deferral-counter prune (and the rename-forwarding prune);
+ * 1. the deferral-counter prune (and the rename-forwarding and pass-checkpoint prunes);
  * 2. [TranscriptionQueue.releaseStaleWork];
  * 3. the 2.5.1 work line, once per upgrade (§3.10);
- * 4. the app-start kick (§3.9), which then reads deferral counts the prune kept for every live request.
+ * 4. the held runs (G10-C §4.2): what no longer yields is released, the rest re-armed (a process death missed its event);
+ * 5. the app-start kick (§3.9), which then reads deferral counts the prune kept for every live request.
  * Each step on its own: a failure in one never skips the next. Blocking; off the main thread only.
  */
 internal object TranscriptionAppStart {
@@ -33,12 +34,16 @@ internal object TranscriptionAppStart {
     suspend fun run(context: Context): Int {
         runCatchingSuspend { RenameForwarding.prune(context) }
             .onFailure { AppLogger.w(TAG, "Pruning the rename forwarding failed: ${it.javaClass.simpleName}") }
+        runCatchingSuspend { PassCheckpoint.prune(context) }
+            .onFailure { AppLogger.w(TAG, "Pruning the pass checkpoints failed: ${it.javaClass.simpleName}") }
         runCatchingSuspend { pruneDeferrals(context) }
             .onFailure { AppLogger.w(TAG, "Pruning the deferral counts failed: ${it.javaClass.simpleName}") }
         val released = runCatchingSuspend { TranscriptionQueue.releaseStaleWork(context) }
             .getOrElse { AppLogger.w(TAG, "Releasing stale transcription rows failed: ${it.javaClass.simpleName}"); 0 }
         runCatchingSuspend { LegacyTranscriptionWork.reportOnce(context) }
             .onFailure { AppLogger.w(TAG, "Reading the 2.5.1 work failed: ${it.javaClass.simpleName}") }
+        runCatchingSuspend { TranscriptionHolds.onAppStart(context) }
+            .onFailure { AppLogger.w(TAG, "The app-start held-run check failed: ${it.javaClass.simpleName}") }
         runCatchingSuspend { TranscriptionKick.kick(context, TranscriptionKick.Reason.APP_START) }
             .onFailure { AppLogger.w(TAG, "The app-start kick failed: ${it.javaClass.simpleName}") }
         return released

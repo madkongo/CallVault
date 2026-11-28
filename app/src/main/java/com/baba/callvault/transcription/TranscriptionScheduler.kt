@@ -324,10 +324,13 @@ object TranscriptionScheduler {
      * backoff (up to 5 h), not on its period, so a bad night could push the next run far off the chosen time
      * (review N36). The periodic work succeeds instead and asks for this: the same drain, a little later,
      * under the sweep's own constraints. KEEP, so two bad nights in a row do not stack up retries.
+     *
+     * [onCharger] (a Saver hold, G10-C §4.2): its own unique name [TranscriptionHolds.SWEEP_RETRY_CHARGER_WORK_NAME], with
+     * REPLACE and a charger required, so a plain retry an earlier call hold left is never kept in its place.
      */
-    fun enqueueSweepRetry(context: Context) {
+    fun enqueueSweepRetry(context: Context, onCharger: Boolean = false) {
         val prefs = AppPreferences(context)
-        val run = runConstraints(prefs, requiresCharging = prefs.getTranscriptionRequiresCharging())
+        val run = runConstraints(prefs, requiresCharging = onCharger || prefs.getTranscriptionRequiresCharging())
         val request = OneTimeWorkRequestBuilder<TranscriptionWorker>()
             .setConstraints(
                 Constraints.Builder()
@@ -342,6 +345,12 @@ object TranscriptionScheduler {
             .addTag(TranscriptionTags.Kind.SWEEP.tag)
             .addTag(TranscriptionTags.SWEEP_RETRY)
             .build()
+        if (onCharger) {
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(TranscriptionHolds.SWEEP_RETRY_CHARGER_WORK_NAME, ExistingWorkPolicy.REPLACE, request)
+            AppLogger.i(TAG, "Sweep retry queued for the next charger (Battery Saver is on).")
+            return
+        }
         WorkManager.getInstance(context)
             .enqueueUniqueWork(SWEEP_RETRY_WORK_NAME, ExistingWorkPolicy.KEEP, request)
         AppLogger.i(TAG, "Sweep retry queued in $SWEEP_RETRY_DELAY_MINUTES min.")
@@ -425,6 +434,8 @@ object TranscriptionScheduler {
         parked.forEach {
             TranscriptionParking.clear(context, it.key)
             workManager.cancelUniqueWork(PARKED_WORK_PREFIX + it.key)
+            // The dropped run will not resume: its finished passes go (G10-C r1 L7).
+            it.displayName?.let { name -> PassCheckpoint.deleteFor(context, listOf(name)) }
         }
         val cancelled = (waiting?.size ?: 0) + parked.size
         if (cancelled > 0) AppLogger.i(TAG, "Mode change: $cancelled waiting after-call run(s) cancelled")
@@ -466,12 +477,16 @@ object TranscriptionScheduler {
         journal(context, "a parked run was replaced by a new request for the same recording")
     }
 
-    private fun enqueueParked(context: Context, parked: TranscriptionParking.Parked) {
+    /**
+     * Queues [parked] under its own unique name with REPLACE, under the current rules. [forceCharging]: a Saver hold waits
+     * for a charger whatever the setting (G10-C §4.2: zero wakes until one).
+     */
+    internal fun enqueueParked(context: Context, parked: TranscriptionParking.Parked, forceCharging: Boolean = false) {
         val prefs = AppPreferences(context)
         val request = oneTimeRequest(
             context,
             parked.displayName,
-            requiresCharging = parked.afterCall && prefs.getTranscriptionRequiresCharging(),
+            requiresCharging = forceCharging || (parked.afterCall && prefs.getTranscriptionRequiresCharging()),
             language = parked.language,
             userRequested = parked.userRequested,
             service = parked.service?.let { TranscriptionService.fromKey(it) },
@@ -497,7 +512,8 @@ object TranscriptionScheduler {
     internal suspend fun releaseParkedNow(context: Context): Int {
         val workManager = WorkManager.getInstance(context)
         var requeued = 0
-        TranscriptionParking.all(context).forEach { parked ->
+        // Only runs held for the network: a run held for a call, heat or Saver has its own release (G10-C, §4.2).
+        TranscriptionParking.all(context).filter { it.holdReason == TranscriptionParking.HoldReason.MOBILE_DATA }.forEach { parked ->
             // The recording may have been deleted or merged away while the run waited: starting it would only fail.
             if (parked.displayName != null && RecordingCatalog.contains(context, parked.displayName) == false) {
                 TranscriptionParking.clear(context, parked.key)
@@ -516,12 +532,21 @@ object TranscriptionScheduler {
         return requeued
     }
 
-    /** A recording renamed outside the app: its parked run (if any) now names the new file (C100). */
+    /**
+     * A recording renamed outside the app: its parked and held runs (if any) now name the new file (C100), each keeping its
+     * hold reason. Only work that exists while held (the network's and Saver's, with their constraint) is queued again; a
+     * call or heat hold has no work until its release (G10-C, §4.2).
+     */
     internal fun renameParked(context: Context, from: String, to: String) {
-        val old = TranscriptionParking.all(context).firstOrNull { it.displayName == from } ?: return
-        TranscriptionParking.clear(context, old.key)
-        runCatching { WorkManager.getInstance(context).cancelUniqueWork(PARKED_WORK_PREFIX + old.key) }
-        parkForMobileData(context, old.copy(displayName = to))
+        TranscriptionParking.all(context).filter { it.displayName == from }.forEach { old ->
+            TranscriptionParking.clear(context, old.key)
+            runCatching { WorkManager.getInstance(context).cancelUniqueWork(PARKED_WORK_PREFIX + old.key) }
+            val moved = old.copy(displayName = to, storageKey = null)
+            when (moved.holdReason) {
+                TranscriptionParking.HoldReason.MOBILE_DATA -> parkForMobileData(context, moved)
+                else -> TranscriptionHolds.rehold(context, moved)
+            }
+        }
     }
 
     /** [releaseParkedNow] on the IO dispatcher, for the settings switch. */

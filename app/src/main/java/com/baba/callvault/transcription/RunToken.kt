@@ -106,6 +106,9 @@ class RunToken(
     @Volatile var passIndex: Int = 0
     @Volatile var passCount: Int = 0
 
+    /** How many passes of this run came from a checkpoint (G10 §4.4): > 0 means resumed, so its speed is not learned (M8). */
+    @Volatile var resumedPasses: Int = 0
+
     val interrupt: Interrupt? get() = state.get()
     val isInterrupted: Boolean get() = state.get() != null
     val isTerminal: Boolean get() = state.get()?.isTerminal == true

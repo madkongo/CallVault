@@ -24,7 +24,7 @@ import com.baba.callvault.utils.AppLogger
  * Each tap has its own unique work `cv_transcription_tap:<name>` (G10-B), so it is cancelled by name; the 2.5.1 shared chain
  * `cv_transcription_now` is never cancelled here because it would reach other recordings (its run of this recording still
  * meets the delete: its catalog row is gone, or G11-A2's stamp blocks its store). Renamed names are followed through
- * [RenameForwarding]. Checkpoints are G10-C's.
+ * [RenameForwarding]. Their pass checkpoints are deleted too (G10-C §4.4, the cascade's directory per recording).
  */
 object TranscriptionControl {
 
@@ -56,10 +56,15 @@ object TranscriptionControl {
             runCatching {
                 cancelUniqueWork(context, TAP_WORK_PREFIX + name)
                 cancelUniqueWork(context, TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + name)
-                cancelUniqueWork(context, TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.Parked(name, null, false, null, false).key)
-                TranscriptionParking.clear(context, TranscriptionParking.Parked(name, null, false, null, false).key)
+                // Both kinds' held records and parked work (a tap's and an after-call run's, G10-C K3).
+                TranscriptionParking.keysFor(name).forEach { key ->
+                    cancelUniqueWork(context, TranscriptionScheduler.PARKED_WORK_PREFIX + key)
+                    TranscriptionParking.clear(context, key)
+                }
             }.onFailure { AppLogger.w(TAG, "Could not cancel the queued work of a deleted recording: ${it.javaClass.simpleName}") }
         }
+        // Their finished passes too (G10-C §4.4): the cascade's per-recording directory, for a text delete as for a recording.
+        PassCheckpoint.deleteFor(context, resolved)
         if (reached > 0) AppLogger.i(TAG, "Interrupted $reached run(s) of ${resolved.size} deleted recording(s) ($scope)")
         return reached
     }

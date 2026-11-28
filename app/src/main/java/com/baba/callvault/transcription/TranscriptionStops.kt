@@ -68,10 +68,14 @@ object TranscriptionStops {
         workManager.cancelUniqueWork(TranscriptionScheduler.MANUAL_WORK_NAME)
         workManager.cancelUniqueWork(TranscriptionScheduler.WORK_NAME)
         workManager.cancelUniqueWork(TranscriptionScheduler.SWEEP_RETRY_WORK_NAME)
+        // The sweep's Saver-held retry too (G10-C): it is the same drain, waiting for a charger.
+        workManager.cancelUniqueWork(TranscriptionHolds.SWEEP_RETRY_CHARGER_WORK_NAME)
         // 4. Parked taps and a parked queue drain are queued taps too; a parked after-call run is another call's and stays.
         TranscriptionParking.all(context).filterNot { it.afterCall }.forEach {
             TranscriptionParking.clear(context, it.key)
             workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + it.key)
+            // A Stop is the user's: a stopped held run's finished passes go too, as a running run's do (G10-C r1 L7).
+            it.displayName?.let { name -> PassCheckpoint.deleteFor(context, listOf(name)) }
         }
         // A parked queue drain that already started has lost its record and carries kind:sweep, so neither the loop above
         // nor the tap tag reaches it: cancelled by its unique name, unconditionally (R2-L1). Parked taps carry kind:tap.
@@ -103,8 +107,8 @@ object TranscriptionStops {
                 }
                 TranscriptionParking.all(context).filter { it.displayName == name }.forEach { TranscriptionParking.clear(context, it.key) }
                 // By its unique name, unconditionally, as Delete does: a parked request that started has lost its record
-                // and may be waiting again (R2-M1). The key is `n:<name>` whatever the record held.
-                workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + TranscriptionParking.Parked(name, null, false, null, false).key)
+                // and may be waiting again (R2-M1). Both kinds' keys (G10-C K3), whatever the record held.
+                TranscriptionParking.keysFor(name).forEach { workManager.cancelUniqueWork(TranscriptionScheduler.PARKED_WORK_PREFIX + it) }
             }
         }
         val released = TranscriptionQueue.releaseStaleWork(context)

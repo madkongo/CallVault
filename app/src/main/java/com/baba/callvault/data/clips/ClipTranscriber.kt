@@ -19,6 +19,7 @@ import com.baba.callvault.transcription.Interrupt
 import com.baba.callvault.transcription.RunEngine
 import com.baba.callvault.transcription.RunKind
 import com.baba.callvault.transcription.RunToken
+import com.baba.callvault.transcription.RunYield
 import com.baba.callvault.transcription.TranscriptSegment
 import com.baba.callvault.transcription.TranscriptionEngine
 import com.baba.callvault.transcription.YieldReason
@@ -90,7 +91,7 @@ object ClipTranscriber {
             progressPercent = engine.progressPercent
             val language = TranscriptionLanguageChoice.resolve(chosen = null, setting = prefs.getTranscriptionLanguage())
             val uri = Uri.fromFile(clip.file)
-            val segments = stoppedWithScreen(token) {
+            val segments = stoppedWithScreen(context, token) {
                 withContext(token) {
                     decode(engine, context, uri, language)
                 }
@@ -130,18 +131,34 @@ object ClipTranscriber {
      * Runs [block], and if the caller is cancelled (the user left the screen) stops THIS clip's run at once: its own
      * token only, so a real call's transcription is never the run it reaches (the reason there used to be no abort here).
      */
-    private suspend fun <T> stoppedWithScreen(token: RunToken, block: suspend () -> T): T = coroutineScope {
+    private suspend fun <T> stoppedWithScreen(context: Context, token: RunToken, block: suspend () -> T): T = coroutineScope {
         val finished = java.util.concurrent.atomic.AtomicBoolean(false)
         // UNDISPATCHED: the watcher is inside its try before block() starts, so a cancel that lands at once still reaches
         // its finally and stops the clip (a not-yet-started coroutine never runs its finally, r2).
         val watcher = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             try { awaitCancellation() } finally { if (!finished.get()) token.interrupt(Interrupt.UserStop) }
         }
+        // The call poll (G10 §2.6, carried from G10-A D6): every 2 s, off the main thread, the same RunYield reader; a clip
+        // yields only to a call, as Outcome.Interrupted(CALL), and is not resumed (it is short and the user's).
+        val callPoll = launch(kotlinx.coroutines.Dispatchers.IO) {
+            val watch = RunYield.Watch(RunKind.CLIP)
+            while (true) {
+                kotlinx.coroutines.delay(CALL_POLL_MS)
+                // Guarded (r1 Kotlin LOW): a reader that throws must never cancel the clip; it is asked again in 2 s.
+                val reason = com.baba.callvault.utils.runCatchingSuspend { watch.reason(context, includeHotSaver = false) }.getOrNull() ?: continue
+                token.interrupt(Interrupt.Yield(reason))
+                break
+            }
+        }
         try {
             block()
         } finally {
             finished.set(true)
             watcher.cancel()
+            callPoll.cancel()
         }
     }
+
+    /** The clip's call poll period (§2.6): the same 2 s as a whole call's run. */
+    private const val CALL_POLL_MS = 2_000L
 }

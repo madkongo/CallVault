@@ -1245,6 +1245,8 @@ object VoipRecordingCoordinator {
         callEndedAtMs: Long,
     ): Boolean {
         recording = false
+        // The app call's recording ended: a transcription held for this call may go now (G10-C r2, M1). Only an enqueue.
+        com.baba.callvault.transcription.TranscriptionKick.request(context, com.baba.callvault.transcription.TranscriptionKick.Reason.CALL_END)
         // A next recording of the same app moments from now is this call split, not a new outgoing one (C20).
         val callPkg = currentCallPackage
         currentCallPackage?.let { VoipRingMemory.noteRecordingEnded(it, android.os.SystemClock.elapsedRealtime()) }

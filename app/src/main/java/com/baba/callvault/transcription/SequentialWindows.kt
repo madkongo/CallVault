@@ -15,16 +15,19 @@ package com.baba.callvault.transcription
  * start, so a pass "from 5:00" decodes nothing. Walking the file once and handing out a window each time enough
  * audio has piled up keeps peak memory at one window (the long-call rule of issue #63) without any seek.
  *
- * A window is handed out only when [windowMs] plus [minTailMs] has piled up, and it is the first [windowMs] of it. So
- * whatever is left when the file ends is at least [minTailMs] of new audio: the same "no short tail" rule as
- * [ChunkPlan.plan], reached without knowing the length. After a window the sink keeps its last [overlapMs] as the
- * next window's run-up ([ChunkPlan.OVERLAP_MS]'s job).
+ * The windows sit on the ChunkPlan grid (G10-C r2): window 0 is `[0, windowMs)`, window k ≥ 1 starts at
+ * `k × windowMs − overlapMs` ([ChunkPlan.plannedFromMs]), keeps from `k × windowMs` and ends at `(k + 1) × windowMs`, so it
+ * is [windowMs] plus its [overlapMs] run-up, exactly like a seekable pass and a cloud container piece. A window is handed
+ * out only when it plus [minTailMs] has piled up, so whatever is left when the file ends is at least [minTailMs] of new
+ * audio: the same "no short tail" rule as [ChunkPlan.plan], reached without knowing the length. (Before r2 each window was
+ * [windowMs] including its run-up, so window k started at `k × (windowMs − overlapMs)` and a pass checkpoint could never
+ * match the sequential plan.)
  *
  * Pure bookkeeping over a [PcmShortSink]; no Android. One instance per decode.
  */
 internal class SequentialWindows(
     private val windowMs: Long = ChunkPlan.TARGET_CHUNK_MS,
-    private val overlapMs: Long = ChunkPlan.OVERLAP_MS,
+    val overlapMs: Long = ChunkPlan.OVERLAP_MS,
     private val minTailMs: Long = ChunkPlan.MIN_TAIL_MS,
 ) {
     /**
@@ -45,10 +48,14 @@ internal class SequentialWindows(
 
     private fun frames(ms: Long, sampleRate: Int): Int = (ms * sampleRate / MS_PER_SECOND).toInt()
 
+    /** The next window's length: [windowMs] for the first, [windowMs] plus its run-up after that. */
+    private fun windowFrames(sampleRate: Int): Int =
+        frames(windowMs, sampleRate) + if (handedOut == 0) 0 else frames(overlapMs, sampleRate)
+
     /** Whether a window and its minimum tail have piled up, so [next] may be called. */
     fun ready(sink: PcmShortSink, sampleRate: Int, channels: Int): Boolean =
         sampleRate > 0 && channels > 0 &&
-            sink.size >= (frames(windowMs, sampleRate) + frames(minTailMs, sampleRate)).toLong() * channels
+            sink.size >= (windowFrames(sampleRate) + frames(minTailMs, sampleRate)).toLong() * channels
 
     /**
      * The first window of the sink; then drops everything but its run-up. Call only when [ready]. [consume] sees the
@@ -61,10 +68,11 @@ internal class SequentialWindows(
         firstOutMs: Long,
         consume: (Window) -> Unit = {},
     ): Window {
-        val windowFrames = frames(windowMs, sampleRate)
+        val windowFrames = windowFrames(sampleRate)
         val window = describe(windowFrames, sampleRate, channels, firstOutMs)
         consume(window)
         val overlapFrames = frames(overlapMs, sampleRate).coerceAtMost(windowFrames)
+        // The next window starts one run-up before the next grid line: everything but the last run-up goes.
         val dropFrames = windowFrames - overlapFrames
         sink.dropFront(dropFrames * channels)
         droppedFrames += dropFrames

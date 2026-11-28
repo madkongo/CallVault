@@ -348,9 +348,9 @@ object TranscriptionEngine {
 
             // One whisper pass over [audio], whose text is trusted from [chunk] on (chunk.decodeFromMs is where the audio
             // REALLY started, which a seek may have moved earlier than planned).
-            fun passOver(audio: FloatArray, chunk: ChunkPlan.Chunk, index: Int, total: Int) {
+            fun passOver(audio: FloatArray, chunk: ChunkPlan.Chunk, index: Int, total: Int): List<TranscriptSegment> {
                 // A slice decoded after a Stop is never handed to whisper (N2-118).
-                if (token.isInterrupted) return
+                if (token.isInterrupted) return emptyList()
                 token.passIndex = index + 1
                 token.passCount = total
                 // Bracketed as tightly as possible around the native call: outside it, the counter
@@ -375,48 +375,77 @@ object TranscriptionEngine {
 
                 // Stitched against where the audio REALLY started. Using the planned offset instead would skew every
                 // timestamp in the chunk by up to one sync interval.
-                all += ChunkPlan.stitch(raw, chunk)
+                return ChunkPlan.stitch(raw, chunk)
             }
+
+            // Finished passes are kept and a resumed run skips them (G10 §4.4); every pass is still decoded, for the
+            // labeller. Only the first DEFAULT decode of a transcription run (never a fallback or a clip) is checkpointed.
+            fun checkpoint(plan: String): PassCheckpoint.Session? =
+                if (speakers != null && settings == DecodeSettings.DEFAULT && token.kind in RunKind.TRANSCRIPTION) {
+                    PassCheckpoint.open(
+                        context, token.name,
+                        PassCheckpoint.onDeviceKey(context, token.name, uri, modelPath, vadModelPath, language, prompt, settings, plan),
+                        token.id,
+                    )
+                } else null
 
             if (sequential) {
                 var passes = 0
-                AudioDecoder.decodeWindows(
-                    context, uri,
-                    onInterleaved = speakers?.let { labeller ->
-                        { pcm, len, channels, rate, startMs ->
-                            runCatching { labeller.accept(pcm, len, channels, rate, startMs) }
-                                .onFailure { AppLogger.w(TAG, "speaker labelling skipped this pass: ${it.message}") }
-                            Unit
+                val resume = SequentialResume(checkpoint(PassCheckpoint.SEQUENTIAL_PLAN))
+                all += resume.run(
+                    isInterrupted = { token.isInterrupted },
+                    walk = { labelFrom, stopWalk, onWindow ->
+                        var offered = 0
+                        try {
+                            AudioDecoder.decodeWindows(
+                                context, uri,
+                                onInterleaved = speakers?.let { labeller ->
+                                    { pcm, len, channels, rate, startMs ->
+                                        // A window the labeller already heard in a walk a doubt cut short is not offered twice.
+                                        if (offered++ >= labelFrom) {
+                                            runCatching { labeller.accept(pcm, len, channels, rate, startMs) }
+                                                .onFailure { AppLogger.w(TAG, "speaker labelling skipped this pass: ${it.message}") }
+                                        }
+                                        Unit
+                                    }
+                                },
+                                shouldStop = { token.isInterrupted || stopWalk() },
+                            ) { window ->
+                                passes = window.index + 1
+                                chunkIndex = window.index
+                                if (passes > chunkCount) chunkCount = passes
+                                token.passIndex = passes
+                                token.passCount = chunkCount
+                                if (window.audio.isEmpty()) AppLogger.w(TAG, "Pass $passes decoded no audio")
+                                onWindow(SequentialResume.Window(window.index, window.audio, window.chunk))
+                            }
+                        } catch (e: InterruptedException) {
+                            // A doubt ends this walk on purpose; a stop goes on to the runner as before.
+                            if (!stopWalk() || token.isInterrupted) throw e
                         }
                     },
-                    shouldStop = { token.isInterrupted },
-                ) { window ->
-                    passes = window.index + 1
-                    chunkIndex = window.index
-                    if (passes > chunkCount) chunkCount = passes
-                    if (token.isInterrupted) return@decodeWindows
-                    if (window.audio.isEmpty()) {
-                        AppLogger.w(TAG, "Pass $passes decoded no audio")
-                        return@decodeWindows
-                    }
-                    passOver(window.audio, window.chunk, window.index, chunkCount)
-                }
+                    whisper = { audio, chunk, index -> passOver(audio, chunk, index, chunkCount) },
+                )
+                token.resumedPasses = resume.resumed
                 if (passes == 0) AppLogger.w(TAG, "The recording decoded no audio")
             } else {
-                plan.forEachIndexed { index, chunk ->
-                    chunkIndex = index
-                    if (token.isInterrupted) return@forEachIndexed
-
-                    // Decoded here, inside the loop, and released at the end of it. This is the whole
-                    // point: only one slice is ever on the heap. Shared with the cloud path — see ChunkDecode.
-                    val slice = ChunkDecode.decode(context, uri, plan, index, speakers) { token.isInterrupted }
-
-                    if (slice.audio.isEmpty()) {
-                        AppLogger.w(TAG, "Pass ${index + 1}/${plan.size} decoded no audio")
-                        return@forEachIndexed
-                    }
-                    passOver(slice.audio, chunk.copy(decodeFromMs = slice.startMs), index, plan.size)
-                }
+                val resume = PassResume(checkpoint(PassCheckpoint.seekablePlan(length.seekableMs)).takeIf { plan.all { it.endMs > 0L } }, plan)
+                all += resume.run(
+                    isInterrupted = { token.isInterrupted },
+                    decode = { index, feedLabeller ->
+                        chunkIndex = index
+                        token.passIndex = index + 1
+                        token.passCount = plan.size
+                        // Decoded here, inside the loop, and released at the end of it. This is the whole
+                        // point: only one slice is ever on the heap. Shared with the cloud path — see ChunkDecode.
+                        val slice = ChunkDecode.decode(context, uri, plan, index, speakers.takeIf { feedLabeller }) { token.isInterrupted }
+                        if (slice.audio.isEmpty()) AppLogger.w(TAG, "Pass ${index + 1}/${plan.size} decoded no audio")
+                        PassResume.Slice(slice.startMs, slice.audio)
+                    },
+                    whisper = { audio, chunk, index -> passOver(audio, chunk, index, plan.size) },
+                )
+                token.resumedPasses = resume.resumed
+                if (resume.resumed > 0) AppLogger.i(TAG, "Resumed from a checkpoint: ${resume.resumed} of ${plan.size} pass(es) kept")
             }
 
             return all.also { AppLogger.i(TAG, "Produced ${it.size} segments across ${if (sequential) chunkCount else plan.size} pass(es)") }
