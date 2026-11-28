@@ -101,9 +101,57 @@ object SystemLogFilter {
      * to `CV` — which then fails to match the whitelist it was supposed to satisfy.
      */
     fun tagOf(line: String): String? {
-        val match = THREADTIME.find(line) ?: return null
-        return match.groupValues[1].trim().ifEmpty { null }
+        val match = HEADER.find(line) ?: return null
+        return match.groupValues[5].trim().ifEmpty { null }
     }
+
+    /** A line's header fields and its message (G12-B, design §3.9). */
+    data class Parts(
+        val stamp: String,
+        val uid: LogUid.Column,
+        val pid: Int,
+        val tid: Int,
+        val level: Char,
+        val tag: String,
+        val message: String,
+    )
+
+    /** [line]'s parts, or null when it is not a `threadtime` line. */
+    fun partsOf(line: String): Parts? {
+        val m = HEADER.find(line) ?: return null
+        val pid = m.groupValues[2].toIntOrNull() ?: return null
+        val tid = m.groupValues[3].toIntOrNull() ?: return null
+        return Parts(
+            stamp = line.substring(0, STAMP_LENGTH),
+            uid = LogUid.column(m.groups[1]?.value),
+            pid = pid,
+            tid = tid,
+            level = m.groupValues[4].first(),
+            tag = m.groupValues[5].trim(),
+            message = line.substring(m.range.last + 1),
+        )
+    }
+
+    /** The uid column of [line]: a number, a name, or absent (a dump without `-v uid`, or not a log line). */
+    fun uidColumnOf(line: String): LogUid.Column = HEADER.find(line)?.groups?.get(1)?.value.let { LogUid.column(it) }
+
+    /**
+     * [line] without its uid column: the debug fault `report_strip_uid` (device run B3) shows that the tag+process
+     * rule still classifies a recorder line when the column is missing.
+     */
+    fun stripUidColumn(line: String): String {
+        val m = HEADER.find(line) ?: return line
+        val uid = m.groups[1] ?: return line
+        val pidAt = m.groups[2]?.range?.first ?: return line
+        return line.removeRange(uid.range.first, pidAt)
+    }
+
+    /**
+     * A tag from this filter's fixed lists (ours, [ALLOWED_TAGS], [SYSTEM_TAGS], the event log's): the only tags the system
+     * report prints. Any other (another app's, or an OEM tag matched only by a pattern) is printed as `[tag]`.
+     */
+    fun isListedTag(tag: String): Boolean =
+        tag.startsWith(OWN_TAG_PREFIX) || tag in ALLOWED_TAGS || tag in SYSTEM_TAGS || EVENT_TAG_PREFIXES.any { tag.startsWith(it) }
 
     /**
      * Trims [lines] to the last [maxLines], and then to [maxBytes], always keeping the newest.
@@ -257,7 +305,7 @@ object SystemLogFilter {
     private fun parse(line: String): Parsed? {
         val m = HEADER.find(line) ?: return null
         val at = logClockMillis(line) ?: return null
-        return Parsed(m.groupValues[3].trim(), m.groupValues[1].toInt(), m.groupValues[2].toInt(), at)
+        return Parsed(m.groupValues[5].trim(), m.groupValues[2].toInt(), m.groupValues[3].toInt(), at)
     }
 
     /**
@@ -483,9 +531,11 @@ object SystemLogFilter {
 
     private val STAMP = Regex("""^(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\.(\d{3})""")
 
+    /**
+     * `MM-DD HH:MM:SS.mmm  [UID]  PID  TID L TAG: `. G12-B (design §3.9): the dump is taken with `-v uid`, which puts the
+     * writer's uid (a number or a name: `root`, `shell`, `u0_a123`) in front of the pid; a dump from an older recorder has
+     * none. Groups: 1 uid (optional), 2 pid, 3 tid, 4 level, 5 tag.
+     */
     private val HEADER =
-        Regex("""^\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3}\s+(\d+)\s+(\d+)\s+[VDIWEFS]\s+(\S.{0,63}?):\s""")
-
-    private val THREADTIME =
-        Regex("""^\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3}\s+\d+\s+\d+\s+[VDIWEFS]\s+(\S.{0,63}?):\s""")
+        Regex("""^\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}\.\d{3}\s+(?:(\d{1,10}|[A-Za-z_][A-Za-z0-9_]{0,31})\s+)?(\d+)\s+(\d+)\s+([VDIWEFS])\s+(\S.{0,63}?):\s""")
 }

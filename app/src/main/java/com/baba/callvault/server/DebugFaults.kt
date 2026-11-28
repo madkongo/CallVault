@@ -125,6 +125,12 @@ object DebugFaults {
 
         /** G10-C (run E5): Battery Saver as the transcription yield reads it, `on` (and no charger), `off` or `unread`. App side. */
         TX_SAVER("tx_saver", textValued = true),
+
+        /**
+         * G12-B (device run B3): the system report strips the `-v uid` column from every log line before deciding which are
+         * ours, so the tag+process fallback can be seen classifying a recorder line. App side, debug builds only.
+         */
+        REPORT_STRIP_UID("report_strip_uid"),
     }
 
     data class Set(val faults: Map<Fault, Long?>, val texts: Map<Fault, String> = emptyMap()) {

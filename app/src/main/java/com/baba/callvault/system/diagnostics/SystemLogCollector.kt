@@ -11,6 +11,7 @@ package com.baba.callvault.system.diagnostics
 import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.server.DebugFaults
 import com.baba.callvault.server.DiagnosticDumps
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.health.AppStopHistory
@@ -106,7 +107,7 @@ object SystemLogCollector {
         // fits through it, and the ADB fallback is refused in Shizuku mode (vivo, 2026-11-20: no main or system
         // log at all). A plain dump over the app's ADB shell — an older recorder, or none — is cut the same way here.
         val ours = ours(context)
-        val log = dump(context, "logcat_ours", "logcat -b main -b system -d -v threadtime", arg = SystemLogFilter.encodeOurs(ours))
+        val log = dump(context, "logcat_ours", "logcat -b main -b system -d -v threadtime -v uid", arg = SystemLogFilter.encodeOurs(ours))
             ?.takeIf { it.isNotBlank() }
             ?.let { SystemLogFilter.parsePrefiltered(it) ?: SystemLogFilter.parsePrefiltered(SystemLogFilter.prefilter(it.lineSequence(), ours, Int.MAX_VALUE)) }
         if (log == null || log.read == 0) {
@@ -180,12 +181,18 @@ object SystemLogCollector {
         val recorders = RecorderProcessReport.render(psOutput)
         // Next to the mic op: a running op carries no pid, so this list is how a reader sees what else runs as shell.
         val shellProcs = MicOpReport.shellProcesses(psOutput)
+        // Which lines are ours (§3.9): by uid, or by our tag AND a pid of ours in this same `ps` when the column is missing.
+        // DebugFaults.current() never throws (its property read is caught inside); always NONE in a release build.
+        val stripUid = DebugFaults.current().has(DebugFaults.Fault.REPORT_STRIP_UID)
+        val ourPids = LogUid.ourPids(psOutput, context.packageName)
+        val oursBy = oursBy(capped.map { if (stripUid) SystemLogFilter.stripUidColumn(it) else it }, context.applicationInfo.uid, ourPids)
 
         val dir = File(context.cacheDir, "logs").apply { mkdirs() }
         val out = File(dir, REPORT_NAME)
         runCatching {
             out.writeText(buildString {
                 appendLine(header(rawLines = log?.read ?: 0, kept = kept.size, attached = capped.size, gaps = gaps))
+                appendLine(oursBy)
                 appendLine(micActivity)
                 appendLine(micOps)
                 appendLine(recorders)
@@ -202,6 +209,29 @@ object SystemLogCollector {
         }
         AppLogger.i(TAG, "System report: ${capped.size} lines kept of ${kept.size} whitelisted; missing: ${gaps.size}")
         out
+    }
+
+    /**
+     * The `ours by:` line (G12-B, design §3.9): which guarantee decided the lines kept as CallVault's, so a reader knows.
+     * `uid` when every line carried the uid column, `tag+process (uid not available)` when none did (an older recorder, a
+     * ROM without the column), both with counts when mixed.
+     */
+    internal fun oursBy(lines: List<String>, appUid: Int, ourPids: Set<Int>): String {
+        var byUid = 0
+        var byTag = 0
+        var ours = 0
+        for (line in lines) {
+            val p = SystemLogFilter.partsOf(line) ?: continue
+            val (isOurs, by) = LogUid.isOurs(p.tag, p.pid, p.uid, appUid, ourPids)
+            if (by == LogUid.By.UID) byUid++ else byTag++
+            if (isOurs) ours++
+        }
+        val how = when {
+            byTag == 0 -> "uid"
+            byUid == 0 -> "tag+process (uid not available)"
+            else -> "uid ($byUid lines), tag+process (uid not available) ($byTag lines)"
+        }
+        return "ours by: $how; $ours of ${byUid + byTag} lines are CallVault's"
     }
 
     /**
