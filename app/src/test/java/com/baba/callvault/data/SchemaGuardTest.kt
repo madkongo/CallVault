@@ -102,12 +102,66 @@ class SchemaGuardTest {
         assertTrue("got $verdict", verdict is SchemaGuard.Verdict.Unknown)
     }
 
+    /** Every file of [name]'s set, by suffix, with its bytes ("" = the main file). */
+    private fun bytesOf(name: String): Map<String, List<Byte>> =
+        listOf("", "-wal", "-shm", "-journal").mapNotNull { suffix -> file("$name$suffix").takeIf { it.parentFile!!.list()!!.contains(it.name) }?.let { suffix to it.readBytes().toList() } }.toMap()
+
+    @Test
+    fun `r2 H1 - a corrupt file keeps every byte, companions included, and reads unreadable`() {
+        val f = file("recordings.db")
+        f.parentFile?.mkdirs()
+        f.writeBytes(ByteArray(4096) { 0x5A })
+        file("recordings.db-wal").writeBytes(ByteArray(64) { 0x11 })
+        file("recordings.db-shm").writeBytes(ByteArray(32) { 0x22 })
+        file("recordings.db-journal").writeBytes(ByteArray(16) { 0x33 })
+        val before = bytesOf("recordings.db")
+
+        val verdict = SchemaGuard.readFile(f, RecordingDatabase.SCHEMA_VERSION)
+
+        assertTrue("got $verdict", verdict is SchemaGuard.Verdict.Unknown)
+        assertEquals("the read-only pre-read must never delete or change a database file (Q39)", before, bytesOf("recordings.db"))
+    }
+
+    @Test
+    fun `r2 H1 - a file cut to half a page keeps its bytes`() {
+        val full = runBlocking {
+            RecordingDatabase.build(context, "recordings.db").apply { recordingDao().count(); close() }
+            file("recordings.db").readBytes()
+        }
+        file("recordings.db").writeBytes(full.copyOf(2048))
+        val before = bytesOf("recordings.db")
+
+        val verdict = SchemaGuard.readFile(file("recordings.db"), RecordingDatabase.SCHEMA_VERSION)
+
+        assertTrue("a cut file is never NEWER: $verdict", verdict !is SchemaGuard.Verdict.Newer)
+        assertEquals(before, bytesOf("recordings.db"))
+    }
+
+    @Test
+    fun `r2 H1 + M1 - the guard's own verdict on a file that is not a database deletes nothing - it is set aside whole`() {
+        val f = file("transcripts.db")
+        f.parentFile?.mkdirs()
+        f.writeBytes(ByteArray(8192) { 0x5A })
+        file("transcripts.db-wal").writeBytes(ByteArray(64) { 0x44 })
+        val before = bytesOf("transcripts.db")
+
+        val verdict = SchemaGuard.verdict(context, SchemaGuard.Db.TRANSCRIPTS)
+
+        assertEquals("set aside before anything opened it, so a new library may start", SchemaGuard.Verdict.Ok, verdict)
+        val set = AsideFiles.sets(f.parentFile!!.list()!!.toSet(), "transcripts.db").single()
+        assertEquals(AsideFiles.Tag.CORRUPT, set.tag)
+        assertEquals("every byte of every file is kept, under the set-aside name", before, bytesOf(set.base))
+        assertTrue("the user is to be told", set.base in DataRestore.untoldCorrupt(context))
+    }
+
     @Test
     fun `a newer recordings file is refused before Room is built, and every row is kept`() {
         val newer = RecordingDatabase.SCHEMA_VERSION + 1
         writeRecordingsAt(newer)
+        val before = bytesOf("recordings.db")
 
         assertEquals(SchemaGuard.Verdict.Newer(newer, RecordingDatabase.SCHEMA_VERSION), SchemaGuard.verdict(context, SchemaGuard.Db.RECORDINGS))
+        assertEquals("the pre-read changes no byte of the newer file", before, bytesOf("recordings.db"))
         try {
             RecordingDatabase.get(context)
             fail("get() must refuse a newer file")
