@@ -1785,6 +1785,9 @@ class RecordingForegroundService : Service() {
      * the call, so the two capture paths derive it identically and neither can drift from the other.
      */
     private suspend fun writeMetadataSidecar(name: String, lastModified: Long, packageName: String, appCallMix: Boolean) {
+        // The local call-family mark (#320, #45), kept whether or not the details file is on: display, share and save read
+        // it instead of listing the folder.
+        com.baba.callvault.data.transcripts.CallFamilyMarks.record(applicationContext, name, appCallMix)
         val parsed = RecordingsRepository.parseName(name)
         MetadataSidecar.writeIfEnabled(
             context = applicationContext,

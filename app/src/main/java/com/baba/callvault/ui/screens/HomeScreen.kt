@@ -2043,11 +2043,13 @@ fun HomeScreen(
         val speakerFamily by produceState<CallFamily.Family?>(null, displayName) {
             value = CallFamily.of(context, displayName)
         }
-        val channelMap by produceState(ChannelMap.UNKNOWN, displayName, speakerMapNonce) {
-            value = SpeakerTurnsRepository.mapFor(context, displayName)
+        // Resolved once per open (then cached per name): neutral sides until it is known, never a second listing.
+        val channelMap by produceState(ChannelMap.UNKNOWN, displayName, speakerMapNonce, speakerFamily) {
+            value = speakerFamily?.let { SpeakerTurnsRepository.mapFor(context, displayName, it) } ?: ChannelMap.UNKNOWN
         }
-        val speakersConfirmed = remember(speakerMapNonce) {
-            AppPreferences(context).getSpeakerMapConfirmed()
+        // Per family too (review G10-D r1): confirming an app call's sides says nothing about carrier calls.
+        val speakersConfirmed = remember(speakerMapNonce, speakerFamily) {
+            AppPreferences(context).getSpeakerMapConfirmed(app = speakerFamily == CallFamily.Family.APP)
         }
 
         // The note and the tags travel with an export. Read here rather than inside the sheet so
@@ -2192,17 +2194,23 @@ fun HomeScreen(
                 isGuess = !speakersConfirmed
             ),
             onChooseSpeakerMap = { chosen ->
-                val prefs = AppPreferences(context)
-                // The family on screen (#320): the old key is the carrier family's now; unknown yet is carrier, as before.
-                if (speakerFamily == CallFamily.Family.APP) prefs.setSpeakerMapOverrideApp(chosen.key)
-                else prefs.setSpeakerMapOverride(chosen.key)
-                prefs.setSpeakerMapConfirmed(true)
-                speakerMapNonce++
+                transcriptScope.launch {
+                    // The family of the transcript on screen (#320), resolved here rather than read from the screen's state,
+                    // so a Swap tapped before it resolved still writes the right family (review G10-D r1, kotlin L5). The old
+                    // key is the carrier family's. An unknown family shows neutral sides, and a Swap of those stores nothing.
+                    val family = CallFamily.of(context, displayName)
+                    if (family == CallFamily.Family.UNKNOWN) return@launch
+                    val prefs = AppPreferences(context)
+                    val app = family == CallFamily.Family.APP
+                    if (app) prefs.setSpeakerMapOverrideApp(chosen.key) else prefs.setSpeakerMapOverride(chosen.key)
+                    prefs.setSpeakerMapConfirmed(true, app = app)
+                    speakerMapNonce++
+                }
             },
             onConfirmSpeakers = {
                 // Confirming stores no mapping: agreeing with what was worked out leaves it free to
                 // improve as more calls are recorded, where pinning it would freeze today's guess.
-                AppPreferences(context).setSpeakerMapConfirmed(true)
+                AppPreferences(context).setSpeakerMapConfirmed(true, app = speakerFamily == CallFamily.Family.APP)
                 speakerMapNonce++
             },
             summaryState = sheetSummary,

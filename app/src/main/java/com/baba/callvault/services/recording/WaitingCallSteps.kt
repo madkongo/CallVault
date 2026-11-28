@@ -75,6 +75,8 @@ object WaitingCallSteps {
         val parsed = RecordingsRepository.parseName(name)
         val extras = waiting.extras
         val isVoip = extras?.isVoip == true
+        // The local call-family mark of a carrier-named call (#320, #45), whether or not the details file is on.
+        if (!isVoip) com.baba.callvault.data.transcripts.CallFamilyMarks.record(context, name, extras?.appCallMix == true)
         val startedAt = parsed.startedAtMillis ?: waiting.note.startedAtMillis
         MetadataSidecar.writeIfEnabled(
             context = context,

@@ -162,11 +162,18 @@ object SpeakerTurnsRepository {
      *   construction of the app-call capture);
      * - carrier family: [trustedMap], as before.
      */
-    suspend fun mapFor(context: Context, displayName: String): ChannelMap = when (CallFamily.of(context, displayName)) {
+    suspend fun mapFor(
+        context: Context,
+        displayName: String,
+        /** Already resolved by the caller (a screen computes it once, a batch through one [CallFamily.Resolver]). */
+        family: CallFamily.Family? = null,
+    ): ChannelMap = when (family ?: CallFamily.of(context, displayName)) {
         CallFamily.Family.APP ->
             ChannelMap.fromKey(AppPreferences(context).getSpeakerMapOverrideApp()).takeUnless { it == ChannelMap.UNKNOWN }
                 ?: ChannelMap.B_IS_FAR
         CallFamily.Family.CARRIER -> trustedMap(context)
+        // Not known: neutral labels, never a guess a summary would then store (review G10-D r1, kotlin L6).
+        CallFamily.Family.UNKNOWN -> ChannelMap.UNKNOWN
     }
 
     suspend fun trustedMap(context: Context): ChannelMap {

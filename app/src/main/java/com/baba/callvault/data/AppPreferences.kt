@@ -426,6 +426,8 @@ class AppPreferences(context: Context) {
         /** The app-call family's own answer (G10 §6.4, #320): app calls put the user on channel A by construction. */
         SPEAKER_MAP_OVERRIDE_APP("speaker_map_override_app"),
         SPEAKER_MAP_CONFIRMED("speaker_map_confirmed"),
+        /** The app-call family's own "the user has looked" (review G10-D r1): one answer per family. */
+        SPEAKER_MAP_CONFIRMED_APP("speaker_map_confirmed_app"),
         APP_LOCK_ENABLED("app_lock_enabled"),
         ALLOW_SCREENSHOTS("allow_screenshots"),
 
@@ -1438,6 +1440,13 @@ class AppPreferences(context: Context) {
     fun getSpeakerMapConfirmed(): Boolean = getBoolean(Key.SPEAKER_MAP_CONFIRMED, false)
 
     fun setSpeakerMapConfirmed(confirmed: Boolean) = setBoolean(Key.SPEAKER_MAP_CONFIRMED, confirmed)
+
+    /** Per call family (#320): [app] reads the app-call family's answer, else the carrier family's (the old key). */
+    fun getSpeakerMapConfirmed(app: Boolean): Boolean =
+        if (app) getBoolean(Key.SPEAKER_MAP_CONFIRMED_APP, false) else getSpeakerMapConfirmed()
+
+    fun setSpeakerMapConfirmed(confirmed: Boolean, app: Boolean) =
+        if (app) setBoolean(Key.SPEAKER_MAP_CONFIRMED_APP, confirmed) else setSpeakerMapConfirmed(confirmed)
 
     // -------- App lock --------
 

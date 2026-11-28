@@ -22,6 +22,7 @@ import com.baba.callvault.R
 import com.baba.callvault.data.SpeakerNames
 import com.baba.callvault.data.transcripts.LibraryRowActions
 import com.baba.callvault.data.transcripts.LibraryText
+import com.baba.callvault.data.transcripts.CallFamily
 import com.baba.callvault.data.transcripts.SpeakerTurnsRepository
 import com.baba.callvault.data.transcripts.export.BulkTextShare
 import com.baba.callvault.data.transcripts.export.ExportLabels
@@ -73,9 +74,11 @@ private suspend fun speakerNamesFor(
     displayName: String,
     title: String,
     labels: LibrarySpeakerLabels,
+    /** One per share or save batch: at most one folder listing between all its calls (review G10-D r1). */
+    families: CallFamily.Resolver = CallFamily.Resolver(context),
 ): SpeakerNames = SpeakerNames(
     // Per call family (#320): an app call's channels are never read through the carrier map.
-    map = SpeakerTurnsRepository.mapFor(context, displayName),
+    map = SpeakerTurnsRepository.mapFor(context, displayName, families.of(displayName)),
     you = labels.you,
     contact = title,
     sideA = labels.sideA,
@@ -160,9 +163,10 @@ internal suspend fun shareCalls(
     speakers: LibrarySpeakerLabels,
     exportLabels: ExportLabels,
 ) {
+    val families = CallFamily.Resolver(context)
     suspend fun transcriptOf(call: ShareableCall): String? =
         if (SharePart.TRANSCRIPT in ticks && call.hasTranscript) {
-            LibraryText.transcriptText(context, call.displayName, speakerNamesFor(context, call.displayName, call.title, speakers))
+            LibraryText.transcriptText(context, call.displayName, speakerNamesFor(context, call.displayName, call.title, speakers, families))
         } else null
 
     suspend fun summaryOf(call: ShareableCall): String? =
