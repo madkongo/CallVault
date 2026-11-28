@@ -251,11 +251,9 @@ class AlwaysOnLogScanGuardTest {
                     }
                     if (k == 0 && args.size > 1 && contextArg.matches(expr)) continue
                     // A named argument: only a text-like one carries a line (`always = true`, `gate = g` do not).
-                    namedArg.find(expr)?.let { na ->
-                        val name = expr.substringBefore('=').trim()
-                        if (name !in TEXT_ARGS) continue
-                        expr = expr.substring(na.range.last + 1).trim()
-                    }
+                    // A named argument's VALUE is scanned whatever its name (round 5, R4-M2: fail closed); only a provably
+                    // safe value (`always = true`) passes.
+                    namedArg.find(expr)?.let { na -> expr = expr.substring(na.range.last + 1).trim() }
                     if (!safe(expr, ctx, 0)) {
                         val at = start + (cl.code.substring(start).length - cl.code.substring(start).trimStart().length)
                         val hit = cl.hit(at)
@@ -285,7 +283,6 @@ class AlwaysOnLogScanGuardTest {
         /** A call of one of the fixed sinks (all its arguments are scanned). */
         private val BASE_NAME = Regex("""(?:CallEndLog\.record|TransportTimeline\.\w+|UsbDebuggingEvents\.record|SetupJournal\.record|DriveCopyJournal\.record|(?<![\w])(?:\w+\.)?(?:journal|timeline))\s*\($""")
 
-        private val TEXT_ARGS = setOf("line", "text", "message", "msg", "detail", "why", "what", "reason", "note")
 
         /** Inside a forwarder (`journal`, `timeline`, or a derived one), its own parameters: every call to it is scanned. */
         private fun wrapperParams(cl: Cleaned, fn: Fn?, forwarders: Set<String>): Set<String> {
@@ -785,6 +782,8 @@ class AlwaysOnLogScanGuardTest {
             """journal("first ${'$'}{if (list.isNotEmpty()) list.first().displayName else "none"}")""",
             """journal("x ${'$'}{displayName.ifEmpty { CallEndLog.safeName(x) }}")""",
             "fun f(ctx: Context) {\n    var line = \"start\"\n    line = contactName\n    CallEndLog.record(ctx, line)\n}",
+            // Round 5 (R4-M2): a named argument is scanned whatever its name.
+            """DriveCopyJournal.record(ctx, rawLine = name)""",
             // Round 4 (R3-M1): the six forms.
             "fun f(ctx: Context) {\n    var line = \"from \"\n    line += contactName\n    CallEndLog.record(ctx, line)\n}",
             "fun f(ctx: Context) {\n    val who = CallEndLog.safeName(a)\n        ?: contactName\n    CallEndLog.record(ctx, who)\n}",
