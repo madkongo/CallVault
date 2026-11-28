@@ -1,0 +1,250 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.utils.safelog
+
+import com.baba.callvault.system.diagnostics.RecorderProcessReport
+import com.baba.callvault.system.diagnostics.ReportPackages
+import com.baba.callvault.utils.SaltedKey
+import java.util.Locale
+
+/**
+ * The texts [Arg]'s factories print (BabApps #484, design W3-G12B2 §1.2), as pure functions, and each kind's OUTPUT
+ * grammar ([isValidOutput]), which SafeWire's decode checks again. Every function is closed: a value outside its cap,
+ * list or shape prints a placeholder that keeps the kind and, for text, the length (`<big>`, `<mime:12ch>`), never the
+ * value.
+ */
+internal object ArgText {
+
+    const val BIG = "<big>"
+    const val OUR_CODE = "com.baba."
+    const val ENUM_OTHER = "<enum>"
+    const val CLASS_OTHER = "<class>"
+    const val LIST_MAX = 32
+
+    // Caps (security R2-M1): a national phone number has 8-10 digits and an E.164 one up to 15, so every unit cap is below
+    // the size a whole number could pass as; 8-9 digit values below a cap cannot be told from a number by size (§1.2).
+    const val COUNT_MAX = 9_999_999L
+    const val SEQ_MAX = 9_999_999L
+    const val MS_MAX = 360_000_000L
+    const val BYTES_MAX = 100_000_000_000L
+    const val SECONDS_MAX = 100_000_000L
+    const val PID_MAX = 9_999_999L
+    const val STATUS_MAX = 99_999L
+    const val DEC_MAX = 1_000_000.0
+    const val DEC_PLACES_MAX = 3
+    private const val PORT_MAX = 65_535
+    private const val ERRNO_MAX = 200
+
+    /** 2020-01-01T00:00Z and 2100-01-01T00:00Z. */
+    const val EPOCH_MIN = 1_577_836_800_000L
+    const val EPOCH_MAX = 4_102_444_800_000L
+    const val TIME_OTHER = "<time>"
+
+    fun capped(v: Long, max: Long): String = if (v in -max..max) v.toString() else BIG
+
+    fun port(n: Int): String = if (n in 0..PORT_MAX) n.toString() else "?"
+
+    fun errno(n: Int): String {
+        val name = FailureText.ERRNO.entries.firstOrNull { it.value == n }?.key
+        return when {
+            name != null -> "errno $n $name"
+            n in 1..ERRNO_MAX -> "errno $n"
+            else -> "errno ?"
+        }
+    }
+
+    fun epochMs(v: Long): String = if (v in EPOCH_MIN..EPOCH_MAX) v.toString() else TIME_OTHER
+
+    fun dec(v: Double, places: Int): String {
+        if (v.isNaN() || v.isInfinite()) return "?"
+        if (v > DEC_MAX || v < -DEC_MAX) return BIG
+        return String.format(Locale.ROOT, "%.${places.coerceIn(0, DEC_PLACES_MAX)}f", v)
+    }
+
+    fun id(v: Long, salt: String): String = if (salt.isBlank()) "<id>" else "id:" + SaltedKey.render(v.toString(), salt)
+
+    fun key(value: String, salt: String): String = SaltedKey.render(value, salt)
+
+    /** A class's simple name: `[A-Za-z0-9_$]{1,48}`, else `<class>` (security L2). */
+    fun simpleClass(simple: String): String = if (SIMPLE_CLASS.matches(simple)) simple else CLASS_OTHER
+
+    private val SIMPLE_CLASS = Regex("[A-Za-z0-9_$]{1,48}")
+
+    fun ssid(text: String?): String =
+        if (text.isNullOrBlank() || text == "<unknown ssid>" || text == "\"\"") "(none)" else "[ssid]"
+
+    // ---- packages ----
+
+    /** Ours is fixed here, never a parameter (general H2). */
+    val OUR_PACKAGES = setOf("com.baba.callvault", "com.baba.callvault.instrtest")
+    private val ALWAYS_PACKAGES = setOf("android", "com.android.shell")
+
+    fun pkg(name: String, salt: String): String = when {
+        name in OUR_PACKAGES || name in ALWAYS_PACKAGES || name in ReportPackages.KNOWN_CALLING_APPS -> name
+        salt.isBlank() -> "<pkg>"
+        else -> "pkg:" + SaltedKey.render(name, salt)
+    }
+
+    // ---- closed lists ----
+
+    val MIMES = setOf(
+        "audio/ogg", "audio/opus", "audio/mp4", "audio/mp4a-latm", "audio/m4a", "audio/x-m4a", "audio/mpeg", "audio/mp3",
+        "audio/wav", "audio/x-wav", "audio/wave", "audio/aac", "audio/aac-adts", "audio/amr", "audio/amr-wb", "audio/3gpp",
+        "audio/flac", "audio/x-flac", "audio/raw", "audio/*", "video/mp4", "video/3gpp", "application/ogg", "application/json",
+        "application/octet-stream", "text/plain", "text/markdown", "*/*",
+    )
+
+    /** Whisper's language codes the app offers, plus their legacy forms (TranscriptionLanguageChoice) and `auto`. */
+    val LANGS = setOf(
+        "he", "en", "ar", "zh", "fr", "de", "hu", "it", "pl", "pt", "ru", "es", "vi", "el", "fa", "uk", "ur", "bn", "yue", "tr",
+        "hi", "iw", "in", "id", "ji", "yi", "ja", "ko", "nl", "sv", "cs", "ro", "auto",
+    )
+
+    /** `init.svc.*` values. */
+    val SVC_STATES = setOf("running", "stopped", "restarting", "stopping", "(empty)")
+
+    /** USB gadget functions as `sys.usb.config` and `dumpsys usb` print them. */
+    val USB_FUNCTIONS = setOf(
+        "none", "adb", "mtp", "ptp", "rndis", "ncm", "midi", "accessory", "audio_source", "uvc", "mass_storage", "hisuite",
+        "charging", "diag", "serial_cdev", "rmnet", "dpl",
+    )
+
+    /** Document and media authorities a URI may name (design S11): our storage, Drive, the platform's own. */
+    val URI_AUTHORITIES = setOf(
+        "com.android.externalstorage.documents", "com.android.providers.downloads.documents",
+        "com.android.providers.media.documents", "media", "com.google.android.apps.docs.storage",
+        "com.google.android.apps.docs.storage.legacy", "com.baba.callvault.fileprovider", "com.baba.callvault.documents",
+    )
+
+    private fun other(kind: String, text: String) = "<$kind:${text.length.coerceAtMost(LEN_MAX)}ch>"
+
+    private const val LEN_MAX = 99_999
+
+    fun mime(text: String): String = text.lowercase(Locale.ROOT).let { if (it in MIMES) it else other("mime", text) }
+
+    fun lang(text: String): String = text.lowercase(Locale.ROOT).let { if (it in LANGS) it else other("lang", text) }
+
+    fun svcState(text: String): String {
+        val t = text.trim().ifEmpty { "(empty)" }
+        return if (t in SVC_STATES) t else other("svc", text)
+    }
+
+    fun usbFunctions(text: String): String {
+        val parts = text.trim().split(',')
+        return if (parts.isNotEmpty() && parts.size <= USB_PARTS_MAX && parts.all { it in USB_FUNCTIONS }) parts.joinToString(",") else other("usbfn", text)
+    }
+
+    private const val USB_PARTS_MAX = 8
+
+    /** `content://<authority>` for a known authority, `<uri:file>` for a file URI, else `<uri:Nch>`; never a path. */
+    fun uri(text: String): String {
+        val t = text.trim()
+        if (t.startsWith("file:")) return "<uri:file>"
+        if (!t.startsWith(CONTENT)) return other("uri", text)
+        val authority = t.substring(CONTENT.length).substringBefore('/').substringBefore('?').substringBefore('#')
+        return if (authority in URI_AUTHORITIES) "$CONTENT$authority" else other("uri", text)
+    }
+
+    private const val CONTENT = "content://"
+
+    // ---- processes and threads ----
+
+    /** RecorderProcessReport's shown name, accepted only when it is in this closed grammar; else `[other]`. */
+    fun process(args: String, user: String?): String {
+        val shown = runCatching { RecorderProcessReport.shownName(args, user) }.getOrDefault(PROC_OTHER)
+        return if (isProcess(shown)) shown else PROC_OTHER
+    }
+
+    private const val PROC_OTHER = "[other]"
+
+    private val PROC_BASES = setOf(
+        "app_process", "app_process64", "adbd", "shizuku_server", "sh", "logcat", "dumpsys", "system_server",
+        "com.baba.callvault", "com.baba.callvault:recorder", "com.baba.callvault:drive",
+        "com.baba.callvault.instrtest", "com.baba.callvault.instrtest:recorder", "com.baba.callvault.instrtest:drive",
+    )
+
+    private val PROC_SUFFIXES = setOf(
+        "", " (CallVault's recorder)", " (not CallVault's)", " (CallVault's recorder's scrcpy capture, by its arguments)",
+        " (likely CallVault's: an audio-only scrcpy while CallVault's recorder is not running)",
+    )
+
+    private fun isProcess(t: String): Boolean = t == PROC_OTHER || PROC_BASES.any { b -> t.startsWith(b) && t.substring(b.length) in PROC_SUFFIXES }
+
+    private val THREAD_SHAPES = listOf(
+        Regex("main"), Regex("DefaultDispatcher-worker-\\d{1,4}"), Regex("cv-[a-z]{1,20}(?:-[a-z]{1,20}){0,3}"),
+        Regex("Binder:\\d{1,7}_[0-9A-F]{1,4}"), Regex("pool-\\d{1,4}-thread-\\d{1,4}"),
+    )
+
+    fun threadName(name: String): String = if (THREAD_SHAPES.any { it.matches(name) }) name else "<thread>"
+
+    private val OUR_PROCESS = Regex("com\\.baba\\.callvault(?:\\.instrtest)?(?::[a-z_]{1,20})?")
+
+    fun ourProcess(name: String): String = if (OUR_PROCESS.matches(name)) name else "<proc>"
+
+    private val APK = Regex("/data/app/(?:~~[A-Za-z0-9_=-]{1,64}/)?com\\.baba\\.callvault(?:\\.instrtest)?-[A-Za-z0-9_=-]{1,64}/base\\.apk")
+
+    fun apkPath(path: String): String = if (APK.matches(path)) path else "<apk>"
+
+    // ---- output grammars (what decode accepts) ----
+
+    private val SIGNED = Regex("-?\\d{1,12}")
+    private val KEY_FORM = Regex("k:[0-9a-f]{16}")
+    private val DEC_FORM = Regex("-?\\d{1,7}(?:\\.\\d{1,3})?")
+    private val ERRNO_FORM = Regex("errno (?:\\?|(\\d{1,3})(?: (E[A-Z]{2,14}))?)")
+    private val PORT_FORM = Regex("\\d{1,5}")
+    private val EPOCH_FORM = Regex("\\d{13}")
+    private val OTHER_FORM = Regex("<(mime|lang|svc|usbfn|uri):\\d{1,5}ch>")
+
+    private fun numberIn(text: String, max: Long): Boolean =
+        text == BIG || (SIGNED.matches(text) && text.toLong().let { it in -max..max })
+
+    private fun otherOf(kind: String, text: String) = OTHER_FORM.matchEntire(text)?.groupValues?.get(1) == kind
+
+    /** Whether [text] is something [kind]'s factory can print. LINE, LIST, CODE, CLASS, FAIL, SKEL and SYSLINE are decoded elsewhere. */
+    fun isValidOutput(kind: ArgKind, text: String): Boolean = when (kind) {
+        ArgKind.COUNT -> numberIn(text, COUNT_MAX)
+        ArgKind.SEQ -> numberIn(text, SEQ_MAX)
+        ArgKind.MS -> numberIn(text, MS_MAX)
+        ArgKind.BYTES -> numberIn(text, BYTES_MAX)
+        ArgKind.SECONDS -> numberIn(text, SECONDS_MAX)
+        ArgKind.PID, ArgKind.UID -> numberIn(text, PID_MAX)
+        ArgKind.STATUS -> numberIn(text, STATUS_MAX)
+        ArgKind.PORT -> text == "?" || (PORT_FORM.matches(text) && text.toInt() <= PORT_MAX)
+        ArgKind.ERRNO -> ERRNO_FORM.matchEntire(text)?.let { m ->
+            val n = m.groupValues[1]
+            val name = m.groupValues[2]
+            n.isEmpty() || (name.isEmpty() && n.toInt() in 1..ERRNO_MAX && FailureText.ERRNO.values.none { it == n.toInt() }) ||
+                FailureText.ERRNO[name] == n.toIntOrNull()
+        } == true
+        ArgKind.EPOCH -> text == TIME_OTHER || (EPOCH_FORM.matches(text) && text.toLong() in EPOCH_MIN..EPOCH_MAX)
+        ArgKind.DEC -> text == BIG || text == "?" || (DEC_FORM.matches(text) && text.toDouble().let { it in -DEC_MAX..DEC_MAX })
+        ArgKind.ID -> text == "<id>" || (text.startsWith("id:") && isSaltedKey(text.removePrefix("id:")))
+        ArgKind.FLAG -> text == "true" || text == "false"
+        ArgKind.REC -> RecordingName.isOutput(text)
+        ArgKind.HOST -> text in HostClass.OUTPUTS
+        ArgKind.SSID -> text == "[ssid]" || text == "(none)"
+        ArgKind.KEY -> text == SaltedKey.NO_SALT || isSaltedKey(text)
+        ArgKind.PKG -> text in OUR_PACKAGES || text in ALWAYS_PACKAGES || text in ReportPackages.KNOWN_CALLING_APPS || text == "<pkg>" ||
+            (text.startsWith("pkg:") && isSaltedKey(text.removePrefix("pkg:")))
+        ArgKind.MIME -> text in MIMES || otherOf("mime", text)
+        ArgKind.LANG -> text in LANGS || otherOf("lang", text)
+        ArgKind.SVC -> text in SVC_STATES || otherOf("svc", text)
+        ArgKind.USBFN -> text.split(',').let { p -> p.size <= USB_PARTS_MAX && p.all { it in USB_FUNCTIONS } } || otherOf("usbfn", text)
+        ArgKind.URI -> text == "<uri:file>" || otherOf("uri", text) ||
+            (text.startsWith(CONTENT) && text.removePrefix(CONTENT) in URI_AUTHORITIES)
+        ArgKind.PROC -> isProcess(text)
+        ArgKind.THREAD -> text == "<thread>" || THREAD_SHAPES.any { it.matches(text) }
+        ArgKind.OURPROC -> text == "<proc>" || OUR_PROCESS.matches(text)
+        ArgKind.APK -> text == "<apk>" || APK.matches(text)
+        ArgKind.CODE, ArgKind.CLASS, ArgKind.FAIL, ArgKind.SKEL, ArgKind.SYSLINE, ArgKind.LINE, ArgKind.LIST -> false
+    }
+
+    /** SaltedKey's form: `k:` and 16 lower-case hex with at least one letter. */
+    private fun isSaltedKey(t: String): Boolean = KEY_FORM.matches(t) && t.drop(2).any { it in 'a'..'f' }
+}
