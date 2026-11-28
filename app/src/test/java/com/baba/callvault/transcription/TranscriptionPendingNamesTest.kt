@@ -228,6 +228,22 @@ class TranscriptionPendingNamesTest {
     // ---- r3: the "can run again" line, and a download in progress ----
 
     @Test
+    fun `can run again is told only when held work is ready again, never when the work just went away`() {
+        AppPreferences(context).setTranscriptionMode(TranscriptionMode.AFTER_EACH_CALL)
+        modelFile().delete()
+        TranscriptionScheduler.transcribeAfterCallIfEnabled(context, A)
+        assertEquals(emptySet<String>(), names())
+        WorkManager.getInstance(context).cancelUniqueWork(TranscriptionScheduler.AFTER_CALL_WORK_PREFIX + A).result.get()
+        names()
+        assertFalse("told 'can run again' while the model is still missing: ${timeline()}", timeline().contains("transcription can run again"))
+
+        installModel()
+        TranscriptionScheduler.transcribeAfterCallIfEnabled(context, B)
+        assertEquals(setOf(B), names())
+        assertEquals(1, Regex("transcription can run again").findAll(timeline()).count())
+    }
+
+    @Test
     fun `a speech model download in progress keeps the hold, so calls do not move during it`() {
         AppPreferences(context).setTranscriptionMode(TranscriptionMode.AUTOMATIC)
         TranscriptionScheduler.apply(context)

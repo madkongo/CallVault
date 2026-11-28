@@ -74,7 +74,7 @@ internal object TranscriptionPendingNames : AfterCallPending {
         if (sweepLive && engines.ready(named = false, service = null)) {
             named += sweepCandidates(context, rows) ?: return unknown(context, "the transcript states were unread")
         }
-        tellBlockers(context, engines.blocking)
+        tellBlockers(context, engines.blocking, engines.anyReady)
         return RenameForwarding.withForwardedNames(context, named) ?: unknown(context, "the rename forwarding was unread")
     }
 
@@ -85,13 +85,15 @@ internal object TranscriptionPendingNames : AfterCallPending {
     private class Engines(private val context: Context) {
         private val answers = HashMap<Pair<Boolean, String?>, TranscriptionCanRun.Blocker?>()
         val blocking = HashSet<TranscriptionCanRun.Blocker>()
+        /** Some live work was checked and found able to run (r3 L1: only that ends a hold). */
+        var anyReady = false
         fun ready(named: Boolean, service: String?): Boolean {
             val blocker = answers.getOrPut(named to service) {
                 runCatching { TranscriptionCanRun.blocker(context, named, service?.let { TranscriptionService.fromKey(it) }) }
                     // An engine that cannot even be asked: count the work (keep the copy), never let it go on a guess.
                     .getOrNull()
             }
-            if (blocker != null) blocking += blocker
+            if (blocker != null) blocking += blocker else anyReady = true
             return blocker == null
         }
     }
@@ -99,7 +101,12 @@ internal object TranscriptionPendingNames : AfterCallPending {
     /** The causes last told, so each change is told once, not each run. Null: nothing told in this process yet. */
     private val told = java.util.concurrent.atomic.AtomicReference<Set<TranscriptionCanRun.Blocker>?>(null)
 
-    private fun tellBlockers(context: Context, now: Set<TranscriptionCanRun.Blocker>) {
+    /**
+     * One line per change of the causes that hold work back. The hold ends ("can run again") only when live work was checked and
+     * found ready (r3 L1); no live work at all says nothing, and the last cause stays the one told.
+     */
+    private fun tellBlockers(context: Context, now: Set<TranscriptionCanRun.Blocker>, anyReady: Boolean) {
+        if (now.isEmpty() && !anyReady) return
         val before = told.getAndSet(now)
         if (before == now || (before == null && now.isEmpty())) return
         CallEndLog.record(
