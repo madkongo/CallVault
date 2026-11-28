@@ -124,6 +124,11 @@ class TranscriptionRunner(
     internal var deferCause: TranscriptionDeferrals.Cause? = null
         private set
 
+    /** The catalog row a run decodes from: no row inside a success, a failure when the catalog cannot be read. A test seam. */
+    @androidx.annotation.VisibleForTesting
+    internal var catalogRow: suspend (String) -> Result<com.baba.callvault.data.recordings.db.RecordingEntry?> =
+        { name -> RecordingCatalog.findResult(context, name) }
+
     /** What a yielded run stood aside for (G10 §2.5 Yield row): the worker holds it (§4.2) instead of retrying. */
     var yieldReason: YieldReason? = null
         private set
@@ -257,11 +262,18 @@ class TranscriptionRunner(
             return false
         }
 
-        val uri = localUriFor(displayName) ?: run {
-            // Deleted between being queued and being reached. Nothing to decode and nothing to say. A
+        // G10 §7.5 "Now" (#216): Drive-only and gone are told apart in the always-on log; an unreadable catalog is unknown and waits.
+        val row = catalogRow(displayName).getOrElse {
+            CallEndLog.record(context, "transcription ${RunnerSkipLines.CATALOG_UNREAD} (${CallEndLog.safeName(displayName)})")
+            deferCause = TranscriptionDeferrals.Cause.CATALOG_UNREAD
+            return false
+        }
+        val uri = row?.localUri?.toUri() ?: run {
+            // Deleted between being queued and being reached, or only in Drive (the runner never downloads). A
             // "transcribe again" (#72) gets its finished row back rather than sitting queued.
             TranscribeAgainBackup.restore(context, dao, displayName)
-            AppLogger.i(TAG, "$displayName is no longer in the catalog; skipping")
+            val line = if (row == null) RunnerSkipLines.GONE else RunnerSkipLines.DRIVE_ONLY
+            CallEndLog.record(context, "transcription $line (${CallEndLog.safeName(displayName)})")
             return false
         }
 
@@ -771,4 +783,16 @@ class TranscriptionRunner(
             if (audio.isEmpty()) 0.0 else audio.maxOf { kotlin.math.abs(it) }.toDouble()
         }.getOrNull()
     }
+}
+
+/** The runner's always-on lines for a recording it has nothing on the phone to decode for (G10 §7.5 "Now", #216). */
+internal object RunnerSkipLines {
+    /** The catalog has the recording, but only in Drive: the runner never downloads (F2 adds a confirmed tap download). */
+    const val DRIVE_ONLY = "skipped: no device copy (Drive only)"
+
+    /** The catalog has no row for it: deleted between being queued and being reached. */
+    const val GONE = "skipped: recording gone"
+
+    /** The catalog could not be read: unknown, so the run waits and is asked again (never "gone"). */
+    const val CATALOG_UNREAD = "skipped: recordings list unread; the run waits"
 }
