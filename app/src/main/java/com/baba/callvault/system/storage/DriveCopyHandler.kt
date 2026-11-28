@@ -115,6 +115,10 @@ object DriveCopyHandler {
         if (TEST_SEND_LIST_INLINE) return DriveCopyProtocol.listReply(answer)
         return try {
             val dir = DriveCopyProtocol.listDir(context)
+            DriveCopyProtocol.listDirProblem(context)?.let { problem ->
+                log("LIST failed: $problem")
+                return DriveCopyProtocol.failureReply(problem)
+            }
             DriveCopyProtocol.sweepOldListDirOnce(context)
             DriveCopyProtocol.sweepStaleListFiles(dir)
             val reply = DriveCopyProtocol.listReplyViaFile(answer, dir)

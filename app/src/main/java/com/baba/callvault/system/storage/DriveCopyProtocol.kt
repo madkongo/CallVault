@@ -308,6 +308,23 @@ object DriveCopyProtocol {
         return true
     }
 
+    /**
+     * Why the copier cannot write [listDir], or null when it can (round 2): the copier must run as the app's uid (the `:drive`
+     * process is not isolated) and the folder must be a writable directory. Checked before every list reply; a problem is a failed
+     * listing with this reason, never a reply pointing at a file that is not there.
+     */
+    fun listDirProblem(context: Context, myUid: Int = android.os.Process.myUid()): String? = runCatching {
+        val app = context.applicationContext
+        if (myUid != app.applicationInfo.uid) return@runCatching "the list folder is not ours: the copier runs as another uid"
+        val dir = listDir(app)
+        dir.mkdirs()
+        when {
+            !dir.isDirectory -> "the list folder could not be made in noBackupFilesDir"
+            !dir.canWrite() -> "the list folder in noBackupFilesDir is not writable"
+            else -> null
+        }
+    }.getOrElse { "the list folder could not be checked: ${it.javaClass.simpleName}" }
+
     private val oldListSwept = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @androidx.annotation.VisibleForTesting

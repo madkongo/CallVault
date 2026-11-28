@@ -92,6 +92,24 @@ class DebugLogNotInCacheTest {
     }
 
     @Test
+    fun `the copier checks it can write the list folder before it lists (round 2)`() {
+        val ours = context.applicationInfo.uid
+        assertEquals(null, DriveCopyProtocol.listDirProblem(context, ours))
+        assertEquals("the list folder is not ours: the copier runs as another uid", DriveCopyProtocol.listDirProblem(context, ours + 1))
+        val dir = DriveCopyProtocol.listDir(context)
+        dir.deleteRecursively()
+        dir.writeText("a file where the folder should be")
+        try {
+            val problem = DriveCopyProtocol.listDirProblem(context, ours)
+            assertTrue("$problem", problem != null && problem.contains("list folder"))
+        } finally {
+            dir.delete()
+        }
+        val handler = G16dSource.text("system/storage/DriveCopyHandler.kt")
+        assertTrue(handler.indexOf("DriveCopyProtocol.listDirProblem(context)") in 0 until handler.indexOf("DriveCopyProtocol.listReplyViaFile("))
+    }
+
+    @Test
     fun `AppLogger opens the log at the new place, moves the old one first and trims it with the shared cap`() {
         val init = G16dSource.body("utils/AppLogger.kt", "fun init(")
         assertTrue(init, init.contains("DebugLogFile.location("))
