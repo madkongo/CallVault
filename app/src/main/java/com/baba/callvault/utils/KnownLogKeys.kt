@@ -230,7 +230,6 @@ internal object KnownLogKeys {
         "media",
         "message",
         "metered",
-        "method",
         "mic_access",
         "mime",
         "min",
