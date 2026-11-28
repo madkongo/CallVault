@@ -22,10 +22,13 @@
         tools:ignore="ScopedStorage" />
 
     <application>
+        <!-- W3-G13 §2.7 (NEW-1): every exported debug receiver needs DUMP, which only shell (`am broadcast`) and root hold;
+             any other app on a tester's phone is refused. The app's own sends pass (same uid). -->
         <!-- Debug builds only: lets `am broadcast` leak a capture / run the heal / force a respawn (GitHub #92). -->
         <receiver
             android:name="com.baba.callvault.debug.StuckMicDebugReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="com.baba.callvault.debug.LEAK_CAPTURE" />
                 <action android:name="com.baba.callvault.debug.LEAK_CAPTURE_STOPPED" />
@@ -37,7 +40,8 @@
         <!-- Debug builds only: BabApps #407, makes the app's own adb_* writes throw like Android 17 QPR3 Beta 3+. -->
         <receiver
             android:name="com.baba.callvault.debug.A17WriteBlockDebugReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="com.baba.callvault.debug.A17_BLOCK_ON" />
                 <action android:name="com.baba.callvault.debug.A17_BLOCK_OFF" />
@@ -49,7 +53,8 @@
         <!-- Debug builds only: BabApps #418, fakes the Samsung Auto Blocker key so the whole path runs on any phone. -->
         <receiver
             android:name="com.baba.callvault.debug.AutoBlockerDebugReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_ON" />
                 <action android:name="com.baba.callvault.debug.AUTO_BLOCKER_OFF" />
@@ -63,7 +68,8 @@
         <!-- Debug builds only: BabApps #431, the hooks of the user-data device runs (retention now, forget fingerprints, write the sidecars). -->
         <receiver
             android:name="com.baba.callvault.debug.UserDataDebugReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.DUMP">
             <intent-filter>
                 <action android:name="com.baba.callvault.debug.RUN_RETENTION_NOW" />
                 <action android:name="com.baba.callvault.debug.CLEAR_FINGERPRINTS" />
