@@ -239,7 +239,9 @@ object CallEndLog {
     private fun write(context: Context, line: SafeLine, at: Long) {
         runCatching {
             UsbDebuggingEvents.record(context, SafeLine.of(CallEndLines.CALL_LINE, Arg.line(line)), at)
-            AppLogger.i(TAG, singleLine(line.render()))
+            // Built where it is written (cv-always-on from the main thread), never by this caller (design §3.1).
+            // The ordinary log keeps its copy, written by the same writer.
+            AlwaysOnWriter.post(at, { _, text -> AppLogger.i(TAG, singleLine(text)) }, line)
         }
     }
 

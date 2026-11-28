@@ -205,5 +205,77 @@ class SafeLineSinksTest {
         listOf("Dana", "Bank", "Levi").forEach { assertFalse(it + " in " + text, text.contains(it)) }
     }
 
+    // ---- rendering stays off the caller's thread (general review L1, F0b r2) ----
+
+    private fun dropped(n: Int) = SafeLine.of(WriterLines.WRITER_DROPPED, Arg.count(n))
+
+    private fun logcat(tag: String) = org.robolectric.shadows.ShadowLog.getLogs().filter { it.tag == tag }.map { it.msg }
+
+    @Test
+    fun `a nested line is built when it is read, not when it is wrapped`() {
+        val inner = dropped(9)
+        val arg = Arg.line(inner)
+        assertFalse("Arg.line built the nested line on the caller's thread", inner.isRendered)
+        assertEquals("(always-on writer: 9 lines dropped, queue full)", arg.render())
+        assertTrue(inner.isRendered)
+    }
+
+    @Test
+    fun `CallEndLog record and decision from the main thread build nothing on the main thread`() {
+        assertTrue("Robolectric runs the test on the main looper", Looper.getMainLooper().isCurrentThread)
+        org.robolectric.shadows.ShadowLog.clear()
+        val a = dropped(4)
+        val b = dropped(5)
+        AlwaysOnWriter.holdForTest = true
+        CallEndLog.record(app, a)
+        CallEndLog.decision(app, b)
+        assertFalse("record built its line on the main thread", a.isRendered)
+        assertFalse("decision built its line on the main thread", b.isRendered)
+        AlwaysOnWriter.holdForTest = false
+        assertEquals(listOf("call: (always-on writer: 4 lines dropped, queue full)", "call: (always-on writer: 5 lines dropped, queue full)"), bodies(shared))
+        assertEquals(listOf("(always-on writer: 5 lines dropped, queue full)"), bodies(decisions))
+        // The ordinary log keeps its copy of the line, written by the same writer.
+        assertEquals(listOf("(always-on writer: 4 lines dropped, queue full)", "(always-on writer: 5 lines dropped, queue full)"), logcat(CallEndLog.TAG))
+    }
+
+    @Test
+    fun `TransportTimeline event and SwitchLog line from the main thread build nothing on the main thread`() {
+        org.robolectric.shadows.ShadowLog.clear()
+        val a = dropped(6)
+        val b = dropped(8)
+        AlwaysOnWriter.holdForTest = true
+        TransportTimeline.event(app, a)
+        SwitchLog.line(app, b)
+        assertFalse("TransportTimeline.event built its line on the main thread", a.isRendered)
+        assertFalse("SwitchLog.line built its line on the main thread", b.isRendered)
+        AlwaysOnWriter.holdForTest = false
+        assertEquals(listOf("event: (always-on writer: 6 lines dropped, queue full)", "event: (always-on writer: 8 lines dropped, queue full)"), bodies(shared))
+        assertEquals(listOf("(always-on writer: 8 lines dropped, queue full)"), logcat("CV:ModeSwitch"))
+    }
+
+    @Test
+    fun `UsbDebuggingEvents and CallDecisionJournal keep building on the writer`() {
+        val a = dropped(1)
+        val b = dropped(2)
+        AlwaysOnWriter.holdForTest = true
+        UsbDebuggingEvents.record(app, a, 5L)
+        CallDecisionJournal.record(app, b, 6L)
+        assertFalse(a.isRendered)
+        assertFalse(b.isRendered)
+        AlwaysOnWriter.holdForTest = false
+        assertEquals(1, bodies(shared).size)
+        assertEquals(1, bodies(decisions).size)
+    }
+
+    @Test
+    fun `DriveCopyJournal renders at once because it writes at once`() {
+        // The one sink that builds on the caller's thread, by design: it has no writer queue. It appends under its own lock on the
+        // thread that calls (the :drive copier's, or an IO thread), so building the text there adds nothing to a wait.
+        val line = dropped(3)
+        DriveCopyJournal.record(app, line)
+        assertTrue(line.isRendered)
+        assertEquals(1, File(app.filesDir, "drive_copy_journal.txt").readLines().size)
+    }
+
     private class Foo
 }

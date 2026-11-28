@@ -11,6 +11,8 @@ package com.baba.callvault.integrations.adb
 import android.content.Context
 import android.os.Looper
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.system.diagnostics.AlwaysOnWriter
+import com.baba.callvault.system.diagnostics.CallEndLog
 import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import kotlinx.coroutines.Dispatchers
 import com.baba.callvault.utils.safelog.SafeLine
@@ -23,9 +25,10 @@ import kotlinx.coroutines.asExecutor
  */
 internal object SwitchLog {
     fun line(context: Context, line: SafeLine) {
-        val write = Runnable { runCatching { TransportTimeline.event(context, line) } }
-        if (Looper.myLooper() == Looper.getMainLooper()) Dispatchers.IO.asExecutor().execute(write) else write.run()
-        AppLogger.i("CV:ModeSwitch", line.render())
+        // The writer posts a main-thread line to `cv-always-on` and builds it there, so the hop to an IO thread the String form
+        // needs is not needed here (BabApps #484, F0b r2).
+        runCatching { TransportTimeline.event(context, line) }
+        AlwaysOnWriter.post(System.currentTimeMillis(), { _, text -> AppLogger.i("CV:ModeSwitch", CallEndLog.singleLine(text)) }, line)
     }
 
 
