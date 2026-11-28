@@ -21,8 +21,8 @@ import java.io.File
 class SetupTagLineGuardTest {
 
     companion object {
-        /** The seeded number of rows: 261 (F0b) + the 27 of RecorderServerLauncher and 1 of RecorderBackend that the first scanner missed + 5 unresolved-tag calls (F0b r2). Only ever lowered, by SJ1 and SJ2. */
-        const val CEILING = 294
+        /** The seeded number of rows: 261 (F0b) + the 27 of RecorderServerLauncher and 1 of RecorderBackend that the first scanner missed + 5 unresolved-tag calls (F0b r2) + 2 RecorderBinderProvider literal lines of G13-A, owner decision after the rebase. Only ever lowered, by SJ1 and SJ2. */
+        const val CEILING = 296
 
         private val REASON = Regex("""^(?:not moved yet \((?:SJ1|SJ2|unassigned)\)|traced: \S.* \S+\.kt:\d+|reason: \S.*)$""")
     }
