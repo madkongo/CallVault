@@ -35,6 +35,8 @@ class BootReceiver : BroadcastReceiver() {
             if (action == ACTION_QUICKBOOT_POWERON) AppLogger.i(TAG, "ignored boot broadcast $action, uptime=${uptime / 1000}s")
             return
         }
+        // #463: the first unlock of this boot (BOOT_COMPLETED is delivered after it), confirmed with UserManager. Memory only, no disk here.
+        if (action == Intent.ACTION_BOOT_COMPLETED) com.baba.callvault.integrations.adb.FirstUnlock.onBootCompleted(context)
         // Same reason as the app-start warmup: gating on pairing meant a Shizuku user got NOTHING
         // on boot — no call monitor, no recorder bind — on the one path where a reboot has just
         // stopped Shizuku too.

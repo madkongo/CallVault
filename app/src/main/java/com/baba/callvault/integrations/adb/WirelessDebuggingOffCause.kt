@@ -41,6 +41,14 @@ enum class WirelessDebuggingOffCause {
     ANDROID_REVERTED_AN_ON,
 
     /**
+     * BabApps #463: the phone switched it off within [FirstUnlock.REVERT_WINDOW_MS] of the first unlock of this boot, after an on of OURS in
+     * this boot, with no evidence of the user or of another tool. OnePlus (OP9, 2026-11-27) reverts a Wireless debugging restored at boot at
+     * the first unlock, 18 s after our restore. Android's doing: the wish is unchanged, and the on is put back by the unlock re-apply rules.
+     * Its own window: [ANDROID_REVERT_WINDOW_MS] is not widened for every off.
+     */
+    OEM_UNLOCK_REVERT,
+
+    /**
      * Samsung Auto Blocker turned it off (BabApps #418): the verdict names it, or its key changed or both switches were forced
      * off together moments ago. Not the user's choice, so the user flag is not set and, when Auto Blocker is turned off,
      * Wireless debugging comes back by the ordinary rules instead of being held off as "turned off by you".
@@ -94,6 +102,8 @@ enum class WirelessDebuggingOffCause {
             userKnownAbsent: Boolean = false,
             /** The ON this off follows was OURS (a ledger change by us): only then is a quick off a revert by Android. Another's ON followed by an off proves nothing. */
             lastOnWasOurs: Boolean = false,
+            /** The off came within [FirstUnlock.REVERT_WINDOW_MS] of the first unlock of this boot, and the ON before it was ours in this boot (#463). */
+            nearFirstUnlock: Boolean = false,
         ): WirelessDebuggingOffCause = when {
             weJustTurnedItOff -> OURS
             weJustTurnedItOn -> ANDROID_REFUSED
@@ -103,6 +113,8 @@ enum class WirelessDebuggingOffCause {
             wifiJustLost || networkEvidence -> ANDROID_NETWORK_CHANGED
             weJustRestartedAdbd -> AFTER_OUR_ADBD_RESTART
             msSinceLastOn != null && msSinceLastOn in 0 until ANDROID_REVERT_WINDOW_MS && lastOnWasOurs -> ANDROID_REVERTED_AN_ON
+            // #463: only with no evidence of the user or of another tool (a person at Settings, or a tool, is asked about / theirs).
+            nearFirstUnlock && lastOnWasOurs && !userEvidence && !thirdPartyEvidence -> OEM_UNLOCK_REVERT
             lastSeenOn == false -> OFF_WHILE_ALREADY_OFF
             // Both a tool and a person in front of Settings: nothing says which, so it is asked about.
             thirdPartyEvidence && userEvidence -> UNKNOWN

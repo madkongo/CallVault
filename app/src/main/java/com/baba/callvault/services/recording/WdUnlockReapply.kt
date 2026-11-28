@@ -1,0 +1,79 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.services.recording
+
+import com.baba.callvault.integrations.adb.AdbShell
+import com.baba.callvault.integrations.adb.AutoBlocker
+import com.baba.callvault.integrations.adb.TransportTimeline
+import com.baba.callvault.integrations.adb.UnlockReapplyPolicy
+import com.baba.callvault.integrations.adb.UserWdWish
+import com.baba.callvault.integrations.adb.WdActor
+import com.baba.callvault.integrations.adb.WdAsking
+import com.baba.callvault.integrations.adb.WdLedger
+import com.baba.callvault.integrations.adb.WifiIdentity
+import com.baba.callvault.integrations.adb.WifiState
+import com.baba.callvault.integrations.adb.WirelessDebuggingReading
+import java.util.concurrent.atomic.AtomicInteger
+
+/**
+ * BabApps #463: puts Wireless debugging back after the phone's unlock revert ([UnlockReapplyPolicy]). Runs on the watch thread (a posted
+ * Runnable, removed by the watch's stop); every input is read fresh right before the write, and the writer asks about a call once more inside.
+ * Every step goes to the always-on timeline. The count lives in memory: a process that dies also loses the first-unlock mark, so no later off
+ * is read as an unlock revert and nothing can loop.
+ */
+internal class WdUnlockReapply(private val host: WdChangeHost) : Runnable, WdChangeHost by host {
+
+    private val reapplied = AtomicInteger(0)
+
+    /** The observer judged an off as the unlock revert: schedule the re-apply, or stop and ask after [UnlockReapplyPolicy.MAX_REAPPLIES]. */
+    fun onRevert() {
+        val done = reapplied.get()
+        if (!UnlockReapplyPolicy.mayReapplyAfter(done)) {
+            val ledger = WdLedger.of(applicationContext)
+            val why = "the phone reverted Wireless debugging at the first unlock again after $done re-applies"
+            val asked = ledger.setWishIf(UserWdWish.NONE, UserWdWish.ASKING, why) || ledger.setWishIf(UserWdWish.WANTS_ON, UserWdWish.ASKING, why)
+            TransportTimeline.event(applicationContext, "unlock revert: $why; not putting it back again${if (asked) ", asking the user" else " (the wish is ${ledger.wish}, left as it is)"}")
+            if (asked) WdAsking.askOnce(applicationContext, ledger, nobodyKnows = false)
+            return
+        }
+        TransportTimeline.event(applicationContext, "unlock revert: putting Wireless debugging back in ${UnlockReapplyPolicy.SETTLE_MS / 1000} s if nothing stands against it (re-apply ${done + 1} of ${UnlockReapplyPolicy.MAX_REAPPLIES})")
+        wdWatch.removeCallbacks(this)
+        if (!wdWatch.postDelayed(this, UnlockReapplyPolicy.SETTLE_MS)) {
+            TransportTimeline.event(applicationContext, "unlock revert: the watch thread is stopped; not putting it back")
+        }
+    }
+
+    override fun run() {
+        if (wdWatch.stopped) return
+        val ledger = WdLedger.of(applicationContext)
+        val last = ledger.lastChange
+        val inputs = UnlockReapplyPolicy.Inputs(
+            usesAdb = usesAdb(),
+            wish = ledger.wish,
+            refusalStands = refusalLatch.blocks(WifiIdentity.of(applicationContext), linkChanges.generation),
+            autoBlocked = runCatching { AutoBlocker.isBlocking(applicationContext) }.getOrDefault(true),
+            callInProgress = runCatching { com.baba.callvault.system.updates.CallInProgressGate.isCallInProgress(applicationContext) }.getOrNull(),
+            wifi = WifiState.of(applicationContext),
+            wdNow = WirelessDebuggingReading.state(applicationContext),
+            lastIsTheRevert = last != null && last.value == 0 && last.by == WdActor.ANDROID && last.evidence == UnlockReapplyPolicy.LEDGER_EVIDENCE,
+        )
+        UnlockReapplyPolicy.blockOf(inputs)?.let { block ->
+            TransportTimeline.event(applicationContext, "unlock revert: not putting Wireless debugging back: ${block.text}")
+            return
+        }
+        val n = reapplied.incrementAndGet()
+        // Through the enable gate and the writer, which marks it as our own write and asks about a call again inside its lock.
+        val ok = AdbShell.enableWirelessDebugging(applicationContext)
+        TransportTimeline.event(
+            applicationContext,
+            "unlock revert: re-apply $n of ${UnlockReapplyPolicy.MAX_REAPPLIES}: write ok=$ok; Wireless debugging now reads ${WirelessDebuggingReading.state(applicationContext)}",
+        )
+        if (ok && !isDaemonAlive()) postToMain { maybeRewarm(force = true) }
+    }
+}
