@@ -67,10 +67,27 @@ class DatabaseWorkersGuardTest {
         assertTrue("classified names with no worker class in main (renamed or removed?): $stale", stale.isEmpty())
     }
 
+    /**
+     * The `:restart` hand-over (G17-C r4) draws nothing and must touch no database, so it must NOT read the gate (reading it opens
+     * one). The exemption holds only while the source stays that way: no setContent, no database, preferences or Room.
+     */
+    private val noUiNoDatabase = setOf(".data.RestartActivity")
+
+    @Test
+    fun theExemptActivitiesDrawNothingAndTouchNoDatabase() {
+        noUiNoDatabase.forEach { name ->
+            val code = GuardKit.clean(File(GuardKit.mainRoot, name.removePrefix(".").replace('.', '/') + ".kt").readText()).masked
+            val forbidden = Regex("""setContent|setContentView|NewerDataGate|SharedPreferences|getSharedPreferences|Room|Database|AppLogger|ProcessScope""")
+            assertTrue("$name: ${forbidden.find(code)?.value}", forbidden.find(code) == null)
+        }
+        assertTrue(noUiNoDatabase.all { it in Scanner.components(manifest).map { c -> c.second } })
+    }
+
     @Test
     fun everyActivityReadsTheStartScreenGate() {
-        val activities = Scanner.components(manifest).filter { it.first == "activity" }.map { it.second }
-        assertTrue(activities.isNotEmpty())
+        val all = Scanner.components(manifest).filter { it.first == "activity" }.map { it.second }
+        assertTrue(all.isNotEmpty())
+        val activities = all - noUiNoDatabase
         val ungated = activities.filterNot { name ->
             val file = File(GuardKit.mainRoot, name.removePrefix(".").replace('.', '/') + ".kt")
             file.isFile && readsTheGateBeforeDrawing(GuardKit.clean(file.readText()).masked)
