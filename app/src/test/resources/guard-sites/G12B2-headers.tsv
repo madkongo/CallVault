@@ -193,6 +193,7 @@ main/ui/screens/AfterCallOverlay.kt
 main/ui/screens/ForgottenAttachCard.kt
 main/ui/screens/HomeScreen.kt
 main/ui/screens/PlaybackScreen.kt
+main/ui/screens/SettingsRecordingRows.kt
 main/ui/screens/SettingsReliabilityRows.kt
 main/ui/viewmodels/HomeViewModel.kt
 main/ui/viewmodels/OfflineToggleRunner.kt
