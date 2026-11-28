@@ -225,6 +225,30 @@ class TranscriptionPendingNamesTest {
         assertEquals(emptySet<String>(), names())
     }
 
+    // ---- G-M3: the race window ----
+
+    @Test
+    fun `a held run released while the work list is read is still counted`() {
+        val held = TranscriptionParking.Parked(A, null, userRequested = true, service = null, afterCall = false)
+        TranscriptionParking.park(context, held)
+        // Between the work-list read and the second parking read, the release enqueues the run and clears the record
+        // (TranscriptionHolds' order): the first read missed the work, the second misses the record.
+        TranscriptionPendingNames.afterWorkReadForTest = { TranscriptionParking.clear(context, held.key) }
+
+        assertEquals(setOf(A), names())
+    }
+
+    @Test
+    fun `the one-name re-check before a delete sees a tap made after the list was read`() = runBlocking {
+        assertEquals(emptySet<String>(), names())
+        TranscriptionScheduler.runNow(context, A)
+
+        assertTrue("a tap made after the load is not seen before the delete", TranscriptionPendingNames.pendingNow(context, A, now))
+        assertFalse(TranscriptionPendingNames.pendingNow(context, B, now))
+        TranscriptionWorkList.unreadForTest = true
+        assertTrue("unknown must keep the copy", TranscriptionPendingNames.pendingNow(context, B, now))
+    }
+
     @Test
     fun `summaries do not keep the audio`() {
         val summary = OneTimeWorkRequestBuilder<TranscriptionWorker>()

@@ -12,6 +12,8 @@
     <string name="transcription_model_waiting_pending">Waiting to download</string>
     <!-- §7.2 (N2-134): deleting a transcript while its "Transcribe again" is queued or running. -->
     <string name="transcript_delete_confirm_redo">The new transcription is cancelled.</string>
+    <!-- G10-F r2 (G-M1, G-M3): a tap that found the call only in Drive; transcription that cannot run while calls move to Drive only. -->
+    <string name="transcript_failed_drive_only">Only in Drive, so it can\'t be transcribed on this phone yet.</string>
     <string name="transcription_cannot_run_model_drive">Transcription can\'t run: the speech model is not on this phone. Calls moved to Drive only meanwhile are not transcribed automatically.</string>
     <string name="transcription_cannot_run_cloud_drive">Transcription can\'t run: the cloud service is not set up. Calls moved to Drive only meanwhile are not transcribed automatically.</string>
 </resources>

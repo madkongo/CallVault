@@ -27,7 +27,7 @@ import kotlinx.coroutines.withContext
  * |---|---|
  * | live `cv_transcription_run` work with a name tag (after-call, tap, a parked rebuild) | that name, while its engine is ready |
  * | live name-less sweep work (the nightly sweep, its retry, the queue drain), live untagged 2.5.1 work (r2 G-M2: its name is unreadable, but it can only be for a row not yet settled), a parked queue drain | while the sweep's engine is ready: every row the sweep may still pick (no DONE or FAILED transcript, not deleted by the user) |
- * | a parked run ([TranscriptionParking]) with a name | that name, while its engine is ready |
+ * | a parked run ([TranscriptionParking]) with a name, read BEFORE and AFTER the work list (r2 G-M3: a release enqueues then clears) | that name, while its engine is ready |
  * | every name above | plus the names it was renamed to ([RenameForwarding]) |
  *
  * **Can progress (r2 G-M1):** work whose engine is not ready ([TranscriptionCanRun]: no speech model, a cloud service not set up)
@@ -37,15 +37,22 @@ import kotlinx.coroutines.withContext
  * Unknown is null, never an empty set (T4 then keeps every copy), ONLY when a source cannot be read: WorkManager, the parking
  * file, the forwarding file, or the transcript states when a sweep counts. Summaries are not sources (they read the transcript).
  *
- * Cost per call (once per Drive sweep; never on a call path): one bounded WorkManager read
- * (5 s), the parking file, the forwarding file, one engine check per engine, and with a sweep three indexed queries. On IO.
+ * Cost per call (once per Drive sweep, and once per delete for [pendingNow]; never on a call path): one bounded WorkManager read
+ * (5 s), two reads of the parking file, the forwarding file, one engine check per engine, and with a sweep three indexed queries. On IO.
  */
 internal object TranscriptionPendingNames : AfterCallPending {
 
     override suspend fun names(context: Context, rows: List<RecordingEntry>, now: Long): Set<String>? =
         withContext(Dispatchers.IO) { read(context, rows) }
 
+    /** One name, right before its delete (r2 G-M3): pending now, or unknown, keeps it this run. */
+    override suspend fun pendingNow(context: Context, name: String, now: Long): Boolean {
+        val row = RecordingEntry(name, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.RECORDED)
+        return names(context, listOf(row), now)?.contains(name) ?: true
+    }
+
     private suspend fun read(context: Context, rows: List<RecordingEntry>): Set<String>? {
+        val parkedBefore = parkedRuns(context) ?: return unknown(context, "the parked runs were unread")
         val work = TranscriptionWorkList.byTag(context, TranscriptionScheduler.TAG_RUN) ?: return unknown(context, "the work list was unread")
         afterWorkReadForTest()
         val parkedAfter = parkedRuns(context) ?: return unknown(context, "the parked runs were unread")
@@ -60,7 +67,7 @@ internal object TranscriptionPendingNames : AfterCallPending {
             // input data holds) drains the queue's rows.
             if (name != null) { if (engines.ready(named = true, service = request.service)) named += name } else sweepLive = true
         }
-        for (held in parkedAfter) {
+        for (held in parkedBefore + parkedAfter) {
             val name = held.displayName
             if (name != null) { if (engines.ready(named = true, service = held.service)) named += name } else sweepLive = true
         }

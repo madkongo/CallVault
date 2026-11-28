@@ -28,7 +28,8 @@ import com.baba.callvault.utils.runCatchingSuspend
  * T4 of G16 §4.3 (#294, M1-M3): finishing a Drive-only move. A device copy listed in Drive with an equal size is removed only when
  *  - its first equal sighting (`driveSeenEqualAt`) is at least [SIGHTING_AGE_MS] old, AND
  *  - this run's proof in the copier ([DriveCopyProtocol.MSG_VERIFY]) answers VERIFIED, AND
- *  - right before the delete, the device document still has the size and time the key was computed from, AND no call is active.
+ *  - right before the delete, the device document still has the size and time the key was computed from, AND no call is active,
+ *    AND no transcription asked for since the skip list was read still needs it ([AfterCallPending.pendingNow], G10-F r2).
  * The delete is the copy path's exact code (C50): stamp the Drive copy, delete, then clear the local link.
  *
  * Shared by the sweep (Daily/Weekly) and the catch-up (Immediate + Drive-only). At most [MAX_MOVE_PROOFS_PER_RUN] proofs, oldest
@@ -117,6 +118,13 @@ internal class MoveProof(
             when (answer) {
                 Verify.VERIFIED -> {
                     if (inCall()) { r = r.copy(stoppedBy = "call"); break } // Q13: re-checked right before each delete
+                    // G10-F r2 (G-M3): the skip list was read once, before the walk; a transcription asked for since (a tap, a held run
+                    // released) still needs the device copy. Pending now, or unknown, keeps it this run; a throw is unknown.
+                    val stillNeeded = runCatchingSuspend { AfterCallPendingSeam.binding.pendingNow(context, c.name, now()) }.getOrDefault(true)
+                    if (stillNeeded) {
+                        journal("move proof $safe: a transcription still needs it; kept")
+                        continue
+                    }
                     val now2 = runCatchingSuspend { device.reRead(c.deviceUri) }.getOrNull()
                     if (now2 == null || now2.first != c.deviceSize || now2.second != c.deviceMtime) {
                         journal("move proof $safe: the device file changed or could not be re-read before the delete; kept")

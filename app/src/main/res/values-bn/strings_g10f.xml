@@ -18,6 +18,8 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcript_delete_confirm_redo">নতুন ট্রান্সক্রিপশন বাতিল করা হবে।</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">শুধু Drive-এ আছে, তাই এখনও এই ফোনে ট্রান্সক্রাইব করা যাবে না।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_model_drive">ট্রান্সক্রিপশন চালানো যাচ্ছে না: এই ফোনে স্পিচ মডেল নেই। এর মধ্যে শুধু Drive-এ সরানো কলগুলো স্বয়ংক্রিয়ভাবে ট্রান্সক্রাইব হবে না।</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_cloud_drive">ট্রান্সক্রিপশন চালানো যাচ্ছে না: ক্লাউড পরিষেবা সেট আপ করা হয়নি। এর মধ্যে শুধু Drive-এ সরানো কলগুলো স্বয়ংক্রিয়ভাবে ট্রান্সক্রাইব হবে না।</string>

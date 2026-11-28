@@ -18,6 +18,8 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcript_delete_confirm_redo">新的转录会被取消。</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">只在 Drive 中，因此暂时无法在这部手机上转录。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_model_drive">无法转录：这部手机上没有语音模型。这段时间移到只存于 Drive 的通话不会自动转录。</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_cloud_drive">无法转录：云服务尚未设置。这段时间移到只存于 Drive 的通话不会自动转录。</string>

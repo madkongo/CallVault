@@ -504,7 +504,10 @@ private fun LazyListScope.transcriptRows(
         val isDone = isFinishedRow || asReady
         LibraryNameRow(
             title = libraryRowTitle(item, labels[entry.displayName], entry.displayName),
-            subtitle = libraryRowSubtitle(item, labels[entry.displayName]),
+            // A failed row says why when the cause is one the user can act on (G10-F r2: a tap that found the call only in Drive).
+            subtitle = failureCauseLabelOf(entry)?.let { cause ->
+                listOfNotNull(libraryRowSubtitle(item, labels[entry.displayName]), stringResource(cause)).joinToString(" · ")
+            } ?: libraryRowSubtitle(item, labels[entry.displayName]),
             // A missing row is the audio being gone, which is what the badge says first: it changes
             // what the row can do. Where the audio IS there, "imported" is read from the NAME rather
             // than from the row, because saying nothing would make an import read as a call whose
@@ -671,4 +674,12 @@ private fun QueueHeader(isRunning: Boolean, onOpenQueue: () -> Unit) {
         }
         Spacer(Modifier.padding(end = 4.dp))
     }
+}
+
+/** The words for a FAILED row's stored cause, or null when it has none the row names (G10-F r2: "Only in Drive"). */
+@androidx.annotation.StringRes
+internal fun failureCauseLabelOf(entry: TranscriptEntry): Int? = when {
+    entry.state != TranscriptState.FAILED -> null
+    entry.errorMessage == com.baba.callvault.transcription.RunnerSkipLines.FAILED_DRIVE_ONLY -> R.string.transcript_failed_drive_only
+    else -> null
 }

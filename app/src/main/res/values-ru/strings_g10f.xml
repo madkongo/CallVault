@@ -18,6 +18,8 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcript_delete_confirm_redo">Новая расшифровка отменяется.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">Есть только на Диске, поэтому пока не может быть расшифровано на этом телефоне.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_model_drive">Расшифровка не может работать: речевой модели нет на этом телефоне. Звонки, перенесённые тем временем только на Диск, не расшифровываются автоматически.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_cloud_drive">Расшифровка не может работать: облачный сервис не настроен. Звонки, перенесённые тем временем только на Диск, не расшифровываются автоматически.</string>

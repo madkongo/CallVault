@@ -271,9 +271,17 @@ class TranscriptionRunner(
         val uri = row?.localUri?.toUri() ?: run {
             // Deleted between being queued and being reached, or only in Drive (the runner never downloads). A
             // "transcribe again" (#72) gets its finished row back rather than sitting queued.
-            TranscribeAgainBackup.restore(context, dao, displayName)
+            val previousKept = TranscribeAgainBackup.restore(context, dao, displayName)
             val line = if (row == null) RunnerSkipLines.GONE else RunnerSkipLines.DRIVE_ONLY
             CallEndLog.record(context, "transcription $line (${CallEndLog.safeName(displayName)})")
+            // G10-F r2 (G-M3): a tap is the user waiting for words. Only in Drive, it fails visibly with its cause (F2 will download
+            // it instead); an unattended run only skips. A redo keeps its old transcript and says so.
+            if (row != null && token.kind == RunKind.TAP) {
+                withContext(NonCancellable) {
+                    if (!previousKept) mark(displayName, TranscriptState.FAILED, modelId, language, RunnerSkipLines.FAILED_DRIVE_ONLY)
+                    announce(displayName, if (previousKept) TranscriptNotice.Outcome.FailedPreviousKept else TranscriptNotice.Outcome.Failed)
+                }
+            }
             return false
         }
 
@@ -795,4 +803,7 @@ internal object RunnerSkipLines {
 
     /** The catalog could not be read: unknown, so the run waits and is asked again (never "gone"). */
     const val CATALOG_UNREAD = "skipped: recordings list unread; the run waits"
+
+    /** The stored cause (`errorMessage`) of a tap that found the recording only in Drive: the row says "Only in Drive" (G10-F r2). */
+    const val FAILED_DRIVE_ONLY = "cv:drive_only"
 }

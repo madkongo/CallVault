@@ -73,6 +73,49 @@ class RunnerDriveOnlyLineTest {
     }
 
     @Test
+    fun `a tap on a Drive-only recording ends FAILED with the Drive-only cause and is announced (G10-F r2 G-M3)`() = runBlocking {
+        RecordingCatalog.markDrive(context, NAME, "content://drive/$NAME".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+        RenameForwarding.catalogContains = { _, _ -> true }
+        val told = mutableListOf<TranscriptNotice.Outcome>()
+        val runner = TranscriptionRunner(context, onFinished = { _, outcome -> told += outcome }) { _, _, _, _, _, _, _ -> error("must not decode") }
+
+        assertFalse(runner.runOne("small-q5_1", "/models/small.bin", "en", NAME, request = RunRequest(RunKind.TAP)))
+
+        val row = TranscriptDatabase.get(context).transcriptDao().findTranscript(NAME)
+        assertEquals("a tap on a Drive-only call failed silently", TranscriptState.FAILED, row?.state)
+        assertEquals(RunnerSkipLines.FAILED_DRIVE_ONLY, row?.errorMessage)
+        assertEquals(listOf(TranscriptNotice.Outcome.Failed), told)
+    }
+
+    @Test
+    fun `an unattended run on a Drive-only recording only skips, and writes no failure`() = runBlocking {
+        RecordingCatalog.markDrive(context, NAME, "content://drive/$NAME".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+        RenameForwarding.catalogContains = { _, _ -> true }
+
+        assertFalse(runner().runOne("small-q5_1", "/models/small.bin", "en", NAME, request = RunRequest(RunKind.AFTER_CALL)))
+
+        assertNull(TranscriptDatabase.get(context).transcriptDao().findTranscript(NAME))
+        assertTrue(QueueTestKit.timeline(context).contains(RunnerSkipLines.DRIVE_ONLY))
+    }
+
+    @Test
+    fun `a Transcribe again tap on a Drive-only recording keeps the old transcript and says so`() = runBlocking {
+        RecordingCatalog.markDrive(context, NAME, "content://drive/$NAME".toUri(), 10L, deleteLocalAfter = false, origin = RecordingOrigin.DRIVE_SEEN)
+        RenameForwarding.catalogContains = { _, _ -> true }
+        val dao = TranscriptDatabase.get(context).transcriptDao()
+        dao.upsertTranscript(TranscriptEntry(displayName = NAME, state = TranscriptState.DONE, updatedAt = 5L))
+        TranscribeAgainBackup.save(context, dao.findTranscript(NAME)!!)
+        dao.upsertTranscript(TranscriptEntry(displayName = NAME, state = TranscriptState.QUEUED, updatedAt = 6L))
+        val told = mutableListOf<TranscriptNotice.Outcome>()
+        val runner = TranscriptionRunner(context, onFinished = { _, outcome -> told += outcome }) { _, _, _, _, _, _, _ -> error("must not decode") }
+
+        runner.runOne("small-q5_1", "/models/small.bin", "en", NAME, request = RunRequest(RunKind.TAP))
+
+        assertEquals(TranscriptState.DONE, dao.findTranscript(NAME)?.state)
+        assertEquals(listOf(TranscriptNotice.Outcome.FailedPreviousKept), told)
+    }
+
+    @Test
     fun `a recording that is gone is skipped with the gone line`() = runBlocking {
         RenameForwarding.catalogContains = { _, _ -> true }
 

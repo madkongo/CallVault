@@ -158,6 +158,15 @@ class TranscriptsPageRedoTest {
         assertNull(dao.findTranscript(A))
     }
 
+    @Test
+    fun `a failed row says Only in Drive when the tap found the call there`() {
+        val failed = TranscriptEntry(A, TranscriptState.FAILED, errorMessage = com.baba.callvault.transcription.RunnerSkipLines.FAILED_DRIVE_ONLY)
+        assertEquals(com.baba.callvault.R.string.transcript_failed_drive_only, com.baba.callvault.ui.screens.failureCauseLabelOf(failed))
+        assertNull(com.baba.callvault.ui.screens.failureCauseLabelOf(TranscriptEntry(A, TranscriptState.FAILED, errorMessage = "decode failed")))
+        val rows = SourceBlock.after("ui/screens/TranscriptsScreen.kt", Regex("""fun LazyListScope\.transcriptRows\("""))
+        assertTrue("the row does not show the failure cause", rows.contains("failureCauseLabelOf("))
+    }
+
     // ---- the screen wiring (source text, brace-matched) ----
 
     @Test

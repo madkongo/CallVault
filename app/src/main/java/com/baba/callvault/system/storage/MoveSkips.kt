@@ -22,6 +22,13 @@ import com.baba.callvault.utils.runCatchingSuspend
  */
 fun interface AfterCallPending {
     suspend fun names(context: Context, rows: List<RecordingEntry>, now: Long): Set<String>?
+
+    /**
+     * Asked again for one name right before its device copy is deleted (G10-F r2, G-M3), because the run's list is read once and a
+     * proof can take minutes: true means pending now OR unknown, so this run keeps it. The default answers no: a binding with no
+     * live source (G16-C's 7-day [AfterCallPendingSeam.DEFAULT]) has nothing newer to say than its answer at load.
+     */
+    suspend fun pendingNow(context: Context, name: String, now: Long): Boolean = false
 }
 
 object AfterCallPendingSeam {

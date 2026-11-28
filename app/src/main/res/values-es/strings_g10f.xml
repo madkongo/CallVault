@@ -18,6 +18,8 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcript_delete_confirm_redo">La nueva transcripción se cancela.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">Solo está en Drive, así que aún no se puede transcribir en este teléfono.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_model_drive">La transcripción no puede ejecutarse: el modelo de voz no está en este teléfono. Las llamadas que mientras tanto pasen a estar solo en Drive no se transcriben automáticamente.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_cloud_drive">La transcripción no puede ejecutarse: el servicio en la nube no está configurado. Las llamadas que mientras tanto pasen a estar solo en Drive no se transcriben automáticamente.</string>

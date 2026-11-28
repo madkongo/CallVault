@@ -143,6 +143,24 @@ class MoveProofTest {
     }
 
     @Test
+    fun `a transcription asked for after the skip list was read keeps the device copy (G10-F r2 G-M3)`() = runBlocking<Unit> {
+        catalogue()
+        val asked = ArrayList<String>()
+        // Nothing was pending at load; by the delete a tap is queued for this call.
+        AfterCallPendingSeam.binding = object : AfterCallPending {
+            override suspend fun names(context: Context, rows: List<RecordingEntry>, now: Long): Set<String> = emptySet()
+            override suspend fun pendingNow(context: Context, name: String, now: Long): Boolean { asked += name; return true }
+        }
+
+        val r = proof(VerifyCopier()).run(listOf(candidate()))
+
+        assertEquals("the pending state was not asked again before the delete", listOf(call), asked)
+        assertEquals(0, r.moved)
+        assertTrue("the device copy was deleted under a queued transcription", device.deleted.isEmpty())
+        assertTrue(log.any { it.contains("a transcription still needs it; kept") })
+    }
+
+    @Test
     fun `the two-sighting rule - no sighting, or one under 24 h, is never proven or moved`() = runBlocking<Unit> {
         catalogue()
         val copier = VerifyCopier()

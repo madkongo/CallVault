@@ -18,6 +18,8 @@
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcript_delete_confirm_redo">Nowa transkrypcja zostanie anulowana.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
+    <string name="transcript_failed_drive_only">Tylko na Dysku, więc nie można jeszcze transkrybować na tym telefonie.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_model_drive">Transkrypcja nie może działać: na tym telefonie nie ma modelu mowy. Połączenia przeniesione w tym czasie tylko na Dysk nie są transkrybowane automatycznie.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g10f), needs a native-speaker check -->
     <string name="transcription_cannot_run_cloud_drive">Transkrypcja nie może działać: usługa w chmurze nie jest skonfigurowana. Połączenia przeniesione w tym czasie tylko na Dysk nie są transkrybowane automatycznie.</string>
