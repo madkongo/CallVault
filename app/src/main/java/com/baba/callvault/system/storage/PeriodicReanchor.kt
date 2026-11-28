@@ -36,11 +36,28 @@ object PeriodicReanchor {
             nextScheduleMillis != Long.MAX_VALUE && nextScheduleMillis > nowMillis &&
             kotlin.math.abs(nextScheduleMillis - anchorMillis) > DRIFT_TOLERANCE_MS
 
+    /** What a re-anchor did: how far the request had drifted from the chosen time, and the wait to the chosen time, both in minutes. */
+    data class Reanchored(val driftMin: Long, val nextInMin: Long)
+
     /**
      * Off the main thread: re-anchors the one request named [workName] if it drifted. [delayToAnchorMillis] is the wait until the
-     * chosen time from now, [build] makes the same request again with that wait. Returns the journal line, or null when
-     * nothing was drifted.
+     * chosen time from now, [build] makes the same request again with that wait. Returns what it did, or null when nothing was drifted.
      */
+    fun reanchor(
+        workManager: WorkManager,
+        info: WorkInfo,
+        workName: String,
+        delayToAnchorMillis: Long,
+        now: Long = System.currentTimeMillis(),
+        build: (delayMillis: Long) -> PeriodicWorkRequest,
+    ): Reanchored? {
+        if (!needsReanchor(info.state, info.runAttemptCount, info.nextScheduleTimeMillis, now + delayToAnchorMillis, now)) return null
+        val driftMin = (info.nextScheduleTimeMillis - (now + delayToAnchorMillis)) / 60_000
+        workManager.enqueueUniquePeriodicWork(workName, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, build(delayToAnchorMillis))
+        return Reanchored(driftMin, delayToAnchorMillis / 60_000)
+    }
+
+    /** [reanchor], as the journal line (RetentionScheduler's form, until its batch moves it). Null when nothing was drifted. */
     fun reanchorIfDrifted(
         workManager: WorkManager,
         info: WorkInfo,
@@ -48,10 +65,7 @@ object PeriodicReanchor {
         delayToAnchorMillis: Long,
         now: Long = System.currentTimeMillis(),
         build: (delayMillis: Long) -> PeriodicWorkRequest,
-    ): String? {
-        if (!needsReanchor(info.state, info.runAttemptCount, info.nextScheduleTimeMillis, now + delayToAnchorMillis, now)) return null
-        val driftMin = (info.nextScheduleTimeMillis - (now + delayToAnchorMillis)) / 60_000
-        workManager.enqueueUniquePeriodicWork(workName, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, build(delayToAnchorMillis))
-        return "scheduler: next run was $driftMin min from the chosen time (WorkManager dates each period from the end of the last run) → re-anchored, next run in ${delayToAnchorMillis / 60_000} min"
+    ): String? = reanchor(workManager, info, workName, delayToAnchorMillis, now, build)?.let {
+        "scheduler: next run was ${it.driftMin} min from the chosen time (WorkManager dates each period from the end of the last run) → re-anchored, next run in ${it.nextInMin} min"
     }
 }

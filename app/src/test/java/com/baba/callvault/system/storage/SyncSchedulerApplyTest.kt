@@ -8,6 +8,8 @@
 
 package com.baba.callvault.system.storage
 
+import com.baba.callvault.utils.safelog.templates.DriveLines
+import com.baba.callvault.utils.safelog.SafeLine
 import android.content.Context
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
@@ -118,7 +120,7 @@ class SyncSchedulerApplyTest {
         )
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "test")
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, SafeLine.of(DriveLines.W_UNKNOWN))
         assertEquals(1, shadowOf(nm).allNotifications.size)
         AppPreferences(context).setStorageTarget(StorageTarget.LOCAL)
 
@@ -135,7 +137,7 @@ class SyncSchedulerApplyTest {
         )
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
         val nm = context.getSystemService(android.app.NotificationManager::class.java)
-        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, "test")
+        DriveBackupNotice.onGaveUp(context, DriveBackupNotice.Reason.NO_ANSWER, SafeLine.of(DriveLines.W_UNKNOWN))
         AppPreferences(context).apply {
             setStorageTarget(StorageTarget.BOTH)
             setSyncScheduleMode(SyncScheduleMode.IMMEDIATE)

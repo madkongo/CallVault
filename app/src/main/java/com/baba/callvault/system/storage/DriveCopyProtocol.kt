@@ -13,6 +13,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Message
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -411,8 +415,22 @@ object DriveCopyProtocol {
         putLongArray(K_TIMING_MS, map.values.toLongArray())
     }
 
+    /**
+     * The copier's step timings as one always-on fragment, `lookup=12ms create=930ms`: each step name from the fixed set the copier
+     * uses (a name outside it reads `<step>`), each time through [Arg.ms]. Empty when nothing was timed.
+     */
+    internal fun stepsLine(names: Array<String>, ms: LongArray): SafeLine = SafeLine.of(
+        DriveLines.ARG_ONLY,
+        Arg.list(
+            names.indices.map { i ->
+                Arg.line(SafeLine.of(StepWords.templateFor(names[i]), Arg.ms(ms.getOrElse(i) { 0 })))
+            },
+            ListSep.SPACE,
+        ),
+    )
+
     /** A copy reply read back: the result, the copier's step timings, and the Drive document's reported length. */
-    data class CopyReply(val result: SafHelper.CopyResult, val steps: String, val driveSize: Long, val driveMtime: Long = -1L)
+    data class CopyReply(val result: SafHelper.CopyResult, val steps: SafeLine, val driveSize: Long, val driveMtime: Long = -1L)
 
     /** Round 4b: the fresh copy's lastModified, read from the provider after the stream was closed; -1 unknown. */
     const val K_DRIVE_MTIME = "driveMtime"
@@ -425,7 +443,7 @@ object DriveCopyProtocol {
     fun readCopyReply(reply: Bundle, expectedName: String): CopyReply {
         val names = reply.getStringArray(K_TIMING_NAMES) ?: emptyArray()
         val ms = reply.getLongArray(K_TIMING_MS) ?: LongArray(0)
-        val timing = names.indices.joinToString(" ") { "${names[it]}=${ms.getOrElse(it) { 0 }}ms" }
+        val timing = stepsLine(names, ms)
         val driveSize = reply.getLong(K_DRIVE_SIZE, -1L)
         if (!reply.getBoolean(K_OK)) {
             return CopyReply(SafHelper.CopyResult.Failed(reply.getString(K_ERROR) ?: "the copier gave no reason"), timing, -1L)

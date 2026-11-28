@@ -14,7 +14,9 @@ import android.content.Context
 import android.os.Bundle
 import android.os.SystemClock
 import com.baba.callvault.system.diagnostics.CallEndLog
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import java.io.File
 
 /**
@@ -45,44 +47,40 @@ object DriveCopyHandler {
     private const val VERIFY_WAIT_MS = 500L
 
     fun handle(context: Context, what: Int, data: Bundle): Bundle {
-        val where = "copier"
-        @LegacyAlwaysOnLine
-        fun log(line: String) = DriveCopyJournal.record(context, line, fromCopier = true)
+        fun log(line: SafeLine) = DriveCopyJournal.record(context, line, fromCopier = true)
         val start = SystemClock.elapsedRealtime()
         return try {
             when (what) {
-                DriveCopyProtocol.MSG_LIST -> list(context, data, where, start, ::log)
-                DriveCopyProtocol.MSG_COPY -> copy(context, data, where, start, ::log)
-                DriveCopyProtocol.MSG_PRESENCE -> presence(context, data, where, start, ::log)
-                DriveCopyProtocol.MSG_VERIFY -> MoveProofReader.verify(context, data, where, start, ::log)
-                DriveCopyProtocol.MSG_STAT -> MoveProofReader.stat(context, data, where, start, ::log)
+                DriveCopyProtocol.MSG_LIST -> list(context, data, start, ::log)
+                DriveCopyProtocol.MSG_COPY -> copy(context, data, start, ::log)
+                DriveCopyProtocol.MSG_PRESENCE -> presence(context, data, start, ::log)
+                DriveCopyProtocol.MSG_VERIFY -> MoveProofReader.verify(context, data, start, ::log)
+                DriveCopyProtocol.MSG_STAT -> MoveProofReader.stat(context, data, start, ::log)
                 else -> {
-                    log("$where: unknown message $what -> refused")
+                    log(SafeLine.of(DriveLines.HANDLER_UNKNOWN_MESSAGE, Arg.count(what)))
                     DriveCopyProtocol.failureReply("unknown message $what")
                 }
             }
         } catch (t: Throwable) {
-            log("$where: message $what threw ${CallEndLog.failureClass(t)} after ${SystemClock.elapsedRealtime() - start}ms")
+            log(SafeLine.of(DriveLines.HANDLER_THREW, Arg.count(what), Arg.failure(t), Arg.ms(SystemClock.elapsedRealtime() - start)))
             DriveCopyProtocol.failureReply(CallEndLog.failureClass(t))
         }
     }
 
-    @LegacyAlwaysOnLine
     private fun list(
-        context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit,
+        context: Context, data: Bundle, start: Long, log: (SafeLine) -> Unit,
     ): Bundle {
         @Suppress("DEPRECATION")
         val folder = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_FOLDER)
-        log("$where: LIST received, folder=${DriveDiagnostics.uriTag(context, folder)}, ${DriveDiagnostics.permission(context, folder)}, ${DriveDiagnostics.memory(context)}")
-        @LegacyAlwaysOnLine
-        fun fail(reason: String): Bundle {
-            log("$where: LIST failed after ${SystemClock.elapsedRealtime() - start}ms: $reason")
+        log(SafeLine.of(DriveLines.HANDLER_LIST_RECEIVED, Arg.line(DriveDiagnostics.uriTag(folder)), Arg.line(DriveDiagnostics.permission(context, folder)), Arg.line(DriveDiagnostics.memory(context))))
+        fun fail(reason: String, logged: SafeLine): Bundle {
+            log(SafeLine.of(DriveLines.HANDLER_LIST_FAILED_AFTER, Arg.ms(SystemClock.elapsedRealtime() - start), Arg.line(logged)))
             return DriveCopyProtocol.failureReply(reason)
         }
-        if (folder == null) return fail("the request carried no folder")
-        if (TEST_FORCE_LIST_FAILURE) return fail("TEST HOOK: forced list failure in the copier process")
-        SafHelper.folderProblem(context, folder)?.let { return fail("folder not usable: $it") }
-        return listFolderReply(context, folder) { log("$where: $it after ${SystemClock.elapsedRealtime() - start}ms") }
+        if (folder == null) return fail("the request carried no folder", SafeLine.of(DriveLines.LIST_WHY_NO_FOLDER))
+        if (TEST_FORCE_LIST_FAILURE) return fail("TEST HOOK: forced list failure in the copier process", SafeLine.of(DriveLines.LIST_WHY_TEST_HOOK))
+        SafHelper.folderProblem(context, folder)?.let { return fail("folder not usable: $it", SafeLine.of(DriveLines.LIST_WHY_FOLDER_UNUSABLE, DriveLogArgs.folderProblem(it))) }
+        return listFolderReply(context, folder) { log(SafeLine.of(DriveLines.HANDLER_LIST_OUTCOME_AFTER, Arg.line(it), Arg.ms(SystemClock.elapsedRealtime() - start))) }
     }
 
     /**
@@ -90,18 +88,17 @@ object DriveCopyHandler {
      * is a failed listing flagged K_LOADING (G16 T3: no listing at all, never an empty one); any other failure is a plain failure.
      * [log] gets each outcome (the caller adds the timing).
      */
-    @LegacyAlwaysOnLine
     internal fun listFolderReply(
         context: Context,
         folder: android.net.Uri,
         loadingWaitMs: Long = CloudCopyPolicy.LIST_LOADING_WAIT_MS,
         now: () -> Long = SystemClock::elapsedRealtime,
-        log: (String) -> Unit,
+        log: (SafeLine) -> Unit,
     ): Bundle {
         val (listing, why) = SafHelper.listChildrenWithReason(context, folder, loadingWaitMs, now)
         if (listing == null) {
             val reason = "listing failed: ${why ?: "no reason given"}"
-            log("LIST failed: $reason")
+            log(SafeLine.of(DriveLines.LIST_FAILED, Arg.line(SafeLine.of(DriveLines.LIST_WHY_LISTING_FAILED, DriveLogArgs.listingWhy(why)))))
             val loading = why?.startsWith(SafHelper.STILL_LOADING) == true
             return DriveCopyProtocol.listFailureReply(reason, loading = loading)
         }
@@ -115,26 +112,26 @@ object DriveCopyHandler {
                 listing.uris + List(extra) { padUri },
                 listing.sizes + List(extra) { 1L },
             )
-            log("TEST HOOK padded the listing from ${listing.names.size} to ${answer.names.size} entries")
+            log(SafeLine.of(DriveLines.LIST_TEST_PADDED, Arg.count(listing.names.size), Arg.count(answer.names.size)))
         }
-        log("LIST ok, ${answer.names.size} entries")
+        log(SafeLine.of(DriveLines.LIST_OK, Arg.count(answer.names.size)))
         // The reply crosses the binder, which cannot carry a big listing: it goes through a file (see
         // [DriveCopyProtocol.listReplyViaFile]). Inline only under the drive3 test hook.
         if (TEST_SEND_LIST_INLINE) return DriveCopyProtocol.listReply(answer)
         return try {
             val dir = DriveCopyProtocol.listDir(context)
             DriveCopyProtocol.listDirProblem(context)?.let { problem ->
-                log("LIST failed: $problem")
+                log(SafeLine.of(DriveLines.LIST_FAILED, DriveLogArgs.listDirProblem(problem)))
                 return DriveCopyProtocol.failureReply(problem)
             }
             DriveCopyProtocol.sweepOldListDirOnce(context)
             DriveCopyProtocol.sweepStaleListFiles(dir)
             val reply = DriveCopyProtocol.listReplyViaFile(answer, dir)
-            log("list written to a file: ${answer.names.size} entries, ${reply.getLong(DriveCopyProtocol.K_LIST_BYTES)} bytes")
+            log(SafeLine.of(DriveLines.LIST_WRITTEN_TO_FILE, Arg.count(answer.names.size), Arg.bytes(reply.getLong(DriveCopyProtocol.K_LIST_BYTES))))
             reply
         } catch (t: Throwable) {
             val reason = "the list file could not be written: ${CallEndLog.failureClass(t)}"
-            log("LIST failed: $reason")
+            log(SafeLine.of(DriveLines.LIST_FAILED, Arg.line(SafeLine.of(DriveLines.LIST_WHY_FILE_NOT_WRITTEN, Arg.failure(t)))))
             DriveCopyProtocol.failureReply(reason)
         }
     }
@@ -143,16 +140,15 @@ object DriveCopyHandler {
      * G16 §3.1: does the one Drive document in the request still exist? Opened here, in the copier, never in the app (C11, M11). The
      * journal line carries the answer and the exception class only: never the URI, which holds the recording's name.
      */
-    @LegacyAlwaysOnLine
-    private fun presence(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
+    private fun presence(context: Context, data: Bundle, start: Long, log: (SafeLine) -> Unit): Bundle {
         @Suppress("DEPRECATION")
         val uri = data.getParcelable<android.net.Uri>(DriveCopyProtocol.K_URI)
         if (uri == null) {
-            log("$where: PRESENCE refused: the request carried no document")
+            log(SafeLine.of(DriveLines.PRESENCE_REFUSED))
             return DriveCopyProtocol.failureReply("bad presence request")
         }
         val fault = com.baba.callvault.server.DebugFaults.current().text(com.baba.callvault.server.DebugFaults.Fault.G16_PRESENCE)
-        var thrown = "none"
+        var thrown: Throwable? = null
         val answer = when (fault) {
             // Debug builds only (G16 §0): the answer for device runs; "timeout" holds the copier past the app's 15 s limit.
             "gone" -> DriveCopyProtocol.Presence.GONE
@@ -165,7 +161,12 @@ object DriveCopyHandler {
                 onThrown = { thrown = it },
             )
         }
-        log("$where: PRESENCE answered ${answer.name} (exception: $thrown${if (fault != null) ", debug fault $fault" else ""}) in ${SystemClock.elapsedRealtime() - start}ms")
+        val exception = thrown?.let { Arg.failure(it) } ?: DriveLogArgs.word(DriveLines.W_NONE_WORD)
+        val tookMs = Arg.ms(SystemClock.elapsedRealtime() - start)
+        log(
+            if (fault == null) SafeLine.of(DriveLines.PRESENCE_ANSWERED, Arg.code(answer), exception, tookMs)
+            else SafeLine.of(DriveLines.PRESENCE_ANSWERED_FAULT, Arg.code(answer), exception, DriveLogArgs.reasonText(fault), tookMs),
+        )
         return DriveCopyProtocol.presenceReply(answer)
     }
 
@@ -178,34 +179,33 @@ object DriveCopyHandler {
      * only OPENING them failed, with FileNotFoundException ("StorageFileLoadException[io_error]"). Offline the same exception means
      * nothing, so it is [DriveCopyProtocol.Presence.GONE] only when [validated] says the network is validated, read after the open
      * failed. A descriptor is PRESENT (and closed at once); a null descriptor or any other exception is UNKNOWN. [onThrown] gets the
-     * exception's class name, for the journal.
+     * exception, for the journal (which prints its class and our frame, never its message).
      */
     fun classifyOpen(
         open: () -> android.os.ParcelFileDescriptor?,
-        onThrown: (String) -> Unit = {},
+        onThrown: (Throwable) -> Unit = {},
         validated: () -> Boolean,
     ): DriveCopyProtocol.Presence {
         return try {
             open()?.use { DriveCopyProtocol.Presence.PRESENT } ?: DriveCopyProtocol.Presence.UNKNOWN
         } catch (e: java.io.FileNotFoundException) {
-            onThrown(CallEndLog.failureClass(e))
+            onThrown(e)
             if (runCatching(validated).getOrDefault(false)) DriveCopyProtocol.Presence.GONE else DriveCopyProtocol.Presence.UNKNOWN
         } catch (e: Exception) {
-            onThrown(CallEndLog.failureClass(e))
+            onThrown(e)
             DriveCopyProtocol.Presence.UNKNOWN
         }
     }
 
-    @LegacyAlwaysOnLine
-    private fun copy(context: Context, data: Bundle, where: String, start: Long, log: (String) -> Unit): Bundle {
+    private fun copy(context: Context, data: Bundle, start: Long, log: (SafeLine) -> Unit): Bundle {
         val r = DriveCopyProtocol.readCopyRequest(data)
         if (r == null) {
-            log("$where: COPY refused: the request was incomplete")
+            log(SafeLine.of(DriveLines.COPY_REFUSED))
             return DriveCopyProtocol.failureReply("bad copy request")
         }
-        log("$where: COPY received ${CallEndLog.safeName(r.name)} ${r.sourceSize}B lookup=${r.lookup}")
+        log(SafeLine.of(DriveLines.COPY_RECEIVED, Arg.recording(r.name), Arg.bytes(r.sourceSize), Arg.flag(r.lookup)))
         val timings = CopyTimings()
-        val known = if (r.lookup) lookUp(context, r, timings, where, log) else SafHelper.KnownDest(r.existing, r.existingSize, r.staging)
+        val known = if (r.lookup) lookUp(context, r, timings, log) else SafHelper.KnownDest(r.existing, r.existingSize, r.staging)
         val result = SafHelper.copyFileToFolder(context, r.src, r.folder, r.name, r.mime, r.sourceSize, timings, known)
         // The length the provider reports for the document the copy ended in: what a delete of the device
         // copy is later checked against. One query by URI, timed with the rest.
@@ -227,11 +227,15 @@ object DriveCopyHandler {
             is SafHelper.CopyResult.Failed -> -1L
         }
         val kind = when (result) {
-            is SafHelper.CopyResult.Copied -> "copied"
-            is SafHelper.CopyResult.AlreadyPresent -> "already there"
-            is SafHelper.CopyResult.Failed -> "FAILED (${result.reason})"
+            is SafHelper.CopyResult.Copied -> DriveLogArgs.word(DriveLines.COPY_KIND_COPIED)
+            is SafHelper.CopyResult.AlreadyPresent -> DriveLogArgs.word(DriveLines.COPY_KIND_ALREADY)
+            is SafHelper.CopyResult.Failed -> Arg.line(SafeLine.of(DriveLines.COPY_KIND_FAILED, DriveLogArgs.copyFailure(result.reason)))
         }
-        log("$where: COPY done ${CallEndLog.safeName(r.name)} $kind in ${SystemClock.elapsedRealtime() - start}ms, Drive reports $driveSize bytes" + if (verifyTries > 0) " (asked $verifyTries extra times)" else "")
+        val doneMs = Arg.ms(SystemClock.elapsedRealtime() - start)
+        log(
+            if (verifyTries > 0) SafeLine.of(DriveLines.COPY_DONE_RETRIED, Arg.recording(r.name), kind, doneMs, Arg.bytes(driveSize), Arg.count(verifyTries))
+            else SafeLine.of(DriveLines.COPY_DONE, Arg.recording(r.name), kind, doneMs, Arg.bytes(driveSize)),
+        )
         // Round 4b (Q36): the document's lastModified, read from the provider after the stream was closed (as the size above), so the
         // evidence of a fresh upload can be checked for change later. Unreadable is -1: no UPLOAD evidence then.
         val driveMtime = when (result) {
@@ -255,16 +259,15 @@ object DriveCopyHandler {
      * [SafHelper.copyFileToFolder] searches with `findFile` as before) only when that listing fails, with its
      * reason in the journal.
      */
-    @LegacyAlwaysOnLine
     private fun lookUp(
-        context: Context, r: DriveCopyProtocol.Request, timings: CopyTimings, where: String, log: (String) -> Unit,
+        context: Context, r: DriveCopyProtocol.Request, timings: CopyTimings, log: (SafeLine) -> Unit,
     ): SafHelper.KnownDest? {
         val (listing, why) = timings.time("list") { SafHelper.listChildrenWithReason(context, r.folder) }
         if (listing == null) {
-            log("$where: COPY ${CallEndLog.safeName(r.name)}: the folder could not be listed (${why ?: "no reason given"}); looking the name up with findFile instead")
+            log(SafeLine.of(DriveLines.COPY_LOOKUP_FAILED, Arg.recording(r.name), DriveLogArgs.listingWhy(why)))
             return null
         }
-        return knownDestFrom(listing, r.name) { log("$where: $it") }
+        return knownDestFrom(listing, r.name) { log(SafeLine.of(DriveLines.HANDLER_PREFIXED, Arg.line(it))) }
     }
 
     /**
@@ -287,14 +290,13 @@ object DriveCopyHandler {
      * The journal line for a [caseOnlyMatch]: both names as their stamps (G12-B, design W3-G12 §3.7, G16 L10), since the
      * part that differs in case is the contact's name.
      */
-    fun caseOnlyNote(name: String, other: String): String =
-        "${CallEndLog.safeName(name)}: Drive holds ${CallEndLog.safeName(other)}, which differs only in case; not treated as this recording's copy"
+    fun caseOnlyNote(name: String, other: String): SafeLine =
+        SafeLine.of(DriveLines.CASE_ONLY_NOTE, Arg.recording(name), Arg.recording(other))
 
-    @LegacyAlwaysOnLine
     fun knownDestFrom(
         listing: DriveCopyProtocol.Listing,
         name: String,
-        log: (String) -> Unit = {},
+        log: (SafeLine) -> Unit = {},
     ): SafHelper.KnownDest {
         val existing = listing.names.indexOf(name)
         val leftover = listing.names.indexOf(CloudCopyPolicy.stagingNameFor(name))

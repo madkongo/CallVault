@@ -124,7 +124,7 @@ class MoveProofTest {
         MoveProof.Candidate(name, DriveSweepHarness.deviceUri(name), size, mtime, DriveSweepHarness.driveUri(name), size, seenAt)
 
     private fun proof(copier: DriveCopier, mode: ProofMode = ProofMode.DOWNLOADED, elapsed: () -> Long = { 0L }) = MoveProof(
-        context, copier, now = { now }, inCall = { callActive }, stopped = { stop }, journal = { log += it },
+        context, copier, now = { now }, inCall = { callActive }, stopped = { stop }, journal = { log += it.render() },
         network = { DrivePresencePass.Network(validated = true, unmetered = unmetered) }, elapsed = elapsed, mode = mode, device = device,
     )
 

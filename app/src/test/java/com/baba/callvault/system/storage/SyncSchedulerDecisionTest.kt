@@ -63,17 +63,17 @@ class SyncSchedulerDecisionTest {
     @Test
     fun `journal wording names what WorkManager did and the minutes`() {
         val unchanged = SyncScheduler.decide(sig, sig)
-        val keep = SyncScheduler.describe(unchanged, sig, sig, 2, enqueuedNow = false, nextMin = 612)
+        val keep = SyncScheduler.describe(unchanged, sig, sig, 2, enqueuedNow = false, nextMin = 612).render()
         assertTrue(keep, keep.startsWith("signature unchanged → KEEP, next run in 612 min"))
 
-        val gone = SyncScheduler.describe(unchanged, sig, sig, 5, enqueuedNow = true, nextMin = 5)
+        val gone = SyncScheduler.describe(unchanged, sig, sig, 5, enqueuedNow = true, nextMin = 5).render()
         assertTrue(gone, gone.contains("no live request") && gone.contains("re-enqueued, first run in 5 min"))
 
         val other = SyncScheduler.signature(StorageTarget.BOTH, SyncScheduleMode.DAILY, 16, 45, 1)
-        val re = SyncScheduler.describe(SyncScheduler.decide(sig, other), sig, other, 90, enqueuedNow = true, nextMin = 90)
+        val re = SyncScheduler.describe(SyncScheduler.decide(sig, other), sig, other, 90, enqueuedNow = true, nextMin = 90).render()
         assertTrue(re, re.startsWith("signature changed (from '$sig' to '$other') → re-enqueued, first run in 90 min"))
 
-        val unreadable = SyncScheduler.describe(unchanged, sig, sig, 5, null, null, "TimeoutException: null")
+        val unreadable = SyncScheduler.describe(unchanged, sig, sig, 5, null, null, java.util.concurrent.TimeoutException()).render()
         assertTrue(unreadable, unreadable.contains("KEEP asked") && unreadable.contains("could not be read back: TimeoutException"))
     }
 }

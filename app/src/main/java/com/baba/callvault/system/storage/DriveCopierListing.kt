@@ -9,7 +9,9 @@
 
 package com.baba.callvault.system.storage
 
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import kotlinx.coroutines.delay
 
 /**
@@ -39,7 +41,7 @@ internal object DriveCopierListing {
      * [copier] is the one that listed, or the last one tried (still bound: the caller lets go of it); [failures]
      * are the reasons, one per failed attempt.
      */
-    class Outcome(val copier: DriveCopier, val listing: DriveCopyProtocol.Listing?, val failures: List<String>)
+    class Outcome(val copier: DriveCopier, val listing: DriveCopyProtocol.Listing?, val failures: List<SafeLine>)
 
     /**
      * [copierProcess] reads the `:drive` process from the system's process list. A restart counts only when
@@ -49,7 +51,6 @@ internal object DriveCopierListing {
      * [inCall] says a phone or app call is in progress: no copier is restarted then, so binding and killing
      * processes never churns while the user is on a call; the run leaves it to the next retry.
      */
-    @LegacyAlwaysOnLine
     suspend fun list(
         open: () -> DriveCopier,
         copierProcess: () -> DriveDiagnostics.CopierProcess,
@@ -57,55 +58,48 @@ internal object DriveCopierListing {
         attempts: Int = ATTEMPTS_PER_RUN,
         exitWaitMs: Long = PROCESS_EXIT_WAIT_MS,
         pollMs: Long = PROCESS_POLL_MS,
-        journal: (String) -> Unit,
-        tryList: suspend (DriveCopier) -> Pair<DriveCopyProtocol.Listing?, String>,
+        journal: (SafeLine) -> Unit,
+        tryList: suspend (DriveCopier) -> Pair<DriveCopyProtocol.Listing?, SafeLine>,
     ): Outcome {
-        val failures = ArrayList<String>()
+        val failures = ArrayList<SafeLine>()
         var copier = open()
         for (attempt in 1..attempts) {
             val (listing, why) = tryList(copier)
             if (listing != null) return Outcome(copier, listing, failures)
             failures += why
             val last = attempt == attempts
-            journal("list through the copier FAILED (attempt $attempt of $attempts in this run): $why")
+            journal(SafeLine.of(DriveLines.LIST_FAILED_ATTEMPT, Arg.count(attempt), Arg.count(attempts), Arg.line(why)))
             if (last) {
-                journal("giving up listing for this run")
+                journal(SafeLine.of(DriveLines.LIST_GIVING_UP))
                 break
             }
             // Before close(): letting go of the copier ends :drive when no other client holds it, which is the
             // churn a call must not see.
             if (inCall()) {
-                journal(
-                    "copier restart DEFERRED: a call is in progress; the copier is kept as it is and this run makes no " +
-                        "more list attempts (the sweep lets go of it when the run ends, as every run does)",
-                )
+                journal(SafeLine.of(DriveLines.COPIER_RESTART_DEFERRED))
                 break
             }
             val before = copierProcess()
             if (before is DriveDiagnostics.CopierProcess.Unknown) {
-                journal(unreadable(before.why, "before letting go of the copier; it is kept as it is"))
+                journal(SafeLine.of(DriveLines.COPIER_RESTART_SKIPPED_UNREADABLE_BEFORE, Arg.line(before.why)))
                 break
             }
             copier.close()
             if (before is DriveDiagnostics.CopierProcess.Running) {
-                journal("copier closed, waiting for its process (pid ${before.pid}) to end")
+                journal(SafeLine.of(DriveLines.COPIER_CLOSED_WAITING, Arg.pid(before.pid)))
                 when (val exit = awaitExit(before.pid, copierProcess, exitWaitMs, pollMs)) {
                     is DriveDiagnostics.CopierProcess.Running -> {
-                        journal(
-                            "copier restart SKIPPED: the :drive process (pid ${exit.pid}) is still running ${exitWaitMs}ms after this run let go, " +
-                                "so another client (the after-call copy) holds it and a new bind would reach the same process; " +
-                                "no more list attempts this run",
-                        )
+                        journal(SafeLine.of(DriveLines.COPIER_RESTART_SKIPPED_STILL_RUNNING, Arg.pid(exit.pid), Arg.ms(exitWaitMs)))
                         break
                     }
                     is DriveDiagnostics.CopierProcess.Unknown -> {
-                        journal(unreadable(exit.why, "while waiting for the old copier process to end"))
+                        journal(SafeLine.of(DriveLines.COPIER_RESTART_SKIPPED_UNREADABLE_WAITING, Arg.line(exit.why)))
                         break
                     }
                     DriveDiagnostics.CopierProcess.None -> Unit
                 }
             } else {
-                journal("copier closed; no :drive process was running")
+                journal(SafeLine.of(DriveLines.COPIER_CLOSED_NO_PROCESS))
             }
             copier = open()
         }
@@ -132,8 +126,4 @@ internal object DriveCopierListing {
             waited += pollMs
         }
     }
-
-    private fun unreadable(why: String, whenRead: String) =
-        "copier restart SKIPPED: process list unreadable $whenRead ($why); whether the old :drive process ended " +
-            "cannot be told, so this run makes no more list attempts"
 }

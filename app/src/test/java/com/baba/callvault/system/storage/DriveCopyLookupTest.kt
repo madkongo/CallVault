@@ -58,7 +58,7 @@ class DriveCopyLookupTest {
     fun `a case-only match is unknown, logged, and can never lead to the truncated-copy delete`() {
         val logged = ArrayList<String>()
 
-        val known = DriveCopyHandler.knownDestFrom(listing, "only.ogg") { logged += it }
+        val known = DriveCopyHandler.knownDestFrom(listing, "only.ogg") { logged += it.render() }
 
         assertNull(known.existingUri) // not "Only.ogg", 10 bytes, which the copy would have judged PARTIAL and deleted
         assertEquals(-1L, known.existingSize)

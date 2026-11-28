@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
@@ -15,6 +13,8 @@ import android.net.Uri
 import com.baba.callvault.data.recordings.db.RecordingDatabase
 import com.baba.callvault.data.recordings.db.RecordingEntry
 import com.baba.callvault.utils.runCatchingSuspend
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 
 /**
  * Strong evidence for a Drive copy (Q36, round 4): the only grounds on which retention or the size cap may take a phone copy away.
@@ -57,7 +57,7 @@ object DriveEvidence {
         val mtime = if (providerMtime > 0L) providerMtime else NO_MTIME
         if (mtime == NO_MTIME) {
             // A passed proof is never thrown away for want of a lastModified (it would re-download the file every night): kept, flagged.
-            com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(context, "drive: a proof passed but Drive gave no lastModified; the evidence compares the size only")
+            com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.EVIDENCE_NO_MTIME))
         }
         runCatchingSuspend {
             RecordingDatabase.get(context).recordingDao().setDriveEvidence(name, driveUri.toString(), localSize, kind, mtime)

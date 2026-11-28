@@ -33,6 +33,9 @@ import com.baba.callvault.services.recording.aftercall.AfterCallDecisions
 import com.baba.callvault.services.recording.aftercall.AfterCallPolicy
 import com.baba.callvault.system.interop.TranscriptSidecar
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import java.util.concurrent.TimeUnit
 
 /**
@@ -127,7 +130,7 @@ object DriveCatchUp {
 
     data class Report(val requeued: Int, val backoff: Int, val goneByUser: Int) {
         val any: Boolean get() = requeued > 0 || backoff > 0 || goneByUser > 0
-        fun line() = "drive catch-up: requeued=$requeued backoff=$backoff gone_by_user=$goneByUser"
+        fun line(): SafeLine = SafeLine.of(DriveLines.CATCHUP_REPORT, Arg.count(requeued), Arg.count(backoff), Arg.count(goneByUser))
     }
 
     data class Selection(val queue: List<RecordingEntry>, val backoff: Int, val goneByUser: Int)
@@ -185,7 +188,7 @@ object DriveCatchUp {
         val db = RecordingDatabase.get(context)
         val dao = db.driveCatchUpDao()
         com.baba.callvault.utils.runCatchingSuspend { dao.pruneFinished() }
-        val rows = RecordingCatalog.allOrNull(context) ?: return null.also { UsbDebuggingEvents.record(context, "drive catch-up: catalog unreadable; retried") }
+        val rows = RecordingCatalog.allOrNull(context) ?: return null.also { UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.CATCHUP_CATALOG_UNREADABLE)) }
         val ownership = FileOwnership.load(context) ?: return null
         val superseded = com.baba.callvault.data.recordings.SupersededOriginals.namesOrNull(context) ?: return null
         val backoff = com.baba.callvault.utils.runCatchingSuspend { dao.all().associateBy { it.displayName } }.getOrNull() ?: return null
@@ -206,7 +209,8 @@ object DriveCatchUp {
             requeued++
         }
         val report = Report(requeued, pick.backoff, pick.goneByUser)
-        if (report.any) UsbDebuggingEvents.record(context, report.line())
+        val reportLine: SafeLine = report.line()
+        if (report.any) UsbDebuggingEvents.record(context, reportLine)
         if (prefs.getStorageTarget() == StorageTarget.DRIVE) moveStep(context, now, rows, ownership, held, isStopped, onFirstProof)
         return report
     }
@@ -222,7 +226,7 @@ object DriveCatchUp {
     ) {
         // One move step at a time in this process (round 3, R2-L2): two catch-ups (periodic and now) never prove or upload one name twice.
         if (!moveLock.tryLock()) {
-            UsbDebuggingEvents.record(context, "drive catch-up: another move step is running; this one skips its moves")
+            UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.CATCHUP_MOVE_RUNNING))
             return
         }
         try {
@@ -238,6 +242,7 @@ object DriveCatchUp {
         context: Context, now: Long, rows: List<RecordingEntry>, ownership: FileOwnership, held: Set<String>,
         isStopped: () -> Boolean, onFirstProof: suspend () -> Unit,
     ) {
+        fun journal(line: SafeLine) = DriveCopyJournal.record(context, line)
         val skips = MoveSkips.load(context, rows, now)
         val candidates = rows.filter {
             it.localUri != null && it.driveUri != null && !RecordingCatalog.isSidecarFile(it.displayName) &&
@@ -253,7 +258,7 @@ object DriveCatchUp {
             val outcome = copier.call(DriveCopyProtocol.MSG_LIST, DriveCopyProtocol.listRequest(folder), CloudCopyPolicy.LIST_TIMEOUT_MS)
             val listing = (outcome as? DriveCopyClient.Outcome.Reply)?.let { DriveCopyProtocol.readListing(it.data) }
             if (listing == null) {
-                UsbDebuggingEvents.record(context, "drive catch-up: move step without a listing; sightings unchanged")
+                UsbDebuggingEvents.record(context, SafeLine.of(DriveLines.CATCHUP_NO_LISTING))
                 return
             }
             val listed = listing.names.indices.associate { listing.names[it] to (listing.uris[it] to listing.sizes[it]) }
@@ -270,12 +275,12 @@ object DriveCatchUp {
             }
             val proof = MoveProof(
                 context, copier, now = { now }, inCall = { CallGuard.shouldSkip(context, "Drive move proofs") },
-                stopped = isStopped, journal = { DriveCopyJournal.record(context, it) },
+                stopped = isStopped, journal = ::journal,
                 network = networkForTest ?: { com.baba.callvault.data.recordings.DrivePresencePass.Network.read(context) }, device = device,
             ).run(proofCandidates, onFirstProof)
             // GONE: the listing lied; the catch-up queues the upload (no Drive copy is recorded any more after a later presence pass).
             // GONE: the shared upload, through this copier, with no lookup and never a delete (round 2, C1).
-            for (g in proof.gone) GoneUpload.upload(context, copier, g, folder) { DriveCopyJournal.record(context, it) }
+            for (g in proof.gone) GoneUpload.upload(context, copier, g, folder, ::journal)
         } finally {
             copier.close()
         }

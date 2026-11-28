@@ -6,14 +6,15 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.system.storage
 
 import android.content.Context
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.baba.callvault.integrations.adb.UsbDebuggingEvents
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.DriveLines
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 
@@ -46,8 +47,10 @@ object DriveCopyRequeue {
         runCatching { DriveCatchUpWorker.runNow(context, minAgeMs = 0L, ignoreBackoff = true) }
         UsbDebuggingEvents.record(
             context,
-            "drive: network rule changed (${DriveNetworkRule.signature(context)}); queued copies cancelled=${cancel.size}" +
-                (if (infos == null) " (the queue could not be read; the catch-up rebuilds the missing audio)" else "") + "; sidecar copies left queued; catch-up asked",
+            SafeLine.of(
+                DriveLines.REQUEUE_NETWORK_RULE, Arg.line(DriveNetworkRule.signatureLine(context)), Arg.count(cancel.size),
+                DriveLogArgs.word(if (infos == null) DriveLines.REQUEUE_QUEUE_UNREADABLE else DriveLines.W_EMPTY),
+            ),
         )
     }
 }
