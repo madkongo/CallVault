@@ -75,10 +75,21 @@ class DatabaseWorkersGuardTest {
 
     @Test
     fun theExemptActivitiesDrawNothingAndTouchNoDatabase() {
+        val forbidden = Regex("""setContent|setContentView|NewerDataGate|SharedPreferences|getSharedPreferences|Room|Database|AppLogger|ProcessScope|WorkManager|RestoreRestart|DataRestore|SchemaGuard""")
+        val files = File(GuardKit.mainRoot, "").walkTopDown().filter { it.isFile && it.extension == "kt" }.associateBy { it.nameWithoutExtension }
+        val mainFiles = files.keys
         noUiNoDatabase.forEach { name ->
-            val code = GuardKit.clean(File(GuardKit.mainRoot, name.removePrefix(".").replace('.', '/') + ".kt").readText()).masked
-            val forbidden = Regex("""setContent|setContentView|NewerDataGate|SharedPreferences|getSharedPreferences|Room|Database|AppLogger|ProcessScope""")
-            assertTrue("$name: ${forbidden.find(code)?.value}", forbidden.find(code) == null)
+            val own = name.substringAfterLast('.')
+            // The activity and every class of ours it references (the closure), each one free of UI and database use.
+            val seen = linkedSetOf(own)
+            val queue = ArrayDeque(listOf(own))
+            while (queue.isNotEmpty()) {
+                val cls = queue.removeFirst()
+                val code = GuardKit.clean((files[cls] ?: error("no source named $cls.kt; seen $seen")).readText()).masked
+                assertTrue("$cls (reached from $name): ${forbidden.find(code)?.value}", forbidden.find(code) == null)
+                mainFiles.filter { it != cls && Regex("""\b$it\b""").containsMatchIn(code) && seen.add(it) }.forEach { queue.add(it) }
+            }
+            assertEquals("the classes the :restart process may load", setOf("RestartActivity", "RestartHandoff"), seen)
         }
         assertTrue(noUiNoDatabase.all { it in Scanner.components(manifest).map { c -> c.second } })
     }
