@@ -200,6 +200,19 @@ class CarrierDecisionWiringTest {
     }
 
     @Test
+    fun `master off, then recorded at a later OFFHOOK of the same call - a second line with the new decision`() {
+        prefs.setRecordingState(RecordingState.STOPPED)
+        prefs.setAutoRecordOutgoingEnabled(true)
+        offhook()
+        prefs.setRecordingState(RecordingState.ACTIVE)
+        offhook(lines = 2)
+        val lines = decisionLines()
+        assertEquals(lines.toString(), 2, lines.size)
+        assertTrue(lines[0].contains("NOT STARTED (master_off: "))
+        assertTrue(lines[1].contains("RECORD (auto-record on for this direction)"))
+    }
+
+    @Test
     fun `the next call gets its own line`() {
         prefs.setAutoRecordOutgoingEnabled(false)
         offhook()

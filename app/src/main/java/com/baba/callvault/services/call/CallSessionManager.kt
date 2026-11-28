@@ -173,10 +173,11 @@ class CallSessionManager private constructor(context: Context) {
         var callAt: Long = 0L
 
         /**
-         * G12-A1: this call's decision line is written. Set at the FIRST write, so a second OFFHOOK on the master-off branch and
-         * G06's M6 re-evaluation after a refused start never write a second line. Cleared by [clear].
+         * G12-A1: the decision this call's last decision line said; null = none yet. Set at the write, so a second OFFHOOK on the
+         * master-off branch and G06's M6 re-evaluation after a refused start (the same decision) write no second line, while a
+         * later OFFHOOK that decides differently (recording switched on mid-call) writes the new one (round 2 L3). Cleared by [clear].
          */
-        var decisionWritten: Boolean = false
+        var lastDecision: CarrierDecision.Code? = null
 
         /**
          * Indicates whether we are currently in an active call session (i.e., we've seen a non-IDLE state and haven't reset yet).
@@ -202,7 +203,7 @@ class CallSessionManager private constructor(context: Context) {
             lateNumber = null
             lateRuleSkip = null
             callAt = 0L
-            decisionWritten = false
+            lastDecision = null
             // We clear the temporary cache to prevent any stale data from being used in future sessions
             temporaryCache.clear()
         }
@@ -640,13 +641,13 @@ class CallSessionManager private constructor(context: Context) {
     }
 
     /**
-     * G12-A1 (design §2.2, N2-087): the call's one always-on decision line, with the settings that applied now (memory reads of
-     * the prefs this evaluation already holds loaded). Once per call ([CallSessionState.decisionWritten], set here, first).
+     * G12-A1 (design §2.2, N2-087): the call's always-on decision line, with the settings that applied now (memory reads of
+     * the prefs this evaluation already holds loaded). One line per call per decision ([CallSessionState.lastDecision]).
      * Main thread: the write is posted to `cv-always-on` ([CallEndLog.decision]).
      */
     private fun writeDecision(code: CarrierDecision.Code, direction: RecordingDirection?, rule: CarrierDecision.Rule? = null) {
-        if (session.decisionWritten) return
-        session.decisionWritten = true
+        if (session.lastDecision == code) return
+        session.lastDecision = code
         val callAt = session.callAt
         val settings = CarrierDecision.Settings.read(preferences)
         CallEndLog.decision(appContext, CarrierDecision.line(code, direction, callAt, settings, rule))
