@@ -61,7 +61,7 @@ class RecorderReachTest {
         assertEquals(RecorderReach.Ping.ALIVE, RecorderReach.ping { lines += it })
         RecorderReach.pinger = { false }
         assertEquals(RecorderReach.Ping.DEAD, RecorderReach.ping { lines += it })
-        assertTrue(lines.toString(), lines.any { it.contains("does not answer a ping") })
+        assertTrue(lines.toString(), lines.any { it.contains("recorder ping: DEAD") })
     }
 
     @Test fun `a hung ping is a failed ping, and the next one is not stacked behind it`() {
@@ -73,7 +73,7 @@ class RecorderReachTest {
         }
         assertEquals(RecorderReach.Ping.TIMED_OUT, RecorderReach.ping { lines += it })
         assertEquals("one ping in flight at most", RecorderReach.Ping.BUSY, RecorderReach.ping { lines += it })
-        assertTrue(lines.toString(), lines.any { it.contains("did not answer a ping") })
+        assertTrue(lines.toString(), lines.any { it.contains("recorder ping: TIMED_OUT") })
     }
 
     @Test fun `a ping that throws is a failed ping and is said`() {

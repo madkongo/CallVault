@@ -707,7 +707,8 @@ object AdbShell {
     internal fun nothingToProtectNow(context: Context): Boolean {
         // A held binder is something to protect already: no ping (round 2, L3: a ping transacts, and this can run under the launcher's lock).
         if (com.baba.callvault.server.RecorderConnection.isConnected) return false
-        val ping = RecorderReach.ping { line -> trace(context, "ping:$line", line) }
+        val ping: RecorderReach.Ping = RecorderReach.ping()
+        if (!ping.alive) trace(context, "ping:${ping.name}", "recorder ping: ${ping.name}")
         return NothingToProtect.of(
             adbd = adbdState(),
             recorderConnected = com.baba.callvault.server.RecorderConnection.isConnected,
@@ -742,7 +743,7 @@ object AdbShell {
         val readBack = TraceText.readBack(WirelessDebuggingReading.rawApp(context))
         // Round 2 (M4): the on half puts back the off this very cycle wrote, so it can drop nothing: a call that started meanwhile, or adbd
         // reading RUNNING again, never leaves our own off standing. Only the off half is gated.
-        val enabledOk = AdbSettingsWriter.liftingCallVeto({ true }, why = "the on half of our own cycle puts back the off it just wrote") {
+        val enabledOk = AdbSettingsWriter.liftingCallVeto({ true }, why = AdbSettingsWriter.LiftWhy.ON_HALF_PUTS_BACK_OUR_OWN_OFF) {
             asOwnCycle { enableWirelessDebugging(context) }
         }
         if (!enabledOk) AppLogger.w(TAG, "The Wireless-debugging cycle could not switch it back on; adbd stays stopped")

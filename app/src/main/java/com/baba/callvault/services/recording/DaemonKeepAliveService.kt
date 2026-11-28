@@ -1378,14 +1378,15 @@ class DaemonKeepAliveService : Service() {
      * that does not answer at SCREEN_ON or RINGING is relaunched now, after the look (one revival at a time). On the early check's thread.
      */
     private fun earlyLookFacts(trigger: AdbdEarlyCheckTrigger, confirming: Boolean): EarlyLookFacts {
-        val ping = RecorderReach.ping { line -> TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}): $line") }
+        val ping: RecorderReach.Ping = RecorderReach.ping()
+        if (!ping.alive) TransportTimeline.event(applicationContext, "early adbd check (${trigger.name}): recorder ping: ${ping.name}")
         val recordingOff = AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED
         val relaunch = AdbdEarlyCheckPolicy.relaunchFor(trigger, ping, confirming, recordingOff)
         when {
-            relaunch == AdbdEarlyCheckPolicy.Relaunch.FORCED -> TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}): ${ping.text}; relaunching now (a call is coming)")
-            relaunch == AdbdEarlyCheckPolicy.Relaunch.NORMAL -> TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}): ${ping.text}; relaunching now if the keep-alive's throttle and back-off allow")
+            relaunch == AdbdEarlyCheckPolicy.Relaunch.FORCED -> TransportTimeline.event(applicationContext, "early adbd check (${trigger.name}): ${ping.name}; relaunching now (a call is coming)")
+            relaunch == AdbdEarlyCheckPolicy.Relaunch.NORMAL -> TransportTimeline.event(applicationContext, "early adbd check (${trigger.name}): ${ping.name}; relaunching now if the keep-alive's throttle and back-off allow")
             !ping.alive && !confirming && AdbdEarlyCheckPolicy.relaunchesAtOnce(trigger) && !recordingOff ->
-                TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}): ${ping.text}; not relaunching on that alone (the recorder may be slow, not gone)")
+                TransportTimeline.event(applicationContext, "early adbd check (${trigger.name}): ${ping.name}; not relaunching on that alone (the recorder may be slow, not gone)")
         }
         return EarlyLookFacts(ping.alive, recordingOff, relaunch)
     }

@@ -145,7 +145,7 @@ class RevivalCallVetoWiringTest {
         adbdUpAfterOff = true
         assertEquals(AdbdRevival.CYCLE_WIRELESS_DEBUGGING, AdbShell.reviveAdbdIfStopped(context, "test ring"))
         val log = events()
-        assertTrue(log, log.contains("setting write during a call: allowed, the on half of our own cycle puts back the off it just wrote"))
+        assertTrue(log, log.contains("setting write during a call: allowed, ON_HALF_PUTS_BACK_OUR_OWN_OFF"))
         assertEquals("our own off is never left standing", 1, Settings.Global.getInt(cr, "adb_wifi_enabled"))
     }
 }

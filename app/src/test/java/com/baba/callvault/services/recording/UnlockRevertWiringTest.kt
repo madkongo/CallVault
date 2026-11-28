@@ -203,7 +203,7 @@ class UnlockRevertWiringTest {
         AutoBlockerFault.set(app, AutoBlockerFault.ON)
         runReapply(s)
         assertEquals(0, Settings.Global.getInt(cr, "adb_wifi_enabled"))
-        assertTrue(events(), events().contains("unlock revert: not putting Wireless debugging back: Samsung Auto Blocker is blocking"))
+        assertTrue(events(), events().contains("unlock revert: not putting Wireless debugging back: AUTO_BLOCKER"))
     }
 
     @Test
@@ -224,7 +224,7 @@ class UnlockRevertWiringTest {
         runAsk(s)
         assertEquals("taken as the user's: asked to confirm", UserWdWish.ASKING, ledger.wish)
         assertEquals("asked once", 1, asked)
-        assertTrue(events(), events().contains("again after our one re-apply of this boot; not put back, asking the user (one tap turns it back on)"))
+        assertTrue(events(), events().contains("REVERTED_AGAIN; not put back, asking the user (one tap turns it back on)"))
         assertFalse("nothing scheduled again", events().contains("re-apply 2 of"))
         runReapply(s) // even if something ran it, the one re-apply is spent
         assertEquals("one re-apply only", 1, onWrites)
@@ -314,7 +314,7 @@ class UnlockRevertWiringTest {
         UnlockReapplyEvidence.usageLook = { _, _ -> UnlockReapplyEvidence.Usage.CLEAN }
         val s = service()
         revertWithSilentProbe(s)
-        assertTrue(events(), events().contains("unlock revert: evidence: the probe could not answer; the usage events show no Settings or SystemUI screen"))
+        assertTrue(events(), events().contains("unlock revert: evidence: USAGE_CLEAN (CLEAN)"))
         runReapply(s)
         assertEquals(1, onWrites)
     }
@@ -335,7 +335,7 @@ class UnlockRevertWiringTest {
     fun `no evidence at all asks the user with the one-tap notice and writes nothing`() {
         val s = service()
         revertWithSilentProbe(s)
-        assertTrue(events(), events().contains("unlock revert: evidence: no positive evidence"))
+        assertTrue(events(), events().contains("unlock revert: evidence: NONE"))
         assertEquals("the question waits the settle", UserWdWish.NONE, ledger.wish)
         runAsk(s)
         assertEquals(UserWdWish.ASKING, ledger.wish)
@@ -365,6 +365,6 @@ class UnlockRevertWiringTest {
         runAsk(s)
         assertEquals(UserWdWish.NONE, ledger.wish)
         assertEquals(0, asked)
-        assertTrue(events(), events().contains("not asking the user after the settle: Wi-Fi is gone now"))
+        assertTrue(events(), events().contains("not asking the user after the settle: WIFI_GONE"))
     }
 }

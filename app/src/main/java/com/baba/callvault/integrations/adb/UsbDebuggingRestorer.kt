@@ -60,7 +60,10 @@ object UsbDebuggingRestorer {
             now = now,
             autoBlocked = autoBlocked,
         )
-        if (autoBlocked) UsbDebuggingEvents.record(context, "USB debugging restore: NONE, Samsung Auto Blocker is blocking (${AutoBlocker.cachedVerdict().text}); writing it back would only restart the fight")
+        if (autoBlocked) {
+            val verdict: AutoBlockerVerdict = AutoBlocker.cachedVerdict()
+            UsbDebuggingEvents.record(context, "USB debugging restore: NONE, Samsung Auto Blocker is blocking (${verdict.name}); writing it back would only restart the fight")
+        }
         UsbDebuggingEvents.record(context, "USB debugging went OFF: $snapshot → $decision")
         UsbDebuggingEvents.addPending(context, now)
         AppLogger.i(TAG, "USB debugging went off ($snapshot); decision=$decision")
@@ -81,7 +84,10 @@ object UsbDebuggingRestorer {
     /** A fresh Auto Blocker verdict right before an automatic write; a throw counts as blocking. Logged always on when it stops the write. */
     private fun blockedNow(context: Context): Boolean {
         val blocked = runCatching { AutoBlocker.isBlocking(context) }.getOrDefault(true)
-        if (blocked) UsbDebuggingEvents.record(context, "USB debugging restore: stopped before the write, Samsung Auto Blocker is blocking now (${AutoBlocker.cachedVerdict().text})")
+        if (blocked) {
+            val verdict: AutoBlockerVerdict = AutoBlocker.cachedVerdict()
+            UsbDebuggingEvents.record(context, "USB debugging restore: stopped before the write, Samsung Auto Blocker is blocking now (${verdict.name})")
+        }
         return blocked
     }
 

@@ -103,7 +103,7 @@ class SwitchWriterStandDownTest {
         assertFalse(UsbDebuggingRestorer.onUsbDebuggingOff(context, needsAdb = true))
         assertEquals("no adb_enabled write", 0, usb())
         assertFalse(events(), events().contains("setting write adb_enabled=1"))
-        assertTrue(events(), events().contains("USB debugging restore: NONE, Samsung Auto Blocker is blocking"))
+        assertTrue(events(), events().contains("USB debugging restore: NONE, Samsung Auto Blocker is blocking ("))
     }
 
     @Test
@@ -135,7 +135,7 @@ class SwitchWriterStandDownTest {
             UsbDebuggingRestorer.settle = original
         }
         assertEquals("no adb_enabled write", 0, usb())
-        assertTrue(events(), events().contains("USB debugging restore: stopped before the write, Samsung Auto Blocker is blocking now"))
+        assertTrue(events(), events().contains("USB debugging restore: stopped before the write, Samsung Auto Blocker is blocking now ("))
     }
 
     // --- M2: every caller of AdbSettingsWriter, enumerated from the sources ---

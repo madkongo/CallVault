@@ -301,7 +301,14 @@ object AutoBlocker {
         val edit = prefs.edit().putLong(PREF_SHELL_AT, nowMs).putString(PREF_SHELL_TEXT, text).putInt(PREF_SHELL_BOOT, parsed.bootCount)
         put(edit, PREF_SHELL_BLOCKED, parsed.blockedAdbCmd); put(edit, PREF_SHELL_AUTO, parsed.autoEnable); put(edit, PREF_SHELL_MAIN, parsed.mainSwitch)
         edit.commit()
-        runCatching { TransportTimeline.event(app, "Auto Blocker as the shell reads it (recorder alive${if (fake != null) ", DEBUG FAKE" else ""}): $text") }
+        // The three read values are numbers (or unreadable), spelled out here so the always-on line is provably free of text (G12-B).
+        val blockedRead: Int? = parsed.blockedAdbCmd
+        val mainRead: Int? = parsed.mainSwitch
+        val autoRead: Int? = parsed.autoEnable
+        val fakeNote: String = if (fake != null) ", DEBUG FAKE" else ""
+        runCatching {
+            TransportTimeline.event(app, "Auto Blocker as the shell reads it (recorder alive$fakeNote): blocked_adb_cmd=${blockedRead ?: "unreadable"} main_switch=${mainRead ?: "unreadable"} turn_on_automatically=${autoRead ?: "unreadable"}")
+        }
     }
 
     /** The words of one shell read for the timeline and the report (the keys stay the ones the report has always shown). */

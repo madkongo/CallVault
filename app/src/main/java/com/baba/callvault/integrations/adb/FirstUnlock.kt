@@ -60,6 +60,18 @@ object FirstUnlock {
         }
     }
 
+    /** What is known of the first unlock, as a constant (the always-on line logs its name; [describe] holds the words). */
+    enum class Known { NOTED, UNCONFIRMED, NOT_NOTED }
+
+    fun known(): Known = when {
+        unlockedAtElapsed >= 0 -> Known.NOTED
+        unconfirmed -> Known.UNCONFIRMED
+        else -> Known.NOT_NOTED
+    }
+
+    /** Whole seconds from the noted first unlock to [nowElapsed], or -1 when none is noted. */
+    fun secondsSince(nowElapsed: Long): Long = unlockedAtElapsed.let { if (it >= 0) (nowElapsed - it) / 1000 else -1L }
+
     /** Android's boot count, -1 when unreadable. Off the main thread (a provider read). */
     fun bootCount(context: Context): Int =
         runCatching { android.provider.Settings.Global.getInt(context.contentResolver, "boot_count", -1) }.getOrDefault(-1)

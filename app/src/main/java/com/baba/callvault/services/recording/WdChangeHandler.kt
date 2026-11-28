@@ -205,9 +205,11 @@ internal class WdChangeHandler(
                 }
                 // #463: the phone undid OUR boot-time on at the first unlock. Android's, the wish is unchanged; put back by the re-apply rules.
                 WirelessDebuggingOffCause.OEM_UNLOCK_REVERT -> {
+                    val firstUnlock: com.baba.callvault.integrations.adb.FirstUnlock.Known = com.baba.callvault.integrations.adb.FirstUnlock.known()
+                    val secondsSinceUnlock: Long = com.baba.callvault.integrations.adb.FirstUnlock.secondsSince(SystemClock.elapsedRealtime())
                     TransportTimeline.event(
                         applicationContext,
-                        "Wireless debugging went off right after the first unlock, undoing our own on of this boot (${com.baba.callvault.integrations.adb.FirstUnlock.describe(SystemClock.elapsedRealtime())}); the phone's revert, not the user's",
+                        "Wireless debugging went off right after the first unlock, undoing our own on of this boot (first unlock ${firstUnlock.name}, $secondsSinceUnlock s ago); the phone's revert, not the user's",
                     )
                     unlockReapply.onRevert(evidence.userSurface, System.currentTimeMillis())
                 }

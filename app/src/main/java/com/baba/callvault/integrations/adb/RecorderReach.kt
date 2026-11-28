@@ -36,13 +36,13 @@ object RecorderReach {
     fun ping(log: (String) -> Unit = {}): Ping {
         // No binder is a fact, not a failed ping: the caller's own line says it (no line per look while the recorder is down).
         val binder = RecorderConnection.service?.asBinder() ?: return Ping.NO_BINDER
-        val result = when (val r = BoundedCall.run(NAME, PING_CAP_MS, log) { pinger(binder) }) {
+        val result: Ping = when (val r = BoundedCall.run(NAME, PING_CAP_MS, log) { pinger(binder) }) {
             is BoundedResult.Done -> if (r.value) Ping.ALIVE else Ping.DEAD
             BoundedResult.TimedOut -> Ping.TIMED_OUT
             BoundedResult.Busy -> Ping.BUSY
             is BoundedResult.Threw, BoundedResult.NoValue -> Ping.FAILED
         }
-        if (!result.alive) log("recorder ping: ${result.text}")
+        if (!result.alive) log("recorder ping: ${result.name}")
         return result
     }
 
