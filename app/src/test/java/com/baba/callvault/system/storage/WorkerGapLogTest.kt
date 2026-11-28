@@ -79,9 +79,56 @@ class WorkerGapLogTest {
     fun `a run with no held-back line writes no summary`() {
         gap.tick("age")
         pass(70_000L, 70_000L)
+        gap.tick("age")
         gap.finish()
         assertEquals(1, lines.size)
-        assertTrue(lines.single().contains("phase=end"))
+        assertTrue(lines.single().contains("phase=age"))
+    }
+
+    @Test
+    fun `work between two passes is never judged a gap (round 2, M2)`() {
+        gap.tick("age")
+        pass(200_000L, 200_000L) // the cap pass's set-up: content keys over every entry, untimed
+        gap.tick("cap")
+        pass(200_000L, 200_000L)
+        gap.tick("untracked_device")
+        assertTrue(lines.toString(), lines.isEmpty())
+        assertNull(store.marks["retention"])
+    }
+
+    @Test
+    fun `the run's end is never judged a gap (round 2, M2)`() {
+        gap.tick("age")
+        pass(300_000L, 300_000L) // the orphaned-sidecar clean-up after the last pass
+        gap.finish()
+        assertTrue(lines.toString(), lines.isEmpty())
+        assertNull(store.marks["retention"])
+    }
+
+    @Test
+    fun `a big first run with slow internal work inside a pass sets no freeze_seen (round 2, M2)`() {
+        gap.tick("age")
+        repeat(3) {
+            pass(150_000L, 150_000L, providerMs = 140_000L) // a content-key read for isKept, timed
+            gap.tick("age")
+        }
+        gap.finish()
+        assertNull(store.marks["retention"])
+        assertTrue(lines.all { it.contains("in_call_ms=140000") })
+    }
+
+    @Test
+    fun `retention times its slow internal reads, and the sweep its own provider calls`() {
+        val r = "system/storage/RetentionSweepWorker.kt"
+        assertTrue(G16dSource.body(r, "for (entry in catalogue)").contains("gap.timed { isKept(keepDevice"))
+        assertTrue(G16dSource.body(r, "for (entry in catalogue)").contains("gap.timed { isKept(keepDrive"))
+        assertTrue(G16dSource.body(r, "private suspend fun sweepStorageCap(").contains("gap.timed { keepDevice.protectsEntry("))
+        val text = G16dSource.text(r)
+        assertEquals(2, Regex("""gap\.timed \{ keyOfItem\(it\) \}""").findAll(text).count())
+        assertTrue(text.contains("gap.timed { RecordingSidecars.deleteOrphanedFor("))
+        val copy = G16dSource.body("system/storage/SyncSweepWorker.kt", "for (entry in DriveSweepOrder.newestFirst(pending))")
+        assertTrue(copy.contains("gap.timed { SafHelper.deleteDocument("))
+        assertTrue(copy.contains("gap.timed { file.type }"))
     }
 
     @Test

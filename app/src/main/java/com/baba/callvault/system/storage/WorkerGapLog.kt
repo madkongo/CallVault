@@ -16,7 +16,7 @@ import android.os.SystemClock
  * Background-work gaps (G16 §5.3, #344): OnePlus' OplusHansManager froze the retention job for 816, 893 and 138 s on the OP9. Always
  * on, one instance per worker run.
  *
- * [tick] is called once per item. A gap of more than [GAP_MS] between two ticks writes
+ * [tick] is called once per item. A gap of more than [GAP_MS] between two ticks of the same pass writes
  * `bg gap: worker=<retention|sync> phase=<p> gap_ms=<e> awake_ms=<u> in_call_ms=<c> class=<awake|asleep|mixed> approx=yes`:
  * - `gap_ms` is the elapsedRealtime delta, `awake_ms` the uptimeMillis delta (uptime stops while the phone sleeps);
  * - `in_call_ms` is the time spent inside provider calls since the last tick ([timed], [TimedCopier]): approximate, as labelled;
@@ -42,6 +42,7 @@ class WorkerGapLog(
         fun mark(worker: String, at: Long)
     }
 
+    @Volatile private var lastPhase: String? = null
     @Volatile private var lastElapsed = -1L
     @Volatile private var lastUptime = -1L
     @Volatile private var providerMs = 0L
@@ -54,7 +55,10 @@ class WorkerGapLog(
         runCatching {
             val e = elapsed()
             val u = uptime()
-            if (lastElapsed >= 0L) judge(phase, e - lastElapsed, u - lastUptime, providerMs)
+            // Only gaps between two items of the SAME pass are judged (round 2, M2): the work between passes (a cap pass's set-up,
+            // the untracked filters) is CallVault's own, not a freeze, and starts the new pass's baseline instead.
+            if (lastElapsed >= 0L && phase == lastPhase) judge(phase, e - lastElapsed, u - lastUptime, providerMs)
+            lastPhase = phase
             lastElapsed = e
             lastUptime = u
             providerMs = 0L
@@ -95,9 +99,11 @@ class WorkerGapLog(
         }
     }
 
-    /** The run ended: the last item's gap, then the summary if any line was held back. Never throws. */
+    /**
+     * The run ended: the summary if any line was held back. The time after the last item (the orphaned-sidecar clean-up) is never
+     * judged (round 2, M2). Never throws.
+     */
     fun finish() {
-        tick("end")
         if (gaps > logged) {
             runCatching { sink("bg gap: worker=$worker summary gaps=$gaps logged=$logged held_back=${gaps - logged} longest_ms=$longest") }
         }

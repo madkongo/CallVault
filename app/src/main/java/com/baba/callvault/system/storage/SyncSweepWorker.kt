@@ -382,7 +382,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
             val name = entry.name
             val file = entry.item.file
             val sourceSize = entry.item.sizeBytes
-            val mime = file.type ?: DEFAULT_MIME
+            val mime = gap.timed { file.type } ?: DEFAULT_MIME
             val known = existingInDrive[name]
             val staging = existingInDrive[CloudCopyPolicy.stagingNameFor(name)]
             val request = DriveCopyProtocol.Request(
@@ -479,7 +479,7 @@ class SyncSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
                     // catalog pointer to it. Only clear that pointer on confirmed deletion.
                     // Stamp the Drive copy before the device copy goes (review C50); the final stamp below clears the local link.
                     RecordingCatalog.markDrive(applicationContext, name, driveUri, CloudCopyPolicy.driveSizeToRecord(driveSize), deleteLocalAfter = false, origin = com.baba.callvault.data.recordings.db.RecordingOrigin.DRIVE_SEEN)
-                    deletedLocally = SafHelper.deleteDocument(file, "the device copy of '$name'")
+                    deletedLocally = gap.timed { SafHelper.deleteDocument(file, "the device copy of '$name'") }
                     if (deletedLocally) deleted++ else kept++
                     journal("device copy of $safe ${if (deletedLocally) "DELETED after Drive reported $driveSize bytes" else "KEPT: the provider refused the delete"}")
                 }

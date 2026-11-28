@@ -180,7 +180,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             val ts = entry.lastModified
             val localUri = entry.localUri
             if (localUri != null && sizesTrusted && RetentionPolicy.isExpired(ts, localCutoff) &&
-                !isKept(keepDevice, entry, localUri, entry.localSizeBytes)
+                !gap.timed { isKept(keepDevice, entry, localUri, entry.localSizeBytes) }
             ) {
                 // In Both/Drive mode the device copy is the only one until Drive holds it at the same size (C7).
                 if (!RetentionPolicy.deviceCopyMayGo(target, entry)) {
@@ -193,14 +193,14 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
                 else if (gap.timed { RecordingsRepository.deleteCopy(applicationContext, localUri.toUri(), orphanedNames) }) deletedLocal++
             }
             val driveUri = entry.driveUri
-            if (driveUri != null && RetentionPolicy.isExpired(ts, driveCutoff) && !isKept(keepDrive, entry, driveUri, entry.driveSizeBytes)) {
+            if (driveUri != null && RetentionPolicy.isExpired(ts, driveCutoff) && !gap.timed { isKept(keepDrive, entry, driveUri, entry.driveSizeBytes) }) {
                 if (gap.timed { RecordingsRepository.deleteCopy(applicationContext, driveUri.toUri(), orphanedNames) }) deletedDrive++
             }
         }
 
         if (stoppedEarly) {
             AppLogger.w(TAG, "Retention sweep was asked to stop; the rest is left for the next run (deletedLocal=$deletedLocal deletedDrive=$deletedDrive)")
-            RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames)
+            gap.timed { RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames) }
             return Result.success()
         }
         if (keptForeign > 0) {
@@ -216,7 +216,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // An untracked device file has no catalogued Drive copy, so in Both/Drive mode nothing proves it reached
         // Drive: it may be the only copy, and it stays (review C7). Device-only mode is unchanged.
         val untrackedDevice = if (keepDevice == null) emptyList()
-        else untracked.device.filter { !keepDevice.protects(it.displayName, it.sizeBytes) { keyOfItem(it) } }
+        else untracked.device.filter { !keepDevice.protects(it.displayName, it.sizeBytes) { gap.timed { keyOfItem(it) } } }
         val deletedDeviceNames = if (target == StorageTarget.LOCAL) {
             deleteExpired(untrackedDevice, localCutoff, "device")
         } else {
@@ -229,7 +229,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
             emptyList()
         }
         val deletedDriveNames = deleteExpired(
-            if (keepDrive == null) emptyList() else untracked.drive.filter { !keepDrive.protects(it.displayName, it.sizeBytes) { keyOfItem(it) } },
+            if (keepDrive == null) emptyList() else untracked.drive.filter { !keepDrive.protects(it.displayName, it.sizeBytes) { gap.timed { keyOfItem(it) } } },
             driveCutoff, "Drive",
         )
         deletedLocal += deletedDeviceNames.size
@@ -241,7 +241,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         // spare. Running second also means the cap only ever sees what age retention chose to keep.
         val deletedByCap = if (capBytes > 0L && sizesTrusted) sweepStorageCap(capBytes, keptForDrive, orphanedNames, keepDevice, stillThere, onDemand.failed)
         else if (capBytes > 0L) null else 0
-        RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames)
+        gap.timed { RecordingSidecars.deleteOrphanedFor(applicationContext, orphanedNames) }
         val awaitingReconfirm = target != StorageTarget.LOCAL &&
             !RecordingCatalog.areDriveSizesReconfirmed(applicationContext)
         if (awaitingReconfirm) {
@@ -328,7 +328,7 @@ class RetentionSweepWorker(ctx: Context, params: WorkerParameters) : CoroutineWo
         val uriByName = entries.mapNotNull { e -> e.localUri?.let { e.displayName to it } }.toMap()
         val candidates = entries.mapNotNull { entry ->
             StorageCapPolicy.candidateFor(
-                entry, keepDevice.protectsEntry(applicationContext, entry, entry.localUri, entry.localSizeBytes), target, template, mergedNames,
+                entry, gap.timed { keepDevice.protectsEntry(applicationContext, entry, entry.localUri, entry.localSizeBytes) }, target, template, mergedNames,
             )
         }
 
