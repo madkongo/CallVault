@@ -92,6 +92,8 @@ internal fun NewerDataHost(activity: ComponentActivity, state: NewerDataGate.Sta
                     activity.lifecycleScope.launch {
                         withContext(Dispatchers.IO) { runCatchingSuspend { DataRestore.dismiss(activity, state.offers) } }
                         NewerDataNotice.cancel(activity)
+                        // The damaged-library notice told of this card, which the user has now seen (r3: its own slot, 4750).
+                        NewerDataNotice.cancelLibrary(activity)
                         onRecheck()
                     }
                 },

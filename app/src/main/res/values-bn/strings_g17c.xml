@@ -33,4 +33,6 @@
     <string name="aside_restore_done">ডেটা ফিরে এসেছে।</string>
     <string name="aside_restore_later">পরের বার CallVault চালু হলে, যেমন ফোন রিস্টার্টের পরে, এটি ফিরে আসবে। কিছুই মোছা হয়নি।</string>
     <string name="aside_restore_failed">ডেটা ফিরিয়ে আনা যায়নি। কিছুই মোছা হয়নি। কারণ দেখতে আমাদের একটি রিপোর্ট পাঠান।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">এটি লাইব্রেরির ফাইলগুলো যেমন ছিল তেমনই রেখেছে। এটির সমাধান না হওয়া পর্যন্ত ট্রান্সক্রিপশন ও Drive কপি অপেক্ষা করবে। কিছুই মোছা হয়নি। কী করতে হবে দেখতে ট্যাপ করুন।</string>
 </resources>

@@ -33,4 +33,6 @@
     <string name="aside_restore_done">数据已找回。</string>
     <string name="aside_restore_later">数据会在 CallVault 下次启动时找回，例如在手机重启之后。没有删除任何内容。</string>
     <string name="aside_restore_failed">无法找回数据。没有删除任何内容。请发送报告，以便我们查明原因。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">它保持了资料库文件原样。在此问题解决之前，转写和 Drive 复制会暂停等待。没有删除任何内容。点按查看该怎么做。</string>
 </resources>

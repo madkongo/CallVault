@@ -133,7 +133,11 @@ object SchemaGuard {
                 }
             }
             line(app, SafeLine.of(LibraryLines.SCHEMA_SETTLED, Arg.code(db), Arg.skeleton(outcome ?: (verdict(app, db).javaClass.simpleName))))
-            if (outcome == "held") line(app, SafeLine.of(LibraryLines.SCHEMA_HELD, Arg.code(db), failure?.let { Arg.cls(it) } ?: Arg.skeleton("open failed")))
+            if (outcome == "held") {
+                line(app, SafeLine.of(LibraryLines.SCHEMA_HELD, Arg.code(db), failure?.let { Arg.cls(it) } ?: Arg.skeleton("open failed")))
+                told(app, db, Verdict.Held("open failed"), atOpen = true)
+            }
+            if (outcome == "OK") told(app, db, Verdict.Ok, atOpen = true)
         }
     }
 
@@ -151,6 +155,7 @@ object SchemaGuard {
             verdicts = current + (db to Verdict.Held(why))
         }
         line(context.applicationContext, SafeLine.of(LibraryLines.SCHEMA_HELD, Arg.code(db), Arg.skeleton(why)))
+        told(context.applicationContext, db, Verdict.Held(why), atOpen = true)
     }
 
     /** The open-time backstop saw `old > new` (r2 M5-1): the verdict becomes NEWER for the rest of the process. */
@@ -182,7 +187,7 @@ object SchemaGuard {
             fresh
         }
         settled.remove(db)
-        if (v !is Verdict.Ok) told(app, db, v, atOpen = false)
+        told(app, db, v, atOpen = false)
     }
 
     /**
@@ -243,7 +248,7 @@ object SchemaGuard {
             verdicts?.let { return it }
             compute(app, atProcessStart = true).also { verdicts = it }
         }
-        computed.forEach { (db, v) -> if (v !is Verdict.Ok) told(app, db, v, atOpen = false) }
+        computed.forEach { (db, v) -> told(app, db, v, atOpen = false) }
         return computed
     }
 
@@ -268,7 +273,11 @@ object SchemaGuard {
         return if (CorruptionSetAside.setAsideFile(app, db, file)) Verdict.Ok else Verdict.Held("damaged, not set aside")
     }
 
-    /** One line per verdict per process, and the one notice for NEWER. Off the lock. Never throws. */
+    /**
+     * One line per verdict per process, and the notices: NEWER on 4744; HELD on 4750, once until it is no longer held (r3, general
+     * r2 L2: transcription, the catalog and Drive copies wait meanwhile, so it is told outside the app too); OK withdraws a HELD
+     * notice of that database. Off the lock. Never throws.
+     */
     private fun told(app: Context, db: Db, v: Verdict, atOpen: Boolean) {
         when (v) {
             is Verdict.Newer -> {
@@ -276,8 +285,9 @@ object SchemaGuard {
                 runCatching { NewerDataNotice.postOnce(app, db, v.found) }
             }
             is Verdict.Unknown -> line(app, SafeLine.of(LibraryLines.SCHEMA_UNREADABLE, Arg.code(db), v.error?.let { Arg.cls(it.kotlin) } ?: Arg.skeleton(v.cause)))
-            is Verdict.Held -> Unit // DataSetAside logged the cause where it was found
-            Verdict.Ok -> Unit
+            // The cause was logged where it was found (DataSetAside, markHeld, settle).
+            is Verdict.Held -> runCatching { NewerDataNotice.postHeld(app, db) }
+            Verdict.Ok -> runCatching { NewerDataNotice.clearHeld(app, db, untoldCorrupt = DataRestore.untoldCorrupt(app).isNotEmpty()) }
         }
     }
 

@@ -33,4 +33,6 @@
     <string name="aside_restore_done">Dữ liệu đã trở lại.</string>
     <string name="aside_restore_later">Dữ liệu sẽ trở lại vào lần tới CallVault khởi động, ví dụ sau khi khởi động lại điện thoại. Không có gì bị xóa.</string>
     <string name="aside_restore_failed">Không thể lấy lại dữ liệu. Không có gì bị xóa. Hãy gửi báo cáo để chúng tôi xem lý do.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Ứng dụng giữ nguyên các tệp thư viện. Việc chép lời và sao chép lên Drive sẽ chờ đến khi vấn đề được giải quyết. Không có gì bị xóa. Chạm để xem cần làm gì.</string>
 </resources>

@@ -33,4 +33,6 @@
     <string name="aside_restore_done">Die Daten sind zurück.</string>
     <string name="aside_restore_later">Sie kommen zurück, wenn CallVault das nächste Mal startet, zum Beispiel nach einem Neustart des Telefons. Es wurde nichts gelöscht.</string>
     <string name="aside_restore_failed">Die Daten konnten nicht zurückgeholt werden. Es wurde nichts gelöscht. Sende einen Bericht, damit wir sehen, warum.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Es hat die Dateien seiner Bibliothek so gelassen, wie sie sind. Transkription und Drive-Kopien warten, bis das gelöst ist. Es wurde nichts gelöscht. Tippe, um zu sehen, was zu tun ist.</string>
 </resources>

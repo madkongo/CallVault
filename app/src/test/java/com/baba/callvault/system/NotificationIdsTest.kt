@@ -41,6 +41,7 @@ class NotificationIdsTest {
             "FreeSpaceMonitor" to FreeSpaceMonitor.NOTIFICATION_ID,
             "FolderPausedNotice" to com.baba.callvault.data.userdata.FolderPausedNotice.NOTIFICATION_ID,
             "NewerDataNotice" to NewerDataNotice.NOTIFICATION_ID,
+            "NewerDataNotice.LIBRARY" to NewerDataNotice.LIBRARY_NOTIFICATION_ID,
         )
         val all = named.entries.map { it.key to it.value } +
             SilentFailureNotifier.ALL_IDS.map { "SilentFailureNotifier" to it } +

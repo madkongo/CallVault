@@ -33,4 +33,6 @@
     <string name="aside_restore_done">I dati sono tornati.</string>
     <string name="aside_restore_later">Torneranno al prossimo avvio di CallVault, ad esempio dopo il riavvio del telefono. Non è stato eliminato nulla.</string>
     <string name="aside_restore_failed">Non è stato possibile recuperare i dati. Non è stato eliminato nulla. Invia un rapporto così vediamo perché.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Ha lasciato i file della sua libreria così come sono. La trascrizione e le copie su Drive attendono finché non si risolve. Non è stato eliminato nulla. Tocca per vedere cosa fare.</string>
 </resources>

@@ -33,4 +33,6 @@
     <string name="aside_restore_done">عادت البيانات.</string>
     <string name="aside_restore_later">ستعود في المرة القادمة التي يبدأ فيها CallVault، مثلًا بعد إعادة تشغيل الهاتف. لم يُحذف شيء.</string>
     <string name="aside_restore_failed">تعذّرت استعادة البيانات. لم يُحذف شيء. أرسل تقريرًا لنعرف السبب.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">ترك ملفات مكتبته كما هي. ينتظر التفريغ النصي والنسخ إلى Drive حتى تُحل المشكلة. لم يُحذف شيء. انقر لمعرفة ما يجب فعله.</string>
 </resources>

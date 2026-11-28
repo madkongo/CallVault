@@ -33,4 +33,6 @@
     <string name="aside_restore_done">Az adatok visszakerültek.</string>
     <string name="aside_restore_later">A CallVault következő indulásakor kerülnek vissza, például a telefon újraindítása után. Semmi sem törlődött.</string>
     <string name="aside_restore_failed">Az adatokat nem sikerült visszahozni. Semmi sem törlődött. Küldj jelentést, hogy lássuk, miért.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">A könyvtár fájljait változatlanul hagyta. Az átírás és a Drive-másolatok várnak, amíg ez meg nem oldódik. Semmi sem lett törölve. Koppints, hogy lásd, mi a teendő.</string>
 </resources>

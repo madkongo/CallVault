@@ -33,4 +33,6 @@
     <string name="aside_restore_done">Дані повернуто.</string>
     <string name="aside_restore_later">Вони повернуться під час наступного запуску CallVault, наприклад після перезавантаження телефона. Нічого не видалено.</string>
     <string name="aside_restore_failed">Не вдалося повернути дані. Нічого не видалено. Надішліть звіт, щоб ми побачили чому.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Файли бібліотеки залишено як є. Розшифрування та копії на Drive чекають, доки це не буде вирішено. Нічого не видалено. Торкніться, щоб дізнатися, що робити.</string>
 </resources>

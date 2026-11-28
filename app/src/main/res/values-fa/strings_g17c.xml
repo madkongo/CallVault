@@ -33,4 +33,6 @@
     <string name="aside_restore_done">داده‌ها بازگشتند.</string>
     <string name="aside_restore_later">دفعهٔ بعد که CallVault شروع شود، مثلاً پس از راه‌اندازی دوبارهٔ گوشی، بازمی‌گردند. چیزی حذف نشده است.</string>
     <string name="aside_restore_failed">بازگرداندن داده‌ها ممکن نشد. چیزی حذف نشده است. گزارشی بفرستید تا علت را ببینیم.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">فایل‌های کتابخانه‌اش را همان‌طور که هستند نگه داشت. رونویسی و کپی‌ها در Drive تا حل شدن این مشکل منتظر می‌مانند. چیزی حذف نشد. برای دیدن کاری که باید بکنید ضربه بزنید.</string>
 </resources>

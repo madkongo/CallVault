@@ -33,4 +33,6 @@
     <string name="aside_restore_done">Os dados voltaram.</string>
     <string name="aside_restore_later">Eles voltam na próxima vez que o CallVault iniciar, por exemplo depois de reiniciar o telefone. Nada foi apagado.</string>
     <string name="aside_restore_failed">Não foi possível recuperar os dados. Nada foi apagado. Envie um relatório para vermos o motivo.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Ele deixou os arquivos da biblioteca como estão. A transcrição e as cópias no Drive esperam até isso ser resolvido. Nada foi excluído. Toque para ver o que fazer.</string>
 </resources>

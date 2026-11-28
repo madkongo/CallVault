@@ -33,4 +33,6 @@
     <string name="aside_restore_done">Veriler geri geldi.</string>
     <string name="aside_restore_later">CallVault bir sonraki açılışında, örneğin telefon yeniden başlatıldıktan sonra geri gelir. Hiçbir şey silinmedi.</string>
     <string name="aside_restore_failed">Veriler geri getirilemedi. Hiçbir şey silinmedi. Nedenini görebilmemiz için bir rapor gönderin.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Kitaplık dosyalarını olduğu gibi bıraktı. Yazıya dökme ve Drive kopyaları bu çözülene kadar bekler. Hiçbir şey silinmedi. Ne yapılacağını görmek için dokunun.</string>
 </resources>

@@ -33,4 +33,6 @@
     <string name="aside_restore_done">資料已找回。</string>
     <string name="aside_restore_later">資料會在 CallVault 下次啟動時找回，例如在手機重新啟動之後。沒有刪除任何內容。</string>
     <string name="aside_restore_failed">無法找回資料。沒有刪除任何內容。請傳送報告，讓我們查明原因。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">它保留了資料庫檔案的原樣。在此問題解決之前，轉錄和 Drive 複製會暫停等待。沒有刪除任何內容。輕觸以查看該怎麼做。</string>
 </resources>

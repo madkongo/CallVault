@@ -32,4 +32,6 @@
     <string name="aside_restore_done">The data is back.</string>
     <string name="aside_restore_later">It comes back the next time CallVault starts, for example after the phone restarts. Nothing was deleted.</string>
     <string name="aside_restore_failed">The data could not be brought back. Nothing was deleted. Send a report so we can see why.</string>
+    <!-- rf/g17c round 3: the held notice. -->
+    <string name="aside_held_notif_text">It left its library files as they are. Transcription and Drive copies wait until this is solved. Nothing was deleted. Tap to see what to do.</string>
 </resources>

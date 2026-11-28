@@ -33,4 +33,6 @@
     <string name="aside_restore_done">Τα δεδομένα επέστρεψαν.</string>
     <string name="aside_restore_later">Θα επιστρέψουν την επόμενη φορά που θα ξεκινήσει το CallVault, για παράδειγμα μετά από επανεκκίνηση του τηλεφώνου. Δεν διαγράφηκε τίποτα.</string>
     <string name="aside_restore_failed">Δεν ήταν δυνατή η επαναφορά των δεδομένων. Δεν διαγράφηκε τίποτα. Στείλτε μια αναφορά για να δούμε γιατί.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g17c r3), needs a native-speaker check -->
+    <string name="aside_held_notif_text">Άφησε τα αρχεία της βιβλιοθήκης του όπως είναι. Η απομαγνητοφώνηση και τα αντίγραφα στο Drive περιμένουν μέχρι να λυθεί αυτό. Δεν διαγράφηκε τίποτα. Πατήστε για να δείτε τι να κάνετε.</string>
 </resources>
