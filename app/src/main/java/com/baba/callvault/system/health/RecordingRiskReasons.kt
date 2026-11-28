@@ -20,6 +20,9 @@ import com.baba.callvault.R
 import com.baba.callvault.services.call.ForegroundStartGuard
 import com.baba.callvault.system.permissions.PermissionChecks
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 
 /**
  * Things the phone can do to CallVault that stop a call being recorded, though every setting inside the app
@@ -108,7 +111,7 @@ object RecordingRiskReasons {
     private fun readFailed(context: Context, what: RiskRead, e: Exception) {
         val failure = e.javaClass.simpleName
         if (loggedFailures.put(what, failure) == failure) return
-        runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(context, "risk read unknown: $what (${e.javaClass.simpleName})") }
+        runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(context, SafeLine.of(KeepAliveLines.RISK_READ_UNKNOWN, Arg.code(what), Arg.cls(e))) }
     }
 
     /**

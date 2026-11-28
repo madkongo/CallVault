@@ -12,8 +12,9 @@ import com.baba.callvault.system.health.RiskReason.BACKGROUND_RESTRICTED
 import com.baba.callvault.system.health.RiskReason.BATTERY_LIMITS
 
 /**
- * A set of the notice-eligible reasons as ONE constant, so an always-on line can carry it as an enum (never as text built from
- * a collection). Prints as the reason names in priority order, or `none`. A set that is not one of these prints as `other`.
+ * A set of the notice-eligible reasons as ONE constant: the key that tells "the same decision again" from a change (the always-on
+ * lines themselves are SafeLines with a list of codes). Prints as the reason names in priority order, or `none`; a set that is
+ * not one of these prints as `other`, and RiskSetKeyTest fails when a new notice-eligible reason is missing here.
  */
 enum class RiskSetKey(private vararg val members: RiskReason) {
     NONE,

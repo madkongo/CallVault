@@ -9,6 +9,9 @@
 package com.baba.callvault.utils.safelog.templates
 
 enum class KeepAliveLines(override val text: String) : LogTemplate {
+    RISK_NOTICE("risk notice ({}): {} reasons={} unknown={}"),
+    RISK_NOTICE_FAILED("risk notice ({}): failed ({})"),
+    RISK_READ_UNKNOWN("risk read unknown: {} ({})"),
     ;
     override val area get() = "KEEP_ALIVE"
 }

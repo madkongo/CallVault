@@ -114,14 +114,12 @@ object VoipRingListenerAccess {
     }
 
     /** What a sync decided, as one always-on line. */
-    enum class RingLine(private val text: String) {
-        APPROVED("approved"),
-        REMOVED("removed"),
-        FAILED_STILL_APPROVED("FAILED (the system still reports approved)"),
-        FAILED_STILL_NOT_APPROVED("FAILED (the system still reports not approved)"),
-        APPROVED_BY_USER("approved by the user, left as it is");
-
-        override fun toString() = text
+    enum class RingLine(internal val template: com.baba.callvault.utils.safelog.templates.VoipLines) {
+        APPROVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_APPROVED),
+        REMOVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_REMOVED),
+        FAILED_STILL_APPROVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_FAILED_STILL_APPROVED),
+        FAILED_STILL_NOT_APPROVED(com.baba.callvault.utils.safelog.templates.VoipLines.RING_FAILED_STILL_NOT_APPROVED),
+        APPROVED_BY_USER(com.baba.callvault.utils.safelog.templates.VoipLines.RING_APPROVED_BY_USER),
     }
 
     /** Writes [line] to the always-on log when it differs from the last one written (kept in the access prefs). */
@@ -129,7 +127,7 @@ object VoipRingListenerAccess {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getString(KEY_LAST_LINE, null) == line.name) return
         prefs.edit().putString(KEY_LAST_LINE, line.name).apply()
-        runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(context, "ring listener: $line") }
+        runCatching { com.baba.callvault.integrations.adb.TransportTimeline.event(context, com.baba.callvault.utils.safelog.SafeLine.of(line.template)) }
     }
 
     /** The phone and the host, behind a seam so the rules can be tested without either. */

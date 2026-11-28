@@ -12,6 +12,11 @@ import com.baba.callvault.R
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.data.RecordingState
 import com.baba.callvault.integrations.adb.TransportTimeline
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.LogKeyed
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.KeepAliveLines
 import com.baba.callvault.system.LocalizedContext
 import com.baba.callvault.utils.AppLogger
 
@@ -33,7 +38,7 @@ object RecordingRiskNotice {
     private const val KEY_LAST_LINE = "last_line"
     private const val KEY_RETRY_AT = "retry_at"
 
-    enum class Trigger {
+    enum class Trigger : LogKeyed {
         /** The keep-alive tick: acts at most once a day. */
         TICK,
 
@@ -46,17 +51,19 @@ object RecordingRiskNotice {
 
         /** Prints as the lower-case name, the way the always-on line shows it. */
         override fun toString(): String = name.lowercase()
+
+        override val logKey: String get() = name.lowercase()
     }
 
     /** What one evaluation did, as a constant (the always-on line carries it, never text). */
-    enum class Kind(private val text: String) {
-        POSTED("posted"), UPDATED("updated"), NOT_SHOWN("skipped: not shown"), CANCELLED("cancelled"),
-        SKIPPED("skipped"), IDLE("idle"), NOT_DUE("not due");
+    enum class Kind(private val text: String, override val logKey: String) : LogKeyed {
+        POSTED("posted", "posted"), UPDATED("updated", "updated"), NOT_SHOWN("skipped: not shown", "skipped:not-shown"),
+        CANCELLED("cancelled", "cancelled"), SKIPPED("skipped", "skipped"), IDLE("idle", "idle"), NOT_DUE("not due", "not-due");
 
         override fun toString(): String = text
     }
 
-    private class Result(val text: String, val kind: Kind, val reasons: RiskSetKey = RiskSetKey.NONE, val unknown: RiskSetKey = RiskSetKey.NONE)
+    private class Result(val text: String, val kind: Kind, val reasons: List<RiskReason> = emptyList(), val unknown: Set<RiskReason> = emptySet())
 
     /** The reasons the last notice carried, for the Home card to keep an unreadable one (G12-A3). */
     fun postedSet(context: Context): Set<RiskReason> = load(context).lastPostedSet
@@ -78,28 +85,38 @@ object RecordingRiskNotice {
             return "failed: ${e.javaClass.simpleName}"
         }
         // The tick runs every minute and is silent unless it did something; an idle Home with an unknown is news.
-        val quiet = result.kind == Kind.NOT_DUE || (result.kind == Kind.IDLE && result.unknown == RiskSetKey.NONE)
+        val quiet = result.kind == Kind.NOT_DUE || (result.kind == Kind.IDLE && result.unknown.isEmpty())
         if (!quiet) logOutcome(context, trigger, result.kind, result.reasons, result.unknown)
         return result.text
     }
 
     /**
      * The line is written once per real change of the decision, across triggers: a kept notice (a skip or an idle Home) with the
-     * same sets is ONE line however many ticks and Home refreshes repeat it. The key and the literal template below must name the
-     * same parts: the scanner needs the literal in the call, so the key is spelled out beside it.
+     * same sets is ONE line however many ticks and Home refreshes repeat it.
      */
-    private fun logOutcome(context: Context, trigger: Trigger, kind: Kind, reasons: RiskSetKey, unknown: RiskSetKey) {
+    private fun logOutcome(context: Context, trigger: Trigger, kind: Kind, reasons: Collection<RiskReason>, unknown: Collection<RiskReason>) {
         val group = if (kind == Kind.IDLE || kind == Kind.SKIPPED) "kept" else kind.name
-        if (!changedSinceLastLine(context, "$group|$reasons|$unknown")) return
-        runCatching { TransportTimeline.event(context, "risk notice ($trigger): $kind reasons=$reasons unknown=$unknown") }
-        runCatching { AppLogger.i(TAG, "risk notice ($trigger): $kind reasons=$reasons unknown=$unknown") }
+        if (!changedSinceLastLine(context, "$group|${RiskSetKey.of(reasons)}|${RiskSetKey.of(unknown)}")) return
+        val line = SafeLine.of(KeepAliveLines.RISK_NOTICE, Arg.code(trigger), Arg.code(kind), reasonsArg(reasons), reasonsArg(unknown))
+        runCatching { TransportTimeline.event(context, line) }
+        runCatching { AppLogger.i(TAG, line.render()) }
     }
 
     private fun logFailure(context: Context, trigger: Trigger, e: Exception) {
         if (!changedSinceLastLine(context, "failed|${e.javaClass.simpleName}")) return
-        runCatching { TransportTimeline.event(context, "risk notice ($trigger): failed (${e.javaClass.simpleName})") }
-        runCatching { AppLogger.w(TAG, "risk notice ($trigger): failed (${e.javaClass.simpleName})") }
+        val line = SafeLine.of(KeepAliveLines.RISK_NOTICE_FAILED, Arg.code(trigger), Arg.cls(e))
+        runCatching { TransportTimeline.event(context, line) }
+        runCatching { AppLogger.w(TAG, line.render()) }
     }
+
+    /** `A,B` in priority order, or `none`: the same bytes the line had as text. */
+    private fun reasonsArg(set: Collection<RiskReason>): Arg {
+        val ordered = RiskReason.values().filter { it in set }
+        return Arg.list(if (ordered.isEmpty()) listOf(Arg.code(NoReasons.NONE)) else ordered.map { Arg.code(it) }, ListSep.COMMA_TIGHT)
+    }
+
+    /** The word `none` for an empty set, as a log key. */
+    private enum class NoReasons(override val logKey: String) : LogKeyed { NONE("none") }
 
     /** True when [key] differs from the last one written. */
     private fun changedSinceLastLine(context: Context, key: String): Boolean {
@@ -124,11 +141,9 @@ object RecordingRiskNotice {
         val unknown = RecordingRiskReasons.unknownForNotice(reading)
         val recordingOff = runCatching { AppPreferences(context).getRecordingState() == RecordingState.STOPPED }.getOrDefault(false)
         val decision = RecordingRiskNoticePolicy.decide(state, now, eligible, unknown, recordingOff)
-        val reasonsKey = RiskSetKey.of(eligible)
-        val unknownKey = RiskSetKey.of(unknown)
         // Home only takes a stale notice down; anything else it leaves to the daily check.
         if (trigger == Trigger.HOME && decision !is RecordingRiskNoticePolicy.Decision.Cancel) {
-            return Result("idle: notice still applies", Kind.IDLE, reasonsKey, unknownKey)
+            return Result("idle: notice still applies", Kind.IDLE, eligible, unknown)
         }
         setRetry(context, if (decision is RecordingRiskNoticePolicy.Decision.Skip && !decision.moveCheck) now + RETRY_MS else 0L)
         val names = eligible.joinToString(",") { it.name }.ifEmpty { "none" }
@@ -137,21 +152,21 @@ object RecordingRiskNotice {
                 val shown = post(context, decision.reasons)
                 if (!shown) {
                     save(context, RecordingRiskNoticePolicy.nextState(state, RecordingRiskNoticePolicy.Decision.Skip("not shown"), now))
-                    Result("skipped: could not be shown, will try at the next check (reasons=$names)", Kind.NOT_SHOWN, reasonsKey, unknownKey)
+                    Result("skipped: could not be shown, will try at the next check (reasons=$names)", Kind.NOT_SHOWN, eligible, unknown)
                 } else {
                     save(context, RecordingRiskNoticePolicy.nextState(state, decision, now))
                     val kind = if (decision.updating) Kind.UPDATED else Kind.POSTED
-                    Result("$kind (reasons=$names)", kind, reasonsKey, unknownKey)
+                    Result("$kind (reasons=$names)", kind, eligible, unknown)
                 }
             }
             is RecordingRiskNoticePolicy.Decision.Cancel -> {
                 SilentFailureNotifier.clearRecordingAtRisk(context)
                 save(context, RecordingRiskNoticePolicy.nextState(state, decision, now))
-                Result("cancelled: ${decision.why} (reasons=$names)", Kind.CANCELLED, reasonsKey, unknownKey)
+                Result("cancelled: ${decision.why} (reasons=$names)", Kind.CANCELLED, eligible, unknown)
             }
             is RecordingRiskNoticePolicy.Decision.Skip -> {
                 save(context, RecordingRiskNoticePolicy.nextState(state, decision, now))
-                Result("skipped: ${decision.why} (reasons=$names)", Kind.SKIPPED, reasonsKey, unknownKey)
+                Result("skipped: ${decision.why} (reasons=$names)", Kind.SKIPPED, eligible, unknown)
             }
         }
     }
