@@ -146,6 +146,17 @@ class ExitClassTest {
     }
 
     @Test
+    fun `a dotted name whose first label starts with a digit is masked whole`() {
+        assertEquals("push from <pkg>", AppStopHistory.stopReasonSkeleton("stop $pkg due to push from 3g.example.com"))
+        assertEquals("push from <pkg>", AppStopHistory.stopReasonSkeleton("stop $pkg due to push from 1.2.3.4"))
+    }
+
+    @Test
+    fun `a plain decimal stays a number`() {
+        assertEquals("level <n> reached", AppStopHistory.stopReasonSkeleton("stop $pkg due to level 1.5 reached"))
+    }
+
+    @Test
     fun `a sentence's final full stop is not a dotted name`() {
         assertEquals("stop by vendor.", AppStopHistory.stopReasonSkeleton("stop by vendor."))
     }

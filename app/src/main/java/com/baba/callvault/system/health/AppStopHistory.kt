@@ -151,7 +151,11 @@ object AppStopHistory {
             var word = text.substring(i, end)
             val trailingDots = word.length - word.trimEnd('.').length
             word = word.trimEnd('.')
-            if (word.contains('@') || isDottedName(word)) pieces += PKG_MARK else pieces += digitsMasked(word)
+            pieces += when {
+                isPlainDecimal(word) -> listOf(DIGITS_MARK)
+                word.contains('@') || isDottedName(word) -> listOf(PKG_MARK)
+                else -> digitsMasked(word)
+            }
             repeat(trailingDots) { pieces += "." }
             i = end
         }
@@ -160,10 +164,19 @@ object AppStopHistory {
 
     private fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_' || c == '.' || c == '@' || c == '-'
 
-    /** Two or more dot-separated parts, each starting with a letter or '_': `com.other.app`, `cdn.example.org`. */
+    /**
+     * Two or more non-empty dot-separated parts, any of which may start with a digit: `com.other.app`,
+     * `cdn.example.org`, `3g.example.com`, `1.2.3.4` (rv-g17b-r1 L3). A plain decimal is checked first.
+     */
     private fun isDottedName(word: String): Boolean {
         val parts = word.split('.')
-        return parts.size >= 2 && parts.all { it.isNotEmpty() && (it[0].isLetter() || it[0] == '_') }
+        return parts.size >= 2 && parts.all { it.isNotEmpty() }
+    }
+
+    /** Exactly two digit-only parts, such as `1.5`: a number, shown as `<n>`. */
+    private fun isPlainDecimal(word: String): Boolean {
+        val parts = word.split('.')
+        return parts.size == 2 && parts.all { part -> part.isNotEmpty() && part.all { it.isDigit() } }
     }
 
     private fun digitsMasked(word: String): List<String> {
