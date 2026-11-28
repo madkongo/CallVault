@@ -12,7 +12,6 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.os.Process
-import com.baba.callvault.MainActivity
 
 /**
  * The hand-over of "Restart now" (G17-C r4, review G17C-R3-M1). On Android 14+ an alarm that fires 1.5 s later, after the app is
@@ -47,9 +46,21 @@ object RestartHandoff {
         return proc.uid == ownUid && proc.processName == packageName && packageName in proc.packages
     }
 
+    /** What the hand-over did. Only [STARTED] means a fresh main process was asked for; every other word leaves the app as it was. */
+    enum class Outcome { STARTED, NOT_OURS, STILL_ALIVE, START_FAILED }
+
+    /** The bounded wait for the old process to be gone: [WAIT_STEPS] looks, [WAIT_STEP_MS] apart (3 s at most). */
+    const val WAIT_STEPS = 30
+    const val WAIT_STEP_MS = 100L
+
+    /** MainActivity's class name; a string so the `:restart` process never loads the class. A test ties it to the real class. */
+    const val MAIN_ACTIVITY = "com.baba.callvault.MainActivity"
+
     /**
-     * What [RestartActivity] does: start MainActivity, cancel the backup alarm, then end the old process when [mayEnd]. A start that threw ends
-     * nothing and leaves the alarm set (the app stays as it was). Returns true when the old process was ended.
+     * What [RestartActivity] does (G17-C r4c): end the old process when [mayEnd], wait a bounded time until it is gone, and only
+     * then start MainActivity, which makes a fresh main process (that process takes the backup alarm back,
+     * [RestoreRestart.atProcessStart]). While the old process is still alive after the bound, MainActivity is NOT started (it would run
+     * inside the old process) and the alarm stays armed as the net. A start that threw also leaves the alarm armed.
      */
     fun run(
         intent: Intent,
@@ -57,19 +68,23 @@ object RestartHandoff {
         ownUid: Int,
         packageName: String,
         running: () -> List<Proc>?,
-        startMain: (Intent) -> Unit,
-        cancelBackup: () -> Unit,
         end: (Int) -> Unit,
-    ): Boolean {
+        pause: (Long) -> Unit,
+        startMain: (Intent) -> Unit,
+    ): Outcome {
         val oldPid = intent.getIntExtra(EXTRA_OLD_PID, -1)
-        val main = Intent().setClassName(packageName, MainActivity::class.java.name)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        if (runCatching { startMain(main) }.isFailure) return false
-        // MainActivity is on its way: the backup alarm would only reopen it over the new process. Taken back before the old one ends.
-        runCatching(cancelBackup)
-        if (!mayEnd(oldPid, ownPid, ownUid, packageName, runCatching(running).getOrNull())) return false
+        if (!mayEnd(oldPid, ownPid, ownUid, packageName, runCatching(running).getOrNull())) return Outcome.NOT_OURS
         end(oldPid)
-        return true
+        var gone = false
+        for (step in 0 until WAIT_STEPS) {
+            val list = runCatching(running).getOrNull()
+            if (list != null && list.none { it.pid == oldPid }) { gone = true; break }
+            pause(WAIT_STEP_MS)
+        }
+        if (!gone) return Outcome.STILL_ALIVE
+        val main = Intent().setClassName(packageName, MAIN_ACTIVITY)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        return if (runCatching { startMain(main) }.isSuccess) Outcome.STARTED else Outcome.START_FAILED
     }
 
     /** The live process list of this uid's packages. */

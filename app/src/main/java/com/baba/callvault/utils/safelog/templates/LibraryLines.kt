@@ -323,6 +323,7 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     SCHEMA_RESTORE_REFUSED("schema guard: {} not brought back ({})"),
     SCHEMA_RESTART("schema guard: restart for the staged restore, relaunch in {} ms"),
     SCHEMA_RESTART_WAITS("schema guard: restart for the staged restore waits ({})"),
+    SCHEMA_RESTART_CANNOT_END("schema guard: restart for the staged restore not done, this process cannot be ended by the hand-over"),
     SCHEMA_RESTART_NOT_SCHEDULED("schema guard: restart for the staged restore not done, relaunch not set ({})"),
     SCHEMA_SETTLED("schema guard: {} unknown at the pre-read; opened, {}"),
     ;

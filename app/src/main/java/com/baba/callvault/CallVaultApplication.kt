@@ -94,6 +94,8 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
             return
         }
         AppLogger.init(applicationContext)
+        // "Restart now": this process is the relaunch, so the backup alarm is taken back (a no-op at every other start).
+        com.baba.callvault.data.RestoreRestart.atProcessStart(applicationContext)
         // G17-C: the schema guard's once-per-process verdict, read on IO before anything asks on Main; and, only when the data is
         // usable, the newest version that opened it, which the "newer data" card of an OLDER build names. Never throws.
         ProcessScope.scope.launch {

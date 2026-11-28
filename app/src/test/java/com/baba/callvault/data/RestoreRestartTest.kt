@@ -25,6 +25,7 @@ import com.baba.callvault.testing.IsolatedWorkManagerRule
 import com.baba.callvault.ui.common.NewerDataGate
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,6 +56,12 @@ class RestoreRestartTest {
     private val dir: File get() = context.getDatabasePath("recordings.db").parentFile!!
     private val base = "recordings.db.newer-v${RecordingDatabase.SCHEMA_VERSION}-20261101-101010"
     private val alarms get() = shadowOf(context.getSystemService(AlarmManager::class.java))
+
+    @Before
+    fun processList() {
+        org.robolectric.shadows.ShadowProcess.setPid(4321)
+        RestoreRestart.processesOverride = { listOf(RestartHandoff.Proc(4321, android.os.Process.myUid(), context.packageName, listOf(context.packageName))) }
+    }
 
     @After
     fun tearDown() = RestoreRestart.resetForTest()
@@ -228,40 +235,119 @@ class RestoreRestartTest {
         assertFalse("no process list", RestartHandoff.mayEnd(100, 102, 10_001, me, null))
     }
 
-    @Test
-    fun `the restart activity starts MainActivity first, then ends the old process, and only if it is ours`() {
-        val order = mutableListOf<String>()
-        val running = listOf(proc(100, 10_001, me, me))
-        val intent = RestartHandoff.handoffIntent(context, 100)
-        RestartHandoff.run(intent, 102, 10_001, me, { running }, { order += "start:${it.component?.className}" }, { order += "cancel" }, { order += "end:$it" })
-        assertEquals(listOf("start:${MainActivity::class.java.name}", "cancel", "end:100"), order)
 
-        order.clear()
-        val foreign = RestartHandoff.handoffIntent(context, 103)
-        RestartHandoff.run(foreign, 102, 10_001, me, { running }, { order += "start" }, { order += "cancel" }, { order += "end:$it" })
-        assertEquals("MainActivity still opens, nothing foreign is ended", listOf("start", "cancel"), order)
-
-        order.clear()
-        RestartHandoff.run(intent, 102, 10_001, me, { running }, { error("blocked") }, { order += "cancel" }, { order += "end:$it" })
-        assertEquals("a start that failed ends nothing", emptyList<String>(), order)
+    /** A process list that still shows [pid] for [alive] reads, then no longer. */
+    private fun listThatEmptiesAfter(alive: Int, pid: Int): () -> List<RestartHandoff.Proc> {
+        var reads = 0
+        return { if (reads++ < alive) listOf(proc(pid, 10_001, me, me)) else emptyList() }
     }
 
     @Test
-    fun `after a successful handoff the backup alarm is cancelled before the kill, and after a failed start it stays set`() {
-        val running = listOf(proc(100, 10_001, me, me))
+    fun `the restart activity ends the old process first, waits until it is gone, and only then starts MainActivity`() {
+        val order = mutableListOf<String>()
+        var ended = false
+        val reads = listThatEmptiesAfter(alive = 3, pid = 100)
+        val running = { reads().also { order += if (it.isEmpty()) "gone" else "alive" } }
         val intent = RestartHandoff.handoffIntent(context, 100)
 
+        val outcome = RestartHandoff.run(
+            intent, 102, 10_001, me, running,
+            end = { order += "end:$it"; ended = true },
+            pause = { order += "wait" },
+            startMain = { assertTrue(ended); order += "start:${it.component?.className}" },
+        )
+
+        assertEquals(RestartHandoff.Outcome.STARTED, outcome)
+        assertEquals("end:100", order[1].takeIf { it.startsWith("end") } ?: order.first { it.startsWith("end") })
+        assertTrue("the kill comes before every wait", order.indexOf("end:100") < order.indexOf("wait"))
+        assertTrue("the wait comes before the start", order.lastIndexOf("wait") < order.indexOfFirst { it.startsWith("start") })
+        assertEquals("start:${MainActivity::class.java.name}", order.last())
+    }
+
+    @Test
+    fun `MainActivity is not started while the old process is still alive, and the alarm is left to cover it`() {
+        val order = mutableListOf<String>()
+        RestoreRestart.scheduleRelaunch(context)
+        val alive = { listOf(proc(100, 10_001, me, me)) }
+
+        val outcome = RestartHandoff.run(
+            RestartHandoff.handoffIntent(context, 100), 102, 10_001, me, alive,
+            end = { order += "end" }, pause = { order += "wait" }, startMain = { order += "start" },
+        )
+
+        assertEquals(RestartHandoff.Outcome.STILL_ALIVE, outcome)
+        assertFalse("never started", "start" in order)
+        assertEquals("a bounded wait", RestartHandoff.WAIT_STEPS, order.count { it == "wait" })
+        assertEquals("the restart activity does not touch the alarm", 1, alarms.scheduledAlarms.size)
+    }
+
+    @Test
+    fun `a pid that is not ours is neither ended nor followed by a start`() {
+        val order = mutableListOf<String>()
+        val running = listOf(proc(100, 10_001, me, me))
+        val outcome = RestartHandoff.run(
+            RestartHandoff.handoffIntent(context, 103), 102, 10_001, me, { running },
+            end = { order += "end" }, pause = { order += "wait" }, startMain = { order += "start" },
+        )
+        assertEquals(RestartHandoff.Outcome.NOT_OURS, outcome)
+        assertEquals(emptyList<String>(), order)
+    }
+
+    @Test
+    fun `a start that failed is told, and the alarm stays`() {
+        RestoreRestart.scheduleRelaunch(context)
+        val outcome = RestartHandoff.run(
+            RestartHandoff.handoffIntent(context, 100), 102, 10_001, me, listThatEmptiesAfter(alive = 1, pid = 100),
+            end = { }, pause = { }, startMain = { error("blocked") },
+        )
+        assertEquals(RestartHandoff.Outcome.START_FAILED, outcome)
+        assertEquals(1, alarms.scheduledAlarms.size)
+    }
+
+    @Test
+    fun `the new main process takes the backup alarm back, and a relaunch that does fire only brings the task forward`() {
         RestoreRestart.scheduleRelaunch(context)
         assertEquals(1, alarms.scheduledAlarms.size)
-        var alarmsAtKill = -1
-        RestartHandoff.run(intent, 102, 10_001, me, { running }, { }, { RestoreRestart.cancelRelaunch(context) }, { alarmsAtKill = alarms.scheduledAlarms.size })
-        assertEquals("cancelled before the kill", 0, alarmsAtKill)
+        RestoreRestart.atProcessStart(context)
+        assertEquals(0, alarms.scheduledAlarms.size)
+        RestoreRestart.atProcessStart(context)
 
         RestoreRestart.scheduleRelaunch(context)
-        alarmsAtKill = -1
-        RestartHandoff.run(intent, 102, 10_001, me, { running }, { error("blocked") }, { RestoreRestart.cancelRelaunch(context) }, { alarmsAtKill = -2 })
-        assertEquals("a failed start leaves the alarm set", 1, alarms.scheduledAlarms.size)
-        assertEquals("and nothing was ended", -1, alarmsAtKill)
+        val flags = shadowOf(alarms.scheduledAlarms.single().operation).savedIntent.flags
+        assertTrue(flags and android.content.Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        assertEquals("no CLEAR_TASK: a late alarm must not rebuild the app", 0, flags and android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+    }
+
+    @Test
+    fun `when this process cannot be ended by the hand-over the tap says not done, sets nothing, and tells it`() {
+        var handedOver = false
+        RestoreRestart.inputsOverride = { idle() }
+        RestoreRestart.processesOverride = { emptyList() }
+        RestoreRestart.handoffOverride = { handedOver = true }
+
+        assertEquals(Readiness.Waiting(Wait.NOT_SCHEDULED), RestoreRestart.restart(context))
+
+        assertFalse(handedOver)
+        assertTrue(alarms.scheduledAlarms.isEmpty())
+        val said = com.baba.callvault.utils.safelog.SafeLine.of(
+            com.baba.callvault.utils.safelog.templates.LibraryLines.SCHEMA_RESTART_CANNOT_END,
+        ).render()
+        assertTrue(said, said.contains("cannot be ended"))
+    }
+
+    @Test
+    fun `the hand-over names MainActivity by a string that is the real class`() {
+        assertEquals(MainActivity::class.java.name, RestartHandoff.MAIN_ACTIVITY)
+    }
+
+    @Test
+    fun `every new main process takes the backup alarm back, right after the logger and never in the restart process`() {
+        val source = java.io.File("src/main/java/com/baba/callvault/CallVaultApplication.kt").readText()
+        val body = source.substring(source.indexOf("override fun onCreate()"))
+        val guard = body.indexOf("RestartHandoff.isRestartProcess")
+        val logger = body.indexOf("AppLogger.init(applicationContext)")
+        val cancel = body.indexOf("RestoreRestart.atProcessStart(applicationContext)")
+        assertTrue("guard, then logger, then the cancel", guard in 0 until logger && logger < cancel)
     }
 
     @Test

@@ -43,7 +43,7 @@ import java.util.concurrent.TimeUnit
  *   steps, the own-publish drain and the Drive copy). WorkManager's query is bounded; no answer is not "none".
  *
  * Then a relaunch of MainActivity is set with AlarmManager [RELAUNCH_DELAY_MS] from now (the backup), and RestartActivity of the
- * `:restart` process is started from this visible app ([RestartHandoff]): it starts MainActivity and then ends this process, so the
+ * `:restart` process is started from this visible app ([RestartHandoff]): it ends this process, waits until it is gone and then starts MainActivity as a fresh main process, so the
  * relaunch does not depend on a background start being allowed (Android 14+). The new process is an ordinary app start: its first schema read carries out the staged restore, and CallVaultApplication
  * brings the keep-alive and the recorder back exactly as at every start. Without the tap nothing changes: the restore waits for the
  * next start, as before.
@@ -86,6 +86,10 @@ object RestoreRestart {
     @Volatile
     internal var handoffOverride: ((Context) -> Unit)? = null
 
+    /** Test seam: the running processes (null = ActivityManager's list). Never set in production. */
+    @Volatile
+    internal var processesOverride: ((Context) -> List<RestartHandoff.Proc>?)? = null
+
     /** Test seam: the live inputs (null = the real reads). Never set in production. */
     @Volatile
     internal var inputsOverride: ((Context) -> Inputs)? = null
@@ -113,7 +117,7 @@ object RestoreRestart {
     }
 
     /**
-     * The tap. Re-checks [read] now; when ready, sets the relaunch and then ends this process. Returns why it did not (the card
+     * The tap. Re-checks [read] now; when ready, sets the relaunch and then ends this process (and the new main process takes the alarm back). Returns why it did not (the card
      * shows it); on success it does not return in production. IO thread.
      */
     fun restart(context: Context): Readiness {
@@ -123,8 +127,17 @@ object RestoreRestart {
             line(app, SafeLine.of(LibraryLines.SCHEMA_RESTART_WAITS, Arg.code(readiness.why)))
             return readiness
         }
+        // This process must be one the :restart process may end (our uid, our package, the main process). If not, nothing starts.
+        val endable = RestartHandoff.mayEnd(
+            Process.myPid(), -1, Process.myUid(), app.packageName,
+            runCatching { processesOverride?.invoke(app) ?: RestartHandoff.runningProcs(app) }.getOrNull(),
+        )
+        if (!endable) {
+            line(app, SafeLine.of(LibraryLines.SCHEMA_RESTART_CANNOT_END))
+            return Readiness.Waiting(Wait.NOT_SCHEDULED)
+        }
         // 1. The backup alarm. 2. The hand-over, from this visible app: RestartActivity (process :restart) starts MainActivity and
-        // then ends this process. A failure of either leaves this process running and the alarm taken back.
+        // then ends this process (and the new main process takes the alarm back). A failure of either leaves this process running and the alarm taken back.
         val failure = runCatching { scheduleRelaunch(app) }.exceptionOrNull()
             ?: runCatching { (handoffOverride ?: ::startHandoff).invoke(app) }.exceptionOrNull()?.also { runCatching { cancelRelaunch(app) } }
         if (failure != null) {
@@ -155,11 +168,20 @@ object RestoreRestart {
     }
 
     private fun relaunchIntent(app: Context, options: android.os.Bundle?): PendingIntent {
-        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        // NEW_TASK only: a late alarm brings the existing task forward and never rebuilds a running app.
+        val intent = Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         return PendingIntent.getActivity(app, RELAUNCH_REQUEST_CODE, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT, options)
     }
 
-    /** Takes the backup alarm back, when the hand-over could not be started (the app stays open, nothing relaunches over it). */
+    /**
+     * Called by every NEW main process, first thing after the logger: the relaunch worked (this process exists), so the backup
+     * alarm is taken back. A no-op when none is set. Never throws.
+     */
+    fun atProcessStart(app: Context) {
+        runCatching { cancelRelaunch(app.applicationContext) }
+    }
+
+    /** Takes the backup alarm back (a failed hand-over in the old process, or the new main process once it is up). */
     internal fun cancelRelaunch(app: Context) {
         app.getSystemService(AlarmManager::class.java)?.cancel(relaunchIntent(app, null))
     }
