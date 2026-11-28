@@ -46,7 +46,7 @@ object RecordingRiskNoticePolicy {
      * failed. An unknown reason that is in the posted set keeps the notice (it is carried into the effective set); an unknown
      * is never a reason to cancel, and a skip caused by one leaves `lastCheckAt` alone, so the next tick reads again (G12-A3).
      */
-    fun decide(state: State, now: Long, reasons: List<RiskReason>, unknown: Set<RiskReason> = emptySet(), recordingOff: Boolean): Decision {
+    fun decide(state: State, now: Long, reasons: List<RiskReason>, unknown: Set<RiskReason>, recordingOff: Boolean): Decision {
         if (recordingOff) return Decision.Cancel("recording is switched off by the user")
         val carried = state.lastPostedSet intersect unknown
         val effective = RiskReason.values().filter { it in reasons || it in carried }
@@ -55,9 +55,12 @@ object RecordingRiskNoticePolicy {
             if (state.lastPostedSet.isNotEmpty() || unknown.isEmpty()) return Decision.Cancel("no reason holds")
             return Decision.Skip("readings unknown", moveCheck = false)
         }
+        // A skip that rests on an unknown never moves lastCheckAt, so the next (backed-off) read looks again.
         val keepCheck = carried.isNotEmpty()
-        if (reasons.isEmpty() && carried.isNotEmpty()) return Decision.Skip("readings unknown; notice kept", moveCheck = false)
-        if (effective.toSet() == state.lastPostedSet) return Decision.Skip("same reasons as the notice already posted", moveCheck = !keepCheck)
+        if (effective.toSet() == state.lastPostedSet) {
+            val why = if (reasons.isEmpty()) "readings unknown; notice kept" else "same reasons as the notice already posted"
+            return Decision.Skip(why, moveCheck = !keepCheck)
+        }
         val sincePost = now - state.lastPostedAt
         if (state.lastPostedAt != 0L && sincePost in 0 until DAY_MS) return Decision.Skip("a notice was posted less than a day ago", moveCheck = !keepCheck)
         return Decision.Post(effective, updating = state.lastPostedSet.isNotEmpty())
