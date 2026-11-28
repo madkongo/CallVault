@@ -23,16 +23,33 @@ import com.baba.callvault.server.BssidPrivacy
  *   Wi-Fi has one BSSID per access point, so roaming between them asks again too.
  * - Cellular: `cell`.
  * - A VPN: never one shared key (LOW-4: one `vpn` key would carry an OK for `192.168.1.5` from the home Wi-Fi to a stranger's,
- *   with LAN bypass). Keyed by the network under the VPN. Deviation, stated: `NetworkCapabilities.getUnderlyingNetworks()` is
- *   a system API, not in the public SDK (javap of android-35/36/37 android.jar shows no such public method), so the network
- *   under the VPN is taken as the ONE non-VPN Wi-Fi or cellular network with internet; none or more than one → null (ask).
- *   This is the same on every API level.
+ *   with LAN bypass). Keyed `vpn/` + the key of the network under the VPN, so the same Wi-Fi with the VPN on and off are two
+ *   networks (security r1 LOW-2: `192.168.x.y` can be the office through the VPN and a home device without it).
+ *   `NetworkCapabilities.getUnderlyingNetworks()` is a system API, not in the public SDK (javap of android-35/36/37
+ *   android.jar), so the network under the VPN is chosen among the non-VPN Wi-Fi and cellular networks with internet
+ *   (general r1 H2: "Mobile data always active", on by default on Pixel/AOSP, keeps a background cellular network up beside
+ *   the Wi-Fi):
+ *   1. those with `NET_CAPABILITY_FOREGROUND` (a background network, kept up only for a fast switch-over, has none);
+ *   2. of those, the `NET_CAPABILITY_VALIDATED` ones, when there are any;
+ *   3. still more than one: the one Android makes the default, which is the Wi-Fi when exactly one of them is Wi-Fi
+ *      (📐 from the platform's network ranking, which puts a validated Wi-Fi above cellular; not measured on a phone);
+ *   4. otherwise none or several: null (ask). The same on every API level (no SDK_INT gate).
  * - Anything else, or a failed read: null.
  */
 object CleartextNetworkKey {
 
     /** One network, as much as the key needs of it. */
-    data class Net(val isVpn: Boolean, val isWifi: Boolean, val isCellular: Boolean, val bssid: String?, val handle: Long)
+    data class Net(
+        val isVpn: Boolean,
+        val isWifi: Boolean,
+        val isCellular: Boolean,
+        val bssid: String?,
+        val handle: Long,
+        /** `NET_CAPABILITY_FOREGROUND`: false for a network kept up in the background (mobile data always active). */
+        val isForeground: Boolean = true,
+        /** `NET_CAPABILITY_VALIDATED`: Android reached the internet through it. */
+        val isValidated: Boolean = true,
+    )
 
     /** The BSSID Android hands out when the app may not see the real one. */
     private const val REDACTED_BSSID = "02:00:00:00:00:00"
@@ -41,9 +58,19 @@ object CleartextNetworkKey {
     fun keyOf(active: Net?, others: List<Net>, salt: String): String? {
         active ?: return null
         if (!active.isVpn) return physicalKey(active, salt)
-        val under = others.filter { !it.isVpn && (it.isWifi || it.isCellular) }
-        return under.singleOrNull()?.let { physicalKey(it, salt) }
+        return underTheVpn(others)?.let { physicalKey(it, salt) }?.let { VPN_PREFIX + it }
     }
+
+    /** The one network a VPN runs over (steps 1-4 above), or null when that cannot be told. */
+    internal fun underTheVpn(others: List<Net>): Net? {
+        val foreground = others.filter { !it.isVpn && (it.isWifi || it.isCellular) && it.isForeground }
+        val candidates = foreground.filter { it.isValidated }.ifEmpty { foreground }
+        candidates.singleOrNull()?.let { return it }
+        return candidates.filter { it.isWifi }.singleOrNull()
+    }
+
+    /** A VPN's key starts with this, so a network with the VPN on is never the same network with it off. */
+    private const val VPN_PREFIX = "vpn/"
 
     private fun physicalKey(net: Net, salt: String): String? = when {
         net.isWifi -> {
@@ -71,5 +98,7 @@ object CleartextNetworkKey {
         isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
         bssid = (caps.transportInfo as? WifiInfo)?.bssid,
         handle = handle,
+        isForeground = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_FOREGROUND),
+        isValidated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
     )
 }

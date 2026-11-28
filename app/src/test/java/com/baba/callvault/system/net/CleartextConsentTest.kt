@@ -131,14 +131,41 @@ class CleartextConsentTest {
         val home = CleartextNetworkKey.keyOf(vpn, listOf(vpn, wifi("aa:bb:cc:dd:ee:01")), salt)
         val cafe = CleartextNetworkKey.keyOf(vpn, listOf(vpn, wifi("aa:bb:cc:dd:ee:02")), salt)
 
-        assertEquals(CleartextNetworkKey.keyOf(wifi("aa:bb:cc:dd:ee:01"), emptyList(), salt), home)
+        assertEquals("vpn/" + CleartextNetworkKey.keyOf(wifi("aa:bb:cc:dd:ee:01"), emptyList(), salt), home)
         assertNotEquals(home, cafe)
-        assertEquals("cell", CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell), salt))
+        assertEquals("vpn/cell", CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell), salt))
     }
 
     @Test
-    fun `a VPN over no network or over two asks`() {
+    fun `the same Wi-Fi with the VPN on and off are two networks`() {
+        val home = wifi("aa:bb:cc:dd:ee:01")
+
+        assertNotEquals(CleartextNetworkKey.keyOf(home, listOf(home), salt), CleartextNetworkKey.keyOf(vpn, listOf(vpn, home), salt))
+    }
+
+    @Test
+    fun `Wi-Fi plus always-on mobile data under a VPN gives the Wi-Fi's key, the same every time`() {
+        val home = wifi("aa:bb:cc:dd:ee:01")
+        val background = cell.copy(isForeground = false)
+        val expected = "vpn/" + CleartextNetworkKey.keyOf(home, emptyList(), salt)
+
+        repeat(3) { assertEquals(expected, CleartextNetworkKey.keyOf(vpn, listOf(vpn, home, background), salt)) }
+        assertEquals(expected, CleartextNetworkKey.keyOf(vpn, listOf(background, vpn, home), salt))
+    }
+
+    @Test
+    fun `two foreground networks under a VPN give the validated one, else the Wi-Fi Android makes the default`() {
+        val home = wifi("aa:bb:cc:dd:ee:01")
+        val wifiKey = "vpn/" + CleartextNetworkKey.keyOf(home, emptyList(), salt)
+
+        assertEquals("vpn/cell", CleartextNetworkKey.keyOf(vpn, listOf(vpn, home.copy(isValidated = false), cell), salt))
+        assertEquals(wifiKey, CleartextNetworkKey.keyOf(vpn, listOf(vpn, home, cell), salt))
+    }
+
+    @Test
+    fun `a VPN over no network, over two Wi-Fis, or over background networks only asks`() {
         assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn), salt))
-        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, wifi("aa:bb:cc:dd:ee:01"), cell), salt))
+        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, wifi("aa:bb:cc:dd:ee:01"), wifi("aa:bb:cc:dd:ee:02", handle = 8)), salt))
+        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell.copy(isForeground = false)), salt))
     }
 }
