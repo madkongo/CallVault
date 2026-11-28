@@ -3,7 +3,6 @@
 data/recordings/AudioImport.kt	displayName
 data/transcripts/export/TranscriptExportFile.kt	"Could not write the export: ${it.javaClass.simpleName} (files=${files.size}, chars=${files.sumOf { (_, c) -> c.length }})"
 integrations/adb/AdbSettingsWriter.kt	it
-integrations/adb/AdbSettingsWriter.kt	it
 integrations/adb/BoundedCall.kt	name: String
 integrations/adb/BoundedCall.kt	name: String
 integrations/adb/ModeChangeWdRelease.kt	line
