@@ -116,6 +116,16 @@ class SummaryUniqueWorkTest {
     }
 
     @Test
+    fun `the user's Summarise tap starts the store-failure count again`() = runBlocking {
+        SummaryStoreFailures.record(context, "A.ogg")
+        SummaryStoreFailures.record(context, "A.ogg")
+
+        SummaryScheduler.requestNow(context, "A.ogg")
+
+        assertEquals(1, SummaryStoreFailures.record(context, "A.ogg"))
+    }
+
+    @Test
     fun `a Stop of one of two recordings with the same safe name reaches only its own run`() = runBlocking {
         val a = RunToken(RunKind.SUMMARY, "Ann 0501.ogg", RunEngine.LLAMA).also(EngineRuns::register)
         val b = RunToken(RunKind.SUMMARY, "Bob 0502.ogg", RunEngine.LLAMA).also(EngineRuns::register)

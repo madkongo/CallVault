@@ -125,17 +125,22 @@ class SummaryStoreTransactionTest {
     }
 
     @Test
-    fun `a store that keeps failing is run again at most twice, then ends with a reason, never another generation`() = runBlocking {
+    fun `a store that keeps failing ends after two generations, whatever kicks it between them`() = runBlocking {
         SummaryTestKit.present(CALL)
         SummaryWorker.modelPathOf = { _, _ -> "/not/read" }
         val host = SummaryTestKit.FakeHost()
         SummaryWorker.runnerFactory = { SummaryRunner(it, host) }
         SummaryRunner.beforeStore = { error("disk full") }
-        val id = java.util.UUID.randomUUID()
-        fun attempt() = runBlocking { SummaryTestKit.worker(context, CALL, id = id).doWork() }
 
-        assertEquals(androidx.work.ListenableWorker.Result.retry(), attempt())
-        assertEquals(androidx.work.ListenableWorker.Result.retry(), attempt())
+        val first = SummaryTestKit.worker(context, CALL)
+        assertEquals(androidx.work.ListenableWorker.Result.retry(), first.doWork())
+        val cause = com.baba.callvault.transcription.TranscriptionDeferrals.summaryLastCause(context, first.id)
+        assertEquals(com.baba.callvault.transcription.TranscriptionDeferrals.Cause.STORE_WRITE_FAILED, cause)
+        assertTrue(
+            "a kick would restart a failing store",
+            com.baba.callvault.transcription.TranscriptionKick.Reason.entries.none { cause in it.resolves },
+        )
+        // Even a REPLACE (a kick, a new work id) does not reset the count: the next failure is terminal.
         assertEquals(
             androidx.work.ListenableWorker.Result.failure(
                 androidx.work.workDataOf(
@@ -143,10 +148,17 @@ class SummaryStoreTransactionTest {
                     SummaryWorker.KEY_REASON to SummaryWorker.REASON_STORE_UNREADABLE,
                 ),
             ),
-            attempt(),
+            SummaryTestKit.worker(context, CALL).doWork(),
         )
-        assertEquals("one generation per attempt, three in all", 3, host.generates)
+        assertEquals("no third generation", 2, host.generates)
         assertNull(db.summaryDao().summary(CALL))
+
+        // A stored summary clears the count (the user's tap is in SummaryUniqueWorkTest).
+        SummaryStoreFailures.clearForTest(context)
+        SummaryStoreFailures.record(context, CALL)
+        SummaryRunner.beforeStore = {}
+        assertEquals(androidx.work.ListenableWorker.Result.success(), SummaryTestKit.worker(context, CALL).doWork())
+        assertEquals("the count was not reset by the stored summary", 1, SummaryStoreFailures.record(context, CALL))
     }
 
     private companion object {

@@ -311,12 +311,15 @@ class SummaryWorker(
      * | `Delete(TEXT)` | `failure(no-summary)`, reason "text deleted" or "summary deleted"; never "recording gone" (r2 M3) |
      * | `UserStop` | `success()` |
      * | `Yield` / `SystemStop` | retry; kicked on call end / app start |
-     * | the store unreadable after the generation | retry, at most [MAX_STORE_RETRIES] times; then `failure(no-summary)`, reason "store unreadable" |
+     * | the store failed after the generation | retry on the back-off only (STORE_WRITE_FAILED, no kick); at [MAX_STORE_FAILURES] for the recording, `failure(no-summary)`, reason "store unreadable" |
      * | a newer stamp at the store | `failure(no-summary)`, reason "deleted after request" |
      * | none, nothing parsed | `failure(no-summary)`, which fails only this recording |
      */
     private suspend fun resultFor(displayName: String, stored: Boolean, runner: SummaryRunner, requestSeq: Long): Result? {
-        if (stored) return Result.success()
+        if (stored) {
+            SummaryStoreFailures.clear(applicationContext, listOf(displayName))
+            return Result.success()
+        }
         val stop = runner.interrupt
         return when {
             stop is Interrupt.Delete && stop.scope == Interrupt.Delete.Scope.RECORDING ->
@@ -326,10 +329,11 @@ class SummaryWorker(
             stop == Interrupt.UserStop -> Result.success()
             stop is Interrupt.Yield || stop is Interrupt.SystemStop || isStopped -> null
             runner.outcome == SummaryRunner.Outcome.STAMP_BLOCKED -> noSummary(REASON_DELETED_AFTER_REQUEST)
-            // A store that failed AFTER the generation: retried at most MAX_STORE_RETRIES times, then terminal, so a lasting
-            // fault (a full disk, a locked database) never re-runs a multi-minute generation for ever (review G10-D r1).
+            // A store that failed AFTER the generation: counted per recording name (a kick's new work id cannot reset it), retried
+            // by the back-off only (a cause no kick resolves), and terminal at MAX_STORE_FAILURES, so a lasting fault (a full
+            // disk, a locked database) never re-runs a multi-minute generation for ever (review G10-D r1 G-M3, r2 G2-M1).
             runner.outcome == SummaryRunner.Outcome.STORE_UNREAD ->
-                if (TranscriptionDeferrals.recordSummaryStoreFailure(applicationContext, id) > MAX_STORE_RETRIES) {
+                if (SummaryStoreFailures.record(applicationContext, displayName) >= MAX_STORE_FAILURES) {
                     CallEndLog.record(applicationContext, "summary not stored: store unreadable; not retried again")
                     noSummary(REASON_STORE_UNREADABLE)
                 } else null
@@ -339,7 +343,7 @@ class SummaryWorker(
 
     private fun deferCause(runner: SummaryRunner): TranscriptionDeferrals.Cause = when {
         runner.interrupt is Interrupt.Yield -> TranscriptionDeferrals.Cause.YIELD
-        runner.outcome == SummaryRunner.Outcome.STORE_UNREAD && runner.interrupt == null -> TranscriptionDeferrals.Cause.STORE_UNREAD
+        runner.outcome == SummaryRunner.Outcome.STORE_UNREAD && runner.interrupt == null -> TranscriptionDeferrals.Cause.STORE_WRITE_FAILED
         else -> TranscriptionDeferrals.Cause.SYSTEM_STOP
     }
 
@@ -419,8 +423,8 @@ class SummaryWorker(
         const val REASON_UNCONFIRMED = "unconfirmed"
         const val REASON_STORE_UNREADABLE = "store unreadable"
 
-        /** How many times a summary whose store failed after its generation is run again before it fails. */
-        const val MAX_STORE_RETRIES = 2
+        /** A recording whose store failed after its generation this many times ends with a reason, never another run. */
+        const val MAX_STORE_FAILURES = 2
 
         const val LINE_UNCONFIRMED = "summary not run: could not confirm the text was not deleted; tap again"
         const val LINE_DELETED_AFTER_REQUEST = "summary not run: deleted after request"

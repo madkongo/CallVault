@@ -138,6 +138,7 @@ internal object SummaryTestKit {
         SummaryWorker.resetForTest()
         SummaryRunner.resetForTest()
         SummaryScheduler.resetForTest()
+        SummaryStoreFailures.clearForTest(context)
         TranscriptionKick.uninstallForTest()
         EngineRuns.clearForTest()
         TranscriptionWorkList.unreadForTest = false
