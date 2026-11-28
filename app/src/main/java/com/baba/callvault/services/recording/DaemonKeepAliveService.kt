@@ -47,6 +47,8 @@ import com.baba.callvault.integrations.adb.AutoBlocker
 import com.baba.callvault.integrations.adb.AutoBlockerNotice
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckPolicy
 import com.baba.callvault.integrations.adb.AdbdEarlyCheckTrigger
+import com.baba.callvault.integrations.adb.RecorderReach
+import com.baba.callvault.integrations.adb.RecorderRingPing
 import com.baba.callvault.integrations.adb.AdbdState
 import com.baba.callvault.integrations.adb.OfflineRecording
 import com.baba.callvault.integrations.adb.WifiLinkChangeTracker
@@ -985,6 +987,8 @@ class DaemonKeepAliveService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        // #411 (§2.4): a ring is looked at at once, past the early-check gate. Cleared in onDestroy, never set again after it.
+        RecorderRingPing.handler = ringHandler
         AppPauseWatch.start(applicationContext)
         ensureOwnChannel()
 
@@ -1295,6 +1299,9 @@ class DaemonKeepAliveService : Service() {
      */
     private val earlyAdbdGate = AdbdEarlyCheckPolicy.Gate()
 
+    /** The ring's hook (§2.4): no I/O on the caller's thread; the early check runs on its own and pings there. */
+    private val ringHandler: () -> Unit = { if (!serviceDestroyed) requestEarlyAdbdCheck(AdbdEarlyCheckTrigger.RINGING) }
+
     /** The confirming look, as a named Runnable so teardown can remove it. */
     @Volatile private var pendingConfirmTrigger: AdbdEarlyCheckTrigger? = null
     private val earlyConfirmRunnable = Runnable { pendingConfirmTrigger?.let { requestEarlyAdbdCheck(it, confirming = true) } }
@@ -1308,16 +1315,18 @@ class DaemonKeepAliveService : Service() {
     private fun requestEarlyAdbdCheck(trigger: AdbdEarlyCheckTrigger, confirming: Boolean = false) {
         if (!usesAdb()) return
         // The confirming look is part of an admitted check; only a fresh event goes through the gate.
-        if (!confirming && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) return
+        if (!confirming && !AdbdEarlyCheckPolicy.bypassesGate(trigger) && !earlyAdbdGate.admit(SystemClock.elapsedRealtime())) return
         // The early check exists to recover before a call (audit #4): a backed-off loop must not hold it up (item 143).
         endBackoff("early adbd check (${trigger.label})")
         Thread {
+            var relaunchNow = false
             runCatching {
-                // Binder and preference reads happen here, not in the receiver on the main thread.
+                val facts = earlyLookFacts(trigger, confirming) // binder and preference reads: here, not on the main thread
+                relaunchNow = facts.relaunchNow
                 if (!AdbdEarlyCheckPolicy.shouldRun(
                         usesAdb = usesAdb(),
-                        recordingSwitchedOff = AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED,
-                        recorderAlive = isDaemonAlive(),
+                        recordingSwitchedOff = facts.recordingOff,
+                        recorderAlive = facts.recorderAlive,
                     )
                 ) return@runCatching
                 val state = AdbShell.adbdState()
@@ -1342,7 +1351,24 @@ class DaemonKeepAliveService : Service() {
                     watchdogHandler.postDelayed(earlyConfirmRunnable, AdbdEarlyCheckPolicy.CONFIRM_DELAY_MS)
                 }
             }.onFailure { AppLogger.w(TAG, "keep-alive: early adbd check (${trigger.label}) failed: ${it.javaClass.simpleName}: ${it.message}") }
+            // The keep-alive's own relaunch (the one launch path the keep-alive has; one recorder host), forced like a confirmed death.
+            if (relaunchNow) watchdogHandler.post { if (!serviceDestroyed) maybeRewarm(force = true) }
         }.apply { isDaemon = true; name = "cv-early-adbd-check" }.start()
+    }
+
+    /** What one early look starts from: the bounded ping's answer, the recording switch, and whether a dead recorder is relaunched now. */
+    private class EarlyLookFacts(val recorderAlive: Boolean, val recordingOff: Boolean, val relaunchNow: Boolean)
+
+    /**
+     * The ping is bounded (1.5 s, §2.4): a hung recorder is a failed ping, said in the always-on log, never a stuck check. #411: a recorder
+     * that does not answer at SCREEN_ON or RINGING is relaunched now, after the look (one revival at a time). On the early check's thread.
+     */
+    private fun earlyLookFacts(trigger: AdbdEarlyCheckTrigger, confirming: Boolean): EarlyLookFacts {
+        val ping = RecorderReach.ping { line -> TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}): $line") }
+        val recordingOff = AppPreferences(applicationContext).getRecordingState() == RecordingState.STOPPED
+        val relaunchNow = !confirming && !ping.alive && !recordingOff && AdbdEarlyCheckPolicy.relaunchesAtOnce(trigger)
+        if (relaunchNow) TransportTimeline.event(applicationContext, "early adbd check (${trigger.label}): ${ping.text}; relaunching now, not at the next tick")
+        return EarlyLookFacts(ping.alive, recordingOff, relaunchNow)
     }
 
     private fun onDaemonDiedImmediate() {
@@ -1866,6 +1892,8 @@ class DaemonKeepAliveService : Service() {
 
     override fun onDestroy() {
         isRunning = false
+        // Only our own handler is cleared: a newer instance may already have set its own.
+        if (RecorderRingPing.handler === ringHandler) RecorderRingPing.handler = null
         // Nobody else clears the alert once this service is gone (review R1 follow-up).
         runCatching { downAlert.onServiceStopping("service destroyed") }
         AppPauseWatch.stop()
