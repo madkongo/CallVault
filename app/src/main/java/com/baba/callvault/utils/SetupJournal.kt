@@ -162,13 +162,21 @@ object SetupJournal {
         }
     }
 
+    /** Tests only: the journal points at no file, so a line from an earlier test's leftover thread lands nowhere (SharedStateReset). */
+    internal fun forgetForTest() = synchronized(lock) {
+        file = null
+        bytesWritten = 0L
+        closed = false
+    }
+
     /** The journal's size on disk, for the Debug screen. Zero when there is none. */
-    fun sizeBytes(): Long = runCatching { file?.takeIf { it.exists() }?.length() ?: 0L }.getOrDefault(0L)
+    fun sizeBytes(): Long = synchronized(lock) { runCatching { file?.takeIf { it.exists() }?.length() ?: 0L }.getOrDefault(0L) }
 
     /** The journal's contents for a debug report, or null when there is nothing to show. */
-    fun readForReport(): String? = runCatching {
-        file?.takeIf { it.exists() && it.length() > 0 }?.readText()
-    }.getOrNull()
+    fun readForReport(): String? = synchronized(lock) {
+        // Under the same lock as record, seal and reopen: a report can never end on a half-written line.
+        runCatching { file?.takeIf { it.exists() && it.length() > 0 }?.readText() }.getOrNull()
+    }
 
     /**
      * Deletes it, for a user who deletes their logs. "Gone" has to mean gone here too — and then it

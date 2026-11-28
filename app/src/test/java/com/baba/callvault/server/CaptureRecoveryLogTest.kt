@@ -250,7 +250,8 @@ class CaptureRecoveryLogTest {
         slot.startAccepted()
         build<String>(log, "VoIP far-party sink", build = { throw vivoCrash() }, bypass = { throw NoSuchFieldException("mChannelCount") }, repair = { false })
         slot.startFailed(IllegalStateException("VoIP far-party sink unavailable (policy not armed?)"))
-        val (health, recovery) = CaptureRecoveryLog.split(slot.value)
+        // What the app sees: the answer read through the choke point (the reason is a wire field since W).
+        val (health, recovery) = CaptureRecoveryLog.split(RecorderDiagnostics.plainOf(slot.value, trusted = true).plain)
         val reason = VoipStartFailure.reasonOf(health)!!
         assertTrue(reason, reason.startsWith("IllegalStateException"))
         assertFalse("F0c: no exception message", reason.contains("far-party sink unavailable"))
@@ -317,7 +318,7 @@ class CaptureRecoveryLogTest {
         assertTrue(written < source.indexOf("if (neverConnected) {"))
         // One read of the call's end answer. BabApps #432 added two more, each bounded and for its own purpose: the start learns
         // its own finish id, and the finish gate polls the finish line; neither is the end answer read again.
-        val reads = Regex("""\.captureDiagnostics\(\)""").findAll(source).map { m -> source.substring(source.lastIndexOf('\n', m.range.first) + 1, m.range.first) }.toList()
+        val reads = Regex("""RecorderDiagnostics\.read\(""").findAll(source).map { m -> source.substring(source.lastIndexOf('\n', m.range.first) + 1, m.range.first) }.toList()
         assertEquals(1, reads.count { !it.contains("BoundedCall.run(") })
         assertEquals(2, reads.count { it.contains("BoundedCall.run(") })
     }

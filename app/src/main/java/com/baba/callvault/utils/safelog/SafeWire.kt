@@ -75,6 +75,47 @@ object SafeWire {
         return plain(field)
     }
 
+    /** Whether [raw] holds a wire field at all (a cheap check; machine-only answers skip all wire work). */
+    fun hasField(raw: String): Boolean = raw.contains(MARKER)
+
+    /** A recorder answer with each wire field replaced by its render, and the decoded lines (design §5.2 rule 3). */
+    class Rewritten internal constructor(val plain: String, val lines: List<SafeLine>)
+
+    /**
+     * [raw] with every top-level wire field decoded ([decode], one shared [WireBudget] per call) and replaced by its render, so
+     * a parser reads `plain`. Text with no field is returned as the same String (same bytes). A field that never closes is cut
+     * to its printable characters; a render's line breaks become spaces, so the answer's line splits do not change.
+     */
+    fun rewrite(raw: String, trusted: Boolean): Rewritten {
+        if (!raw.contains(MARKER)) return Rewritten(raw, emptyList())
+        val budget = WireBudget()
+        val out = StringBuilder(raw.length)
+        val lines = ArrayList<SafeLine>()
+        var i = 0
+        while (i < raw.length) {
+            val at = raw.indexOf(MARKER, i)
+            if (at < 0) { out.append(raw, i, raw.length); break }
+            out.append(raw, i, at)
+            val end = fieldEnd(raw, at)
+            if (end < 0) { out.append(SafeSkeleton.stripControl(raw.substring(at))); break }
+            val line = decode(raw.substring(at, end), trusted, budget)
+            lines += line
+            out.append(line.render().replace('\n', ' ').replace('\r', ' '))
+            i = end
+        }
+        return Rewritten(out.toString(), lines)
+    }
+
+    /** The index after the STX that closes the field opening at [from] (nested fields counted), or -1. */
+    private fun fieldEnd(text: String, from: Int): Int {
+        var depth = 0
+        for (k in from until text.length) {
+            if (text[k] == SOH) depth++
+            else if (text[k] == STX && --depth == 0) return k + 1
+        }
+        return -1
+    }
+
     private fun plain(text: String): SafeLine = SafeLine.of(RecorderLines.UNTRUSTED_TEXT, Arg.skeleton(SafeSkeleton.stripControl(text)))
 
     /** A recursive-descent reader of one field; any shape it does not expect makes the whole field plain text. */

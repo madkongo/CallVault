@@ -32,13 +32,13 @@ class DiagnosticsChokeGuardTest {
         "DiagnosticsChoke",
         "G12-B2: app code outside server/ reads the recorder's captureDiagnostics() answer directly.",
         GuardKit.mainSources().associate { (p, s) -> p to Scanner.scan(p, s) },
-        "Read it through RecorderDiagnostics.read(service) (W adds it), so its free-text fields pass SafeWire. Only the 6 reads W replaces are listed.",
+        "Read it through RecorderDiagnostics.read(service) (W adds it), so its free-text fields pass SafeWire. No direct read is left.",
     )
 
     @Test
-    fun theBaselineIsTheSixReadsOfF0b() {
-        val baseline = GuardKit.readBaseline("DiagnosticsChoke")
-        assertEquals(mapOf("services/recording/AudioRecordingEngine.kt" to 3, "services/recording/VoipRecordingCoordinator.kt" to 3), baseline.mapValues { it.value.first })
+    fun theBaselineIsZeroAfterW() {
+        // W (BabApps #484) replaced the 6 reads F0b listed (3 AudioRecordingEngine, 3 VoipRecordingCoordinator) with RecorderDiagnostics.read.
+        assertEquals(emptyMap<String, Int>(), GuardKit.readBaseline("DiagnosticsChoke").mapValues { it.value.first })
     }
 
     @Test

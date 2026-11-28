@@ -20,6 +20,8 @@ Arg.Companion.systemLine(java.lang.String,int,java.util.Set)	ArgFactoriesTest
 Arg.Companion.fromWire(com.baba.callvault.utils.safelog.ArgKind,java.lang.String,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
 Vocabulary.Companion.fromAsset(byte[])	VocabularyTest
 SafeWire.decode(java.lang.String,boolean)	SafeWireTest
+SafeWire.hasField(java.lang.String)	SafeWireTest
+SafeWire.rewrite(java.lang.String,boolean)	SafeWireTest
 SafeWire.decode(java.lang.String,boolean,com.baba.callvault.utils.safelog.WireBudget)	SafeWireTest
 LogSalt.install(java.lang.String)	ArgFactoriesTest
 Arg.Companion.threadName(java.lang.String)	ArgFactoriesTest

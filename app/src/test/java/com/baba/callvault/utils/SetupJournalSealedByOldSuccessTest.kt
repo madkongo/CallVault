@@ -13,6 +13,7 @@ import androidx.test.core.app.ApplicationProvider
 import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -103,9 +104,16 @@ class SetupJournalSealedByOldSuccessTest {
         } finally { pool.shutdown() }
         val text = SetupJournal.readForReport()!!
         // Every line in the file is whole: nothing torn between two writers.
+        // A redactor failure is a real bug: it fails by name, never as "a foreign line".
+        text.lines().filter { it.startsWith(Redaction.WITHHELD_PREFIX) }.forEach { fail("the redactor withheld a journal line: $it") }
+        // Any WELL-FORMED journal line is fine (a marker, a repeat note, or `time [L] CV:Tag: message`, which another test's leftover
+        // thread may legitimately add); a TORN line is not.
+        val whole = Regex("""^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d{3} \[[VDIWE]\] CV:\w+: .*""")
         text.lines().filter { it.isNotBlank() }.forEach {
-            assertTrue(it, it.startsWith("===") || it.startsWith("(…") || it.contains("CV:AdbPairing") || it.contains("setup needed again"))
+            assertTrue(it, it.startsWith("===") || it.startsWith("(…") || whole.matches(it))
         }
+        // The writers' own lines are whole: every `t<n> line <i>` that is there ends with its number, not cut in half.
+        Regex("""t\d line (\S*)""").findAll(text).forEach { assertTrue(it.value, it.groupValues[1].matches(Regex("""\d{1,3}"""))) }
     }
 
     @Test

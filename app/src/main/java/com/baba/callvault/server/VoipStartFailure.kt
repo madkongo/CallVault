@@ -8,7 +8,11 @@
 
 package com.baba.callvault.server
 
+import com.baba.callvault.utils.safelog.Arg
 import com.baba.callvault.utils.safelog.FailureText
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.SafeWire
+import com.baba.callvault.utils.safelog.templates.RecorderLines
 
 /**
  * Why an app-call capture never started in the recorder, handed to the app (review N21).
@@ -25,11 +29,17 @@ internal object VoipStartFailure {
     /** The longest line handed over; the reason is only for the log, and a stack-sized message is not. */
     const val MAX_LINE = 300
 
-    /** One line naming the root cause of [error]. */
-    fun line(error: Throwable): String {
+    /**
+     * One line naming the root cause of [error]. The reason is a SafeWire field after the plain [PREFIX] (design W3-G12B2 §5.2
+     * rule 2), so [reasonOf] still finds it and the app reads the same bytes back from `plain`. When the field would not fit
+     * [limit], the line is today's plain text, which an older recorder sends too.
+     */
+    fun line(error: Throwable, limit: Int = MAX_LINE): String {
         val root = VendorConstructorCrash.rootCause(error)
         // The class and place only (design W3-G12B2 §11, leak 3): the message holds paths and file names, and through them contacts.
-        return (PREFIX + FailureText.describe(root)).replace(Regex("[\\r\\n]+"), " ").take(MAX_LINE)
+        val wire = PREFIX + SafeWire.encode(SafeLine.of(RecorderLines.VOIP_START_FAILED, Arg.failure(root)))
+        if (wire.length <= limit) return wire
+        return (PREFIX + FailureText.describe(root)).replace(Regex("[\\r\\n]+"), " ").take(limit)
     }
 
     /**
