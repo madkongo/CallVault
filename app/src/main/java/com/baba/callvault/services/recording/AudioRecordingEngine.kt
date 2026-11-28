@@ -1647,7 +1647,7 @@ class AudioRecordingEngine {
             }
             // #278 (G12-A1, design §2.3): what the recorder actually took, from its own line, next to what was asked for. No
             // binder or no answer reads "unknown (no answer)", never a path.
-            appContext?.let { ctx -> CallEndLog.record(ctx, "capture route: asked=${capturePathName()} actual=${RouteRead.of(lastDiagnostics)} (from the recorder's own line)") }
+            appContext?.let { ctx -> CallEndLog.record(ctx, SafeLine.of(CallLines.ENG_ROUTE_RECORDER, capturePathArg(), RouteRead.arg(lastDiagnostics))) }
             // The recorder's own finish line (BabApps #432, §2c): FINALISED only with mux=ok and eos=ok for this session; no line
             // (an older recorder, or no answer) is UNKNOWN; a file still being finished is waited for off the main thread.
             // Only this call's own line (round 2, B1-2): the id read at the start, or, from an older recorder, a line newer than any

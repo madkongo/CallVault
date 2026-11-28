@@ -8,6 +8,11 @@
 
 package com.baba.callvault.services.recording
 
+import com.baba.callvault.system.diagnostics.CallWords
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallLines
+
 /**
  * The capture route the recorder itself reports (G12-A1, design §2.3, #278), read from its `captureDiagnostics()` answer at
  * release. The always-on "capture path:" line names the path the app ASKED for; this says what the recorder ACTUALLY took,
@@ -38,6 +43,44 @@ object RouteRead {
         val first = paths.firstOrNull() ?: return NOT_REPORTED
         val read = one(first)
         return if (paths.size > 1) "$read (+${paths.size - 1} more)" else read
+    }
+
+    /**
+     * [of] as a typed argument (BabApps #484, R1), the same words. The one value that is the recorder's own text is the failed
+     * direct start's class name: it arrives as a name only (the Throwable lives in the recorder's process), so it is resolved to
+     * a Throwable class of the platform ([FAILURE_PACKAGES], loaded without initialising) and printed through [Arg.cls]; a name
+     * that resolves to nothing there reads `unrecognised`. No String goes into a line.
+     */
+    fun arg(diagnostics: String?): Arg {
+        if (diagnostics == null) return CallWords.word(CallLines.ROUTE_NO_ANSWER)
+        val paths = diagnostics.lineSequence().map { it.trim() }.filter { it.startsWith(PREFIX) }.toList()
+        val first = paths.firstOrNull() ?: return CallWords.word(CallLines.ROUTE_NOT_REPORTED)
+        val read = oneArg(first)
+        return if (paths.size > 1) Arg.line(SafeLine.of(CallLines.ROUTE_MORE, read, Arg.count(paths.size - 1))) else read
+    }
+
+    private fun oneArg(line: String): Arg = when {
+        line == DIRECT -> CallWords.word(CallLines.ROUTE_DIRECT)
+        line == UNSUPPORTED -> CallWords.word(CallLines.ROUTE_SCRCPY_UNSUPPORTED)
+        line.startsWith(FAILED_HEAD) -> {
+            val cls = line.removePrefix(FAILED_HEAD).substringBefore(':').substringBefore(')').trim()
+            val resolved = if (CLASS_NAME.matches(cls)) failureClass(cls) else null
+            if (resolved != null) Arg.line(SafeLine.of(CallLines.ROUTE_SCRCPY_FAILED, Arg.cls(resolved)))
+            else Arg.line(SafeLine.of(CallLines.ROUTE_SCRCPY_FAILED, CallWords.word(CallLines.ROUTE_UNRECOGNISED)))
+        }
+        else -> CallWords.word(CallLines.ROUTE_UNRECOGNISED)
+    }
+
+    private val FAILURE_PACKAGES = listOf(
+        "java.lang.", "java.io.", "java.util.", "java.util.concurrent.", "java.net.", "java.lang.reflect.", "android.os.", "android.system.",
+        "android.util.",
+    )
+
+    /** The platform Throwable class whose simple name is [simple], or null. Loaded, never initialised. */
+    private fun failureClass(simple: String): kotlin.reflect.KClass<*>? = FAILURE_PACKAGES.firstNotNullOfOrNull { pkg ->
+        runCatching { Class.forName(pkg + simple, false, RouteRead::class.java.classLoader) }.getOrNull()
+            ?.takeIf { Throwable::class.java.isAssignableFrom(it) }
+            ?.kotlin
     }
 
     private fun one(line: String): String = when {
