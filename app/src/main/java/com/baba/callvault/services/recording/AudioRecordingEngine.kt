@@ -1597,6 +1597,9 @@ class AudioRecordingEngine {
                     farPartyHeard = runCatching { daemon.voipFarPartyHeard() }.getOrNull()
                 }
             }
+            // #278 (G12-A1, design §2.3): what the recorder actually took, from its own line, next to what was asked for. No
+            // binder or no answer reads "unknown (no answer)", never a path.
+            appContext?.let { ctx -> CallEndLog.record(ctx, "capture route: asked=${capturePathName()} actual=${RouteRead.of(lastDiagnostics)} (from the recorder's own line)") }
             // The recorder's own finish line (BabApps #432, §2c): FINALISED only with mux=ok and eos=ok for this session; no line
             // (an older recorder, or no answer) is UNKNOWN; a file still being finished is waited for off the main thread.
             // Only this call's own line (round 2, B1-2): the id read at the start, or, from an older recorder, a line newer than any
@@ -1653,6 +1656,8 @@ class AudioRecordingEngine {
             localMuxer.stopOk == true && readEnded -> FinishState.FINALISED
             else -> FinishState.UNFINALISED
         }
+        // #278 (G12-A1): the local path has no recorder to ask.
+        appContext?.let { ctx -> CallEndLog.record(ctx, "capture route: asked=${capturePathName()} actual=local scrcpy (no recorder)") }
         runCatching { outputPfd?.close() }
         runCatching { takeJournal()?.close() } // unused by this path: the app's journal copy is closed with the output
         return finishRelease(discard)
