@@ -28,9 +28,13 @@ class StorageUsageViewModel(application: Application) : AndroidViewModel(applica
     private val _usage = MutableStateFlow<StorageUsage?>(null)
     val usage: StateFlow<StorageUsage?> = _usage.asStateFlow()
 
+    /** Two refreshes can overlap (updateTrigger changes): the newer read wins, whichever finishes last. */
+    private val latest = LatestOnly<StorageUsage?> { _usage.value = it }
+
     fun refresh() {
+        val token = latest.start()
         viewModelScope.launch(Dispatchers.IO) {
-            _usage.value = StorageUsageReader.read(getApplication())
+            latest.finish(token, StorageUsageReader.read(getApplication()))
         }
     }
 }
