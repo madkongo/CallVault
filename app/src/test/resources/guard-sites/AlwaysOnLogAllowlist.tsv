@@ -333,7 +333,6 @@ services/recording/RecordingForegroundService.kt	name
 services/recording/RecordingForegroundService.kt	name
 services/recording/RecordingForegroundService.kt	name
 services/recording/RecordingForegroundService.kt	name
-services/recording/RecordingForegroundService.kt	name
 services/recording/RecordingNotificationHelper.kt	it
 services/recording/ShizukuDownDiagnosis.kt	line
 services/recording/ShizukuWifiApproval.kt	line
@@ -395,7 +394,6 @@ services/recording/VoipRecordingCoordinator.kt	line ?: diagnostics
 services/recording/VoipRecordingCoordinator.kt	mime
 services/recording/VoipRecordingCoordinator.kt	mime
 services/recording/VoipRecordingCoordinator.kt	mime
-services/recording/VoipRecordingCoordinator.kt	name
 services/recording/VoipRecordingCoordinator.kt	name
 services/recording/VoipRecordingCoordinator.kt	outName
 services/recording/VoipRecordingCoordinator.kt	outName
@@ -463,9 +461,6 @@ system/storage/CutOffRescueWorker.kt	fileName
 system/storage/CutOffRescueWorker.kt	it
 system/storage/CutOffRescueWorker.kt	note.mimeType
 system/storage/CutOffRescueWorker.kt	note.mimeType
-system/storage/CutOffRescueWorker.kt	p.fileName
-system/storage/CutOffRescueWorker.kt	p.mimeType
-system/storage/CutOffRescueWorker.kt	p.uri
 system/storage/CutOffRescueWorker.kt	report.line
 system/storage/CutOffRescueWorker.kt	settleTrigger(inputData.getBoolean(KEY_CALL_END_CHECK, false))
 system/storage/DriveCopyHandler.kt	r.name
@@ -515,11 +510,7 @@ system/storage/repair/CutOffRepairRunner.kt	line(outcome) + if (byCall) " (a cal
 system/storage/repair/CutOffRepairRunner.kt	line(outcome) + if (removed) "; it holds no audio, removed" else "; it holds no audio, but could not be removed"
 system/storage/repair/CutOffRepairRunner.kt	line(outcome).replace("result=${outcome.result}", "result=WAIT") + " (the raw changed during the repair)"
 system/storage/repair/CutOffRepairRunner.kt	mime
-system/storage/repair/CutOffRepairRunner.kt	mime
-system/storage/repair/CutOffRepairRunner.kt	published.name
-system/storage/repair/CutOffRepairRunner.kt	published.uri
 system/storage/repair/CutOffRepairRunner.kt	resumeId
-system/storage/repair/CutOffRepairWorker.kt	uri.toUri()
 system/storage/repair/OriginalActionWorker.kt	name
 system/storage/repair/OriginalActionWorker.kt	name
 system/storage/repair/OriginalActionWorker.kt	name
@@ -543,7 +534,6 @@ system/storage/repair/UnfinishedRecordings.kt	note.mimeType
 system/storage/repair/UnrepairedRecordings.kt	raw
 system/storage/repair/UnrepairedRecordings.kt	raw
 system/storage/repair/UnrepairedRecordings.kt	raw
-system/storage/repair/UnrepairedRecordings.kt	result.name
 ui/viewmodels/HomeViewModel.kt	ForegroundStartGuard.describeSetup(Build.VERSION.SDK_INT)
 ui/viewmodels/OfflineToggleRunner.kt	"off-wifi toggle: a timed-out transition finished late ($outcome); result ignored"
 utils/AppLogger.kt	"$time [$level] $tag: $message"
