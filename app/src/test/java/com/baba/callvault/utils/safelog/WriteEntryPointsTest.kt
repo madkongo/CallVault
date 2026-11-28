@@ -110,4 +110,46 @@ class WriteEntryPointsTest {
         val callers = GuardKit.mainSources().filter { (_, s) -> Regex("""\brepost\s*\(""").containsMatchIn(GuardKit.clean(s).masked) }.map { it.first }.sorted()
         assertEquals(listOf("system/diagnostics/AlwaysOnFile.kt", "system/diagnostics/AlwaysOnWriter.kt"), callers)
     }
+
+    // ---- the list is checked against the code (security review L3, F0b r2) ----
+
+    /** Paths (relative to com/baba/callvault/) of the files that construct an always-on file or post a sink to the writer. */
+    fun discoverSinkFiles(sources: List<Pair<String, String>>): Set<String> {
+        val use = Regex("""\bAlwaysOnFile\s*\(|\bAlwaysOnWriter\s*\.\s*(?:post|submit)\s*\(""")
+        return sources.filter { (_, s) -> use.containsMatchIn(GuardKit.clean(s).masked) }.map { it.first }.toSet()
+    }
+
+    private fun fileOf(cls: String) = cls.removePrefix("com.baba.callvault.").replace('.', '/') + ".kt"
+
+    @Test
+    fun everyClassThatWritesToTheAlwaysOnWriterIsAnEntryPointClass() {
+        val listed = entryPoints.keys.map(::fileOf).toSet()
+        val discovered = discoverSinkFiles(GuardKit.mainSources())
+        assertTrue("the discovery found nothing: it is broken", discovered.size >= 3)
+        assertEquals(
+            "a class constructs an AlwaysOnFile or posts to AlwaysOnWriter but is not in entryPoints: it needs the marker on its String forms " +
+                "and a SafeLine form (design §3), or an argued exception",
+            emptySet<String>(), discovered - listed,
+        )
+        assertTrue("every listed class file exists", listed.all { File(GuardKit.mainRoot, it).isFile })
+    }
+
+    @Test
+    fun theDiscoveryFindsANewSinkClass() {
+        val q = '"'
+        assertEquals(setOf("x/Mine.kt"), discoverSinkFiles(listOf("x/Mine.kt" to "object Mine { private val f = AlwaysOnFile(${q}mine.txt$q, 1, 2) }")))
+        assertEquals(setOf("x/Post.kt"), discoverSinkFiles(listOf("x/Post.kt" to "fun f() { AlwaysOnWriter.post(1L, sink, line) }")))
+        assertEquals(setOf("x/Sub.kt"), discoverSinkFiles(listOf("x/Sub.kt" to "fun f() { AlwaysOnWriter . submit(1L, sink, line) }")))
+        assertEquals(emptySet<String>(), discoverSinkFiles(listOf("x/Quiet.kt" to "// AlwaysOnFile(x)\nval s = ${q}AlwaysOnWriter.post($q\nfun f() { CallEndLog.record(c, l) }")))
+    }
+
+    @Test
+    fun everyMarkedMethodOfAnEntryPointClassIsAListedEntryPoint() {
+        val strays = entryPoints.flatMap { (cls, names) ->
+            Class.forName(cls).declaredMethods
+                .filter { !it.isSynthetic && !Modifier.isPrivate(it.modifiers) && it.isAnnotationPresent(LegacyAlwaysOnLine::class.java) && it.name !in names }
+                .map { "$cls.${it.name}" }
+        }
+        assertEquals("a String form carries the marker but its name is not an entry point of the list (add it, with its SafeLine form)", emptyList<String>(), strays)
+    }
 }
