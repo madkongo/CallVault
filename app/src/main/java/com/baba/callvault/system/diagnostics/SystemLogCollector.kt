@@ -251,10 +251,11 @@ object SystemLogCollector {
             if (by == LogUid.By.UID) byUid++ else byTag++
             if (isOurs) ours++
         }
+        // Round 2 (review L5): said as what was read, so a short name such as `radio` (read as its uid) is not mistaken for a gap.
         val how = when {
-            byTag == 0 -> "uid"
-            byUid == 0 -> "tag+process (uid not available)"
-            else -> "uid ($byUid lines), tag+process (uid not available) ($byTag lines)"
+            byTag == 0 -> "each line's uid (a number, or a short system name such as radio read as its uid)"
+            byUid == 0 -> "tag+process (the log has no uid column)"
+            else -> "each line's uid ($byUid lines), tag+process where the line has no readable uid ($byTag lines)"
         }
         return "ours by: $how; $ours of ${byUid + byTag} lines are CallVault's"
     }

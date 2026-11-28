@@ -41,8 +41,11 @@ class OursByUidTest {
         assertEquals(1_010_123, LogUid.parse("u10_a123"))
         assertEquals(90_007, LogUid.parse("u0_i7"))
         assertEquals(10234, LogUid.parse("10234"))
-        assertNull(LogUid.parse("media"))
-        assertEquals(LogUid.Column.Symbolic("media"), LogUid.column("media"))
+        // Round 2 (review L5): logcat's short AID names are numbers too, so the header does not fall back for them.
+        assertEquals(1001, LogUid.parse("radio"))
+        assertEquals(1013, LogUid.parse("media"))
+        assertNull(LogUid.parse("vendor_x"))
+        assertEquals(LogUid.Column.Symbolic("vendor_x"), LogUid.column("vendor_x"))
         assertEquals(LogUid.Column.Absent, LogUid.column(null))
     }
 
@@ -63,7 +66,7 @@ class OursByUidTest {
         val pids = LogUid.ourPids(ps, "com.baba.callvault")
         assertEquals(setOf(4242, 4300, 5000), pids)
         assertTrue(LogUid.isOurs("CV:Recorder", 5000, LogUid.Column.Absent, appUid, pids).first)
-        assertTrue(LogUid.isOurs("CV:Drive", 4300, LogUid.Column.Symbolic("media"), appUid, pids).first)
+        assertTrue(LogUid.isOurs("CV:Drive", 4300, LogUid.Column.Symbolic("vendor_x"), appUid, pids).first)
         // A reused pid of another app writing a non-CV tag is not ours; nor is a CV: tag from a pid not ours.
         assertFalse(LogUid.isOurs("WhatsApp", 4242, LogUid.Column.Absent, appUid, pids).first)
         assertFalse(LogUid.isOurs("CV:Recorder", 6000, LogUid.Column.Absent, appUid, pids).first)
@@ -101,8 +104,8 @@ class OursByUidTest {
     fun theOursByLineSaysWhichRuleApplied() {
         val pids = LogUid.ourPids(ps, "com.baba.callvault")
         val withUid = listOf("11-28 10:00:00.000  shell  5000  5001 I CV:Recorder: started", "11-28 10:00:00.000  1000  900  901 I ActivityManager: x")
-        assertEquals("ours by: uid; 1 of 2 lines are CallVault's", SystemLogCollector.oursBy(withUid, appUid, pids))
+        assertEquals("ours by: each line's uid (a number, or a short system name such as radio read as its uid); 1 of 2 lines are CallVault's", SystemLogCollector.oursBy(withUid, appUid, pids))
         val without = withUid.map(SystemLogFilter::stripUidColumn)
-        assertEquals("ours by: tag+process (uid not available); 1 of 2 lines are CallVault's", SystemLogCollector.oursBy(without, appUid, pids))
+        assertEquals("ours by: tag+process (the log has no uid column); 1 of 2 lines are CallVault's", SystemLogCollector.oursBy(without, appUid, pids))
     }
 }

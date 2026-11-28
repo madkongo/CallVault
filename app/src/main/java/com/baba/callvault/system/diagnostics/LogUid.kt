@@ -36,11 +36,7 @@ object LogUid {
 
     /** `root` 0, `shell` 2000, `system` 1000, `u<N>_a<M>`, `u<N>_i<M>`, or a plain number; anything else is null. */
     fun parse(token: String): Int? {
-        when (token) {
-            "root" -> return 0
-            "shell" -> return 2000
-            "system" -> return 1000
-        }
+        AID_NAMES[token]?.let { return it }
         if (token.isNotEmpty() && token.length <= MAX_NUMBER_CHARS && token.all { it in '0'..'9' }) return token.toIntOrNull()
         val m = USER_APP.matchEntire(token) ?: return null
         val user = m.groupValues[1].toIntOrNull()?.takeIf { it <= MAX_USER } ?: return null
@@ -49,6 +45,17 @@ object LogUid {
         if (m.groupValues[2] == "a" && id > MAX_APP_ID - FIRST_APPLICATION_UID) return null
         return user * PER_USER_RANGE + base + id
     }
+
+    /**
+     * The system uids logcat prints by name (round 2, review L5): AOSP logprint.cpp prints a uid's name only when it is at
+     * most 5 characters (`root`, `shell`, `radio`, `media` …), from android_filesystem_config.h's AIDs; `system` is printed
+     * as 1000 but accepted too. Mapped to their numbers, so a `radio` line is read as uid 1001, never as "uid not available".
+     */
+    private val AID_NAMES = mapOf(
+        "root" to 0, "system" to 1000, "radio" to 1001, "input" to 1004, "audio" to 1005, "log" to 1007, "mount" to 1009,
+        "wifi" to 1010, "adb" to 1011, "media" to 1013, "dhcp" to 1014, "vpn" to 1016, "usb" to 1018, "drm" to 1019,
+        "gps" to 1021, "nfc" to 1027, "shell" to 2000, "cache" to 2001, "diag" to 2002, "misc" to 9998,
+    )
 
     private val USER_APP = Regex("""u(\d{1,4})_([ai])(\d{1,5})""")
     private const val MAX_NUMBER_CHARS = 9
