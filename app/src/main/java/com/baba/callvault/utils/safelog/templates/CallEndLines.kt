@@ -12,6 +12,17 @@ enum class CallEndLines(override val text: String) : LogTemplate {
     CALL_LINE("call: {}"),
     PROBE_START("end-of-call duration probe start ({}): {}"),
     PROBE_END("end-of-call duration probe end ({}): {} elapsed={}ms result={}ms"),
+    SHARE_IMPORT_PROVIDER_UNREADABLE("share import: provider unreadable"),
+    PROVIDER_MORE_REFUSED("recorder provider: more refused callers"),
+    PROVIDER_REFUSED_APP_KNOWN("recorder provider: refused a call from another app (known method) ×{}"),
+    PROVIDER_REFUSED_APP_UNKNOWN("recorder provider: refused a call from another app (unknown method) ×{}"),
+    PROVIDER_REFUSED_SHELL_KNOWN("recorder provider: refused a call from shell (known method) ×{}"),
+    PROVIDER_REFUSED_SHELL_UNKNOWN("recorder provider: refused a call from shell (unknown method) ×{}"),
+    PROVIDER_REFUSED_ROOT_KNOWN("recorder provider: refused a call from root (known method) ×{}"),
+    PROVIDER_REFUSED_ROOT_UNKNOWN("recorder provider: refused a call from root (unknown method) ×{}"),
+    HTTPS_REFUSED("network: request refused before sending ({})"),
+    HTTP_OK_REQUEUED("transcription: queued again after the http OK ({})"),
+    HTTP_OK_ONE_NOW("transcription: one recording sent now on an OK that is not kept"),
     ;
     override val area get() = "CALL_END"
 }

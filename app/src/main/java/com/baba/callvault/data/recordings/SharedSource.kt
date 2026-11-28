@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.data.recordings
 
 import android.content.ContentResolver
@@ -16,6 +14,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import com.baba.callvault.data.recordings.SharedAudio.SourceKind
 import com.baba.callvault.system.diagnostics.CallEndLog
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.CallEndLines
 
 /**
  * Whose rights a shared `EXTRA_STREAM` would be read with (W3-G13 §2.6, N2-152; r1 security M4).
@@ -100,7 +100,7 @@ object SharedSource {
     /** [uri]'s kind on this phone. Blocking (the package manager): call it off the main thread. */
     fun kindOf(context: Context, uri: Uri): SourceKind {
         val result = classify(uri.scheme, uri.authority, uri.path.orEmpty(), PlatformLookup(context))
-        if (result.lookupFailed) CallEndLog.record(context, "share import: provider unreadable")
+        if (result.lookupFailed) CallEndLog.record(context, SafeLine.of(CallEndLines.SHARE_IMPORT_PROVIDER_UNREADABLE))
         return result.kind
     }
 

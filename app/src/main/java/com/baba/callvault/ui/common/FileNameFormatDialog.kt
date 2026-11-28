@@ -64,7 +64,6 @@ private const val CUSTOM_KEY = "custom"
  * @param onDismiss Called when the user taps "Cancel" or outside the dialog.
  */
 @Composable
-@LegacyAlwaysOnLine
 fun FileNameFormatDialog(
     initialFormat: String,
     onConfirm: (String) -> Unit,

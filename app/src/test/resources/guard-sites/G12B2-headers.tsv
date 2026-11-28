@@ -24,7 +24,6 @@ main/data/recordings/OwnPublishDrain.kt
 main/data/recordings/PinnedCopyResolver.kt
 main/data/recordings/RecordingSidecars.kt
 main/data/recordings/RecordingsRepository.kt
-main/data/recordings/SharedSource.kt
 main/data/transcripts/LibraryTextDeleter.kt
 main/data/transcripts/TranscriptRekey.kt
 main/data/transcripts/UserDeletedText.kt
@@ -117,7 +116,6 @@ main/summary/SummaryScheduler.kt
 main/summary/SummaryWorker.kt
 main/system/battery/BatteryAllowList.kt
 main/system/diagnostics/CallEndLog.kt
-main/system/diagnostics/ProviderRefusalLog.kt
 main/system/diagnostics/SystemLogCollector.kt
 main/system/health/MicPrivacy.kt
 main/system/health/SilentFailureNotifier.kt
@@ -126,7 +124,6 @@ main/system/interop/MetadataSidecar.kt
 main/system/interop/SidecarMarks.kt
 main/system/interop/TextSidecarRefreshWorker.kt
 main/system/interop/TranscriptSidecar.kt
-main/system/net/HttpsRefusalLog.kt
 main/system/phone/PhoneProfileReport.kt
 main/system/storage/CutOffRescueWorker.kt
 main/system/storage/DriveBackupNotice.kt
@@ -170,7 +167,6 @@ main/system/updates/UpdateInstaller.kt
 main/transcription/AfterCallSimGate.kt
 main/transcription/cloud/CloudTranscriber.kt
 main/transcription/cloud/CloudUploadRun.kt
-main/transcription/HttpOkRequeue.kt
 main/transcription/PassCheckpoint.kt
 main/transcription/PassResume.kt
 main/transcription/RenameForwarding.kt
@@ -193,7 +189,6 @@ main/ui/screens/AfterCallOverlay.kt
 main/ui/screens/ForgottenAttachCard.kt
 main/ui/screens/HomeScreen.kt
 main/ui/screens/PlaybackScreen.kt
-main/ui/screens/SettingsRecordingRows.kt
 main/ui/screens/SettingsReliabilityRows.kt
 main/ui/viewmodels/HomeViewModel.kt
 main/ui/viewmodels/OfflineToggleRunner.kt
