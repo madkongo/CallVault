@@ -31,7 +31,7 @@ class HttpsOnlyRedirectTest {
     private fun u(s: String) = URL(s)
     private val all = mapOf(
         "Authorization" to "Bearer k", "api-key" to "k", "Range" to "bytes=10-", "If-Range" to "x",
-        "Content-Type" to "audio/wav", "Accept" to "application/json", "User-Agent" to "cv",
+        "Content-Type" to "audio/wav", "Accept" to "application/json", "User-Agent" to "cv", "Cookie" to "s=1",
     )
 
     @Test
@@ -66,11 +66,20 @@ class HttpsOnlyRedirectTest {
     }
 
     @Test
-    fun `a Range is kept on the same host and dropped for a CDN`() {
+    fun `a GET keeps its Range and If-Range on the same host and at a CDN`() {
         val same = Redirect.next(u("https://a.example/f"), u("https://a.example/g"), 302, false, mapOf("Range" to "bytes=5-"), 0) as Redirect.Step.Follow
         assertEquals("bytes=5-", same.headers["Range"])
-        val cdn = Redirect.next(u("https://a.example/f"), u("https://cdn.example/g"), 302, false, mapOf("Range" to "bytes=5-"), 0) as Redirect.Step.Follow
-        assertNull(cdn.headers["Range"])
+        val cdn = Redirect.next(u("https://a.example/f"), u("https://cdn.example/g"), 302, false, all, 0) as Redirect.Step.Follow
+        assertEquals(
+            mapOf("Range" to "bytes=10-", "If-Range" to "x", "Accept" to "application/json", "User-Agent" to "cv"),
+            cdn.headers,
+        )
+    }
+
+    @Test
+    fun `a GET at a CDN loses the key, the api key and the cookie`() {
+        val cdn = Redirect.next(u("https://a.example/f"), u("https://cdn.example/g"), 302, false, all, 0) as Redirect.Step.Follow
+        listOf("Authorization", "api-key", "Cookie", "Content-Type").forEach { assertNull(it, cdn.headers[it]) }
     }
 
     @Test
@@ -111,7 +120,17 @@ class HttpsOnlyRedirectTest {
         a.route("/loop") { redirect(it, 302, "/loop") }
         a.route("/target") { ok(it) }
         b.route("/target") { ok(it) }
-        b.route("/file") { ok(it) }
+        b.route("/file") { ex ->
+            // Like a CDN that honours a byte range: 206 with the rest of a 1000-byte file.
+            val range = ex.requestHeaders.getFirst("Range")
+            if (range == null) {
+                ok(ex)
+            } else {
+                val from = range.removePrefix("bytes=").removeSuffix("-").toLong()
+                ex.responseHeaders.add("Content-Range", "bytes $from-999/1000")
+                ex.sendResponseHeaders(206, -1)
+            }
+        }
         a.start()
         b.start()
     }
@@ -157,15 +176,17 @@ class HttpsOnlyRedirectTest {
     }
 
     @Test
-    fun `a ranged GET moved to another origin loses its Range and its key`() {
+    fun `a ranged GET answered 302 to another origin resumes there with a 206, without its key`() {
         val r = HttpsOnly.open(
             HttpsOnly.Request(base(a) + "/cdn", mapOf("Range" to "bytes=100-", "Authorization" to "Bearer k"), null, 5_000, 5_000),
             HttpsOnly.HTTPS,
         ) as HttpsOnly.Result.Opened
+        val contentRange = r.connection.getHeaderField("Content-Range")
         r.connection.disconnect()
 
-        assertEquals(200, r.status)
-        assertEquals("${b.address.port}/file GET body=0 range=null key=null", seen.last())
+        assertEquals(206, r.status)
+        assertEquals("bytes 100-999/1000", contentRange)
+        assertEquals("${b.address.port}/file GET body=0 range=bytes=100- key=null", seen.last())
     }
 
     @Test

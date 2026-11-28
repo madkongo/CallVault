@@ -179,8 +179,8 @@ object GitHubReleases {
         total: Long,
         onProgress: (Int) -> Unit
     ): Boolean {
-        // The asset URL redirects to a CDN: followed by hand, https only, and a Range header is not carried to another
-        // origin (W3-G13 §17.5), so the CDN answers 200 and the file starts over below.
+        // The asset URL redirects to a CDN: followed by hand, https only. The Range header travels to the CDN with the GET
+        // (W3-G13 §17.5 amendment, round 2), so a resume stays a 206; a CDN that ignores it answers 200 and the file starts over.
         val headers = if (alreadyHave > 0L) mapOf("Range" to "bytes=$alreadyHave-") else emptyMap()
         val opened = HttpsOnly.open(HttpsOnly.Request(release.apkUrl, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS), HttpsOnly.HTTPS)
         if (opened is HttpsOnly.Result.Refused) {

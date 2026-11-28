@@ -28,9 +28,11 @@ import java.net.URL
  * - GET follows as GET; a POST answered 301/302/303 follows as a GET with no body (as HttpURLConnection does);
  *   a POST answered 307/308 re-sends the same body to the SAME origin only, and is refused to another origin
  *   ([RefusalCause.POST_TO_OTHER_ORIGIN]): call audio is never sent to an address the user did not set;
- * - on a changed origin (scheme, host or port) only `Accept` and `User-Agent` travel on; `Authorization`, any key header,
- *   `Range`, `If-Range` and every `Content-*` header are dropped. A dropped `Range` gets a 200, which the model download
- *   already treats as "start the file over".
+ * - on a changed origin (scheme, host or port) only `Accept` and `User-Agent` travel on, plus `Range` and `If-Range` on a
+ *   GET; `Authorization`, any key header, cookies and every `Content-*` header are dropped. `Range` and `If-Range` are not
+ *   credentials, and every download (the models from huggingface.co, the APK from github.com) is redirected to a CDN on
+ *   another origin: without them a resume would get a 200, and the model download gives up after two of those (general r1
+ *   H1; the W3-G13 §17.5 amendment, round 2).
  *
  * A refused request sends nothing to the refused address. It is told on the always-on log through [refusalLog] (its cause
  * word only: no host, no URL).
@@ -165,6 +167,9 @@ object HttpsOnly {
         /** Headers that travel to another origin; everything else is dropped there. */
         private val CROSS_ORIGIN_HEADERS = setOf("accept", "user-agent")
 
+        /** A GET also keeps its byte range on another origin (§17.5 amendment): a resume through a CDN stays a resume. */
+        private val CROSS_ORIGIN_GET_HEADERS = CROSS_ORIGIN_HEADERS + setOf("range", "if-range")
+
         fun next(from: URL, to: URL, status: Int, post: Boolean, headers: Map<String, String>, hopsSoFar: Int): Step {
             if (hopsSoFar >= MAX_HOPS) return Step.Refuse(RefusalCause.TOO_MANY_HOPS)
             if (from.protocol.equals("https", true) && !to.protocol.equals("https", true)) return Step.Refuse(RefusalCause.HTTPS_TO_HTTP)
@@ -172,7 +177,8 @@ object HttpsOnly {
             val keepsMethod = status == TEMPORARY_REDIRECT || status == PERMANENT_REDIRECT
             if (post && keepsMethod && !sameOrigin) return Step.Refuse(RefusalCause.POST_TO_OTHER_ORIGIN)
             val keepBody = post && keepsMethod
-            var next = if (sameOrigin) headers else headers.filterKeys { it.lowercase() in CROSS_ORIGIN_HEADERS }
+            val travels = if (post) CROSS_ORIGIN_HEADERS else CROSS_ORIGIN_GET_HEADERS
+            var next = if (sameOrigin) headers else headers.filterKeys { it.lowercase() in travels }
             if (post && !keepBody) next = next.filterKeys { !it.lowercase().startsWith("content-") }
             return Step.Follow(next, keepBody)
         }

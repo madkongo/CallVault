@@ -201,7 +201,8 @@ class ModelDownloadWorker(
      */
     private suspend fun download(model: DownloadableModel, part: File, resumeFrom: Long): Outcome = coroutineScope {
         // Every hop's connection, so a cancel drops whichever one is open (W3-G13 §2.5: redirects are followed by hand,
-        // https only; a Range header is not carried to another origin, whose 200 starts the file over below).
+        // https only; the Range header travels with the GET to the CDN on another origin, §17.5 amendment, so a resume stays
+        // a 206 and a 200 still means the server ignored it).
         val current = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>(null)
         val dropOnCancel = launch {
             try { awaitCancellation() } finally { current.get()?.disconnect() }
