@@ -38,20 +38,32 @@ class SummaryDedupeTest {
     }
 
     @Test
-    fun `a repeat differing by one similarly spelled word is removed`() {
-        // The real case: "הסכום המבוקש" against "הסום המבוקש", one word mis-transcribed. Byte
-        // equality sees two different facts; a reader sees the same sentence twice. Pinned by N2-052:
-        // a differing word merges only when the two are spelled alike (edit distance <= 2).
+    fun `a true repeat with a one-letter typo in a long word is removed`() {
         val deduped = SummaryDedupe.apply(
-            summaryWith(
-                decisions = listOf(
-                    "הסכום המבוקש הוא בין חצי לאחוז מהחברה",
-                    "הסום המבוקש הוא בין חצי לאחוז מהחברה"
-                )
-            )
+            summaryWith(decisions = listOf("Resend the invoice to accounts payable", "Resend the invoice to acounts payable"))
         )
 
-        assertEquals(1, deduped.decisions.size)
+        assertEquals(listOf("Resend the invoice to accounts payable"), deduped.decisions)
+    }
+
+    @Test
+    fun `items differing by one alike-spelled word that changes the claim stay separate`() {
+        // Review G10-D r1 (both MEDIUMs): a word one or two letters from another is usually ANOTHER word.
+        val pairs = listOf(
+            "We will hire the new driver" to "We will fire the new driver",
+            "Send the contract on Tuesday" to "Send the contract on Thursday",
+            "Send the contract on Monday" to "Send the contract on Sunday",
+            "The course starts in June" to "The course starts in July",
+            "We need two more weeks" to "We need ten more weeks",
+            "Dan will call the bank" to "Ben will call the bank",
+            "Send the forms to him today" to "Send the forms to her today",
+            "הפגישה נקבעה ליום שישי בבוקר" to "הפגישה נקבעה ליום שלישי בבוקר",
+            "הוא ישלח את החוזה מחר" to "היא ישלח את החוזה מחר",
+            "הסכום המבוקש הוא בין חצי לאחוז מהחברה" to "הסום המבוקש הוא בין חצי לאחוז מהחברה",
+        )
+        pairs.forEach { (first, second) ->
+            assertEquals(listOf(first, second), SummaryDedupe.apply(summaryWith(decisions = listOf(first, second))).decisions)
+        }
     }
 
     @Test
@@ -93,10 +105,16 @@ class SummaryDedupeTest {
     @Test
     fun `the first wording is the one kept`() {
         val deduped = SummaryDedupe.apply(
-            summaryWith(decisions = listOf("Resend the invoice today", "Resend the invoice today please"))
+            summaryWith(decisions = listOf("Resend the invoice tomorrow morning please", "Resend the invoice tomorrow morning pleaase"))
         )
 
-        assertEquals("Resend the invoice today", deduped.decisions.single())
+        assertEquals("Resend the invoice tomorrow morning please", deduped.decisions.single())
+    }
+
+    @Test
+    fun `an added word is a different point, a condition included`() {
+        val pair = listOf("Pay the fee to the agent", "Pay the fee to the agent unless cancelled")
+        assertEquals(pair, SummaryDedupe.apply(summaryWith(decisions = pair)).decisions)
     }
 
     @Test
