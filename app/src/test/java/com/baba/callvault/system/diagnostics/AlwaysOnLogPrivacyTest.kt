@@ -198,7 +198,7 @@ class AlwaysOnLogPrivacyTest {
     fun theLineIsCleanedOnceAndBeforeTheLockIsTaken() {
         // G12-A1: UsbDebuggingEvents (and the decisions file) write through AlwaysOnFile, which cleans on the writing thread,
         // before its lock: on cv-always-on for a main-thread caller.
-        assertTrue(mainSource("integrations/adb/UsbDebuggingEvents.kt").contains("AlwaysOnFile(FILE_NAME, MAX_BYTES)"))
+        assertTrue(mainSource("integrations/adb/UsbDebuggingEvents.kt").contains("AlwaysOnFile(FILE_NAME, MAX_BYTES, "))
         val sink = mainSource("system/diagnostics/AlwaysOnFile.kt")
         val append = sink.substring(sink.indexOf("private fun appendNow(").also { assertTrue(it >= 0) })
         assertTrue(append.indexOf("AlwaysOnRedactor.clean(raw)") in 0 until append.indexOf("synchronized(lock)"))

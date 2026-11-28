@@ -45,15 +45,31 @@ class AlwaysOnWriterTest {
     }
 
     @Test
-    fun `600 posts drop 88 and say so before the next written line`() {
+    fun `600 posts drop 88 - one marker after the kept lines, at the first drop's time`() {
         AlwaysOnWriter.holdForTest = true
         repeat(600) { AlwaysOnWriter.post(it.toLong(), sink, "flood $it") }
         AlwaysOnWriter.flush()
         val lines = written.map { it.line }
         assertEquals(AlwaysOnWriter.LINE_QUEUE_MAX, lines.count { it.startsWith("flood ") })
-        assertEquals(listOf("(always-on writer: 88 lines dropped, queue full)"), lines.filter { it.contains("dropped") })
-        assertEquals("the count comes before the next line written", 0, lines.indexOfFirst { it.contains("dropped") })
-        assertEquals("the oldest are kept, the newest dropped", "flood 0", lines[1])
+        val markers = written.filter { it.line.contains("dropped") }
+        assertEquals(listOf("(always-on writer: 88 lines dropped, queue full)"), markers.map { it.line })
+        assertEquals("right after the last line queued before the drop", "flood 511", lines[lines.indexOf(markers.single().line) - 1])
+        assertEquals("stamped with the first dropped line's time", 512L, markers.single().atMs)
+        assertEquals("the oldest are kept, the newest dropped", "flood 0", lines[0])
+    }
+
+    @Test
+    fun `each lane drops on its own and marks its own sink`() {
+        AlwaysOnWriter.holdForTest = true
+        val a = AlwaysOnWriter.lane("a.txt", 2)
+        val b = AlwaysOnWriter.lane("b.txt", 3)
+        val inA = Collections.synchronizedList(mutableListOf<Pair<Long, String>>())
+        val inB = Collections.synchronizedList(mutableListOf<Pair<Long, String>>())
+        (1..5).forEach { AlwaysOnWriter.post(it.toLong(), { at, l -> inA += at to l }, "a$it", a) }
+        (1..4).forEach { AlwaysOnWriter.post(10L + it, { at, l -> inB += at to l }, "b$it", b) }
+        AlwaysOnWriter.flush()
+        assertEquals(listOf(1L to "a1", 2L to "a2", 3L to "(always-on writer: 3 lines dropped, queue full)"), inA.toList())
+        assertEquals(listOf(11L to "b1", 12L to "b2", 13L to "b3", 14L to "(always-on writer: 1 lines dropped, queue full)"), inB.toList())
     }
 
     @Test

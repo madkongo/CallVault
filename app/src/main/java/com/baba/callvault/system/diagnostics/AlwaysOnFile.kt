@@ -30,9 +30,12 @@ import java.util.concurrent.atomic.AtomicBoolean
  *   up to the last whole line, keep the newer half, write a temp file, and under the lock only copy what was appended meanwhile
  *   and rename (design §2.1, review M5). An off-main appender waits on the lock for at most that copy and rename.
  */
-internal class AlwaysOnFile(private val fileName: String, private val maxBytes: Int) {
+internal class AlwaysOnFile(private val fileName: String, private val maxBytes: Int, laneMax: Int) {
 
     private val lock = Any()
+
+    /** This file's own queue on the writer (round 2 M1): its bound and its drop marker belong to this file alone. */
+    private val lane = AlwaysOnWriter.lane(fileName, laneMax)
     private val trimQueued = AtomicBoolean(false)
 
     /** Tests: the lock a write holds for its append (MainThreadPostTest holds it to show a main-thread write never waits). */
@@ -40,7 +43,7 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
 
     /** Writes [line] at [atMs]: posted when called on the main thread, written at once otherwise. Never throws. */
     fun record(context: Context, line: String, atMs: Long) {
-        runCatching { AlwaysOnWriter.submit(atMs, { at, l -> appendNow(context, at, l) }, line) }
+        runCatching { AlwaysOnWriter.submit(atMs, { at, l -> appendNow(context, at, l) }, line, lane) }
     }
 
     /** The file's text after a bounded flush of the writer, or null when it is absent, empty or unreadable. */

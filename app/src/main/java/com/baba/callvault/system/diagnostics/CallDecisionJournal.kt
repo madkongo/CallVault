@@ -27,7 +27,8 @@ object CallDecisionJournal {
     const val FILE_NAME = "call_decisions.txt"
     private const val MAX_BYTES = 256 * 1024
 
-    private val file = AlwaysOnFile(FILE_NAME, MAX_BYTES)
+    /** Its own lane (round 2 M1): a decision line is never pushed out by a burst of transport lines. */
+    private val file = AlwaysOnFile(FILE_NAME, MAX_BYTES, AlwaysOnWriter.JOURNAL_QUEUE_MAX)
 
     /** One line at [atMs]; cleaned by [AlwaysOnRedactor.clean] before the file's lock, on the thread that writes. */
     fun record(context: Context, line: String, atMs: Long = System.currentTimeMillis()) =

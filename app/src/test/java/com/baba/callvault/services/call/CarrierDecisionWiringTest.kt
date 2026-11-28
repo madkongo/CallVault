@@ -174,6 +174,32 @@ class CarrierDecisionWiringTest {
     }
 
     @Test
+    fun `a flood of 600 lines just before the decision - the decision survives and each file marks its own drops`() {
+        prefs.setAutoRecordOutgoingEnabled(true)
+        com.baba.callvault.server.DebugFaults.readForTest = { "always_on_flood=600" }
+        AlwaysOnWriter.holdForTest = true   // the writer drains nothing meanwhile: the shared lane fills, as in a real burst
+        try {
+            manager.handlePhoneState(TelephonyManager.EXTRA_STATE_OFFHOOK, number, numberProven = true)
+            // Until the evaluation has run: the decision is queued in the decisions file's own lane (nothing drains it meanwhile).
+            val deadline = System.nanoTime() + 10_000_000_000L
+            while (!AlwaysOnWriter.headerLine().contains("call_decisions.txt:queued=1,") && System.nanoTime() < deadline) {
+                shadowOf(Looper.getMainLooper()).idle()
+                Thread.sleep(10)
+            }
+            assertTrue(AlwaysOnWriter.headerLine(), AlwaysOnWriter.headerLine().contains("usb_debugging_events.txt:queued=512,droppedNotYetMarked="))
+        } finally {
+            com.baba.callvault.server.DebugFaults.readForTest = null
+            AlwaysOnWriter.holdForTest = false
+        }
+        val journal = CallDecisionJournal.readForReport(app).orEmpty()
+        val shared = UsbDebuggingEvents.readForReport(app).orEmpty()
+        assertEquals(journal, 1, journal.lines().count { it.contains("phone call decision: RECORD (auto-record on for this direction)") })
+        assertFalse("no drops in the decisions file, so no marker there", journal.contains("lines dropped"))
+        assertEquals(shared, 1, Regex("""\(always-on writer: \d+ lines dropped, queue full\)""").findAll(shared).count())
+        assertTrue(shared, shared.contains("debug fault: always-on flood line"))
+    }
+
+    @Test
     fun `the next call gets its own line`() {
         prefs.setAutoRecordOutgoingEnabled(false)
         offhook()

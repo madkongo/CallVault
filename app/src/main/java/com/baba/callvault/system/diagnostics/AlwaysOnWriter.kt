@@ -27,8 +27,11 @@ import java.util.concurrent.locks.ReentrantLock
  *
  * A pure transport: it never formats, cleans or builds a line. The sink a line is posted with does that, on this thread.
  *
- * - The line queue is bounded at [LINE_QUEUE_MAX]. A full queue drops the line and counts it; the next written line is preceded
- *   by `(always-on writer: <n> lines dropped, queue full)`.
+ * - Lines queue per file ([Lane], round 2 M1): each file has its own bound, so a burst of transport lines can never push out
+ *   a call decision. The shared file's lane holds [LINE_QUEUE_MAX]; the decisions file's lane [JOURNAL_QUEUE_MAX], a safety cap
+ *   that a call (a few lines) never reaches. A full lane drops the line and counts it; ONE marker per drop run is written into
+ *   THAT file, right after the last line queued before the first drop, stamped with the first drop's time:
+ *   `(always-on writer: <n> lines dropped, queue full)`.
  * - The state queue `cv-state` ([postState]) is unbounded and served first: durable state writes (A2's settings history, C's
  *   notice runs) are never dropped (review M2). A few writes per call at most.
  * - Chores ([postChore]): the trims of the files, run only here, after the queued lines.
@@ -43,6 +46,9 @@ object AlwaysOnWriter {
 
     const val THREAD_NAME = "cv-always-on"
     const val LINE_QUEUE_MAX = 512
+
+    /** The decisions file's lane (round 2 M1): a last-resort cap; its lines are bounded by calls, a few per call. */
+    const val JOURNAL_QUEUE_MAX = 2_048
     const val CRASH_FLUSH_MS = 500L
     const val READ_FLUSH_MS = 2_000L
 
@@ -51,15 +57,37 @@ object AlwaysOnWriter {
         fun write(atMs: Long, line: String)
     }
 
-    private class LineTask(val atMs: Long, val sink: Sink, val line: String)
+    internal class LineTask(val atMs: Long, val sink: Sink, val line: String, val seq: Long)
+
+    /**
+     * One file's queue (round 2 M1): its bound, and its own drop run. Created once per file ([lane]); the bookkeeping is under the
+     * lane's own monitor, held for a queue add or poll only (never across a write).
+     */
+    class Lane internal constructor(val name: String, val max: Int) {
+        internal val queue = ConcurrentLinkedQueue<LineTask>()
+        internal var depth = 0
+        internal var nextSeq = 0L
+        internal var dropped = 0
+        internal var firstDropAtMs = 0L
+        /** The seq of the last line queued before this run's first drop; the marker goes right after it. -1 = no run. */
+        internal var markAfterSeq = -1L
+
+        /** Queued lines now, and drops not yet marked, for the header. */
+        internal fun counts(): Pair<Int, Int> = synchronized(this) { depth to dropped }
+    }
+
+    private val lanes = java.util.concurrent.CopyOnWriteArrayList<Lane>()
+
+    /** The lane of one file, registered for the process's life. */
+    fun lane(name: String, max: Int): Lane = Lane(name, max).also { lanes += it }
+
+    /** The lane of a line posted with no file named (tests, and any caller that has no file of its own). */
+    private val defaultLane = lane("default", LINE_QUEUE_MAX)
 
     private class StateTask(val postedAtNanos: Long, val work: () -> Unit)
 
-    private val lines = ConcurrentLinkedQueue<LineTask>()
-    private val lineDepth = AtomicInteger()
     private val states = ConcurrentLinkedQueue<StateTask>()
     private val chores = ConcurrentLinkedQueue<() -> Unit>()
-    private val dropped = AtomicInteger()
     private val drainLock = ReentrantLock()
     private val scheduled = AtomicBoolean(false)
     private val threadsStarted = AtomicInteger()
@@ -94,19 +122,27 @@ object AlwaysOnWriter {
     }
 
     /** The one decision point: on the main thread the line is posted with [atMs]; off main it is written at once. */
-    fun submit(atMs: Long, sink: Sink, line: String) {
-        if (isMainThread()) post(atMs, sink, line) else sink.write(atMs, line)
+    fun submit(atMs: Long, sink: Sink, line: String, lane: Lane = defaultLane) {
+        if (isMainThread()) post(atMs, sink, line, lane) else sink.write(atMs, line)
     }
 
-    /** Queues [line] for `cv-always-on`, with the caller's event time. Never blocks; a full queue drops and counts it. */
-    fun post(atMs: Long, sink: Sink, line: String) {
-        if (lineDepth.incrementAndGet() > LINE_QUEUE_MAX) {
-            lineDepth.decrementAndGet()
-            dropped.incrementAndGet()
-            schedule()
-            return
+    /**
+     * Queues [line] in [lane] for `cv-always-on`, with the caller's event time. Never blocks on a file; a full lane drops the line
+     * and counts it in that lane, whose marker the writer puts into the same file.
+     */
+    fun post(atMs: Long, sink: Sink, line: String, lane: Lane = defaultLane) {
+        synchronized(lane) {
+            if (lane.depth >= lane.max) {
+                if (lane.dropped == 0) {
+                    lane.firstDropAtMs = atMs
+                    lane.markAfterSeq = lane.nextSeq - 1
+                }
+                lane.dropped++
+            } else {
+                lane.queue.add(LineTask(atMs, sink, line, lane.nextSeq++))
+                lane.depth++
+            }
         }
-        lines.add(LineTask(atMs, sink, line))
         schedule()
     }
 
@@ -155,8 +191,12 @@ object AlwaysOnWriter {
      */
     fun headerLine(): String {
         val oldest = states.peek()?.let { TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - it.postedAtNanos) }
-        return "Always-on writer: restarts=${restarts.get()} lineQueue=${lineDepth.get()} stateQueue=${states.size} " +
-            "oldestStateAgeMs=${oldest ?: "none"} droppedNotYetMarked=${dropped.get()} taskFailures=${taskFailures.get()}"
+        val perLane = lanes.filter { it !== defaultLane || it.counts().first + it.counts().second > 0 }.joinToString(" ") { l ->
+            val (depth, dropped) = l.counts()
+            "${l.name}:queued=$depth,droppedNotYetMarked=$dropped"
+        }
+        return "Always-on writer: restarts=${restarts.get()} lineQueue=${lanes.sumOf { it.counts().first }} stateQueue=${states.size} " +
+            "oldestStateAgeMs=${oldest ?: "none"} taskFailures=${taskFailures.get()} lanes=[$perLane]"
     }
 
     /** Tests: writes everything queued now (a test that reads a file right after a main-thread write). */
@@ -167,11 +207,16 @@ object AlwaysOnWriter {
     /** Tests: forgets the queues and counters (the thread stays). */
     internal fun resetForTest() {
         flush(DRAIN_FOR_TEST_MS)
-        lines.clear()
-        lineDepth.set(0)
+        lanes.forEach { l ->
+            synchronized(l) {
+                l.queue.clear()
+                l.depth = 0
+                l.dropped = 0
+                l.markAfterSeq = -1L
+            }
+        }
         states.clear()
         chores.clear()
-        dropped.set(0)
         restartPending = false
         taskFailures.set(0)
         killNextDrainForTest = false
@@ -183,7 +228,7 @@ object AlwaysOnWriter {
 
     private const val DRAIN_FOR_TEST_MS = 10_000L
 
-    private fun hasQueuedWork(): Boolean = states.isNotEmpty() || lines.isNotEmpty() || chores.isNotEmpty()
+    private fun hasQueuedWork(): Boolean = states.isNotEmpty() || lanes.any { it.queue.isNotEmpty() } || chores.isNotEmpty()
 
     private fun schedule() {
         if (!scheduled.compareAndSet(false, true)) return
@@ -222,9 +267,9 @@ object AlwaysOnWriter {
             runTask { task.work() }
             return true
         }
-        lines.poll()?.let { task ->
-            lineDepth.decrementAndGet()
-            writeLine(task)
+        for (lane in lanes) {
+            val task = synchronized(lane) { lane.queue.poll()?.also { lane.depth-- } } ?: continue
+            writeLine(lane, task)
             return true
         }
         val chore = chores.poll() ?: return false
@@ -232,14 +277,24 @@ object AlwaysOnWriter {
         return true
     }
 
-    private fun writeLine(task: LineTask) {
+    private fun writeLine(lane: Lane, task: LineTask) {
         if (restartPending) {
             restartPending = false
             runTask { task.sink.write(task.atMs, "always-on writer restarted (${restarts.get()} since start, cause $lastCause)") }
         }
-        val gone = dropped.getAndSet(0)
-        if (gone > 0) runTask { task.sink.write(task.atMs, "(always-on writer: $gone lines dropped, queue full)") }
         runTask { task.sink.write(task.atMs, task.line) }
+        // This lane's drop run, marked in its own file after the last line queued before it, at the first drop's time.
+        val mark = synchronized(lane) {
+            if (lane.dropped > 0 && task.seq == lane.markAfterSeq) {
+                (lane.dropped to lane.firstDropAtMs).also {
+                    lane.dropped = 0
+                    lane.markAfterSeq = -1L
+                }
+            } else {
+                null
+            }
+        }
+        if (mark != null) runTask { task.sink.write(mark.second, "(always-on writer: ${mark.first} lines dropped, queue full)") }
     }
 
     /** One task's own catch (review R2-M5): counted, and its class said in the debug log; the thread goes on. */

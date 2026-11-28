@@ -109,7 +109,7 @@ object UsbDebuggingEvents {
     /** Guards the two pending lists below; the file has its own lock ([AlwaysOnFile]). */
     private val lock = Any()
 
-    private val file = AlwaysOnFile(FILE_NAME, MAX_BYTES)
+    private val file = AlwaysOnFile(FILE_NAME, MAX_BYTES, com.baba.callvault.system.diagnostics.AlwaysOnWriter.LINE_QUEUE_MAX)
 
     /** Tests: the file's append lock. */
     internal val fileLockForTest: Any get() = file.lockForTest
