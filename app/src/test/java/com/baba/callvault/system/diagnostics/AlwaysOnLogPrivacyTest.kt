@@ -201,7 +201,7 @@ class AlwaysOnLogPrivacyTest {
         assertTrue(mainSource("integrations/adb/UsbDebuggingEvents.kt").contains("AlwaysOnFile(FILE_NAME, MAX_BYTES, "))
         val sink = mainSource("system/diagnostics/AlwaysOnFile.kt")
         val append = sink.substring(sink.indexOf("private fun appendNow(").also { assertTrue(it >= 0) })
-        assertTrue(append.indexOf("AlwaysOnRedactor.clean(raw)") in 0 until append.indexOf("synchronized(lock)"))
+        assertTrue(append.indexOf("AlwaysOnRedactor.clean(raw)") in 0 until append.indexOf("lockWithinFlush()"))
         // The callers do not clean a second time.
         assertFalse(mainSource("system/diagnostics/CallEndLog.kt").contains("AlwaysOnRedactor.clean"))
         assertFalse(mainSource("integrations/adb/TransportTimeline.kt").contains("AlwaysOnRedactor.clean"))

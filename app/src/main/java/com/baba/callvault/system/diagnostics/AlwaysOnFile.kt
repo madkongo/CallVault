@@ -184,7 +184,8 @@ internal class AlwaysOnFile(private val fileName: String, private val maxBytes: 
          * writer, which trims, is stalled.
          */
         fun sizesLine(context: Context): String = "Always-on files: " + all.joinToString(" ") { f ->
-            val size = runCatching { f.file(context).takeIf { it.exists() }?.length() ?: 0L }.getOrNull()
+            // length() is 0 for a missing file: an app-private java.io.File, no provider involved.
+            val size = runCatching { f.file(context).length() }.getOrNull()
             "${f.fileName}=${size ?: "?"}/${f.maxBytes} bytes"
         }
 

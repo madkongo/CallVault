@@ -79,8 +79,11 @@ class WriterRestartFlushTest {
         AlwaysOnWriter.flush()
         val before = AlwaysOnWriter.restartCount
         AlwaysOnWriter.killNextDrainForTest = true
-        AlwaysOnWriter.post(3L, sink, "after a second death")
-        waitFor("replaced again") { AlwaysOnWriter.restartCount > before }
+        // A drain already under way may not see the flag; each post schedules the next one, which does.
+        waitFor("replaced again") {
+            AlwaysOnWriter.post(3L, sink, "after a second death")
+            AlwaysOnWriter.restartCount > before
+        }
         waitFor("the crash journal holds the writer's death") {
             CrashJournal.readForReport(app).orEmpty().let { it.contains("WriterKilledForTest") && it.contains(AlwaysOnWriter.THREAD_NAME) }
         }
