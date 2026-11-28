@@ -7,4 +7,6 @@
     <string name="notif_autoblocker_armed_text">Rozmowy są jeszcze nagrywane. Samsung Auto Blocker jest włączony albo ustawiony tak, by sam włączał się ponownie („Włączaj automatycznie”, 30 minut po wyłączeniu). Gdy zadziała, wyłącza debugowanie USB i debugowanie bezprzewodowe, a rozmów nie da się nagrywać. Otwórz Auto Blocker i wyłącz zarówno Auto Blocker, jak i „Włączaj automatycznie”.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android zatrzymał swoją usługę debugowania (adbd) i tylko Wi-Fi może ją ponownie uruchomić. Połącz się z Wi-Fi, aby znów nagrywać rozmowy.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">CallVault nie wie, kto to wyłączył, więc niczego nie zmienił. Rozmowy nie są nagrywane, dopóki debugowanie bezprzewodowe nie zostanie ponownie włączone. Jeśli to nie Ty, włącz je ponownie tutaj.</string>
 </resources>

@@ -7,4 +7,6 @@
     <string name="notif_autoblocker_armed_text">Сейчас звонки ещё записываются. Samsung Auto Blocker включён или настроен включаться снова сам («Включать автоматически», через 30 минут после отключения). Когда он срабатывает, он отключает отладку по USB и беспроводную отладку, и звонки не записываются. Откройте Auto Blocker и отключите и сам Auto Blocker, и «Включать автоматически».</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android остановил службу отладки (adbd), и перезапустить её может только Wi-Fi. Подключитесь к Wi-Fi, чтобы звонки снова записывались.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">CallVault не может определить, кто это выключил, поэтому ничего не менял. Пока беспроводная отладка не включена снова, звонки не записываются. Если это были не вы, включите её снова здесь.</string>
 </resources>

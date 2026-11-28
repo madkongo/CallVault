@@ -280,7 +280,14 @@ object SilentFailureNotifier {
             info = true,
             title = l.getString(R.string.notif_wd_off_ask_title),
             // "Nobody knows" (BabApps #434): nothing proved who switched it off, so it is not claimed to be the user's.
-            text = l.getString(if (nobodyKnows) R.string.notif_wd_off_ask_unknown_text else R.string.notif_wd_off_ask_text),
+            // Round 3 (L3): true NOW. With the recorder down, calls are not recorded until it is back on, not only "after the next restart".
+            text = l.getString(
+                when {
+                    !nobodyKnows -> R.string.notif_wd_off_ask_text
+                    !com.baba.callvault.server.RecorderConnection.isConnected -> R.string.notif_wd_off_ask_unknown_down_text
+                    else -> R.string.notif_wd_off_ask_unknown_text
+                },
+            ),
             extraActions = listOf(
                 l.getString(R.string.notif_wd_off_ask_yes) to
                     com.baba.callvault.services.recording.WirelessDebuggingActionReceiver.keepOffPendingIntent(context),

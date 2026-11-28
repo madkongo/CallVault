@@ -7,4 +7,6 @@
     <string name="notif_autoblocker_armed_text">Οι κλήσεις καταγράφονται ακόμη τώρα. Το Samsung Auto Blocker είναι ενεργό ή ρυθμισμένο να ενεργοποιείται ξανά μόνο του («Αυτόματη ενεργοποίηση», 30 λεπτά αφού απενεργοποιηθεί). Όταν δράσει, απενεργοποιεί την αποσφαλμάτωση USB και την ασύρματη αποσφαλμάτωση και οι κλήσεις δεν μπορούν να καταγραφούν. Ανοίξτε το Auto Blocker και απενεργοποιήστε και το Auto Blocker και το «Αυτόματη ενεργοποίηση».</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Το Android σταμάτησε την υπηρεσία αποσφαλμάτωσης (adbd) και μόνο το Wi-Fi μπορεί να την επανεκκινήσει. Συνδεθείτε σε Wi-Fi για να καταγράφονται ξανά οι κλήσεις.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">Το CallVault δεν μπορεί να καταλάβει ποιος το απενεργοποίησε, γι\' αυτό δεν άλλαξε τίποτα. Οι κλήσεις δεν καταγράφονται μέχρι να ενεργοποιηθεί ξανά η ασύρματη αποσφαλμάτωση. Αν δεν ήσασταν εσείς, ενεργοποιήστε την ξανά από εδώ.</string>
 </resources>

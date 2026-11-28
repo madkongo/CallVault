@@ -7,4 +7,6 @@
     <string name="notif_autoblocker_armed_text">Per ora le chiamate vengono ancora registrate. Samsung Auto Blocker è attivo, o impostato per riattivarsi da solo (\"Attiva automaticamente\", 30 minuti dopo averlo disattivato). Quando interviene, disattiva il debug USB e il debug wireless e le chiamate non possono essere registrate. Apri Auto Blocker e disattiva sia Auto Blocker sia \"Attiva automaticamente\".</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android ha fermato il suo servizio di debug (adbd) e solo il Wi-Fi può riavviarlo. Connettiti a una rete Wi-Fi per registrare di nuovo le chiamate.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">CallVault non può sapere chi l\'ha disattivato, quindi non ha cambiato nulla. Le chiamate non vengono registrate finché il debug wireless non è di nuovo attivo. Se non sei stato tu, riattivalo da qui.</string>
 </resources>

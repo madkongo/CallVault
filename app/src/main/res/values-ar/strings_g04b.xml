@@ -7,4 +7,6 @@
     <string name="notif_autoblocker_armed_text">لا تزال المكالمات تُسجَّل الآن. ميزة Samsung Auto Blocker قيد التشغيل، أو مضبوطة لتعمل من تلقاء نفسها مجدداً («التشغيل التلقائي»، بعد 30 دقيقة من إيقافها). عندما تعمل، توقف تصحيح USB والتصحيح اللاسلكي ولا يمكن تسجيل المكالمات. افتح Auto Blocker وأوقف كلاً من Auto Blocker و«التشغيل التلقائي».</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">أوقف Android خدمة التصحيح (adbd)، ولا يمكن إعادة تشغيلها إلا عبر Wi-Fi. اتصل بشبكة Wi-Fi لتسجيل المكالمات مجدداً.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">لا يستطيع CallVault معرفة من أوقفه، لذلك لم يغيّر شيئًا. لا تُسجَّل المكالمات حتى يُعاد تشغيل التصحيح اللاسلكي. إن لم تكن أنت، فأعد تشغيله من هنا.</string>
 </resources>

@@ -7,4 +7,6 @@
     <string name="notif_autoblocker_armed_text">A hívások egyelőre még rögzülnek. A Samsung Auto Blocker be van kapcsolva, vagy úgy van beállítva, hogy magától újra bekapcsoljon („Automatikus bekapcsolás”, 30 perccel a kikapcsolása után). Amikor működésbe lép, kikapcsolja az USB-hibakeresést és a vezeték nélküli hibakeresést, és a hívások nem rögzíthetők. Nyissa meg az Auto Blockert, és kapcsolja ki az Auto Blockert és az „Automatikus bekapcsolás” beállítást is.</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Az Android leállította a hibakeresési szolgáltatását (adbd), és csak a Wi-Fi tudja újraindítani. Csatlakozzon Wi-Fi-hálózathoz, hogy a hívások újra rögzüljenek.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">A CallVault nem tudja megállapítani, ki kapcsolta ki, ezért nem változtatott semmit. Amíg a vezeték nélküli hibakeresés nincs újra bekapcsolva, a hívások nem rögzülnek. Ha nem Ön volt, kapcsolja vissza itt.</string>
 </resources>

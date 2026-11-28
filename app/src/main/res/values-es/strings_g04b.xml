@@ -7,4 +7,6 @@
     <string name="notif_autoblocker_armed_text">Las llamadas aún se graban ahora. Samsung Auto Blocker está activado o configurado para volver a activarse solo (\"Activar automáticamente\", 30 minutos después de desactivarlo). Cuando actúa, desactiva la depuración USB y la depuración inalámbrica y no se pueden grabar llamadas. Abre Auto Blocker y desactiva tanto Auto Blocker como \"Activar automáticamente\".</string>
     <!-- 🧪 machine translation 2026-11-28 (rf/g04b), needs a native-speaker check -->
     <string name="notif_readiness_needs_wifi_adbd_stopped_text">Android detuvo su servicio de depuración (adbd) y solo el Wi-Fi puede reiniciarlo. Conéctate a una red Wi-Fi para volver a grabar llamadas.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g04b r3), needs a native-speaker check -->
+    <string name="notif_wd_off_ask_unknown_down_text">CallVault no puede saber quién lo desactivó, así que no cambió nada. Las llamadas no se graban hasta que la depuración inalámbrica vuelva a estar activada. Si no fue usted, vuelva a activarla aquí.</string>
 </resources>
