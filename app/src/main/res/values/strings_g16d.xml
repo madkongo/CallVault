@@ -9,6 +9,14 @@
         <item quantity="one">Recordings use at least %1$s on this phone (%2$d call, %3$d not measured yet).</item>
         <item quantity="other">Recordings use at least %1$s on this phone (%2$d calls, %3$d not measured yet).</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">Recordings use about %1$s in the recording folder (%2$d call).</item>
+        <item quantity="other">Recordings use about %1$s in the recording folder (%2$d calls).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">Recordings use at least %1$s in the recording folder (%2$d call, %3$d not measured yet).</item>
+        <item quantity="other">Recordings use at least %1$s in the recording folder (%2$d calls, %3$d not measured yet).</item>
+    </plurals>
     <string name="g16d_usage_waiting">Plus %1$s waiting in CallVault.</string>
     <string name="g16d_usage_free_phone">Free on this phone: %1$s</string>
     <string name="g16d_usage_free_folder">Free where recordings are saved: %1$s</string>

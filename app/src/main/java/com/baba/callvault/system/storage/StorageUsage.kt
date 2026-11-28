@@ -55,11 +55,15 @@ object StorageUsageText {
         val res = LocalizedContext.of(context).resources
         fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
         return buildList {
+            // A folder on another volume (an SD card) is not "this phone" (round 2, L5).
+            val elsewhere = usage.free is StorageUsage.Free.OtherVolume
+            val atLeast = if (elsewhere) R.plurals.g16d_usage_at_least_folder else R.plurals.g16d_usage_at_least
+            val about = if (elsewhere) R.plurals.g16d_usage_about_folder else R.plurals.g16d_usage_about
             add(
                 if (usage.unmeasured > 0) {
-                    res.getQuantityString(R.plurals.g16d_usage_at_least, usage.calls, size(usage.knownBytes), usage.calls, usage.unmeasured)
+                    res.getQuantityString(atLeast, usage.calls, size(usage.knownBytes), usage.calls, usage.unmeasured)
                 } else {
-                    res.getQuantityString(R.plurals.g16d_usage_about, usage.calls, size(usage.knownBytes), usage.calls)
+                    res.getQuantityString(about, usage.calls, size(usage.knownBytes), usage.calls)
                 },
             )
             if (usage.waitingBytes > 0L) add(res.getString(R.string.g16d_usage_waiting, size(usage.waitingBytes)))

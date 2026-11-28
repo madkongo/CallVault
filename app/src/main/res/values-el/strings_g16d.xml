@@ -10,6 +10,14 @@
         <item quantity="one">Οι εγγραφές καταλαμβάνουν τουλάχιστον %1$s σε αυτό το τηλέφωνο (%2$d κλήση, %3$d δεν έχουν μετρηθεί ακόμη).</item>
         <item quantity="other">Οι εγγραφές καταλαμβάνουν τουλάχιστον %1$s σε αυτό το τηλέφωνο (%2$d κλήσεις, %3$d δεν έχουν μετρηθεί ακόμη).</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">Οι εγγραφές καταλαμβάνουν περίπου %1$s στον φάκελο εγγραφών (%2$d κλήση).</item>
+        <item quantity="other">Οι εγγραφές καταλαμβάνουν περίπου %1$s στον φάκελο εγγραφών (%2$d κλήσεις).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">Οι εγγραφές καταλαμβάνουν τουλάχιστον %1$s στον φάκελο εγγραφών (%2$d κλήση, %3$d δεν έχουν μετρηθεί ακόμη).</item>
+        <item quantity="other">Οι εγγραφές καταλαμβάνουν τουλάχιστον %1$s στον φάκελο εγγραφών (%2$d κλήσεις, %3$d δεν έχουν μετρηθεί ακόμη).</item>
+    </plurals>
     <string name="g16d_usage_waiting">Και %1$s σε αναμονή στο CallVault.</string>
     <string name="g16d_usage_free_phone">Ελεύθερα σε αυτό το τηλέφωνο: %1$s</string>
     <string name="g16d_usage_free_folder">Ελεύθερα εκεί όπου αποθηκεύονται οι εγγραφές: %1$s</string>

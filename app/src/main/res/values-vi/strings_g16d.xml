@@ -10,6 +10,14 @@
         <item quantity="one">Bản ghi chiếm ít nhất %1$s trên điện thoại này (%2$d cuộc gọi, %3$d chưa được đo).</item>
         <item quantity="other">Bản ghi chiếm ít nhất %1$s trên điện thoại này (%2$d cuộc gọi, %3$d chưa được đo).</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">Bản ghi chiếm khoảng %1$s trong thư mục bản ghi (%2$d cuộc gọi).</item>
+        <item quantity="other">Bản ghi chiếm khoảng %1$s trong thư mục bản ghi (%2$d cuộc gọi).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">Bản ghi chiếm ít nhất %1$s trong thư mục bản ghi (%2$d cuộc gọi, %3$d chưa được đo).</item>
+        <item quantity="other">Bản ghi chiếm ít nhất %1$s trong thư mục bản ghi (%2$d cuộc gọi, %3$d chưa được đo).</item>
+    </plurals>
     <string name="g16d_usage_waiting">Thêm %1$s đang chờ trong CallVault.</string>
     <string name="g16d_usage_free_phone">Còn trống trên điện thoại này: %1$s</string>
     <string name="g16d_usage_free_folder">Còn trống ở nơi lưu bản ghi: %1$s</string>

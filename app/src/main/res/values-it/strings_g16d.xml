@@ -10,6 +10,14 @@
         <item quantity="one">Le registrazioni occupano almeno %1$s su questo telefono (%2$d chiamata, %3$d non ancora misurate).</item>
         <item quantity="other">Le registrazioni occupano almeno %1$s su questo telefono (%2$d chiamate, %3$d non ancora misurate).</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">Le registrazioni occupano circa %1$s nella cartella delle registrazioni (%2$d chiamata).</item>
+        <item quantity="other">Le registrazioni occupano circa %1$s nella cartella delle registrazioni (%2$d chiamate).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">Le registrazioni occupano almeno %1$s nella cartella delle registrazioni (%2$d chiamata, %3$d non ancora misurate).</item>
+        <item quantity="other">Le registrazioni occupano almeno %1$s nella cartella delle registrazioni (%2$d chiamate, %3$d non ancora misurate).</item>
+    </plurals>
     <string name="g16d_usage_waiting">Più %1$s in attesa in CallVault.</string>
     <string name="g16d_usage_free_phone">Libero su questo telefono: %1$s</string>
     <string name="g16d_usage_free_folder">Libero dove vengono salvate le registrazioni: %1$s</string>

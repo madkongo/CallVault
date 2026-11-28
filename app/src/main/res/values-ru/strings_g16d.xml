@@ -14,6 +14,18 @@
         <item quantity="many">Записи занимают не меньше %1$s на этом телефоне (%2$d звонков, %3$d ещё не измерено).</item>
         <item quantity="other">Записи занимают не меньше %1$s на этом телефоне (%2$d звонка, %3$d ещё не измерено).</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">Записи занимают около %1$s в папке записей (%2$d звонок).</item>
+        <item quantity="few">Записи занимают около %1$s в папке записей (%2$d звонка).</item>
+        <item quantity="many">Записи занимают около %1$s в папке записей (%2$d звонков).</item>
+        <item quantity="other">Записи занимают около %1$s в папке записей (%2$d звонка).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">Записи занимают не меньше %1$s в папке записей (%2$d звонок, %3$d ещё не измерено).</item>
+        <item quantity="few">Записи занимают не меньше %1$s в папке записей (%2$d звонка, %3$d ещё не измерено).</item>
+        <item quantity="many">Записи занимают не меньше %1$s в папке записей (%2$d звонков, %3$d ещё не измерено).</item>
+        <item quantity="other">Записи занимают не меньше %1$s в папке записей (%2$d звонка, %3$d ещё не измерено).</item>
+    </plurals>
     <string name="g16d_usage_waiting">Плюс %1$s ожидают в CallVault.</string>
     <string name="g16d_usage_free_phone">Свободно на этом телефоне: %1$s</string>
     <string name="g16d_usage_free_folder">Свободно там, где хранятся записи: %1$s</string>

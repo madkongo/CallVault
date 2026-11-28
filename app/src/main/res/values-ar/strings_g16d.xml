@@ -18,6 +18,22 @@
         <item quantity="many">تشغل التسجيلات %1$s على الأقل على هذا الهاتف (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
         <item quantity="other">تشغل التسجيلات %1$s على الأقل على هذا الهاتف (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="zero">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (%2$d مكالمة).</item>
+        <item quantity="one">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (مكالمة واحدة: %2$d).</item>
+        <item quantity="two">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (مكالمتان: %2$d).</item>
+        <item quantity="few">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (%2$d مكالمات).</item>
+        <item quantity="many">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (%2$d مكالمة).</item>
+        <item quantity="other">تشغل التسجيلات نحو %1$s في مجلد التسجيلات (%2$d مكالمة).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="zero">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
+        <item quantity="one">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (مكالمة واحدة: %2$d، %3$d لم تُقَس بعد).</item>
+        <item quantity="two">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (مكالمتان: %2$d، %3$d لم تُقَس بعد).</item>
+        <item quantity="few">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (%2$d مكالمات، %3$d لم تُقَس بعد).</item>
+        <item quantity="many">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
+        <item quantity="other">تشغل التسجيلات %1$s على الأقل في مجلد التسجيلات (%2$d مكالمة، %3$d لم تُقَس بعد).</item>
+    </plurals>
     <string name="g16d_usage_waiting">بالإضافة إلى %1$s في انتظار CallVault.</string>
     <string name="g16d_usage_free_phone">المساحة الفارغة على هذا الهاتف: %1$s</string>
     <string name="g16d_usage_free_folder">المساحة الفارغة حيث تُحفظ التسجيلات: %1$s</string>

@@ -93,6 +93,16 @@ class StorageUsageLineTest {
     }
 
     @Test
+    fun `a folder on another volume is not called this phone (round 2, L5)`() {
+        val lines = StorageUsageText.lines(context, usage(free = StorageUsage.Free.OtherVolume(5_000_000_000L)))
+        assertEquals("Recordings use about ${size(gb)} in the recording folder (412 calls).", lines.first())
+        assertEquals(
+            "Recordings use at least ${size(gb)} in the recording folder (412 calls, 12 not measured yet).",
+            StorageUsageText.lines(context, usage(unmeasured = 12, free = StorageUsage.Free.OtherVolume(1L))).first(),
+        )
+    }
+
+    @Test
     fun `move progress shows only with candidates`() {
         assertTrue(
             "3 calls are still on this phone while CallVault checks their Drive copies." in StorageUsageText.lines(context, usage(move = 3)),

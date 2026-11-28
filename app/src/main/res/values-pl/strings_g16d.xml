@@ -14,6 +14,18 @@
         <item quantity="many">Nagrania zajmują co najmniej %1$s na tym telefonie (%2$d połączeń, %3$d jeszcze niezmierzone).</item>
         <item quantity="other">Nagrania zajmują co najmniej %1$s na tym telefonie (%2$d połączenia, %3$d jeszcze niezmierzone).</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">Nagrania zajmują około %1$s w folderze nagrań (%2$d połączenie).</item>
+        <item quantity="few">Nagrania zajmują około %1$s w folderze nagrań (%2$d połączenia).</item>
+        <item quantity="many">Nagrania zajmują około %1$s w folderze nagrań (%2$d połączeń).</item>
+        <item quantity="other">Nagrania zajmują około %1$s w folderze nagrań (%2$d połączenia).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">Nagrania zajmują co najmniej %1$s w folderze nagrań (%2$d połączenie, %3$d jeszcze niezmierzone).</item>
+        <item quantity="few">Nagrania zajmują co najmniej %1$s w folderze nagrań (%2$d połączenia, %3$d jeszcze niezmierzone).</item>
+        <item quantity="many">Nagrania zajmują co najmniej %1$s w folderze nagrań (%2$d połączeń, %3$d jeszcze niezmierzone).</item>
+        <item quantity="other">Nagrania zajmują co najmniej %1$s w folderze nagrań (%2$d połączenia, %3$d jeszcze niezmierzone).</item>
+    </plurals>
     <string name="g16d_usage_waiting">Plus %1$s czeka w CallVault.</string>
     <string name="g16d_usage_free_phone">Wolne na tym telefonie: %1$s</string>
     <string name="g16d_usage_free_folder">Wolne tam, gdzie zapisywane są nagrania: %1$s</string>

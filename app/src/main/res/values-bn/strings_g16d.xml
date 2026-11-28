@@ -10,6 +10,14 @@
         <item quantity="one">এই ফোনে রেকর্ডিং অন্তত %1$s জায়গা নিচ্ছে (%2$dটি কল, %3$dটি এখনও মাপা হয়নি)।</item>
         <item quantity="other">এই ফোনে রেকর্ডিং অন্তত %1$s জায়গা নিচ্ছে (%2$dটি কল, %3$dটি এখনও মাপা হয়নি)।</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">রেকর্ডিং ফোল্ডারে রেকর্ডিং প্রায় %1$s জায়গা নিচ্ছে (%2$dটি কল)।</item>
+        <item quantity="other">রেকর্ডিং ফোল্ডারে রেকর্ডিং প্রায় %1$s জায়গা নিচ্ছে (%2$dটি কল)।</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">রেকর্ডিং ফোল্ডারে রেকর্ডিং অন্তত %1$s জায়গা নিচ্ছে (%2$dটি কল, %3$dটি এখনও মাপা হয়নি)।</item>
+        <item quantity="other">রেকর্ডিং ফোল্ডারে রেকর্ডিং অন্তত %1$s জায়গা নিচ্ছে (%2$dটি কল, %3$dটি এখনও মাপা হয়নি)।</item>
+    </plurals>
     <string name="g16d_usage_waiting">এছাড়া CallVault-এ %1$s অপেক্ষায় আছে।</string>
     <string name="g16d_usage_free_phone">এই ফোনে খালি: %1$s</string>
     <string name="g16d_usage_free_folder">রেকর্ডিং যেখানে সেভ হয় সেখানে খালি: %1$s</string>

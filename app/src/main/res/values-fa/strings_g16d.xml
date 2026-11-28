@@ -10,6 +10,14 @@
         <item quantity="one">ضبط‌ها دست‌کم %1$s از این گوشی را گرفته‌اند (%2$d تماس، %3$d هنوز اندازه‌گیری نشده).</item>
         <item quantity="other">ضبط‌ها دست‌کم %1$s از این گوشی را گرفته‌اند (%2$d تماس، %3$d هنوز اندازه‌گیری نشده).</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">ضبط‌ها حدود %1$s از پوشهٔ ضبط‌ها را گرفته‌اند (%2$d تماس).</item>
+        <item quantity="other">ضبط‌ها حدود %1$s از پوشهٔ ضبط‌ها را گرفته‌اند (%2$d تماس).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">ضبط‌ها دست‌کم %1$s از پوشهٔ ضبط‌ها را گرفته‌اند (%2$d تماس، %3$d هنوز اندازه‌گیری نشده).</item>
+        <item quantity="other">ضبط‌ها دست‌کم %1$s از پوشهٔ ضبط‌ها را گرفته‌اند (%2$d تماس، %3$d هنوز اندازه‌گیری نشده).</item>
+    </plurals>
     <string name="g16d_usage_waiting">به‌علاوه %1$s در انتظار در CallVault.</string>
     <string name="g16d_usage_free_phone">فضای خالی این گوشی: %1$s</string>
     <string name="g16d_usage_free_folder">فضای خالی محل ذخیرهٔ ضبط‌ها: %1$s</string>

@@ -10,6 +10,14 @@
         <item quantity="one">錄音在此手機上至少佔用 %1$s（%2$d 通通話，%3$d 通尚未測量）。</item>
         <item quantity="other">錄音在此手機上至少佔用 %1$s（%2$d 通通話，%3$d 通尚未測量）。</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">錄音在錄音資料夾中約佔用 %1$s（%2$d 通通話）。</item>
+        <item quantity="other">錄音在錄音資料夾中約佔用 %1$s（%2$d 通通話）。</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">錄音在錄音資料夾中至少佔用 %1$s（%2$d 通通話，%3$d 通尚未測量）。</item>
+        <item quantity="other">錄音在錄音資料夾中至少佔用 %1$s（%2$d 通通話，%3$d 通尚未測量）。</item>
+    </plurals>
     <string name="g16d_usage_waiting">另有 %1$s 在 CallVault 中等待。</string>
     <string name="g16d_usage_free_phone">此手機可用空間：%1$s</string>
     <string name="g16d_usage_free_folder">錄音儲存位置的可用空間：%1$s</string>

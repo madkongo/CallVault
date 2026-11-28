@@ -10,6 +10,14 @@
         <item quantity="one">Kayıtlar bu telefonda en az %1$s yer kaplıyor (%2$d arama, %3$d henüz ölçülmedi).</item>
         <item quantity="other">Kayıtlar bu telefonda en az %1$s yer kaplıyor (%2$d arama, %3$d henüz ölçülmedi).</item>
     </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">Kayıtlar kayıt klasöründe yaklaşık %1$s yer kaplıyor (%2$d arama).</item>
+        <item quantity="other">Kayıtlar kayıt klasöründe yaklaşık %1$s yer kaplıyor (%2$d arama).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">Kayıtlar kayıt klasöründe en az %1$s yer kaplıyor (%2$d arama, %3$d henüz ölçülmedi).</item>
+        <item quantity="other">Kayıtlar kayıt klasöründe en az %1$s yer kaplıyor (%2$d arama, %3$d henüz ölçülmedi).</item>
+    </plurals>
     <string name="g16d_usage_waiting">Ayrıca CallVault içinde bekleyen %1$s.</string>
     <string name="g16d_usage_free_phone">Bu telefonda boş: %1$s</string>
     <string name="g16d_usage_free_folder">Kayıtların kaydedildiği yerde boş: %1$s</string>
