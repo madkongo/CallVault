@@ -15,8 +15,8 @@ import org.junit.Test
 /**
  * Guards the one place the destructive fallback would be genuinely destructive (C136): a schema bump
  * shipped without a migration silently drops every merge manifest, and merged recordings become
- * permanently un-splittable. [RecordingDatabase] keeps its destructive fallback on purpose, so this
- * test is what turns "forgot the migration" into a red build instead of lost data.
+ * permanently un-splittable. G17-C removed that fallback (N2-047), so a missing step would now fail to
+ * open instead; this test still turns "forgot the migration" into a red build before any user sees it.
  */
 class RecordingDatabaseMigrationChainTest {
 

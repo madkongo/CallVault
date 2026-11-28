@@ -22,5 +22,7 @@ object SharedStateReset {
     fun resetAll() {
         com.baba.callvault.integrations.adb.AdbShell.forgetTraceGatesForTest()
         com.baba.callvault.utils.SetupJournal.forgetForTest()
+        // G17-C: the schema guard's verdicts are once per process; a test JVM runs many "processes".
+        com.baba.callvault.data.SchemaGuard.resetForTest()
     }
 }

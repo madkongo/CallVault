@@ -78,6 +78,8 @@ class IsolatedDbRule : ExternalResource() {
 
         private fun resetStatics() {
             CatalogSeed.resetForTest()
+            // G17-C: the schema guard's once-per-process verdicts describe files this rule just deleted.
+            com.baba.callvault.data.SchemaGuard.resetForTest()
             RecordingsRepository.durationProbe = null
             clearFailedProbeMarks()
         }

@@ -15,8 +15,8 @@ import org.junit.Test
 
 /**
  * No database may be downgraded under a user who ran 2.5.2 (BabApps #431 round 2, M7; G02-E2 round 2, M1, made MECHANICAL after the
- * floor was missed twice). transcripts.db has no destructive fallback (an older build crashes on launch); recordings.db has one, and
- * on a downgrade it drops the merge manifests for good.
+ * floor was missed twice). transcripts.db has no destructive fallback (an older build crashes on launch); recordings.db had one until
+ * G17-C (N2-047), and 2.5.1 still drops the merge manifests for good on a downgrade (the hand-out guard prevents that).
  *
  * This test finds EVERY `@Database` class in main, reads its CURRENT schema version (the literal, or the constant it names), checks its
  * exported schema file exists, finds its file name, and fails unless docs/dev-notes/release-version-codes.md has a

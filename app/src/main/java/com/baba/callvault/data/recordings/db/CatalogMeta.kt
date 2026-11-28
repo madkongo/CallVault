@@ -17,8 +17,8 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 
 /**
- * Facts about the catalog itself, one row per [key] (G16 §3.3, H3). It lives in recordings.db on purpose: a destructive fallback,
- * a corrupt-database recreate, `pm clear` or a reinstall removes it together with the rows it describes, so no state can outlive
+ * Facts about the catalog itself, one row per [key] (G16 §3.3, H3). It lives in recordings.db on purpose: the user's set-aside of a newer
+ * file (G17-C), a corrupt-database recreate, `pm clear` or a reinstall removes it together with the rows it describes, so no state can outlive
  * the catalog it is about. Today the only key is `seed_state` ([com.baba.callvault.data.recordings.CatalogSeed]).
  */
 @Entity(tableName = "catalog_meta")

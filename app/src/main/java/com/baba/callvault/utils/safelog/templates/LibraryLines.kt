@@ -306,6 +306,13 @@ enum class LibraryLines(override val text: String) : LogTemplate {
     SUMMARY_NOT_STORED_UNREADABLE("summary not stored: store unreadable"),
     SUMMARY_NOT_STORED_DELETED("summary not stored: deleted after request"),
     SUMMARY_REQUEST_DELETE_SEQ_UNREAD("summary request: delete sequence unread; flagged"),
+    SCHEMA_NEWER("schema guard: {} at version {} is newer than this build ({}); not opened"),
+    SCHEMA_NEWER_AT_OPEN("schema guard: {} reported a downgrade at open, {} over {}; refused, not opened"),
+    SCHEMA_UNREADABLE("schema guard: {} unreadable ({})"),
+    WORKER_SKIPPED_NEWER("db newer than app: {} skipped"),
+    SCHEMA_SET_ASIDE("schema guard: {} set aside by the user (found {})"),
+    SCHEMA_SET_ASIDE_REFUSED("schema guard: {} not set aside ({})"),
+    SCHEMA_SET_ASIDE_FINISHED("schema guard: {} set-aside finished after an interruption"),
     ;
     override val area get() = "LIBRARY"
 }

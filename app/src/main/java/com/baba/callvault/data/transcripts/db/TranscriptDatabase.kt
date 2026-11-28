@@ -15,13 +15,15 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import com.baba.callvault.data.GuardedOpenHelperFactory
+import com.baba.callvault.data.SchemaGuard
 
 /**
  * Transcripts, deliberately in their **own** database rather than in
  * [com.baba.callvault.data.recordings.db.RecordingDatabase].
  *
- * That database uses `fallbackToDestructiveMigration(dropAllTables = true)`, which is right for it
- * and fatal for us. The recordings catalog is a derived cache: it can be re-seeded from the SAF
+ * That database used a destructive fallback until G17-C (N2-047) removed it, which was tolerable for
+ * it and fatal for us. The recordings catalog is a derived cache: it can be re-seeded from the SAF
  * folders, so dropping it on a schema bump costs nothing. A transcript is the opposite — it costs
  * minutes of device CPU and cannot be regenerated from anything cheaper than the audio it came from,
  * at the same cost again. Sharing that database would mean the next unrelated schema change silently
@@ -415,15 +417,27 @@ abstract class TranscriptDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: TranscriptDatabase? = null
 
-        fun get(context: Context): TranscriptDatabase =
-            INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    TranscriptDatabase::class.java,
-                    DB_NAME
-                ).addMigrations(*MIGRATIONS)
-                    .build().also { INSTANCE = it } // no destructive fallback — see the class KDoc
+        /** The process-wide instance. A file written by a newer CallVault is refused before Room is built (G17-C, [SchemaGuard]). */
+        fun get(context: Context): TranscriptDatabase {
+            SchemaGuard.requireUsable(context, SchemaGuard.Db.TRANSCRIPTS)
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: build(context, DB_NAME).also { INSTANCE = it }
             }
+        }
+
+        /** [get], or null when the file is newer than this build (the guard has already logged it). For callers that skip. */
+        fun getOrNull(context: Context): TranscriptDatabase? =
+            if (SchemaGuard.isNewer(context, SchemaGuard.Db.TRANSCRIPTS)) null else get(context)
+
+        /**
+         * The one builder configuration, so a test opens a file exactly as the app does. No destructive fallback (class KDoc), and the
+         * open-time downgrade backstop ([GuardedOpenHelperFactory], G17-C).
+         */
+        internal fun build(context: Context, fileName: String): TranscriptDatabase =
+            Room.databaseBuilder(context.applicationContext, TranscriptDatabase::class.java, fileName)
+                .addMigrations(*MIGRATIONS)
+                .openHelperFactory(GuardedOpenHelperFactory(context, SchemaGuard.Db.TRANSCRIPTS))
+                .build()
 
         /**
          * Whether a transcripts database has ever been created.

@@ -21,8 +21,8 @@ import kotlinx.coroutines.flow.asStateFlow
 /**
  * Whether the catalog still has to be seeded from the folders, and the decision a list load takes (G16 §3.3, #386, H3, BabApps #446).
  *
- * The state is `catalog_meta.seed_state` in recordings.db, so it lives and dies with the rows it describes: a destructive fallback, a
- * corrupt-database recreate, `pm clear` or a reinstall remove it too, and the next list load seeds again. **A missing row reads NONE,
+ * The state is `catalog_meta.seed_state` in recordings.db, so it lives and dies with the rows it describes: the user's set-aside of a
+ * newer file (G17-C, which replaced the destructive fallback), a corrupt-database recreate, `pm clear` or a reinstall remove it too, and the next list load seeds again. **A missing row reads NONE,
  * whatever the row count** (r3 N7): rows written after a recreate (a call, a rescan) must not stop the seed, and the seed's
  * insert-ignore keeps them. Only the v8 migration writes DONE without a seed (an upgraded install with rows); otherwise only the seed
  * worker writes it, after every folder part was read.
