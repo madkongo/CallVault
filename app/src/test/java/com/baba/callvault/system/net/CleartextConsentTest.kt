@@ -1,0 +1,144 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.system.net
+
+import com.baba.callvault.system.net.CleartextConsent.Status
+import com.baba.callvault.system.net.CleartextNetworkKey.Net
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.net.URL
+
+/**
+ * W3-G13 §17.6 and the carry line r4 LOW-4: the http OK is per (host, network); only loopback never asks; a VPN never shares
+ * one key; an unreadable network asks and keeps nothing; the send policy refuses before connecting.
+ */
+class CleartextConsentTest {
+
+    private class MemoryStore : CleartextConsent.Store {
+        var host: String? = null
+        val networks = mutableSetOf<String>()
+        override fun consentHost() = host
+        override fun consentNetworks(): Set<String> = networks
+        override fun grant(host: String, networkKey: String) {
+            if (this.host != host) networks.clear()
+            this.host = host
+            networks += networkKey
+        }
+    }
+
+    private val noDns = CleartextHost.Resolver { null }
+    private val store = MemoryStore()
+
+    private fun status(url: String, key: String? = "wifi:home") = CleartextConsent.status(url, store, noDns) { key }
+
+    @Test
+    fun `https and loopback never ask`() {
+        assertEquals(Status.NoQuestion, status("https://anything.example/v1"))
+        assertEquals(Status.NoQuestion, status("http://127.0.0.1:8080/v1"))
+        assertEquals(Status.NoQuestion, status("http://localhost/v1"))
+        assertEquals(Status.NoQuestion, status("http://[::1]:9000/v1"))
+    }
+
+    @Test
+    fun `a private host asks per network, and the OK holds only on that network`() {
+        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:home"), status("http://192.168.1.5:8000/v1"))
+        store.grant("192.168.1.5", "wifi:home")
+
+        assertEquals(Status.Allowed, status("http://192.168.1.5:8000/v1"))
+        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = "wifi:cafe"), status("http://192.168.1.5:8000/v1", key = "wifi:cafe"))
+    }
+
+    @Test
+    fun `the emulator host address is not loopback, so it asks`() {
+        assertTrue(status("http://10.0.2.2:8000/v1") is Status.Ask)
+    }
+
+    @Test
+    fun `an OK is for its host only`() {
+        store.grant("192.168.1.5", "wifi:home")
+
+        assertEquals(Status.Ask("192.168.1.6", isPrivate = true, networkKey = "wifi:home"), status("http://192.168.1.6/v1"))
+    }
+
+    @Test
+    fun `an unreadable network asks and the OK cannot be kept`() {
+        store.grant("192.168.1.5", "wifi:home")
+
+        assertEquals(Status.Ask("192.168.1.5", isPrivate = true, networkKey = null), status("http://192.168.1.5/v1", key = null))
+    }
+
+    @Test
+    fun `a public host asks, an unresolved name is a network error, garbage is refused`() {
+        assertEquals(Status.Ask("8.8.8.8", isPrivate = false, networkKey = "wifi:home"), status("http://8.8.8.8/v1"))
+        assertEquals(Status.Unresolved, status("http://nas.local/v1"))
+        assertEquals(Status.Refused, status("http://167772161/v1"))
+        assertEquals(Status.Refused, status("ftp://192.168.1.5/v1"))
+    }
+
+    @Test
+    fun `the custom policy refuses before connecting, allows with the OK, and refuses other http hosts`() {
+        val policy = CleartextConsent.CustomServerPolicy("http://192.168.1.5:8000/v1", store, noDns, { "wifi:home" })
+
+        assertEquals(HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NEEDS_CONSENT), policy.check(URL("http://192.168.1.5:8000/v1/audio/transcriptions")))
+        store.grant("192.168.1.5", "wifi:home")
+        assertEquals(HttpsOnly.Check.Allowed, policy.check(URL("http://192.168.1.5:8000/v1/audio/transcriptions")))
+        assertEquals(HttpsOnly.Check.Refused(HttpsOnly.RefusalCause.NOT_ALLOWED), policy.check(URL("http://192.168.1.9:8000/v1")))
+        assertEquals(HttpsOnly.Check.Allowed, policy.check(URL("https://elsewhere.example/v1")))
+    }
+
+    @Test(expected = java.net.UnknownHostException::class)
+    fun `a name that does not resolve fails the send as a network error`() {
+        CleartextConsent.CustomServerPolicy("http://nas.local/v1", store, noDns, { "wifi:home" }).check(URL("http://nas.local/v1"))
+    }
+
+    @Test
+    fun `a pinned one-off allows only the host it was asked for`() {
+        val policy = CleartextConsent.CustomServerPolicy("http://192.168.1.5/v1", store, noDns, { null }, pinnedHost = "192.168.1.5")
+
+        assertEquals(HttpsOnly.Check.Allowed, policy.check(URL("http://192.168.1.5/v1")))
+    }
+
+    // ---- the network key ----
+
+    private val salt = "0123456789abcdef"
+    private fun wifi(bssid: String?, handle: Long = 7) = Net(isVpn = false, isWifi = true, isCellular = false, bssid = bssid, handle = handle)
+    private val cell = Net(isVpn = false, isWifi = false, isCellular = true, bssid = null, handle = 9)
+    private val vpn = Net(isVpn = true, isWifi = false, isCellular = false, bssid = null, handle = 11)
+
+    @Test
+    fun `wifi is keyed by the salted BSSID, never the BSSID itself, else by its handle`() {
+        val key = CleartextNetworkKey.keyOf(wifi("AA:BB:CC:DD:EE:FF"), emptyList(), salt)!!
+        assertTrue(key.startsWith("wifi:"))
+        assertTrue(!key.contains("aa:bb", ignoreCase = true))
+        assertEquals(key, CleartextNetworkKey.keyOf(wifi("aa:bb:cc:dd:ee:ff", handle = 99), emptyList(), salt))
+        assertEquals("wifi-h:7", CleartextNetworkKey.keyOf(wifi("02:00:00:00:00:00"), emptyList(), salt))
+        assertEquals("wifi-h:7", CleartextNetworkKey.keyOf(wifi(null), emptyList(), salt))
+        assertEquals("cell", CleartextNetworkKey.keyOf(cell, emptyList(), salt))
+        assertNull(CleartextNetworkKey.keyOf(null, emptyList(), salt))
+    }
+
+    @Test
+    fun `a VPN is keyed by the one network under it, never by one shared key`() {
+        val home = CleartextNetworkKey.keyOf(vpn, listOf(vpn, wifi("aa:bb:cc:dd:ee:01")), salt)
+        val cafe = CleartextNetworkKey.keyOf(vpn, listOf(vpn, wifi("aa:bb:cc:dd:ee:02")), salt)
+
+        assertEquals(CleartextNetworkKey.keyOf(wifi("aa:bb:cc:dd:ee:01"), emptyList(), salt), home)
+        assertNotEquals(home, cafe)
+        assertEquals("cell", CleartextNetworkKey.keyOf(vpn, listOf(vpn, cell), salt))
+    }
+
+    @Test
+    fun `a VPN over no network or over two asks`() {
+        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn), salt))
+        assertNull(CleartextNetworkKey.keyOf(vpn, listOf(vpn, wifi("aa:bb:cc:dd:ee:01"), cell), salt))
+    }
+}

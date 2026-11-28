@@ -103,4 +103,18 @@ class GitHubReleasesConditionalTest {
         GitHubReleases.fetchLatestRelease(url, cache)
         assertEquals(listOf<String?>(null), seenIfNoneMatch)
     }
+
+    /** W3-G13 §2.5: the update check is https only; plain http is allowed only to this phone's loopback (the test override). */
+    @Test
+    fun a_plain_http_override_off_this_phone_is_refused_before_sending() {
+        val refusals = mutableListOf<com.baba.callvault.system.net.HttpsOnly.RefusalCause>()
+        com.baba.callvault.system.net.HttpsOnly.refusalLog = com.baba.callvault.system.net.HttpsOnly.RefusalLog { refusals += it }
+        try {
+            assertNull(GitHubReleases.fetchLatestRelease("http://192.0.2.1:${server.address.port}/r", null))
+            assertEquals(listOf(com.baba.callvault.system.net.HttpsOnly.RefusalCause.NOT_ALLOWED), refusals)
+            assertEquals(0, hits)
+        } finally {
+            com.baba.callvault.system.net.HttpsOnly.refusalLog = com.baba.callvault.system.net.HttpsOnly.RefusalLog { }
+        }
+    }
 }

@@ -133,6 +133,9 @@ class SettingDecisionsTest {
         "transcription_service" to Decision(SettingsOnly("#48: needs the user's own key, pasted in Settings; never in the wizard")),
         "transcription_cloud_mobile_data" to Decision(SettingsOnly("#48: only shown under a chosen cloud service")),
         "transcription_cloud_consent" to Decision(SettingsOnly("#48: asked by the consent dialog when a service is first chosen")),
+        // W3-G13 §2.5/§17.6: the http OK for the custom server, asked in Settings when an http address needs it; works in both modes.
+        "transcription_custom_http_consent_host" to Decision(SettingsOnly("G13-A: asked by the http dialog of the Custom (advanced) address")),
+        "transcription_custom_http_consent_networks" to Decision(SettingsOnly("G13-A: asked by the http dialog of the Custom (advanced) address")),
         "transcription_custom_base_url" to Decision(SettingsOnly("#48: Custom (advanced) only")),
         "transcription_custom_model" to Decision(SettingsOnly("#48: Custom (advanced) only")),
         "wd_auto_approve_network" to Decision(
@@ -156,6 +159,8 @@ class SettingDecisionsTest {
     private val deviceOnlySettings = setOf(
         "transcription_service", "transcription_cloud_mobile_data", "transcription_cloud_consent",
         "transcription_custom_base_url", "transcription_custom_model",
+        // The http OK is about this phone's networks (salted keys): never exported (W3-G13 §2.5).
+        "transcription_custom_http_consent_host", "transcription_custom_http_consent_networks",
         "keep_paired_answer", "keep_paired_original_ms",
         // Names a SIM on this phone by its id; an import could pick a different SIM elsewhere (PR #85 review).
         "transcription_after_call_sim",

@@ -98,6 +98,10 @@
         <package android:name="com.samsung.android.rampart" />
     </queries>
 
+    <!-- usesCleartextTraffic="true" (below) is for #67: the user's own transcription server over http on a LAN or VPN, a
+         host known only at run time, which Network Security Config cannot name. It opens cleartext to the WHOLE process
+         (WebView and libraries too). Our own requests are narrowed in code (W3-G13 §2.5): system/net/HttpsOnly opens every
+         connection, https only, http only to loopback or to the custom server with the user's OK for that network. -->
     <application
         android:name=".CallVaultApplication"
         android:allowBackup="false"

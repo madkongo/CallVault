@@ -1,0 +1,75 @@
+/*
+ * CallVault: FOSS call recording, self-contained over embedded ADB
+ *  Copyright (C) 2026-present The CallVault Authors
+ *  This software is licensed under the GNU General Public License v3 or later, with additional terms as permitted under Section 7.
+ *  The full license text is available in the LICENSE file at the root of this project.
+ *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ */
+
+package com.baba.callvault.system.net
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.net.wifi.WifiInfo
+import com.baba.callvault.data.AppPreferences
+import com.baba.callvault.server.BssidPrivacy
+
+/**
+ * Which network an http OK belongs to (W3-G13 §17.6; carry line r4 LOW-4). Null means "cannot tell": ask, keep nothing.
+ *
+ * - Wi-Fi: the salted BSSID key ([BssidPrivacy.key], never the BSSID itself) when the BSSID is readable, else
+ *   `wifi-h:<networkHandle>`, which lasts one connection (an unreadable Wi-Fi asks again after a reconnect: PIN-10). Mesh
+ *   Wi-Fi has one BSSID per access point, so roaming between them asks again too.
+ * - Cellular: `cell`.
+ * - A VPN: never one shared key (LOW-4: one `vpn` key would carry an OK for `192.168.1.5` from the home Wi-Fi to a stranger's,
+ *   with LAN bypass). Keyed by the network under the VPN. Deviation, stated: `NetworkCapabilities.getUnderlyingNetworks()` is
+ *   a system API, not in the public SDK (javap of android-35/36/37 android.jar shows no such public method), so the network
+ *   under the VPN is taken as the ONE non-VPN Wi-Fi or cellular network with internet; none or more than one → null (ask).
+ *   This is the same on every API level.
+ * - Anything else, or a failed read: null.
+ */
+object CleartextNetworkKey {
+
+    /** One network, as much as the key needs of it. */
+    data class Net(val isVpn: Boolean, val isWifi: Boolean, val isCellular: Boolean, val bssid: String?, val handle: Long)
+
+    /** The BSSID Android hands out when the app may not see the real one. */
+    private const val REDACTED_BSSID = "02:00:00:00:00:00"
+
+    /** The key for [active] (the default network); [others] are every network with internet, for the VPN case. */
+    fun keyOf(active: Net?, others: List<Net>, salt: String): String? {
+        active ?: return null
+        if (!active.isVpn) return physicalKey(active, salt)
+        val under = others.filter { !it.isVpn && (it.isWifi || it.isCellular) }
+        return under.singleOrNull()?.let { physicalKey(it, salt) }
+    }
+
+    private fun physicalKey(net: Net, salt: String): String? = when {
+        net.isWifi -> {
+            val bssid = net.bssid?.takeIf { it.isNotBlank() && !it.equals(REDACTED_BSSID, ignoreCase = true) }
+            if (bssid != null && salt.isNotBlank()) "wifi:" + BssidPrivacy.key(bssid, salt) else "wifi-h:${net.handle}"
+        }
+        net.isCellular -> "cell"
+        else -> null
+    }
+
+    /** The key for the network this phone sends on now. Any failed read gives null (ask). */
+    fun current(context: Context): String? = runCatching {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return@runCatching null
+        val active = cm.activeNetwork?.let { n -> cm.getNetworkCapabilities(n)?.let { netOf(n.networkHandle, it) } }
+        @Suppress("DEPRECATION")
+        val all = cm.allNetworks.mapNotNull { n ->
+            cm.getNetworkCapabilities(n)?.takeIf { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) }?.let { netOf(n.networkHandle, it) }
+        }
+        keyOf(active, all, AppPreferences(context).getAccessPointKeySalt())
+    }.getOrNull()
+
+    private fun netOf(handle: Long, caps: NetworkCapabilities) = Net(
+        isVpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+        isWifi = caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+        isCellular = caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+        bssid = (caps.transportInfo as? WifiInfo)?.bssid,
+        handle = handle,
+    )
+}

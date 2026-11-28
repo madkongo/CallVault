@@ -8,11 +8,11 @@
 
 package com.baba.callvault.system.updates
 
+import com.baba.callvault.system.net.HttpsOnly
 import com.baba.callvault.utils.AppLogger
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * Minimal GitHub Releases client for the in-app updater. Unauthenticated (public repo; the
@@ -64,14 +64,19 @@ object GitHubReleases {
      */
     private fun fetchBody(url: String, cache: ReleaseEtagCache?): String? {
         val cached = cache?.get(url)
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            setRequestProperty("Accept", "application/vnd.github+json")
-            if (cached != null) setRequestProperty("If-None-Match", cached.etag)
+        val headers = buildMap {
+            put("Accept", "application/vnd.github+json")
+            if (cached != null) put("If-None-Match", cached.etag)
         }
+        // https only (or this phone's loopback, for the test override): W3-G13 §2.5. Redirects are followed by hand.
+        val opened = HttpsOnly.open(HttpsOnly.Request(url, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS), HttpsOnly.HTTPS)
+        if (opened is HttpsOnly.Result.Refused) {
+            AppLogger.w(TAG, "Latest-release query refused before sending: ${opened.cause}")
+            return null
+        }
+        val connection = (opened as HttpsOnly.Result.Opened).connection
         try {
-            val code = connection.responseCode
+            val code = opened.status
             if (code == HttpURLConnection.HTTP_NOT_MODIFIED && cached != null) {
                 AppLogger.d(TAG, "Latest release unchanged (304)")
                 return cached.body
@@ -174,14 +179,17 @@ object GitHubReleases {
         total: Long,
         onProgress: (Int) -> Unit
     ): Boolean {
-        val connection = (URL(release.apkUrl).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            if (alreadyHave > 0L) setRequestProperty("Range", "bytes=$alreadyHave-")
+        // The asset URL redirects to a CDN: followed by hand, https only, and a Range header is not carried to another
+        // origin (W3-G13 §17.5), so the CDN answers 200 and the file starts over below.
+        val headers = if (alreadyHave > 0L) mapOf("Range" to "bytes=$alreadyHave-") else emptyMap()
+        val opened = HttpsOnly.open(HttpsOnly.Request(release.apkUrl, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS), HttpsOnly.HTTPS)
+        if (opened is HttpsOnly.Result.Refused) {
+            AppLogger.w(TAG, "APK download refused before sending: ${opened.cause}")
+            return false
         }
+        val connection = (opened as HttpsOnly.Result.Opened).connection
         try {
-            val code = connection.responseCode
+            val code = opened.status
             // 206 = server honoured the Range (append); 200 = full body (must restart from 0).
             val resuming = code == HttpURLConnection.HTTP_PARTIAL
             if (code != HttpURLConnection.HTTP_OK && code != HttpURLConnection.HTTP_PARTIAL) {

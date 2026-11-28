@@ -2,5 +2,19 @@
 <!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">要以不加密的方式发送通话吗？</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">通话和您的密钥将通过未加密的 http 发送到 %1$s。网络路径上的任何人都能读取发送的内容。除非此服务器在您自己的网络或 VPN 中，否则请使用 https。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">通话和您的密钥将通过未加密的 http 发送到此网络上的 %1$s。此网络上的任何人都能读取发送的内容。在其他网络上，同一地址可能是另一台设备，因此 CallVault 会在那里再次询问。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_send_anyway">仍然发送</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">正在等待您同意以不加密方式发送到 %1$s</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">转写服务器把通话重定向到了另一个地址，因此 CallVault 没有发送。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">服务器试图把传输转到未加密或循环的地址，因此 CallVault 已停止。</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault 只能导入其他应用与它共享的文件。</string>
 </resources>

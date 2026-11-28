@@ -2,5 +2,19 @@
 <!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">এনক্রিপশন ছাড়া কল পাঠাবেন?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">কল এবং আপনার কী সাধারণ http দিয়ে %1$s-এ যায়। নেটওয়ার্ক পথের যে কেউ পাঠানো তথ্য পড়তে পারে। এই সার্ভার আপনার নিজের নেটওয়ার্ক বা VPN-এ না থাকলে https ব্যবহার করুন।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">কল এবং আপনার কী এই নেটওয়ার্কে সাধারণ http দিয়ে %1$s-এ যায়। এই নেটওয়ার্কের যে কেউ পাঠানো তথ্য পড়তে পারে। অন্য নেটওয়ার্কে একই ঠিকানা অন্য ডিভাইস হতে পারে, তাই CallVault সেখানে আবার জিজ্ঞাসা করে।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_send_anyway">তবুও পাঠান</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">এনক্রিপশন ছাড়া %1$s-এ পাঠাতে আপনার সম্মতির অপেক্ষায়</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">ট্রান্সক্রিপশন সার্ভার কলটি অন্য ঠিকানায় পাঠিয়েছে, তাই CallVault এটি পাঠায়নি।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">সার্ভার স্থানান্তরটি এনক্রিপ্ট না করা বা ঘুরতে থাকা ঠিকানায় সরাতে চেয়েছিল, তাই CallVault থেমে গেছে।</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault শুধু সেই ফাইল আমদানি করতে পারে যা অন্য কোনো অ্যাপ এর সাথে শেয়ার করে।</string>
 </resources>

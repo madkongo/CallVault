@@ -2,5 +2,19 @@
 <!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">Надсилати дзвінки без шифрування?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">Дзвінки та ваш ключ надсилаються на %1$s незашифрованим http. Будь-хто на мережевому шляху може прочитати надіслане. Використовуйте https, якщо цей сервер не у вашій власній мережі чи VPN.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">Дзвінки та ваш ключ надсилаються на %1$s у цій мережі незашифрованим http. Будь-хто в цій мережі може прочитати надіслане. В іншій мережі та сама адреса може бути іншим пристроєм, тому CallVault запитає там знову.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_send_anyway">Однаково надіслати</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">Очікується ваша згода надсилати на %1$s без шифрування</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">Сервер розшифрування переспрямував дзвінок на іншу адресу, тому CallVault його не надіслав.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">Сервер спробував перенести передачу на незашифровану або зациклену адресу, тому CallVault зупинився.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault може імпортувати лише файл, яким з ним ділиться інший застосунок.</string>
 </resources>

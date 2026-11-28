@@ -12,6 +12,7 @@ import android.content.Context
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.transcription.cloud.CloudEndpoint
 import com.baba.callvault.transcription.cloud.CloudError
+import com.baba.callvault.transcription.cloud.CloudTranscriptionClient
 import com.baba.callvault.transcription.cloud.CloudKeyStore
 import com.baba.callvault.transcription.cloud.CloudTranscriber
 import com.baba.callvault.transcription.cloud.TranscriptionService
@@ -64,7 +65,7 @@ sealed interface TranscriptionEngineChoice {
                     val key = CloudKeyStore(context).get(service).takeIf { prefs.hasCloudConsent(service) }
                     if ((endpoint == null || key == null) && !isNamedRun) return CloudNotSetUp
                     val label = endpoint?.label ?: service.preset?.displayName ?: service.key
-                    val transcriber = endpoint?.let { CloudTranscriber(it, key).asTranscriber() }
+                    val transcriber = endpoint?.let { CloudTranscriber(it, key, CloudTranscriptionClient.forEndpoint(context, it)).asTranscriber() }
                         ?: Transcriber { _, _, _, _, _, _, _ -> throw CloudError.notSetUp(label) }
                     Run(
                         modelId = endpoint?.engineId ?: "${CloudEndpoint.ENGINE_PREFIX}${service.key}",

@@ -43,6 +43,9 @@ class AppPreferences(context: Context) {
         /** How many approved access points are remembered; a home mesh has a handful. */
         private const val MAX_APPROVED_ACCESS_POINTS = 64
 
+        /** How many networks an http OK for the custom server is kept for (W3-G13 §17.6). */
+        private const val MAX_HTTP_CONSENT_NETWORKS = 32
+
         /**
          * How long an approval is trusted before the access point is approved again. CallVault cannot see Android's
          * trusted list, so a network removed from it would otherwise never be approved again.
@@ -419,6 +422,10 @@ class AppPreferences(context: Context) {
         TRANSCRIPTION_CLOUD_CONSENT("transcription_cloud_consent"),
         TRANSCRIPTION_CUSTOM_BASE_URL("transcription_custom_base_url"),
         TRANSCRIPTION_CUSTOM_MODEL("transcription_custom_model"),
+        // W3-G13 §2.5/§17.6: the user's OK to send over plain http to the custom URL's host, per network (salted keys, never a
+        // BSSID). Device-only, deliberately NOT in EXPORTABLE_KEYS: an OK is about this phone's networks. Void when the host changes.
+        TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST("transcription_custom_http_consent_host"),
+        TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS("transcription_custom_http_consent_networks"),
         PRIVILEGED_MODE("privileged_mode"),
         /** Which switches *CallVault* turned off for the current mode, so a round trip can undo it. */
         MODE_AUTO_DISABLED("mode_auto_disabled"),
@@ -1243,7 +1250,35 @@ class AppPreferences(context: Context) {
 
     fun getTranscriptionCustomBaseUrl(): String = getString(Key.TRANSCRIPTION_CUSTOM_BASE_URL).orEmpty()
 
-    fun setTranscriptionCustomBaseUrl(url: String) = setString(Key.TRANSCRIPTION_CUSTOM_BASE_URL, url.trim())
+    /** Also voids the http OKs (W3-G13 §2.5) when the new URL's host is not the one they were given for. */
+    fun setTranscriptionCustomBaseUrl(url: String) {
+        setString(Key.TRANSCRIPTION_CUSTOM_BASE_URL, url.trim())
+        val consented = getCustomHttpConsentHost() ?: return
+        if (com.baba.callvault.system.net.CleartextConsent.hostOf(url) != consented) {
+            prefs.edit { remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id).remove(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id) }
+        }
+    }
+
+    /** The host the stored http OKs are for, or null when there are none. */
+    fun getCustomHttpConsentHost(): String? = getString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST)?.takeIf { it.isNotBlank() }
+
+    /** The networks (salted keys) the http OK holds on. */
+    fun getCustomHttpConsentNetworks(): Set<String> = getStringSet(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS)
+
+    /**
+     * Stores the user's OK for [host] on [networkKey]. A different host replaces the earlier OKs. At most
+     * [MAX_HTTP_CONSENT_NETWORKS] networks are kept (a per-connection `wifi-h:` key would otherwise grow without end); past
+     * that the set starts again with this one, which only means asking again elsewhere.
+     */
+    fun grantCustomHttpConsent(host: String, networkKey: String) {
+        val sameHost = getCustomHttpConsentHost() == host
+        val before = if (sameHost) getCustomHttpConsentNetworks() else emptySet()
+        val after = if (before.size >= MAX_HTTP_CONSENT_NETWORKS) setOf(networkKey) else before + networkKey
+        prefs.edit {
+            putString(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_HOST.id, host)
+            putStringSet(Key.TRANSCRIPTION_CUSTOM_HTTP_CONSENT_NETWORKS.id, after)
+        }
+    }
 
     fun getTranscriptionCustomModel(): String = getString(Key.TRANSCRIPTION_CUSTOM_MODEL).orEmpty()
 

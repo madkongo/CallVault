@@ -2,5 +2,19 @@
 <!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">تماس‌ها بدون رمزگذاری ارسال شوند؟</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">تماس‌ها و کلید شما از طریق http رمزنشده به %1$s می‌روند. هر کسی در مسیر شبکه می‌تواند آنچه را ارسال می‌شود بخواند. از https استفاده کنید، مگر اینکه این سرور در شبکه یا VPN خودتان باشد.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">تماس‌ها و کلید شما در این شبکه از طریق http رمزنشده به %1$s می‌روند. هر کسی در این شبکه می‌تواند آنچه را ارسال می‌شود بخواند. در شبکه‌ای دیگر همین نشانی ممکن است دستگاه دیگری باشد، پس CallVault آنجا دوباره می‌پرسد.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_send_anyway">در هر صورت ارسال شود</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">در انتظار تأیید شما برای ارسال به %1$s بدون رمزگذاری</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">سرور رونویسی تماس را به نشانی دیگری هدایت کرد، پس CallVault آن را ارسال نکرد.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">سرور تلاش کرد انتقال را به نشانی رمزنشده یا چرخشی ببرد، پس CallVault متوقف شد.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault فقط می‌تواند فایلی را وارد کند که برنامهٔ دیگری با آن به اشتراک بگذارد.</string>
 </resources>

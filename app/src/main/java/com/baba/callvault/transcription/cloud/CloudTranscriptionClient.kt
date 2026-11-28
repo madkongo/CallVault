@@ -8,19 +8,56 @@
 
 package com.baba.callvault.transcription.cloud
 
+import android.content.Context
+import com.baba.callvault.R
 import com.baba.callvault.server.DebugFaults
+import com.baba.callvault.system.net.CustomServerNet
+import com.baba.callvault.system.net.HttpsOnly
 import com.baba.callvault.transcription.TranscriptSegment
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
 
 /**
  * The answer to one POST: its status and, when it succeeded, its body. For a refusal (non-2xx), [errorBody] holds at most
  * [ErrorBody.MAX_BYTES] of the refusal's own text, only for [FormatRefusal]; it is never logged or stored.
  */
-data class HttpReply(val status: Int, val body: String, val retryAfter: String? = null, val errorBody: String = "") {
+data class HttpReply(
+    val status: Int,
+    val body: String,
+    val retryAfter: String? = null,
+    val errorBody: String = "",
+    /** Set when nothing was sent to the address (W3-G13 §2.5): https-only, a missing http OK, or a refused redirect. */
+    val refusal: HttpsOnly.RefusalCause? = null,
+) {
     /** Sizes only: a reply printed by mistake must not carry words or the refusal's text into a log. */
-    override fun toString(): String = "HttpReply(status=$status, body=${body.length} chars, errorBody=${errorBody.length} chars)"
+    override fun toString(): String = "HttpReply(status=$status, body=${body.length} chars, errorBody=${errorBody.length} chars, refusal=$refusal)"
+
+    companion object {
+        /** The reply for a request [HttpsOnly] did not send. */
+        fun refused(cause: HttpsOnly.RefusalCause) = HttpReply(status = 0, body = "", refusal = cause)
+    }
+}
+
+/**
+ * The words for a request that was not sent (W3-G13 §16.5, §17.3), on the recording and in its log line. The app passes its
+ * translated strings; [ENGLISH] is the fallback (JVM tests, the settings Test). They name the service by its label, never the
+ * host: the cause lands in the recording's row and its log lines (checklist Q12).
+ */
+fun interface RefusalWords {
+    fun text(cause: HttpsOnly.RefusalCause, service: String): String
+
+    companion object {
+        val ENGLISH = RefusalWords { cause, service ->
+            when (cause) {
+                HttpsOnly.RefusalCause.NEEDS_CONSENT ->
+                    "Waiting for your OK to send to $service without encryption. Open Settings, Where to transcribe."
+                HttpsOnly.RefusalCause.POST_TO_OTHER_ORIGIN ->
+                    "The transcription server redirected the call to another address, so CallVault did not send it."
+                HttpsOnly.RefusalCause.HTTPS_TO_HTTP, HttpsOnly.RefusalCause.TOO_MANY_HOPS ->
+                    "The server tried to move the transfer to an unencrypted or looping address, so CallVault stopped."
+                HttpsOnly.RefusalCause.NOT_ALLOWED -> "$service's address cannot be used. Check it in Settings, Where to transcribe."
+            }
+        }
+    }
 }
 
 /** One HTTPS POST. Substituted in tests, which must never reach a real service. */
@@ -37,6 +74,14 @@ fun interface HttpPoster {
  * more than the service needs to hear.
  */
 class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoster()) {
+
+    /** How a request that was not sent is worded (W3-G13 §17.3). A second constructor, so `CloudTranscriptionClient { … }` stays the poster. */
+    private var words: RefusalWords = RefusalWords.ENGLISH
+
+    constructor(http: HttpPoster, words: RefusalWords) : this(http) {
+        this.words = words
+    }
+
 
     /** The multipart fields for one request; split out so the request shape is testable. */
     internal fun fields(endpoint: CloudEndpoint, language: String?): List<Pair<String, String>> = buildList {
@@ -114,6 +159,12 @@ class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoste
         } catch (e: IOException) {
             throw CloudError.network(endpoint.label, e)
         }
+        reply.refusal?.let { cause ->
+            // Nothing was sent there. A missing http OK waits for the user (not retried); a refused address or redirect
+            // cannot be fixed by waiting.
+            val kind = if (cause == HttpsOnly.RefusalCause.NEEDS_CONSENT) CloudError.Kind.NOT_SET_UP else CloudError.Kind.REJECTED
+            throw CloudError(kind, words.text(cause, endpoint.label))
+        }
         if (reply.status !in HTTP_OK_RANGE) {
             throw CloudError.forHttpStatus(reply.status, endpoint.label, refusalBody(reply))
                 .withRetryAfter(PassRetry.parseRetryAfter(reply.retryAfter))
@@ -128,6 +179,31 @@ class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoste
     }
 
     companion object {
+        /**
+         * The client for [endpoint] as set on this phone: the custom server gets its http rule (W3-G13 §2.5, §17.6), every
+         * built-in service https only; refusals are told in the app's own words.
+         */
+        fun forEndpoint(context: Context, endpoint: CloudEndpoint, pinnedHttpHost: String? = null): CloudTranscriptionClient {
+            val app = context.applicationContext
+            val policy = if (endpoint.service == TranscriptionService.CUSTOM) {
+                CustomServerNet.policy(app, endpoint.baseUrl, pinnedHttpHost)
+            } else {
+                HttpsOnly.HTTPS
+            }
+            return CloudTranscriptionClient(UrlConnectionPoster(policy = policy), appWords(app))
+        }
+
+        /** [RefusalWords] from the app's strings (strings_g13a.xml). */
+        fun appWords(context: Context): RefusalWords = RefusalWords { cause, service ->
+            when (cause) {
+                HttpsOnly.RefusalCause.NEEDS_CONSENT -> context.getString(R.string.g13a_http_consent_cause, service)
+                HttpsOnly.RefusalCause.POST_TO_OTHER_ORIGIN -> context.getString(R.string.g13a_redirect_other_address)
+                HttpsOnly.RefusalCause.HTTPS_TO_HTTP, HttpsOnly.RefusalCause.TOO_MANY_HOPS ->
+                    context.getString(R.string.g13a_redirect_unencrypted_or_looping)
+                HttpsOnly.RefusalCause.NOT_ALLOWED -> RefusalWords.ENGLISH.text(cause, service)
+            }
+        }
+
         private const val HTTP_BAD_REQUEST = 400
         private val WAV = UploadFormat.Named("chunk.wav", "audio/wav")
         private val HTTP_OK_RANGE = 200..299
@@ -152,25 +228,23 @@ class CloudTranscriptionClient(private val http: HttpPoster = UrlConnectionPoste
     }
 }
 
-/** [HttpPoster] over HttpURLConnection, the app's existing HTTP stack. */
+/**
+ * [HttpPoster] over [HttpsOnly], the app's only way to open a connection. [policy] is [HttpsOnly.HTTPS] for the built-in
+ * services; the custom server passes its own (http only per [com.baba.callvault.system.net.CleartextConsent]). Redirects are
+ * followed by hand: the key never travels to another origin, and call audio is never re-sent to one (W3-G13 §17.5).
+ */
 class UrlConnectionPoster(
     private val connectTimeoutMs: Int = CONNECT_TIMEOUT_MS,
     private val readTimeoutMs: Int = READ_TIMEOUT_MS,
+    private val policy: HttpsOnly.Policy = HttpsOnly.HTTPS,
 ) : HttpPoster {
 
     override fun post(url: String, headers: Map<String, String>, body: ByteArray): HttpReply {
-        val connection = URL(url).openConnection() as HttpURLConnection
+        val opened = HttpsOnly.open(HttpsOnly.Request(url, headers, body, connectTimeoutMs, readTimeoutMs), policy)
+        if (opened is HttpsOnly.Result.Refused) return HttpReply.refused(opened.cause)
+        val connection = (opened as HttpsOnly.Result.Opened).connection
         try {
-            connection.requestMethod = "POST"
-            connection.doOutput = true
-            connection.instanceFollowRedirects = false // a redirect would resend the key somewhere else
-            connection.connectTimeout = connectTimeoutMs
-            connection.readTimeout = readTimeoutMs
-            connection.useCaches = false
-            connection.setFixedLengthStreamingMode(body.size)
-            headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
-            connection.outputStream.use { it.write(body) }
-            val status = connection.responseCode
+            val status = opened.status
             if (status in 200..299) {
                 return HttpReply(status, connection.inputStream.use { readCapped(it) }.toString(Charsets.UTF_8))
             }

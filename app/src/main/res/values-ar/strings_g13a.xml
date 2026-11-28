@@ -2,5 +2,19 @@
 <!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">إرسال المكالمات بدون تشفير؟</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">تذهب المكالمات ومفتاحك إلى %1$s عبر http غير مشفّر. يمكن لأي شخص على مسار الشبكة قراءة ما يُرسل. استخدم https ما لم يكن هذا الخادم على شبكتك الخاصة أو VPN.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">تذهب المكالمات ومفتاحك إلى %1$s على هذه الشبكة عبر http غير مشفّر. يمكن لأي شخص على هذه الشبكة قراءة ما يُرسل. على شبكة أخرى قد يكون العنوان نفسه جهازًا آخر، لذلك يسأل CallVault مرة أخرى هناك.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_send_anyway">أرسل على أي حال</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">بانتظار موافقتك على الإرسال إلى %1$s بدون تشفير</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">أعاد خادم التفريغ توجيه المكالمة إلى عنوان آخر، لذا لم يرسلها CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">حاول الخادم نقل التحويل إلى عنوان غير مشفّر أو متكرر، لذا توقف CallVault.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">يمكن لـ CallVault استيراد ملف فقط إذا شاركه معه تطبيق آخر.</string>
 </resources>

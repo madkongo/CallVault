@@ -2,5 +2,19 @@
 <!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">Inviare le chiamate senza crittografia?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">Le chiamate e la tua chiave vanno a %1$s tramite http non cifrato. Chiunque sul percorso di rete può leggere ciò che viene inviato. Usa https, a meno che questo server sia sulla tua rete o VPN.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">Le chiamate e la tua chiave vanno a %1$s su questa rete tramite http non cifrato. Chiunque su questa rete può leggere ciò che viene inviato. Su un\'altra rete lo stesso indirizzo può essere un altro dispositivo, quindi CallVault lo chiede di nuovo lì.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_send_anyway">Invia comunque</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">In attesa del tuo OK per inviare a %1$s senza crittografia</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">Il server di trascrizione ha reindirizzato la chiamata a un altro indirizzo, quindi CallVault non l\'ha inviata.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">Il server ha tentato di spostare il trasferimento su un indirizzo non cifrato o in loop, quindi CallVault si è fermato.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault può importare solo un file che un\'altra app condivide con esso.</string>
 </resources>

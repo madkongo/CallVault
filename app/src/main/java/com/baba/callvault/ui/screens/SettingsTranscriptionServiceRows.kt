@@ -48,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,11 +67,14 @@ import com.baba.callvault.transcription.cloud.CloudEndpoint
 import com.baba.callvault.transcription.cloud.CloudKeySaver
 import com.baba.callvault.transcription.cloud.CloudKeyStore
 import com.baba.callvault.transcription.cloud.CloudTranscriptionClient
+import com.baba.callvault.system.net.CleartextConsent
+import com.baba.callvault.system.net.CustomServerNet
 import com.baba.callvault.transcription.cloud.TranscriptionService
 import com.baba.callvault.ui.theme.LocalCvBrand
 import com.baba.callvault.ui.viewmodels.SettingsActions
 import com.baba.callvault.utils.AppLogger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -209,6 +213,67 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
     var model by remember(service) { mutableStateOf(preferences.getTranscriptionCustomModel()) }
     var test by remember(service) { mutableStateOf<TestState?>(null) }
     val label = serviceLabel(service)
+    // W3-G13 §2.5/§17.6: an http address that needs the user's OK before anything is sent (the warning row), and the open
+    // question (the dialog), pinned to the host and network it was asked for.
+    var httpWaiting by rememberSaveable(service) { mutableStateOf<HttpConsentAsk?>(null) }
+    var httpAsk by rememberSaveable(service) { mutableStateOf<HttpConsentAsk?>(null) }
+
+    // What the address needs, read off the main thread (a bounded name lookup) a moment after the last keystroke.
+    LaunchedEffect(service, baseUrl) {
+        if (service != TranscriptionService.CUSTOM || CloudEndpoint.validCustomBaseUrl(baseUrl) == null) {
+            httpWaiting = null
+            return@LaunchedEffect
+        }
+        delay(HTTP_STATUS_DEBOUNCE_MS)
+        val status = withContext(Dispatchers.IO) { CustomServerNet.status(context, baseUrl) }
+        httpWaiting = (status as? CleartextConsent.Status.Ask)?.let { HttpConsentAsk.of(it, forTest = false) }
+    }
+
+    /** Runs the Test, after the http question when the address needs one. [pinnedHost]: a one-off "Send anyway". */
+    fun startTest(endpoint: CloudEndpoint, typed: String, askFirst: Boolean, pinnedHost: String?) {
+        test = TestState.RUNNING
+        scope.launch {
+            if (askFirst && service == TranscriptionService.CUSTOM) {
+                val status = withContext(Dispatchers.IO) { CustomServerNet.status(context, endpoint.baseUrl) }
+                if (status is CleartextConsent.Status.Ask) {
+                    test = null
+                    httpAsk = HttpConsentAsk.of(status, forTest = true)
+                    return@launch
+                }
+            }
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching { keyStore.set(service, typed) }
+                // Never a crash from a button: anything unexpected reads as "refused".
+                runCatching { CloudTranscriptionClient.forEndpoint(context, endpoint, pinnedHost).test(endpoint, typed) }
+                    .onFailure { AppLogger.w(TAG, "Key test failed (${it.javaClass.simpleName})") }
+                    .getOrDefault(CloudTranscriptionClient.TestOutcome.REFUSED)
+            }
+            test = outcome.toTestState()
+        }
+    }
+
+    httpAsk?.let { ask ->
+        HttpConsentDialog(
+            ask = ask,
+            onSend = {
+                httpAsk = null
+                scope.launch {
+                    // The OK is kept only for a network that can be told apart; otherwise it covers this one Test.
+                    ask.networkKey?.let { key -> withContext(Dispatchers.IO) { preferences.grantCustomHttpConsent(ask.host, key) } }
+                    httpWaiting = null
+                    val endpoint = CloudEndpoint.resolve(service, baseUrl, model)
+                    if (ask.forTest && endpoint != null && CloudConsent.hostIs(endpoint, ask.host)) {
+                        startTest(endpoint, key.orEmpty(), askFirst = false, pinnedHost = ask.host.takeIf { ask.networkKey == null })
+                    }
+                }
+            },
+            // Cancel sends nothing.
+            onCancel = {
+                httpAsk = null
+                if (ask.forTest) test = null
+            },
+        )
+    }
 
     // Read once, off the main thread: decrypting goes through the Keystore.
     LaunchedEffect(service) {
@@ -242,6 +307,7 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                 colors = fieldColors(),
                 modifier = Modifier.fillMaxWidth(),
             )
+            httpWaiting?.let { HttpConsentWarning(it, onOpen = { httpAsk = it }) }
             OutlinedTextField(
                 value = model,
                 onValueChange = {
@@ -301,16 +367,7 @@ private fun CloudServiceDetails(service: TranscriptionService, preferences: AppP
                         else -> TestState.RUNNING
                     }
                     if (test != TestState.RUNNING || endpoint == null) return@Button
-                    scope.launch {
-                        val outcome = withContext(Dispatchers.IO) {
-                            runCatching { keyStore.set(service, typed) }
-                            // Never a crash from a button: anything unexpected reads as "refused".
-                            runCatching { CloudTranscriptionClient().test(endpoint, typed) }
-                                .onFailure { AppLogger.w(TAG, "Key test failed (${it.javaClass.simpleName})") }
-                                .getOrDefault(CloudTranscriptionClient.TestOutcome.REFUSED)
-                        }
-                        test = outcome.toTestState()
-                    }
+                    startTest(endpoint, typed, askFirst = true, pinnedHost = null)
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = MaterialTheme.colorScheme.primary,
@@ -420,5 +477,13 @@ private fun CloudConsentDialog(serviceName: String, onConfirm: () -> Unit, onDis
 }
 
 private const val TAG = "CV:CloudSettings"
+
+/** How long after the last keystroke the http address is classified (a name lookup, bounded to 2 s). */
+private const val HTTP_STATUS_DEBOUNCE_MS = 600L
+
+/** The http question is answered only for the address it was asked about (checklist Q9). */
+private object CloudConsent {
+    fun hostIs(endpoint: CloudEndpoint, host: String): Boolean = CleartextConsent.hostOf(endpoint.baseUrl) == host
+}
 
 /** How long after the last keystroke the key is sealed and saved. */

@@ -28,8 +28,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import com.baba.callvault.system.net.HttpsOnly
 import java.net.HttpURLConnection
-import java.net.URL
 import com.baba.callvault.utils.workerStopReason
 
 /**
@@ -155,7 +155,9 @@ class ModelDownloadWorker(
     }
 
     /** The server answered with an error status: retried, and told as a server error (G10 §7.4). */
-    private class ServerReplyException(status: Int) : IOException("HTTP $status")
+    private class ServerReplyException(what: String) : IOException(what) {
+        constructor(status: Int) : this("HTTP $status")
+    }
 
     /** How one pass over the network ended. */
     private enum class Outcome { COMPLETE, STOPPED, RESTART, NO_RESUME }
@@ -198,19 +200,25 @@ class ModelDownloadWorker(
      * for as long as the socket stays up.
      */
     private suspend fun download(model: DownloadableModel, part: File, resumeFrom: Long): Outcome = coroutineScope {
-        val connection = (URL(model.url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            if (resumeFrom > 0L) setRequestProperty("Range", "bytes=$resumeFrom-")
-        }
+        // Every hop's connection, so a cancel drops whichever one is open (W3-G13 §2.5: redirects are followed by hand,
+        // https only; a Range header is not carried to another origin, whose 200 starts the file over below).
+        val current = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>(null)
         val dropOnCancel = launch {
-            try { awaitCancellation() } finally { connection.disconnect() }
+            try { awaitCancellation() } finally { current.get()?.disconnect() }
         }
         val startedAt = android.os.SystemClock.elapsedRealtime()
         var written = resumeFrom
         var why = "error"
         try {
-            val status = connection.responseCode
+            val headers = if (resumeFrom > 0L) mapOf("Range" to "bytes=$resumeFrom-") else emptyMap()
+            val request = HttpsOnly.Request(model.url, headers, null, CONNECT_TIMEOUT_MS, READ_TIMEOUT_MS)
+            val opened = HttpsOnly.open(request, HttpsOnly.HTTPS) { current.set(it) }
+            if (opened is HttpsOnly.Result.Refused) {
+                why = "refused before sending (${opened.cause})"
+                throw ServerReplyException(why)
+            }
+            val connection = (opened as HttpsOnly.Result.Opened).connection
+            val status = opened.status
             AppLogger.i(TAG, ModelDownloadPolicy.attemptStartLine(
                 model.id, runAttemptCount + 1, resumeFrom, model.sizeBytes, status, connection.getHeaderField("Content-Range"),
             ))
@@ -280,7 +288,7 @@ class ModelDownloadWorker(
             throw e
         } finally {
             dropOnCancel.cancel()
-            connection.disconnect()
+            current.get()?.disconnect()
             AppLogger.i(TAG, ModelDownloadPolicy.attemptEndLine(
                 model.id, why, (written - resumeFrom).coerceAtLeast(0L), written, model.sizeBytes,
                 android.os.SystemClock.elapsedRealtime() - startedAt,

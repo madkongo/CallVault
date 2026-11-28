@@ -2,5 +2,19 @@
 <!-- G13-A (rf/g13a) strings, in a group-owned file: plain http to the custom server needs an OK per network (N2-151), refused redirects, and the share-import refusal (N2-152). -->
 <resources>
     <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_title">¿Enviar llamadas sin cifrado?</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body">Las llamadas y tu clave van a %1$s por http sin cifrar. Cualquiera en la ruta de red puede leer lo que se envía. Usa https salvo que este servidor esté en tu propia red o VPN.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_body_private">Las llamadas y tu clave van a %1$s en esta red por http sin cifrar. Cualquiera en esta red puede leer lo que se envía. En otra red, la misma dirección puede ser otro dispositivo, así que CallVault vuelve a preguntar allí.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_send_anyway">Enviar de todos modos</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_http_consent_cause">Esperando tu permiso para enviar a %1$s sin cifrado</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_other_address">El servidor de transcripción redirigió la llamada a otra dirección, así que CallVault no la envió.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
+    <string name="g13a_redirect_unencrypted_or_looping">El servidor intentó mover la transferencia a una dirección sin cifrar o en bucle, así que CallVault se detuvo.</string>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g13a), needs a native-speaker check -->
     <string name="share_import_not_another_apps_file">CallVault solo puede importar un archivo que otra app comparta con él.</string>
 </resources>
