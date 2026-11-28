@@ -55,13 +55,159 @@ object AppStopHistory {
     data class ExitRecord(val atMillis: Long, val reason: Int, val description: String?, val pid: Int = 0)
 
     /**
-     * Whether an exit is the user stopping the app: Active apps -> Stop, or Settings -> Force stop. Both are
-     * USER_REQUESTED with "stop" in the description. Swiping the app out of Recents is also USER_REQUESTED but
-     * never says "stop", and does not end the recorder's host, so it is not counted.
+     * What a USER_REQUESTED exit was, read from the reason Android wrote into its description (BabApps #447,
+     * design W3-G17 §4.2). G07-D maps exits by these names; keep them.
      */
-    fun isUserStop(exit: ExitRecord): Boolean =
-        exit.reason == ApplicationExitInfo.REASON_USER_REQUESTED &&
-            exit.description?.contains("stop", ignoreCase = true) == true
+    enum class ExitClass {
+        /** No description at all. Not a user stop. */
+        NO_TEXT,
+
+        /** No "stop" in the text: a swipe out of Recents ("remove task"). Not a user stop. */
+        CLOSED,
+
+        /** Active apps -> Stop ("fully stop <pkg>/0 by user request") or Force stop / `am force-stop` ("... due to from pid N"). */
+        USER_STOP,
+
+        /** Android 11-13: the package manager's kill during an update ("stop <pkg> due to installPackageLI"). Not a user stop. */
+        APP_UPDATE,
+
+        /** The package manager's other kills (enable/disable, move, profile clear, hide ...). Not a user stop. */
+        PACKAGE_CHANGE,
+
+        /** "stop" with a reason we do not know (an OEM text, a future AOSP one). Counted as a user stop, as before. */
+        UNKNOWN_STOP,
+    }
+
+    private const val UPDATE_REASON = "installPackageLI"
+    private const val HIDING_REASON = "hiding pkg"
+    private val PACKAGE_CHANGE_REASONS = setOf(
+        "setEnabledSetting", "movePackageInternal", "clearApplicationProfileData", "loadPrivatePackagesInner", "deletePackageX",
+    )
+    private const val SKELETON_MAX = 60
+
+    /**
+     * The class of a USER_REQUESTED exit, or null for any other exit reason. Whether the text says "stop" is read on
+     * the whole description, as before; the forms are matched after a leading "[...] " tag (Android 16 writes
+     * "[STOP APP] ..." and "[FORCE STOP] ..."). Anything with "stop" that is not a known form stays a user stop
+     * ([ExitClass.UNKNOWN_STOP]): hiding the user's own stop would lose calls without a word (item 115).
+     */
+    fun classify(exit: ExitRecord): ExitClass? {
+        if (exit.reason != ApplicationExitInfo.REASON_USER_REQUESTED) return null
+        val description = exit.description ?: return ExitClass.NO_TEXT
+        if (!description.contains("stop", ignoreCase = true)) return ExitClass.CLOSED
+        val text = withoutTag(description)
+        // Case-blind where Android's or an OEM's wording may vary; the package-manager reasons are code names, exact.
+        if (text.startsWith("fully stop ", ignoreCase = true) && text.endsWith(" by user request", ignoreCase = true)) {
+            return ExitClass.USER_STOP
+        }
+        val reason = stopReason(text)
+        return when {
+            reason.startsWith("from pid ", ignoreCase = true) -> ExitClass.USER_STOP
+            reason == UPDATE_REASON -> ExitClass.APP_UPDATE
+            reason in PACKAGE_CHANGE_REASONS || reason == HIDING_REASON || reason.startsWith("$HIDING_REASON ") -> ExitClass.PACKAGE_CHANGE
+            else -> ExitClass.UNKNOWN_STOP
+        }
+    }
+
+    /**
+     * Whether an exit is the user stopping the app: Active apps -> Stop, or Settings -> Force stop, plus any stop
+     * text we do not recognise. An update's or another package-manager kill is not (BabApps #447). Swiping the app
+     * out of Recents never says "stop", and does not end the recorder's host, so it is not counted.
+     */
+    fun isUserStop(exit: ExitRecord): Boolean = when (classify(exit)) {
+        ExitClass.USER_STOP, ExitClass.UNKNOWN_STOP -> true
+        else -> false
+    }
+
+    /**
+     * The shape of an unrecognised stop text, safe for the always-on log (DESIGN-CHECKLIST Q27): the reason after
+     * " due to " (or the whole text, tag removed, when there is none), with every dotted name (a package, ours or
+     * another app's, a host) and every token with an '@' as `<pkg>`, every run of digits as `<n>`, cut at 60
+     * characters between pieces (never inside a placeholder), then through the always-on redactor (rv-g17b-r1 M1).
+     */
+    fun stopReasonSkeleton(description: String): String {
+        val text = withoutTag(description)
+        val pieces = skeletonPieces(stopReason(text).ifEmpty { text })
+        val cut = StringBuilder()
+        for (piece in pieces) {
+            if (cut.length + piece.length > SKELETON_MAX) break
+            cut.append(piece)
+        }
+        return com.baba.callvault.system.diagnostics.AlwaysOnRedactor.clean(cut.toString().trimEnd())
+    }
+
+    /** [text] as pieces: single literal characters and the placeholders `<pkg>` and `<n>`. A char walk, no regex (Q33). */
+    private fun skeletonPieces(text: String): List<String> {
+        val pieces = mutableListOf<String>()
+        var i = 0
+        while (i < text.length) {
+            if (!isWordChar(text[i])) {
+                pieces += text[i].toString()
+                i++
+                continue
+            }
+            var end = i
+            while (end < text.length && isWordChar(text[end])) end++
+            var word = text.substring(i, end)
+            val trailingDots = word.length - word.trimEnd('.').length
+            word = word.trimEnd('.')
+            pieces += when {
+                isPlainDecimal(word) -> listOf(DIGITS_MARK)
+                word.contains('@') || isDottedName(word) -> listOf(PKG_MARK)
+                else -> digitsMasked(word)
+            }
+            repeat(trailingDots) { pieces += "." }
+            i = end
+        }
+        return pieces
+    }
+
+    private fun isWordChar(c: Char): Boolean = c.isLetterOrDigit() || c == '_' || c == '.' || c == '@' || c == '-'
+
+    /**
+     * Two or more non-empty dot-separated parts, any of which may start with a digit: `com.other.app`,
+     * `cdn.example.org`, `3g.example.com`, `1.2.3.4` (rv-g17b-r1 L3). A plain decimal is checked first.
+     */
+    private fun isDottedName(word: String): Boolean {
+        val parts = word.split('.')
+        return parts.size >= 2 && parts.all { it.isNotEmpty() }
+    }
+
+    /** Exactly two digit-only parts, such as `1.5`: a number, shown as `<n>`. */
+    private fun isPlainDecimal(word: String): Boolean {
+        val parts = word.split('.')
+        return parts.size == 2 && parts.all { part -> part.isNotEmpty() && part.all { it.isDigit() } }
+    }
+
+    private fun digitsMasked(word: String): List<String> {
+        val out = mutableListOf<String>()
+        word.forEachIndexed { index, c ->
+            when {
+                !c.isDigit() -> out += c.toString()
+                index == 0 || !word[index - 1].isDigit() -> out += DIGITS_MARK
+            }
+        }
+        return out
+    }
+
+    private const val PKG_MARK = "<pkg>"
+    private const val DIGITS_MARK = "<n>"
+
+    /** [description] without a leading "[...]" tag (with or without a space after it). */
+    private fun withoutTag(description: String): String {
+        val text = description.trim()
+        if (!text.startsWith("[")) return text
+        val end = text.indexOf(']')
+        return if (end < 0) text else text.substring(end + 1).trim()
+    }
+
+    /** The text after " due to " (any case), trimmed, or "" when there is none. */
+    private fun stopReason(text: String): String {
+        val at = text.indexOf(DUE_TO, ignoreCase = true)
+        return if (at < 0) "" else text.substring(at + DUE_TO.length).trim()
+    }
+
+    private const val DUE_TO = " due to "
 
     /** The newest user stop, or null. */
     fun latestUserStop(exits: List<ExitRecord>): ExitRecord? = exits.filter(::isUserStop).maxByOrNull { it.atMillis }
