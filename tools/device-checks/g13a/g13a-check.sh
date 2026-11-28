@@ -15,8 +15,21 @@ FAILS=0
 pass() { echo "PASS: $*"; }
 fail() { echo "FAIL: $*"; FAILS=$((FAILS+1)); }
 finish() { echo "---- $FAILS failure(s)"; exit $((FAILS > 0)); }
-# Always-on log lines (CallEndLog → the usb-debugging events prefs), counted by a substring.
-events() { sh run-as "$PKG" cat shared_prefs/usb_debugging_events.xml 2>/dev/null | grep -c "$1"; }
+# Always-on log lines: CallEndLog ("call: …") and TransportTimeline ("event: …") both land in files/usb_debugging_events.txt,
+# one line per entry as `yyyy-MM-dd HH:mm:ss.SSS@<epoch ms> text` (AlwaysOnFile). The file is halved at its cap, so lines are
+# never compared by a raw count: only lines whose own epoch time is at or after a marker taken on the device are counted.
+EVENTS=files/usb_debugging_events.txt
+now_ms() { echo "$(sh date +%s | tr -d '\r')000"; }
+# Fails the run when the file cannot be read (a missing file would make "0 new lines" pass for nothing).
+events_readable() {
+  if sh run-as "$PKG" ls "$EVENTS" >/dev/null 2>&1; then return 0; fi
+  fail "cannot read $EVENTS (debug build installed? set up at least once?)"; return 1
+}
+# events_since <epoch ms> <substring>: how many always-on lines at or after the marker contain the substring.
+events_since() {
+  sh run-as "$PKG" cat "$EVENTS" 2>/dev/null | tr -d '\r' |
+    awk -v since="$1" -v want="$2" '{ at = $2; sub(/^[^@]*@/, "", at); sub(/ .*/, "", at); if (at + 0 >= since + 0 && index($0, want) > 0) n++ } END { print n + 0 }'
+}
 test_log() { A logcat -d -s CVG13A:I | grep "$1" | tail -1; }
 
 case "$RUN" in
@@ -46,35 +59,40 @@ pin3|pin3-path2)
   fi
   # 4. A1: another app, 10 000 calls, with CallVault stopped: SecurityException every time, our process never started,
   #    0 new always-on lines.
+  events_readable || finish
   sh am force-stop "$PKG"; sleep 1
-  before=$(events "recorder provider:")
+  mark=$(now_ms)
   A logcat -c
   sh am start -n "$TEST/.G13aActivity" --es action hammer --ei count 10000 >/dev/null
   for _ in $(seq 1 120); do test_log "hammer done" | grep -q done && break; sleep 2; done
   line=$(test_log "hammer done"); echo "$line"
   case "$line" in *"securityException=10000 other=0 replies=0"*) pass "10 000 calls refused by Android";; *) fail "refusal count: $line";; esac
   if [ -z "$(sh pidof "$PKG")" ]; then pass "CallVault's process was not started"; else fail "CallVault's process is running (pid $(sh pidof "$PKG"))"; fi
-  after=$(events "recorder provider:")
-  if [ "$before" = "$after" ]; then pass "0 new always-on lines"; else fail "always-on lines $before -> $after"; fi
+  # run-as reads the file as CallVault's uid without starting its process, and the pidof check above has already run.
+  new=$(events_since "$mark" "recorder provider:")
+  if [ "$new" = "0" ]; then pass "0 new always-on lines since the marker"; else fail "$new new 'recorder provider:' lines since the marker"; fi
   finish;;
 pin3b)
-  # Positive control: shell holds DUMP; each receiver answers (its "unknown action" or state line lands in the log).
-  before=$(events "unknown action com.baba.callvault.debug.G13A_SHELL_CONTROL")
+  # Positive control: shell holds DUMP; each receiver answers with its always-on "unknown action" line (StuckMic through
+  # CallEndLog, the other three through TransportTimeline), all in $EVENTS. Matched by "unknown action" after the marker, so
+  # a redacted action name cannot hide a line.
+  events_readable || finish
+  mark=$(now_ms); sleep 1
   for r in StuckMicDebugReceiver A17WriteBlockDebugReceiver AutoBlockerDebugReceiver UserDataDebugReceiver; do
     out=$(sh am broadcast -a com.baba.callvault.debug.G13A_SHELL_CONTROL -n "$PKG/com.baba.callvault.debug.$r" 2>&1)
     case "$out" in *"Broadcast completed"*) pass "shell reached $r";; *) fail "shell to $r: $out";; esac
   done
   sleep 3
-  after=$(events "unknown action com.baba.callvault.debug.G13A_SHELL_CONTROL")
-  [ $((after - before)) -ge 4 ] && pass "4 receivers ran (lines $before -> $after)" || fail "receiver lines $before -> $after"
-  # Negative control: an app without DUMP reaches none of them (AM logs "Permission Denial"; no new receiver lines).
+  ran=$(events_since "$mark" "unknown action")
+  [ "$ran" -ge 4 ] && pass "4 receivers ran ($ran lines since the marker)" || fail "only $ran receiver lines since the marker"
+  # Negative control: an app without DUMP reaches none of them (AM logs "Permission Denial"; no receiver line after the marker).
   A logcat -c
-  before=$(events "G13A_NEGATIVE_CONTROL")
+  mark=$(now_ms); sleep 1
   sh am start -n "$TEST/.G13aActivity" --es action broadcasts >/dev/null; sleep 5
   denials=$(A logcat -d | grep "Permission Denial" | grep -c "G13A_NEGATIVE_CONTROL")
   [ "$denials" -ge 4 ] && pass "4 denials for the test app" || fail "denials: $denials"
-  after=$(events "G13A_NEGATIVE_CONTROL")
-  [ "$before" = "$after" ] && pass "no receiver ran for the test app" || fail "receiver lines $before -> $after"
+  ran=$(events_since "$mark" "unknown action")
+  [ "$ran" = "0" ] && pass "no receiver ran for the test app" || fail "$ran receiver lines since the marker"
   finish;;
 pin7)
   # An invisible package's guarded provider: without a grant CallVault cannot read it (import fails, nothing imported);
