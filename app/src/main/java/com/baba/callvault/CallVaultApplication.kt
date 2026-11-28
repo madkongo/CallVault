@@ -41,7 +41,7 @@ import kotlinx.coroutines.runBlocking
 /**
  * CallVaultApplication is run when the app process is created. Can be seen as the very first entry point of the app.
  */
-class CallVaultApplication : Application() {
+class CallVaultApplication : Application(), androidx.work.Configuration.Provider {
     private companion object {
         const val TAG = "CV:CallVaultApplication"
 
@@ -51,6 +51,18 @@ class CallVaultApplication : Application() {
         /** Old RecorderReadinessNotifier notification id (pre-consolidation, transient launch notice). */
         const val LEGACY_LAUNCH_NOTIF_ID = 4715
     }
+
+    /**
+     * WorkManager's configuration (G17-C, design review r2 M5-5): the one place a database worker is skipped while a database is
+     * newer than this build ([com.baba.callvault.data.NewerDataWorkerFactory]); every other worker is built exactly as before. The
+     * manifest removes WorkManager's own initializer so this is the configuration it uses. The default process is named, so the
+     * `:drive` copier process never schedules or runs work (it never initialised WorkManager before either).
+     */
+    override val workManagerConfiguration: androidx.work.Configuration
+        get() = androidx.work.Configuration.Builder()
+            .setWorkerFactory(com.baba.callvault.data.NewerDataWorkerFactory)
+            .setDefaultProcessName(packageName)
+            .build()
 
     override fun onCreate() {
         super.onCreate()

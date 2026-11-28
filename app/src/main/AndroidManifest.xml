@@ -397,6 +397,19 @@
                 android:resource="@xml/file_paths" />
         </provider>
 
+        <!-- G17-C: WorkManager is initialised on demand with CallVaultApplication's configuration (its worker factory skips the
+             database workers while a database is newer than this build), so WorkManager's own startup initializer is removed. -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data
+                android:name="androidx.work.WorkManagerInitializer"
+                android:value="androidx.startup"
+                tools:node="remove" />
+        </provider>
+
         <!-- Foreground service used by BootReceiver to reconnect ADB off the main thread -->
         <service
             android:name=".services.boot.AdbConnectionService"
