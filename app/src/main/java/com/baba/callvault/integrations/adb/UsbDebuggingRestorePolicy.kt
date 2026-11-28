@@ -48,6 +48,7 @@ object UsbDebuggingRestorePolicy {
      * @param screenOn the display is on at the moment of the change.
      * @param locked the keyguard is showing.
      * @param recentRestores when earlier automatic restores happened.
+     * @param autoBlocked Samsung Auto Blocker blocks ([AutoBlocker.isBlocking]): nothing is written, not even asked.
      */
     fun decide(
         needsAdb: Boolean,
@@ -56,7 +57,10 @@ object UsbDebuggingRestorePolicy {
         locked: Boolean,
         recentRestores: List<Long>,
         now: Long,
+        autoBlocked: Boolean = false,
     ): UsbRestore = when {
+        // N2-113 (design W1-G04 §2.3): Samsung Auto Blocker turns both switches off again at once; a write only restarts the fight.
+        autoBlocked -> UsbRestore.NONE
         !needsAdb || !hasGrant -> UsbRestore.NONE
         recentRestores.count { now - it in 0 until WINDOW_MS } >= MAX_RESTORES -> UsbRestore.ASK
         screenOn && !locked -> UsbRestore.ASK

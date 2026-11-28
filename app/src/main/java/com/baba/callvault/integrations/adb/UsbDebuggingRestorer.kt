@@ -47,6 +47,10 @@ object UsbDebuggingRestorer {
     fun onUsbDebuggingOff(context: Context, needsAdb: Boolean): Boolean {
         val now = System.currentTimeMillis()
         val snapshot = UsbOffSnapshot.capture(context)
+        // A fresh verdict (this runs off the main thread): Auto Blocker's off is never written back (N2-113).
+        val autoBlocked = runCatching { AutoBlocker.isBlocking(context) }
+            .onFailure { UsbDebuggingEvents.record(context, "USB debugging restore: the Auto Blocker check threw; not restoring (an unknown verdict writes nothing)") }
+            .getOrDefault(true)
         val decision = UsbDebuggingRestorePolicy.decide(
             needsAdb = needsAdb,
             hasGrant = AdbShell.hasWriteSecureSettings(context),
@@ -54,7 +58,9 @@ object UsbDebuggingRestorer {
             locked = snapshot.locked,
             recentRestores = UsbDebuggingEvents.recentRestores(context),
             now = now,
+            autoBlocked = autoBlocked,
         )
+        if (autoBlocked) UsbDebuggingEvents.record(context, "USB debugging restore: NONE, Samsung Auto Blocker is blocking (${AutoBlocker.cachedVerdict().text}); writing it back would only restart the fight")
         UsbDebuggingEvents.record(context, "USB debugging went OFF: $snapshot → $decision")
         UsbDebuggingEvents.addPending(context, now)
         AppLogger.i(TAG, "USB debugging went off ($snapshot); decision=$decision")
