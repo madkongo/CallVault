@@ -65,7 +65,7 @@ class ShizukuWifiApproval(
             val known = prefs.getApprovedAccessPointKeys(clock()).toTypedArray()
             val raw = runCatching { askRecorder(known, prefs.getAccessPointKeySalt()) }
                 .getOrElse {
-                    log(warn = true, "failed: the recorder call threw ${FailureChain.describe(it)}")
+                    log(warn = true, "failed: the recorder call threw ${com.baba.callvault.system.diagnostics.CallEndLog.describe(it)}")
                     return Result(decision, recorder = null)
                 }
             val answer = KeptSwitchResult.decode(raw)
