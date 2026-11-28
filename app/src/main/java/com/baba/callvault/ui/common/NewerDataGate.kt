@@ -47,6 +47,7 @@ object NewerDataGate {
      */
     suspend fun read(context: Context, savedBy: String? = null): State = withContext(Dispatchers.IO) {
         val app = context.applicationContext
+        runCatchingSuspend { SchemaGuard.settle(app) }
         val refused = runCatchingSuspend { SchemaGuard.refused(app) }.getOrDefault(emptyMap())
         val held = refused.filterValues { it is SchemaGuard.Verdict.Held }.keys
         if (held.isNotEmpty()) return@withContext State.Held(held)

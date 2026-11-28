@@ -95,7 +95,9 @@ class CallVaultApplication : Application(), androidx.work.Configuration.Provider
         // usable, the newest version that opened it, which the "newer data" card of an OLDER build names. Never throws.
         ProcessScope.scope.launch {
             runCatchingSuspend {
-                if (!com.baba.callvault.data.SchemaGuard.newerAny(applicationContext)) {
+                // r2 M3: an UNKNOWN database is opened for real here, once, on IO, so every later entry sees an exact verdict.
+                com.baba.callvault.data.SchemaGuard.settle(applicationContext)
+                if (!com.baba.callvault.data.SchemaGuard.refusedAny(applicationContext)) {
                     com.baba.callvault.data.LastRunVersion.recordIfNewer(applicationContext, BuildConfig.VERSION_CODE.toLong(), BuildConfig.VERSION_NAME)
                 }
             }
