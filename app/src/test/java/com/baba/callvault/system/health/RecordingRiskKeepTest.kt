@@ -58,7 +58,7 @@ class RecordingRiskKeepTest {
     }
 
     @Test
-    fun `an unreadable posted reason keeps the notice on the tick and at boot, and the next tick reads again`() {
+    fun `an unreadable posted reason keeps the notice on the tick and at boot, and the next read after the backoff reads again, no day's wait`() {
         post()
         val checkAt = prefs.getLong("check_at", -1)
 
@@ -69,8 +69,10 @@ class RecordingRiskKeepTest {
         assertTrue(boot, boot.startsWith("skipped"))
         assertEquals(1, shown().size)
         assertEquals("an unknown skip must not move lastCheckAt", checkAt, prefs.getLong("check_at", -1))
-        val next = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 12 * day + 60_000, allClear)
-        assertTrue("the next tick reads again, no day's wait: $next", next.startsWith("cancelled"))
+        val soon = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 12 * day + 60_000, allClear)
+        assertTrue("the re-read backs off while nothing changes: $soon", soon.startsWith("not due"))
+        val next = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 12 * day + RecordingRiskNotice.RETRY_MS + 1, allClear)
+        assertTrue("the next read after the backoff, no day's wait: $next", next.startsWith("cancelled"))
     }
 
     @Test
@@ -121,5 +123,42 @@ class RecordingRiskKeepTest {
             override fun getSharedPreferences(name: String?, mode: Int): android.content.SharedPreferences = throw IllegalStateException("boom")
         }
         assertTrue(RecordingRiskReasons.micUnreadable(RecordingRiskReasons.readRaw(broken)))
+    }
+
+    @Test
+    fun `a persistent unknown is one line across the tick and Home, not one per trigger`() {
+        post()
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 12 * day, batteryUnreadable)
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.HOME, 12 * day + 1_000, batteryUnreadable)
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 12 * day + RecordingRiskNotice.RETRY_MS + 1, batteryUnreadable)
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.HOME, 12 * day + RecordingRiskNotice.RETRY_MS + 2, batteryUnreadable)
+
+        val lines = log().lines().filter { it.contains("unknown=BATTERY_LIMITS") && it.contains("risk notice") }
+        assertEquals(log(), 1, lines.size)
+    }
+
+    @Test
+    fun `a change of the set gives a second line`() {
+        post()
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.HOME, 10 * day + 1_000, batteryUnreadable)
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.HOME, 10 * day + 2_000, Reading(null, null, false, false))
+
+        val lines = log().lines().filter { it.contains("risk notice (home): idle") }
+        assertEquals(log(), 2, lines.size)
+        assertTrue(lines.last(), lines.last().contains("unknown=BATTERY_LIMITS,BACKGROUND_RESTRICTED"))
+    }
+
+    @Test
+    fun `a reason read as gone leaves the notice while an unreadable one stays, and the card agrees`() {
+        RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.BOOT, 10 * day, Reading(true, true, false, false))
+        val mixed = Reading(batteryLimited = false, backgroundRestricted = null, hibernation = false, notificationsOff = false)
+
+        val outcome = RecordingRiskNotice.evaluate(app, RecordingRiskNotice.Trigger.TICK, 12 * day, mixed)
+
+        assertTrue(outcome, outcome.startsWith("updated"))
+        val text = shown().single().extras.getCharSequence(android.app.Notification.EXTRA_TEXT).toString()
+        assertEquals("Android set CallVault to \"Restricted\"", text)
+        assertEquals(setOf(RiskReason.BACKGROUND_RESTRICTED), RecordingRiskNotice.postedSet(app))
+        assertEquals(listOf(RiskReason.BACKGROUND_RESTRICTED), RecordingRiskReasons.forCard(mixed, RecordingRiskNotice.postedSet(app)).reasons)
     }
 }
