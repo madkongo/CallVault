@@ -780,11 +780,11 @@ class A17WriteBlockWiringTest {
         // Call A: an unknown build, the write is refused and learnt.
         AdbShell.disableWirelessDebugging(context)
         // Call B: a later release on the now-known build.
-        AdbShell.releaseWirelessDebugging(context, "second release")
+        AdbShell.releaseWirelessDebugging(context, "keep-alive relaunch") // a reason the app really passes (a free text is shaped as text, BabApps #484 A1)
         val kept = Regex("kept ON[^\\n]*").findAll(events()).map { it.value }.toList()
         assertEquals(events(), 2, kept.size)
         assertTrue(kept[0].contains("the write was refused"))
-        assertTrue(kept[1].contains("release after second release"))
+        assertTrue(kept[1].contains("release after keep-alive relaunch"))
     }
 
     @Test

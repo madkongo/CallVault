@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
@@ -16,7 +14,9 @@ import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.services.recording.SharedStatusNotice
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /** What the user answered to "Stay paired for good?". */
 enum class KeepPairedAnswer {
@@ -105,93 +105,97 @@ object KeepPaired {
      * A limit for the log. Always with its unit: the log redactor hides any bare 7-or-more-digit number as a
      * phone number, and 604800000 is one; "604800000 ms" is left alone (it is a measurement).
      */
-    private fun ms(value: Long?): String = if (value == null) "unreadable" else "$value ms"
+    private fun ms(value: Long?): Arg =
+        if (value == null) AdbWords.word(AdbLines.WORD_UNREADABLE) else Arg.line(SafeLine.of(AdbLines.KP_MS, limitMs(value)))
 
-    private val defaultLog: (String) -> Unit = { AppLogger.i(TAG, it) }
+    /**
+     * A limit in milliseconds (604800000 by default, past [Arg.ms]'s cap of 100 hours): the digits-capped long, always put before a ` ms` in
+     * the template, so the redactor keeps it as a measurement.
+     */
+    private fun limitMs(value: Long): Arg = Arg.bytes(value)
+
+    private val defaultLog: (SafeLine) -> Unit = { AppLogger.i(TAG, it.render()) }
 
     /**
      * Every outcome of the dialog's "Stay paired" ends in a terminal answer, so the question never reopens:
      * a refusal is [KeepPairedAnswer.WRITE_REFUSED], and the caller tells the user once.
      */
-    @LegacyAlwaysOnLine
-    fun stayPaired(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (String) -> Unit = defaultLog): Outcome {
+    fun stayPaired(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (SafeLine) -> Unit = defaultLog): Outcome {
         if (limit.busy()) {
             // Not a refusal: the answer stays as it was, so the question can come back after the call.
-            log("Stay paired: a call is in progress, so nothing was changed")
+            log(SafeLine.of(AdbLines.KP_STAY_BUSY))
             return Outcome.BUSY_CALL
         }
         val before = limit.read()
         if (before == null) {
-            log("Stay paired: the limit is unreadable, so nothing was changed")
+            log(SafeLine.of(AdbLines.KP_STAY_UNREADABLE))
             memory.setAnswer(KeepPairedAnswer.WRITE_REFUSED)
             return Outcome.UNREADABLE
         }
         if (before == 0L) {
-            log("Stay paired: the limit already reads 0 and CallVault did not set it, so it is left alone")
+            log(SafeLine.of(AdbLines.KP_STAY_ALREADY))
             memory.setAnswer(KeepPairedAnswer.STAY_PAIRED)
             return Outcome.ALREADY_OFF
         }
         if (!limit.write(0L)) {
-            log("Stay paired: Android refused the write (limit stays $before ms); the pairing can still expire")
+            log(SafeLine.of(AdbLines.KP_STAY_REFUSED, limitMs(before)))
             memory.setAnswer(KeepPairedAnswer.WRITE_REFUSED)
             return Outcome.WRITE_FAILED
         }
         val after = limit.read()
         if (after != 0L) {
-            log("Stay paired: the write did not take (read back ${ms(after)}, was $before ms); putting $before ms back")
+            log(SafeLine.of(AdbLines.KP_STAY_NOT_TAKEN, ms(after), limitMs(before), limitMs(before)))
             val rolledBack = limit.write(before)
             if (rolledBack) {
-                log("Stay paired: rolled back to $before ms")
+                log(SafeLine.of(AdbLines.KP_STAY_ROLLED_BACK, limitMs(before)))
             } else {
                 // The setting may really be 0 now; keep the original so the Settings switch can still undo it.
                 memory.setOriginalMs(before)
-                log("Stay paired: the rollback to $before ms failed too; the original is kept so CallVault can still undo its change")
+                log(SafeLine.of(AdbLines.KP_STAY_ROLLBACK_FAILED, limitMs(before)))
             }
             memory.setAnswer(KeepPairedAnswer.WRITE_REFUSED)
             return Outcome.WRITE_FAILED
         }
         memory.setOriginalMs(before)
         memory.setAnswer(KeepPairedAnswer.STAY_PAIRED)
-        log("Stay paired: limit changed from $before ms to $after ms (0 = never expires); original kept for the switch in Settings")
+        log(SafeLine.of(AdbLines.KP_STAY_DONE, limitMs(before), limitMs(after)))
         return Outcome.DONE
     }
 
-    @LegacyAlwaysOnLine
-    fun keepLimit(memory: KeepPairedMemory, log: (String) -> Unit = defaultLog) {
+    fun keepLimit(memory: KeepPairedMemory, log: (SafeLine) -> Unit = defaultLog) {
         memory.setAnswer(KeepPairedAnswer.KEEP_LIMIT)
-        log("Keep the limit: the user chose to leave Android's pairing time limit as it is; not asked again")
+        log(SafeLine.of(AdbLines.KP_KEEP_LIMIT))
     }
 
     /** Puts the stored original back, but only while the setting still reads 0 as CallVault left it. */
-    @LegacyAlwaysOnLine
-    fun restore(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (String) -> Unit = defaultLog): Outcome {
+    fun restore(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (SafeLine) -> Unit = defaultLog): Outcome {
         if (limit.busy()) {
-            log("Restore: a call is in progress, so nothing was changed; the original is kept")
+            log(SafeLine.of(AdbLines.KP_RESTORE_BUSY))
             return Outcome.BUSY_CALL
         }
         val original = memory.originalMs()
         if (original == null) {
-            log("Restore: CallVault did not set the limit, so it is not touched")
+            log(SafeLine.of(AdbLines.KP_RESTORE_NOT_OURS))
             return Outcome.NOT_OURS
         }
         val before = limit.read()
         if (before == null) {
-            log("Restore: the limit is unreadable, so nothing was changed; the original $original ms is kept")
+            log(SafeLine.of(AdbLines.KP_RESTORE_UNREADABLE, limitMs(original)))
             return Outcome.UNREADABLE
         }
         if (before != 0L) {
             memory.setOriginalMs(null)
             memory.setAnswer(KeepPairedAnswer.KEEP_LIMIT)
-            log("Restore: the limit changed elsewhere (reads $before ms, not 0), so it is left alone and no longer treated as ours")
+            log(SafeLine.of(AdbLines.KP_RESTORE_ELSEWHERE, limitMs(before)))
             return Outcome.CHANGED_ELSEWHERE
         }
         if (!limit.write(original)) {
-            log("Restore: Android refused the write; the original $original ms is kept to try again")
+            log(SafeLine.of(AdbLines.KP_RESTORE_REFUSED, limitMs(original)))
             return Outcome.WRITE_FAILED
         }
         memory.setOriginalMs(null)
         memory.setAnswer(KeepPairedAnswer.KEEP_LIMIT)
-        log("Restore: limit changed from 0 ms back to $original ms (now reads ${ms(limit.read())})")
+        log(SafeLine.of(AdbLines.KP_RESTORE_DONE, limitMs(original), ms(limit.read())))
         return Outcome.DONE
     }
 
@@ -209,12 +213,8 @@ object KeepPaired {
     fun canRestore(memory: KeepPairedMemory): Boolean = memory.originalMs() != null
 
     /** Logged when the mode switches to Shizuku: the setting stays as it is. */
-    @LegacyAlwaysOnLine
-    fun logLeftAsIs(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (String) -> Unit = defaultLog) {
-        log(
-            "Switching to Shizuku mode: the pairing time limit is left as it is (reads ${ms(limit.read())}, " +
-                "set by CallVault: ${canRestore(memory)}); Shizuku mode does not need the pairing",
-        )
+    fun logLeftAsIs(limit: AdbConnectionLimit, memory: KeepPairedMemory, log: (SafeLine) -> Unit = defaultLog) {
+        log(SafeLine.of(AdbLines.KP_LEFT_AS_IS, ms(limit.read()), Arg.flag(canRestore(memory))))
     }
 
     /** The real setting. Failures are logged here, with the reason, and never thrown. */

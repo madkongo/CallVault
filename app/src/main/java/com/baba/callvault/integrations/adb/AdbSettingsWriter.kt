@@ -15,11 +15,13 @@ import android.os.Build
 import android.provider.Settings
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.server.DebuggingSettingWrite
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
 import io.github.muntashirakon.adb.AdbStream
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.updates.CallInProgressGate
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /**
  * DEBUG BUILDS ONLY: makes the app's own writes to the `adb_*` settings throw what Android 17 QPR3 Beta 3+ throws, so the
@@ -167,11 +169,12 @@ object AdbSettingsWriter {
      * for a read already in flight), then the recorder's own read before its put (2 s), then the put (up to 12 s). About 19 s
      * with a hung recorder; a healthy one answers each step in milliseconds. A read that gets no answer never skips the write.
      */
-    @LegacyAlwaysOnLine
     fun write(context: Context, key: String, value: String, plan: WritePlan = WritePlan.SHELL_FIRST): SettingWriteResult {
         val app = context.applicationContext
+        val keyWord = AdbWords.settingKey(key)
+        val valueWord = AdbWords.settingValue(key, value)
         // Never on the main thread (BabApps #411 review): the read before the write waits on the recorder. Said, not thrown.
-        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) say(app, "setting write $key=$value was called on the main thread; it may block")
+        if (android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) say(app, SafeLine.of(AdbLines.ASW_MAIN_THREAD, keyWord, valueWord))
         val latch = PrefsAppWriteLatch(app)
         var firstRefusal = false
         val seen = object : AppWriteLatch by latch {
@@ -208,14 +211,23 @@ object AdbSettingsWriter {
             runCatching { WirelessDebuggingReading.learnRedaction(app) }
         }
         if (firstRefusal) {
-            say(app, "this build of Android refuses the app's own write of $key (MANAGE_DEBUGGING is required, the shell has it); " +
-                "remembered for build ${Build.FINGERPRINT}; from now on adb_* settings are written through the recorder or the app's ADB shell only")
+            say(app, SafeLine.of(AdbLines.ASW_REFUSED_FIRST, keyWord))
         }
-        val line = "setting write $key=$value plan=$plan: ${result.outcome}${result.route?.let { " via ${it.label}" }.orEmpty()} " +
-            "(${result.trail}${routes.recorderSaid?.let { "; the recorder said: $it" }.orEmpty()})"
+        val line = SafeLine.of(
+            AdbLines.ASW_WRITE, keyWord, valueWord, Arg.code(plan), Arg.code(result.outcome),
+            result.route?.let { Arg.line(SafeLine.of(AdbLines.ASW_VIA, AdbWords.word(routeWord(it)))) } ?: AdbWords.word(AdbLines.WORD_EMPTY),
+            AdbWords.trail(result.trail),
+            routes.recorderSaid?.let { Arg.line(SafeLine.of(AdbLines.ASW_SAID, Arg.line(it))) } ?: AdbWords.word(AdbLines.WORD_EMPTY),
+        )
         // A refusal repeated at every attempt says nothing new: once, then again after a quiet spell.
-        if (result.outcome == WriteOutcome.BLOCKED && !firstSayDue("$key=$value")) AppLogger.i(TAG, line) else say(app, line)
+        if (result.outcome == WriteOutcome.BLOCKED && !firstSayDue("$key=$value")) AppLogger.i(TAG, line.render()) else say(app, line)
         return result
+    }
+
+    private fun routeWord(route: WriteRoute): AdbLines = when (route) {
+        WriteRoute.RECORDER -> AdbLines.ASW_ROUTE_RECORDER
+        WriteRoute.APP_SHELL -> AdbLines.ASW_ROUTE_APP_SHELL
+        WriteRoute.APP_PUT -> AdbLines.ASW_ROUTE_APP_PUT
     }
 
     private fun firstSayDue(what: String): Boolean {
@@ -240,18 +252,16 @@ object AdbSettingsWriter {
     )
 
     /** One of the shell's reads through the recorder: `setting_adb_wifi_enabled` or `setting_adb_enabled`. Bounded; null when not readable. */
-    @LegacyAlwaysOnLine
-    internal fun readAsShell(dumpKey: String, log: (String) -> Unit = {}): Int? = (readShell(dumpKey, log) as? ShellRead.Value)?.value
+    internal fun readAsShell(dumpKey: String, log: (SafeLine) -> Unit = {}): Int? = (readShell(dumpKey, log) as? ShellRead.Value)?.value
 
     /**
      * The shell's read, told apart: a value, an unreadable answer, no recorder at all (a settled "cannot know"), or no
      * information (busy, hung, died: ask again). A second read waits briefly for the first rather than coming back empty.
      */
-    @LegacyAlwaysOnLine
-    internal fun readShell(dumpKey: String, log: (String) -> Unit = {}): ShellRead {
+    internal fun readShell(dumpKey: String, log: (SafeLine) -> Unit = {}): ShellRead {
         val recorder = RecorderConnection.service?.takeIf { runCatching { it.asBinder().isBinderAlive }.getOrDefault(false) }
             ?: return ShellRead.NoRecorder
-        val outcome = BoundedCall.run("cv-recorder-setting-read", READ_CAP_MS, log, queueMs = READ_QUEUE_MS) { recorder.diagnosticDump(dumpKey, null) }
+        val outcome = BoundedCall.run("cv-recorder-setting-read", READ_CAP_MS, { log(boundedSaid(it)) }, queueMs = READ_QUEUE_MS) { recorder.diagnosticDump(dumpKey, null) }
         return when (outcome) {
             is BoundedResult.Done -> com.baba.callvault.server.WirelessDebuggingApproval.parseSettingValue(outcome.value)?.let { ShellRead.Value(it) } ?: ShellRead.Unreadable
             BoundedResult.NoValue -> ShellRead.Unreadable
@@ -290,7 +300,7 @@ object AdbSettingsWriter {
         if (lift.lastSaid != lifted) {
             lift.lastSaid = lifted
             val liftWhy: LiftWhy = lift.why
-            say(context, if (lifted) "setting write during a call: allowed, ${liftWhy.name}" else "setting write during a call: refused, the fresh look finds something to protect")
+            say(context, if (lifted) SafeLine.of(AdbLines.ASW_CALL_ALLOWED, Arg.code(liftWhy)) else SafeLine.of(AdbLines.ASW_CALL_REFUSED))
         }
         return !lifted
     }
@@ -323,16 +333,21 @@ object AdbSettingsWriter {
         }
     }
 
-    @LegacyAlwaysOnLine
-    private fun say(context: Context, line: String) {
-        AppLogger.i(TAG, line)
+    private fun say(context: Context, line: SafeLine) {
+        AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(context, line) }
     }
+
+    /**
+     * What [BoundedCall] says about a call that did not run or finish, as a typed line. [BoundedCall] still reports in text (its owner
+     * types it later), so the text is shaped by the vocabulary: its own sentences and our slot names, nothing of a name or a number.
+     */
+    private fun boundedSaid(text: String): SafeLine = SafeLine.of(AdbLines.ASW_BOUNDED, Arg.skeleton(text))
 
     private class RealRoutes(private val context: Context) : SettingWriteRoutes {
 
         /** What the recorder last said, for the log: its own words are the only record of why a shell write failed. */
-        var recorderSaid: String? = null
+        var recorderSaid: SafeLine? = null
 
         /** A recorder was there but gave no clear "ok": a failure, a timeout, or a reply that never came. The write may still have happened. */
         @Volatile var recorderAmbiguous = false
@@ -340,11 +355,14 @@ object AdbSettingsWriter {
         override fun viaRecorder(key: String, value: String): RecorderWriteAnswer {
             val recorder = RecorderConnection.service?.takeIf { it.asBinder().isBinderAlive } ?: return RecorderWriteAnswer.UNAVAILABLE
             // Bounded, one in flight: a hung recorder must not hold the caller, nor pile up stuck threads.
-            val outcome = BoundedCall.run("cv-recorder-setting-write", RECORDER_CAP_MS, { say(context, it) }, queueMs = WRITE_QUEUE_MS) {
+            val outcome = BoundedCall.run("cv-recorder-setting-write", RECORDER_CAP_MS, { say(context, boundedSaid(it)) }, queueMs = WRITE_QUEUE_MS) {
                 recorder.setDebuggingSetting(key, value)
             }
             val answer = (outcome as? BoundedResult.Done)?.value
-            recorderSaid = answer ?: "no answer (${outcome.javaClass.simpleName}${(outcome as? BoundedResult.Threw)?.error?.let { ": ${it.javaClass.simpleName}: ${it.message}" }.orEmpty()})"
+            recorderSaid = if (answer != null) SafeLine.of(AdbLines.ASW_BOUNDED, Arg.skeleton(answer)) else SafeLine.of(
+                AdbLines.ASW_NO_ANSWER, Arg.cls(outcome::class),
+                (outcome as? BoundedResult.Threw)?.error?.let { Arg.line(SafeLine.of(AdbLines.ASW_NO_ANSWER_THREW, Arg.failure(it))) } ?: AdbWords.word(AdbLines.WORD_EMPTY),
+            )
             val parsed = RecorderWriteAnswer.parse(answer)
             // A write that was never started (the slot stayed busy) cannot have happened; anything else may have.
             if (outcome !is BoundedResult.Busy && (parsed == RecorderWriteAnswer.FAILED || parsed == RecorderWriteAnswer.UNAVAILABLE)) recorderAmbiguous = true
@@ -383,7 +401,7 @@ object AdbSettingsWriter {
             name = "cv-adb-setting-write",
             capMs = SHELL_CAP_MS,
             // "No connection open" is the ordinary answer, not news: only real failures reach the always-on file.
-            log = { if (!it.contains(NoAdbConnection::class.java.simpleName)) say(context, it) },
+            log = { if (!it.contains(NoAdbConnection::class.java.simpleName)) say(context, boundedSaid(it)) },
             open = {
                 if (!AdbConnectionManager.getInstance(context).isConnected) throw NoAdbConnection()
                 // Read before write, in the shell itself: a rewrite of the value a switch holds restarts adbd on Samsung (BabApps #411).

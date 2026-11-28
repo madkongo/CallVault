@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
@@ -16,7 +14,9 @@ import android.provider.Settings
 import com.baba.callvault.BuildConfig
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.utils.AppLogger
-import com.baba.callvault.utils.safelog.LegacyAlwaysOnLine
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /**
  * DEBUG BUILDS ONLY: makes this phone look like it has Samsung Auto Blocker on, off, or unreadable, so the whole path
@@ -134,7 +134,7 @@ object AutoBlocker {
         } catch (_: SecurityException) {
             AutoBlockerKeyRead.UNREADABLE
         } catch (e: RuntimeException) {
-            noteUnknownOnce(context, "reading $KEY_BLOCKED_ADB threw ${com.baba.callvault.system.diagnostics.CallEndLog.describe(e)}")
+            noteUnknownOnce(context, SafeLine.of(AdbLines.AB_UNKNOWN_KEY_READ, Arg.failure(e)))
             AutoBlockerKeyRead.UNREADABLE
         }
     }
@@ -148,7 +148,7 @@ object AutoBlocker {
         } catch (_: PackageManager.NameNotFoundException) {
             false
         } catch (e: RuntimeException) {
-            noteUnknownOnce(context, "looking for $PACKAGE threw ${com.baba.callvault.system.diagnostics.CallEndLog.describe(e)}")
+            noteUnknownOnce(context, SafeLine.of(AdbLines.AB_UNKNOWN_PACKAGE_LOOK, Arg.failure(e)))
             false
         }
     }
@@ -200,11 +200,10 @@ object AutoBlocker {
      * A debugging switch we turned on (written, answered ok) did not hold: adbd still reads stopped after the wait. Message
      * only (the evidence is shared with a network prompt, a slow adbd, a Wi-Fi drop). A revival thread, never the main thread.
      */
-    @LegacyAlwaysOnLine
-    fun noteSymptom(context: Context, why: String, nowMs: Long = System.currentTimeMillis()) {
+    fun noteSymptom(context: Context, why: SafeLine, nowMs: Long = System.currentTimeMillis()) {
         val app = context.applicationContext
         AutoBlockerStore.prefs(app).edit().putLong(PREF_SYMPTOM_AT, nowMs).commit()
-        runCatching { TransportTimeline.event(app, "Auto Blocker symptom: $why; ${describe(app, nowMs)}") }
+        runCatching { TransportTimeline.event(app, SafeLine.of(AdbLines.AB_SYMPTOM, Arg.line(why), Arg.line(describe(app, nowMs)))) }
     }
 
     /** A recorder answers, so adbd is up and nothing is blocking: every inference is over. Worker thread (it commits). */
@@ -215,7 +214,7 @@ object AutoBlocker {
         pairedAtMs = 0L
         pairs.reset()
         prefs.edit().remove(PREF_SYMPTOM_AT).remove(PREF_PAIRED_AT).commit()
-        runCatching { TransportTimeline.event(app, "Auto Blocker evidence cleared: a recorder answers, so adbd is up") }
+        runCatching { TransportTimeline.event(app, SafeLine.of(AdbLines.AB_EVIDENCE_CLEARED)) }
     }
 
     /** The key observer fired. In memory only: safe on the main thread. The worker then calls [applyKeyChange]. */
@@ -243,7 +242,7 @@ object AutoBlocker {
             // The shell's read described the old key too: it no longer stands for now (the next live recorder reads it again).
             prefs.edit().remove(PREF_SYMPTOM_AT).remove(PREF_PAIRED_AT).remove(PREF_SHELL_BLOCKED).commit()
         }
-        runCatching { TransportTimeline.event(app, "Auto Blocker key changed; now ${describe(app, System.currentTimeMillis())}") }
+        runCatching { TransportTimeline.event(app, SafeLine.of(AdbLines.AB_KEY_CHANGED, Arg.line(describe(app, System.currentTimeMillis())))) }
     }
 
     /**
@@ -268,7 +267,7 @@ object AutoBlocker {
         if (readKey(app) != AutoBlockerKeyRead.UNREADABLE || !rampartInstalled(app)) return
         val at = AutoBlockerStore.prefs(app).getLong(PREF_SYMPTOM_AT, 0L)
         if (at > 0L && nowMs - at < AutoBlockerPolicy.INFER_HOLD_MS / 2) return
-        noteSymptom(app, "Shizuku mode: the Shizuku server is gone and both debugging switches read off", nowMs)
+        noteSymptom(app, SafeLine.of(AdbLines.AB_SYMPTOM_SHIZUKU_GONE), nowMs)
     }
 
     /**
@@ -309,33 +308,61 @@ object AutoBlocker {
         val blockedRead: Int? = parsed.blockedAdbCmd
         val mainRead: Int? = parsed.mainSwitch
         val autoRead: Int? = parsed.autoEnable
-        val fakeNote: String = if (fake != null) ", DEBUG FAKE" else ""
+        val fakeNote = if (fake != null) AdbWords.word(AdbLines.AB_FAKE_NOTE) else AdbWords.word(AdbLines.WORD_EMPTY)
         runCatching {
-            TransportTimeline.event(app, "Auto Blocker as the shell reads it (recorder alive$fakeNote): blocked_adb_cmd=${blockedRead ?: "unreadable"} main_switch=${mainRead ?: "unreadable"} turn_on_automatically=${autoRead ?: "unreadable"}")
+            TransportTimeline.event(
+                app,
+                SafeLine.of(
+                    AdbLines.AB_SHELL_READ, fakeNote,
+                    AdbWords.readOrUnreadable(blockedRead), AdbWords.readOrUnreadable(mainRead), AdbWords.readOrUnreadable(autoRead),
+                ),
+            )
         }
     }
 
     /** The words of one shell read for the timeline and the report (the keys stay the ones the report has always shown). */
-    internal fun shellText(r: AutoBlockerShellRead): String =
-        "blocked_adb_cmd=${r.blockedAdbCmd ?: "unreadable"} main_switch=${r.mainSwitch ?: "unreadable"} turn_on_automatically=${r.autoEnable ?: "unreadable"}"
+    internal fun shellLine(r: AutoBlockerShellRead): SafeLine =
+        SafeLine.of(AdbLines.AB_SHELL_TEXT, AdbWords.readOrUnreadable(r.blockedAdbCmd), AdbWords.readOrUnreadable(r.mainSwitch), AdbWords.readOrUnreadable(r.autoEnable))
+
+    /** [shellLine] as text, the form kept in the preferences next to the parsed values. */
+    internal fun shellText(r: AutoBlockerShellRead): String = shellLine(r).render()
 
     /** The shell had no recorder to ask, or no answer: nothing learnt, so nothing is stored. */
     private class NothingLearntException : RuntimeException()
 
     /** One line for the debug report. */
-    fun reportLine(context: Context, nowMs: Long = System.currentTimeMillis()): String {
+    fun reportLine(context: Context, nowMs: Long = System.currentTimeMillis()): String = reportSafeLine(context, nowMs).render()
+
+    /**
+     * [reportLine] as a typed line, for the transport lines that carry it. The last shell read comes from the parsed values stored next to its
+     * text; a read stored by an older build as text only has none and is left out.
+     */
+    fun reportSafeLine(context: Context, nowMs: Long = System.currentTimeMillis()): SafeLine {
         val app = context.applicationContext
         val prefs = AutoBlockerStore.prefs(app)
-        val shell = prefs.getString(PREF_SHELL_TEXT, null)?.let {
-            "; last shell read ${(nowMs - prefs.getLong(PREF_SHELL_AT, 0L)) / 60_000} min ago: $it"
-        }.orEmpty()
-        val fault = AutoBlockerFault.mode(app)?.let { "; DEBUG FAKE '$it' is set" }.orEmpty() +
-            (if (AutoBlockerFault.fakePackage(app)) "; DEBUG FAKE package is set" else "") +
-            (if (AutoBlockerFault.shell(app) != null) "; DEBUG FAKE shell read is set" else "")
-        return describe(app, nowMs) + shell + fault
+        val none = AdbWords.word(AdbLines.WORD_EMPTY)
+        val shell = lastShellRead(app)?.let {
+            Arg.line(SafeLine.of(AdbLines.AB_REPORT_SHELL, Arg.count(((nowMs - prefs.getLong(PREF_SHELL_AT, 0L)) / 60_000).coerceIn(-1L, 9_999_999L).toInt()), Arg.line(shellLine(it))))
+        } ?: none
+        val fakeMode = AutoBlockerFault.mode(app)?.let {
+            Arg.line(
+                SafeLine.of(
+                    AdbLines.AB_REPORT_FAKE_MODE,
+                    when (it) {
+                        AutoBlockerFault.ON -> AdbWords.word(AdbLines.WORD_ON)
+                        AutoBlockerFault.OFF -> AdbWords.word(AdbLines.WORD_OFF)
+                        AutoBlockerFault.UNREADABLE -> AdbWords.word(AdbLines.WORD_UNREADABLE)
+                        else -> AdbWords.word(AdbLines.WORD_OTHER)
+                    },
+                ),
+            )
+        } ?: none
+        val fakePackage = if (AutoBlockerFault.fakePackage(app)) AdbWords.word(AdbLines.AB_REPORT_FAKE_PACKAGE) else none
+        val fakeShell = if (AutoBlockerFault.shell(app) != null) AdbWords.word(AdbLines.AB_REPORT_FAKE_SHELL) else none
+        return SafeLine.of(AdbLines.AB_REPORT, Arg.line(describe(app, nowMs)), shell, fakeMode, fakePackage, fakeShell)
     }
 
-    private fun describe(context: Context, nowMs: Long): String {
+    private fun describe(context: Context, nowMs: Long): SafeLine {
         val key = readKey(context)
         val installed = rampartInstalled(context)
         val prefs = AutoBlockerStore.prefs(context)
@@ -344,8 +371,7 @@ object AutoBlocker {
         val pairedAt = maxOf(pairedAtMs, prefs.getLong(PREF_PAIRED_AT, 0L))
         val pairedAge = if (pairedAt > 0L) nowMs - pairedAt else null
         val verdict = decideNow(context, key, installed, age, pairedAge, nowMs)
-        return "${verdict.text} [key=$key, package $PACKAGE ${if (installed) "present" else "absent"}, " +
-            "own symptom ${age?.let { "${it / 1000}s ago" } ?: "none"}, paired off ${pairedAge?.let { "${it / 1000}s ago" } ?: "none"}]"
+        return SafeLine.of(AdbLines.AB_STATE, AdbWords.verdict(verdict), Arg.code(key), AdbWords.presence(installed), AdbWords.agoOrNone(age), AdbWords.agoOrNone(pairedAge))
     }
 
     private fun logChange(context: Context, verdict: AutoBlockerVerdict, key: AutoBlockerKeyRead, installed: Boolean, age: Long?, pairedAge: Long?) {
@@ -355,19 +381,19 @@ object AutoBlocker {
         lastLogged = now
         // The first look on a phone with no sign of it is the ordinary case: not a line.
         if (first && verdict == AutoBlockerVerdict.NO_SIGNAL && !installed) return
-        val line = "Auto Blocker: ${verdict.text} [key=$key, package ${if (installed) "present" else "absent"}, own symptom ${age?.let { "${it / 1000}s ago" } ?: "none"}, paired off ${pairedAge?.let { "${it / 1000}s ago" } ?: "none"}]"
-        AppLogger.i(TAG, line)
+        val line = SafeLine.of(AdbLines.AB_CHANGE, AdbWords.verdict(verdict), Arg.code(key), AdbWords.presence(installed), AdbWords.agoOrNone(age), AdbWords.agoOrNone(pairedAge))
+        AppLogger.i(TAG, line.render())
         runCatching { TransportTimeline.event(context, line) }
     }
 
     private val unknownSaid = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** An unknown is said once per kind: a read that failed must not pass for a clean answer. */
-    @LegacyAlwaysOnLine
-    private fun noteUnknownOnce(context: Context, what: String) {
-        if (!unknownSaid.add(what)) return
-        AppLogger.w(TAG, what)
-        runCatching { TransportTimeline.event(context, "Auto Blocker: $what") }
+    private fun noteUnknownOnce(context: Context, what: SafeLine) {
+        val text = what.render()
+        if (!unknownSaid.add(text)) return
+        AppLogger.w(TAG, text)
+        runCatching { TransportTimeline.event(context, SafeLine.of(AdbLines.AB_UNKNOWN, Arg.line(what))) }
     }
 
     /** Debug receiver only: forgets the symptom, the paired off, the shell memory and the told-once state, so a run starts from nothing. */

@@ -2,84 +2,8 @@
 # Ratchet: a fixed site leaves this file; nothing is ever added. BabApps #484 sweeps it to 0.
 data/recordings/AudioImport.kt	displayName
 data/transcripts/export/TranscriptExportFile.kt	"Could not write the export: ${it.javaClass.simpleName} (files=${files.size}, chars=${files.sumOf { (_, c) -> c.length }})"
-integrations/adb/AdbPairingService.kt	com.baba.callvault.services.call.ForegroundStartGuard.describe("pairing start", outcome.cause, batteryExempt = false)
-integrations/adb/AdbSettingsWriter.kt	"this build of Android refuses the app's own write of $key (MANAGE_DEBUGGING is required, the shell has it); " + "remembered for build ${Build.FINGERPRINT}; from now on adb_* settings are written through the recorder or the app's ADB shell only"
-integrations/adb/AdbSettingsWriter.kt	it
-integrations/adb/AdbSettingsWriter.kt	it
-integrations/adb/AdbSettingsWriter.kt	it
-integrations/adb/AdbSettingsWriter.kt	it
-integrations/adb/AdbSettingsWriter.kt	line
-integrations/adb/AdbShell.kt	"$decisionText: no Wi-Fi, so Android would refuse it"
-integrations/adb/AdbShell.kt	"$decisionText: the user turned it off and the override setting is off"
-integrations/adb/AdbShell.kt	"$decisionText; write ok=$enabled${if (alreadyOn) " (already on, nothing written)" else ""}${if (borrowing) " (borrowed for the loopback listener)" else ""}"
-integrations/adb/AdbShell.kt	"$what failed: $lastConnectFailure"
-integrations/adb/AdbShell.kt	"$what threw ($cause); treating it as the default"
-integrations/adb/AdbShell.kt	"$what: $lastConnectFailure"
-integrations/adb/AdbShell.kt	"Connected to the device itself (loopback or mDNS host) on port ${found.port} although adb_wifi_enabled reads off — the read is not trusted; nothing was written"
-integrations/adb/AdbShell.kt	"Join toggle: could not write adb_wifi_enabled=0: ${result.outcome} (${result.trail})"
-integrations/adb/AdbShell.kt	"Join toggle: could not write adb_wifi_enabled=1 (try ${attempt + 1}): ${result.outcome} (${result.trail})"
-integrations/adb/AdbShell.kt	"Looking for a connect port before enabling failed (${TraceText.failureCause(it)}); going on to the enable rules"
-integrations/adb/AdbShell.kt	"Wi-Fi approval: Wireless debugging not switched on ($gate)"
-integrations/adb/AdbShell.kt	"Wi-Fi approval: switching Wireless debugging on (a joined Wi-Fi, auto-approve is on, gate=$gate, borrowing=$borrowing)"
-integrations/adb/AdbShell.kt	"Wireless debugging $h:${found.port} (switch read off)"
-integrations/adb/AdbShell.kt	"Wireless debugging :$port"
-integrations/adb/AdbShell.kt	"Wireless debugging disable decision FAILED: ${result.outcome} (${result.trail})"
-integrations/adb/AdbShell.kt	"Wireless debugging is off and could not be switched on: enable gate=$lastEnableGate, WRITE_SECURE_SETTINGS held=${hasWriteSecureSettings(context)}"
-integrations/adb/AdbShell.kt	"Wireless debugging release decision $release after $reason (plan $plan): $why"
-integrations/adb/AdbShell.kt	"Wireless debugging release decision $release after $reason (plan $plan): could not switch it off (no grant, a call in progress, or no way to write it; see the setting write line)"
-integrations/adb/AdbShell.kt	"Wireless debugging release decision $release after $reason (plan $plan): switched off"
-integrations/adb/AdbShell.kt	"Wireless-debugging look cancelled ($step): a recorder bring-up started; the connect lock is released at once"
-integrations/adb/AdbShell.kt	"a Shizuku server answers (${shizuku.identity}) while adbd reads ${AdbdState.of(rawAdbd)}; mode=${prefs.getPrivilegedMode()}; " + "${ShizukuVeto.describe(shizuku.uid, shizuku.identity)}; " + "decision ${decision.revival}: ${decision.reason.text}; veto ${if (decision.reason == AdbdRevivalReason.SHIZUKU_SERVER_ANSWERS) "kept" else "not the deciding branch"}"
-integrations/adb/AdbShell.kt	"adb_wifi_enabled reads off but a connect port answers (:${found.port} from ${found.source.label}); trying it without writing the switch"
-integrations/adb/AdbShell.kt	"adb_wifi_enabled reads off; adbd=$adbd wifi=$wifi: no connect port to look for"
-integrations/adb/AdbShell.kt	"adb_wifi_enabled reads off; no connect port answered (search: ${ConnectPortFinder.lastOutcome}; " + "last good port: ${AppPreferences(context).getLastAdbConnectPort() ?: "none"}) — going on to the enable rules"
-integrations/adb/AdbShell.kt	"adbd after revival ($decision) following $reason: $after"
-integrations/adb/AdbShell.kt	"adbd is stopped after $reason and cannot be revived now ($decision; $lastInputs)"
-integrations/adb/AdbShell.kt	"adbd reads UNKNOWN after $reason (init.svc.adbd=${TraceText.raw(lastRawAdbd)}); taking no action ($lastInputs)"
-integrations/adb/AdbShell.kt	"adbd reads stopped after $reason; leaving the switches alone ($lastInputs)"
-integrations/adb/AdbShell.kt	"adbd revival after $reason skipped: another revival still holds the lock after ${REVIVE_ENTRY_WAIT_MS}ms (held by ${holder ?: "a thread that has just left"})"
-integrations/adb/AdbShell.kt	"after $reason our switch-on was written ok but adbd still reads stopped (init.svc.adbd=${TraceText.raw(rawAfter)})"
-integrations/adb/AdbShell.kt	"loopback tcpip :$port"
-integrations/adb/AdbShell.kt	"not switching Wireless debugging on: Samsung Auto Blocker would turn it off again (${AutoBlocker.reportLine(context)})"
-integrations/adb/AdbShell.kt	"off-Wi-Fi listener not armed: the mode is no longer built-in (${mode ?: "unreadable"}) just before the arm; " + "arming restarts adbd, which stops Shizuku"
-integrations/adb/AdbShell.kt	"off-Wi-Fi listener not closed just now: $why"
-integrations/adb/AdbShell.kt	"revival cycle END: adbd reads $after (init.svc.adbd=${TraceText.raw(rawAfter)}); off-write: $cycleOffResult; $cycleReadBack; " + "enable gate=$lastEnableGate, enable returned $cycleEnabledOk; " + "backing off, next cycle: ${revivalBackoff.blockReason(SystemClock.elapsedRealtime()) ?: "allowed"}"
-integrations/adb/AdbShell.kt	"revival cycle NOT started after $reason: ${cycle.offText}; Wireless debugging is left as it is ($lastInputs)"
-integrations/adb/AdbShell.kt	"revival cycle START after $reason: Wireless debugging reads on while adbd is stopped; switching it off and on ($lastInputs)"
-integrations/adb/AdbShell.kt	"revival decision ${decision.revival} after $reason skipped: not cycling or enabling Wireless debugging: switch-free launch ($lastInputs)"
-integrations/adb/AdbShell.kt	"revival decision ENABLE_WIRELESS_DEBUGGING after $reason; switching Wireless debugging on ($lastInputs)"
-integrations/adb/AdbShell.kt	"revival enable result: ok=$enabledOk, enable gate=$lastEnableGate"
-integrations/adb/AdbShell.kt	"revival vetoed by back-off after $reason: $why ($lastInputs)"
-integrations/adb/AdbShell.kt	"revival vetoed by guard after $reason; not cycling Wireless debugging: $blocked ($lastInputs)"
-integrations/adb/AdbShell.kt	decisionText
-integrations/adb/AdbShell.kt	decisionText
-integrations/adb/AdbShell.kt	line
-integrations/adb/AdbShell.kt	line
-integrations/adb/AdbShell.kt	reason
-integrations/adb/AdbShell.kt	reason: String
-integrations/adb/AdbShell.kt	text
-integrations/adb/AutoBlocker.kt	"Auto Blocker key changed; now ${describe(app, System.currentTimeMillis())}"
-integrations/adb/AutoBlocker.kt	"Auto Blocker symptom: $why; ${describe(app, nowMs)}"
-integrations/adb/AutoBlocker.kt	line
-integrations/adb/AutoBlockerNotice.kt	"Auto Blocker notice cleared (${verdict.text}; recorder ${if (RecorderConnection.isConnected) "up" else "down"})"
-integrations/adb/AutoBlockerNotice.kt	if (posted) "Auto Blocker notice shown ($now): ${verdict.text}" else "Auto Blocker notice ($now) could not be shown (notifications are not allowed); will try again"
 integrations/adb/BoundedCall.kt	name: String
 integrations/adb/BoundedCall.kt	name: String
-integrations/adb/ConnectPortFinder.kt	"port search: budget ran out at ${outcome.asked} of ${outcome.total} ports (pass ${outcome.pass}); ${outcome.left} left, the next attempt resumes there"
-integrations/adb/ConnectPortFinder.kt	"port search: finished, every port asked, none answered ($detail)"
-integrations/adb/ConnectPortFinder.kt	"port search: found :$it ($detail)"
-integrations/adb/ConnectPortFinder.kt	"port search: gave up after ${outcome.pass} cut-short passes (${outcome.left} ports never asked); not searching again until Wireless debugging or the Wi-Fi changes"
-integrations/adb/ConnectPortFinder.kt	"port search: resuming a cut-short search at pass ${plan.pass} with ${ports.size} ports still to ask"
-integrations/adb/KeepPaired.kt	"Restore: Android refused the write; the original $original ms is kept to try again"
-integrations/adb/KeepPaired.kt	"Restore: limit changed from 0 ms back to $original ms (now reads ${ms(limit.read())})"
-integrations/adb/KeepPaired.kt	"Restore: the limit changed elsewhere (reads $before ms, not 0), so it is left alone and no longer treated as ours"
-integrations/adb/KeepPaired.kt	"Restore: the limit is unreadable, so nothing was changed; the original $original ms is kept"
-integrations/adb/KeepPaired.kt	"Stay paired: Android refused the write (limit stays $before ms); the pairing can still expire"
-integrations/adb/KeepPaired.kt	"Stay paired: limit changed from $before ms to $after ms (0 = never expires); original kept for the switch in Settings"
-integrations/adb/KeepPaired.kt	"Stay paired: rolled back to $before ms"
-integrations/adb/KeepPaired.kt	"Stay paired: the rollback to $before ms failed too; the original is kept so CallVault can still undo its change"
-integrations/adb/KeepPaired.kt	"Stay paired: the write did not take (read back ${ms(after)}, was $before ms); putting $before ms back"
-integrations/adb/KeepPaired.kt	"Switching to Shizuku mode: the pairing time limit is left as it is (reads ${ms(limit.read())}, " + "set by CallVault: ${canRestore(memory)}); Shizuku mode does not need the pairing"
 integrations/adb/ModeChangeWdRelease.kt	line
 integrations/adb/ShutdownWdHook.kt	"shutdown: the hook did not finish in $BUDGET_MS ms"
 integrations/adb/ShutdownWdHook.kt	line
@@ -91,15 +15,9 @@ integrations/adb/ShutdownWdHook.kt	line
 integrations/adb/ShutdownWdHook.kt	line
 integrations/adb/ShutdownWdHook.kt	line
 integrations/adb/TransportTimeline.kt	deathLine( label = label, adbd = AdbShell.adbdDescribedForReport(), usbConfig = AdbShell.systemPropertyForReport("sys.usb.config"), usbState = AdbShell.systemPropertyForReport("sys.usb.state"), )
-integrations/adb/UsbDebuggingRestorer.kt	" allow_charging_adb write=${if (wrote) "ok" else "refused"} now=${UsbOffSnapshot.chargingAdb(context)}"
-integrations/adb/UsbDebuggingRestorer.kt	"USB debugging went OFF: $snapshot → $decision"
-integrations/adb/UsbDebuggingRestorer.kt	buildString { append(" phone log around the event (${kept.size} lines)") if (names.isNotEmpty()) append("; pids: ").append(names.entries.joinToString { "${it.key}=${it.value}" }) shaped.forEach { append("\n ").append(it) } }
-integrations/adb/UsbDebuggingRestorer.kt	line
 integrations/adb/WdDaemonRecords.kt	line
 integrations/adb/WdRetroLook.kt	"Wireless debugging: the look back explains the off ($settledBy); the question is withdrawn and nothing was held against the user"
 integrations/adb/WdRetroLook.kt	"Wireless debugging: the look back found no network-change line (${WdEvidence.describe(evidence)}); the question stands"
-integrations/adb/WirelessDebuggingReading.kt	line
-media/journal/JournalSink.kt	rec.position()
 server/AppDeathRedelivery.kt	"Call answered sign at +${offsetSec}s into the recording; $dropped pre-answer episode(s) not counted"
 server/AppDeathRedelivery.kt	"Call episode ${episodes.episodes} began at +${offsetSec}s into the recording"
 server/AppDeathRedelivery.kt	"Call episodes at session end: ${episodes.fact()}"

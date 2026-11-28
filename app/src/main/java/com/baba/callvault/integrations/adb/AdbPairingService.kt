@@ -14,8 +14,6 @@
  *   result → post success / failure notification
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.utils.safelog.FailureText
@@ -432,10 +430,9 @@ class AdbPairingService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val outcome = com.baba.callvault.services.call.ForegroundStartGuard.attempt { context.startForegroundService(intent) }
                 if (outcome is com.baba.callvault.services.call.ForegroundStartGuard.Outcome.Refused) {
-                    com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(
-                        context,
-                        com.baba.callvault.services.call.ForegroundStartGuard.describe("pairing start", outcome.cause, batteryExempt = false),
-                    )
+                    val refusal: com.baba.callvault.utils.safelog.SafeLine =
+                        com.baba.callvault.services.call.ForegroundStartGuard.describe("pairing start", outcome.cause, batteryExempt = false)
+                    com.baba.callvault.integrations.adb.UsbDebuggingEvents.record(context, refusal)
                 }
             } else {
                 context.startService(intent)

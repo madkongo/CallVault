@@ -8,6 +8,10 @@
 
 package com.baba.callvault.integrations.adb
 
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
+
 /** Android's own report of whether adbd is running — `init.svc.adbd`, which any app may read. */
 enum class AdbdState {
     RUNNING,
@@ -94,10 +98,13 @@ object ShizukuVeto {
     fun liftedByUid(uid: Int?): Boolean = uid == ROOT_UID
 
     /** The words for the decision line: which uid answered and what that did to the veto. */
-    fun describe(uid: Int?, identity: String): String = when (uid) {
-        null -> "uid unknown ($identity): kept as a veto"
-        ROOT_UID -> "uid 0: not a veto (a root server does not live in adbd)"
-        else -> "uid $uid: a veto (adbd's child)"
+    fun describe(uid: Int?, identity: String): String = line(uid, identity).render()
+
+    /** [describe] as a typed line (BabApps #484, A1); the identity is Shizuku's own text, shaped as text. */
+    fun line(uid: Int?, identity: String): SafeLine = when (uid) {
+        null -> SafeLine.of(AdbLines.RV_VETO_UNKNOWN, AdbWords.shizukuIdentity(identity))
+        ROOT_UID -> SafeLine.of(AdbLines.RV_VETO_ROOT)
+        else -> SafeLine.of(AdbLines.RV_VETO_CHILD, Arg.uid(uid))
     }
 }
 
@@ -184,16 +191,19 @@ class AdbdRevivalBackoff {
     private val cycleTimes = ArrayDeque<Long>()
 
     @Synchronized
-    fun mayCycle(nowMs: Long): Boolean = blockReason(nowMs) == null
+    fun mayCycle(nowMs: Long): Boolean = blockLine(nowMs) == null
 
     /** Why no cycle may run now, or null. The text is for the log. */
+    fun blockReason(nowMs: Long): String? = blockLine(nowMs)?.render()
+
+    /** [blockReason] as a typed line (BabApps #484, A1): the always-on lines carry it as an argument. */
     @Synchronized
-    fun blockReason(nowMs: Long): String? {
+    fun blockLine(nowMs: Long): SafeLine? {
         prune(nowMs)
         if (cycleTimes.size >= MAX_CYCLES_PER_WINDOW) {
-            return "already cycled $MAX_CYCLES_PER_WINDOW times in the last hour (at most $MAX_CYCLES_PER_WINDOW per hour)"
+            return SafeLine.of(AdbLines.RV_BACKOFF_MAX, Arg.count(MAX_CYCLES_PER_WINDOW), Arg.count(MAX_CYCLES_PER_WINDOW))
         }
-        if (nowMs < nextAllowedMs) return "the last cycle was recently, next one allowed in ${(nextAllowedMs - nowMs) / 1000}s"
+        if (nowMs < nextAllowedMs) return SafeLine.of(AdbLines.RV_BACKOFF_RECENT, Arg.seconds((nextAllowedMs - nowMs) / 1000))
         return null
     }
 
@@ -246,11 +256,15 @@ class AdbdRevivalBackoff {
  */
 object AdbdCycleGuard {
     /** Why a cycle must not run now, or null when it may. [callInProgress] null = the call state could not be read. */
-    fun blockReason(callInProgress: Boolean?, recorderConnected: Boolean, nothingToProtect: Boolean = false): String? = when {
-        recorderConnected -> "a recorder is connected, so adbd is up whatever its property says"
+    fun blockReason(callInProgress: Boolean?, recorderConnected: Boolean, nothingToProtect: Boolean = false): String? =
+        blockLine(callInProgress, recorderConnected, nothingToProtect)?.render()
+
+    /** [blockReason] as a typed line (BabApps #484, A1). */
+    fun blockLine(callInProgress: Boolean?, recorderConnected: Boolean, nothingToProtect: Boolean = false): SafeLine? = when {
+        recorderConnected -> SafeLine.of(AdbLines.RV_GUARD_RECORDER)
         nothingToProtect -> null
-        callInProgress == null -> "the call state could not be read, so it counts as a call (a cycle would drop the recorder)"
-        callInProgress -> "a call is in progress (a cycle would drop the recorder)"
+        callInProgress == null -> SafeLine.of(AdbLines.RV_GUARD_CALL_UNREADABLE)
+        callInProgress -> SafeLine.of(AdbLines.RV_GUARD_CALL)
         else -> null
     }
 }

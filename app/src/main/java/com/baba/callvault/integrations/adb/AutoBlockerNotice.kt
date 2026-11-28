@@ -6,13 +6,14 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
 import com.baba.callvault.server.RecorderConnection
 import com.baba.callvault.system.health.SilentFailureNotifier
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /** What the Auto Blocker notification says, and what [AutoBlockerNotice] last told the user. */
 /** What the 4740 notice says now. [ARMED]: told BEFORE the block lands (design W1-G04 §2.3), naming "Turn on automatically". */
@@ -45,7 +46,7 @@ object AutoBlockerNotice {
         }
         // The network prompt's own notice says what to do and wins over a guess: both leave adbd stopped (BabApps #418, round 2).
         if (verdict == AutoBlockerVerdict.INFERRED && runCatching { promptActive(app) }.getOrDefault(false)) {
-            runCatching { TransportTimeline.event(app, "Auto Blocker guess not shown: the Wi-Fi prompt notice explains the stopped adbd") }
+            runCatching { TransportTimeline.event(app, SafeLine.of(AdbLines.AB_NOTICE_GUESS_NOT_SHOWN)) }
             now = AutoBlockerTold.NONE
         }
         synchronized(lock) {
@@ -59,7 +60,7 @@ object AutoBlockerNotice {
                 if (told != AutoBlockerTold.NONE && cleared) {
                     SilentFailureNotifier.clearAutoBlocker(app)
                     prefs.edit().remove(KEY_TOLD).commit()
-                    runCatching { TransportTimeline.event(app, "Auto Blocker notice cleared (${verdict.text}; recorder ${if (RecorderConnection.isConnected) "up" else "down"})") }
+                    runCatching { TransportTimeline.event(app, SafeLine.of(AdbLines.AB_NOTICE_CLEARED, AdbWords.verdict(verdict), AdbWords.upDown(RecorderConnection.isConnected))) }
                     return AutoBlockerTold.NONE
                 }
                 return if (told != AutoBlockerTold.NONE) told else AutoBlockerTold.NONE
@@ -69,7 +70,11 @@ object AutoBlockerNotice {
             else SilentFailureNotifier.warnAutoBlocker(app, inferred = now == AutoBlockerTold.INFERRED)
             if (posted) prefs.edit().putString(KEY_TOLD, now.name).commit()
             runCatching {
-                TransportTimeline.event(app, if (posted) "Auto Blocker notice shown ($now): ${verdict.text}" else "Auto Blocker notice ($now) could not be shown (notifications are not allowed); will try again")
+                TransportTimeline.event(
+                    app,
+                    if (posted) SafeLine.of(AdbLines.AB_NOTICE_SHOWN, Arg.code(now), AdbWords.verdict(verdict))
+                    else SafeLine.of(AdbLines.AB_NOTICE_NOT_SHOWN, Arg.code(now)),
+                )
             }
             return now
         }

@@ -6,8 +6,6 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.integrations.adb
 
 import com.baba.callvault.utils.safelog.FailureText
@@ -17,6 +15,10 @@ import android.net.NetworkCapabilities
 import android.os.SystemClock
 import com.baba.callvault.data.AppPreferences
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.ListSep
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /**
  * Finds Wireless debugging's connect port, fully automatically (issue #65).
@@ -63,7 +65,7 @@ internal object ConnectPortFinder {
     private val gate = ConnectPortScanGate()
 
     /** One line for the debug report: how the last search in this process ended. */
-    @Volatile var lastOutcome: String = "not run in this session"
+    @Volatile var lastOutcome: SafeLine = SafeLine.of(AdbLines.CP_NOT_RUN)
         private set
 
     /**
@@ -76,36 +78,38 @@ internal object ConnectPortFinder {
         val prefs = AppPreferences(context)
         val lastGood = prefs.getLastAdbConnectPort()?.takeIf { it !in excludePorts }
         if (lastGood != null && probe(lastGood, LAST_GOOD_CONNECT_TIMEOUT_MS, LAST_GOOD_READ_TIMEOUT_MS) == PortProbe.ADB_TLS) {
-            return found(lastGood, Source.LAST_GOOD, "")
+            return found(lastGood, Source.LAST_GOOD, null)
         }
         // adbd stopped: no service is advertised and none can answer, so do not spend the mDNS window on it (C65).
         // Only a PERSISTENT stop: one stopped reading is adbd mid-restart, and mDNS finds it once it is back (M1).
         if (StoppedAdbdWaits.persistentlyStopped(adbd, AdbShell.adbdStoppedForMs())) {
-            val outcome = "adbd has read stopped for over ${StoppedAdbdWaits.GIVE_UP_AFTER_MS}ms; last good port did not answer and mDNS was not asked"
-            if (outcome != lastOutcome) AppLogger.w(TAG, outcome) // once per change, not on every retry
-            lastOutcome = outcome
+            val outcomeLine = SafeLine.of(AdbLines.CP_STOPPED_LONG, Arg.ms(StoppedAdbdWaits.GIVE_UP_AFTER_MS))
+            val outcome = outcomeLine.render()
+            if (outcome != lastOutcome.render()) AppLogger.w(TAG, outcome) // once per change, not on every retry
+            lastOutcome = outcomeLine
             return null
         }
         // mDNS's port needs no second check: AdbMdns already accepts only a port something listens on at
         // 127.0.0.1 (MdnsServiceVerdict, the bind-must-fail probe), and the last good port was probed above.
         AdbMdns.discoverEndpoint(context, AdbMdns.TLS_CONNECT, mdnsTimeoutMs)?.let { (host, port) ->
-            return found(port, Source.MDNS, "").copy(host = host)
+            return found(port, Source.MDNS, null).copy(host = host)
         }
         // Which failure this is: mdnsd running means it advertises but something drops it; stopped or "(unset)"
         // (no such service on this ROM) means adbd had nobody to advertise through — #65's suspected cause.
         val mdnsd = runCatching { AdbShell.mdnsdStateForReport() }.getOrDefault("?")
         if (adbd == AdbdState.STOPPED) {
-            val outcome = "mDNS found nothing (init.svc.mdnsd: $mdnsd); adbd is stopped, so no loopback search"
-            if (outcome != lastOutcome) AppLogger.w(TAG, outcome) // once per change, not on every retry
-            lastOutcome = outcome
+            val outcomeLine = SafeLine.of(AdbLines.CP_MDNS_ADBD_STOPPED, AdbWords.mdnsd(mdnsd))
+            val outcome = outcomeLine.render()
+            if (outcome != lastOutcome.render()) AppLogger.w(TAG, outcome) // once per change, not on every retry
+            lastOutcome = outcomeLine
             return null
         }
         val session = sessionKey(context)
         val now = SystemClock.elapsedRealtime()
         if (!gate.mayScan(session, now)) {
-            lastOutcome = "mDNS found nothing (init.svc.mdnsd: $mdnsd); loopback search skipped (it already failed in this Wireless-debugging session)"
+            lastOutcome = SafeLine.of(AdbLines.CP_SKIPPED, AdbWords.mdnsd(mdnsd))
             if (gate.shouldLogSkip()) {
-                TransportTimeline.event(context, "port search: skipped, an earlier search in this Wireless-debugging session already gave up")
+                TransportTimeline.event(context, SafeLine.of(AdbLines.CP_EV_SKIPPED))
                 AppLogger.i(TAG, "mDNS found no connect port (init.svc.mdnsd: $mdnsd); not searching loopback again: it found nothing earlier in this Wireless-debugging session")
             }
             return null
@@ -124,23 +128,23 @@ internal object ConnectPortFinder {
     fun lookForConnectPort(context: Context, mdnsTimeoutMs: Long, excludePorts: Set<Int>, adbd: AdbdState): Found? = runCatching {
         val lastGood = AppPreferences(context).getLastAdbConnectPort()?.takeIf { it !in excludePorts }
         if (lastGood != null && probe(lastGood, LAST_GOOD_CONNECT_TIMEOUT_MS, LAST_GOOD_READ_TIMEOUT_MS) == PortProbe.ADB_TLS) {
-            return@runCatching found(lastGood, Source.LAST_GOOD, "")
+            return@runCatching found(lastGood, Source.LAST_GOOD, null)
         }
         val session = sessionKey(context)
         val now = SystemClock.elapsedRealtime()
         if (!lookGate.mayScan(session, now)) {
-            lastOutcome = "last good port did not answer; mDNS look skipped (it found nothing a moment ago in this Wi-Fi session)"
+            lastOutcome = SafeLine.of(AdbLines.CP_LOOK_SKIPPED)
             if (lookGate.shouldLogSkip()) AppLogger.i(TAG, "Not looking for a connect port through mDNS again yet: it found nothing in the last ${ConnectBeforeEnable.MDNS_MISS_RETRY_MS / 60_000} min on this network")
             return@runCatching null
         }
         val endpoint = AdbMdns.discoverEndpoint(context, AdbMdns.TLS_CONNECT, mdnsTimeoutMs)
         if (endpoint == null) {
             lookGate.recordFailure(session, now)
-            lastOutcome = "last good port did not answer and mDNS found nothing in ${mdnsTimeoutMs}ms (adbd=$adbd)"
+            lastOutcome = SafeLine.of(AdbLines.CP_LOOK_NONE, Arg.ms(mdnsTimeoutMs), Arg.code(adbd))
             return@runCatching null
         }
         lookGate.reset()
-        found(endpoint.second, Source.MDNS, "").copy(host = endpoint.first)
+        found(endpoint.second, Source.MDNS, null).copy(host = endpoint.first)
     }.onFailure {
         AppLogger.w(TAG, "Looking for a connect port failed (${FailureText.describe(it)}); treating it as nothing answering")
     }.getOrNull()
@@ -175,29 +179,35 @@ internal object ConnectPortFinder {
         // Always-on lines (the journal), so a debug report without debug logging still says how far each search got.
         AppLogger.i(TAG, "mDNS found no connect port (init.svc.mdnsd: $mdnsd); searching ${ports.size} loopback ports" +
             (if (plan.resumed) " (resuming a cut-short search, pass ${plan.pass})" else lastGood?.let { ", starting at the last good port :$it" } ?: ""))
-        if (plan.resumed) TransportTimeline.event(context, "port search: resuming a cut-short search at pass ${plan.pass} with ${ports.size} ports still to ask")
+        if (plan.resumed) TransportTimeline.event(context, SafeLine.of(AdbLines.CP_EV_RESUMING, Arg.seq(plan.pass), Arg.count(ports.size)))
         val result = ConnectPortScan.scan(ports, SCAN_THREADS, SCAN_BUDGET_MS) {
             probe(it, SCAN_CONNECT_TIMEOUT_MS, SCAN_READ_TIMEOUT_MS)
         }
-        val detail = "${result.open} ports open, ${result.probed} asked, took ${result.tookMs} ms" +
-            (if (result.plainAdbPorts.isNotEmpty()) ", classic adb listeners skipped: ${result.plainAdbPorts}" else "")
+        val detail = SafeLine.of(
+            AdbLines.CP_DETAIL, Arg.count(result.open), Arg.count(result.probed), Arg.ms(result.tookMs),
+            if (result.plainAdbPorts.isEmpty()) AdbWords.word(AdbLines.WORD_EMPTY)
+            else Arg.line(SafeLine.of(AdbLines.CP_DETAIL_PLAIN, Arg.list(result.plainAdbPorts.map { Arg.port(it) }, ListSep.COMMA))),
+        )
         val outcome = resume.record(session, plan, result)
         result.port?.let {
-            TransportTimeline.event(context, "port search: found :$it ($detail)")
-            return found(it, Source.SCAN, " ($detail)")
+            TransportTimeline.event(context, SafeLine.of(AdbLines.CP_EV_FOUND, Arg.port(it), Arg.line(detail)))
+            return found(it, Source.SCAN, detail)
         }
         when (outcome) {
             is ConnectPortScanResume.Outcome.Cut -> {
                 // Not a miss: the gate stays open so the next keep-alive attempt carries on from here.
-                lastOutcome = "mDNS (init.svc.mdnsd: $mdnsd) found nothing; loopback search ran out of its ${SCAN_BUDGET_MS} ms budget at ${outcome.asked} of ${outcome.total} ports ($detail), ${outcome.left} left for the next attempt (pass ${outcome.pass})"
-                TransportTimeline.event(context, "port search: budget ran out at ${outcome.asked} of ${outcome.total} ports (pass ${outcome.pass}); ${outcome.left} left, the next attempt resumes there")
+                lastOutcome = SafeLine.of(
+                    AdbLines.CP_CUT, AdbWords.mdnsd(mdnsd), Arg.ms(SCAN_BUDGET_MS), Arg.count(outcome.asked), Arg.count(outcome.total),
+                    Arg.line(detail), Arg.count(outcome.left), Arg.seq(outcome.pass),
+                )
+                TransportTimeline.event(context, SafeLine.of(AdbLines.CP_EV_BUDGET, Arg.count(outcome.asked), Arg.count(outcome.total), Arg.seq(outcome.pass), Arg.count(outcome.left)))
                 AppLogger.w(TAG, "Loopback search ran out of budget (${outcome.asked} of ${outcome.total} ports asked; $detail); it resumes at the next attempt")
                 return null
             }
             is ConnectPortScanResume.Outcome.GaveUp -> {
                 gate.recordFailure(session, startedAt)
-                lastOutcome = "mDNS (init.svc.mdnsd: $mdnsd) and loopback search found nothing (budget ran out on ${outcome.pass} passes in a row; $detail; ${outcome.left} ports never asked)"
-                TransportTimeline.event(context, "port search: gave up after ${outcome.pass} cut-short passes (${outcome.left} ports never asked); not searching again until Wireless debugging or the Wi-Fi changes")
+                lastOutcome = SafeLine.of(AdbLines.CP_GAVE_UP, AdbWords.mdnsd(mdnsd), Arg.seq(outcome.pass), Arg.line(detail), Arg.count(outcome.left))
+                TransportTimeline.event(context, SafeLine.of(AdbLines.CP_EV_GAVE_UP, Arg.seq(outcome.pass), Arg.count(outcome.left)))
                 AppLogger.w(TAG, "Loopback search gave up after ${outcome.pass} cut-short passes ($detail). Not searching again until Wireless debugging or the Wi-Fi network changes")
                 return null
             }
@@ -205,14 +215,25 @@ internal object ConnectPortFinder {
         }
         gate.recordFailure(session, startedAt)
         val failure = "no port answered as Wireless debugging"
-        lastOutcome = "mDNS (init.svc.mdnsd: $mdnsd) and loopback search found nothing ($failure; $detail)"
-        TransportTimeline.event(context, "port search: finished, every port asked, none answered ($detail)")
+        lastOutcome = SafeLine.of(AdbLines.CP_FINISHED, AdbWords.mdnsd(mdnsd), Arg.line(detail))
+        TransportTimeline.event(context, SafeLine.of(AdbLines.CP_EV_FINISHED, Arg.line(detail)))
         AppLogger.w(TAG, "Loopback search found no Wireless-debugging port: $failure ($detail). Not searching again until Wireless debugging or the Wi-Fi network changes")
         return null
     }
 
-    private fun found(port: Int, source: Source, detail: String): Found {
-        lastOutcome = "connect port :$port from ${source.label}$detail"
+    private fun found(port: Int, source: Source, detailLine: SafeLine?): Found {
+        val detail = detailLine?.let { " ($it)" } ?: ""
+        lastOutcome = SafeLine.of(
+            AdbLines.CP_FOUND, Arg.port(port),
+            AdbWords.word(
+                when (source) {
+                    Source.LAST_GOOD -> AdbLines.CP_SRC_LAST_GOOD
+                    Source.MDNS -> AdbLines.CP_SRC_MDNS
+                    Source.SCAN -> AdbLines.CP_SRC_SCAN
+                },
+            ),
+            detailLine?.let { Arg.line(SafeLine.of(AdbLines.CP_PAREN_DETAIL, Arg.line(it))) } ?: AdbWords.word(AdbLines.WORD_EMPTY),
+        )
         // Every source is worth a line except mDNS, whose own "Accepted …" line already says it.
         if (source != Source.MDNS) AppLogger.i(TAG, "Connect port :$port from ${source.label}$detail")
         return Found(port, source)

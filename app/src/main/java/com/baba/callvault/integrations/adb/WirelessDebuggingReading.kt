@@ -6,14 +6,15 @@
  *  This software is distributed WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
  */
 
-@file:OptIn(com.baba.callvault.utils.safelog.LegacyAlwaysOnLine::class)
-
 package com.baba.callvault.integrations.adb
 
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import com.baba.callvault.utils.AppLogger
+import com.baba.callvault.utils.safelog.Arg
+import com.baba.callvault.utils.safelog.SafeLine
+import com.baba.callvault.utils.safelog.templates.AdbLines
 
 /** Wireless debugging as best it can be known: a hidden read is not an "off". */
 enum class WdState {
@@ -168,9 +169,10 @@ object WirelessDebuggingReading {
         val shell = (AdbSettingsWriter.readShell(WD_DUMP) as? ShellRead.Value)?.value ?: return
         if (disagreesAsRedacted(appRaw(context), shell)) {
             if (!markRedacted(context)) return // another thread learnt it a moment ago and said so
-            val line = "this build of Android hides Wireless debugging from the app (the shell reads $shell, the app reads ${appRaw(context)}); " +
-                "remembered for build ${Build.FINGERPRINT}; automatic switch-ons now need proof that the last off was not the user's"
-            AppLogger.i(TAG, line)
+            val line: SafeLine = SafeLine.of(
+                AdbLines.WDR_HIDDEN, Arg.status(shell), appRaw(context)?.let { Arg.status(it) } ?: AdbWords.word(AdbLines.WORD_NULL),
+            )
+            AppLogger.i(TAG, line.render())
             runCatching { TransportTimeline.event(context, line) }
         }
     }
@@ -276,8 +278,8 @@ object WirelessDebuggingReading {
         // The last value the ledger holds cannot be vouched for across a gap: the baseline read that follows makes it known again.
         if (gap) runCatching { WdLedger.of(context).markValueUnknown() }
         if (gap) {
-            val line = "Wireless debugging watch: the earlier watch ended without a stop (the process died); changes in the gap were not seen, so no off is proven to be Android's"
-            AppLogger.i(TAG, line)
+            val line: SafeLine = SafeLine.of(AdbLines.WDR_WATCH_GAP)
+            AppLogger.i(TAG, line.render())
             runCatching { TransportTimeline.event(context, line) }
         }
         return gap
@@ -308,7 +310,7 @@ object WirelessDebuggingReading {
         // A change nothing could read, not ours (neither of our two recent writes): a join toggle waiting on an unreadable switch learns the user may have acted.
         if (!ours && !AdbShell.didWeJustSetWirelessDebugging(enabled = true)) JoinToggleMarker(context).noteChangeSeen()
         runCatching {
-            TransportTimeline.event(context, if (ours) "Wireless debugging changed and could not be read; it is our own switch-off (written a moment ago)" else "Wireless debugging changed and could not be read; no automatic switch-on until an off is accounted for")
+            TransportTimeline.event(context, SafeLine.of(if (ours) AdbLines.WDR_UNREADABLE_OURS else AdbLines.WDR_UNREADABLE_UNACCOUNTED))
         }
     }
 
