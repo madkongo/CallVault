@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- G16-D (rf/g16d) strings, in a group-owned file. -->
+<resources>
+    <!-- 🧪 machine translation 2026-11-28 (rf/g16d), needs a native-speaker check -->
+    <plurals name="g16d_usage_about">
+        <item quantity="one">Las grabaciones ocupan unos %1$s en este teléfono (%2$d llamada).</item>
+        <item quantity="other">Las grabaciones ocupan unos %1$s en este teléfono (%2$d llamadas).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least">
+        <item quantity="one">Las grabaciones ocupan al menos %1$s en este teléfono (%2$d llamada, %3$d aún sin medir).</item>
+        <item quantity="other">Las grabaciones ocupan al menos %1$s en este teléfono (%2$d llamadas, %3$d aún sin medir).</item>
+    </plurals>
+    <plurals name="g16d_usage_about_folder">
+        <item quantity="one">Las grabaciones ocupan unos %1$s en la carpeta de grabaciones (%2$d llamada).</item>
+        <item quantity="other">Las grabaciones ocupan unos %1$s en la carpeta de grabaciones (%2$d llamadas).</item>
+    </plurals>
+    <plurals name="g16d_usage_at_least_folder">
+        <item quantity="one">Las grabaciones ocupan al menos %1$s en la carpeta de grabaciones (%2$d llamada, %3$d aún sin medir).</item>
+        <item quantity="other">Las grabaciones ocupan al menos %1$s en la carpeta de grabaciones (%2$d llamadas, %3$d aún sin medir).</item>
+    </plurals>
+    <string name="g16d_usage_waiting">Además, %1$s en espera en CallVault.</string>
+    <string name="g16d_usage_free_phone">Libre en este teléfono: %1$s</string>
+    <string name="g16d_usage_free_folder">Libre donde se guardan las grabaciones: %1$s</string>
+    <string name="g16d_usage_free_unknown">Espacio libre: desconocido</string>
+    <plurals name="g16d_usage_move_progress">
+        <item quantity="one">%d llamada sigue en este teléfono mientras CallVault comprueba su copia en Drive.</item>
+        <item quantity="other">%d llamadas siguen en este teléfono mientras CallVault comprueba sus copias en Drive.</item>
+    </plurals>
+    <string name="g16d_storage_full_stopped_at">Almacenamiento lleno: la grabación de esta llamada se detuvo en %1$s.</string>
+    <string name="g16d_recording_stopped_writing_at">La grabación de esta llamada dejó de escribirse en %1$s.</string>
+    <string name="g16d_cleanup_title">Ordenando las grabaciones</string>
+</resources>

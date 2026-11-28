@@ -38,6 +38,10 @@ import androidx.compose.material.icons.filled.Folder
 import com.baba.callvault.system.storage.MinDurationPolicy
 import com.baba.callvault.system.storage.RetentionPolicy
 import com.baba.callvault.system.storage.StorageCapPolicy
+import com.baba.callvault.system.storage.StorageUsageText
+import com.baba.callvault.ui.viewmodels.StorageUsageViewModel
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 /** Where recordings are saved: this device, Drive, or both. */
 @Composable
@@ -283,6 +287,18 @@ internal fun MinDurationRow(preferences: AppPreferences, updateTrigger: Int, act
 }
 
 /**
+ * What recordings use on this phone, the waiting bytes, the Drive-only move backlog and the free space (G16 §5.1, T10). Live status,
+ * so it is drawn in both Settings styles. Hidden while it is read and when the catalog cannot be read.
+ */
+@Composable
+internal fun StorageUsageLine(updateTrigger: Int, model: StorageUsageViewModel = viewModel()) {
+    LaunchedEffect(updateTrigger) { model.refresh() }
+    val usage = model.usage.collectAsStateWithLifecycle().value ?: return
+    val context = LocalContext.current
+    SettingsLiveStatus(StorageUsageText.lines(context, usage).joinToString("\n"))
+}
+
+/**
  * Retention proper: the age periods (linked or per destination), the space limit and when the sweep runs,
  * each destructive change confirmed first. The confirmation dialog lives here with the rows it guards.
  */
@@ -378,6 +394,9 @@ internal fun RetentionPolicyRows(preferences: AppPreferences, updateTrigger: Int
     }
 
     SettingsDivider()
+
+    // What the library uses now, above the cap that limits it (G16 §5.1, #376).
+    StorageUsageLine(updateTrigger)
 
     // Device only. A Drive copy costs nothing on this phone and has its own quota, so deleting
     // one to free space here would be indefensible — and because only the device copy goes, a

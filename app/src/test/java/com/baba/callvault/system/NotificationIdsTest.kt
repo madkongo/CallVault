@@ -28,6 +28,7 @@ class NotificationIdsTest {
             "VoipRecordingNotification.LEGACY" to VoipRecordingNotification.LEGACY_NOTIFICATION_ID,
             "HeavyWorkNotification" to HeavyWorkNotification.NOTIFICATION_ID,
             "HeavyWorkNotification.DRIVE_COPY" to HeavyWorkNotification.DRIVE_COPY_NOTIFICATION_ID,
+            "HeavyWorkNotification.CLEAN_UP" to HeavyWorkNotification.CLEAN_UP_NOTIFICATION_ID,
             "DebugNotificationHelper" to DebugNotificationHelper.NOTIFICATION_ID,
             "AdbPairingService" to AdbPairingService.NOTIFICATION_ID,
             "AdbConnectionService" to AdbConnectionService.NOTIF_ID,

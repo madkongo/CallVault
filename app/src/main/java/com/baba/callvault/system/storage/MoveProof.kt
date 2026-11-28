@@ -47,6 +47,8 @@ internal class MoveProof(
     private val elapsed: () -> Long = SystemClock::elapsedRealtime,
     private val mode: ProofMode = DriveCopyProtocol.PROOF_MODE,
     private val device: DeviceSide = RealDevice(context),
+    /** G16 §5.3: the sweep's gap log, ticked once per proof. Observation only: a throw from it is swallowed and changes nothing. */
+    private val tick: (String) -> Unit = {},
 ) {
 
     /** A device copy that a listing showed in Drive with an equal size. [seenAt] is its stored first sighting (null: none yet). */
@@ -88,6 +90,8 @@ internal class MoveProof(
         var r = Report(backoff = held.size)
         val start = elapsed()
         for (c in ready.sortedBy { it.seenAt }.take(MAX_MOVE_PROOFS_PER_RUN)) {
+            // Observation only (Q36): no exit, no state; a throw from the gap log is swallowed here, before anything is decided.
+            runCatchingSuspend { tick("proof") }
             if (stopped()) { r = r.copy(stoppedBy = "stop"); break }
             val left = PROOF_BUDGET_MS - (elapsed() - start)
             if (left <= 0L) { r = r.copy(stoppedBy = "budget"); break }

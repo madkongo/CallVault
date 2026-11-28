@@ -210,6 +210,21 @@ class ScopedSettingsScreenTest {
         }
     }
 
+    /** The only calls allowed to draw a computed live status inline (file -> the text argument's start). */
+    private val liveStatusCalls = setOf("SettingsStorageSection.kt" to "StorageUsageText.lines(")
+
+    @Test
+    fun `every live status is state-derived text at a listed call site, never a fixed string`() {
+        val call = Regex("""\bSettingsLiveStatus\(([^\n]*)""")
+        settingsSources.filterKeys { it != "SettingsComponents.kt" }.forEach { (file, text) ->
+            call.findAll(text).forEach { m ->
+                val arg = m.groupValues[1]
+                assertFalse("$file draws a fixed string as a live status: ${m.value.trim()}", arg.contains("R.string.") || arg.contains("stringResource("))
+                assertTrue("$file: a live status that is not on the list: ${m.value.trim()}", liveStatusCalls.any { (f, start) -> f == file && arg.startsWith(start) })
+            }
+        }
+    }
+
     @Test
     fun `no explanatory text is drawn ungated`() {
         settingsSources.forEach { (file, text) ->

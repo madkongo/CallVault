@@ -65,7 +65,7 @@ object AppLogger {
     private const val JOURNAL_VIEW_HEADING =
         "--- Setup journal (always on: first run, later setup screens, mode changes) ---"
 
-    private const val MAX_LOG_LINES = 10_000
+    internal const val MAX_LOG_LINES = 10_000
 
     /**
      * Number of lines to retain when the log file is trimmed.
@@ -75,7 +75,7 @@ object AppLogger {
      * barely half a day in it. At 75% the window is ~2.4 to ~3.2 days, and the cost is a trim every
      * ~2,500 lines (about 19 hours) instead of every 500.
      */
-    private const val LINES_TO_KEEP = 7_500
+    internal const val LINES_TO_KEEP = 7_500
 
     /** Coroutine scope dedicated to background log persistence. */
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -191,7 +191,8 @@ object AppLogger {
     fun init(context: Context) {
         appContext = context.applicationContext
         prefs = AppPreferences(context)
-        logFile = File(context.cacheDir, "app_debug.log")
+        // noBackupFilesDir, not cacheDir (G16 §5.2, M7): the call-start allocateBytes may clear every app's cache.
+        logFile = DebugLogFile.location(context)
         // Always on, unlike the file above: the setup that fails on a stranger's phone happens before
         // anyone has been told to switch logging on. See [SetupJournal].
         SetupJournal.init(context)
@@ -216,6 +217,8 @@ object AppLogger {
         scope.launch {
             // On initialization, we need to determine how many lines are already in the log file (if it exists)
             fileMutex.withLock {
+                // The first start after the update: the log an earlier version kept in cacheDir comes across, once.
+                DebugLogFile.moveOldOnce(context)
                 lineCount = if (logFile?.exists() == true) logFile!!.readLines().size else 0
                 logWriter = logFile?.let { BufferedWriter(FileWriter(it, true)) }
             }
@@ -232,14 +235,8 @@ object AppLogger {
 
                     if (lineCount >= MAX_LOG_LINES) {
                         logWriter?.close()
-                        logFile?.let { file ->
-                            if (file.exists()) {
-                                val lines = file.readLines()
-                                val keptLines = lines.takeLast(LINES_TO_KEEP)
-                                file.writeText(keptLines.joinToString("\n") + "\n")
-                                lineCount = keptLines.size
-                            }
-                        }
+                        // The same line cap at the new path (G16 §5.2, L4): the file no longer gives way when the phone is full.
+                        logFile?.let { file -> lineCount = DebugLogFile.trim(file, LINES_TO_KEEP) }
                         logWriter = logFile?.let { BufferedWriter(FileWriter(it, true)) }
                     }
                 }

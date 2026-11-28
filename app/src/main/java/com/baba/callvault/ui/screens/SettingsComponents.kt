@@ -56,6 +56,16 @@ internal fun SettingsHint(text: String) {
     )
 }
 
+/**
+ * A live status computed at run time (measured numbers, not a fixed sentence), drawn inline on both screens like [SettingsHint].
+ * Its own name so the inline-hint rule (ScopedSettingsScreenTest) can tell it from an explanation: only measured, current state
+ * goes here, never text that explains a setting. First user: the storage usage line (G16 §5.1).
+ */
+@Composable
+internal fun SettingsLiveStatus(text: String) {
+    SettingsHint(text)
+}
+
 /** Small label separating groups of related rows inside one collapsible section. */
 @Composable
 internal fun SettingsSubHeader(text: String, nested: Boolean = false, modifier: Modifier = Modifier) {
